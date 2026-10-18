@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>For Udantika 💖</title>
+<meta name="description" content="A tiny corner of the internet that exists just to tell Udantika how loved she is.">
+<meta name="theme-color" content="#ffd6e7">
+<meta property="og:title" content="For Udantika 💖">
+<meta property="og:description" content="A little website made with a whole lot of love.">
+<meta property="og:image" content="img/p1.webp">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💖</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Pacifico&family=Quicksand:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="progress" aria-hidden="true"></div>
+
+<!-- Gate: a tiny envelope you tap to begin -->
+<div id="gate" class="gate">
+  <button id="open" class="envelope" aria-label="Open the letter">
+    <span class="flap"></span>
+    <span class="heart-seal">💌</span>
+  </button>
+  <p class="gate-text">A little something for <strong>Udantika</strong></p>
+  <p class="gate-hint">tap to open</p>
+</div>
+
+<main id="site" aria-hidden="true">
+
+  <header class="hero">
+    <div class="hero-photo tilt" data-tilt>
+      <img src="img/p1.webp" alt="Udantika and me, cheek to cheek, smiling" fetchpriority="high">
+      <span class="sticker s1">💖</span><span class="sticker s2">✨</span>
+    </div>
+    <p class="kicker">hey you,</p>
+    <h1><span class="script">Udantika</span></h1>
+    <p class="lead" data-typed="you are my favourite person in the whole wide world."></p>
+    <a href="#why" class="scroll-cue" aria-label="Scroll down">scroll for a little love ↓</a>
+  </header>
+
+  <section id="why" class="section">
+    <h2 class="reveal">Why you're <em>so</em> special</h2>
+    <p class="sub reveal">tap each card, they flip 🥺</p>
+    <div class="cards">
+      <button class="card reveal" aria-label="Flip card">
+        <span class="face front">🌞<b>You light up my world</b></span>
+        <span class="face back">Rooms get warmer the second you walk in. Even my worst days soften when I see your name pop up.</span>
+      </button>
+      <button class="card reveal" aria-label="Flip card">
+        <span class="face front">🎢<b>You make everything fun</b></span>
+        <span class="face back">Boring errands, long queues, random food courts... somehow all of it becomes an adventure with you.</span>
+      </button>
+      <button class="card reveal" aria-label="Flip card">
+        <span class="face front">🧠<b>You make life interesting</b></span>
+        <span class="face back">The way you think, the things you notice, the faces you pull. I never get bored of learning you.</span>
+      </button>
+      <button class="card reveal" aria-label="Flip card">
+        <span class="face front">🫶<b>You feel like home</b></span>
+        <span class="face back">With you I can be completely, goofily me. That is the best gift anyone has ever given me.</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2 class="reveal">Our little <em>moments</em></h2>
+    <p class="sub reveal">tap a photo to see it bigger</p>
+    <div class="gallery">
+      <figure class="polaroid tilt reveal" data-tilt style="--r:-3deg"><img loading="lazy" src="img/p2.webp" alt="Udantika making a duck face next to me"><figcaption>Duck-face queen 🦆</figcaption></figure>
+      <figure class="polaroid tilt reveal" data-tilt style="--r:2deg"><img loading="lazy" src="img/p4.webp" alt="Udantika with both hands on her cheeks"><figcaption>That face. I'm done for.</figcaption></figure>
+      <figure class="polaroid tilt reveal" data-tilt style="--r:-2deg"><img loading="lazy" src="img/p3.webp" alt="Udantika looking up playfully with hands on her cheeks"><figcaption>Dramatic much? 😌</figcaption></figure>
+      <figure class="polaroid tilt reveal" data-tilt style="--r:3deg"><img loading="lazy" src="img/p6.webp" alt="Udantika and me looking at each other"><figcaption>Caught you looking 👀</figcaption></figure>
+      <figure class="polaroid tilt reveal" data-tilt style="--r:-3deg"><img loading="lazy" src="img/p5.webp" alt="Udantika in a red cardigan and me resting our chins on our hands"><figcaption>Pizza date energy 🍕</figcaption></figure>
+      <figure class="polaroid tilt reveal" data-tilt style="--r:2deg"><img loading="lazy" src="img/p10.webp" alt="Udantika shy with her hand on her cheek"><figcaption>So shy. So cute.</figcaption></figure>
+      <figure class="polaroid tilt reveal" data-tilt style="--r:-2deg"><img loading="lazy" src="img/p8.webp" alt="Udantika and me on a grey couch"><figcaption>Side-eye supremacy</figcaption></figure>
+      <figure class="polaroid tilt reveal" data-tilt style="--r:3deg"><img loading="lazy" src="img/p9.webp" alt="Udantika waving her hand at me"><figcaption>"Talk to the hand" 🖐️</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="section far">
+    <h2 class="reveal">Even from far away</h2>
+    <div class="far-grid">
+      <figure class="polaroid tilt reveal" data-tilt style="--r:-2deg"><img loading="lazy" src="img/p7.webp" alt="Me smiling in front of a laptop showing Udantika on a video call"><figcaption>Our calls = best part of my day 📞</figcaption></figure>
+      <figure class="polaroid tilt reveal" data-tilt style="--r:2deg"><img loading="lazy" src="img/p11.webp" alt="Udantika on a video call wearing headphones"><figcaption>Hi, that's my girlfriend 🥹</figcaption></figure>
+    </div>
+    <p class="sub reveal">Distance is just a number when you're the one on the other side of the screen.</p>
+  </section>
+
+  <section class="section letter-wrap">
+    <h2 class="reveal">A letter, just for you</h2>
+    <article class="letter reveal">
+      <p>Dear Udantika,</p>
+      <p>I don't think you realise how much brighter you make everything. You turn ordinary days into my favourite memories, and you make even the silliest moments feel like magic.</p>
+      <p>Thank you for your laugh, your scrunchy-nose faces, your patience with me, and for being exactly you. You are kind, funny, beautiful, and so ridiculously special to me.</p>
+      <p>I love you more than words, more than pizza, and that's saying a lot. 🍕💖</p>
+      <p class="sign">Forever yours,<br><span class="script" id="signature">your favourite human</span></p>
+    </article>
+  </section>
+
+  <section class="section finale">
+    <h2 class="reveal">One last thing...</h2>
+    <button id="love" class="big-btn">Press me if you love me too 💞</button>
+    <p id="love-out" class="love-out" aria-live="polite"></p>
+    <p class="counter">Hearts sent so far: <b id="count">0</b></p>
+  </section>
+
+  <footer>Made with 💗 just for Udantika</footer>
+</main>
+
+<div id="lightbox" class="lightbox" hidden><img alt=""><button aria-label="Close">✕</button></div>
+<script src="script.js" type="module"></script>
+</body>
+</html>

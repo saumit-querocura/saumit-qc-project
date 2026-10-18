@@ -1,0 +1,126 @@
+:root{
+  --pink:#ff8fb8; --rose:#ff5c8d; --blush:#ffd6e7; --cream:#fff6f0; --lav:#d9c8ff; --ink:#5a2a47;
+  --glass:rgba(255,255,255,.65);
+  --shadow:0 14px 40px rgba(255,92,141,.22);
+  --script:'Pacifico',cursive; --hand:'Caveat',cursive; --body:'Quicksand',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{--cream:#2a1424; --blush:#4a2038; --ink:#ffe3f0; --glass:rgba(60,26,50,.7); --shadow:0 14px 40px rgba(0,0,0,.4)}
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; font-family:var(--body); color:var(--ink); min-height:100vh; overflow-x:hidden;
+  background:
+    radial-gradient(circle at 15% 10%,var(--blush),transparent 45%),
+    radial-gradient(circle at 85% 30%,color-mix(in srgb,var(--lav) 70%,transparent),transparent 45%),
+    radial-gradient(circle at 30% 90%,var(--blush),transparent 50%),
+    var(--cream);
+  background-attachment:fixed;
+}
+body.locked{overflow:hidden}
+#bg{position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:0}
+.progress{position:fixed; top:0; left:0; height:5px; width:100%; z-index:50;
+  background:linear-gradient(90deg,var(--pink),var(--rose),var(--lav)); transform-origin:0 50%; transform:scaleX(0);}
+@supports (animation-timeline:scroll()){
+  .progress{animation:grow linear both; animation-timeline:scroll(root)}
+  @keyframes grow{to{transform:scaleX(1)}}
+}
+
+/* Gate */
+.gate{position:fixed; inset:0; z-index:100; display:grid; place-content:center; justify-items:center; gap:.6rem;
+  background:linear-gradient(160deg,var(--blush),var(--cream)); transition:opacity .9s, visibility .9s}
+.gate.gone{opacity:0; visibility:hidden}
+.envelope{position:relative; width:min(70vw,260px); aspect-ratio:1.4; border:0; cursor:pointer; border-radius:14px;
+  background:linear-gradient(#fff,#ffe8f1); box-shadow:var(--shadow); animation:bob 2.5s ease-in-out infinite}
+.envelope .flap{position:absolute; inset:0; border-radius:14px; background:linear-gradient(#ffb6d0,#ff8fb8);
+  clip-path:polygon(0 0,100% 0,50% 58%); transform-origin:top; transition:transform .7s}
+.envelope.open .flap{transform:rotateX(180deg)}
+.heart-seal{position:absolute; left:50%; top:46%; translate:-50% -50%; font-size:3rem; animation:beat 1.2s infinite}
+.gate-text{font-family:var(--hand); font-size:2rem; margin:.8rem 0 0; text-align:center; padding:0 1rem}
+.gate-hint{opacity:.6; margin:0; animation:pulse 1.6s infinite}
+@keyframes bob{50%{transform:translateY(-10px) rotate(-1deg)}}
+@keyframes beat{50%{transform:translate(0,0) scale(1.25)}}
+@keyframes pulse{50%{opacity:.2}}
+
+main{position:relative; z-index:1; opacity:0; transition:opacity 1s}
+main.show{opacity:1}
+.section{max-width:1100px; margin:0 auto; padding:5rem 1.2rem; text-align:center}
+h2{font-family:var(--script); font-weight:400; font-size:clamp(1.9rem,6vw,3.2rem); margin:0 0 .5rem; color:var(--rose)}
+h2 em{font-style:normal; background:linear-gradient(transparent 62%,var(--blush) 62%)}
+.sub{font-family:var(--hand); font-size:1.6rem; margin:.2rem 0 2rem; opacity:.85}
+.script{font-family:var(--script)}
+
+/* Hero */
+.hero{min-height:100svh; display:grid; place-content:center; justify-items:center; text-align:center; padding:2rem 1rem; gap:.4rem}
+.hero-photo{position:relative; width:min(78vw,340px); aspect-ratio:3/4; border-radius:50% 50% 46% 46%/42% 42% 58% 58%;
+  padding:8px; background:linear-gradient(135deg,var(--pink),var(--lav)); box-shadow:var(--shadow); animation:float 6s ease-in-out infinite}
+.hero-photo img{width:100%; height:100%; object-fit:cover; border-radius:inherit; display:block}
+.sticker{position:absolute; font-size:2.2rem; animation:float 4s ease-in-out infinite}
+.s1{top:-12px; right:-6px} .s2{bottom:10px; left:-14px; animation-delay:-2s}
+.kicker{font-family:var(--hand); font-size:2rem; margin:1rem 0 0}
+h1{margin:0; font-size:clamp(3rem,13vw,6.5rem); line-height:1.1; font-weight:400;
+  background:linear-gradient(90deg,var(--rose),var(--pink),#b58cff,var(--rose)); background-size:250% 100%;
+  -webkit-background-clip:text; background-clip:text; color:transparent; animation:shine 6s linear infinite}
+@keyframes shine{to{background-position:250% 0}}
+.lead{font-size:clamp(1.05rem,3.5vw,1.5rem); min-height:2.6em; max-width:30ch; margin:.5rem 0}
+.lead.typing::after{content:'|'; animation:pulse .8s infinite}
+.scroll-cue{margin-top:1rem; color:var(--rose); text-decoration:none; font-family:var(--hand); font-size:1.5rem; animation:bob 2.5s infinite}
+@keyframes float{50%{transform:translateY(-12px)}}
+
+/* Flip cards */
+.cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:1.2rem}
+.card{perspective:900px; border:0; background:none; padding:0; height:230px; cursor:pointer; font:inherit; color:inherit}
+.face{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.6rem;
+  padding:1.2rem; border-radius:24px; background:var(--glass); backdrop-filter:blur(10px); box-shadow:var(--shadow);
+  font-size:3rem; backface-visibility:hidden; transition:transform .7s cubic-bezier(.3,1.3,.5,1)}
+.card{position:relative}
+.face b{font-family:var(--hand); font-size:1.7rem; font-weight:700}
+.back{transform:rotateY(180deg); font-size:1.05rem; line-height:1.5; background:linear-gradient(135deg,var(--blush),var(--glass))}
+.card.flipped .front{transform:rotateY(-180deg)} .card.flipped .back{transform:rotateY(0)}
+.card:not(.flipped):hover .front{transform:rotateY(-12deg) translateY(-4px)}
+
+/* Gallery */
+.gallery{columns:3 240px; column-gap:1.4rem}
+.polaroid{--r:0deg; margin:0 0 1.6rem; break-inside:avoid; background:#fff; padding:.7rem .7rem 0; border-radius:6px; color:#5a2a47;
+  box-shadow:var(--shadow); transform:rotate(var(--r)); transition:transform .3s, box-shadow .3s; cursor:zoom-in}
+.polaroid:hover{box-shadow:0 22px 50px rgba(255,92,141,.35)}
+.polaroid img{width:100%; height:auto; display:block; border-radius:3px}
+.polaroid figcaption{font-family:var(--hand); font-size:1.5rem; padding:.6rem 0 .8rem}
+.far-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:1.6rem; align-items:start; margin-bottom:1rem}
+.far-grid .polaroid{margin:0}
+
+/* Letter */
+.letter{max-width:640px; margin:1.5rem auto 0; text-align:left; padding:2.2rem 1.8rem; border-radius:12px; line-height:1.8; font-size:1.12rem;
+  background:repeating-linear-gradient(#fffdf9 0 31px,#ffe0ec 31px 32px); color:#5a2a47; box-shadow:var(--shadow)}
+.letter p{margin:0 0 1rem}
+.sign{font-size:1.2rem; text-align:right} .sign .script{font-size:1.6rem; color:var(--rose)}
+
+/* Finale */
+.big-btn{font:700 1.2rem var(--body); color:#fff; border:0; cursor:pointer; padding:1.1rem 2rem; border-radius:999px;
+  background:linear-gradient(135deg,var(--rose),var(--pink)); box-shadow:var(--shadow); transition:transform .2s}
+.big-btn:hover{transform:scale(1.06)} .big-btn:active{transform:scale(.94)}
+.love-out{font-family:var(--hand); font-size:2rem; min-height:2.4em; margin:1.2rem 0 0}
+.counter{opacity:.7}
+footer{text-align:center; padding:2rem 1rem 3rem; font-family:var(--hand); font-size:1.4rem; opacity:.8}
+
+/* Reveal on scroll */
+.reveal{opacity:0; transform:translateY(34px) scale(.97); transition:opacity .8s, transform .8s cubic-bezier(.2,.9,.3,1.2)}
+.reveal.in{opacity:1; transform:none}
+.polaroid.reveal.in{transform:rotate(var(--r))}
+
+/* Lightbox */
+.lightbox{position:fixed; inset:0; z-index:200; display:grid; place-items:center; background:rgba(40,10,30,.85); backdrop-filter:blur(6px); padding:1rem}
+.lightbox[hidden]{display:none}
+.lightbox img{max-width:100%; max-height:92vh; border-radius:12px; box-shadow:0 20px 80px #000; animation:pop .35s}
+.lightbox button{position:absolute; top:14px; right:14px; width:44px; height:44px; border-radius:50%; border:0; font-size:1.2rem; cursor:pointer}
+@keyframes pop{from{transform:scale(.8); opacity:0}}
+
+.spark{position:fixed; pointer-events:none; z-index:300; font-size:16px; animation:spark .9s forwards}
+@keyframes spark{to{transform:translateY(-40px) scale(.2) rotate(40deg); opacity:0}}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important; transition-duration:.01ms!important}
+  html{scroll-behavior:auto}
+  .reveal{opacity:1; transform:none}
+}
