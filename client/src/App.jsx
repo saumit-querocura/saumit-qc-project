@@ -1,0 +1,227 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useStore } from './store.jsx';
+import { desktop } from './api.js';
+import { fmtMinutes } from './lib.js';
+import { Avatar, Icon, Toasts } from './components/ui.jsx';
+import TaskDrawer from './components/TaskDrawer.jsx';
+import { CommandPalette, ProjectModal, QuickAdd } from './components/overlays.jsx';
+import TasksView from './views/TasksView.jsx';
+import Dashboard from './views/Dashboard.jsx';
+import { Inbox, Login, Settings, Team } from './views/pages.jsx';
+
+function useTheme() {
+  const read = () => { try { return localStorage.getItem('qc.theme') || 'system'; } catch { return 'system'; } };
+  const [theme, setThemeState] = useState(read);
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => document.documentElement.setAttribute('data-theme', theme === 'system' ? (mq.matches ? 'dark' : 'light') : theme);
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [theme]);
+  const setTheme = (t) => { setThemeState(t); try { localStorage.setItem('qc.theme', t); } catch { /* ignore */ } };
+  return [theme, setTheme];
+}
+
+export default function App() {
+  const store = useStore();
+  const [theme, setTheme] = useTheme();
+  if (!store.authed) return <><Login /><Toasts /></>;
+  if (!store.loaded) return <div style={{ display: 'grid', placeItems: 'center', height: '100vh' }}><img src="./logo.png" alt="Loading" style={{ width: 64, opacity: 0.8 }} /><Toasts /></div>;
+  return <Shell theme={theme} setTheme={setTheme} />;
+}
+
+function Shell({ theme, setTheme }) {
+  const { route, setRoute, openTaskId, setOpenTaskId, me, users, projects, connected } = useStore();
+  const [quickAdd, setQuickAdd] = useState(null);
+  const [palette, setPalette] = useState(false);
+  const [projectModal, setProjectModal] = useState(null);
+  const toggleTheme = useCallback(() => setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'), [setTheme]);
+  const openQuickAdd = useCallback((preset) => setQuickAdd(preset || {}), []);
+
+  // Global keyboard shortcuts
+  useEffect(() => {
+    const onKey = (e) => {
+      const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((p) => !p); return; }
+      if (typing || e.ctrlKey || e.metaKey || e.altKey || quickAdd || palette) return;
+      if (e.key === 'n' || e.key === 'c') { e.preventDefault(); openQuickAdd(scopePreset(route, me)); }
+      if (e.key === '/') { e.preventDefault(); setPalette(true); }
+      if (e.key === 'g') window.__qcG = Date.now();
+      else if (window.__qcG && Date.now() - window.__qcG < 1000) {
+        const map = { d: 'dashboard', m: 'my', a: 'all', i: 'inbox', t: 'team', s: 'settings' };
+        if (map[e.key]) setRoute({ view: map[e.key] });
+        window.__qcG = 0;
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [quickAdd, palette, route, me, openQuickAdd, setRoute]);
+
+  // Desktop app: clicking a Windows notification opens the task; tray "New task"
+  useEffect(() => {
+    if (!desktop) return;
+    const offs = [desktop.onOpenTask?.((id) => setOpenTaskId(Number(id))), desktop.onNewTask?.(() => openQuickAdd({}))];
+    return () => offs.forEach((o) => typeof o === 'function' && o());
+  }, [setOpenTaskId, openQuickAdd]);
+
+  const scopes = useMemo(() => ({
+    all: { key: 'all', filter: () => true },
+    my: { key: 'my', filter: (t) => t.assignee_ids.includes(me.id), hide: ['assignee'] },
+    project: (id) => ({ key: `project-${id}`, filter: (t) => t.project_id === id, hide: ['project'] }),
+    person: (id) => ({ key: `person-${id}`, filter: (t) => t.assignee_ids.includes(id), hide: ['assignee'] }),
+  }), [me.id]);
+
+  const scope = useMemo(() => {
+    if (route.view === 'all' || route.view === 'my') return scopes[route.view];
+    if (route.view === 'project') return scopes.project(route.id);
+    if (route.view === 'person') return scopes.person(route.id);
+    return null;
+  }, [route, scopes]);
+
+  const header = {
+    dashboard: ['Dashboard', 'Overview of the main team'],
+    my: ['My tasks', 'Everything assigned to you'],
+    all: ['All tasks', 'Every task across the main team'],
+    inbox: ['Inbox', 'Assignments, mentions and updates'],
+    team: ['Team', 'Members of the main team'],
+    settings: ['Settings', ''],
+    project: [projects[route.id]?.name, projects[route.id]?.description],
+    person: [users[route.id] ? `${users[route.id].name}${route.id === me.id ? ' (you)' : ''}` : '', users[route.id]?.title || 'Assigned tasks'],
+  }[route.view] || [''];
+
+  let body;
+  if (scope) body = <TasksView key={scope.key} scope={scope} defaultView={route.view === 'my' ? 'list' : 'board'} onQuickAdd={(p) => openQuickAdd({ ...scopePreset(route, me), ...p })} />;
+  else if (route.view === 'inbox') body = <Inbox />;
+  else if (route.view === 'team') body = <Team />;
+  else if (route.view === 'settings') body = <Settings theme={theme} setTheme={setTheme} />;
+  else body = <Dashboard onQuickAdd={openQuickAdd} />;
+
+  return (
+    <div className="app">
+      <Sidebar onNewProject={() => setProjectModal({})} onEditProject={(p) => setProjectModal(p)} toggleTheme={toggleTheme} />
+      <main className="main">
+        <header className="topbar">
+          <div style={{ minWidth: 0 }}>
+            <h1>
+              {route.view === 'project' && projects[route.id] && <i className="dot" style={{ background: projects[route.id].color, width: 12, height: 12 }} />}
+              {route.view === 'person' && users[route.id] && <Avatar user={users[route.id]} size={28} showPresence />}
+              {header[0]}
+              {route.view === 'project' && projects[route.id] && (
+                <button className="icon-btn" title="Edit project" onClick={() => setProjectModal(projects[route.id])}><Icon name="edit" size={14} /></button>
+              )}
+            </h1>
+            {header[1] && <div className="sub">{header[1]}</div>}
+          </div>
+          <span className="spacer" />
+          <TimerPill />
+          <div className={`conn ${connected ? '' : 'off'}`} title={connected ? 'Live: changes sync instantly' : 'Reconnecting to the team server…'}><i />{connected ? 'Live' : 'Offline'}</div>
+          <button className="search-trigger" onClick={() => setPalette(true)}><Icon name="search" size={14} /> Search or jump to… <span className="kbd">Ctrl K</span></button>
+          <button className="btn primary" onClick={() => openQuickAdd(scopePreset(route, me))} title="New task (N)"><Icon name="plus" size={15} /> New task</button>
+        </header>
+        {body}
+      </main>
+      {openTaskId && <TaskDrawer key={openTaskId} id={openTaskId} onClose={() => setOpenTaskId(null)} />}
+      {quickAdd && <QuickAdd preset={quickAdd} onClose={() => setQuickAdd(null)} />}
+      {palette && <CommandPalette onClose={() => setPalette(false)} onQuickAdd={openQuickAdd} toggleTheme={toggleTheme} />}
+      {projectModal && <ProjectModal project={projectModal.id ? projectModal : null} onClose={() => setProjectModal(null)} />}
+      <Toasts />
+    </div>
+  );
+}
+
+function scopePreset(route, me) {
+  if (route.view === 'project') return { project_id: route.id };
+  if (route.view === 'person') return { assignee_ids: [route.id] };
+  if (route.view === 'my') return { assignee_ids: [me.id] };
+  return {};
+}
+
+function Sidebar({ onNewProject, onEditProject, toggleTheme }) {
+  const { route, setRoute, me, team, unread, taskList, projectList, canManage, signOut } = useStore();
+  const myOpen = taskList.filter((t) => t.assignee_ids.includes(me.id) && t.status !== 'done').length;
+  const projectCounts = useMemo(() => {
+    const m = {};
+    for (const t of taskList) if (t.project_id && t.status !== 'done' && !t.parent_id) m[t.project_id] = (m[t.project_id] || 0) + 1;
+    return m;
+  }, [taskList]);
+  const [showArchived, setShowArchived] = useState(false);
+  const item = (view, icon, label, count, hot) => (
+    <button className={`nav-item ${route.view === view ? 'active' : ''}`} onClick={() => setRoute({ view })}>
+      <Icon name={icon} size={16} /> {label}
+      {count > 0 && <span className={`count ${hot ? 'hot' : ''}`}>{count}</span>}
+    </button>
+  );
+  const active = projectList.filter((p) => !p.archived);
+  const archived = projectList.filter((p) => p.archived);
+  return (
+    <nav className="sidebar">
+      <div className="brand">
+        <img src="./logo.png" alt="" />
+        <div>
+          <div className="brand-name">Quero<span>Cura</span> Tasks</div>
+          <div className="brand-team">{team.name}</div>
+        </div>
+      </div>
+      {item('dashboard', 'home', 'Dashboard')}
+      {item('my', 'user', 'My tasks', myOpen)}
+      {item('inbox', 'inbox', 'Inbox', unread, true)}
+      {item('all', 'board', 'All tasks')}
+      {item('team', 'team', 'Team')}
+
+      <div className="nav-section">
+        Projects
+        {canManage && <button onClick={onNewProject} title="New project" aria-label="New project"><Icon name="plus" size={14} /></button>}
+      </div>
+      {active.map((p) => (
+        <button key={p.id} className={`nav-item ${route.view === 'project' && route.id === p.id ? 'active' : ''}`} onClick={() => setRoute({ view: 'project', id: p.id })}
+          onDoubleClick={() => canManage && onEditProject(p)}>
+          <i className="dot" style={{ background: p.color }} /> <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+          {projectCounts[p.id] > 0 && <span className="count">{projectCounts[p.id]}</span>}
+        </button>
+      ))}
+      {!active.length && <div style={{ padding: '4px 10px', fontSize: 12.5, color: 'var(--sidebar-muted)' }}>{canManage ? 'Create a project to group related work.' : 'No projects yet.'}</div>}
+      {archived.length > 0 && (
+        <>
+          <button className="nav-item" style={{ fontSize: 12, color: 'var(--sidebar-muted)' }} onClick={() => setShowArchived(!showArchived)}>
+            <Icon name="archive" size={14} /> {showArchived ? 'Hide' : 'Show'} archived ({archived.length})
+          </button>
+          {showArchived && archived.map((p) => (
+            <button key={p.id} className={`nav-item ${route.view === 'project' && route.id === p.id ? 'active' : ''}`} style={{ opacity: 0.6 }} onClick={() => setRoute({ view: 'project', id: p.id })}>
+              <i className="dot" style={{ background: p.color }} /> {p.name}
+            </button>
+          ))}
+        </>
+      )}
+
+      <div className="sidebar-foot">
+        <button className="icon-btn-dark" style={{ padding: 0 }} onClick={() => setRoute({ view: 'settings' })} title="Settings"><Avatar user={me} size={32} /></button>
+        <div className="who"><b>{me.name}</b><small>{me.role}</small></div>
+        <button className="icon-btn-dark" onClick={toggleTheme} title="Toggle theme"><Icon name="moon" size={16} /></button>
+        <button className="icon-btn-dark" onClick={() => setRoute({ view: 'settings' })} title="Settings"><Icon name="settings" size={16} /></button>
+        <button className="icon-btn-dark" onClick={signOut} title="Sign out"><Icon name="logout" size={16} /></button>
+      </div>
+    </nav>
+  );
+}
+
+function TimerPill() {
+  const { timer, tasks, stopTimer, setOpenTaskId } = useStore();
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!timer) return;
+    const iv = setInterval(() => tick((x) => x + 1), 1000);
+    return () => clearInterval(iv);
+  }, [timer]);
+  if (!timer) return null;
+  const secs = Math.max(0, Math.floor((Date.now() - new Date(timer.started_at)) / 1000));
+  const z = (n) => String(n).padStart(2, '0');
+  return (
+    <div className="timer-pill" title={`Tracking time · ${fmtMinutes(secs / 60)}`}>
+      <Icon name="clock" size={13} />
+      <span style={{ cursor: 'pointer' }} onClick={() => setOpenTaskId(timer.task_id)}>{tasks[timer.task_id]?.title || 'Task'}</span>
+      <b>{Math.floor(secs / 3600)}:{z(Math.floor((secs % 3600) / 60))}:{z(secs % 60)}</b>
+      <button onClick={stopTimer}>Stop</button>
+    </div>
+  );
+}

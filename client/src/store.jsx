@@ -1,0 +1,201 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { api, connectRealtime, desktop, getToken, setToken } from './api.js';
+
+const Ctx = createContext(null);
+export const useStore = () => useContext(Ctx);
+
+const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
+
+const initial = {
+  loaded: false, me: null, team: {}, users: {}, projects: {}, labels: {}, tasks: {},
+  online: [], timer: null, unread: 0, notifications: null, connected: false, activity: [],
+};
+
+function reducer(s, a) {
+  switch (a.type) {
+    case 'boot':
+      return { ...s, loaded: true, me: a.data.me, team: a.data.team, users: byId(a.data.users), projects: byId(a.data.projects),
+        labels: byId(a.data.labels), tasks: byId(a.tasks), online: a.data.online, timer: a.data.timer, unread: a.data.unread };
+    case 'reset': return initial;
+    case 'task': return a.task ? { ...s, tasks: { ...s.tasks, [a.task.id]: { ...s.tasks[a.task.id], ...a.task } } } : s;
+    case 'tasks': return { ...s, tasks: { ...s.tasks, ...byId(a.tasks) } };
+    case 'task:deleted': {
+      const tasks = { ...s.tasks };
+      delete tasks[a.id];
+      for (const t of Object.values(tasks)) if (t.parent_id === a.id) delete tasks[t.id];
+      return { ...s, tasks };
+    }
+    case 'user': return { ...s, users: { ...s.users, [a.user.id]: a.user }, me: s.me?.id === a.user.id ? { ...s.me, ...a.user } : s.me };
+    case 'project': return { ...s, projects: { ...s.projects, [a.project.id]: a.project } };
+    case 'project:deleted': { const p = { ...s.projects }; delete p[a.id]; return { ...s, projects: p }; }
+    case 'label': return { ...s, labels: { ...s.labels, [a.label.id]: a.label } };
+    case 'label:deleted': { const l = { ...s.labels }; delete l[a.id]; return { ...s, labels: l }; }
+    case 'online': return { ...s, online: a.online };
+    case 'timer': return { ...s, timer: a.timer };
+    case 'team': return { ...s, team: { ...s.team, ...a.team } };
+    case 'connected': return { ...s, connected: a.value };
+    case 'notifications': return { ...s, notifications: a.list, unread: a.list.filter((n) => !n.read).length };
+    case 'notification': return { ...s, notifications: s.notifications ? [a.n, ...s.notifications] : null, unread: s.unread + 1 };
+    case 'unread': return { ...s, unread: a.value, notifications: s.notifications?.map((n) => (a.ids ? (a.ids.includes(n.id) ? { ...n, read: 1 } : n) : { ...n, read: 1 })) };
+    case 'activity': return { ...s, activity: [a.entry, ...s.activity].slice(0, 100) };
+    case 'activity:list': return { ...s, activity: a.list };
+    default: return s;
+  }
+}
+
+export function StoreProvider({ children }) {
+  const [s, dispatch] = useReducer(reducer, initial);
+  const [authed, setAuthed] = useState(!!getToken());
+  const [toasts, setToasts] = useState([]);
+  const [route, setRoute] = useState({ view: 'dashboard' });
+  const [openTaskId, setOpenTaskId] = useState(null);
+  const listeners = useRef(new Set());
+  const stateRef = useRef(s);
+  stateRef.current = s;
+
+  const toast = useCallback((message, kind = 'info', action) => {
+    const id = Math.random().toString(36).slice(2);
+    setToasts((t) => [...t, { id, message, kind, action }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'error' ? 6000 : 4000);
+  }, []);
+
+  const signOut = useCallback(() => {
+    setToken(null);
+    setAuthed(false);
+    dispatch({ type: 'reset' });
+  }, []);
+
+  useEffect(() => {
+    const h = () => signOut();
+    window.addEventListener('qc:signed-out', h);
+    return () => window.removeEventListener('qc:signed-out', h);
+  }, [signOut]);
+
+  const boot = useCallback(async () => {
+    const [data, tasks] = await Promise.all([api('/bootstrap'), api('/tasks?parent=any')]);
+    dispatch({ type: 'boot', data, tasks });
+    desktop?.setBadge?.(data.unread);
+  }, []);
+
+  useEffect(() => {
+    if (!authed) return;
+    boot().catch((e) => toast(e.message, 'error'));
+    const stop = connectRealtime((msg) => {
+      const { type, payload } = msg;
+      if (type === 'task:created' || type === 'task:updated') dispatch({ type: 'task', task: payload });
+      else if (type === 'task:deleted') dispatch({ type: 'task:deleted', id: payload.id });
+      else if (type === 'user:updated') dispatch({ type: 'user', user: payload });
+      else if (type === 'project:updated') dispatch({ type: 'project', project: payload });
+      else if (type === 'project:deleted') dispatch({ type: 'project:deleted', id: payload.id });
+      else if (type === 'label:updated') dispatch({ type: 'label', label: payload });
+      else if (type === 'label:deleted') dispatch({ type: 'label:deleted', id: payload.id });
+      else if (type === 'presence') dispatch({ type: 'online', online: payload.online });
+      else if (type === 'team:updated') dispatch({ type: 'team', team: payload });
+      else if (type === 'activity') dispatch({ type: 'activity', entry: payload });
+      else if (type === 'notification') {
+        dispatch({ type: 'notification', n: payload });
+        showSystemNotification(payload, () => { setOpenTaskId(payload.task_id); });
+        toast(payload.message, 'notify', payload.task_id ? { label: 'Open', run: () => setOpenTaskId(payload.task_id) } : null);
+      }
+      listeners.current.forEach((fn) => fn(msg));
+    }, (value) => {
+      dispatch({ type: 'connected', value });
+      if (value && stateRef.current.loaded) boot().catch(() => {}); // resync after reconnect
+    });
+    return stop;
+  }, [authed, boot, toast]);
+
+  useEffect(() => { desktop?.setBadge?.(s.unread); }, [s.unread]);
+
+  const subscribe = useCallback((fn) => { listeners.current.add(fn); return () => listeners.current.delete(fn); }, []);
+
+  // ---- actions ---------------------------------------------------------------
+  const actions = useMemo(() => {
+    const run = async (p) => { try { return await p; } catch (e) { toast(e.message, 'error'); throw e; } };
+    return {
+      async createTask(data) {
+        const labelIds = [...(data.label_ids || [])];
+        for (const name of data.label_names || []) {
+          const l = await run(api('/labels', { method: 'POST', body: { name } }));
+          dispatch({ type: 'label', label: l });
+          labelIds.push(l.id);
+        }
+        const { label_names, ...rest } = data;
+        const t = await run(api('/tasks', { method: 'POST', body: { ...rest, label_ids: labelIds } }));
+        dispatch({ type: 'task', task: t });
+        return t;
+      },
+      async updateTask(id, changes) {
+        const prev = stateRef.current.tasks[id];
+        if (prev) dispatch({ type: 'task', task: { ...prev, ...changes, id } }); // optimistic
+        try {
+          const t = await api(`/tasks/${id}`, { method: 'PATCH', body: changes });
+          dispatch({ type: 'task', task: t });
+          return t;
+        } catch (e) {
+          if (prev) dispatch({ type: 'task', task: prev });
+          toast(e.message, 'error');
+          throw e;
+        }
+      },
+      async bulkUpdate(ids, changes) {
+        const list = await run(api('/tasks/bulk', { method: 'POST', body: { ids, changes } }));
+        dispatch({ type: 'tasks', tasks: list });
+        toast(`Updated ${list.length} task${list.length === 1 ? '' : 's'}`, 'success');
+      },
+      async bulkDelete(ids) {
+        await run(api('/tasks/bulk', { method: 'POST', body: { ids, action: 'delete' } }));
+        ids.forEach((id) => dispatch({ type: 'task:deleted', id }));
+      },
+      async deleteTask(id) {
+        await run(api(`/tasks/${id}`, { method: 'DELETE' }));
+        dispatch({ type: 'task:deleted', id });
+        toast('Task deleted');
+      },
+      async createLabel(name, color) {
+        const l = await run(api('/labels', { method: 'POST', body: { name, color } }));
+        dispatch({ type: 'label', label: l });
+        return l;
+      },
+      async deleteLabel(id) { await run(api(`/labels/${id}`, { method: 'DELETE' })); dispatch({ type: 'label:deleted', id }); },
+      async saveProject(p) {
+        const out = await run(api(p.id ? `/projects/${p.id}` : '/projects', { method: p.id ? 'PATCH' : 'POST', body: p }));
+        dispatch({ type: 'project', project: out });
+        return out;
+      },
+      async deleteProject(id) { await run(api(`/projects/${id}`, { method: 'DELETE' })); dispatch({ type: 'project:deleted', id }); },
+      async startTimer(taskId) { const t = await run(api(`/tasks/${taskId}/timer/start`, { method: 'POST' })); dispatch({ type: 'timer', timer: t }); },
+      async stopTimer() { await run(api('/timer/stop', { method: 'POST' })); dispatch({ type: 'timer', timer: null }); },
+      async loadNotifications() { dispatch({ type: 'notifications', list: await run(api('/notifications')) }); },
+      async markRead(ids) {
+        const r = await run(api('/notifications/read', { method: 'POST', body: { ids } }));
+        dispatch({ type: 'unread', value: r.unread, ids });
+      },
+      async loadActivity() { dispatch({ type: 'activity:list', list: await run(api('/activity?limit=60')) }); },
+      async updateMe(body) { const u = await run(api('/me', { method: 'PATCH', body })); dispatch({ type: 'user', user: u }); return u; },
+      async updateUser(id, body) { const u = await run(api(`/users/${id}`, { method: 'PATCH', body })); dispatch({ type: 'user', user: u }); return u; },
+      async updateTeam(body) { const t = await run(api('/team', { method: 'PATCH', body })); dispatch({ type: 'team', team: t }); return t; },
+      api: (path, opts) => run(api(path, opts)),
+    };
+  }, [toast]);
+
+  const signedIn = useCallback((token) => { setToken(token); setAuthed(true); }, []);
+
+  const value = {
+    ...s, authed, signedIn, signOut, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, subscribe, ...actions,
+    taskList: useMemo(() => Object.values(s.tasks), [s.tasks]),
+    userList: useMemo(() => Object.values(s.users).sort((a, b) => a.name.localeCompare(b.name)), [s.users]),
+    projectList: useMemo(() => Object.values(s.projects).sort((a, b) => a.name.localeCompare(b.name)), [s.projects]),
+    labelList: useMemo(() => Object.values(s.labels).sort((a, b) => a.name.localeCompare(b.name)), [s.labels]),
+    canManage: s.me && ['admin', 'manager'].includes(s.me.role),
+    isAdmin: s.me?.role === 'admin',
+  };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+function showSystemNotification(n, onClick) {
+  if (desktop?.notify) return desktop.notify({ title: 'QueroCura Tasks', body: n.message, taskId: n.task_id });
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || document.hasFocus()) return;
+  const notif = new Notification('QueroCura Tasks', { body: n.message, icon: './logo.png' });
+  notif.onclick = () => { window.focus(); onClick(); };
+}

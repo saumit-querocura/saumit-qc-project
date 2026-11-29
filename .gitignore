@@ -1,0 +1,9 @@
+node_modules/
+dist/
+release/
+*.db
+*.db-*
+data/
+desktop/renderer/
+*.pfx
+.env

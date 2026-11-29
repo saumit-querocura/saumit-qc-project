@@ -1,0 +1,19 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+// The small, safe API the UI can use when it runs inside the desktop app.
+contextBridge.exposeInMainWorld('qcDesktop', {
+  platform: process.platform,
+  version: () => ipcRenderer.invoke('app:version'),
+  notify: (payload) => ipcRenderer.send('notify', payload),
+  setBadge: (count) => ipcRenderer.send('badge', Number(count) || 0),
+  onOpenTask: (cb) => {
+    const h = (_e, id) => cb(id);
+    ipcRenderer.on('open-task', h);
+    return () => ipcRenderer.removeListener('open-task', h);
+  },
+  onNewTask: (cb) => {
+    const h = () => cb();
+    ipcRenderer.on('new-task', h);
+    return () => ipcRenderer.removeListener('new-task', h);
+  },
+});

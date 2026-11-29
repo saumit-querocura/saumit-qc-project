@@ -1,0 +1,70 @@
+name: Build Windows app (.msix)
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['client/**', 'desktop/**', '.github/workflows/build-msix.yml']
+    branches: ['**']
+
+jobs:
+  msix:
+    runs-on: windows-latest
+    env:
+      MSIX_CERT_BASE64: ${{ secrets.MSIX_CERT_BASE64 }}
+      MSIX_CERT_PASSWORD: ${{ secrets.MSIX_CERT_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            desktop/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          npm ci --prefix client
+          npm ci --prefix desktop
+
+      - name: Prepare signing certificate
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'querocura-signing.pfx'
+          if ($env:MSIX_CERT_BASE64) {
+            Write-Host 'Using the certificate from repository secrets'
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:MSIX_CERT_BASE64))
+            $password = $env:MSIX_CERT_PASSWORD
+          } else {
+            Write-Host 'No MSIX_CERT_BASE64 secret: creating a self-signed certificate (CN=QueroCura)'
+            $password = [guid]::NewGuid().ToString()
+            $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=QueroCura' -KeyUsage DigitalSignature `
+              -FriendlyName 'QueroCura Tasks signing' -CertStoreLocation 'Cert:\CurrentUser\My' `
+              -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}') -NotAfter (Get-Date).AddYears(3)
+            Export-PfxCertificate -Cert $cert -FilePath $pfx -Password (ConvertTo-SecureString $password -AsPlainText -Force) | Out-Null
+          }
+          $loaded = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfx, $password)
+          New-Item -ItemType Directory -Force -Path desktop/release | Out-Null
+          [IO.File]::WriteAllBytes('desktop/release/QueroCura-Tasks.cer', $loaded.Export('Cert'))
+          "CSC_LINK=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "CSC_KEY_PASSWORD=$password" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build and sign MSIX
+        working-directory: desktop
+        run: npm run dist:msix -- --publish never
+
+      - name: Collect installer files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Copy-Item desktop/release/*.msix out/
+          Copy-Item desktop/release/QueroCura-Tasks.cer out/
+          Copy-Item desktop/install/* out/
+          Get-ChildItem out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QueroCura-Tasks-Windows
+          path: out/*
+          if-no-files-found: error

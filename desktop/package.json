@@ -1,0 +1,19 @@
+{
+  "name": "querocura-tasks",
+  "productName": "QueroCura Tasks",
+  "version": "1.0.0",
+  "description": "QueroCura internal task management and organising app",
+  "author": "QueroCura",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "prepare-renderer": "node scripts/copy-renderer.js",
+    "start": "npm run prepare-renderer && electron .",
+    "dist:msix": "npm run prepare-renderer && electron-builder --win appx --x64",
+    "dist:win": "npm run prepare-renderer && electron-builder --win appx nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "querocura-tasks",
+  "private": true,
+  "description": "QueroCura Tasks: internal task management for the QueroCura main team",
+  "scripts": {
+    "install:all": "npm install --prefix server && npm install --prefix client && npm install --prefix desktop",
+    "build:web": "npm run build --prefix client",
+    "server": "npm start --prefix server",
+    "seed": "npm run seed --prefix server",
+    "dev:client": "npm run dev --prefix client",
+    "desktop": "npm start --prefix desktop",
+    "dist:msix": "npm run dist:msix --prefix desktop"
+  }
+}

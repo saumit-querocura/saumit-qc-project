@@ -1,0 +1,382 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useStore } from '../store.jsx';
+import { api } from '../api.js';
+import { fmtMinutes, renderMentions, STATUS, PRIORITY, timeAgo } from '../lib.js';
+import { Avatar, Check, Icon, LabelChip, Picker, PriorityBadge, StatusPill, priorityOptions, statusOptions, useUserOptions } from './ui.jsx';
+
+const FIELD_LABEL = { title: 'title', status: 'status', priority: 'priority', due_date: 'due date', project_id: 'project', estimate_hours: 'estimate', recurrence: 'repeat', description: 'description' };
+
+export default function TaskDrawer({ id, onClose }) {
+  const store = useStore();
+  const { tasks, users, labels, projects, labelList, projectList, me, updateTask, deleteTask, createTask, createLabel, setOpenTaskId, subscribe, timer, startTimer, stopTimer, canManage, toast } = store;
+  const task = tasks[id];
+  const [detail, setDetail] = useState(null);
+  const [tab, setTab] = useState('comments');
+  const userOptions = useUserOptions();
+
+  const load = useCallback(() => api(`/tasks/${id}`).then(setDetail).catch((e) => { toast(e.message, 'error'); onClose(); }), [id, onClose, toast]);
+  useEffect(() => { setDetail(null); load(); }, [id, load]);
+  // Refresh details when anything about this task changes on the server
+  useEffect(() => subscribe((m) => {
+    const p = m.payload || {};
+    if ((m.type === 'task:updated' && (p.id === id || p.parent_id === id)) || (m.type === 'task:created' && p.parent_id === id) || ((m.type === 'comment:created' || m.type === 'comment:deleted') && p.task_id === id) || (m.type === 'activity' && p.task_id === id)) load();
+    if (m.type === 'task:deleted' && p.id === id) onClose();
+  }), [subscribe, id, load, onClose]);
+
+  useEffect(() => {
+    const k = (e) => { if (e.key === 'Escape' && !document.querySelector('.popover')) onClose(); };
+    document.addEventListener('keydown', k);
+    return () => document.removeEventListener('keydown', k);
+  }, [onClose]);
+
+  if (!task) return null;
+  const t = { ...detail, ...task };
+  const set = (changes) => updateTask(id, changes).catch(() => {});
+  const running = timer?.task_id === id;
+  const canDelete = t.creator_id === me.id || canManage;
+
+  return (
+    <>
+      <div className="scrim" onClick={onClose} />
+      <aside className="drawer" role="dialog" aria-label={`Task ${t.title}`}>
+        <div className="drawer-h">
+          <div className="crumbs">
+            {projects[t.project_id] && <><i className="dot" style={{ background: projects[t.project_id].color }} />{projects[t.project_id].name}<Icon name="chevron" size={12} /></>}
+            {detail?.parent && <><button className="btn ghost sm" onClick={() => setOpenTaskId(detail.parent.id)}>{detail.parent.title}</button><Icon name="chevron" size={12} /></>}
+            <span>#{t.id}</span>
+          </div>
+          <button className={`btn sm ${t.status === 'done' ? '' : 'primary'}`} onClick={() => set({ status: t.status === 'done' ? 'todo' : 'done' })}>
+            <Icon name="check" size={14} /> {t.status === 'done' ? 'Reopen' : 'Mark complete'}
+          </button>
+          <button className="btn sm" onClick={() => (running ? stopTimer() : startTimer(id))} style={running ? { color: 'var(--coral)', borderColor: 'var(--coral)' } : null}>
+            <Icon name={running ? 'stop' : 'play'} size={13} /> {running ? 'Stop timer' : 'Start timer'}
+          </button>
+          {canDelete && <button className="icon-btn" title="Delete task" onClick={() => { if (confirm('Delete this task and its subtasks?')) deleteTask(id).then(onClose); }}><Icon name="trash" /></button>}
+          <button className="icon-btn" title="Close (Esc)" onClick={onClose}><Icon name="close" /></button>
+        </div>
+
+        <div className="drawer-b">
+          <div className="drawer-main">
+            <TitleEditor value={t.title} onSave={(title) => title !== t.title && set({ title })} />
+            {t.is_blocked && (
+              <div className="chip blocked" style={{ padding: '6px 10px', marginBottom: 10 }}>
+                <Icon name="lock" size={12} /> Blocked by {t.blocked_by.filter((b) => !b.done).map((b) => `#${b.id}`).join(', ')}; it can't be completed until those are done.
+              </div>
+            )}
+            <Description value={t.description || ''} onSave={(description) => set({ description })} />
+
+            {/* Subtasks */}
+            <div className="section">
+              <div className="section-h"><Icon name="sub" size={15} /><h4>Subtasks</h4><span className="n">{t.subtask_done}/{t.subtask_total}</span></div>
+              {(detail?.subtasks || []).map((s) => (
+                <div key={s.id} className={`sub-row ${s.status === 'done' ? 'done' : ''}`} onClick={() => setOpenTaskId(s.id)}>
+                  <Check round on={s.status === 'done'} onClick={() => updateTask(s.id, { status: s.status === 'done' ? 'todo' : 'done' }).catch(() => {})} />
+                  <span className="txt">{s.title}</span>
+                  <PriorityBadge priority={s.priority} showLabel={false} />
+                  {s.assignee_ids.map((u) => <Avatar key={u} user={users[u]} size={20} />)}
+                </div>
+              ))}
+              <InlineAdd placeholder="Add a subtask and press Enter" onAdd={(title) => createTask({ title, parent_id: id, project_id: t.project_id, assignee_ids: t.assignee_ids }).then(load)} />
+            </div>
+
+            {/* Checklist */}
+            <div className="section">
+              <div className="section-h"><Icon name="checklist" size={15} /><h4>Checklist</h4><span className="n">{t.checklist_done}/{t.checklist_total}</span></div>
+              {t.checklist_total > 0 && <div className="progress" style={{ marginBottom: 8 }}><i style={{ width: `${(t.checklist_done / t.checklist_total) * 100}%` }} /></div>}
+              {(detail?.checklist || []).map((c) => (
+                <div key={c.id} className={`check-row ${c.done ? 'done' : ''}`}>
+                  <Check on={c.done} onClick={() => api(`/tasks/${id}/checklist/${c.id}`, { method: 'PATCH', body: { done: !c.done } }).then(load)} />
+                  <span className="txt">{c.text}</span>
+                  <button className="icon-btn" title="Remove" onClick={() => api(`/tasks/${id}/checklist/${c.id}`, { method: 'DELETE' }).then(load)}><Icon name="close" size={13} /></button>
+                </div>
+              ))}
+              <InlineAdd placeholder="Add a checklist item" onAdd={(text) => api(`/tasks/${id}/checklist`, { method: 'POST', body: { text } }).then(load)} />
+            </div>
+
+            {/* Dependencies */}
+            <Dependencies task={t} detail={detail} reload={load} />
+
+            {/* Comments / activity / time */}
+            <div className="section">
+              <div className="tabs">
+                <button className={tab === 'comments' ? 'on' : ''} onClick={() => setTab('comments')}>Comments {detail ? `(${detail.comments.length})` : ''}</button>
+                <button className={tab === 'activity' ? 'on' : ''} onClick={() => setTab('activity')}>Activity</button>
+                <button className={tab === 'time' ? 'on' : ''} onClick={() => setTab('time')}>Time ({fmtMinutes(t.tracked_minutes)})</button>
+              </div>
+              {tab === 'comments' && <Comments id={id} detail={detail} reload={load} />}
+              {tab === 'activity' && <Activity detail={detail} />}
+              {tab === 'time' && <TimeLog id={id} detail={detail} task={t} reload={load} />}
+            </div>
+          </div>
+
+          <div className="drawer-side">
+            <div className="prop">
+              <span>Status</span>
+              <Picker options={statusOptions} value={t.status} onChange={(status) => set({ status })} renderButton={() => <button className="picker-btn"><StatusPill status={t.status} /></button>} />
+            </div>
+            <div className="prop">
+              <span>Assignees</span>
+              <Picker multi options={userOptions} value={t.assignee_ids} onChange={(assignee_ids) => set({ assignee_ids })} placeholder="Assign to…"
+                renderButton={() => (
+                  <button className="picker-btn">
+                    {t.assignee_ids.length ? t.assignee_ids.map((u) => (
+                      <span key={u} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><Avatar user={users[u]} size={22} showPresence /><span style={{ fontWeight: 600, fontSize: 13 }}>{users[u]?.name.split(' ')[0]}</span></span>
+                    )) : <span className="ph">Assign someone</span>}
+                  </button>
+                )} />
+              {!t.assignee_ids.includes(me.id) && <button className="btn ghost sm" style={{ justifySelf: 'start' }} onClick={() => set({ assignee_ids: [...t.assignee_ids, me.id] })}>Assign to me</button>}
+            </div>
+            <div className="prop">
+              <span>Priority</span>
+              <Picker options={priorityOptions} value={t.priority} onChange={(priority) => set({ priority })} renderButton={() => <button className="picker-btn"><PriorityBadge priority={t.priority} /></button>} />
+            </div>
+            <div className="prop">
+              <span>Due date</span>
+              <div style={{ display: 'flex', gap: 4 }}>
+                <input type="date" className="input sm" style={{ flex: 1 }} value={t.due_date || ''} onChange={(e) => set({ due_date: e.target.value || null })} />
+                {t.due_date && <button className="icon-btn" title="Clear" onClick={() => set({ due_date: null })}><Icon name="close" size={13} /></button>}
+              </div>
+            </div>
+            <div className="prop">
+              <span>Start date</span>
+              <input type="date" className="input sm" value={t.start_date || ''} onChange={(e) => set({ start_date: e.target.value || null })} />
+            </div>
+            <div className="prop">
+              <span>Project</span>
+              <select className="select sm" style={{ width: '100%' }} value={t.project_id || ''} onChange={(e) => set({ project_id: e.target.value ? Number(e.target.value) : null })}>
+                <option value="">No project</option>
+                {projectList.filter((p) => !p.archived || p.id === t.project_id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </div>
+            <div className="prop">
+              <span>Labels</span>
+              <Picker multi options={labelList.map((l) => ({ value: l.id, label: l.name, icon: <i className="dot" style={{ background: l.color }} /> }))}
+                value={t.label_ids} onChange={(label_ids) => set({ label_ids })} placeholder="Find or create label"
+                onCreate={(name) => createLabel(name).then((l) => set({ label_ids: [...t.label_ids, l.id] }))} createLabel="Create label"
+                renderButton={() => <button className="picker-btn">{t.label_ids.length ? t.label_ids.map((l) => <LabelChip key={l} label={labels[l]} />) : <span className="ph">Add labels</span>}</button>} />
+            </div>
+            <div className="prop">
+              <span>Estimate (hours)</span>
+              <input type="number" min="0" step="0.5" className="input sm" defaultValue={t.estimate_hours ?? ''} key={`est-${t.estimate_hours}`}
+                onBlur={(e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== t.estimate_hours) set({ estimate_hours: v }); }} />
+              {t.estimate_hours > 0 && <span className="hint">{fmtMinutes(t.tracked_minutes)} tracked of {t.estimate_hours}h ({Math.round((t.tracked_minutes / 60 / t.estimate_hours) * 100)}%)</span>}
+            </div>
+            <div className="prop">
+              <span>Repeat</span>
+              <select className="select sm" style={{ width: '100%' }} value={t.recurrence || ''} onChange={(e) => set({ recurrence: e.target.value || null })}>
+                <option value="">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
+              </select>
+              {t.recurrence && <span className="hint">The next copy is created when this one is completed.</span>}
+            </div>
+            <div className="hint" style={{ marginTop: 'auto' }}>
+              Created by {users[t.creator_id]?.name || 'someone'} · {timeAgo(t.created_at)}<br />Updated {timeAgo(t.updated_at)}
+            </div>
+          </div>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+function TitleEditor({ value, onSave }) {
+  const [v, setV] = useState(value);
+  const ref = useRef(null);
+  useEffect(() => setV(value), [value]);
+  useEffect(() => { if (ref.current) { ref.current.style.height = 'auto'; ref.current.style.height = ref.current.scrollHeight + 'px'; } }, [v]);
+  return (
+    <textarea ref={ref} rows={1} className="title-edit" value={v} onChange={(e) => setV(e.target.value)}
+      onBlur={() => (v.trim() ? onSave(v.trim()) : setV(value))}
+      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} aria-label="Task title" />
+  );
+}
+
+function Description({ value, onSave }) {
+  const [editing, setEditing] = useState(false);
+  const [v, setV] = useState(value);
+  useEffect(() => { if (!editing) setV(value); }, [value, editing]);
+  if (editing) {
+    return (
+      <div>
+        <textarea autoFocus className="textarea" rows={6} value={v} onChange={(e) => setV(e.target.value)} placeholder="Add details, links, acceptance criteria…"
+          onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { onSave(v); setEditing(false); } }} />
+        <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+          <button className="btn primary sm" onClick={() => { onSave(v); setEditing(false); }}>Save</button>
+          <button className="btn sm" onClick={() => setEditing(false)}>Cancel</button>
+          <span className="hint" style={{ alignSelf: 'center' }}>Ctrl+Enter to save</span>
+        </div>
+      </div>
+    );
+  }
+  return <div className={`desc-view ${value ? '' : 'placeholder'}`} onClick={() => setEditing(true)}>{value || 'Add a description…'}</div>;
+}
+
+function InlineAdd({ placeholder, onAdd }) {
+  const [v, setV] = useState('');
+  return (
+    <input className="input sm" style={{ width: '100%', marginTop: 4 }} placeholder={placeholder} value={v} onChange={(e) => setV(e.target.value)}
+      onKeyDown={(e) => { if (e.key === 'Enter' && v.trim()) { onAdd(v.trim()); setV(''); } }} />
+  );
+}
+
+function Dependencies({ task, detail, reload }) {
+  const { taskList, setOpenTaskId, toast } = useStore();
+  const options = useMemo(() => taskList.filter((x) => x.id !== task.id && !task.blocked_by.some((b) => b.id === x.id))
+    .map((x) => ({ value: x.id, label: `#${x.id} ${x.title}`, icon: <i className="dot" style={{ background: STATUS[x.status].color, borderRadius: '50%' }} /> })), [taskList, task]);
+  const add = (bid) => api(`/tasks/${task.id}/dependencies`, { method: 'POST', body: { blocked_by_id: bid } }).then(reload).catch((e) => toast(e.message, 'error'));
+  const remove = (bid) => api(`/tasks/${task.id}/dependencies/${bid}`, { method: 'DELETE' }).then(reload);
+  const blockedBy = detail?.blocked_by_tasks || [];
+  const blocking = detail?.blocking || [];
+  return (
+    <div className="section">
+      <div className="section-h">
+        <Icon name="link" size={15} /><h4>Dependencies</h4><span className="spacer" />
+        <Picker options={options} value={null} onChange={add} placeholder="Search tasks…" align="right" renderButton={() => <button className="btn ghost sm"><Icon name="plus" size={13} /> Blocked by…</button>} />
+      </div>
+      {!blockedBy.length && !blocking.length && <div className="hint">No dependencies. Add tasks that must be finished before this one.</div>}
+      {blockedBy.map((b) => (
+        <div key={b.id} className={`sub-row ${b.status === 'done' ? 'done' : ''}`} onClick={() => setOpenTaskId(b.id)}>
+          <Icon name="lock" size={13} style={{ color: b.status === 'done' ? 'var(--teal)' : 'var(--coral)' }} />
+          <span className="hint">Blocked by</span><span className="txt">#{b.id} {b.title}</span><StatusPill status={b.status} />
+          <button className="icon-btn" onClick={(e) => { e.stopPropagation(); remove(b.id); }} title="Remove"><Icon name="close" size={13} /></button>
+        </div>
+      ))}
+      {blocking.map((b) => (
+        <div key={b.id} className="sub-row" onClick={() => setOpenTaskId(b.id)}>
+          <Icon name="link" size={13} /><span className="hint">Blocking</span><span className="txt">#{b.id} {b.title}</span><StatusPill status={b.status} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Comments({ id, detail, reload }) {
+  const { users, me, userList, isAdmin } = useStore();
+  const [v, setV] = useState('');
+  const [mention, setMention] = useState(null); // { q, start }
+  const ref = useRef(null);
+  const matches = mention ? userList.filter((u) => u.active && u.name.toLowerCase().includes(mention.q.toLowerCase())).slice(0, 6) : [];
+  const onChange = (e) => {
+    const val = e.target.value;
+    setV(val);
+    const caret = e.target.selectionStart;
+    const m = val.slice(0, caret).match(/(^|\s)@([\w.-]*)$/);
+    setMention(m ? { q: m[2], start: caret - m[2].length - 1 } : null);
+  };
+  const pick = (u) => {
+    const caret = ref.current.selectionStart;
+    const next = v.slice(0, mention.start) + `@[${u.name}](${u.id}) ` + v.slice(caret);
+    setV(next);
+    setMention(null);
+    setTimeout(() => ref.current?.focus(), 0);
+  };
+  const send = () => {
+    if (!v.trim()) return;
+    api(`/tasks/${id}/comments`, { method: 'POST', body: { body: v } }).then(() => { setV(''); reload(); });
+  };
+  return (
+    <div>
+      {!detail ? <div className="hint">Loading…</div> : detail.comments.map((c) => (
+        <div key={c.id} className="comment">
+          <Avatar user={users[c.user_id]} size={30} />
+          <div className="bubble">
+            <header>
+              <b>{users[c.user_id]?.name || 'Former member'}</b><span>{timeAgo(c.created_at)}</span>
+              {(c.user_id === me.id || isAdmin) && <button onClick={() => api(`/tasks/${id}/comments/${c.id}`, { method: 'DELETE' }).then(reload)}>Delete</button>}
+            </header>
+            <p>{renderMentions(c.body, users).map((p, i) => (typeof p === 'string' ? p : <span key={i} className="mention">@{p.mention}</span>))}</p>
+          </div>
+        </div>
+      ))}
+      <div className="comment">
+        <Avatar user={me} size={30} />
+        <div style={{ flex: 1, position: 'relative' }}>
+          <textarea ref={ref} className="textarea" rows={3} placeholder="Write a comment… type @ to mention a teammate" value={v} onChange={onChange}
+            onKeyDown={(e) => {
+              if (mention && matches.length && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); pick(matches[0]); return; }
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send();
+            }} />
+          {mention && matches.length > 0 && (
+            <div className="popover" style={{ top: 'auto', bottom: 'calc(100% + 4px)' }}>
+              {matches.map((u) => <button key={u.id} className="opt" onClick={() => pick(u)}><Avatar user={u} size={20} />{u.name}</button>)}
+            </div>
+          )}
+          <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
+            <button className="btn primary sm" onClick={send} disabled={!v.trim()}>Comment</button>
+            <span className="hint">Ctrl+Enter to send</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function describe(a, users, projects) {
+  const d = a.data || {};
+  const names = (ids) => (ids || []).map((i) => users[i]?.name || 'someone').join(', ');
+  switch (a.type) {
+    case 'created': return d.recurring_from ? `created this as the next repeat of #${d.recurring_from}` : 'created this task';
+    case 'assigned': return `assigned ${names(d.user_ids)}`;
+    case 'unassigned': return `unassigned ${names(d.user_ids)}`;
+    case 'dependency_added': return `marked this as blocked by #${d.blocked_by_id}`;
+    case 'dependency_removed': return `removed blocker #${d.blocked_by_id}`;
+    case 'time_logged': return `logged ${fmtMinutes(d.minutes)}`;
+    case 'changed': {
+      const f = FIELD_LABEL[d.field] || d.field;
+      if (d.field === 'description') return 'updated the description';
+      const fmt = (v) => {
+        if (v == null || v === '') return 'none';
+        if (d.field === 'status') return STATUS[v]?.label;
+        if (d.field === 'priority') return PRIORITY[v]?.label;
+        if (d.field === 'project_id') return projects[v]?.name || 'a project';
+        return String(v);
+      };
+      return `changed ${f} from ${fmt(d.from)} to ${fmt(d.to)}`;
+    }
+    default: return a.type;
+  }
+}
+export { describe as describeActivity };
+
+function Activity({ detail }) {
+  const { users, projects } = useStore();
+  if (!detail) return <div className="hint">Loading…</div>;
+  return (
+    <div>
+      {detail.activity.map((a) => (
+        <div key={a.id} className="activity-row">
+          <Avatar user={users[a.user_id]} size={20} />
+          <span><b>{users[a.user_id]?.name || 'Someone'}</b> {describe(a, users, projects)} · {timeAgo(a.created_at)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TimeLog({ id, detail, task, reload }) {
+  const { users, toast } = useStore();
+  const [mins, setMins] = useState('');
+  if (!detail) return <div className="hint">Loading…</div>;
+  const log = () => {
+    const m = Math.round(parseFloat(mins) * (/h/i.test(mins) ? 60 : 1));
+    api(`/tasks/${id}/time`, { method: 'POST', body: { minutes: m } }).then(() => { setMins(''); reload(); }).catch((e) => toast(e.message, 'error'));
+  };
+  return (
+    <div>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+        <input className="input sm" placeholder="e.g. 45 or 1.5h" value={mins} onChange={(e) => setMins(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && log()} />
+        <button className="btn sm" onClick={log} disabled={!parseFloat(mins)}>Log time</button>
+        <span className="hint" style={{ alignSelf: 'center' }}>Total {fmtMinutes(task.tracked_minutes)}</span>
+      </div>
+      {detail.time_entries.map((e) => {
+        const m = ((e.ended_at ? new Date(e.ended_at) : new Date()) - new Date(e.started_at)) / 60000;
+        return (
+          <div key={e.id} className="activity-row">
+            <Avatar user={users[e.user_id]} size={20} />
+            <span><b>{users[e.user_id]?.name}</b> · {fmtMinutes(m)} {e.ended_at ? '' : <b style={{ color: 'var(--coral)' }}>running</b>} · {new Date(e.started_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span>
+          </div>
+        );
+      })}
+      {!detail.time_entries.length && <div className="hint">No time logged yet. Start the timer or log time manually.</div>}
+    </div>
+  );
+}

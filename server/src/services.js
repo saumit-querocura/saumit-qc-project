@@ -1,0 +1,141 @@
+import { db, now } from './db.js';
+import { broadcast, sendToUser } from './realtime.js';
+
+const placeholders = (n) => Array(n).fill('?').join(',');
+
+/** Attach assignees, labels and progress counters to a list of task rows. */
+export function hydrate(rows) {
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.id);
+  const ph = placeholders(ids.length);
+  const by = (list, key) => list.reduce((m, r) => ((m[r[key]] ||= []).push(r), m), {});
+
+  const assignees = by(db.prepare(`SELECT task_id, user_id FROM task_assignees WHERE task_id IN (${ph})`).all(...ids), 'task_id');
+  const labels = by(db.prepare(`SELECT task_id, label_id FROM task_labels WHERE task_id IN (${ph})`).all(...ids), 'task_id');
+  const blockers = by(
+    db.prepare(`SELECT d.task_id, d.blocked_by_id, t.status FROM task_dependencies d JOIN tasks t ON t.id = d.blocked_by_id WHERE d.task_id IN (${ph})`).all(...ids),
+    'task_id'
+  );
+  const counts = (sql) => Object.fromEntries(db.prepare(sql.replace('$IDS', ph)).all(...ids).map((r) => [r.k, r]));
+  const checklist = counts(`SELECT task_id k, COUNT(*) total, SUM(done) done FROM checklist_items WHERE task_id IN ($IDS) GROUP BY task_id`);
+  const subtasks = counts(`SELECT parent_id k, COUNT(*) total, SUM(status = 'done') done FROM tasks WHERE parent_id IN ($IDS) GROUP BY parent_id`);
+  const comments = counts(`SELECT task_id k, COUNT(*) total FROM comments WHERE task_id IN ($IDS) GROUP BY task_id`);
+  const time = counts(
+    `SELECT task_id k, SUM((julianday(COALESCE(ended_at, strftime('%Y-%m-%dT%H:%M:%fZ','now'))) - julianday(started_at)) * 1440) minutes FROM time_entries WHERE task_id IN ($IDS) GROUP BY task_id`
+  );
+
+  return rows.map((t) => ({
+    ...t,
+    assignee_ids: (assignees[t.id] || []).map((a) => a.user_id),
+    label_ids: (labels[t.id] || []).map((l) => l.label_id),
+    blocked_by: (blockers[t.id] || []).map((b) => ({ id: b.blocked_by_id, done: b.status === 'done' })),
+    is_blocked: (blockers[t.id] || []).some((b) => b.status !== 'done'),
+    checklist_total: checklist[t.id]?.total || 0,
+    checklist_done: checklist[t.id]?.done || 0,
+    subtask_total: subtasks[t.id]?.total || 0,
+    subtask_done: subtasks[t.id]?.done || 0,
+    comment_count: comments[t.id]?.total || 0,
+    tracked_minutes: Math.round(time[t.id]?.minutes || 0),
+  }));
+}
+
+export function getTask(id) {
+  const row = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
+  return row ? hydrate([row])[0] : null;
+}
+
+export function getTaskDetail(id) {
+  const task = getTask(id);
+  if (!task) return null;
+  task.checklist = db.prepare('SELECT * FROM checklist_items WHERE task_id = ? ORDER BY position, id').all(id).map((c) => ({ ...c, done: !!c.done }));
+  task.subtasks = hydrate(db.prepare('SELECT * FROM tasks WHERE parent_id = ? ORDER BY position, id').all(id));
+  task.comments = db.prepare('SELECT * FROM comments WHERE task_id = ? ORDER BY created_at').all(id);
+  task.activity = db.prepare('SELECT * FROM activity WHERE task_id = ? ORDER BY created_at DESC, id DESC LIMIT 100').all(id).map((a) => ({ ...a, data: JSON.parse(a.data) }));
+  task.blocking = db.prepare('SELECT t.id, t.title, t.status FROM task_dependencies d JOIN tasks t ON t.id = d.task_id WHERE d.blocked_by_id = ?').all(id);
+  task.blocked_by_tasks = db.prepare('SELECT t.id, t.title, t.status FROM task_dependencies d JOIN tasks t ON t.id = d.blocked_by_id WHERE d.task_id = ?').all(id);
+  task.time_entries = db.prepare('SELECT * FROM time_entries WHERE task_id = ? ORDER BY started_at DESC').all(id);
+  task.parent = task.parent_id ? db.prepare('SELECT id, title FROM tasks WHERE id = ?').get(task.parent_id) : null;
+  return task;
+}
+
+export function logActivity(taskId, userId, type, data = {}) {
+  const info = db.prepare('INSERT INTO activity (task_id, user_id, type, data) VALUES (?, ?, ?, ?)').run(taskId, userId, type, JSON.stringify(data));
+  const entry = { id: Number(info.lastInsertRowid), task_id: taskId, user_id: userId, type, data, created_at: now() };
+  broadcast('activity', entry);
+  return entry;
+}
+
+/** Create notifications for the given users (skipping the actor) and push them live. */
+export function notify(userIds, { actorId, taskId, type, message }) {
+  const unique = [...new Set(userIds)].filter((u) => u && u !== actorId);
+  const stmt = db.prepare('INSERT INTO notifications (user_id, actor_id, task_id, type, message) VALUES (?, ?, ?, ?, ?)');
+  for (const uid of unique) {
+    const info = stmt.run(uid, actorId, taskId, type, message);
+    sendToUser(uid, 'notification', {
+      id: Number(info.lastInsertRowid), user_id: uid, actor_id: actorId, task_id: taskId, type, message, read: 0, created_at: now(),
+    });
+  }
+}
+
+export function taskAudience(taskId) {
+  const t = db.prepare('SELECT creator_id FROM tasks WHERE id = ?').get(taskId);
+  const assignees = db.prepare('SELECT user_id FROM task_assignees WHERE task_id = ?').all(taskId).map((r) => r.user_id);
+  return [...assignees, t?.creator_id].filter(Boolean);
+}
+
+export function setAssignees(taskId, userIds, actorId) {
+  const before = db.prepare('SELECT user_id FROM task_assignees WHERE task_id = ?').all(taskId).map((r) => r.user_id);
+  const next = [...new Set((userIds || []).map(Number))];
+  const added = next.filter((u) => !before.includes(u));
+  const removed = before.filter((u) => !next.includes(u));
+  const del = db.prepare('DELETE FROM task_assignees WHERE task_id = ? AND user_id = ?');
+  const ins = db.prepare('INSERT OR IGNORE INTO task_assignees (task_id, user_id, assigned_by) VALUES (?, ?, ?)');
+  removed.forEach((u) => del.run(taskId, u));
+  added.forEach((u) => ins.run(taskId, u, actorId));
+  return { added, removed };
+}
+
+export function setLabels(taskId, labelIds) {
+  db.prepare('DELETE FROM task_labels WHERE task_id = ?').run(taskId);
+  const ins = db.prepare('INSERT OR IGNORE INTO task_labels (task_id, label_id) VALUES (?, ?)');
+  [...new Set((labelIds || []).map(Number))].forEach((l) => ins.run(taskId, l));
+}
+
+/** Would adding "taskId is blocked by blockerId" create a dependency cycle? */
+export function createsCycle(taskId, blockerId) {
+  // Walk everything blockerId depends on; if we reach taskId, it's a cycle.
+  const seen = new Set();
+  const stack = [blockerId];
+  const q = db.prepare('SELECT blocked_by_id FROM task_dependencies WHERE task_id = ?');
+  while (stack.length) {
+    const cur = stack.pop();
+    if (cur === taskId) return true;
+    if (seen.has(cur)) continue;
+    seen.add(cur);
+    q.all(cur).forEach((r) => stack.push(r.blocked_by_id));
+  }
+  return false;
+}
+
+export function userName(id) {
+  return db.prepare('SELECT name FROM users WHERE id = ?').get(id)?.name || 'Someone';
+}
+
+export const MENTION_RE = /@\[([^\]]+)\]\((\d+)\)/g;
+export function extractMentions(text) {
+  return [...String(text).matchAll(MENTION_RE)].map((m) => Number(m[2]));
+}
+
+export function addPeriod(dateStr, recurrence) {
+  const d = new Date(dateStr + (dateStr.length === 10 ? 'T00:00:00Z' : ''));
+  if (recurrence === 'daily') d.setUTCDate(d.getUTCDate() + 1);
+  if (recurrence === 'weekly') d.setUTCDate(d.getUTCDate() + 7);
+  if (recurrence === 'monthly') d.setUTCMonth(d.getUTCMonth() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+export function broadcastTask(id) {
+  const t = getTask(id);
+  if (t) broadcast('task:updated', t);
+  return t;
+}

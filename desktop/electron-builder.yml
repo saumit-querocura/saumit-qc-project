@@ -1,0 +1,31 @@
+appId: com.querocura.tasks
+productName: QueroCura Tasks
+copyright: Copyright © QueroCura
+directories:
+  output: release
+  buildResources: build
+files:
+  - main.js
+  - preload.js
+  - renderer/**
+  - assets/**
+  - package.json
+win:
+  icon: build/icon.png
+  target:
+    - target: appx
+      arch: [x64]
+appx:
+  # The MSIX package identity. "publisher" MUST match the subject of the signing certificate.
+  identityName: QueroCura.Tasks
+  applicationId: QueroCuraTasks
+  displayName: QueroCura Tasks
+  publisher: CN=QueroCura
+  publisherDisplayName: QueroCura
+  backgroundColor: "#100e2a"
+  showNameOnTiles: true
+  languages: [en-US, pt-BR]
+  artifactName: QueroCura-Tasks-${version}-${arch}.msix
+nsis:
+  oneClick: true
+  artifactName: QueroCura-Tasks-Setup-${version}.exe
