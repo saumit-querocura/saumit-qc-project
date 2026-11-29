@@ -11,6 +11,8 @@ import { signToken, publicUser, requireAuth, requireRole } from './auth.js';
 import { attachRealtime, broadcast, onlineUserIds } from './realtime.js';
 import { hydrate, broadcastTask } from './services.js';
 import tasksRouter from './routes/tasks.js';
+import { createBackup, listBackups, startBackupSchedule, integrityOk, BACKUP_DIR } from './backup.js';
+import { notify } from './services.js';
 import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, startDigestScheduler } from './digest.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -38,7 +40,7 @@ function rateLimit(req, res, next) {
 // ---- public ---------------------------------------------------------------
 app.get('/api/health', (_req, res) => {
   const users = db.prepare('SELECT COUNT(*) c FROM users').get().c;
-  res.json({ ok: true, app: 'querocura-tasks', team: getSetting('team_name'), needs_setup: users === 0 });
+  res.json({ ok: true, app: 'x-factor', version: '1.1.0', team: getSetting('team_name'), needs_setup: users === 0 });
 });
 
 app.post('/api/auth/register', rateLimit, (req, res) => {
@@ -225,6 +227,24 @@ app.post('/api/notifications/read', (req, res) => {
   res.json({ unread: db.prepare('SELECT COUNT(*) c FROM notifications WHERE user_id = ? AND read = 0').get(req.user.id).c });
 });
 
+app.post('/api/notifications/test', (req, res) => {
+  notify([req.user.id], { actorId: null, taskId: null, type: 'test', message: 'Desktop notifications are working. You will be told when someone assigns you a task, mentions you or nudges you.' });
+  res.json({ ok: true });
+});
+
+// ---- admin: backups & health --------------------------------------------
+app.get('/api/admin/status', requireRole('admin'), (_req, res) => {
+  res.json({ database: DB_PATH, integrity_ok: integrityOk(), backup_dir: BACKUP_DIR, backups: listBackups().slice(0, 20), uptime_s: Math.round(process.uptime()) });
+});
+app.post('/api/admin/backup', requireRole('admin'), (_req, res) => {
+  const file = createBackup('manual');
+  res.json({ ok: true, file: path.basename(file), backups: listBackups().slice(0, 20) });
+});
+app.get('/api/admin/backup/download', requireRole('admin'), (_req, res) => {
+  const file = createBackup('download');
+  res.download(file, path.basename(file), (err) => { if (!err) fs.rmSync(file, { force: true }); });
+});
+
 // ---- activity feed & dashboard -------------------------------------------
 app.get('/api/activity', (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 50, 200);
@@ -285,15 +305,34 @@ if (fs.existsSync(clientDist)) {
 }
 
 app.use((err, _req, res, _next) => {
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'The request was not valid JSON' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'That request is too large' });
   console.error(err);
   res.status(500).json({ error: 'Something went wrong on the server' });
 });
 
+process.on('unhandledRejection', (e) => console.error('Unhandled promise rejection', e));
+
 const server = http.createServer(app);
 attachRealtime(server);
-if (process.env.QC_DIGEST !== 'off') startDigestScheduler();
+const timers = [];
+if (process.env.QC_DIGEST !== 'off') timers.push(startDigestScheduler());
+if (process.env.QC_BACKUPS !== 'off') timers.push(startBackupSchedule());
+
+// Graceful shutdown: finish in-flight requests and close the database cleanly.
+let stopping = false;
+function shutdown(signal) {
+  if (stopping) return;
+  stopping = true;
+  console.log(`${signal} received, shutting down…`);
+  timers.forEach(clearInterval);
+  server.close(() => { try { db.close(); } catch { /* already closed */ } process.exit(0); });
+  setTimeout(() => process.exit(0), 5000).unref();
+}
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
 server.listen(PORT, () => {
-  console.log(`QueroCura Tasks server running on http://localhost:${PORT}`);
+  console.log(`X-factor server running on http://localhost:${PORT}`);
   console.log(`Database: ${DB_PATH}`);
   const users = db.prepare('SELECT COUNT(*) c FROM users').get().c;
   if (users === 0) console.log('No accounts yet: the first person to register becomes the team admin.');

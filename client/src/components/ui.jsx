@@ -165,11 +165,29 @@ export function Picker({ options, value, onChange, multi, renderButton, placehol
   );
 }
 
+/** People for assignment pickers, each with their current workload so work is shared fairly. */
 export function useUserOptions() {
-  const { userList, me } = useStore();
-  return useMemo(() => userList.filter((u) => u.active).map((u) => ({
-    value: u.id, label: u.name + (u.id === me?.id ? ' (you)' : ''), icon: <Avatar user={u} size={22} showPresence />, hint: u.title,
-  })), [userList, me]);
+  const { userList, me, taskList } = useStore();
+  return useMemo(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    const load = {};
+    for (const t of taskList) if (t.status !== 'done') for (const u of t.assignee_ids) {
+      const w = (load[u] ||= { open: 0, overdue: 0 });
+      w.open++;
+      if (t.due_date && t.due_date < today) w.overdue++;
+    }
+    const active = userList.filter((u) => u.active);
+    const least = active.filter((u) => u.id !== me?.id).sort((a, b) => (load[a.id]?.open || 0) - (load[b.id]?.open || 0))[0];
+    return active.map((u) => {
+      const w = load[u.id] || { open: 0, overdue: 0 };
+      return {
+        value: u.id,
+        label: u.name + (u.id === me?.id ? ' (you)' : ''),
+        icon: <Avatar user={u} size={22} showPresence />,
+        hint: <span className="load-hint">{w.open} open{w.overdue ? <b> · {w.overdue} overdue</b> : ''}{least && u.id === least.id && active.length > 2 ? <em>least busy</em> : null}</span>,
+      };
+    });
+  }, [userList, me, taskList]);
 }
 
 export const statusOptions = STATUSES.map((s) => ({ value: s.id, label: s.label, icon: <i className="dot" style={{ background: s.color, borderRadius: '50%' }} /> }));

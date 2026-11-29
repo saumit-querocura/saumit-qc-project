@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { parseQuickAdd, PRIORITY, STATUS, STATUSES, dueInfo } from '../lib.js';
-import { Avatar, Icon, LabelChip, Modal, PriorityBadge, StatusPill, Swatches } from './ui.jsx';
+import { Avatar, Icon, LabelChip, Modal, Picker, PriorityBadge, StatusPill, Swatches, useUserOptions } from './ui.jsx';
 
 /** New-task dialog with smart syntax: @person #label !priority ^due +project ~estimate */
 export function QuickAdd({ preset = {}, onClose }) {
   const { userList, labelList, projectList, users, projects, createTask, setOpenTaskId, me } = useStore();
   const [text, setText] = useState('');
   const [desc, setDesc] = useState('');
+  const [note, setNote] = useState('');
+  const [picked, setPicked] = useState(null);
+  const userOptions = useUserOptions();
   const [status, setStatus] = useState(preset.status || 'todo');
   const [busy, setBusy] = useState(false);
   const [more, setMore] = useState(false);
@@ -16,17 +19,19 @@ export function QuickAdd({ preset = {}, onClose }) {
     ...parsed,
     project_id: parsed.project_id ?? preset.project_id ?? null,
     due_date: parsed.due_date ?? preset.due_date ?? null,
-    assignee_ids: parsed.assignee_ids.length ? parsed.assignee_ids : preset.assignee_ids || [],
+    assignee_ids: [...new Set([...(picked ?? preset.assignee_ids ?? []), ...parsed.assignee_ids])],
     priority: parsed.priority || 'medium',
     status,
     description: desc,
+    assign_note: note.trim() || undefined,
   };
+  const othersAssigned = data.assignee_ids.filter((u) => u !== me.id);
   const submit = async (keepOpen) => {
     if (!data.title.trim() || busy) return;
     setBusy(true);
     try {
       const t = await createTask(data);
-      if (keepOpen) { setText(''); setDesc(''); } else { onClose(); if (!keepOpen && more) setOpenTaskId(t.id); }
+      if (keepOpen) { setText(''); setDesc(''); setNote(''); setPicked(null); } else { onClose(); if (!keepOpen && more) setOpenTaskId(t.id); }
     } catch { /* toast shown */ } finally { setBusy(false); }
   };
   const due = data.due_date && dueInfo({ due_date: data.due_date, status: 'todo' });
@@ -58,10 +63,18 @@ export function QuickAdd({ preset = {}, onClose }) {
         <select className="select sm" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
           {STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
         </select>
-        {!data.assignee_ids.includes(me.id) && <button className="btn sm" onClick={() => setText((t) => `${t} @${me.name.split(' ')[0].toLowerCase()}`.trim())}>Assign to me</button>}
+        <Picker multi options={userOptions} value={data.assignee_ids} onChange={(v) => setPicked(v.filter((u) => !parsed.assignee_ids.includes(u)))} placeholder="Assign to…"
+          renderButton={() => <button className="btn sm tinted"><Icon name="user" size={13} /> {data.assignee_ids.length ? `Assigned (${data.assignee_ids.length})` : 'Assign to…'}</button>} />
+        {!data.assignee_ids.includes(me.id) && <button className="btn sm" onClick={() => setPicked([...(picked ?? preset.assignee_ids ?? []), me.id])}>Assign to me</button>}
         <button className="btn ghost sm" onClick={() => setMore(!more)}>{more ? 'Hide description' : 'Add description'}</button>
       </div>
       {more && <textarea className="textarea" placeholder="Details…" value={desc} onChange={(e) => setDesc(e.target.value)} />}
+      {othersAssigned.length > 0 && (
+        <label className="field">Message for {othersAssigned.map((u) => users[u]?.name.split(' ')[0]).join(', ')} <span className="hint" style={{ fontWeight: 500 }}>(optional, sent with the notification)</span>
+          <input className="input" placeholder="e.g. Can you have this ready before Friday's meeting?" value={note} onChange={(e) => setNote(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(e.shiftKey); } }} />
+        </label>
+      )}
     </Modal>
   );
 }
@@ -81,6 +94,7 @@ export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
       { group: 'Go to', label: 'Team board', icon: 'board', run: () => setRoute({ view: 'all' }) },
       { group: 'Go to', label: 'Insights', icon: 'flag', run: () => setRoute({ view: 'dashboard' }) },
       { group: 'Go to', label: 'Inbox', icon: 'inbox', run: () => setRoute({ view: 'inbox' }) },
+      { group: 'Go to', label: 'Delegated: work I assigned', icon: 'sub', run: () => setRoute({ view: 'delegated' }) },
       { group: 'Go to', label: 'Digest & standup notes', icon: 'activity', run: () => setRoute({ view: 'digest' }) },
       { group: 'Go to', label: 'People', icon: 'team', run: () => setRoute({ view: 'team' }) },
       { group: 'Go to', label: 'Settings', icon: 'settings', run: () => setRoute({ view: 'settings' }) },

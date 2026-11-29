@@ -4,6 +4,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('qcDesktop', {
   platform: process.platform,
   version: () => ipcRenderer.invoke('app:version'),
+  getAutoStart: () => ipcRenderer.invoke('autostart:get'),
+  setAutoStart: (enabled) => ipcRenderer.invoke('autostart:set', enabled),
   notify: (payload) => ipcRenderer.send('notify', payload),
   setBadge: (count) => ipcRenderer.send('badge', Number(count) || 0),
   onOpenTask: (cb) => {

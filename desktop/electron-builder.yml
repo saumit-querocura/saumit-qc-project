@@ -1,5 +1,5 @@
-appId: com.querocura.tasks
-productName: QueroCura Tasks
+appId: com.querocura.xfactor
+productName: X-factor
 copyright: Copyright © QueroCura
 directories:
   output: release
@@ -15,17 +15,21 @@ win:
   target:
     - target: appx
       arch: [x64]
+    - target: nsis
+      arch: [x64]
 appx:
   # The MSIX package identity. "publisher" MUST match the subject of the signing certificate.
-  identityName: QueroCura.Tasks
-  applicationId: QueroCuraTasks
-  displayName: QueroCura Tasks
+  identityName: QueroCura.XFactor
+  applicationId: XFactor
+  displayName: X-factor
   publisher: CN=QueroCura
   publisherDisplayName: QueroCura
   backgroundColor: "#100e2a"
   showNameOnTiles: true
   languages: [en-US, pt-BR]
-  artifactName: QueroCura-Tasks-${version}-${arch}.msix
+  artifactName: X-factor-${version}-${arch}.msix
+  # Start with Windows (people can switch it off in Settings > Apps > Startup)
+  addAutoLaunchExtension: true
 nsis:
   oneClick: true
-  artifactName: QueroCura-Tasks-Setup-${version}.exe
+  artifactName: X-factor-Setup-${version}.exe

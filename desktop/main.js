@@ -1,7 +1,8 @@
 const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, shell } = require('electron');
 const path = require('node:path');
 
-const APP_ID = 'com.querocura.tasks';
+const APP_ID = 'com.querocura.xfactor';
+const NAME = 'X-factor';
 let win = null;
 let tray = null;
 let quitting = false;
@@ -12,7 +13,20 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', () => showWindow());
 }
 
-app.setAppUserModelId(APP_ID); // required for Windows toast notifications
+// Windows toast notifications need an AppUserModelID. Inside an MSIX package Windows assigns one
+// from the package identity, and overriding it stops toasts from appearing, so only set it otherwise.
+if (process.platform === 'win32' && !process.windowsStore) app.setAppUserModelId(APP_ID);
+
+// First run outside MSIX: start with Windows by default so notifications always arrive.
+// (MSIX builds get the same through the package's StartupTask; people can turn it off in Windows Settings.)
+function ensureDefaultAutoStart() {
+  if (process.platform !== 'win32' || process.windowsStore || !app.isPackaged) return;
+  const flag = path.join(app.getPath('userData'), '.autostart-initialised');
+  if (require('node:fs').existsSync(flag)) return;
+  app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'] });
+  require('node:fs').writeFileSync(flag, '1');
+}
+const startHidden = process.argv.includes('--hidden');
 
 const asset = (f) => path.join(__dirname, 'assets', f);
 
@@ -22,7 +36,7 @@ function createWindow() {
     height: 900,
     minWidth: 980,
     minHeight: 640,
-    title: 'QueroCura Tasks',
+    title: NAME,
     backgroundColor: '#f6f5f1',
     icon: asset('icon.png'),
     autoHideMenuBar: true,
@@ -35,7 +49,7 @@ function createWindow() {
     },
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => { if (!startHidden) win.show(); });
 
   // Open external links in the user's browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -61,9 +75,9 @@ function showWindow() {
 
 function createTray() {
   tray = new Tray(nativeImage.createFromPath(asset('tray.png')));
-  tray.setToolTip('QueroCura Tasks');
+  tray.setToolTip(NAME);
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Open QueroCura Tasks', click: showWindow },
+    { label: `Open ${NAME}`, click: showWindow },
     { label: 'New task', click: () => { showWindow(); win.webContents.send('new-task'); } },
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
@@ -72,10 +86,20 @@ function createTray() {
 }
 
 ipcMain.handle('app:version', () => app.getVersion());
+ipcMain.handle('autostart:get', () => {
+  if (process.windowsStore) return { managedByWindows: true, enabled: true };
+  return { managedByWindows: false, enabled: app.getLoginItemSettings().openAtLogin };
+});
+ipcMain.handle('autostart:set', (_e, enabled) => {
+  if (process.windowsStore) { shell.openExternal('ms-settings:startupapps'); return { managedByWindows: true, enabled: true }; }
+  app.setLoginItemSettings({ openAtLogin: !!enabled, args: ['--hidden'] });
+  return { managedByWindows: false, enabled: app.getLoginItemSettings().openAtLogin };
+});
+ipcMain.handle('notify:supported', () => Notification.isSupported());
 
 ipcMain.on('notify', (_e, { title, body, taskId, view }) => {
   if (!Notification.isSupported()) return;
-  const n = new Notification({ title: title || 'QueroCura Tasks', body: body || '', icon: asset('icon.png') });
+  const n = new Notification({ title: title || NAME, body: body || '', icon: asset('icon.png'), timeoutType: 'default' });
   n.on('click', () => {
     showWindow();
     if (taskId) win.webContents.send('open-task', taskId);
@@ -87,17 +111,18 @@ ipcMain.on('notify', (_e, { title, body, taskId, view }) => {
 
 ipcMain.on('badge', (_e, count) => {
   if (!win) return;
-  win.setTitle(count > 0 ? `QueroCura Tasks (${count})` : 'QueroCura Tasks');
+  win.setTitle(count > 0 ? `${NAME} (${count})` : NAME);
   if (process.platform === 'win32') {
     win.setOverlayIcon(count > 0 ? nativeImage.createFromPath(asset('badge.png')) : null, count > 0 ? `${count} unread` : '');
   } else if (app.setBadgeCount) {
     app.setBadgeCount(count);
   }
-  tray?.setToolTip(count > 0 ? `QueroCura Tasks: ${count} unread` : 'QueroCura Tasks');
+  tray?.setToolTip(count > 0 ? `${NAME}: ${count} unread` : NAME);
 });
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
+  ensureDefaultAutoStart();
   createWindow();
   createTray();
   app.on('activate', showWindow);

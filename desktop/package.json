@@ -1,15 +1,15 @@
 {
-  "name": "querocura-tasks",
-  "productName": "QueroCura Tasks",
-  "version": "1.0.0",
-  "description": "QueroCura internal task management and organising app",
+  "name": "x-factor",
+  "productName": "X-factor",
+  "version": "1.1.0",
+  "description": "X-factor by QueroCura: team task management",
   "author": "QueroCura",
   "private": true,
   "main": "main.js",
   "scripts": {
     "prepare-renderer": "node scripts/copy-renderer.js",
     "start": "npm run prepare-renderer && electron .",
-    "dist:msix": "npm run prepare-renderer && electron-builder --win appx --x64",
+    "dist:msix": "npm run prepare-renderer && electron-builder --win --x64",
     "dist:win": "npm run prepare-renderer && electron-builder --win appx nsis --x64"
   },
   "devDependencies": {

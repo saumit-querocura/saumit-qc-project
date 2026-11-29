@@ -311,6 +311,8 @@ export function morningBrief(userId, now = new Date()) {
   if (dueToday) parts.push(`${dueToday} due today`);
   if (overdue) parts.push(`${overdue} overdue`);
   if (su.blockers.length) parts.push(`${su.blockers.length} blocked`);
+  const pending = db.prepare("SELECT COUNT(*) c FROM task_assignees a JOIN tasks t ON t.id = a.task_id WHERE a.user_id = ? AND a.state = 'pending' AND t.status <> 'done'").get(userId).c;
+  if (pending) parts.unshift(`${plural(pending, 'new assignment')} waiting for you to accept`);
   const top = su.today[0];
   return `Good morning! ${parts.length ? parts.join(', ') : 'Nothing is assigned to you today'}.${top ? ` Start with “${top.title}”.` : ''}`;
 }

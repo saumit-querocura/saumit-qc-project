@@ -8,6 +8,8 @@ import { CommandPalette, ProjectModal, QuickAdd } from './components/overlays.js
 import TasksView from './views/TasksView.jsx';
 import Dashboard from './views/Dashboard.jsx';
 import Home from './views/Home.jsx';
+import Delegated from './views/Delegated.jsx';
+import { ErrorBoundary, OfflineBanner, NotifyPrompt } from './components/reliability.jsx';
 import { Inbox, Login, Settings, Team } from './views/pages.jsx';
 import Digest from './views/Digest.jsx';
 
@@ -51,7 +53,7 @@ function Shell({ theme, setTheme }) {
       if (e.key === '/') { e.preventDefault(); setPalette(true); }
       if (e.key === 'g') window.__qcG = Date.now();
       else if (window.__qcG && Date.now() - window.__qcG < 1000) {
-        const map = { h: 'home', d: 'dashboard', m: 'my', a: 'all', i: 'inbox', t: 'team', s: 'settings', r: 'digest' };
+        const map = { h: 'home', d: 'dashboard', m: 'my', a: 'all', i: 'inbox', t: 'team', s: 'settings', r: 'digest', e: 'delegated' };
         if (map[e.key]) setRoute({ view: map[e.key] });
         window.__qcG = 0;
       }
@@ -89,6 +91,7 @@ function Shell({ theme, setTheme }) {
     home: ['', ''],
     dashboard: ['Insights', 'How the main team is doing'],
     my: ['My work', 'Everything assigned to you'],
+    delegated: ['Delegated', 'Work you assigned to other people'],
     all: ['Team board', 'Every task across the main team'],
     inbox: ['Inbox', 'Assignments, mentions and updates'],
     digest: ['Digest', 'Summaries, standups and what needs attention'],
@@ -105,6 +108,7 @@ function Shell({ theme, setTheme }) {
   else if (route.view === 'digest') body = <Digest />;
   else if (route.view === 'settings') body = <Settings theme={theme} setTheme={setTheme} />;
   else if (route.view === 'dashboard') body = <Dashboard onQuickAdd={openQuickAdd} />;
+  else if (route.view === 'delegated') body = <Delegated onQuickAdd={openQuickAdd} />;
   else body = <Home onQuickAdd={openQuickAdd} />;
 
   return (
@@ -128,7 +132,9 @@ function Shell({ theme, setTheme }) {
           <button className="search-trigger" onClick={() => setPalette(true)}><Icon name="search" size={14} /> Search anything <span className="kbd">Ctrl K</span></button>
           <div className={`conn ${connected ? '' : 'off'}`} title={connected ? 'Live: everyone sees changes instantly' : 'Reconnecting to the team server…'}><i /><span>{connected ? 'Live' : 'Reconnecting'}</span></div>
         </header>
-        {body}
+        <OfflineBanner />
+        <NotifyPrompt />
+        <ErrorBoundary key={route.view + (route.id || '')}>{body}</ErrorBoundary>
       </main>
       {openTaskId && <TaskDrawer key={openTaskId} id={openTaskId} onClose={() => setOpenTaskId(null)} />}
       {quickAdd && <QuickAdd preset={quickAdd} onClose={() => setQuickAdd(null)} />}
@@ -169,6 +175,7 @@ function scopePreset(route, me) {
 function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
   const { route, setRoute, me, team, unread, taskList, projectList, canManage, signOut } = useStore();
   const myOpen = taskList.filter((t) => t.assignee_ids.includes(me.id) && t.status !== 'done').length;
+  const delegatedWaiting = taskList.filter((t) => t.status !== 'done' && t.assignments?.some((a) => a.assigned_by === me.id && a.user_id !== me.id && a.state === 'pending')).length;
   const projectCounts = useMemo(() => {
     const m = {};
     for (const t of taskList) if (t.project_id && t.status !== 'done' && !t.parent_id) m[t.project_id] = (m[t.project_id] || 0) + 1;
@@ -188,13 +195,14 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
       <div className="brand">
         <img src="./logo.png" alt="" />
         <div>
-          <div className="brand-name">Quero<span>Cura</span> Tasks</div>
+          <div className="brand-name">X-<span>factor</span></div>
           <div className="brand-team">{team.name}</div>
         </div>
       </div>
       <button className="new-task-btn" onClick={onNewTask}><Icon name="plus" size={16} stroke={2.4} /> New task <span className="kbd dark">N</span></button>
       {item('home', 'home', 'Home')}
       {item('my', 'user', 'My work', myOpen)}
+      {item('delegated', 'sub', 'Delegated', delegatedWaiting)}
       {item('inbox', 'inbox', 'Inbox', unread, true)}
 
       <div className="nav-section">Team</div>

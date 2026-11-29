@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { api, connectRealtime, desktop, getToken, setToken } from './api.js';
+import { api, connectRealtime, desktop, getToken, newKey, setToken } from './api.js';
 import { celebrate, cheer, lastPointer } from './celebrate.js';
 
 const Ctx = createContext(null);
@@ -76,6 +76,21 @@ export function StoreProvider({ children }) {
     const [data, tasks] = await Promise.all([api('/bootstrap'), api('/tasks?parent=any')]);
     dispatch({ type: 'boot', data, tasks });
     desktop?.setBadge?.(data.unread);
+    // Catch up on notifications that arrived while this device was offline or the app was closed
+    if (data.unread > 0) {
+      try {
+        const list = await api('/notifications');
+        dispatch({ type: 'notifications', list });
+        const key = `qc.lastNotified.${data.me.id}`;
+        const last = Number(localStorage.getItem(key) || 0);
+        const fresh = list.filter((n) => !n.read && n.id > last).reverse();
+        if (last && fresh.length) {
+          if (fresh.length <= 3) fresh.forEach((n) => showSystemNotification(n, () => n.task_id && setOpenTaskId(n.task_id)));
+          else showSystemNotification({ type: 'summary', message: `You have ${fresh.length} new updates: assignments, mentions and more. Open your Inbox to catch up.` }, () => setRoute({ view: 'inbox' }));
+        }
+        if (list[0]) localStorage.setItem(key, String(Math.max(last, list[0].id)));
+      } catch { /* non-fatal */ }
+    }
   }, []);
 
   useEffect(() => {
@@ -95,6 +110,7 @@ export function StoreProvider({ children }) {
       else if (type === 'activity') dispatch({ type: 'activity', entry: payload });
       else if (type === 'notification') {
         dispatch({ type: 'notification', n: payload });
+        try { localStorage.setItem(`qc.lastNotified.${payload.user_id}`, String(payload.id)); } catch { /* ignore */ }
         const open = payload.task_id ? () => setOpenTaskId(payload.task_id) : payload.type === 'digest' ? () => setRoute({ view: 'digest' }) : null;
         showSystemNotification(payload, () => open?.());
         toast(payload.message, 'notify', open ? { label: payload.task_id ? 'Open' : 'View digest', run: open } : null);
@@ -123,7 +139,7 @@ export function StoreProvider({ children }) {
           labelIds.push(l.id);
         }
         const { label_names, ...rest } = data;
-        const t = await run(api('/tasks', { method: 'POST', body: { ...rest, label_ids: labelIds } }));
+        const t = await run(api('/tasks', { method: 'POST', body: { ...rest, label_ids: labelIds, client_key: newKey() } }));
         dispatch({ type: 'task', task: t });
         return t;
       },
@@ -161,6 +177,21 @@ export function StoreProvider({ children }) {
         dispatch({ type: 'task:deleted', id });
         toast('Task deleted');
       },
+      async acceptTask(id) {
+        const t = await run(api(`/tasks/${id}/accept`, { method: 'POST' }));
+        dispatch({ type: 'task', task: t });
+        toast('Accepted. It is on your list now.', 'success');
+      },
+      async declineTask(id, reason) {
+        const t = await run(api(`/tasks/${id}/decline`, { method: 'POST', body: { reason } }));
+        dispatch({ type: 'task', task: t });
+        toast('Declined. The assigner has been told why.');
+      },
+      async nudge(id, message) {
+        const r = await run(api(`/tasks/${id}/nudge`, { method: 'POST', body: { message } }));
+        toast(`Nudge sent to ${r.nudged} ${r.nudged === 1 ? 'person' : 'people'}`, 'success');
+      },
+      async testNotification() { await run(api('/notifications/test', { method: 'POST' })); },
       async createLabel(name, color) {
         const l = await run(api('/labels', { method: 'POST', body: { name, color } }));
         dispatch({ type: 'label', label: l });
@@ -203,8 +234,12 @@ export function StoreProvider({ children }) {
 }
 
 function showSystemNotification(n, onClick) {
-  if (desktop?.notify) return desktop.notify({ title: n.type === 'digest' ? 'Your morning brief' : 'QueroCura Tasks', body: n.message, taskId: n.task_id, view: n.type === 'digest' ? 'digest' : null });
-  if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || document.hasFocus()) return;
-  const notif = new Notification('QueroCura Tasks', { body: n.message, icon: './logo.png' });
-  notif.onclick = () => { window.focus(); onClick(); };
+  const title = { digest: 'Your morning brief', assigned: 'New task for you', mention: 'You were mentioned', nudge: 'Friendly nudge', declined: 'Task declined', accepted: 'Task accepted', test: 'X-factor notifications' }[n.type] || 'X-factor';
+  if (desktop?.notify) return desktop.notify({ title, body: n.message, taskId: n.task_id, view: n.type === 'digest' ? 'digest' : n.type === 'summary' ? 'inbox' : null });
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  if (document.hasFocus() && n.type !== 'test') return; // the in-app toast already shows it
+  try {
+    const notif = new Notification(title, { body: n.message, icon: './logo.png', tag: n.id ? `xf-${n.id}` : undefined });
+    notif.onclick = () => { window.focus(); onClick(); notif.close(); };
+  } catch { /* some browsers only allow notifications from a service worker */ }
 }

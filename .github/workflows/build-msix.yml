@@ -1,7 +1,11 @@
-name: Build Windows app (.msix)
+name: Build Windows app (X-factor .msix)
 
 on:
   workflow_dispatch:
+    inputs:
+      server_url:
+        description: 'Team server address built into the app (e.g. https://xfactor.querocura.com). Leave empty to use the XFACTOR_SERVER_URL repository variable.'
+        required: false
   push:
     paths: ['client/**', 'desktop/**', '.github/workflows/build-msix.yml']
     branches: ['**']
@@ -12,6 +16,8 @@ jobs:
     env:
       MSIX_CERT_BASE64: ${{ secrets.MSIX_CERT_BASE64 }}
       MSIX_CERT_PASSWORD: ${{ secrets.MSIX_CERT_PASSWORD }}
+      # Built into the app so people can install and start without typing a server address
+      VITE_XFACTOR_SERVER: ${{ inputs.server_url || vars.XFACTOR_SERVER_URL }}
     steps:
       - uses: actions/checkout@v4
 
@@ -40,7 +46,7 @@ jobs:
             Write-Host 'No MSIX_CERT_BASE64 secret: creating a self-signed certificate (CN=QueroCura)'
             $password = [guid]::NewGuid().ToString()
             $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=QueroCura' -KeyUsage DigitalSignature `
-              -FriendlyName 'QueroCura Tasks signing' -CertStoreLocation 'Cert:\CurrentUser\My' `
+              -FriendlyName 'X-factor signing' -CertStoreLocation 'Cert:\CurrentUser\My' `
               -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}') -NotAfter (Get-Date).AddYears(3)
             Export-PfxCertificate -Cert $cert -FilePath $pfx -Password (ConvertTo-SecureString $password -AsPlainText -Force) | Out-Null
           }
@@ -50,19 +56,19 @@ jobs:
           "SIGN_PFX=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "SIGN_PASSWORD=$password" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Build MSIX
+      - name: Build MSIX and installer
         working-directory: desktop
         run: npm run dist:msix -- --publish never
 
       # Signed with the Windows SDK signtool (the one bundled with electron-builder is too old for MSIX)
-      - name: Sign MSIX
+      - name: Sign MSIX and installer
         shell: pwsh
         run: |
           $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' |
             Sort-Object { [version]$_.Directory.Parent.Name } -ErrorAction SilentlyContinue | Select-Object -Last 1
           if (-not $signtool) { throw 'signtool.exe not found' }
           Write-Host "Using $($signtool.FullName)"
-          foreach ($f in Get-ChildItem desktop/release/*.msix) {
+          foreach ($f in @(Get-ChildItem desktop/release/*.msix) + @(Get-ChildItem desktop/release/*.exe)) {
             & $signtool.FullName sign /fd SHA256 /f $env:SIGN_PFX /p $env:SIGN_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $f.FullName
             if ($LASTEXITCODE -ne 0) { throw "Signing failed for $($f.Name)" }
           }
@@ -72,12 +78,13 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path out | Out-Null
           Copy-Item desktop/release/*.msix out/
-          Copy-Item desktop/release/QueroCura-Tasks.cer out/
+          Copy-Item desktop/release/*.exe out/
+          Copy-Item desktop/release/QueroCura-Tasks.cer out/X-factor-certificate.cer
           Copy-Item desktop/install/* out/
           Get-ChildItem out | Format-Table Name, Length
 
       - uses: actions/upload-artifact@v4
         with:
-          name: QueroCura-Tasks-Windows
+          name: X-factor-Windows
           path: out/*
           if-no-files-found: error

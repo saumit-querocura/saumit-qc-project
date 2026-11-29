@@ -10,7 +10,7 @@ export function hydrate(rows) {
   const ph = placeholders(ids.length);
   const by = (list, key) => list.reduce((m, r) => ((m[r[key]] ||= []).push(r), m), {});
 
-  const assignees = by(db.prepare(`SELECT task_id, user_id FROM task_assignees WHERE task_id IN (${ph})`).all(...ids), 'task_id');
+  const assignees = by(db.prepare(`SELECT task_id, user_id, state, assigned_by, assigned_at, responded_at FROM task_assignees WHERE task_id IN (${ph}) ORDER BY assigned_at`).all(...ids), 'task_id');
   const labels = by(db.prepare(`SELECT task_id, label_id FROM task_labels WHERE task_id IN (${ph})`).all(...ids), 'task_id');
   const blockers = by(
     db.prepare(`SELECT d.task_id, d.blocked_by_id, t.status FROM task_dependencies d JOIN tasks t ON t.id = d.blocked_by_id WHERE d.task_id IN (${ph})`).all(...ids),
@@ -27,6 +27,7 @@ export function hydrate(rows) {
   return rows.map((t) => ({
     ...t,
     assignee_ids: (assignees[t.id] || []).map((a) => a.user_id),
+    assignments: (assignees[t.id] || []).map(({ task_id, ...a }) => a),
     label_ids: (labels[t.id] || []).map((l) => l.label_id),
     blocked_by: (blockers[t.id] || []).map((b) => ({ id: b.blocked_by_id, done: b.status === 'done' })),
     is_blocked: (blockers[t.id] || []).some((b) => b.status !== 'done'),
@@ -89,9 +90,10 @@ export function setAssignees(taskId, userIds, actorId) {
   const added = next.filter((u) => !before.includes(u));
   const removed = before.filter((u) => !next.includes(u));
   const del = db.prepare('DELETE FROM task_assignees WHERE task_id = ? AND user_id = ?');
-  const ins = db.prepare('INSERT OR IGNORE INTO task_assignees (task_id, user_id, assigned_by) VALUES (?, ?, ?)');
+  const ins = db.prepare('INSERT OR IGNORE INTO task_assignees (task_id, user_id, assigned_by, state, responded_at) VALUES (?, ?, ?, ?, ?)');
   removed.forEach((u) => del.run(taskId, u));
-  added.forEach((u) => ins.run(taskId, u, actorId));
+  // Assigning yourself needs no acceptance; assigning someone else waits for them to accept.
+  added.forEach((u) => (u === actorId ? ins.run(taskId, u, actorId, 'accepted', new Date().toISOString()) : ins.run(taskId, u, actorId, 'pending', null)));
   return { added, removed };
 }
 

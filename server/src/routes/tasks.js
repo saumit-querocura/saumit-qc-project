@@ -52,18 +52,34 @@ r.get('/', (req, res) => {
 });
 
 // ---- create ---------------------------------------------------------------
+/** Post an optional hand-over note as a comment that @mentions the new assignees. */
+function postAssignNote(taskId, user, note, userIds) {
+  const text = String(note || '').trim().slice(0, 2000);
+  if (!text || !userIds.length) return;
+  const names = db.prepare(`SELECT id, name FROM users WHERE id IN (${userIds.map(() => '?').join(',')})`).all(...userIds);
+  const body = `${names.map((u) => `@[${u.name}](${u.id})`).join(' ')} ${text}`;
+  const info = db.prepare('INSERT INTO comments (task_id, user_id, body) VALUES (?, ?, ?)').run(taskId, user.id, body);
+  broadcast('comment:created', db.prepare('SELECT * FROM comments WHERE id = ?').get(Number(info.lastInsertRowid)));
+}
+
 r.post('/', (req, res) => {
   const b = req.body || {};
   const err = validate(b, false);
   if (err) return bad(res, err);
+  // Idempotency: a retried request with the same client_key returns the task created the first time.
+  const clientKey = b.client_key ? String(b.client_key).slice(0, 80) : null;
+  if (clientKey) {
+    const existing = db.prepare('SELECT id FROM tasks WHERE client_key = ?').get(clientKey);
+    if (existing) return res.status(200).json(getTask(existing.id));
+  }
   const status = b.status || 'todo';
   const maxPos = db.prepare('SELECT COALESCE(MAX(position), 0) p FROM tasks WHERE status = ?').get(status).p;
   const id = tx(() => {
-    const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, parent_id, creator_id, start_date, due_date, estimate_hours, recurrence, position, completed_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, parent_id, creator_id, start_date, due_date, estimate_hours, recurrence, position, completed_at, client_key)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       String(b.title).trim(), b.description || '', status, b.priority || 'medium', b.project_id || null, b.parent_id || null,
       req.user.id, b.start_date || null, b.due_date || null, b.estimate_hours ?? null, b.recurrence || null, maxPos + 1024,
-      status === 'done' ? now() : null
+      status === 'done' ? now() : null, clientKey
     );
     const id = Number(info.lastInsertRowid);
     const { added } = setAssignees(id, b.assignee_ids || [], req.user.id);
@@ -72,7 +88,8 @@ r.post('/', (req, res) => {
     logActivity(id, req.user.id, 'created', { title: b.title });
     if (added.length) {
       logActivity(id, req.user.id, 'assigned', { user_ids: added });
-      notify(added, { actorId: req.user.id, taskId: id, type: 'assigned', message: `${req.user.name} assigned you “${b.title}”` });
+      notify(added, { actorId: req.user.id, taskId: id, type: 'assigned', message: `${req.user.name} assigned you “${b.title}”${b.assign_note ? `: “${String(b.assign_note).trim().slice(0, 80)}”` : ''}` });
+      postAssignNote(id, req.user, b.assign_note, added.filter((u) => u !== req.user.id));
     }
     return id;
   });
@@ -144,7 +161,8 @@ function applyPatch(id, b, user) {
       const title = b.title || before.title;
       if (added.length) {
         logActivity(id, user.id, 'assigned', { user_ids: added });
-        notify(added, { actorId: user.id, taskId: id, type: 'assigned', message: `${user.name} assigned you “${title}”` });
+        notify(added, { actorId: user.id, taskId: id, type: 'assigned', message: `${user.name} assigned you “${title}”${b.assign_note ? `: “${String(b.assign_note).trim().slice(0, 80)}”` : ''}` });
+        postAssignNote(id, user, b.assign_note, added.filter((u) => u !== user.id));
       }
       if (removed.length) logActivity(id, user.id, 'unassigned', { user_ids: removed });
     }
@@ -208,6 +226,54 @@ r.delete('/:id', (req, res) => {
   broadcast('task:deleted', { id });
   if (t.parent_id) broadcastTask(t.parent_id);
   res.json({ ok: true });
+});
+
+// ---- assignment workflow --------------------------------------------------
+r.post('/:id/accept', (req, res) => {
+  const id = Number(req.params.id);
+  const a = db.prepare('SELECT * FROM task_assignees WHERE task_id = ? AND user_id = ?').get(id, req.user.id);
+  if (!a) return bad(res, 'This task is not assigned to you', 404);
+  if (a.state !== 'accepted') {
+    db.prepare("UPDATE task_assignees SET state = 'accepted', responded_at = ? WHERE task_id = ? AND user_id = ?").run(now(), id, req.user.id);
+    const t = db.prepare('SELECT title FROM tasks WHERE id = ?').get(id);
+    logActivity(id, req.user.id, 'accepted', {});
+    if (a.assigned_by) notify([a.assigned_by], { actorId: req.user.id, taskId: id, type: 'accepted', message: `${req.user.name} accepted “${t.title}”` });
+  }
+  res.json(broadcastTask(id));
+});
+
+r.post('/:id/decline', (req, res) => {
+  const id = Number(req.params.id);
+  const reason = String(req.body?.reason || '').trim().slice(0, 1000);
+  if (!reason) return bad(res, 'Please say why, so the person who assigned it can plan around it');
+  const a = db.prepare('SELECT * FROM task_assignees WHERE task_id = ? AND user_id = ?').get(id, req.user.id);
+  if (!a) return bad(res, 'This task is not assigned to you', 404);
+  const t = db.prepare('SELECT title, creator_id FROM tasks WHERE id = ?').get(id);
+  tx(() => {
+    db.prepare('DELETE FROM task_assignees WHERE task_id = ? AND user_id = ?').run(id, req.user.id);
+    const target = a.assigned_by || t.creator_id;
+    const body = `${target && target !== req.user.id ? `@[${userName(target)}](${target}) ` : ''}I can't take this on: ${reason}`;
+    const info = db.prepare('INSERT INTO comments (task_id, user_id, body) VALUES (?, ?, ?)').run(id, req.user.id, body);
+    broadcast('comment:created', db.prepare('SELECT * FROM comments WHERE id = ?').get(Number(info.lastInsertRowid)));
+    logActivity(id, req.user.id, 'declined', { reason });
+    if (target) notify([target], { actorId: req.user.id, taskId: id, type: 'declined', message: `${req.user.name} declined “${t.title}”: ${reason.slice(0, 80)}` });
+  });
+  res.json(broadcastTask(id));
+});
+
+r.post('/:id/nudge', (req, res) => {
+  const id = Number(req.params.id);
+  const t = db.prepare('SELECT title, status FROM tasks WHERE id = ?').get(id);
+  if (!t) return bad(res, 'Task not found', 404);
+  if (t.status === 'done') return bad(res, 'This task is already done');
+  const recent = db.prepare(`SELECT 1 FROM activity WHERE task_id = ? AND user_id = ? AND type = 'nudged' AND created_at > ?`).get(id, req.user.id, new Date(Date.now() - 3600e3).toISOString());
+  if (recent) return bad(res, 'You already nudged about this task in the last hour', 429);
+  const targets = db.prepare('SELECT user_id FROM task_assignees WHERE task_id = ? AND user_id <> ?').all(id, req.user.id).map((x) => x.user_id);
+  if (!targets.length) return bad(res, 'Nobody else is assigned to nudge');
+  const msg = String(req.body?.message || '').trim().slice(0, 140);
+  logActivity(id, req.user.id, 'nudged', { user_ids: targets });
+  notify(targets, { actorId: req.user.id, taskId: id, type: 'nudge', message: `${req.user.name} nudged you about “${t.title}”${msg ? `: ${msg}` : ''}` });
+  res.json({ ok: true, nudged: targets.length });
 });
 
 // ---- checklist ------------------------------------------------------------

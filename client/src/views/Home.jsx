@@ -1,18 +1,21 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { addDays, dueInfo, PRIORITY, sortTasks, timeAgo, toDateStr, todayStr } from '../lib.js';
 import { Avatar, Check, Icon } from '../components/ui.jsx';
+import { DeclineModal } from '../components/assign.jsx';
 
 const DAILY_GOAL = 3;
 const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
 
 /** The personal home: today's progress, what to do next, and the team's wins. */
 export default function Home({ onQuickAdd }) {
-  const { me, taskList, users, projects, setOpenTaskId, updateTask, setRoute } = useStore();
+  const { me, taskList, users, projects, setOpenTaskId, updateTask, setRoute, acceptTask } = useStore();
+  const [declining, setDeclining] = useState(null);
   const today = todayStr();
 
-  const { mine, doneToday, upNext, later, streak, weekDone, teamWins } = useMemo(() => {
+  const { mine, doneToday, upNext, later, streak, weekDone, teamWins, pending } = useMemo(() => {
     const mine = taskList.filter((t) => t.assignee_ids.includes(me.id));
+    const pending = mine.filter((t) => t.status !== 'done' && t.assignments?.find((a) => a.user_id === me.id)?.state === 'pending');
     const localDay = (iso) => toDateStr(new Date(iso));
     const doneToday = mine.filter((t) => t.completed_at && localDay(t.completed_at) === today);
     const open = mine.filter((t) => t.status !== 'done');
@@ -40,7 +43,8 @@ export default function Home({ onQuickAdd }) {
     const weekStart = addDays(today, -6);
     const weekDone = mine.filter((t) => t.completed_at && localDay(t.completed_at) >= weekStart).length;
     const teamWins = taskList.filter((t) => t.completed_at && !t.parent_id).sort((a, b) => b.completed_at.localeCompare(a.completed_at)).slice(0, 6);
-    return { mine, doneToday, upNext: ordered.slice(0, 5), later: ordered.slice(5), streak, weekDone, teamWins };
+    const accepted = ordered.filter((t) => !pending.includes(t));
+    return { mine, doneToday, upNext: accepted.slice(0, 5), later: accepted.slice(5), streak, weekDone, teamWins, pending };
   }, [taskList, me.id, today]);
 
   const hour = new Date().getHours();
@@ -71,6 +75,29 @@ export default function Home({ onQuickAdd }) {
           <div className="home-stat"><b>{weekDone}</b><span>this week</span></div>
         </div>
       </section>
+
+      {pending.length > 0 && (
+        <section className="soft-panel incoming">
+          <header className="soft-h"><h2>New for you</h2><span className="muted">{pending.length} waiting for your answer</span></header>
+          <ul className="incoming-list">
+            {pending.map((t) => {
+              const a = t.assignments.find((x) => x.user_id === me.id);
+              return (
+                <li key={t.id}>
+                  <Avatar user={users[a.assigned_by]} size={32} />
+                  <div className="in-body" onClick={() => setOpenTaskId(t.id)}>
+                    <span className="in-title">{t.title}</span>
+                    <span className="muted small">from {users[a.assigned_by]?.name.split(' ')[0] || 'someone'} · {timeAgo(a.assigned_at)}{t.due_date ? ` · due ${dueInfo(t).text}` : ''}{t.priority === 'urgent' || t.priority === 'high' ? ` · ${PRIORITY[t.priority].label} priority` : ''}</span>
+                  </div>
+                  <button className="btn sm" onClick={() => setDeclining(t)}>Decline</button>
+                  <button className="btn sm primary" onClick={() => acceptTask(t.id).catch(() => {})}><Icon name="check" size={13} /> Accept</button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+      {declining && <DeclineModal task={declining} onClose={() => setDeclining(null)} />}
 
       <div className="home-grid">
         <section className="soft-panel">

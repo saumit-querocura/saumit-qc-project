@@ -3,6 +3,7 @@ import { useStore } from '../store.jsx';
 import { api } from '../api.js';
 import { fmtMinutes, renderMentions, STATUS, PRIORITY, timeAgo } from '../lib.js';
 import { Avatar, Check, Icon, LabelChip, Picker, PriorityBadge, StatusPill, priorityOptions, statusOptions, useUserOptions } from './ui.jsx';
+import { NudgeButton, PendingBanner } from './assign.jsx';
 
 const FIELD_LABEL = { title: 'title', status: 'status', priority: 'priority', due_date: 'due date', project_id: 'project', estimate_hours: 'estimate', recurrence: 'repeat', description: 'description' };
 
@@ -51,6 +52,7 @@ export default function TaskDrawer({ id, onClose }) {
           <button className="btn sm" onClick={() => (running ? stopTimer() : startTimer(id))} style={running ? { color: 'var(--coral)', borderColor: 'var(--coral)' } : null}>
             <Icon name={running ? 'stop' : 'play'} size={13} /> {running ? 'Stop timer' : 'Start timer'}
           </button>
+          <NudgeButton task={t} />
           {canDelete && <button className="icon-btn" title="Delete task" onClick={() => { if (confirm('Delete this task and its subtasks?')) deleteTask(id).then(onClose); }}><Icon name="trash" /></button>}
           <button className="icon-btn" title="Close (Esc)" onClick={onClose}><Icon name="close" /></button>
         </div>
@@ -58,6 +60,7 @@ export default function TaskDrawer({ id, onClose }) {
         <div className="drawer-b">
           <div className="drawer-main">
             <TitleEditor value={t.title} onSave={(title) => title !== t.title && set({ title })} />
+            <PendingBanner task={t} />
             {t.is_blocked && (
               <div className="chip blocked" style={{ padding: '6px 10px', marginBottom: 10 }}>
                 <Icon name="lock" size={12} /> Blocked by {t.blocked_by.filter((b) => !b.done).map((b) => `#${b.id}`).join(', ')}; it can't be completed until those are done.
@@ -120,11 +123,18 @@ export default function TaskDrawer({ id, onClose }) {
               <Picker multi options={userOptions} value={t.assignee_ids} onChange={(assignee_ids) => set({ assignee_ids })} placeholder="Assign to…"
                 renderButton={() => (
                   <button className="picker-btn">
-                    {t.assignee_ids.length ? t.assignee_ids.map((u) => (
-                      <span key={u} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><Avatar user={users[u]} size={22} showPresence /><span style={{ fontWeight: 600, fontSize: 13 }}>{users[u]?.name.split(' ')[0]}</span></span>
-                    )) : <span className="ph">Assign someone</span>}
+                    {t.assignee_ids.length ? t.assignee_ids.map((u) => {
+                      const st = t.assignments?.find((a) => a.user_id === u)?.state;
+                      return (
+                        <span key={u} className="assignee-chip" title={st === 'pending' ? 'Waiting for them to accept' : 'Accepted'}>
+                          <Avatar user={users[u]} size={22} showPresence /><span>{users[u]?.name.split(' ')[0]}</span>
+                          {st === 'pending' && <i className="waiting-dot" aria-label="waiting to accept" />}
+                        </span>
+                      );
+                    }) : <span className="ph">Assign someone</span>}
                   </button>
                 )} />
+              {t.assignments?.some((a) => a.state === 'pending') && <span className="hint"><i className="waiting-dot inline" /> waiting to accept</span>}
               {!t.assignee_ids.includes(me.id) && <button className="btn ghost sm" style={{ justifySelf: 'start' }} onClick={() => set({ assignee_ids: [...t.assignee_ids, me.id] })}>Assign to me</button>}
             </div>
             <div className="prop">
@@ -354,6 +364,9 @@ function describe(a, users, projects) {
     case 'dependency_added': return `marked this as blocked by #${d.blocked_by_id}`;
     case 'dependency_removed': return `removed blocker #${d.blocked_by_id}`;
     case 'time_logged': return `logged ${fmtMinutes(d.minutes)}`;
+    case 'accepted': return 'accepted the task';
+    case 'declined': return `declined the task${d.reason ? `: “${d.reason}”` : ''}`;
+    case 'nudged': return `nudged ${names(d.user_ids)}`;
     case 'changed': {
       const f = FIELD_LABEL[d.field] || d.field;
       if (d.field === 'description') return 'updated the description';

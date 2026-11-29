@@ -1,6 +1,8 @@
-# QueroCura Tasks
+# X-factor
 
-QueroCura Tasks is the internal task-management and organising app for the **QueroCura main team**. It uses the colours, fonts and logo from querocura.com. Everyone who signs in is a member of the main team, and anyone can create work and assign it to anyone else. Changes show up for everyone straight away.
+*by QueroCura*
+
+X-factor is the internal task-management and organising app for the **QueroCura main team**. It uses the colours, fonts and logo from querocura.com. Everyone who signs in is a member of the main team, and anyone can create work and assign it to anyone else. Changes show up for everyone straight away.
 
 It ships as a **Windows `.msix` desktop app**. The same UI also runs in any browser.
 
@@ -16,6 +18,22 @@ It ships as a **Windows `.msix` desktop app**. The same UI also runs in any brow
 
 ## Features
 
+- **Assigning work to others.**
+  - The New task dialog has a visible **Assign to…** list showing each person's open and overdue counts, with the **least busy** person marked. You can add an optional **message** that is sent with the notification.
+  - An assignment stays **waiting** until the person **accepts** it. They can also **decline** it with a reason, which goes back to the assigner as a comment and a notification. Assigning yourself needs no acceptance.
+  - New assignments appear at the top of Home under **New for you**, with Accept and Decline buttons.
+  - **Delegated** lists everything you've handed out, grouped by person: waiting, accepted, overdue and completed.
+  - **Nudge** sends a reminder notification, at most once an hour per task.
+- **Desktop notifications** for new assignments, accept/decline, @mentions, nudges, comments on your work and the morning brief:
+  - In the Windows app they are native toasts. The app starts with Windows and stays in the tray, so notifications arrive even when the window is closed.
+  - Anything that arrived while you were offline is shown when you reconnect.
+  - The browser version asks once for permission.
+  - **Settings → Desktop notifications → Send test notification** checks the setup.
+- **Reliability:**
+  - Daily automatic database backups (the last 14 are kept), plus **Back up now** and **Download a backup** for admins and a database integrity check.
+  - Saves are retried automatically after a network blip, and a retried "create" never makes a duplicate task.
+  - An offline banner, automatic reconnect and resync, and an error screen with a reload button instead of a blank page.
+  - Clean shutdown on restart, and an API test suite that runs on every push.
 - **A home screen built to motivate.** A friendly greeting and a ring showing progress toward a daily goal of 3 tasks. Your **streak** of working days with at least one task finished. An **Up next** list ranked overdue → due today → in progress → urgent, where one click marks a task done. A **Team wins** feed of what colleagues just finished. Finishing a task sets off a small confetti burst in QueroCura colours, which is switched off for anyone who has reduced motion turned on.
 - **Simple navigation.** Home, My work and Inbox; then a Team section with Board, Digest, Insights and People; then Projects. Filters sit behind one **Filter** button and show as removable chips. Phones get a bottom tab bar.
 
@@ -40,7 +58,7 @@ It ships as a **Windows `.msix` desktop app**. The same UI also runs in any brow
 - **Speed tools:**
   - `Ctrl+K` command palette
   - `N` for a new task
-  - `g` then `h`/`m`/`a`/`i`/`r`/`d`/`t`/`s` (Home, My work, Team board, Inbox, Digest, Insights, People, Settings) to jump between pages
+  - `g` then `h`/`m`/`e`/`a`/`i`/`r`/`d`/`t`/`s` (Home, My work, Delegated, Team board, Inbox, Digest, Insights, People, Settings) to jump between pages
   - **smart quick-add**: `Prepare report @maria #ops !high ^fri +onboarding ~2h`
 - **Light and dark themes** in QueroCura navy, teal and mint. Fonts are bundled, so the app works offline from Google Fonts.
 - **CSV export** of all tasks.
@@ -73,8 +91,8 @@ To serve the web UI from the same address, also build it once with `npm install 
 **With Docker:**
 
 ```bash
-docker build -t querocura-tasks .
-docker run -d -p 4300:4300 -v querocura-data:/data --name querocura-tasks querocura-tasks
+docker build -t x-factor .
+docker compose up -d        # or: docker run -d --restart unless-stopped -p 4300:4300 -v xfactor-data:/data x-factor
 ```
 
 Settings (environment variables):
@@ -86,19 +104,32 @@ Settings (environment variables):
 | `QC_INVITE_CODE` | random | Initial team invite code (admins can change it in Settings) |
 | `TZ` | system | Time zone for the morning brief and for daily digest boundaries |
 | `QC_DIGEST` | on | Set to `off` to disable the morning-brief scheduler |
+| `QC_BACKUPS` | on | Set to `off` to disable automatic daily backups |
+| `QC_BACKUP_DIR` | `<data>/backups` | Where backups are written (ideally a different disk) |
+| `QC_BACKUP_KEEP` | `14` | How many automatic backups to keep |
 
 **Demo data:** `npm run seed --prefix server` fills an *empty* database with sample people, projects and tasks. The admin login is `admin@querocura.com` / `querocura123`.
 
 > For use outside your office network, put the server behind HTTPS (for example Caddy or nginx with a certificate). The desktop app then connects to `https://tasks.yourdomain…`.
 
-## 2. Install the Windows app (.msix)
+## 2. Send the app to your team
+
+To let people **install from a single file and start straight away**, two things are needed:
+
+1. **A server address built into the app.** Set the repository variable `XFACTOR_SERVER_URL` (Settings → Secrets and variables → Actions → Variables) to your team server's address, for example `https://xfactor.querocura.com`, or type it when you run the workflow by hand. Every build then connects to that server automatically, and people just sign in.
+2. **A signing certificate Windows already trusts.** Windows only installs an `.msix` with a double-click when it is signed by a trusted publisher:
+   - **With a trusted certificate** (a commercial code-signing certificate, or Microsoft's Azure Trusted Signing service): send just the `.msix`. People double-click it, click **Install**, and they're in.
+   - **With the free self-signed certificate** (the default): Windows refuses a bare `.msix`. Send the whole zip instead, and people run `Install-X-factor.ps1` once. It trusts the certificate and installs the app.
+   - **Alternative:** the build also produces `X-factor-Setup-<version>.exe`. It installs with a double-click, but Windows SmartScreen shows "Windows protected your PC" until the publisher is trusted (**More info → Run anyway**).
+
+## 3. Install the Windows app (.msix)
 
 The **Build Windows app (.msix)** GitHub Action builds and signs the package on a Windows runner. It runs on every push that changes `client/` or `desktop/`, and you can also start it from the Actions tab.
 
-1. Open the latest run of the workflow and download the **QueroCura-Tasks-Windows** artifact.
-2. Unzip it. It contains `QueroCura-Tasks-1.0.0-x64.msix`, `QueroCura-Tasks.cer` and `Install-QueroCuraTasks.ps1`.
-3. Right-click `Install-QueroCuraTasks.ps1` and choose **Run with PowerShell**. The script trusts the QueroCura certificate on that PC (one admin prompt) and installs the app.
-4. Open **QueroCura Tasks** from the Start menu. On the sign-in screen, click **Change** and enter your team server address, for example `http://192.168.1.20:4300`.
+1. Open the latest run of the workflow and download the **X-factor-Windows** artifact.
+2. Unzip it. It contains `X-factor-1.1.0-x64.msix`, `X-factor-certificate.cer` and `Install-X-factor.ps1`.
+3. Right-click `Install-X-factor.ps1` and choose **Run with PowerShell**. The script trusts the QueroCura certificate on that PC (one admin prompt) and installs the app.
+4. Open **X-factor** from the Start menu. On the sign-in screen, click **Change** and enter your team server address, for example `http://192.168.1.20:4300`.
 
 ### Signing certificate
 
@@ -149,6 +180,8 @@ server/    Node + Express + node:sqlite + ws (REST API, live updates, auth)
   src/routes/tasks.js  tasks, checklist, comments, dependencies, time tracking
   src/index.js         auth, users, team, projects, labels, notifications, dashboard, export
   src/digest.js        team digest, standups, task catch-up summaries, morning brief scheduler
+  src/backup.js        automatic and on-demand database backups
+  test/api.test.js     end-to-end API tests (npm test)
 client/    React 19 + Vite UI (shared by browser and desktop)
 desktop/   Electron shell, tray, notifications and the electron-builder MSIX config
 .github/workflows/build-msix.yml   builds and signs the .msix on Windows
@@ -159,3 +192,9 @@ Security notes:
 - Sessions use signed JWTs that last 30 days.
 - The sign-in and sign-up endpoints are rate-limited.
 - In the desktop app the UI runs with context isolation and a sandbox, and gets only a small set of desktop features through the preload script.
+
+## Restoring a backup
+
+1. Stop the server.
+2. Copy the backup you want, for example `data/backups/xfactor-auto-….db`, over `data/querocura-tasks.db`. Delete `querocura-tasks.db-wal` and `querocura-tasks.db-shm` if they exist.
+3. Start the server again.

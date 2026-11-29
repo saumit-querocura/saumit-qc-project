@@ -1,7 +1,7 @@
 {
-  "name": "querocura-tasks",
+  "name": "x-factor",
   "private": true,
-  "description": "QueroCura Tasks: internal task management for the QueroCura main team",
+  "description": "X-factor by QueroCura: internal task management for the main team",
   "scripts": {
     "install:all": "npm install --prefix server && npm install --prefix client && npm install --prefix desktop",
     "build:web": "npm run build --prefix client",
@@ -9,6 +9,7 @@
     "seed": "npm run seed --prefix server",
     "dev:client": "npm run dev --prefix client",
     "desktop": "npm start --prefix desktop",
-    "dist:msix": "npm run dist:msix --prefix desktop"
+    "dist:msix": "npm run dist:msix --prefix desktop",
+    "test": "npm test --prefix server"
   }
 }

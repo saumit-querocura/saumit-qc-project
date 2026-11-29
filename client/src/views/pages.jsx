@@ -3,6 +3,7 @@ import { useStore } from '../store.jsx';
 import { api, desktop, getServerUrl, setServerUrl } from '../api.js';
 import { timeAgo, todayStr } from '../lib.js';
 import { Avatar, Icon, Modal, Swatches } from '../components/ui.jsx';
+import { BackupSettings, NotificationSettings } from '../components/reliability.jsx';
 
 // ---------------------------------------------------------------------------
 export function Inbox() {
@@ -11,7 +12,7 @@ export function Inbox() {
   useEffect(() => { loadNotifications().catch(() => {}); }, [loadNotifications]);
   if (!notifications) return <div className="content"><div className="hint">Loading…</div></div>;
   const list = notifications.filter((n) => filter === 'all' || (filter === 'unread' ? !n.read : n.type === filter));
-  const icon = { assigned: 'user', mention: 'comment', comment: 'comment', status: 'check', unblocked: 'link', digest: 'activity' };
+  const icon = { assigned: 'user', mention: 'comment', comment: 'comment', status: 'check', unblocked: 'link', digest: 'activity', nudge: 'bolt', accepted: 'check', declined: 'close', test: 'inbox' };
   return (
     <div className="content">
       <div style={{ display: 'flex', gap: 10, marginBottom: 14, alignItems: 'center' }}>
@@ -103,14 +104,13 @@ export function Settings({ theme, setTheme }) {
   const [pw, setPw] = useState({ current_password: '', new_password: '' });
   const [teamName, setTeamName] = useState(team.name);
   const [newLabel, setNewLabel] = useState({ name: '', color: '#7c6fdb' });
-  const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
 
   const exportCsv = async () => {
     const res = await api('/export.csv', { raw: true });
     const blob = await res.blob();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `querocura-tasks-${todayStr()}.csv`;
+    a.download = `x-factor-tasks-${todayStr()}.csv`;
     a.click();
   };
 
@@ -134,22 +134,17 @@ export function Settings({ theme, setTheme }) {
         </section>
 
         <section className="panel">
-          <div className="panel-h"><h3>Appearance & notifications</h3></div>
+          <div className="panel-h"><h3>Appearance</h3></div>
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
             <div className="seg" style={{ justifySelf: 'start' }}>
               {[['light', 'Light', 'sun'], ['dark', 'Dark', 'moon'], ['system', 'System', 'settings']].map(([k, l, i]) => (
                 <button key={k} className={theme === k ? 'on' : ''} onClick={() => setTheme(k)}><Icon name={i} size={13} />{l}</button>
               ))}
             </div>
-            {!desktop && perm !== 'unsupported' && (
-              <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                <span className="hint">Desktop notifications: <b>{perm}</b></span>
-                {perm !== 'granted' && <button className="btn sm" onClick={() => Notification.requestPermission().then(setPerm)}>Enable</button>}
-              </div>
-            )}
-            {desktop && <span className="hint">Windows notifications are on. You'll get a toast when someone assigns you a task, mentions you, or updates your work.</span>}
           </div>
         </section>
+
+        <NotificationSettings />
 
         <section className="panel">
           <div className="panel-h"><h3>Change password</h3></div>
@@ -202,6 +197,8 @@ export function Settings({ theme, setTheme }) {
             </div>
           </section>
         )}
+
+        {isAdmin && <BackupSettings />}
 
         <section className="panel">
           <div className="panel-h"><h3>Data & connection</h3></div>
@@ -273,7 +270,7 @@ export function Login() {
       <div className="auth-art">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <img src="./logo.png" alt="" style={{ width: 46, height: 42, objectFit: 'contain' }} />
-          <div className="brand-name" style={{ fontSize: 22 }}>Quero<span>Cura</span> Tasks</div>
+          <div><div className="brand-name" style={{ fontSize: 24 }}>X-<span>factor</span></div><small style={{ color: '#8f8cab' }}>by QueroCura</small></div>
         </div>
         <div>
           <h1>Care runs on <span>teamwork.</span></h1>

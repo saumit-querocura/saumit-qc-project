@@ -137,6 +137,18 @@ CREATE TABLE IF NOT EXISTS time_entries (
 CREATE INDEX IF NOT EXISTS idx_time_user ON time_entries(user_id, ended_at);
 `);
 
+// ---- migrations (add columns to databases created by earlier versions) -----
+function addColumn(table, column, ddl) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+}
+// Assignment workflow: pending (waiting for the assignee) → accepted. Declining removes the assignment.
+addColumn('task_assignees', 'state', "state TEXT NOT NULL DEFAULT 'accepted'");
+addColumn('task_assignees', 'responded_at', 'responded_at TEXT');
+// Idempotency key so a retried "create task" request never makes a duplicate.
+addColumn('tasks', 'client_key', 'client_key TEXT');
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_client_key ON tasks(client_key) WHERE client_key IS NOT NULL');
+
 // ---- settings helpers ------------------------------------------------------
 export function getSetting(key, fallback = null) {
   const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);

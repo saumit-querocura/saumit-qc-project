@@ -54,7 +54,9 @@ const ids = tasks.map(([title, p, status, priority, assignees, labels, due, est,
   const c = ago(created);
   const id = Number(ins.run(title, p === null ? null : proj[p], status, priority, uid[i % 2], due, est, (i + 1) * 1024, c, c, status === 'done' ? ago([0.2, 1, 2, 3][i % 4]) : null,
     title.startsWith('Weekly') ? 'weekly' : null).lastInsertRowid);
-  assignees.forEach((a) => db.prepare('INSERT INTO task_assignees (task_id, user_id, assigned_by) VALUES (?, ?, ?)').run(id, uid[a], uid[0]));
+  // One assignment waits for acceptance so the accept/decline flow is visible in the demo
+  const state = title.startsWith('Draft partnership') ? 'pending' : 'accepted';
+  assignees.forEach((a) => db.prepare('INSERT INTO task_assignees (task_id, user_id, assigned_by, state) VALUES (?, ?, ?, ?)').run(id, uid[a], uid[0], uid[a] === uid[0] ? 'accepted' : state));
   labels.forEach((l) => db.prepare('INSERT INTO task_labels (task_id, label_id) VALUES (?, ?)').run(id, lab[l]));
   db.prepare('INSERT INTO activity (task_id, user_id, type, data, created_at) VALUES (?, ?, ?, ?, ?)').run(id, uid[i % 2], 'created', JSON.stringify({ title }), c);
   return id;
