@@ -713,3 +713,23 @@ body { background: radial-gradient(1200px 500px at 70% -10%, rgba(126, 224, 212,
 .popover { min-width: 260px; max-width: 360px; }
 .picker-wrap .popover:has(.load-hint) { min-width: 320px; }
 .opt > span:not(.avatar) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- finding the team / hosting ---------- */
+.finding { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 30px 0; }
+.finding b { font-family: var(--display); font-size: 18px; }
+.radar { width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(circle, var(--teal) 0 8px, transparent 9px); position: relative; }
+.radar::before, .radar::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--mint); animation: radar 1.8s ease-out infinite; }
+.radar::after { animation-delay: 0.9s; }
+@keyframes radar { from { transform: scale(0.3); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
+.server-choice { display: grid; grid-template-columns: 1fr auto; text-align: left; gap: 2px 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface); }
+.server-choice svg { grid-row: span 2; align-self: center; color: var(--muted); }
+.server-choice:hover { border-color: var(--accent); }
+.or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+.or::before, .or::after { content: ''; height: 1px; background: var(--line); flex: 1; }
+.host-choice { display: flex; gap: 14px; align-items: flex-start; text-align: left; padding: 14px 16px; border-radius: 14px; border: 1px dashed var(--line-strong); background: var(--surface); }
+.host-choice svg { color: var(--accent); flex: 0 0 auto; margin-top: 2px; }
+.host-choice b { display: block; margin-bottom: 2px; }
+.host-choice span { color: var(--muted); font-size: 13px; }
+.host-choice:hover { border-color: var(--accent); background: var(--accent-soft); }
+.addr-list { display: flex; gap: 6px; flex-wrap: wrap; font-weight: 500; }
+.addr-list .chip { cursor: pointer; border: 1px solid var(--line-strong); background: var(--surface); padding: 4px 10px; font-family: ui-monospace, monospace; }

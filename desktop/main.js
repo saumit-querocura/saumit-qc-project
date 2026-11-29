@@ -1,5 +1,6 @@
 const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, shell } = require('electron');
 const path = require('node:path');
+const host = require('./host.js');
 
 const APP_ID = 'com.querocura.xfactor';
 const NAME = 'X-factor';
@@ -96,6 +97,14 @@ ipcMain.handle('autostart:set', (_e, enabled) => {
   return { managedByWindows: false, enabled: app.getLoginItemSettings().openAtLogin };
 });
 ipcMain.handle('notify:supported', () => Notification.isSupported());
+ipcMain.handle('host:status', () => host.status());
+ipcMain.handle('host:enable', async () => { host.writeConfig({ host: true }); return host.startHost(); });
+ipcMain.handle('host:disable', async () => {
+  host.writeConfig({ host: false });
+  await host.stopHost();
+  return host.status();
+});
+ipcMain.handle('discover', () => host.discover());
 
 ipcMain.on('notify', (_e, { title, body, taskId, view }) => {
   if (!Notification.isSupported()) return;
@@ -120,13 +129,24 @@ ipcMain.on('badge', (_e, count) => {
   tray?.setToolTip(count > 0 ? `${NAME}: ${count} unread` : NAME);
 });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   ensureDefaultAutoStart();
+  // Host mode: start the team server before the window loads so the UI connects straight away.
+  if (host.readConfig().host) {
+    try { await host.startHost(); } catch (e) { console.error('Could not start the team server:', e.message); }
+  }
   createWindow();
   createTray();
   app.on('activate', showWindow);
 });
 
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', async (e) => {
+  quitting = true;
+  if (host.status().running && !app.__hostStopped) {
+    e.preventDefault();
+    app.__hostStopped = true;
+    try { await host.stopHost(); } finally { app.quit(); }
+  }
+});
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

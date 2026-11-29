@@ -40,7 +40,7 @@ function rateLimit(req, res, next) {
 // ---- public ---------------------------------------------------------------
 app.get('/api/health', (_req, res) => {
   const users = db.prepare('SELECT COUNT(*) c FROM users').get().c;
-  res.json({ ok: true, app: 'x-factor', version: '1.1.0', team: getSetting('team_name'), needs_setup: users === 0 });
+  res.json({ ok: true, app: 'x-factor', version: '1.2.0', team: getSetting('team_name'), team_id: getSetting('team_id'), needs_setup: users === 0 });
 });
 
 app.post('/api/auth/register', rateLimit, (req, res) => {
@@ -326,11 +326,22 @@ function shutdown(signal) {
   stopping = true;
   console.log(`${signal} received, shutting down…`);
   timers.forEach(clearInterval);
-  server.close(() => { try { db.close(); } catch { /* already closed */ } process.exit(0); });
-  setTimeout(() => process.exit(0), 5000).unref();
+  const done = () => { try { db.close(); } catch { /* already closed */ } };
+  // Inside the desktop app (host mode) the app decides when to exit; standalone we exit ourselves.
+  const embedded = !!process.versions.electron;
+  return new Promise((resolve) => {
+    server.close(() => { done(); resolve(); if (!embedded) process.exit(0); });
+    server.closeAllConnections?.();
+    setTimeout(() => { done(); resolve(); if (!embedded) process.exit(0); }, 3000).unref();
+  });
 }
+export const stop = () => shutdown('stop');
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
+export const ready = new Promise((resolve, reject) => {
+  server.once('listening', () => resolve({ port: PORT }));
+  server.once('error', reject);
+});
 server.listen(PORT, () => {
   console.log(`X-factor server running on http://localhost:${PORT}`);
   console.log(`Database: ${DB_PATH}`);

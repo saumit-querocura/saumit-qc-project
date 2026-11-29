@@ -133,3 +133,41 @@ export function BackupSettings() {
     </section>
   );
 }
+
+/** Desktop: hosting the team on this computer, and how colleagues connect. */
+export function HostingSettings() {
+  const { toast, isAdmin } = useStore();
+  const [st, setSt] = useState(null);
+  useEffect(() => { desktop?.hostStatus?.().then(setSt).catch(() => {}); }, []);
+  if (!desktop?.hostStatus || !st) return null;
+  if (!st.running) {
+    return (
+      <section className="panel">
+        <div className="panel-h"><h3>Team server</h3><span className="tag plain">Connected as a member</span></div>
+        <div className="panel-b"><span className="hint">This computer connects to the team server hosted on another computer. It finds the server on the office network automatically, even if the server's address changes.</span></div>
+      </section>
+    );
+  }
+  return (
+    <section className="panel">
+      <div className="panel-h"><h3>Team server</h3><span className="tag accent">Hosted on this computer</span></div>
+      <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
+        <span className="hint">The team's data lives on this computer ({st.hostname}). <b>Keep it switched on and X-factor running</b> (it stays in the system tray) during work hours. Colleagues on the same network are connected automatically when they open X-factor.</span>
+        {st.addresses.length > 0 && (
+          <div className="field">If someone needs the address (for example from a browser):
+            <div className="addr-list">{st.addresses.map((a) => (
+              <button key={a.url} className="chip" onClick={() => { navigator.clipboard?.writeText(a.url); toast('Address copied'); }} title="Copy">{a.url}</button>
+            ))}</div>
+          </div>
+        )}
+        <span className="hint">Data folder: <code>{st.dataDir}</code>. Daily backups are kept in its <code>backups</code> folder.</span>
+        {isAdmin && (
+          <div><button className="btn sm danger" onClick={() => {
+            if (!confirm('Stop hosting the team on this computer? Colleagues will be disconnected until it is hosted again.')) return;
+            desktop.disableHost().then(() => { setSt({ ...st, running: false }); toast('Hosting stopped. Restart X-factor to connect to another host.'); });
+          }}>Stop hosting</button></div>
+        )}
+      </div>
+    </section>
+  );
+}

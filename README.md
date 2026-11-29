@@ -74,7 +74,23 @@ It ships as a **Windows `.msix` desktop app**. The same UI also runs in any brow
 | `+project` | project (matches the start of the name) | `+website` |
 | `~hours` | estimate | `~2h`, `~0.5` |
 
-## 1. Run the team server
+## Quick start: one office computer hosts the team (recommended)
+
+No separate server setup is needed. The X-factor desktop app can host the team itself.
+
+1. **Get the installer.** Open the latest run of **Build Windows app** in the Actions tab and download **X-factor-Windows**. It contains `X-factor-Setup-<version>.exe` and *How to install X-factor.txt*.
+2. **Host computer** (for now, your laptop): run the `.exe`. On "No team found yet", choose **Host the team on this computer**. When Windows Firewall asks, allow **Private networks**. Then create the admin account.
+3. **Everyone else:** send them the `.exe`. They double-click it (**More info → Run anyway** on the SmartScreen warning), and their app finds the host on the office network automatically. They create an account with the invite code from Settings → Team administration.
+
+How it works:
+- The host app runs the team server internally (port 4300, plus UDP 4301 so other apps can find it).
+- Colleagues' apps find it by broadcasting on the local network. They remember the team, so if the host's IP address changes they find it again by themselves.
+- The host keeps the laptop from idle-sleeping while it hosts. Closing the lid still sleeps it, and colleagues then see "Reconnecting…" until it's back.
+- Data and daily backups live in `%APPDATA%\X-factor\team-server` on the host. Settings → Team server shows the addresses, so people can also use a browser at `http://<host-ip>:4300`.
+
+Moving to an always-on machine later: copy the `team-server` folder (or a backup) to the new machine, start hosting there (either the desktop app or `server/` with Docker), and colleagues' apps follow automatically because the team ID is the same.
+
+## 1. Run the team server standalone (optional)
 
 The team server is the one shared place where accounts and tasks live. Run it on any always-on machine that everyone can reach: an office PC, a small VM or a cloud host.
 
@@ -112,7 +128,7 @@ Settings (environment variables):
 
 > For use outside your office network, put the server behind HTTPS (for example Caddy or nginx with a certificate). The desktop app then connects to `https://tasks.yourdomain…`.
 
-## 2. Send the app to your team
+## 2. Sending the installer: certificates and SmartScreen
 
 To let people **install from a single file and start straight away**, two things are needed:
 

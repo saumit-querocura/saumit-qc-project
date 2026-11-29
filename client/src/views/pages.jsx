@@ -3,7 +3,7 @@ import { useStore } from '../store.jsx';
 import { api, desktop, getServerUrl, setServerUrl } from '../api.js';
 import { timeAgo, todayStr } from '../lib.js';
 import { Avatar, Icon, Modal, Swatches } from '../components/ui.jsx';
-import { BackupSettings, NotificationSettings } from '../components/reliability.jsx';
+import { BackupSettings, HostingSettings, NotificationSettings } from '../components/reliability.jsx';
 
 // ---------------------------------------------------------------------------
 export function Inbox() {
@@ -198,6 +198,7 @@ export function Settings({ theme, setTheme }) {
           </section>
         )}
 
+        <HostingSettings />
         {isAdmin && <BackupSettings />}
 
         <section className="panel">
@@ -237,21 +238,54 @@ function DigestSettings() {
 }
 
 // ---------------------------------------------------------------------------
+/** Finds the team server: the saved/built-in address first, then (desktop) the office network. */
+export async function locateServer() {
+  const tryHealth = async () => { try { const h = await api('/health', { retries: 0 }); return h.app === 'x-factor' || h.ok ? h : null; } catch { return null; } };
+  const h = await tryHealth();
+  if (h) { try { localStorage.setItem('qc.team_id', h.team_id || ''); } catch { /* ignore */ } return { state: 'ok', health: h }; }
+  if (!desktop?.discover) return { state: 'none' };
+  const found = await desktop.discover().catch(() => []);
+  let known = null;
+  try { known = localStorage.getItem('qc.team_id'); } catch { /* ignore */ }
+  const mine = found.filter((f) => !known || f.team_id === known);
+  const list = mine.length ? mine : found;
+  const unique = [...new Map(list.map((f) => [f.team_id, f])).values()];
+  if (unique.length === 1) {
+    setServerUrl(unique[0].url);
+    const h2 = await tryHealth();
+    if (h2) { try { localStorage.setItem('qc.team_id', h2.team_id || ''); } catch { /* ignore */ } return { state: 'ok', health: h2, found: true }; }
+  }
+  if (unique.length > 1) return { state: 'choose', servers: unique };
+  return { state: 'none' };
+}
+
 export function Login() {
   const { signedIn } = useStore();
   const [mode, setMode] = useState('login');
   const [f, setF] = useState({ name: '', email: '', password: '', invite_code: '' });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [health, setHealth] = useState(null);
+  const [conn, setConn] = useState({ state: 'checking' });
   const [server, setServer] = useState(getServerUrl());
   const [editServer, setEditServer] = useState(false);
 
-  const check = () => {
-    setHealth(null);
-    api('/health').then((h) => { setHealth(h); if (h.needs_setup) setMode('register'); }).catch((e) => setHealth({ error: e.message }));
+  const check = async () => {
+    setConn({ state: 'checking' });
+    const r = await locateServer();
+    setConn(r);
+    setServer(getServerUrl());
+    if (r.health?.needs_setup) setMode('register');
   };
-  useEffect(check, []);
+  useEffect(() => { check(); }, []);
+
+  const host = async () => {
+    setConn({ state: 'starting' });
+    try {
+      await desktop.enableHost();
+      setServerUrl('http://localhost:4300');
+      await check();
+    } catch (e) { setConn({ state: 'none', error: e.message }); }
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -263,7 +297,83 @@ export function Login() {
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
   };
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const health = conn.health;
   const first = health?.needs_setup;
+
+  const manual = editServer ? (
+    <div style={{ display: 'flex', gap: 8 }}>
+      <input className="input sm" style={{ flex: 1 }} value={server} onChange={(e) => setServer(e.target.value)} placeholder="http://192.168.1.20:4300" />
+      <button type="button" className="btn sm" onClick={() => { setServerUrl(server); setEditServer(false); check(); }}>Connect</button>
+    </div>
+  ) : null;
+
+  let body;
+  if (conn.state === 'checking' || conn.state === 'starting') {
+    body = (
+      <div className="auth-card">
+        <div className="finding"><span className="radar" /><b>{conn.state === 'starting' ? 'Starting the team server on this computer…' : 'Looking for your team…'}</b><span className="hint">{conn.state === 'starting' ? 'If Windows asks, choose “Allow” so colleagues can connect.' : 'Checking the office network for X-factor.'}</span></div>
+      </div>
+    );
+  } else if (conn.state === 'choose') {
+    body = (
+      <div className="auth-card">
+        <h2>Choose your team</h2>
+        <p className="hint" style={{ margin: 0 }}>More than one X-factor team was found on this network.</p>
+        {conn.servers.map((sv) => (
+          <button key={sv.team_id} className="server-choice" onClick={() => { setServerUrl(sv.url); check(); }}>
+            <b>{sv.team}</b><span className="hint">hosted on {sv.host} · {sv.address}</span><Icon name="chevron" size={14} />
+          </button>
+        ))}
+      </div>
+    );
+  } else if (conn.state === 'none') {
+    body = (
+      <div className="auth-card">
+        <h2>{desktop ? 'No team found yet' : "Can't reach the team server"}</h2>
+        {desktop ? (
+          <>
+            <p className="hint" style={{ margin: 0 }}>If your team already uses X-factor, make sure you're on the office network and the host computer is switched on with X-factor open, then search again.</p>
+            <button className="btn primary" style={{ justifyContent: 'center', padding: 11 }} onClick={check}><Icon name="search" size={14} /> Search again</button>
+            <div className="or"><span>or, if you're setting X-factor up for the team</span></div>
+            <button className="host-choice" onClick={host}>
+              <Icon name="home" size={20} />
+              <div><b>Host the team on this computer</b><span>This computer keeps the team's data and colleagues connect to it automatically. Keep it switched on during work hours.</span></div>
+            </button>
+          </>
+        ) : <p className="hint" style={{ margin: 0 }}>The team server at <code>{getServerUrl()}</code> isn't answering. Check that the host computer is on, then try again.</p>}
+        {conn.error && <div className="error-text">{conn.error}</div>}
+        {manual || <button type="button" className="btn ghost sm" style={{ justifySelf: 'center' }} onClick={() => setEditServer(true)}>Enter the server address manually</button>}
+      </div>
+    );
+  } else {
+    body = (
+      <form className="auth-card" onSubmit={submit}>
+        <h2>{first ? 'Set up your team' : mode === 'login' ? 'Welcome back' : 'Join the main team'}</h2>
+        <p className="hint" style={{ margin: 0 }}>
+          {first ? 'You are the first one here. This account becomes the team admin.' : mode === 'login' ? 'Sign in with your X-factor account.' : 'Create your account with the invite code from your admin.'}
+        </p>
+        {mode === 'register' && <label className="field">Full name<input className="input" required value={f.name} onChange={set('name')} autoComplete="name" /></label>}
+        <label className="field">Email<input className="input" type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></label>
+        <label className="field">Password<input className="input" type="password" required minLength={mode === 'register' ? 8 : undefined} value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
+        {mode === 'register' && !first && <label className="field">Team invite code<input className="input" required value={f.invite_code} onChange={set('invite_code')} style={{ textTransform: 'uppercase', letterSpacing: '0.1em' }} /></label>}
+        {err && <div className="error-text">{err}</div>}
+        <button className="btn primary" style={{ justifyContent: 'center', padding: '11px' }} disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : first ? 'Create admin account' : 'Create account'}</button>
+        {!first && (
+          <div className="auth-switch">
+            {mode === 'login' ? <>New to the team? <button type="button" onClick={() => setMode('register')}>Create an account</button></> : <>Already have an account? <button type="button" onClick={() => setMode('login')}>Sign in</button></>}
+          </div>
+        )}
+        {manual || (
+          <div className="server-line">
+            <i className="dot" style={{ borderRadius: '50%', background: 'var(--teal)' }} />
+            <span>{health.team}</span>
+            <code title={getServerUrl()}>{getServerUrl().replace(/^https?:\/\//, '')}</code>
+            <button type="button" className="btn ghost sm" onClick={() => setEditServer(true)}>Change</button>
+          </div>
+        )}
+      </form>
+    );
+  }
 
   return (
     <div className="auth">
@@ -274,49 +384,17 @@ export function Login() {
         </div>
         <div>
           <h1>Care runs on <span>teamwork.</span></h1>
-          <p>The QueroCura internal workspace for planning, assigning and tracking everything the team does, live for everyone.</p>
+          <p>The QueroCura workspace for planning, assigning and tracking everything the team does, live for everyone.</p>
           <ul>
-            <li><i>✓</i> Assign work to anyone on the main team</li>
+            <li><i>✓</i> Assign work to anyone, and see who accepted it</li>
+            <li><i>✓</i> Your day at a glance, with a goal and a streak</li>
             <li><i>✓</i> Board, list and calendar views with drag & drop</li>
-            <li><i>✓</i> Dependencies, subtasks, checklists and time tracking</li>
-            <li><i>✓</i> Live updates, @mentions and Windows notifications</li>
+            <li><i>✓</i> Live updates and Windows notifications</li>
           </ul>
         </div>
         <small style={{ color: '#8f8cab' }}>Internal use only · QueroCura</small>
       </div>
-      <div className="auth-form">
-        <form className="auth-card" onSubmit={submit}>
-          <h2>{first ? 'Set up your team' : mode === 'login' ? 'Welcome back' : 'Join the main team'}</h2>
-          <p className="hint" style={{ margin: 0 }}>
-            {first ? 'No accounts exist yet. The first account becomes the team admin.' : mode === 'login' ? 'Sign in with your QueroCura account.' : 'Create your account with the invite code from your admin.'}
-          </p>
-          {mode === 'register' && <label className="field">Full name<input className="input" required value={f.name} onChange={set('name')} autoComplete="name" /></label>}
-          <label className="field">Email<input className="input" type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></label>
-          <label className="field">Password<input className="input" type="password" required minLength={mode === 'register' ? 8 : undefined} value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
-          {mode === 'register' && !first && <label className="field">Team invite code<input className="input" required value={f.invite_code} onChange={set('invite_code')} style={{ textTransform: 'uppercase', letterSpacing: '0.1em' }} /></label>}
-          {err && <div className="error-text">{err}</div>}
-          <button className="btn primary" style={{ justifyContent: 'center', padding: '11px' }} disabled={busy || health?.error}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : first ? 'Create admin account' : 'Create account'}</button>
-          {!first && (
-            <div className="auth-switch">
-              {mode === 'login' ? <>New to the team? <button type="button" onClick={() => setMode('register')}>Create an account</button></> : <>Already have an account? <button type="button" onClick={() => setMode('login')}>Sign in</button></>}
-            </div>
-          )}
-          {editServer ? (
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input className="input sm" style={{ flex: 1 }} value={server} onChange={(e) => setServer(e.target.value)} placeholder="http://192.168.1.20:4300" />
-              <button type="button" className="btn sm" onClick={() => { setServerUrl(server); setEditServer(false); check(); }}>Connect</button>
-            </div>
-          ) : (
-            <div className="server-line">
-              <i className="dot" style={{ borderRadius: '50%', background: health?.error ? 'var(--coral)' : health ? 'var(--teal)' : 'var(--line-strong)' }} />
-              <span>{health?.error ? 'Offline' : health ? health.team : 'Checking…'}</span>
-              <code title={getServerUrl()}>{getServerUrl()}</code>
-              <button type="button" className="btn ghost sm" onClick={() => setEditServer(true)}>Change</button>
-            </div>
-          )}
-          {health?.error && <div className="hint">{health.error}. Make sure the team server is running, or change the address above.</div>}
-        </form>
-      </div>
+      <div className="auth-form">{body}</div>
     </div>
   );
 }

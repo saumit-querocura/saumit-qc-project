@@ -161,6 +161,7 @@ export function setSetting(key, value) {
 if (!getSetting('jwt_secret')) setSetting('jwt_secret', process.env.QC_JWT_SECRET || crypto.randomBytes(48).toString('hex'));
 if (!getSetting('invite_code')) setSetting('invite_code', process.env.QC_INVITE_CODE || crypto.randomBytes(4).toString('hex').toUpperCase());
 if (!getSetting('team_name')) setSetting('team_name', 'QueroCura Main Team');
+if (!getSetting('team_id')) setSetting('team_id', crypto.randomUUID());
 
 export function tx(fn) {
   db.exec('BEGIN');

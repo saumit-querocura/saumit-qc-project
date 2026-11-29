@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { api, connectRealtime, desktop, getToken, newKey, setToken } from './api.js';
+import { api, connectRealtime, desktop, getServerUrl, getToken, newKey, setServerUrl, setToken } from './api.js';
 import { celebrate, cheer, lastPointer } from './celebrate.js';
 
 const Ctx = createContext(null);
@@ -124,6 +124,21 @@ export function StoreProvider({ children }) {
   }, [authed, boot, toast]);
 
   useEffect(() => { desktop?.setBadge?.(s.unread); }, [s.unread]);
+
+  // Desktop: if the host computer's network address changed, find the same team again automatically.
+  useEffect(() => {
+    if (!authed || s.connected || !desktop?.discover) return;
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      let teamId = null;
+      try { teamId = localStorage.getItem('qc.team_id'); } catch { /* ignore */ }
+      if (!teamId) return;
+      const found = await desktop.discover().catch(() => []);
+      const same = found.find((f) => f.team_id === teamId && f.url !== getServerUrl());
+      if (!cancelled && same) { setServerUrl(same.url); toast(`Reconnected to ${same.team} at its new address`, 'success'); }
+    }, 8000);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [authed, s.connected, toast]);
 
   const subscribe = useCallback((fn) => { listeners.current.add(fn); return () => listeners.current.delete(fn); }, []);
 

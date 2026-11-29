@@ -1,4 +1,4 @@
-name: Build Windows app (X-factor .msix)
+name: Build Windows app (X-factor .exe + .msix)
 
 on:
   workflow_dispatch:
