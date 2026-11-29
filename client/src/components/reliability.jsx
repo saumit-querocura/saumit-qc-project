@@ -171,3 +171,54 @@ export function HostingSettings() {
     </section>
   );
 }
+
+function useUpdateState() {
+  const [st, setSt] = useState(null);
+  useEffect(() => {
+    if (!desktop?.updateStatus) return;
+    desktop.updateStatus().then(setSt).catch(() => {});
+    return desktop.onUpdate?.(setSt);
+  }, []);
+  return st;
+}
+
+/** Desktop: a quiet banner once a new version has downloaded. */
+export function UpdateBanner() {
+  const st = useUpdateState();
+  const [later, setLater] = useState(false);
+  if (!st || st.state !== 'ready' || later) return null;
+  return (
+    <div className="update-banner" role="status">
+      <Icon name="download" size={16} />
+      <span><b>X-factor {st.next} is ready.</b> Restart to update; it only takes a few seconds. Otherwise it installs automatically when you're away.</span>
+      <button className="btn sm primary" onClick={() => desktop.installUpdate()}>Restart now</button>
+      <button className="btn sm ghost" onClick={() => setLater(true)}>Later</button>
+    </div>
+  );
+}
+
+/** Settings card: version and updates. */
+export function UpdateSettings() {
+  const st = useUpdateState();
+  if (!desktop?.updateStatus || !st) return null;
+  const label = {
+    idle: 'Automatic updates are on', checking: 'Checking for updates…', 'up-to-date': 'You have the latest version',
+    downloading: `Downloading ${st.next || 'update'}… ${st.percent || 0}%`, ready: `Version ${st.next} is ready to install`,
+    error: st.error || 'Could not check for updates', unsupported: 'Automatic updates run in the installed Windows app',
+  }[st.state] || st.state;
+  return (
+    <section className="panel">
+      <div className="panel-h"><h3>App version</h3><span className="tag plain">X-factor {st.version}</span></div>
+      <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
+        <span className="hint">{label}. X-factor checks for new versions every few hours, downloads them in the background and installs them when you restart, or by itself when you're away.</span>
+        {st.state === 'downloading' && <div className="progress"><i style={{ width: `${st.percent || 0}%` }} /></div>}
+        <div style={{ display: 'flex', gap: 8 }}>
+          {st.state === 'ready'
+            ? <button className="btn sm primary" onClick={() => desktop.installUpdate()}>Restart and update</button>
+            : <button className="btn sm" disabled={st.state === 'checking' || st.state === 'downloading' || st.state === 'unsupported'} onClick={() => desktop.checkForUpdates()}>Check for updates</button>}
+        </div>
+        {st.notes && <p className="hint" style={{ margin: 0 }}>What's new: {st.notes}</p>}
+      </div>
+    </section>
+  );
+}

@@ -2,7 +2,7 @@ X-factor by QueroCura: how to install
 =====================================
 
 FOR EVERYONE
-1. Double-click "X-factor-Setup-<version>.exe".
+1. Double-click "X-factor-Setup.exe".
 2. Windows may show "Windows protected your PC". Click "More info", then "Run anyway".
    (This appears because X-factor is an internal app, not from the Microsoft Store.)
 3. X-factor opens and finds the team on the office network by itself.

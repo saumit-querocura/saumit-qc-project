@@ -1,6 +1,7 @@
 const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, shell } = require('electron');
 const path = require('node:path');
 const host = require('./host.js');
+const updater = require('./updater.js');
 
 const APP_ID = 'com.querocura.xfactor';
 const NAME = 'X-factor';
@@ -105,6 +106,9 @@ ipcMain.handle('host:disable', async () => {
   return host.status();
 });
 ipcMain.handle('discover', () => host.discover());
+ipcMain.handle('update:status', () => updater.getState());
+ipcMain.handle('update:check', () => updater.check());
+ipcMain.handle('update:install', () => updater.install(false));
 
 ipcMain.on('notify', (_e, { title, body, taskId, view }) => {
   if (!Notification.isSupported()) return;
@@ -138,6 +142,7 @@ app.whenReady().then(async () => {
   }
   createWindow();
   createTray();
+  updater.init();
   app.on('activate', showWindow);
 });
 

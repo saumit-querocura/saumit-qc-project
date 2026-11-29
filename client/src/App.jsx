@@ -9,7 +9,7 @@ import TasksView from './views/TasksView.jsx';
 import Dashboard from './views/Dashboard.jsx';
 import Home from './views/Home.jsx';
 import Delegated from './views/Delegated.jsx';
-import { ErrorBoundary, OfflineBanner, NotifyPrompt } from './components/reliability.jsx';
+import { ErrorBoundary, OfflineBanner, NotifyPrompt, UpdateBanner } from './components/reliability.jsx';
 import { Inbox, Login, Settings, Team } from './views/pages.jsx';
 import Digest from './views/Digest.jsx';
 
@@ -133,6 +133,7 @@ function Shell({ theme, setTheme }) {
           <div className={`conn ${connected ? '' : 'off'}`} title={connected ? 'Live: everyone sees changes instantly' : 'Reconnecting to the team server…'}><i /><span>{connected ? 'Live' : 'Reconnecting'}</span></div>
         </header>
         <OfflineBanner />
+        <UpdateBanner />
         <NotifyPrompt />
         <ErrorBoundary key={route.view + (route.id || '')}>{body}</ErrorBoundary>
       </main>

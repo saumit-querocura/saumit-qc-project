@@ -78,7 +78,7 @@ It ships as a **Windows `.msix` desktop app**. The same UI also runs in any brow
 
 No separate server setup is needed. The X-factor desktop app can host the team itself.
 
-1. **Get the installer.** Open the latest run of **Build Windows app** in the Actions tab and download **X-factor-Windows**. It contains `X-factor-Setup-<version>.exe` and *How to install X-factor.txt*.
+1. **Get the installer.** Download it from the latest release: <https://github.com/saumit-querocura/saumit-qc-project/releases/latest/download/X-factor-Setup.exe>. This link always points to the newest version. Every build is also available from the Actions tab as **X-factor-Windows**, together with *How to install X-factor.txt*.
 2. **Host computer** (for now, your laptop): run the `.exe`. On "No team found yet", choose **Host the team on this computer**. When Windows Firewall asks, allow **Private networks**. Then create the admin account.
 3. **Everyone else:** send them the `.exe`. They double-click it (**More info → Run anyway** on the SmartScreen warning), and their app finds the host on the office network automatically. They create an account with the invite code from Settings → Team administration.
 
@@ -89,6 +89,22 @@ How it works:
 - Data and daily backups live in `%APPDATA%\X-factor\team-server` on the host. Settings → Team server shows the addresses, so people can also use a browser at `http://<host-ip>:4300`.
 
 Moving to an always-on machine later: copy the `team-server` folder (or a backup) to the new machine, start hosting there (either the desktop app or `server/` with Docker), and colleagues' apps follow automatically because the team ID is the same.
+
+## Updates
+
+The installed `.exe` updates itself. Nobody needs to be sent a new file.
+
+- X-factor checks this repository's **GitHub Releases** a little after start-up and then every 4 hours, and downloads a new version in the background.
+- A banner offers **Restart now**. Otherwise the update installs when the app next restarts, or by itself when nobody is using it (window hidden, or the PC idle for 30 minutes).
+- That includes the host laptop: its team server restarts in a few seconds, and colleagues reconnect automatically.
+- **Settings → App version** shows the current version and has a **Check for updates** button.
+- The MSIX version doesn't auto-update. Use the `.exe` for that.
+
+**Publishing a new version:**
+1. Raise `"version"` in `desktop/package.json`, for example `1.3.0` → `1.4.0`.
+2. Merge to `main`. The workflow builds and signs the installer, then publishes release `v1.4.0` with the update feed (`latest.yml`).
+
+You can also run **Build Windows app** by hand with **Publish a release** ticked. A version that's already released is never published twice, and pushes to other branches only build.
 
 ## 1. Run the team server standalone (optional)
 

@@ -3,7 +3,7 @@ import { useStore } from '../store.jsx';
 import { api, desktop, getServerUrl, setServerUrl } from '../api.js';
 import { timeAgo, todayStr } from '../lib.js';
 import { Avatar, Icon, Modal, Swatches } from '../components/ui.jsx';
-import { BackupSettings, HostingSettings, NotificationSettings } from '../components/reliability.jsx';
+import { BackupSettings, HostingSettings, NotificationSettings, UpdateSettings } from '../components/reliability.jsx';
 
 // ---------------------------------------------------------------------------
 export function Inbox() {
@@ -198,6 +198,7 @@ export function Settings({ theme, setTheme }) {
           </section>
         )}
 
+        <UpdateSettings />
         <HostingSettings />
         {isAdmin && <BackupSettings />}
 

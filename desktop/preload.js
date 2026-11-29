@@ -9,6 +9,14 @@ contextBridge.exposeInMainWorld('qcDesktop', {
   enableHost: () => ipcRenderer.invoke('host:enable'),
   disableHost: () => ipcRenderer.invoke('host:disable'),
   discover: () => ipcRenderer.invoke('discover'),
+  updateStatus: () => ipcRenderer.invoke('update:status'),
+  checkForUpdates: () => ipcRenderer.invoke('update:check'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  onUpdate: (cb) => {
+    const h = (_e, s) => cb(s);
+    ipcRenderer.on('update:status', h);
+    return () => ipcRenderer.removeListener('update:status', h);
+  },
   setAutoStart: (enabled) => ipcRenderer.invoke('autostart:set', enabled),
   notify: (payload) => ipcRenderer.send('notify', payload),
   setBadge: (count) => ipcRenderer.send('badge', Number(count) || 0),

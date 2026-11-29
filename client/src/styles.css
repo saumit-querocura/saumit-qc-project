@@ -733,3 +733,8 @@ body { background: radial-gradient(1200px 500px at 70% -10%, rgba(126, 224, 212,
 .host-choice:hover { border-color: var(--accent); background: var(--accent-soft); }
 .addr-list { display: flex; gap: 6px; flex-wrap: wrap; font-weight: 500; }
 .addr-list .chip { cursor: pointer; border: 1px solid var(--line-strong); background: var(--surface); padding: 4px 10px; font-family: ui-monospace, monospace; }
+.update-banner { margin: 0 32px 12px; padding: 10px 12px 10px 14px; border-radius: 14px; background: linear-gradient(135deg, var(--accent-soft), var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); display: flex; gap: 12px; align-items: center; font-size: 13px; flex-wrap: wrap; }
+.update-banner > svg { color: var(--accent); }
+.update-banner span { flex: 1; min-width: 220px; color: var(--ink); }
+.update-banner b { color: var(--text); }
+@media (max-width: 820px) { .update-banner { margin-left: 16px; margin-right: 16px; } }
