@@ -21,12 +21,9 @@ export default function TasksView({ scope, defaultView = 'board', onQuickAdd }) 
   return (
     <div className="content flush">
       <FilterBar filters={filters} setFilters={setFilters} hide={scope.hide || []}>
-        <button className={`btn sm ${filters.hideDone ? 'primary' : ''}`} onClick={() => setFilters({ ...filters, hideDone: !filters.hideDone })} title="Hide completed tasks">
-          <Icon name="check" size={13} /> {filters.hideDone ? 'Done hidden' : 'Hide done'}
-        </button>
-        <div className="seg" role="tablist">
+        <div className="seg view-seg" role="tablist">
           {[['board', 'Board'], ['list', 'List'], ['calendar', 'Calendar']].map(([v, l]) => (
-            <button key={v} className={view === v ? 'on' : ''} onClick={() => setFilters({ ...filters, view: v })}><Icon name={v} size={13} />{l}</button>
+            <button key={v} className={view === v ? 'on' : ''} onClick={() => setFilters({ ...filters, view: v })} title={`${l} view`}><Icon name={v} size={14} /><span>{l}</span></button>
           ))}
         </div>
       </FilterBar>

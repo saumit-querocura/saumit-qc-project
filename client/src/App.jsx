@@ -7,6 +7,7 @@ import TaskDrawer from './components/TaskDrawer.jsx';
 import { CommandPalette, ProjectModal, QuickAdd } from './components/overlays.jsx';
 import TasksView from './views/TasksView.jsx';
 import Dashboard from './views/Dashboard.jsx';
+import Home from './views/Home.jsx';
 import { Inbox, Login, Settings, Team } from './views/pages.jsx';
 import Digest from './views/Digest.jsx';
 
@@ -50,7 +51,7 @@ function Shell({ theme, setTheme }) {
       if (e.key === '/') { e.preventDefault(); setPalette(true); }
       if (e.key === 'g') window.__qcG = Date.now();
       else if (window.__qcG && Date.now() - window.__qcG < 1000) {
-        const map = { d: 'dashboard', m: 'my', a: 'all', i: 'inbox', t: 'team', s: 'settings', r: 'digest' };
+        const map = { h: 'home', d: 'dashboard', m: 'my', a: 'all', i: 'inbox', t: 'team', s: 'settings', r: 'digest' };
         if (map[e.key]) setRoute({ view: map[e.key] });
         window.__qcG = 0;
       }
@@ -85,12 +86,13 @@ function Shell({ theme, setTheme }) {
   }, [route, scopes]);
 
   const header = {
-    dashboard: ['Dashboard', 'Overview of the main team'],
-    my: ['My tasks', 'Everything assigned to you'],
-    all: ['All tasks', 'Every task across the main team'],
+    home: ['', ''],
+    dashboard: ['Insights', 'How the main team is doing'],
+    my: ['My work', 'Everything assigned to you'],
+    all: ['Team board', 'Every task across the main team'],
     inbox: ['Inbox', 'Assignments, mentions and updates'],
     digest: ['Digest', 'Summaries, standups and what needs attention'],
-    team: ['Team', 'Members of the main team'],
+    team: ['People', 'Members of the main team'],
     settings: ['Settings', ''],
     project: [projects[route.id]?.name, projects[route.id]?.description],
     person: [users[route.id] ? `${users[route.id].name}${route.id === me.id ? ' (you)' : ''}` : '', users[route.id]?.title || 'Assigned tasks'],
@@ -102,13 +104,14 @@ function Shell({ theme, setTheme }) {
   else if (route.view === 'team') body = <Team />;
   else if (route.view === 'digest') body = <Digest />;
   else if (route.view === 'settings') body = <Settings theme={theme} setTheme={setTheme} />;
-  else body = <Dashboard onQuickAdd={openQuickAdd} />;
+  else if (route.view === 'dashboard') body = <Dashboard onQuickAdd={openQuickAdd} />;
+  else body = <Home onQuickAdd={openQuickAdd} />;
 
   return (
     <div className="app">
-      <Sidebar onNewProject={() => setProjectModal({})} onEditProject={(p) => setProjectModal(p)} toggleTheme={toggleTheme} />
+      <Sidebar onNewProject={() => setProjectModal({})} onEditProject={(p) => setProjectModal(p)} toggleTheme={toggleTheme} onNewTask={() => openQuickAdd(scopePreset(route, me))} />
       <main className="main">
-        <header className="topbar">
+        <header className={`topbar ${route.view === 'home' ? 'bare' : ''}`}>
           <div style={{ minWidth: 0 }}>
             <h1>
               {route.view === 'project' && projects[route.id] && <i className="dot" style={{ background: projects[route.id].color, width: 12, height: 12 }} />}
@@ -122,9 +125,8 @@ function Shell({ theme, setTheme }) {
           </div>
           <span className="spacer" />
           <TimerPill />
-          <div className={`conn ${connected ? '' : 'off'}`} title={connected ? 'Live: changes sync instantly' : 'Reconnecting to the team server…'}><i />{connected ? 'Live' : 'Offline'}</div>
-          <button className="search-trigger" onClick={() => setPalette(true)}><Icon name="search" size={14} /> Search or jump to… <span className="kbd">Ctrl K</span></button>
-          <button className="btn primary" onClick={() => openQuickAdd(scopePreset(route, me))} title="New task (N)"><Icon name="plus" size={15} /> New task</button>
+          <button className="search-trigger" onClick={() => setPalette(true)}><Icon name="search" size={14} /> Search anything <span className="kbd">Ctrl K</span></button>
+          <div className={`conn ${connected ? '' : 'off'}`} title={connected ? 'Live: everyone sees changes instantly' : 'Reconnecting to the team server…'}><i /><span>{connected ? 'Live' : 'Reconnecting'}</span></div>
         </header>
         {body}
       </main>
@@ -132,8 +134,28 @@ function Shell({ theme, setTheme }) {
       {quickAdd && <QuickAdd preset={quickAdd} onClose={() => setQuickAdd(null)} />}
       {palette && <CommandPalette onClose={() => setPalette(false)} onQuickAdd={openQuickAdd} toggleTheme={toggleTheme} />}
       {projectModal && <ProjectModal project={projectModal.id ? projectModal : null} onClose={() => setProjectModal(null)} />}
+      <TabBar onNewTask={() => openQuickAdd(scopePreset(route, me))} />
       <Toasts />
     </div>
+  );
+}
+
+/** Bottom navigation for narrow screens (browser on a phone). */
+function TabBar({ onNewTask }) {
+  const { route, setRoute, unread } = useStore();
+  const tab = (view, icon, label, badge) => (
+    <button className={route.view === view ? 'on' : ''} onClick={() => setRoute({ view })}>
+      <Icon name={icon} size={19} />{label}{badge > 0 && <span className="badge">{badge}</span>}
+    </button>
+  );
+  return (
+    <nav className="tabbar" aria-label="Main">
+      {tab('home', 'home', 'Home')}
+      {tab('my', 'user', 'My work')}
+      <button className="add" onClick={onNewTask} aria-label="New task"><span className="plus"><Icon name="plus" size={20} stroke={2.6} /></span></button>
+      {tab('all', 'board', 'Board')}
+      {tab('inbox', 'inbox', 'Inbox', unread)}
+    </nav>
   );
 }
 
@@ -144,7 +166,7 @@ function scopePreset(route, me) {
   return {};
 }
 
-function Sidebar({ onNewProject, onEditProject, toggleTheme }) {
+function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
   const { route, setRoute, me, team, unread, taskList, projectList, canManage, signOut } = useStore();
   const myOpen = taskList.filter((t) => t.assignee_ids.includes(me.id) && t.status !== 'done').length;
   const projectCounts = useMemo(() => {
@@ -170,12 +192,16 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme }) {
           <div className="brand-team">{team.name}</div>
         </div>
       </div>
-      {item('dashboard', 'home', 'Dashboard')}
-      {item('my', 'user', 'My tasks', myOpen)}
+      <button className="new-task-btn" onClick={onNewTask}><Icon name="plus" size={16} stroke={2.4} /> New task <span className="kbd dark">N</span></button>
+      {item('home', 'home', 'Home')}
+      {item('my', 'user', 'My work', myOpen)}
       {item('inbox', 'inbox', 'Inbox', unread, true)}
+
+      <div className="nav-section">Team</div>
+      {item('all', 'board', 'Team board')}
       {item('digest', 'activity', 'Digest')}
-      {item('all', 'board', 'All tasks')}
-      {item('team', 'team', 'Team')}
+      {item('dashboard', 'flag', 'Insights')}
+      {item('team', 'team', 'People')}
 
       <div className="nav-section">
         Projects

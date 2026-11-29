@@ -29,14 +29,6 @@ export default function Dashboard({ onQuickAdd }) {
 
   return (
     <div className="content">
-      <div className="hero">
-        <div style={{ position: 'relative', zIndex: 1 }}>
-          <h2>{greet}, <span>{me.name.split(' ')[0]}</span></h2>
-          <p>You have {d.myOpen} open task{d.myOpen === 1 ? '' : 's'}{d.overdue.filter((t) => t.assignee_ids.includes(me.id)).length ? `, ${d.overdue.filter((t) => t.assignee_ids.includes(me.id)).length} overdue` : ''}. {fmtMinutes(d.myWeekMinutes)} tracked in the last 7 days.</p>
-        </div>
-        <button className="btn primary" onClick={() => onQuickAdd({})}><Icon name="plus" size={15} /> New task</button>
-      </div>
-
       <div className="stats">
         <Tile label="Open team tasks" value={open} sub={`${total} total`} onClick={() => setRoute({ view: 'all' })} />
         <Tile label="In progress" value={d.byStatus.in_progress || 0} sub={`${d.byStatus.review || 0} in review`} color="var(--amber)" onClick={() => setRoute({ view: 'all' })} />

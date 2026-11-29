@@ -16,6 +16,9 @@ It ships as a **Windows `.msix` desktop app**. The same UI also runs in any brow
 
 ## Features
 
+- **A home screen built to motivate.** A friendly greeting and a ring showing progress toward a daily goal of 3 tasks. Your **streak** of working days with at least one task finished. An **Up next** list ranked overdue → due today → in progress → urgent, where one click marks a task done. A **Team wins** feed of what colleagues just finished. Finishing a task sets off a small confetti burst in QueroCura colours, which is switched off for anyone who has reduced motion turned on.
+- **Simple navigation.** Home, My work and Inbox; then a Team section with Board, Digest, Insights and People; then Projects. Filters sit behind one **Filter** button and show as removable chips. Phones get a bottom tab bar.
+
 - **Accounts and team.** The first account becomes the admin. Everyone else joins with a team invite code, so the team stays internal. There are three roles: admin, manager and member. Admins can deactivate users, reset passwords and change the invite code.
 - **Assign work to anyone.** A task can have several assignees. The person assigned gets a live notification: an in-app toast, a Windows notification and an Inbox entry.
 - **Board, list and calendar views.** Drag and drop between status columns or within a column, and drag tasks between calendar days to reschedule them. The list view supports grouping and sorting, plus bulk edits (status, priority, assignee, delete).
@@ -37,7 +40,7 @@ It ships as a **Windows `.msix` desktop app**. The same UI also runs in any brow
 - **Speed tools:**
   - `Ctrl+K` command palette
   - `N` for a new task
-  - `g` then `d`/`m`/`a`/`i`/`t`/`s`/`r` (r = digest) to jump between pages
+  - `g` then `h`/`m`/`a`/`i`/`r`/`d`/`t`/`s` (Home, My work, Team board, Inbox, Digest, Insights, People, Settings) to jump between pages
   - **smart quick-add**: `Prepare report @maria #ops !high ^fri +onboarding ~2h`
 - **Light and dark themes** in QueroCura navy, teal and mint. Fonts are bundled, so the app works offline from Google Fonts.
 - **CSV export** of all tasks.

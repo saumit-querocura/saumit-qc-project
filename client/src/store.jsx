@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { api, connectRealtime, desktop, getToken, setToken } from './api.js';
+import { celebrate, cheer, lastPointer } from './celebrate.js';
 
 const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
@@ -47,7 +48,7 @@ export function StoreProvider({ children }) {
   const [s, dispatch] = useReducer(reducer, initial);
   const [authed, setAuthed] = useState(!!getToken());
   const [toasts, setToasts] = useState([]);
-  const [route, setRoute] = useState({ view: 'dashboard' });
+  const [route, setRoute] = useState({ view: 'home' });
   const [openTaskId, setOpenTaskId] = useState(null);
   const listeners = useRef(new Set());
   const stateRef = useRef(s);
@@ -132,6 +133,13 @@ export function StoreProvider({ children }) {
         try {
           const t = await api(`/tasks/${id}`, { method: 'PATCH', body: changes });
           dispatch({ type: 'task', task: t });
+          if (changes.status === 'done' && prev && prev.status !== 'done') {
+            celebrate(lastPointer.x != null ? lastPointer : null);
+            const me = stateRef.current.me;
+            const today = new Date().toDateString();
+            const n = Object.values(stateRef.current.tasks).filter((x) => x.assignee_ids.includes(me.id) && x.completed_at && new Date(x.completed_at).toDateString() === today).length;
+            toast(`${cheer()} ${n > 0 ? `${n} done today.` : ''}`, 'success');
+          }
           return t;
         } catch (e) {
           if (prev) dispatch({ type: 'task', task: prev });

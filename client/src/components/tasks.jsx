@@ -1,6 +1,7 @@
+import { useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
-import { dueInfo, fmtMinutes, PRIORITIES } from '../lib.js';
-import { AvatarStack, Icon, LabelChip, PriorityBadge } from './ui.jsx';
+import { dueInfo, fmtMinutes, PRIORITIES, PRIORITY } from '../lib.js';
+import { AvatarStack, Icon, LabelChip, useOutside } from './ui.jsx';
 
 export function DueChip({ task }) {
   const d = dueInfo(task);
@@ -12,95 +13,128 @@ export function DueChip({ task }) {
   );
 }
 
+/** A calm card: title first, then only the details that matter. */
 export function TaskCard({ task, onOpen, draggable, onDragStart, onDragEnd, className = '', showProject = true }) {
   const { labels, projects, timer } = useStore();
   const project = projects[task.project_id];
   const done = task.status === 'done';
-  const checkPct = task.checklist_total ? (task.checklist_done / task.checklist_total) * 100 : null;
+  const running = timer?.task_id === task.id;
+  const hasProgress = task.checklist_total > 0 || task.subtask_total > 0;
+  const total = task.checklist_total + task.subtask_total;
+  const doneCount = task.checklist_done + task.subtask_done;
+  const hot = task.priority === 'urgent' || task.priority === 'high';
   return (
     <div
-      className={`card ${done ? 'done' : ''} ${className}`}
+      className={`card ${done ? 'done' : ''} ${hot ? 'hot' : ''} ${className}`}
+      style={{ '--p': PRIORITY[task.priority].color }}
       onClick={() => onOpen(task.id)}
       draggable={draggable}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       data-task={task.id}
     >
-      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-        <div className="title" style={{ flex: 1 }}>{task.title}</div>
-        <PriorityBadge priority={task.priority} showLabel={false} />
-      </div>
-      {(task.label_ids.length > 0 || task.is_blocked) && (
+      {showProject && project && <span className="card-proj"><i className="dot" style={{ background: project.color }} />{project.name}</span>}
+      <div className="title">{task.title}</div>
+      {(task.label_ids.length > 0 || task.is_blocked || task.priority === 'urgent') && (
         <div className="meta">
+          {task.priority === 'urgent' && !done && <span className="chip urgent"><Icon name="bolt" size={11} /> Urgent</span>}
           {task.is_blocked && <span className="chip blocked"><Icon name="lock" size={11} /> Blocked</span>}
-          {task.label_ids.map((id) => <LabelChip key={id} label={labels[id]} />)}
+          {task.label_ids.slice(0, 3).map((id) => <LabelChip key={id} label={labels[id]} />)}
         </div>
       )}
-      {checkPct !== null && <div className="progress" title={`${task.checklist_done}/${task.checklist_total} checklist`}><i style={{ width: `${checkPct}%` }} /></div>}
+      {hasProgress && (
+        <div className="card-progress" title={`${doneCount} of ${total} steps done`}>
+          <div className="progress"><i style={{ width: `${(doneCount / total) * 100}%` }} /></div>
+          <span>{doneCount}/{total}</span>
+        </div>
+      )}
       <div className="foot">
         <DueChip task={task} />
-        <span className="meta">
-          {task.subtask_total > 0 && <span className="stat" title="Subtasks"><Icon name="sub" size={12} />{task.subtask_done}/{task.subtask_total}</span>}
-          {task.checklist_total > 0 && <span className="stat" title="Checklist"><Icon name="checklist" size={12} />{task.checklist_done}/{task.checklist_total}</span>}
-          {task.comment_count > 0 && <span className="stat" title="Comments"><Icon name="comment" size={12} />{task.comment_count}</span>}
-          {(task.tracked_minutes > 0 || timer?.task_id === task.id) && (
-            <span className="stat" title="Time tracked" style={timer?.task_id === task.id ? { color: 'var(--coral)' } : null}><Icon name="clock" size={12} />{fmtMinutes(task.tracked_minutes)}</span>
-          )}
-          {task.recurrence && <span className="stat" title={`Repeats ${task.recurrence}`}><Icon name="repeat" size={12} /></span>}
-        </span>
+        {running && <span className="chip live"><span className="pulse" /> {fmtMinutes(task.tracked_minutes)}</span>}
+        {task.comment_count > 0 && <span className="stat" title="Comments"><Icon name="comment" size={12} />{task.comment_count}</span>}
+        {task.recurrence && <span className="stat" title={`Repeats ${task.recurrence}`}><Icon name="repeat" size={12} /></span>}
         <span className="spacer" />
         <AvatarStack ids={task.assignee_ids} size={22} />
       </div>
-      {showProject && project && (
-        <div className="foot" style={{ marginTop: -2 }}>
-          <span className="proj"><i className="dot" style={{ background: project.color }} />{project.name}</span>
-          <span className="spacer" />
-          <span className="id">#{task.id}</span>
-        </div>
-      )}
     </div>
   );
 }
 
+const FILTER_KEYS = ['assignee', 'project', 'priority', 'label', 'due'];
+
+/** Search + one "Filter" button. Active filters show as removable chips. */
 export function FilterBar({ filters, setFilters, children, hide = [] }) {
-  const { userList, projectList, labelList } = useStore();
+  const { userList, projectList, labelList, users, projects, labels } = useStore();
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useOutside(ref, () => setOpen(false), open);
   const set = (k) => (e) => setFilters({ ...filters, [k]: e.target.value || undefined });
-  const active = ['assignee', 'project', 'priority', 'label', 'due', 'q'].filter((k) => filters[k] && !hide.includes(k)).length;
+  const keys = FILTER_KEYS.filter((k) => !hide.includes(k));
+  const active = keys.filter((k) => filters[k]);
+  const describe = (k, v) => ({
+    assignee: v === 'me' ? 'Assigned to me' : v === 'none' ? 'Unassigned' : users[v]?.name,
+    project: v === 'none' ? 'No project' : projects[v]?.name,
+    priority: PRIORITY[v]?.label + ' priority',
+    label: '#' + (labels[v]?.name || ''),
+    due: { overdue: 'Overdue', week: 'Due this week', none: 'No due date' }[v],
+  }[k]);
+
   return (
     <div className="filterbar">
-      <input className="input sm" placeholder="Filter tasks…" value={filters.q || ''} onChange={set('q')} />
-      {!hide.includes('assignee') && (
-        <select className="select sm" value={filters.assignee || ''} onChange={set('assignee')} aria-label="Assignee">
-          <option value="">Anyone</option>
-          <option value="me">Assigned to me</option>
-          <option value="none">Unassigned</option>
-          {userList.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-        </select>
-      )}
-      {!hide.includes('project') && (
-        <select className="select sm" value={filters.project || ''} onChange={set('project')} aria-label="Project">
-          <option value="">All projects</option>
-          <option value="none">No project</option>
-          {projectList.filter((p) => !p.archived).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-      )}
-      <select className="select sm" value={filters.priority || ''} onChange={set('priority')} aria-label="Priority">
-        <option value="">Any priority</option>
-        {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-      </select>
-      {labelList.length > 0 && (
-        <select className="select sm" value={filters.label || ''} onChange={set('label')} aria-label="Label">
-          <option value="">Any label</option>
-          {labelList.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
-      )}
-      <select className="select sm" value={filters.due || ''} onChange={set('due')} aria-label="Due date">
-        <option value="">Any due date</option>
-        <option value="overdue">Overdue</option>
-        <option value="week">Due within 7 days</option>
-        <option value="none">No due date</option>
-      </select>
-      {active > 0 && <button className="btn ghost sm" onClick={() => setFilters({ hideDone: filters.hideDone, view: filters.view })}>Clear ({active})</button>}
+      <div className="search-box">
+        <Icon name="search" size={14} />
+        <input placeholder="Search tasks" value={filters.q || ''} onChange={set('q')} aria-label="Search tasks" />
+        {filters.q && <button className="icon-btn" style={{ width: 22, height: 22 }} onClick={() => setFilters({ ...filters, q: undefined })} aria-label="Clear search"><Icon name="close" size={12} /></button>}
+      </div>
+      <div className="picker-wrap" ref={ref}>
+        <button className={`btn sm ${active.length ? 'tinted' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open}>
+          <Icon name="flag" size={13} /> Filter{active.length ? ` · ${active.length}` : ''}
+        </button>
+        {open && (
+          <div className="popover filter-pop">
+            {keys.includes('assignee') && (
+              <label className="field">Person
+                <select className="select sm" value={filters.assignee || ''} onChange={set('assignee')}>
+                  <option value="">Anyone</option><option value="me">Assigned to me</option><option value="none">Unassigned</option>
+                  {userList.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                </select>
+              </label>
+            )}
+            {keys.includes('project') && (
+              <label className="field">Project
+                <select className="select sm" value={filters.project || ''} onChange={set('project')}>
+                  <option value="">All projects</option><option value="none">No project</option>
+                  {projectList.filter((p) => !p.archived).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+            )}
+            <label className="field">Priority
+              <select className="select sm" value={filters.priority || ''} onChange={set('priority')}>
+                <option value="">Any</option>{PRIORITIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+              </select>
+            </label>
+            {labelList.length > 0 && (
+              <label className="field">Label
+                <select className="select sm" value={filters.label || ''} onChange={set('label')}>
+                  <option value="">Any</option>{labelList.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                </select>
+              </label>
+            )}
+            <label className="field">Due
+              <select className="select sm" value={filters.due || ''} onChange={set('due')}>
+                <option value="">Any time</option><option value="overdue">Overdue</option><option value="week">Within 7 days</option><option value="none">No due date</option>
+              </select>
+            </label>
+            <label className="toggle-row"><input type="checkbox" checked={!!filters.hideDone} onChange={(e) => setFilters({ ...filters, hideDone: e.target.checked })} /> Hide completed</label>
+          </div>
+        )}
+      </div>
+      {active.map((k) => (
+        <span key={k} className="filter-chip">{describe(k, filters[k])}
+          <button onClick={() => setFilters({ ...filters, [k]: undefined })} aria-label="Remove filter"><Icon name="close" size={11} /></button>
+        </span>
+      ))}
+      {filters.hideDone && <span className="filter-chip">Hiding done<button onClick={() => setFilters({ ...filters, hideDone: false })} aria-label="Show done"><Icon name="close" size={11} /></button></span>}
       <span style={{ flex: 1 }} />
       {children}
     </div>
