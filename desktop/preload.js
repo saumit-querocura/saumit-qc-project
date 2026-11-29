@@ -11,6 +11,11 @@ contextBridge.exposeInMainWorld('qcDesktop', {
     ipcRenderer.on('open-task', h);
     return () => ipcRenderer.removeListener('open-task', h);
   },
+  onOpenView: (cb) => {
+    const h = (_e, view) => cb(view);
+    ipcRenderer.on('open-view', h);
+    return () => ipcRenderer.removeListener('open-view', h);
+  },
   onNewTask: (cb) => {
     const h = () => cb();
     ipcRenderer.on('new-task', h);

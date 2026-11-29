@@ -8,6 +8,7 @@ import { CommandPalette, ProjectModal, QuickAdd } from './components/overlays.js
 import TasksView from './views/TasksView.jsx';
 import Dashboard from './views/Dashboard.jsx';
 import { Inbox, Login, Settings, Team } from './views/pages.jsx';
+import Digest from './views/Digest.jsx';
 
 function useTheme() {
   const read = () => { try { return localStorage.getItem('qc.theme') || 'system'; } catch { return 'system'; } };
@@ -49,7 +50,7 @@ function Shell({ theme, setTheme }) {
       if (e.key === '/') { e.preventDefault(); setPalette(true); }
       if (e.key === 'g') window.__qcG = Date.now();
       else if (window.__qcG && Date.now() - window.__qcG < 1000) {
-        const map = { d: 'dashboard', m: 'my', a: 'all', i: 'inbox', t: 'team', s: 'settings' };
+        const map = { d: 'dashboard', m: 'my', a: 'all', i: 'inbox', t: 'team', s: 'settings', r: 'digest' };
         if (map[e.key]) setRoute({ view: map[e.key] });
         window.__qcG = 0;
       }
@@ -61,9 +62,13 @@ function Shell({ theme, setTheme }) {
   // Desktop app: clicking a Windows notification opens the task; tray "New task"
   useEffect(() => {
     if (!desktop) return;
-    const offs = [desktop.onOpenTask?.((id) => setOpenTaskId(Number(id))), desktop.onNewTask?.(() => openQuickAdd({}))];
+    const offs = [
+      desktop.onOpenTask?.((id) => setOpenTaskId(Number(id))),
+      desktop.onOpenView?.((view) => setRoute({ view })),
+      desktop.onNewTask?.(() => openQuickAdd({})),
+    ];
     return () => offs.forEach((o) => typeof o === 'function' && o());
-  }, [setOpenTaskId, openQuickAdd]);
+  }, [setOpenTaskId, openQuickAdd, setRoute]);
 
   const scopes = useMemo(() => ({
     all: { key: 'all', filter: () => true },
@@ -84,6 +89,7 @@ function Shell({ theme, setTheme }) {
     my: ['My tasks', 'Everything assigned to you'],
     all: ['All tasks', 'Every task across the main team'],
     inbox: ['Inbox', 'Assignments, mentions and updates'],
+    digest: ['Digest', 'Summaries, standups and what needs attention'],
     team: ['Team', 'Members of the main team'],
     settings: ['Settings', ''],
     project: [projects[route.id]?.name, projects[route.id]?.description],
@@ -94,6 +100,7 @@ function Shell({ theme, setTheme }) {
   if (scope) body = <TasksView key={scope.key} scope={scope} defaultView={route.view === 'my' ? 'list' : 'board'} onQuickAdd={(p) => openQuickAdd({ ...scopePreset(route, me), ...p })} />;
   else if (route.view === 'inbox') body = <Inbox />;
   else if (route.view === 'team') body = <Team />;
+  else if (route.view === 'digest') body = <Digest />;
   else if (route.view === 'settings') body = <Settings theme={theme} setTheme={setTheme} />;
   else body = <Dashboard onQuickAdd={openQuickAdd} />;
 
@@ -166,6 +173,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme }) {
       {item('dashboard', 'home', 'Dashboard')}
       {item('my', 'user', 'My tasks', myOpen)}
       {item('inbox', 'inbox', 'Inbox', unread, true)}
+      {item('digest', 'activity', 'Digest')}
       {item('all', 'board', 'All tasks')}
       {item('team', 'team', 'Team')}
 

@@ -11,6 +11,7 @@ import { signToken, publicUser, requireAuth, requireRole } from './auth.js';
 import { attachRealtime, broadcast, onlineUserIds } from './realtime.js';
 import { hydrate, broadcastTask } from './services.js';
 import tasksRouter from './routes/tasks.js';
+import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, startDigestScheduler } from './digest.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 4300);
@@ -176,6 +177,24 @@ app.delete('/api/labels/:id', requireRole('admin', 'manager'), (req, res) => {
   res.json({ ok: true });
 });
 
+// ---- summaries & digest (computed locally, nothing leaves the server) ------
+app.get('/api/digest', (req, res) => {
+  const period = ['today', 'yesterday', 'week', '7d'].includes(req.query.period) ? req.query.period : 'today';
+  res.json(teamDigest(period));
+});
+app.get('/api/digest/standup', (req, res) => {
+  const id = Number(req.query.user) || req.user.id;
+  if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(id)) return bad(res, 'User not found', 404);
+  res.json(standup(id));
+});
+app.get('/api/digest/settings', (_req, res) => res.json(digestSettings()));
+app.patch('/api/digest/settings', requireRole('admin'), (req, res) => res.json(saveDigestSettings(req.body || {})));
+app.get('/api/tasks/:id/summary', (req, res) => {
+  const s = taskSummary(Number(req.params.id));
+  if (!s) return bad(res, 'Task not found', 404);
+  res.json(s);
+});
+
 // ---- tasks ----------------------------------------------------------------
 app.use('/api/tasks', tasksRouter);
 
@@ -272,6 +291,7 @@ app.use((err, _req, res, _next) => {
 
 const server = http.createServer(app);
 attachRealtime(server);
+if (process.env.QC_DIGEST !== 'off') startDigestScheduler();
 server.listen(PORT, () => {
   console.log(`QueroCura Tasks server running on http://localhost:${PORT}`);
   console.log(`Database: ${DB_PATH}`);

@@ -80,6 +80,7 @@ export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
       { group: 'Go to', label: 'My tasks', icon: 'user', run: () => setRoute({ view: 'my' }) },
       { group: 'Go to', label: 'All team tasks', icon: 'board', run: () => setRoute({ view: 'all' }) },
       { group: 'Go to', label: 'Inbox', icon: 'inbox', run: () => setRoute({ view: 'inbox' }) },
+      { group: 'Go to', label: 'Digest & standup notes', icon: 'activity', run: () => setRoute({ view: 'digest' }) },
       { group: 'Go to', label: 'Team', icon: 'team', run: () => setRoute({ view: 'team' }) },
       { group: 'Go to', label: 'Settings', icon: 'settings', run: () => setRoute({ view: 'settings' }) },
       ...projectList.filter((p) => !p.archived).map((p) => ({ group: 'Projects', label: p.name, dot: p.color, run: () => setRoute({ view: 'project', id: p.id }) })),

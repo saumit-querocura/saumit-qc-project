@@ -52,7 +52,7 @@ const ins = db.prepare(`INSERT INTO tasks (title, project_id, status, priority, 
   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
 const ids = tasks.map(([title, p, status, priority, assignees, labels, due, est, created], i) => {
   const c = ago(created);
-  const id = Number(ins.run(title, p === null ? null : proj[p], status, priority, uid[i % 2], due, est, (i + 1) * 1024, c, c, status === 'done' ? ago(Math.max(0, created - 3)) : null,
+  const id = Number(ins.run(title, p === null ? null : proj[p], status, priority, uid[i % 2], due, est, (i + 1) * 1024, c, c, status === 'done' ? ago([0.2, 1, 2, 3][i % 4]) : null,
     title.startsWith('Weekly') ? 'weekly' : null).lastInsertRowid);
   assignees.forEach((a) => db.prepare('INSERT INTO task_assignees (task_id, user_id, assigned_by) VALUES (?, ?, ?)').run(id, uid[a], uid[0]));
   labels.forEach((l) => db.prepare('INSERT INTO task_labels (task_id, label_id) VALUES (?, ?)').run(id, lab[l]));

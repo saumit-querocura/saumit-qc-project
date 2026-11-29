@@ -94,8 +94,9 @@ export function StoreProvider({ children }) {
       else if (type === 'activity') dispatch({ type: 'activity', entry: payload });
       else if (type === 'notification') {
         dispatch({ type: 'notification', n: payload });
-        showSystemNotification(payload, () => { setOpenTaskId(payload.task_id); });
-        toast(payload.message, 'notify', payload.task_id ? { label: 'Open', run: () => setOpenTaskId(payload.task_id) } : null);
+        const open = payload.task_id ? () => setOpenTaskId(payload.task_id) : payload.type === 'digest' ? () => setRoute({ view: 'digest' }) : null;
+        showSystemNotification(payload, () => open?.());
+        toast(payload.message, 'notify', open ? { label: payload.task_id ? 'Open' : 'View digest', run: open } : null);
       }
       listeners.current.forEach((fn) => fn(msg));
     }, (value) => {
@@ -194,7 +195,7 @@ export function StoreProvider({ children }) {
 }
 
 function showSystemNotification(n, onClick) {
-  if (desktop?.notify) return desktop.notify({ title: 'QueroCura Tasks', body: n.message, taskId: n.task_id });
+  if (desktop?.notify) return desktop.notify({ title: n.type === 'digest' ? 'Your morning brief' : 'QueroCura Tasks', body: n.message, taskId: n.task_id, view: n.type === 'digest' ? 'digest' : null });
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || document.hasFocus()) return;
   const notif = new Notification('QueroCura Tasks', { body: n.message, icon: './logo.png' });
   notif.onclick = () => { window.focus(); onClick(); };

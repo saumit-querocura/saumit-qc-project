@@ -73,10 +73,14 @@ function createTray() {
 
 ipcMain.handle('app:version', () => app.getVersion());
 
-ipcMain.on('notify', (_e, { title, body, taskId }) => {
+ipcMain.on('notify', (_e, { title, body, taskId, view }) => {
   if (!Notification.isSupported()) return;
   const n = new Notification({ title: title || 'QueroCura Tasks', body: body || '', icon: asset('icon.png') });
-  n.on('click', () => { showWindow(); if (taskId) win.webContents.send('open-task', taskId); });
+  n.on('click', () => {
+    showWindow();
+    if (taskId) win.webContents.send('open-task', taskId);
+    else if (view) win.webContents.send('open-view', view);
+  });
   n.show();
   if (win && !win.isFocused()) win.flashFrame(true);
 });

@@ -6,17 +6,17 @@ import { Avatar, Icon, Modal, Swatches } from '../components/ui.jsx';
 
 // ---------------------------------------------------------------------------
 export function Inbox() {
-  const { notifications, loadNotifications, markRead, users, setOpenTaskId, tasks } = useStore();
+  const { notifications, loadNotifications, markRead, users, setOpenTaskId, tasks, setRoute } = useStore();
   const [filter, setFilter] = useState('all');
   useEffect(() => { loadNotifications().catch(() => {}); }, [loadNotifications]);
   if (!notifications) return <div className="content"><div className="hint">Loading…</div></div>;
   const list = notifications.filter((n) => filter === 'all' || (filter === 'unread' ? !n.read : n.type === filter));
-  const icon = { assigned: 'user', mention: 'comment', comment: 'comment', status: 'check', unblocked: 'link' };
+  const icon = { assigned: 'user', mention: 'comment', comment: 'comment', status: 'check', unblocked: 'link', digest: 'activity' };
   return (
     <div className="content">
       <div style={{ display: 'flex', gap: 10, marginBottom: 14, alignItems: 'center' }}>
         <div className="seg">
-          {[['all', 'All'], ['unread', 'Unread'], ['assigned', 'Assigned'], ['mention', 'Mentions']].map(([k, l]) => (
+          {[['all', 'All'], ['unread', 'Unread'], ['assigned', 'Assigned'], ['mention', 'Mentions'], ['digest', 'Briefs']].map(([k, l]) => (
             <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>
           ))}
         </div>
@@ -25,8 +25,8 @@ export function Inbox() {
       </div>
       <div className="panel" style={{ overflow: 'hidden' }}>
         {list.map((n) => (
-          <div key={n.id} className={`notif ${n.read ? '' : 'unread'}`} onClick={() => { if (!n.read) markRead([n.id]); if (n.task_id && tasks[n.task_id]) setOpenTaskId(n.task_id); }}>
-            <Avatar user={users[n.actor_id]} size={32} />
+          <div key={n.id} className={`notif ${n.read ? '' : 'unread'}`} onClick={() => { if (!n.read) markRead([n.id]); if (n.task_id && tasks[n.task_id]) setOpenTaskId(n.task_id); else if (n.type === 'digest') setRoute({ view: 'digest' }); }}>
+            {n.type === 'digest' ? <span className="avatar" style={{ width: 32, height: 32, background: 'var(--navy)', color: 'var(--mint)' }}><Icon name="activity" size={16} /></span> : <Avatar user={users[n.actor_id]} size={32} />}
             <div className="msg">{n.message}<small><Icon name={icon[n.type] || 'inbox'} size={11} /> {timeAgo(n.created_at)}</small></div>
             {!n.read && <i className="unread-dot" />}
           </div>
@@ -189,6 +189,7 @@ export function Settings({ theme, setTheme }) {
                 <label className="field" style={{ flex: 1 }}>Team name<input className="input" value={teamName} onChange={(e) => setTeamName(e.target.value)} /></label>
                 <button className="btn" onClick={() => updateTeam({ name: teamName }).then(() => toast('Team renamed', 'success'))}>Save</button>
               </div>
+              <DigestSettings />
               <div className="field">
                 Team invite code
                 <div className="invite">
@@ -213,6 +214,27 @@ export function Settings({ theme, setTheme }) {
           </div>
         </section>
       </div>
+    </div>
+  );
+}
+
+function DigestSettings() {
+  const { api: callApi, toast } = useStore();
+  const [cfg, setCfg] = useState(null);
+  useEffect(() => { callApi('/digest/settings').then(setCfg).catch(() => {}); }, [callApi]);
+  if (!cfg) return null;
+  const save = (patch) => callApi('/digest/settings', { method: 'PATCH', body: patch }).then((c) => { setCfg(c); toast('Morning brief settings saved', 'success'); }).catch(() => {});
+  return (
+    <div className="field">
+      Morning brief
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontWeight: 500 }}>
+        <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={cfg.enabled} onChange={(e) => save({ enabled: e.target.checked })} /> Send every member a morning brief</label>
+        <select className="select sm" value={cfg.hour} disabled={!cfg.enabled} onChange={(e) => save({ hour: Number(e.target.value) })} aria-label="Brief time">
+          {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+        </select>
+        <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={cfg.weekdays_only} disabled={!cfg.enabled} onChange={(e) => save({ weekdays_only: e.target.checked })} /> Weekdays only</label>
+      </div>
+      <span className="hint">A short notification with each person's plan, due and overdue work, and blockers. It's generated on the team server, using the server's time zone.</span>
     </div>
   );
 }
