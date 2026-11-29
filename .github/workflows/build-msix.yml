@@ -47,12 +47,25 @@ jobs:
           $loaded = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfx, $password)
           New-Item -ItemType Directory -Force -Path desktop/release | Out-Null
           [IO.File]::WriteAllBytes('desktop/release/QueroCura-Tasks.cer', $loaded.Export('Cert'))
-          "CSC_LINK=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "CSC_KEY_PASSWORD=$password" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "SIGN_PFX=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "SIGN_PASSWORD=$password" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Build and sign MSIX
+      - name: Build MSIX
         working-directory: desktop
         run: npm run dist:msix -- --publish never
+
+      # Signed with the Windows SDK signtool (the one bundled with electron-builder is too old for MSIX)
+      - name: Sign MSIX
+        shell: pwsh
+        run: |
+          $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' |
+            Sort-Object { [version]$_.Directory.Parent.Name } -ErrorAction SilentlyContinue | Select-Object -Last 1
+          if (-not $signtool) { throw 'signtool.exe not found' }
+          Write-Host "Using $($signtool.FullName)"
+          foreach ($f in Get-ChildItem desktop/release/*.msix) {
+            & $signtool.FullName sign /fd SHA256 /f $env:SIGN_PFX /p $env:SIGN_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $f.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Signing failed for $($f.Name)" }
+          }
 
       - name: Collect installer files
         shell: pwsh
@@ -61,7 +74,7 @@ jobs:
           Copy-Item desktop/release/*.msix out/
           Copy-Item desktop/release/QueroCura-Tasks.cer out/
           Copy-Item desktop/install/* out/
-          Get-ChildItem out
+          Get-ChildItem out | Format-Table Name, Length
 
       - uses: actions/upload-artifact@v4
         with:

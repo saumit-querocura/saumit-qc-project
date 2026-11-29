@@ -12,9 +12,6 @@ files:
   - package.json
 win:
   icon: build/icon.png
-  signtoolOptions:
-    # MSIX packages must be signed with SHA-256
-    signingHashAlgorithms: [sha256]
   target:
     - target: appx
       arch: [x64]
