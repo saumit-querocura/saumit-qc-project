@@ -738,3 +738,5 @@ body { background: radial-gradient(1200px 500px at 70% -10%, rgba(126, 224, 212,
 .update-banner span { flex: 1; min-width: 220px; color: var(--ink); }
 .update-banner b { color: var(--text); }
 @media (max-width: 820px) { .update-banner { margin-left: 16px; margin-right: 16px; } }
+.trust-box { display: grid; gap: 6px; padding: 12px; border-radius: 12px; background: rgba(224, 165, 44, 0.1); border: 1px solid rgba(224, 165, 44, 0.35); }
+.trust-err { color: var(--coral); font-style: normal; font-weight: 650; }

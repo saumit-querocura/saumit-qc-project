@@ -47,6 +47,7 @@ function friendly(e) {
   const m = String(e?.message || e);
   if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|net::/i.test(m)) return 'No internet connection; will try again later.';
   if (/404|Cannot find latest/i.test(m)) return 'No published release found yet.';
+  if (/not signed by the application owner|publisherNames/i.test(m)) return 'An update is available, but automatic updates are not turned on for this PC yet. Use “Turn on automatic updates” below.';
   return m.split('\n')[0].slice(0, 200);
 }
 

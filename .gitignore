@@ -8,3 +8,4 @@ desktop/renderer/
 *.pfx
 .env
 desktop/server-src/
+desktop/build/xfactor-signing.cer

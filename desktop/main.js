@@ -2,6 +2,7 @@ const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, shel
 const path = require('node:path');
 const host = require('./host.js');
 const updater = require('./updater.js');
+const trust = require('./trust.js');
 
 const APP_ID = 'com.querocura.xfactor';
 const NAME = 'X-factor';
@@ -109,6 +110,8 @@ ipcMain.handle('discover', () => host.discover());
 ipcMain.handle('update:status', () => updater.getState());
 ipcMain.handle('update:check', () => updater.check());
 ipcMain.handle('update:install', () => updater.install(false));
+ipcMain.handle('trust:status', () => trust.status());
+ipcMain.handle('trust:install', async () => { const r = await trust.install(); if (r.trusted) updater.check(); return r; });
 
 ipcMain.on('notify', (_e, { title, body, taskId, view }) => {
   if (!Notification.isSupported()) return;

@@ -9,6 +9,10 @@ FOR EVERYONE
 4. Click "Create an account", fill in your name, email and a password,
    and type the team invite code you got from your admin. That's it.
 
+5. X-factor then shows "Turn on automatic updates". Click "Turn on", and when Windows asks
+   "Do you want to install this certificate?" (from QueroCura), click "Yes".
+   You only do this once; new versions then install by themselves.
+
    X-factor starts with Windows and stays in the system tray (bottom-right, next to the clock),
    so you get a notification when someone assigns you a task.
 

@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('qcDesktop', {
   updateStatus: () => ipcRenderer.invoke('update:status'),
   checkForUpdates: () => ipcRenderer.invoke('update:check'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
+  trustStatus: () => ipcRenderer.invoke('trust:status'),
+  trustCertificate: () => ipcRenderer.invoke('trust:install'),
   onUpdate: (cb) => {
     const h = (_e, s) => cb(s);
     ipcRenderer.on('update:status', h);

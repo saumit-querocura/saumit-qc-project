@@ -100,6 +100,30 @@ The installed `.exe` updates itself. Nobody needs to be sent a new file.
 - **Settings → App version** shows the current version and has a **Check for updates** button.
 - The MSIX version doesn't auto-update. Use the `.exe` for that.
 
+**Turning on automatic updates on a PC (once per person).** X-factor is signed with QueroCura's own free certificate, which Windows doesn't trust out of the box. Every update's signature is checked strictly before it installs, so each PC has to trust that certificate once:
+- After installing, X-factor shows **Turn on automatic updates** (also under Settings → App version).
+- Clicking it makes Windows ask *"Do you want to install this certificate?"*. Click **Yes**.
+- From then on, updates install by themselves.
+- If someone clicks No, nothing breaks. They just stay on their current version until they turn updates on.
+
+**One-time setup: the permanent signing certificate.** Every version must be signed by the *same* certificate, or PCs would reject updates. The workflow therefore refuses to publish a release until the certificate is saved in GitHub. On your Windows laptop:
+
+1. Open **PowerShell** and run:
+   ```powershell
+   $c = New-SelfSignedCertificate -Type Custom -Subject "CN=QueroCura" -KeyUsage DigitalSignature `
+        -FriendlyName "X-factor signing" -CertStoreLocation Cert:\CurrentUser\My `
+        -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3","2.5.29.19={text}") -NotAfter (Get-Date).AddYears(10)
+   $pw = Read-Host -AsSecureString "Choose a password for the certificate"
+   Export-PfxCertificate -Cert $c -FilePath "$HOME\Desktop\xfactor-signing.pfx" -Password $pw
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\Desktop\xfactor-signing.pfx")) | Set-Clipboard
+   ```
+2. In GitHub, go to the repository → **Settings → Secrets and variables → Actions → New repository secret**:
+   - `MSIX_CERT_BASE64`: paste (the text is already on your clipboard)
+   - `MSIX_CERT_PASSWORD`: the password you chose
+3. Move `xfactor-signing.pfx` off the Desktop into a safe place (a password manager or an encrypted USB stick), then delete the copy. **Keep it private:** anyone with this file and its password can sign programs that PCs trusting QueroCura will accept.
+
+The certificate can only sign programs; it can't issue other certificates. It stays trusted for this user on each PC until removed (`certmgr.msc` → Trusted Root Certification Authorities → QueroCura).
+
 **Publishing a new version:**
 1. Raise `"version"` in `desktop/package.json`, for example `1.3.0` → `1.4.0`.
 2. Merge to `main`. The workflow builds and signs the installer, then publishes release `v1.4.0` with the update feed (`latest.yml`).
@@ -152,7 +176,7 @@ To let people **install from a single file and start straight away**, two things
 2. **A signing certificate Windows already trusts.** Windows only installs an `.msix` with a double-click when it is signed by a trusted publisher:
    - **With a trusted certificate** (a commercial code-signing certificate, or Microsoft's Azure Trusted Signing service): send just the `.msix`. People double-click it, click **Install**, and they're in.
    - **With the free self-signed certificate** (the default): Windows refuses a bare `.msix`. Send the whole zip instead, and people run `Install-X-factor.ps1` once. It trusts the certificate and installs the app.
-   - **Alternative:** the build also produces `X-factor-Setup-<version>.exe`. It installs with a double-click, but Windows SmartScreen shows "Windows protected your PC" until the publisher is trusted (**More info → Run anyway**).
+   - **Alternative:** the build also produces `X-factor-Setup.exe`. It installs with a double-click, but Windows SmartScreen shows "Windows protected your PC" until the publisher is trusted (**More info → Run anyway**).
 
 ## 3. Install the Windows app (.msix)
 
@@ -165,17 +189,7 @@ The **Build Windows app (.msix)** GitHub Action builds and signs the package on 
 
 ### Signing certificate
 
-The workflow only creates a self-signed `CN=QueroCura` certificate when no certificate secret is set, and then it creates a **new one on every build**. Each installer only trusts the certificate it was shipped with, so updates on the same PCs work more smoothly with one permanent certificate:
-
-1. On Windows, create a certificate once:
-   ```powershell
-   $c = New-SelfSignedCertificate -Type Custom -Subject "CN=QueroCura" -KeyUsage DigitalSignature `
-        -CertStoreLocation Cert:\CurrentUser\My -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3","2.5.29.19={text}") `
-        -NotAfter (Get-Date).AddYears(5)
-   Export-PfxCertificate -Cert $c -FilePath querocura.pfx -Password (Read-Host -AsSecureString "Password")
-   [Convert]::ToBase64String([IO.File]::ReadAllBytes("querocura.pfx")) | Set-Clipboard
-   ```
-2. In the GitHub repository settings, add two Actions secrets: `MSIX_CERT_BASE64` (the copied text) and `MSIX_CERT_PASSWORD`.
+See **Updates → One-time setup: the permanent signing certificate**. Without those secrets, builds still work but use a throwaway certificate, and no release is published.
 
 If you later buy a commercial code-signing certificate, change `appx.publisher` in `desktop/electron-builder.yml` to match its subject exactly.
 

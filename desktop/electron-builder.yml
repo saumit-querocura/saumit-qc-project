@@ -9,10 +9,15 @@ files:
   - preload.js
   - host.js
   - updater.js
+  - trust.js
   - server-src/**
   - renderer/**
   - assets/**
   - package.json
+# Public part of QueroCura's signing certificate, used by the one-time "Turn on automatic updates" step
+extraResources:
+  - from: build/xfactor-signing.cer
+    to: xfactor-signing.cer
 win:
   icon: build/icon.png
   signtoolOptions:

@@ -73,6 +73,7 @@ jobs:
           } else {
             Write-Host 'No MSIX_CERT_BASE64 secret: creating a self-signed certificate (CN=QueroCura)'
             $password = [guid]::NewGuid().ToString()
+            Write-Host "::add-mask::$password"
             $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=QueroCura' -KeyUsage DigitalSignature `
               -FriendlyName 'X-factor signing' -CertStoreLocation 'Cert:\CurrentUser\My' `
               -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}') -NotAfter (Get-Date).AddYears(3)
@@ -81,8 +82,18 @@ jobs:
           $loaded = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfx, $password)
           New-Item -ItemType Directory -Force -Path desktop/release | Out-Null
           [IO.File]::WriteAllBytes('desktop/release/X-factor-certificate.cer', $loaded.Export('Cert'))
+          # The app ships the public certificate for its one-time "Turn on automatic updates" step
+          [IO.File]::WriteAllBytes('desktop/build/xfactor-signing.cer', $loaded.Export('Cert'))
+          Write-Host "Signing certificate: $($loaded.Subject), thumbprint $($loaded.Thumbprint)"
           "SIGN_PFX=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "SIGN_PASSWORD=$password" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Releases need the permanent certificate
+        if: env.XF_PUBLISH == 'always' && env.MSIX_CERT_BASE64 == ''
+        shell: pwsh
+        run: |
+          Write-Host "::error::Publishing a release needs the permanent X-factor signing certificate (secrets MSIX_CERT_BASE64 and MSIX_CERT_PASSWORD). Without it every version is signed differently and installed apps would reject the update. See README > Updates."
+          exit 1
 
       # The .exe is signed by electron-builder itself, before it writes latest.yml, so the
       # checksum the auto-updater verifies matches the signed file.

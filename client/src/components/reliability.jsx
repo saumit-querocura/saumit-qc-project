@@ -182,10 +182,29 @@ function useUpdateState() {
   return st;
 }
 
-/** Desktop: a quiet banner once a new version has downloaded. */
+function useTrust() {
+  const [t, setT] = useState(null);
+  useEffect(() => { desktop?.trustStatus?.().then(setT).catch(() => {}); }, []);
+  const enable = async () => { const r = await desktop.trustCertificate(); setT(r); return r; };
+  return [t, enable];
+}
+
+/** Desktop: one-time step so updates verify, then a quiet banner once a new version has downloaded. */
 export function UpdateBanner() {
   const st = useUpdateState();
+  const [trust, enableTrust] = useTrust();
   const [later, setLater] = useState(false);
+  const [dismissedTrust, setDismissedTrust] = useState(() => { try { return localStorage.getItem('qc.trustPrompt') === 'later'; } catch { return false; } });
+  if (trust?.applicable && !trust.trusted && !dismissedTrust) {
+    return (
+      <div className="update-banner" role="status">
+        <Icon name="download" size={16} />
+        <span><b>Turn on automatic updates.</b> Windows will ask whether to trust QueroCura's certificate; click <b>Yes</b>. You only do this once, and new versions then install by themselves.{trust.error ? <em className="trust-err"> {trust.error}</em> : null}</span>
+        <button className="btn sm primary" onClick={() => enableTrust().catch(() => {})}>Turn on</button>
+        <button className="btn sm ghost" onClick={() => { try { localStorage.setItem('qc.trustPrompt', 'later'); } catch { /* ignore */ } setDismissedTrust(true); }}>Later</button>
+      </div>
+    );
+  }
   if (!st || st.state !== 'ready' || later) return null;
   return (
     <div className="update-banner" role="status">
@@ -200,6 +219,7 @@ export function UpdateBanner() {
 /** Settings card: version and updates. */
 export function UpdateSettings() {
   const st = useUpdateState();
+  const [trust, enableTrust] = useTrust();
   if (!desktop?.updateStatus || !st) return null;
   const label = {
     idle: 'Automatic updates are on', checking: 'Checking for updates…', 'up-to-date': 'You have the latest version',
@@ -217,6 +237,15 @@ export function UpdateSettings() {
             ? <button className="btn sm primary" onClick={() => desktop.installUpdate()}>Restart and update</button>
             : <button className="btn sm" disabled={st.state === 'checking' || st.state === 'downloading' || st.state === 'unsupported'} onClick={() => desktop.checkForUpdates()}>Check for updates</button>}
         </div>
+        {trust?.applicable && !trust.trusted && (
+          <div className="trust-box">
+            <b>Automatic updates are not turned on for this PC yet.</b>
+            <span className="hint">X-factor is signed with QueroCura's own certificate. Trust it once and updates install by themselves. Windows asks you to confirm; click <b>Yes</b>.</span>
+            {trust.error && <span className="error-text">{trust.error}</span>}
+            <div><button className="btn sm primary" onClick={() => enableTrust().catch(() => {})}>Turn on automatic updates</button></div>
+          </div>
+        )}
+        {trust?.applicable && trust.trusted && <span className="hint">✓ This PC trusts QueroCura's certificate, so updates are verified before they install.</span>}
         {st.notes && <p className="hint" style={{ margin: 0 }}>What's new: {st.notes}</p>}
       </div>
     </section>
