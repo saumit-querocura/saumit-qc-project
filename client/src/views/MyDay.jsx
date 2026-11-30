@@ -3,12 +3,13 @@ import { useStore } from '../store.jsx';
 import { dueInfo, fmtMinutes, PRIORITY, sortTasks, todayStr } from '../lib.js';
 import { DueChip } from '../components/tasks.jsx';
 import { Check, Icon, PriorityBadge } from '../components/ui.jsx';
+import { setFlag } from '../achievements.js';
 
 const CAPACITY_H = 8;
 
 /** Plan the day: pick what you will do today, in order, and see if it fits. */
 export default function MyDay() {
-  const { me, tasks, taskList, projects, getMyDay, addToMyDay, removeFromMyDay, orderMyDay, updateTask, setOpenTaskId, setFocusTaskId, subscribe } = useStore();
+  const { announceAchievements, me, tasks, taskList, projects, getMyDay, addToMyDay, removeFromMyDay, orderMyDay, updateTask, setOpenTaskId, setFocusTaskId, subscribe } = useStore();
   const day = todayStr();
   const [items, setItems] = useState(null);
   const [drag, setDrag] = useState(null);
@@ -56,6 +57,7 @@ export default function MyDay() {
     setDrag(null);
   };
   const pct = planned.length ? (done / planned.length) * 100 : 0;
+  useEffect(() => { if (planned.length >= 2 && done === planned.length) { setFlag(me.id, 'dayCleared'); announceAchievements(); } }, [done, planned.length, me.id, announceAchievements]);
   const load100 = Math.min(100, (hours / CAPACITY_H) * 100);
 
   return (

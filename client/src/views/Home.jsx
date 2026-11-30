@@ -4,6 +4,7 @@ import { addDays, dueInfo, PRIORITY, sortTasks, timeAgo, toDateStr, todayStr } f
 import { Avatar, Check, Icon } from '../components/ui.jsx';
 import { DeclineModal } from '../components/assign.jsx';
 import { LaunchChecklist } from '../components/Launch.jsx';
+import { personalStats, tipOfTheDay } from '../achievements.js';
 
 const DAILY_GOAL = 3;
 const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
@@ -65,6 +66,7 @@ export default function Home({ onQuickAdd }) {
           <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           <h1>{greet}, <span>{me.name.split(' ')[0]}</span>.</h1>
           <p className="lede">{mood}{overdue ? ` ${overdue} ${overdue === 1 ? 'thing is' : 'things are'} overdue; start there.` : ''}</p>
+          <p className="tip"><Icon name="bolt" size={13} /> {tipOfTheDay()}</p>
           <div className="home-actions">
             <button className="btn primary lg" onClick={() => setRoute({ view: 'myday' })}><Icon name="sun" size={16} /> Plan my day</button>
             <button className="btn lg glass" onClick={() => onQuickAdd({ assignee_ids: [me.id] })}><Icon name="plus" size={16} /> Add a task</button>
@@ -144,6 +146,7 @@ export default function Home({ onQuickAdd }) {
         </section>
 
         <aside className="home-side">
+          <YourWeek />
           <section className="soft-panel">
             <header className="soft-h"><h2>Done today</h2><span className="muted">{doneToday.length}</span></header>
             {doneToday.length ? (
@@ -198,5 +201,30 @@ export function Sunrise() {
       })}
       <rect x="10" y="58" width="100" height="3" rx="1.5" fill="#f0765a" opacity="0.7" />
     </svg>
+  );
+}
+
+function YourWeek() {
+  const { taskList, me, projects } = useStore();
+  const st = useMemo(() => personalStats(taskList, me.id), [taskList, me.id]);
+  const diff = st.thisWeek - st.lastWeek;
+  const line = st.thisWeek === 0 ? 'A fresh week. Your first win is one click away.'
+    : diff > 0 ? `${diff} more than this time last week. Keep it up!`
+    : diff === 0 ? 'Same pace as last week, steady and reliable.'
+    : 'A calmer week so far, and that is fine. Pick one thing to finish today.';
+  return (
+    <section className="soft-panel your-week">
+      <header className="soft-h"><h2>Your week</h2></header>
+      <div className="yw-main">
+        <b>{st.thisWeek}</b>
+        <span>tasks done{st.lastWeek || st.thisWeek ? <em className={diff > 0 ? 'up' : diff < 0 ? 'down' : ''}>{diff > 0 ? `▲ ${diff}` : diff < 0 ? `▼ ${-diff}` : '='} vs last week</em> : null}</span>
+      </div>
+      <p className="muted small" style={{ margin: '6px 0 10px' }}>{line}</p>
+      <div className="yw-facts">
+        <span>🔥 <b>{st.streak}</b> day streak</span>
+        {st.bestDay && <span>⭐ Best day: <b>{new Date(st.bestDay.day + 'T12:00').toLocaleDateString(undefined, { weekday: 'long' })}</b> ({st.bestDay.n})</span>}
+        {st.topProject && projects[st.topProject] && <span><i className="dot" style={{ background: projects[st.topProject].color }} /> Most on <b>{projects[st.topProject].name}</b></span>}
+      </div>
+    </section>
   );
 }

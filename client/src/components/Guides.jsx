@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useState } from 'react';
 import { useStore } from '../store.jsx';
 import { Icon, Modal } from './ui.jsx';
@@ -40,6 +41,7 @@ export function WelcomeTour() {
   const finish = () => { try { localStorage.setItem(key, '1'); } catch { /* ignore */ } setStep(-1); };
   const s = STEPS[step];
   return (
+    createPortal(
     <div className="modal-wrap">
       <div className="scrim" onClick={finish} />
       <div className="modal tour" role="dialog" aria-label="Welcome">
@@ -56,6 +58,8 @@ export function WelcomeTour() {
           <button className="btn primary" autoFocus onClick={() => (step === STEPS.length - 1 ? finish() : setStep(step + 1))}>{step === STEPS.length - 1 ? "Let's go" : 'Next'}</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
+    )
   );
 }

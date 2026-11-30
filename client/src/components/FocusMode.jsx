@@ -3,12 +3,13 @@ import { useStore } from '../store.jsx';
 import { api } from '../api.js';
 import { fmtMinutes } from '../lib.js';
 import { Check, Icon } from './ui.jsx';
+import { chime, setFlag } from '../achievements.js';
 
 const SESSIONS = [25, 50];
 
 /** Full-screen, distraction-free focus session on one task. Time is tracked on the task. */
 export default function FocusMode({ id, onClose }) {
-  const { tasks, projects, timer, startTimer, stopTimer, updateTask, setOpenTaskId } = useStore();
+  const { tasks, projects, timer, startTimer, stopTimer, updateTask, setOpenTaskId, me, announceAchievements } = useStore();
   const task = tasks[id];
   const [minutes, setMinutes] = useState(() => { try { return Number(localStorage.getItem('qc.focusMinutes')) || 25; } catch { return 25; } });
   const [endsAt, setEndsAt] = useState(null);
@@ -29,6 +30,9 @@ export default function FocusMode({ id, onClose }) {
     if (!endsAt || finished || now < endsAt) return;
     setFinished(true);
     stopTimer().catch(() => {});
+    chime('achievement');
+    setFlag(me.id, 'focus');
+    announceAchievements();
     try {
       if (window.qcDesktop?.notify) window.qcDesktop.notify({ title: 'Focus session complete', body: `Nice! ${minutes} minutes on “${task?.title}”. Take a short break.`, taskId: id });
       else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification('Focus session complete', { body: `${minutes} minutes on “${task?.title}”. Take a short break.` });

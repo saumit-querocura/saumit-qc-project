@@ -18,6 +18,14 @@ import { ErrorBoundary, HostErrorBanner, OfflineBanner, NotifyPrompt, UpdateBann
 import { Inbox, Login, Settings, Team } from './views/pages.jsx';
 import Digest from './views/Digest.jsx';
 
+function useAccent() {
+  const read = () => { try { return localStorage.getItem('qc.accent') || 'teal'; } catch { return 'teal'; } };
+  const [accent, setAccentState] = useState(read);
+  useEffect(() => { document.documentElement.setAttribute('data-accent', accent); }, [accent]);
+  const setAccent = (a) => { setAccentState(a); try { localStorage.setItem('qc.accent', a); } catch { /* ignore */ } };
+  return [accent, setAccent];
+}
+
 function useTheme() {
   const read = () => { try { return localStorage.getItem('qc.theme') || 'system'; } catch { return 'system'; } };
   const [theme, setThemeState] = useState(read);
@@ -35,12 +43,13 @@ function useTheme() {
 export default function App() {
   const store = useStore();
   const [theme, setTheme] = useTheme();
+  const [accent, setAccent] = useAccent();
   if (!store.authed) return <><Login /><Toasts /></>;
   if (!store.loaded) return <><Connecting /><Toasts /></>;
-  return <Shell theme={theme} setTheme={setTheme} />;
+  return <Shell theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />;
 }
 
-function Shell({ theme, setTheme }) {
+function Shell({ theme, setTheme, accent, setAccent }) {
   const { route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, me, users, projects, views, connected } = useStore();
   const [quickAdd, setQuickAdd] = useState(null);
   const [palette, setPalette] = useState(false);
@@ -120,7 +129,7 @@ function Shell({ theme, setTheme }) {
   else if (route.view === 'inbox') body = <Inbox />;
   else if (route.view === 'team') body = <Team onQuickAdd={openQuickAdd} />;
   else if (route.view === 'digest') body = <Digest />;
-  else if (route.view === 'settings') body = <Settings theme={theme} setTheme={setTheme} />;
+  else if (route.view === 'settings') body = <Settings theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />;
   else if (route.view === 'dashboard') body = <Dashboard onQuickAdd={openQuickAdd} />;
   else if (route.view === 'delegated') body = <Delegated onQuickAdd={openQuickAdd} />;
   else if (route.view === 'myday') body = <MyDay />;
