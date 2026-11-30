@@ -14,6 +14,12 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '1.6.3': [
+    ['star', 'Achievements: earn badges for streaks and milestones (see Settings)'],
+    ['sun', 'Your week on Home, with a daily tip'],
+    ['flag', 'Pick your accent colour in Settings → Appearance'],
+    ['check', 'Pop-up windows can no longer be hidden behind other panels'],
+  ],
   '1.6.2': [
     ['check', 'Fixed a crash when X-factor was opened while already running'],
   ],

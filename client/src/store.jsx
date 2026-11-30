@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { api, connectRealtime, desktop, getServerUrl, getToken, newKey, setServerUrl, setToken } from './api.js';
 import { celebrate, cheer, lastPointer } from './celebrate.js';
+import { checkAchievements, chime, personalStats } from './achievements.js';
 
 const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
@@ -150,6 +151,18 @@ export function StoreProvider({ children }) {
     return () => { cancelled = true; clearTimeout(t); };
   }, [authed, s.connected, toast]);
 
+  /** Celebrate any newly earned achievement (computed on this device). */
+  const announceAchievements = useCallback(() => {
+    const st = stateRef.current;
+    if (!st.me) return;
+    for (const a of checkAchievements(personalStats(Object.values(st.tasks), st.me.id), st.me.id)) {
+      chime('achievement');
+      celebrate();
+      toast(`${a.icon} Achievement unlocked: ${a.title}. ${a.text}.`, 'success');
+    }
+  }, [toast]);
+  useEffect(() => { if (s.loaded) announceAchievements(); }, [s.loaded, announceAchievements]);
+
   const subscribe = useCallback((fn) => { listeners.current.add(fn); return () => listeners.current.delete(fn); }, []);
 
   // ---- actions ---------------------------------------------------------------
@@ -180,6 +193,8 @@ export function StoreProvider({ children }) {
             const today = new Date().toDateString();
             const n = Object.values(stateRef.current.tasks).filter((x) => x.assignee_ids.includes(me.id) && x.completed_at && new Date(x.completed_at).toDateString() === today).length;
             toast(`${cheer()} ${n > 0 ? `${n} done today.` : ''}`, 'success');
+            chime();
+            setTimeout(() => announceAchievements(), 900);
           }
           return t;
         } catch (e) {
@@ -273,7 +288,7 @@ export function StoreProvider({ children }) {
   const signedIn = useCallback((token) => { setToken(token); setAuthed(true); }, []);
 
   const value = {
-    ...s, authed, signedIn, signOut, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, ...actions,
+    ...s, authed, signedIn, signOut, announceAchievements, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, ...actions,
     taskList: useMemo(() => Object.values(s.tasks), [s.tasks]),
     userList: useMemo(() => Object.values(s.users).sort((a, b) => a.name.localeCompare(b.name)), [s.users]),
     projectList: useMemo(() => Object.values(s.projects).sort((a, b) => a.name.localeCompare(b.name)), [s.projects]),

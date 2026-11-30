@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useStore } from '../store.jsx';
 import { initials, PRIORITY, STATUS, STATUSES, PRIORITIES, SWATCHES, todayStr } from '../lib.js';
 
@@ -212,15 +213,17 @@ export function Modal({ title, onClose, children, footer, wide }) {
     document.addEventListener('keydown', k);
     return () => document.removeEventListener('keydown', k);
   }, [onClose]);
-  return (
+  // Rendered at the top of the page so no panel, animation or scroll area can cover or clip it.
+  return createPortal(
     <div className="modal-wrap">
       <div className="scrim" onClick={onClose} />
-      <div className="modal" style={wide ? { width: 'min(720px, calc(100vw - 32px))' } : null} role="dialog" aria-label={title}>
+      <div className="modal" style={wide ? { width: 'min(720px, calc(100vw - 32px))' } : null} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-h"><h3>{title}</h3><button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
         <div className="modal-b">{children}</div>
         {footer && <div className="modal-f">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

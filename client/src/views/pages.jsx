@@ -6,6 +6,7 @@ import { Avatar, Icon, Modal, MoreMenu, Swatches } from '../components/ui.jsx';
 import { BackupSettings, HostingSettings, NotificationSettings, UpdateSettings } from '../components/reliability.jsx';
 import ImportCsv from '../components/ImportCsv.jsx';
 import { InviteModal } from '../components/Launch.jsx';
+import { ACHIEVEMENTS, personalStats, setSound, soundOn, unlockedIds, chime } from '../achievements.js';
 
 // ---------------------------------------------------------------------------
 const NOTIF_TONE = { assigned: 'violet', mention: 'blue', comment: 'blue', status: 'teal', unblocked: 'teal', digest: 'navy', nudge: 'amber', accepted: 'teal', declined: 'coral', test: 'navy' };
@@ -190,7 +191,30 @@ function resizePhoto(file) {
 }
 
 // ---------------------------------------------------------------------------
-export function Settings({ theme, setTheme }) {
+const ACCENTS = [['teal', '#0e8f83', 'Teal'], ['violet', '#7c6fdb', 'Violet'], ['blue', '#2f8fd1', 'Blue'], ['coral', '#f0765a', 'Coral'], ['amber', '#d6951c', 'Amber']];
+
+function Achievements() {
+  const { taskList, me } = useStore();
+  const st = useMemo(() => personalStats(taskList, me.id), [taskList, me.id]);
+  const have = unlockedIds(me.id);
+  const n = ACHIEVEMENTS.filter((a) => have[a.id]).length;
+  return (
+    <section className="panel">
+      <div className="panel-h"><h3>Your achievements</h3><span className="muted small">{n} of {ACHIEVEMENTS.length} · {st.total} tasks done in total</span></div>
+      <div className="panel-b badges">
+        {ACHIEVEMENTS.map((a) => (
+          <div key={a.id} className={`badge-tile ${have[a.id] ? 'on' : ''}`} title={have[a.id] ? `Unlocked ${new Date(have[a.id]).toLocaleDateString()}` : 'Not unlocked yet'}>
+            <span className="b-icon">{have[a.id] ? a.icon : '🔒'}</span>
+            <b>{a.title}</b>
+            <small>{a.text}</small>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function Settings({ theme, setTheme, accent, setAccent }) {
   const { me, team, isAdmin, canManage, updateMe, updateTeam, labelList, deleteLabel, createLabel, toast, signOut } = useStore();
   const [profile, setProfile] = useState({ name: me.name, title: me.title || '', color: me.color });
   const [pw, setPw] = useState({ current_password: '', new_password: '' });
@@ -247,9 +271,18 @@ export function Settings({ theme, setTheme }) {
                 <button key={k} className={theme === k ? 'on' : ''} onClick={() => setTheme(k)}><Icon name={i} size={13} />{l}</button>
               ))}
             </div>
+            <div className="field">Accent colour
+              <div className="accent-row">
+                {ACCENTS.map(([k, c, l]) => (
+                  <button key={k} className={`accent-chip ${accent === k ? 'on' : ''}`} style={{ '--c': c }} onClick={() => setAccent(k)} aria-pressed={accent === k}><i />{l}</button>
+                ))}
+              </div>
+            </div>
+            <label className="toggle-row"><input type="checkbox" defaultChecked={soundOn()} onChange={(e) => { setSound(e.target.checked); if (e.target.checked) chime(); }} /> Play a soft sound when I finish a task</label>
           </div>
         </section>
 
+        <Achievements />
         <NotificationSettings />
 
         <section className="panel">

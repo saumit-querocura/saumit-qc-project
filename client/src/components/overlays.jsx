@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { parseQuickAdd, PRIORITY, STATUS, STATUSES, dueInfo } from '../lib.js';
@@ -128,6 +129,7 @@ export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
   const go = (i) => { onClose(); i.run(); };
   let lastGroup = null;
   return (
+    createPortal(
     <div className="modal-wrap">
       <div className="scrim" onClick={onClose} />
       <div className="modal palette" role="dialog" aria-label="Command palette">
@@ -163,7 +165,9 @@ export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
           {!items.length && <div className="empty">Nothing found for “{q}”</div>}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
+    )
   );
 }
 

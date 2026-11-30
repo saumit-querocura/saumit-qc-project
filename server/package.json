@@ -1,6 +1,6 @@
 {
   "name": "x-factor-server",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "private": true,
   "description": "X-factor: team API + realtime server",
   "type": "module",

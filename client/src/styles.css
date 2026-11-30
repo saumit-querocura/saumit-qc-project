@@ -454,7 +454,7 @@ body { background: radial-gradient(1200px 500px at 70% -10%, rgba(126, 224, 212,
 :root[data-theme='dark'] body { background: radial-gradient(1200px 500px at 70% -10%, rgba(126, 224, 212, 0.08), transparent 60%), var(--bg); }
 .main { background: transparent; }
 .content { padding: 8px 32px 48px; }
-.content > * { animation: rise 0.35s cubic-bezier(.2, .8, .2, 1) both; }
+.content > * { animation: rise 0.35s cubic-bezier(.2, .8, .2, 1) backwards; }
 .content > *:nth-child(2) { animation-delay: 0.04s; }
 .content > *:nth-child(3) { animation-delay: 0.08s; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
@@ -1009,3 +1009,43 @@ kbd { font-family: var(--font); font-size: 11.5px; font-weight: 700; padding: 1p
 .connecting-card h2 { font-size: 22px; }
 .connecting-card p { margin: 0; }
 .connect-tips { text-align: left; margin: 0; color: var(--ink); }
+
+/* ---------- accent colours ---------- */
+:root[data-accent='violet'] { --accent: #6f61d6; --accent-soft: rgba(124, 111, 219, 0.12); --focus: rgba(124, 111, 219, 0.35); }
+:root[data-accent='blue'] { --accent: #2a80bf; --accent-soft: rgba(47, 143, 209, 0.12); --focus: rgba(47, 143, 209, 0.35); }
+:root[data-accent='coral'] { --accent: #dd6447; --accent-soft: rgba(240, 118, 90, 0.12); --focus: rgba(240, 118, 90, 0.35); }
+:root[data-accent='amber'] { --accent: #b97f10; --accent-soft: rgba(224, 165, 44, 0.14); --focus: rgba(224, 165, 44, 0.35); }
+:root[data-theme='dark'][data-accent='violet'] { --accent: #a79cf0; --accent-text: #15123d; }
+:root[data-theme='dark'][data-accent='blue'] { --accent: #7cc0f0; --accent-text: #0a1f33; }
+:root[data-theme='dark'][data-accent='coral'] { --accent: #f7a28e; --accent-text: #3a130a; }
+:root[data-theme='dark'][data-accent='amber'] { --accent: #f2c66a; --accent-text: #2e2003; }
+.btn.primary { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 82%, white), var(--accent)); box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 80%, transparent); }
+:root[data-theme='dark'] .btn.primary { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 85%, white), var(--accent)); color: var(--accent-text); }
+.progress i { background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 55%, white)); }
+.check.on { background: var(--accent); border-color: var(--accent); }
+.accent-row { display: flex; gap: 8px; flex-wrap: wrap; font-weight: 600; }
+.accent-chip { display: inline-flex; gap: 8px; align-items: center; padding: 6px 12px 6px 8px; border-radius: 20px; border: 1px solid var(--line-strong); background: var(--surface); font-weight: 650; font-size: 13px; }
+.accent-chip i { width: 16px; height: 16px; border-radius: 50%; background: var(--c); }
+.accent-chip.on { border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 25%, transparent); }
+
+/* ---------- delight: completion pop, your week, badges, tip ---------- */
+.check.on svg { animation: tick-pop 0.35s cubic-bezier(.2, 1.6, .4, 1); }
+.check.on { animation: ring-pop 0.45s ease-out; }
+@keyframes tick-pop { from { transform: scale(0.2); opacity: 0; } }
+@keyframes ring-pop { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+.tip { margin: -8px 0 16px; color: #b9b6d6; font-size: 13px; display: flex; gap: 6px; align-items: center; }
+.tip svg { color: var(--amber); flex: 0 0 auto; }
+.your-week .yw-main { display: flex; align-items: baseline; gap: 10px; }
+.your-week .yw-main b { font-family: var(--display); font-size: 40px; line-height: 1; color: var(--accent); }
+.your-week .yw-main span { color: var(--muted); font-weight: 600; display: grid; }
+.your-week em { font-style: normal; font-size: 12px; font-weight: 800; color: var(--muted); }
+.your-week em.up { color: #2fbf71; }
+.your-week em.down { color: var(--coral); }
+.yw-facts { display: grid; gap: 6px; font-size: 13px; color: var(--ink); }
+.yw-facts span { display: inline-flex; gap: 6px; align-items: center; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.badge-tile { border: 1px dashed var(--line-strong); border-radius: 14px; padding: 12px; display: grid; gap: 2px; justify-items: start; opacity: 0.55; filter: grayscale(0.6); }
+.badge-tile.on { opacity: 1; filter: none; border-style: solid; border-color: color-mix(in srgb, var(--accent) 35%, transparent); background: linear-gradient(135deg, var(--accent-soft), var(--surface)); }
+.b-icon { font-size: 26px; line-height: 1.2; }
+.badge-tile b { font-size: 13.5px; }
+.badge-tile small { color: var(--muted); font-size: 12px; }
