@@ -149,6 +149,8 @@ addColumn('task_assignees', 'responded_at', 'responded_at TEXT');
 addColumn('tasks', 'client_key', 'client_key TEXT');
 // Profile photo as a small data URL (resized in the app before upload).
 addColumn('users', 'avatar', 'avatar TEXT');
+// Bumped on password change/reset and deactivation: signs out every existing session.
+addColumn('users', 'token_version', 'token_version INTEGER NOT NULL DEFAULT 0');
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_client_key ON tasks(client_key) WHERE client_key IS NOT NULL');
 
 // ---- organising & productivity -------------------------------------------
@@ -218,3 +220,9 @@ export function tx(fn) {
 }
 
 export const now = () => new Date().toISOString();
+/** The calendar date (YYYY-MM-DD) in this server's local time zone, optionally offset by days. */
+export function localDay(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}

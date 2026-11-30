@@ -16,7 +16,34 @@ It ships as a **Windows `.msix` desktop app**. The same UI also runs in any brow
 └──────────────────────┘
 ```
 
+## Rolling X-factor out to the team
+
+1. **Signing certificate (one time, about 5 minutes).** Follow *Updates → One-time setup: the permanent signing certificate* below and add the two GitHub secrets. Until they exist, no release is published.
+2. **Publish the release.** Re-run the latest **Build Windows app** run on `main` (Actions tab → the run → *Re-run jobs*), or push any change to `main`. That publishes `X-factor-Setup.exe` at <https://github.com/saumit-querocura/saumit-qc-project/releases/latest>.
+3. **The host computer** (your laptop for now):
+   - Install X-factor and choose **Host the team on this computer**.
+   - Allow it through Windows Firewall on **Private networks**.
+   - Create the admin account.
+4. **Work through *Get your team set up* on Home:**
+   - name the team
+   - create a project or two
+   - save a template for repeat work
+   - set a second backup folder (OneDrive or a USB drive)
+   - optionally import your existing tasks from a spreadsheet (Settings → Import tasks)
+5. **Invite people.** Go to People → **Invite people** → *Copy invite message* and send it by email, WhatsApp or Teams. It has the download link, install tips and the invite code.
+6. **Each person, once:** click **Turn on automatic updates** when X-factor offers it, then **Yes**. After that they get every new version by themselves.
+
+To publish a new version later, run `npm run version:set -- 1.7.0`, add a line for the version in `CHANGES` (in `client/src/components/Launch.jsx`) so people see *What's new*, and merge to `main`.
+
 ## Features
+
+- **Ready for rollout:**
+  - a *Get your team set up* checklist for admins
+  - a ready-made **invite message**
+  - **CSV import** from Excel or Google Sheets, with column matching for English and Portuguese headers, DD/MM/YYYY dates, new projects and labels created automatically
+  - a **What's new** note after each update, and **Replay the welcome tour** in Settings
+  - a warning when someone's app and the team server are on different versions
+- **Security:** changing or resetting a password, or deactivating an account, signs out every existing session on every device.
 
 - **Assigning work to others.**
   - The New task dialog has a visible **Assign to…** list showing each person's open and overdue counts, with the **least busy** person marked. You can add an optional **message** that is sent with the notification.
@@ -176,6 +203,7 @@ Settings (environment variables):
 | `QC_BACKUPS` | on | Set to `off` to disable automatic daily backups |
 | `QC_BACKUP_DIR` | `<data>/backups` | Where backups are written (ideally a different disk) |
 | `QC_BACKUP_KEEP` | `14` | How many automatic backups to keep |
+| `QC_BACKUP_COPY_DIR` | – | Also copy each daily backup to this folder. Admins can also set it in Settings → Data safety |
 
 **Demo data:** `npm run seed --prefix server` fills an *empty* database with sample people, projects and tasks. The admin login is `admin@querocura.com` / `querocura123`.
 

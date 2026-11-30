@@ -1,0 +1,139 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useStore } from '../store.jsx';
+import { api, desktop } from '../api.js';
+import { Icon, Modal } from './ui.jsx';
+
+export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.0.0';
+const DOWNLOAD_URL = 'https://github.com/saumit-querocura/saumit-qc-project/releases/latest/download/X-factor-Setup.exe';
+
+const cmp = (a, b) => {
+  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  return 0;
+};
+
+/** Highlights shown once after someone updates to a version. Newest first. */
+const CHANGES = {
+  '1.6.0': [
+    ['star', 'Launch checklist and an invite message for admins'],
+    ['download', 'Import tasks from a spreadsheet (CSV)'],
+    ['archive', 'Backups can also be copied to OneDrive or a USB drive'],
+    ['check', 'Many small fixes, plus a check that your app matches the team server'],
+  ],
+  '1.5.0': [
+    ['sun', 'My Day: plan today, with suggestions and carry-over'],
+    ['bell', 'Reminders on any task'],
+    ['copy', 'Templates for repeat work'],
+    ['timeline', 'Timeline view, saved views and project overviews'],
+  ],
+  '1.4.0': [
+    ['bolt', 'Focus mode for distraction-free work'],
+    ['user', 'Profile photos and a cleaner task panel'],
+  ],
+};
+
+/** Desktop: warn when this app and the team server are on different versions. */
+export function VersionBanner() {
+  const [server, setServer] = useState(null);
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => { api('/health', { retries: 0 }).then((h) => setServer(h.version)).catch(() => {}); }, []);
+  if (!desktop || !server || hidden || cmp(APP_VERSION, server) === 0) return null;
+  const older = cmp(APP_VERSION, server) < 0;
+  return (
+    <div className="update-banner" role="status">
+      <Icon name="flag" size={16} />
+      <span>{older
+        ? <><b>Your X-factor ({APP_VERSION}) is older than the team server ({server}).</b> Open Settings → App version and update, so everything works as expected.</>
+        : <><b>The team server is on an older version ({server}) than your app ({APP_VERSION}).</b> Ask the person hosting X-factor to restart it so it updates.</>}</span>
+      <button className="btn sm ghost" onClick={() => setHidden(true)}>Dismiss</button>
+    </div>
+  );
+}
+
+/** Shown once after an update: what's new in this version. */
+export function WhatsNew() {
+  const { me } = useStore();
+  const key = `qc.seenVersion.${me.id}`;
+  const [prev, setPrev] = useState(() => {
+    try {
+      const v = localStorage.getItem(key);
+      // People who used X-factor before this feature existed have seen the tour but have no version stored.
+      if (!v && localStorage.getItem(`qc.welcomed.${me.id}`)) return '1.5.0';
+      return v;
+    } catch { return APP_VERSION; }
+  });
+  const mark = () => { try { localStorage.setItem(key, APP_VERSION); } catch { /* ignore */ } setPrev(APP_VERSION); };
+  useEffect(() => { if (prev === null) mark(); }, []); // first install: the welcome tour covers it
+  if (!prev || cmp(prev, APP_VERSION) >= 0) return null;
+  const items = Object.entries(CHANGES).filter(([v]) => cmp(v, prev) > 0 && cmp(v, APP_VERSION) <= 0).flatMap(([, list]) => list).slice(0, 8);
+  if (!items.length) { mark(); return null; }
+  return (
+    <Modal title={`What's new in X-factor ${APP_VERSION}`} onClose={mark} footer={<button className="btn primary" onClick={mark}>Got it</button>}>
+      <ul className="whats-new">{items.map(([icon, text]) => <li key={text}><span><Icon name={icon} size={16} /></span>{text}</li>)}</ul>
+    </Modal>
+  );
+}
+
+export function inviteText(team) {
+  return [
+    `You're invited to ${team.name || 'our team'} on X-factor, the QueroCura task app.`,
+    '',
+    `1. Download and install: ${DOWNLOAD_URL}`,
+    '   (If Windows says "Windows protected your PC", click "More info" → "Run anyway".)',
+    '2. Open X-factor while you are on the office network. It finds the team by itself.',
+    `3. Click "Create an account" and use the invite code: ${team.invite_code || '(ask your admin)'}`,
+    '4. When X-factor offers "Turn on automatic updates", click it and choose Yes.',
+  ].join('\n');
+}
+
+export function InviteModal({ onClose }) {
+  const { team, toast } = useStore();
+  const text = inviteText(team);
+  const copy = () => navigator.clipboard?.writeText(text).then(() => { try { localStorage.setItem('qc.invited', '1'); } catch { /* ignore */ } toast('Invite message copied: paste it into email, WhatsApp or Teams', 'success'); onClose(); });
+  return (
+    <Modal title="Invite your team" onClose={onClose} wide footer={<><button className="btn" onClick={onClose}>Close</button><button className="btn primary" onClick={copy}><Icon name="copy" size={14} /> Copy invite message</button></>}>
+      <p className="muted" style={{ margin: 0 }}>Send this to colleagues by email, WhatsApp or Teams. It contains the download link and your team's invite code.</p>
+      <pre className="invite-text">{text}</pre>
+    </Modal>
+  );
+}
+
+/** Admin-only checklist on Home until the team is set up. */
+export function LaunchChecklist() {
+  const { isAdmin, team, projectList, userList, templateList, setRoute, toast } = useStore();
+  const [dismissed, setDismissed] = useState(() => { try { return localStorage.getItem('qc.launchDone') === '1'; } catch { return false; } });
+  const [inviting, setInviting] = useState(false);
+  const [backupCopy, setBackupCopy] = useState(null);
+  useEffect(() => { if (isAdmin) api('/admin/status').then((s) => setBackupCopy(!!s.backup_copy?.dir)).catch(() => {}); }, [isAdmin]);
+  const invited = (() => { try { return localStorage.getItem('qc.invited') === '1'; } catch { return false; } })();
+  const steps = useMemo(() => [
+    { done: team.name && team.name !== 'QueroCura Main Team', label: 'Give your team a name', hint: 'Shown to everyone in the sidebar', action: () => setRoute({ view: 'settings' }), cta: 'Settings' },
+    { done: projectList.length > 0, label: 'Create your first project', hint: 'Group related work, e.g. Patient onboarding', action: () => setRoute({ view: 'all' }), cta: 'Use + next to Projects' },
+    { done: invited || userList.length > 1, label: 'Invite the team', hint: 'Copy a ready-made message with the download link and code', action: () => setInviting(true), cta: 'Invite' },
+    { done: templateList.length > 0, label: 'Save a template for repeat work', hint: 'Open any task → ⋯ → Save as template', action: () => setRoute({ view: 'all' }), cta: 'Open board' },
+    { done: backupCopy === true, label: 'Keep a second copy of backups', hint: 'Copy daily backups to OneDrive or a USB drive', action: () => setRoute({ view: 'settings' }), cta: 'Set up' },
+  ], [team.name, projectList.length, invited, userList.length, templateList.length, backupCopy, setRoute]);
+  if (!isAdmin || dismissed) return null;
+  const left = steps.filter((s) => !s.done).length;
+  const finish = () => { try { localStorage.setItem('qc.launchDone', '1'); } catch { /* ignore */ } setDismissed(true); toast('Nice: your team is ready to go 🚀', 'success'); };
+  return (
+    <section className="soft-panel launch">
+      <header className="soft-h">
+        <h2>Get your team set up</h2>
+        <span className="muted">{steps.length - left} of {steps.length} done</span>
+        <button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={finish}>{left ? 'Hide' : 'Done'}</button>
+      </header>
+      <div className="progress" style={{ marginBottom: 12 }}><i style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} /></div>
+      <ol className="launch-steps">
+        {steps.map((s) => (
+          <li key={s.label} className={s.done ? 'done' : ''}>
+            <span className="ls-check">{s.done ? <Icon name="check" size={13} stroke={3} /> : null}</span>
+            <div><b>{s.label}</b><span className="muted small">{s.hint}</span></div>
+            {!s.done && <button className="btn sm" onClick={s.action}>{s.cta}</button>}
+          </li>
+        ))}
+      </ol>
+      {inviting && <InviteModal onClose={() => setInviting(false)} />}
+    </section>
+  );
+}

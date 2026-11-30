@@ -1,7 +1,7 @@
 // Automatic, consistent SQLite snapshots (VACUUM INTO) so the team never loses its data.
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, DB_PATH } from './db.js';
+import { db, DB_PATH, getSetting, setSetting } from './db.js';
 
 export const BACKUP_DIR = process.env.QC_BACKUP_DIR || path.join(path.dirname(DB_PATH), 'backups');
 const KEEP = Number(process.env.QC_BACKUP_KEEP || 14);
@@ -12,6 +12,7 @@ export function createBackup(label = 'auto') {
   const file = path.join(BACKUP_DIR, `xfactor-${label}-${stamp}.db`);
   db.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
   prune();
+  copyOffsite(file);
   return file;
 }
 
@@ -47,4 +48,27 @@ export function startBackupSchedule() {
 
 export function integrityOk() {
   try { return db.prepare('PRAGMA quick_check').get().quick_check === 'ok'; } catch { return false; }
+}
+
+/**
+ * Optional second copy of every automatic backup in another folder (for example a OneDrive,
+ * Google Drive or USB folder), so the team's data survives if the host computer is lost.
+ */
+export function getCopyDir() { return process.env.QC_BACKUP_COPY_DIR || getSetting('backup_copy_dir', '') || ''; }
+export function setCopyDir(dir) { setSetting('backup_copy_dir', dir || ''); }
+let lastCopyError = null;
+export const copyStatus = () => ({ dir: getCopyDir(), error: lastCopyError });
+function copyOffsite(file) {
+  const dir = getCopyDir();
+  if (!dir) return;
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.copyFileSync(file, path.join(dir, path.basename(file)));
+    const copies = fs.readdirSync(dir).filter((f) => /^xfactor-auto-.*\.db$/.test(f)).sort().reverse();
+    for (const f of copies.slice(KEEP)) fs.rmSync(path.join(dir, f), { force: true });
+    lastCopyError = null;
+  } catch (e) {
+    lastCopyError = `Could not copy the backup to ${dir}: ${e.message}`;
+    console.error(lastCopyError);
+  }
 }

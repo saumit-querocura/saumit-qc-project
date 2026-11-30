@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
-import { initials, PRIORITY, STATUS, STATUSES, PRIORITIES, SWATCHES } from '../lib.js';
+import { initials, PRIORITY, STATUS, STATUSES, PRIORITIES, SWATCHES, todayStr } from '../lib.js';
 
 const paths = {
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
@@ -174,7 +174,7 @@ export function Picker({ options, value, onChange, multi, renderButton, placehol
 export function useUserOptions() {
   const { userList, me, taskList } = useStore();
   return useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayStr();
     const load = {};
     for (const t of taskList) if (t.status !== 'done') for (const u of t.assignee_ids) {
       const w = (load[u] ||= { open: 0, overdue: 0 });

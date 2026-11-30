@@ -4,14 +4,15 @@ import { db, getSetting } from './db.js';
 const secret = () => getSetting('jwt_secret');
 
 export function signToken(user) {
-  return jwt.sign({ sub: user.id, role: user.role }, secret(), { expiresIn: '30d' });
+  return jwt.sign({ sub: user.id, role: user.role, tv: user.token_version || 0 }, secret(), { expiresIn: '30d' });
 }
 
 export function verifyToken(token) {
   try {
     const payload = jwt.verify(token, secret());
     const user = db.prepare('SELECT * FROM users WHERE id = ? AND active = 1').get(payload.sub);
-    return user || null;
+    if (!user || (payload.tv || 0) !== (user.token_version || 0)) return null;
+    return user;
   } catch {
     return null;
   }
@@ -19,7 +20,7 @@ export function verifyToken(token) {
 
 export function publicUser(u) {
   if (!u) return null;
-  const { password_hash, ...rest } = u;
+  const { password_hash, token_version, ...rest } = u;
   return { ...rest, active: !!rest.active };
 }
 

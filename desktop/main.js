@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, shell } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, shell } = require('electron');
 const path = require('node:path');
 const host = require('./host.js');
 const updater = require('./updater.js');
@@ -107,6 +107,10 @@ ipcMain.handle('host:disable', async () => {
   return host.status();
 });
 ipcMain.handle('discover', () => host.discover());
+ipcMain.handle('dialog:folder', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Choose a folder for backup copies', properties: ['openDirectory', 'createDirectory'] });
+  return r.canceled ? null : r.filePaths[0];
+});
 ipcMain.handle('update:status', () => updater.getState());
 ipcMain.handle('update:check', () => updater.check());
 ipcMain.handle('update:install', () => updater.install(false));

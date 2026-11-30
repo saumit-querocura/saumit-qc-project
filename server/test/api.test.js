@@ -260,3 +260,50 @@ test('project notes: managers can edit', async () => {
   const n = await call('ada', 'PATCH', `/projects/${p.data.id}/notes`, { notes: 'Goal: open on 1 March' });
   assert.equal(n.data.notes, 'Goal: open on 1 March');
 });
+
+test('CSV import creates tasks, matches people, projects and dates; members cannot import', async () => {
+  assert.equal((await call('ben', 'POST', '/import', { rows: [{ title: 'x' }] })).status, 403);
+  const r = await call('ada', 'POST', '/import', { rows: [
+    { title: 'Imported one', assignee: 'ben@x.com', project: 'Imported project', due: '25/12/2030', priority: 'High', status: 'In progress', labels: 'ops; admin' },
+    { title: 'Imported two', assignee: 'Nobody Known', due: '2030-12-31', priority: 'Alta', status: 'Concluído' },
+    { title: '' },
+  ] });
+  assert.equal(r.status, 201);
+  assert.equal(r.data.created, 2);
+  assert.equal(r.data.skipped.length, 2);
+  const list = await call('ada', 'GET', '/tasks?q=Imported');
+  const one = list.data.find((t) => t.title === 'Imported one');
+  assert.equal(one.due_date, '2030-12-25');
+  assert.equal(one.priority, 'high');
+  assert.equal(one.status, 'in_progress');
+  assert.deepEqual(one.assignee_ids, [ids.ben]);
+  assert.equal(one.assignments[0].state, 'accepted');
+  assert.equal(one.label_ids.length, 2);
+  const two = list.data.find((t) => t.title === 'Imported two');
+  assert.equal(two.priority, 'high', 'Portuguese priority');
+  assert.equal(two.status, 'done', 'Portuguese status with accent');
+  const boot = await call('ada', 'GET', '/bootstrap');
+  assert.ok(boot.data.projects.some((p) => p.name === 'Imported project'));
+});
+
+test('health reports the server version', async () => {
+  const h = await call(null, 'GET', '/health');
+  assert.match(h.data.version, /^\d+\.\d+\.\d+$/);
+});
+
+test('resetting or changing a password signs out existing sessions', async () => {
+  const code = (await call('ada', 'GET', '/bootstrap')).data.team.invite_code;
+  const r = await call(null, 'POST', '/auth/register', { name: 'Dee Device', email: 'dee@x.com', password: 'password1', invite_code: code });
+  tokens.dee = r.data.token;
+  assert.equal((await call('dee', 'GET', '/me')).status, 200);
+  const reset = await call('ada', 'POST', `/users/${r.data.user.id}/reset-password`);
+  assert.equal((await call('dee', 'GET', '/me')).status, 401, 'old session revoked after admin reset');
+  const login = await call(null, 'POST', '/auth/login', { email: 'dee@x.com', password: reset.data.temporary_password });
+  tokens.dee = login.data.token;
+  const changed = await call('dee', 'PATCH', '/me', { current_password: reset.data.temporary_password, new_password: 'brandnew123' });
+  assert.ok(changed.data.token, 'the device that changed the password gets a fresh session');
+  assert.equal((await call('dee', 'GET', '/me')).status, 401, 'previous token no longer works');
+  tokens.dee = changed.data.token;
+  assert.equal((await call('dee', 'GET', '/me')).status, 200);
+  assert.equal(changed.data.token_version, undefined, 'internal fields are not exposed');
+});

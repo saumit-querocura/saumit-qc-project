@@ -6,18 +6,19 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
-import { db, getSetting, setSetting, now, DB_PATH } from './db.js';
+import { db, getSetting, setSetting, now, localDay, tx, DB_PATH } from './db.js';
 import { signToken, publicUser, requireAuth, requireRole } from './auth.js';
 import { attachRealtime, broadcast, onlineUserIds } from './realtime.js';
 import { hydrate, broadcastTask } from './services.js';
 import tasksRouter from './routes/tasks.js';
 import organizeRouter, { deliverDueReminders } from './routes/organize.js';
-import { createBackup, listBackups, startBackupSchedule, integrityOk, BACKUP_DIR } from './backup.js';
+import { createBackup, listBackups, startBackupSchedule, integrityOk, BACKUP_DIR, copyStatus, setCopyDir } from './backup.js';
 import { notify } from './services.js';
 import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, startDigestScheduler } from './digest.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 4300);
+const VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf8')).version;
 const PALETTE = ['#0e8f83', '#7c6fdb', '#2f8fd1', '#f0765a', '#e0a52c', '#5fc9bd', '#c0508a', '#3e7d4f'];
 
 const app = express();
@@ -31,6 +32,7 @@ const attempts = new Map();
 function rateLimit(req, res, next) {
   const key = req.ip;
   const t = Date.now();
+  if (attempts.size > 5000) for (const [k, v] of attempts) if (!v.some((x) => t - x < 10 * 60 * 1000)) attempts.delete(k);
   const list = (attempts.get(key) || []).filter((x) => t - x < 10 * 60 * 1000);
   if (list.length >= 30) return bad(res, 'Too many attempts, try again in a few minutes', 429);
   list.push(t);
@@ -41,7 +43,7 @@ function rateLimit(req, res, next) {
 // ---- public ---------------------------------------------------------------
 app.get('/api/health', (_req, res) => {
   const users = db.prepare('SELECT COUNT(*) c FROM users').get().c;
-  res.json({ ok: true, app: 'x-factor', version: '1.2.0', team: getSetting('team_name'), team_id: getSetting('team_id'), needs_setup: users === 0 });
+  res.json({ ok: true, app: 'x-factor', version: VERSION, team: getSetting('team_name'), team_id: getSetting('team_id'), needs_setup: users === 0 });
 });
 
 app.post('/api/auth/register', rateLimit, (req, res) => {
@@ -88,12 +90,14 @@ app.patch('/api/me', (req, res) => {
   if (new_password) {
     if (!bcrypt.compareSync(String(current_password || ''), u.password_hash)) return bad(res, 'Current password is incorrect', 403);
     if (new_password.length < 8) return bad(res, 'New password must be at least 8 characters');
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(new_password, 10), u.id);
+    db.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(bcrypt.hashSync(new_password, 10), u.id);
   }
   db.prepare('UPDATE users SET name = ?, title = ?, color = ? WHERE id = ?').run(name?.trim() || u.name, title ?? u.title, color || u.color, u.id);
-  const updated = publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(u.id));
+  const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(u.id);
+  const updated = publicUser(fresh);
   broadcast('user:updated', updated);
-  res.json(updated);
+  // A new password signs out other devices; give this device a fresh session.
+  res.json(new_password ? { ...updated, token: signToken(fresh) } : updated);
 });
 
 app.get('/api/bootstrap', (req, res) => {
@@ -128,7 +132,7 @@ app.patch('/api/users/:id', requireRole('admin'), (req, res) => {
   const { role, active, title } = req.body || {};
   if (id === req.user.id && (role && role !== 'admin' || active === false)) return bad(res, 'You cannot demote or deactivate yourself');
   if (role && !['admin', 'manager', 'member'].includes(role)) return bad(res, 'Unknown role');
-  db.prepare('UPDATE users SET role = ?, active = ?, title = ? WHERE id = ?').run(role || u.role, active === undefined ? u.active : active ? 1 : 0, title ?? u.title, id);
+  db.prepare('UPDATE users SET role = ?, active = ?, title = ?, token_version = token_version + ? WHERE id = ?').run(role || u.role, active === undefined ? u.active : active ? 1 : 0, title ?? u.title, active === false ? 1 : 0, id);
   const updated = publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(id));
   broadcast('user:updated', updated);
   res.json(updated);
@@ -136,7 +140,7 @@ app.patch('/api/users/:id', requireRole('admin'), (req, res) => {
 
 app.post('/api/users/:id/reset-password', requireRole('admin'), (req, res) => {
   const temp = crypto.randomBytes(6).toString('base64url');
-  const info = db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(temp, 10), Number(req.params.id));
+  const info = db.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(bcrypt.hashSync(temp, 10), Number(req.params.id));
   if (!info.changes) return bad(res, 'User not found', 404);
   res.json({ temporary_password: temp });
 });
@@ -243,7 +247,77 @@ app.post('/api/notifications/test', (req, res) => {
 
 // ---- admin: backups & health --------------------------------------------
 app.get('/api/admin/status', requireRole('admin'), (_req, res) => {
-  res.json({ database: DB_PATH, integrity_ok: integrityOk(), backup_dir: BACKUP_DIR, backups: listBackups().slice(0, 20), uptime_s: Math.round(process.uptime()) });
+  res.json({ database: DB_PATH, integrity_ok: integrityOk(), backup_dir: BACKUP_DIR, backup_copy: copyStatus(), backups: listBackups().slice(0, 20), uptime_s: Math.round(process.uptime()), version: VERSION });
+});
+app.patch('/api/admin/backup-copy', requireRole('admin'), (req, res) => {
+  const dir = String(req.body?.dir || '').trim();
+  if (dir && !path.isAbsolute(dir)) return bad(res, 'Choose a full folder path, for example C:\\Users\\you\\OneDrive\\X-factor backups');
+  setCopyDir(dir);
+  if (dir) { try { createBackup('auto'); } catch (e) { return bad(res, e.message); } }
+  res.json(copyStatus());
+});
+
+// ---- import from a spreadsheet (CSV parsed in the app) --------------------
+app.post('/api/import', requireRole('admin', 'manager'), (req, res) => {
+  const rows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 2000) : null;
+  if (!rows?.length) return bad(res, 'Nothing to import');
+  const users = db.prepare('SELECT id, name, email FROM users WHERE active = 1').all();
+  const findUser = (v) => {
+    const k = String(v || '').trim().toLowerCase();
+    if (!k) return null;
+    return users.find((u) => u.email.toLowerCase() === k || u.name.toLowerCase() === k || u.name.toLowerCase().split(' ')[0] === k)?.id || null;
+  };
+  const projects = Object.fromEntries(db.prepare('SELECT id, name FROM projects').all().map((p) => [p.name.toLowerCase(), p.id]));
+  const labelId = (name) => {
+    const n = String(name).trim();
+    const ex = db.prepare('SELECT id FROM labels WHERE name = ?').get(n);
+    return ex ? ex.id : Number(db.prepare('INSERT INTO labels (name, color) VALUES (?, ?)').run(n, '#7c6fdb').lastInsertRowid);
+  };
+  // Accept English and Portuguese values, with or without accents.
+  const norm = (v) => String(v || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s-]+/g, '_');
+  const prio = (v) => ({ urgent: 'urgent', urgente: 'urgent', high: 'high', alta: 'high', alto: 'high', medium: 'medium', normal: 'medium', media: 'medium', medio: 'medium', low: 'low', baixa: 'low', baixo: 'low' })[norm(v)] || 'medium';
+  const status = (v) => ({
+    backlog: 'backlog', todo: 'todo', to_do: 'todo', open: 'todo', a_fazer: 'todo', pendente: 'todo', aberto: 'todo', aberta: 'todo',
+    in_progress: 'in_progress', doing: 'in_progress', started: 'in_progress', em_andamento: 'in_progress', fazendo: 'in_progress', em_progresso: 'in_progress',
+    review: 'review', in_review: 'review', em_revisao: 'review', revisao: 'review',
+    done: 'done', complete: 'done', completed: 'done', closed: 'done', concluido: 'done', concluida: 'done', feito: 'done', feita: 'done', finalizado: 'done',
+  })[norm(v)] || 'todo';
+  const date = (v) => {
+    const t = String(v || '').trim();
+    if (!t) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
+    const m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/); // DD/MM/YYYY (Brazil/Europe)
+    if (m) { const y = m[3].length === 2 ? `20${m[3]}` : m[3]; return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; }
+    return null;
+  };
+  const skipped = [];
+  let created = 0;
+  const newIds = [];
+  tx(() => {
+    rows.forEach((r, i) => {
+      const title = String(r.title || '').trim();
+      if (!title) { skipped.push({ row: i + 2, reason: 'no title' }); return; }
+      let projectId = null;
+      if (r.project) {
+        const key = String(r.project).trim().toLowerCase();
+        projectId = projects[key] || (projects[key] = Number(db.prepare('INSERT INTO projects (name, owner_id) VALUES (?, ?)').run(String(r.project).trim(), req.user.id).lastInsertRowid));
+      }
+      const st = status(r.status);
+      const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, creator_id, due_date, start_date, estimate_hours, position, completed_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(title.slice(0, 300), String(r.description || '').slice(0, 10000), st, prio(r.priority), projectId, req.user.id,
+        date(r.due), date(r.start), Number(r.estimate) || null, (i + 1) * 1024, st === 'done' ? now() : null);
+      const id = Number(info.lastInsertRowid);
+      const assignees = String(r.assignee || '').split(/[;,]/).map(findUser).filter(Boolean);
+      // Imported work is treated as already agreed, so it doesn't flood people with acceptance requests.
+      assignees.forEach((u) => db.prepare("INSERT OR IGNORE INTO task_assignees (task_id, user_id, assigned_by, state) VALUES (?, ?, ?, 'accepted')").run(id, u, req.user.id));
+      String(r.labels || '').split(/[;,]/).map((x) => x.trim()).filter(Boolean).forEach((l) => db.prepare('INSERT OR IGNORE INTO task_labels (task_id, label_id) VALUES (?, ?)').run(id, labelId(l)));
+      if (r.assignee && !assignees.length) skipped.push({ row: i + 2, reason: `no team member matches “${r.assignee}” (task imported unassigned)` });
+      newIds.push(id);
+      created++;
+    });
+  });
+  broadcast('import:done', { count: created });
+  res.status(201).json({ created, skipped });
 });
 app.post('/api/admin/backup', requireRole('admin'), (_req, res) => {
   const file = createBackup('manual');
@@ -262,8 +336,8 @@ app.get('/api/activity', (req, res) => {
 });
 
 app.get('/api/dashboard', (req, res) => {
-  const today = new Date().toISOString().slice(0, 10);
-  const in7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+  const today = localDay();
+  const in7 = localDay(7);
   const byStatus = Object.fromEntries(db.prepare('SELECT status, COUNT(*) c FROM tasks WHERE parent_id IS NULL GROUP BY status').all().map((r) => [r.status, r.c]));
   const overdue = hydrate(db.prepare(`SELECT * FROM tasks WHERE due_date < ? AND status <> 'done' ORDER BY due_date LIMIT 50`).all(today));
   const dueSoon = hydrate(db.prepare(`SELECT * FROM tasks WHERE due_date BETWEEN ? AND ? AND status <> 'done' ORDER BY due_date LIMIT 50`).all(today, in7));
@@ -277,11 +351,11 @@ app.get('/api/dashboard', (req, res) => {
     FROM users u LEFT JOIN task_assignees a ON a.user_id = u.id LEFT JOIN tasks t ON t.id = a.task_id
     WHERE u.active = 1 GROUP BY u.id`).all(today, new Date(Date.now() - 30 * 864e5).toISOString());
   const days = 14;
-  const since = new Date(Date.now() - (days - 1) * 864e5).toISOString().slice(0, 10);
-  const doneRows = Object.fromEntries(db.prepare(`SELECT substr(completed_at, 1, 10) d, COUNT(*) c FROM tasks WHERE completed_at >= ? GROUP BY d`).all(since).map((r) => [r.d, r.c]));
-  const createdRows = Object.fromEntries(db.prepare(`SELECT substr(created_at, 1, 10) d, COUNT(*) c FROM tasks WHERE created_at >= ? GROUP BY d`).all(since).map((r) => [r.d, r.c]));
+  const since = localDay(-(days - 1));
+  const doneRows = Object.fromEntries(db.prepare(`SELECT date(completed_at, 'localtime') d, COUNT(*) c FROM tasks WHERE date(completed_at, 'localtime') >= ? GROUP BY d`).all(since).map((r) => [r.d, r.c]));
+  const createdRows = Object.fromEntries(db.prepare(`SELECT date(created_at, 'localtime') d, COUNT(*) c FROM tasks WHERE date(created_at, 'localtime') >= ? GROUP BY d`).all(since).map((r) => [r.d, r.c]));
   const trend = Array.from({ length: days }, (_, i) => {
-    const d = new Date(Date.now() - (days - 1 - i) * 864e5).toISOString().slice(0, 10);
+    const d = localDay(-(days - 1 - i));
     return { date: d, completed: doneRows[d] || 0, created: createdRows[d] || 0 };
   });
   const myOpen = db.prepare(`SELECT COUNT(*) c FROM tasks t JOIN task_assignees a ON a.task_id = t.id WHERE a.user_id = ? AND t.status <> 'done'`).get(req.user.id).c;

@@ -1,6 +1,6 @@
 // My Day planner, reminders, templates and saved views.
 import { Router } from 'express';
-import { db, now, tx } from '../db.js';
+import { db, now, tx, localDay } from '../db.js';
 import { broadcast } from '../realtime.js';
 import { hydrate, notify, getTask, setAssignees, setLabels, logActivity } from '../services.js';
 import { requireRole } from '../auth.js';
@@ -136,7 +136,7 @@ r.post('/templates/:id/use', (req, res) => {
   const d = JSON.parse(tpl.data);
   const o = req.body || {};
   const title = String(o.title || d.title || tpl.name).trim();
-  const due = o.due_date || (Number.isInteger(d.due_in_days) ? new Date(Date.now() + d.due_in_days * 864e5).toISOString().slice(0, 10) : null);
+  const due = o.due_date || (Number.isInteger(d.due_in_days) ? localDay(d.due_in_days) : null);
   const id = tx(() => {
     const pos = db.prepare("SELECT COALESCE(MAX(position), 0) + 1024 p FROM tasks WHERE status = 'todo'").get().p;
     const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, creator_id, due_date, estimate_hours, recurrence, position)

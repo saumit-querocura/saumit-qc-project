@@ -3,6 +3,7 @@ import { useStore } from '../store.jsx';
 import { addDays, dueInfo, PRIORITY, sortTasks, timeAgo, toDateStr, todayStr } from '../lib.js';
 import { Avatar, Check, Icon } from '../components/ui.jsx';
 import { DeclineModal } from '../components/assign.jsx';
+import { LaunchChecklist } from '../components/Launch.jsx';
 
 const DAILY_GOAL = 3;
 const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
@@ -77,6 +78,7 @@ export default function Home({ onQuickAdd }) {
         </div>
       </section>
 
+      <LaunchChecklist />
       {pending.length > 0 && (
         <section className="soft-panel incoming">
           <header className="soft-h"><h2>New for you</h2><span className="muted">{pending.length} waiting for your answer</span></header>
