@@ -14,6 +14,9 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '1.6.7': [
+    ['download', 'In the browser, Edge and Chrome now offer “Install X-factor” as an app'],
+  ],
   '1.6.6': [
     ['link', 'Connects to the team from anywhere, automatically'],
   ],
