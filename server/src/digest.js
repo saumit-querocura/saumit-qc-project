@@ -1,6 +1,6 @@
 // Summaries & digests: everything here is computed on this server from the
 // team's own data with rules and templates. Nothing is sent to outside services.
-import { db, getSetting, setSetting, forEachTeam, teamTimeZone, tzOffsetMinutes } from './db.js';
+import { db, getSetting, setSetting, forEachTeam, teamTimeZone, tzOffsetMinutes, currentTeamId } from './db.js';
 import { hydrate, notify, riskOf } from './services.js';
 
 const STATUS_LABEL = { backlog: 'Backlog', todo: 'To do', in_progress: 'In progress', review: 'In review', done: 'Done' };
@@ -324,30 +324,44 @@ export function digestSettings() {
   };
 }
 export function saveDigestSettings({ enabled, hour, weekdays_only }) {
+  digestChanged(currentTeamId());
   if (enabled !== undefined) setSetting('digest_enabled', enabled ? '1' : '0');
   if (hour !== undefined && Number.isInteger(Number(hour)) && hour >= 0 && hour <= 23) setSetting('digest_hour', String(hour));
   if (weekdays_only !== undefined) setSetting('digest_weekdays', weekdays_only ? '1' : '0');
   return digestSettings();
 }
 
-/** Checks once a minute; in every team, sends each active member their morning brief once per (local) day. */
+/**
+ * Checks once a minute, but each team only when its brief could be due: every team remembers the next
+ * moment worth checking (its brief hour, or the start of its next day), so thousands of teams stay cheap.
+ */
+const nextCheck = new Map(); // teamId -> ms
+export const digestChanged = (teamId) => nextCheck.delete(teamId);
+const msUntilLocal = (now, hour) => {
+  const w = wall(now);
+  const target = Date.UTC(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate(), hour, 0, 0);
+  const diff = target - w.getTime();
+  return diff > 0 ? diff : diff + 864e5;
+};
 export function startDigestScheduler() {
-  const tickTeam = () => {
+  const tickTeam = (teamId) => {
     const cfg = digestSettings();
     const now = new Date();
-    if (!getSetting('digest_last_sent')) {
-      // Don't send a burst for "today" in a brand-new team created after the hour
-      if (localHour(now) >= cfg.hour) setSetting('digest_last_sent', ymd(now));
-      return;
-    }
-    if (!cfg.enabled || localHour(now) < cfg.hour || (cfg.weekdays_only && isWeekend(now))) return;
     const key = ymd(now);
-    if (getSetting('digest_last_sent') === key) return;
-    setSetting('digest_last_sent', key);
-    const active = db.prepare('SELECT id FROM users WHERE active = 1').all();
-    for (const u of active) notify([u.id], { actorId: null, taskId: null, type: 'digest', message: morningBrief(u.id, now) });
+    if (!getSetting('digest_last_sent') && localHour(now) >= cfg.hour) setSetting('digest_last_sent', key); // brand-new team after the hour
+    const sentToday = getSetting('digest_last_sent') === key;
+    if (cfg.enabled && !sentToday && localHour(now) >= cfg.hour && !(cfg.weekdays_only && isWeekend(now))) {
+      setSetting('digest_last_sent', key);
+      const active = db.prepare('SELECT id FROM users WHERE active = 1').all();
+      for (const u of active) notify([u.id], { actorId: null, taskId: null, type: 'digest', message: morningBrief(u.id, now) });
+    }
+    // Next time this team needs a look: its brief hour (tomorrow if today's is done or passed)
+    nextCheck.set(teamId, Date.now() + Math.max(60e3, msUntilLocal(now, cfg.hour)));
   };
-  const tick = () => forEachTeam(tickTeam);
+  const tick = () => {
+    const t = Date.now();
+    forEachTeam(null, (id) => (nextCheck.get(id) ?? 0) <= t, tickTeam);
+  };
   tick();
   return setInterval(tick, 60 * 1000);
 }

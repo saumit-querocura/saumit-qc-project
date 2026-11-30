@@ -22,6 +22,7 @@ import Files from './views/Files.jsx';
 import { CallLayer } from './components/Calls.jsx';
 import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx';
 import { inviteFromUrl, TeamGate, TeamSwitcher } from './components/Teams.jsx';
+import { HelpCentre, PageTip } from './components/Onboarding.jsx';
 import { logoOf, useTeamBrand } from './brand.js';
 
 function useAccent(branded) {
@@ -54,7 +55,8 @@ export default function App() {
   const [accent, setAccent] = useAccent(branded);
   useTeamBrand(store.authed && store.teamId && store.loaded ? store.team : null);
   // An invite link opened while already signed in: offer to join that team first.
-  const [joining, setJoining] = useState(() => !!inviteFromUrl());
+  // (only when already signed in at load; sign-up and sign-in from an invite link join the team themselves)
+  const [joining, setJoining] = useState(() => !!store.authed && !!inviteFromUrl());
   if (!store.authed) return <><Login /><Toasts /><ConfirmDeleteHost /></>;
   if (!store.teamId || joining) return <><TeamGate onExit={store.teamId ? () => setJoining(false) : null} /><Toasts /><ConfirmDeleteHost /></>;
   if (!store.loaded) return <><Connecting /><Toasts /></>;
@@ -66,6 +68,8 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   const [quickAdd, setQuickAdd] = useState(null);
   const [palette, setPalette] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
+  const [help, setHelp] = useState(false);
+  useEffect(() => { const h = () => setHelp(true); window.addEventListener('qc:help', h); return () => window.removeEventListener('qc:help', h); }, []);
   const [projectModal, setProjectModal] = useState(null);
   const toggleTheme = useCallback(() => setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'), [setTheme]);
   const openQuickAdd = useCallback((preset) => setQuickAdd(preset || {}), []);
@@ -177,6 +181,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
           <span className="spacer" />
           <TimerPill />
           <button className="search-trigger" onClick={() => setPalette(true)}><Icon name="search" size={14} /> Search anything <span className="kbd">Ctrl K</span></button>
+          <button className="icon-btn help-btn" onClick={() => setHelp(true)} title="Help and how-tos"><Icon name="help" size={17} /></button>
           <div className={`conn ${connected ? '' : 'off'}`} title={connected ? 'Live: everyone sees changes instantly' : 'Reconnecting to the team server…'}><i /><span>{connected ? 'Live' : 'Reconnecting'}</span></div>
         </header>
         <HostErrorBanner />
@@ -184,7 +189,8 @@ function Shell({ theme, setTheme, accent, setAccent }) {
         <UpdateBanner />
         <VersionBanner />
         <NotifyPrompt />
-        <ErrorBoundary key={route.view + (route.id || '')}>{body}</ErrorBoundary>
+        <PageTip view={route.view} />
+        <ErrorBoundary key={route.view + (route.id || '')}><div className="view-enter">{body}</div></ErrorBoundary>
       </main>
       {openTaskId && !focusTaskId && <TaskDrawer key={openTaskId} id={openTaskId} onClose={() => setOpenTaskId(null)} />}
       {focusTaskId && <FocusMode key={focusTaskId} id={focusTaskId} onClose={() => setFocusTaskId(null)} />}
@@ -192,6 +198,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       {palette && <CommandPalette onClose={() => setPalette(false)} onQuickAdd={openQuickAdd} toggleTheme={toggleTheme} />}
       {projectModal && <ProjectModal project={projectModal.id ? projectModal : null} onClose={() => setProjectModal(null)} />}
       {shortcuts && <ShortcutsSheet onClose={() => setShortcuts(false)} />}
+      {help && <HelpCentre onClose={() => setHelp(false)} onShortcuts={() => { setHelp(false); setShortcuts(true); }} onTour={() => { try { localStorage.removeItem(`qc.welcomed.${me.id}`); } catch { /* ignore */ } location.reload(); }} />}
       <WelcomeTour />
       <WhatsNew />
       <TabBar onNewTask={() => openQuickAdd(scopePreset(route, me))} />

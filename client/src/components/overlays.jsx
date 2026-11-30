@@ -140,6 +140,7 @@ export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
       { group: 'Go to', label: 'Digest & standup notes', icon: 'activity', run: () => setRoute({ view: 'digest' }) },
       { group: 'Go to', label: 'People', icon: 'team', run: () => setRoute({ view: 'team' }) },
       { group: 'Go to', label: 'Settings', icon: 'settings', run: () => setRoute({ view: 'settings' }) },
+      { group: 'Go to', label: 'Help: how do I…?', icon: 'help', run: () => window.dispatchEvent(new Event('qc:help')) },
       ...projectList.filter((p) => !p.archived).map((p) => ({ group: 'Projects', label: p.name, dot: p.color, run: () => setRoute({ view: 'project', id: p.id }) })),
       ...userList.filter((u) => u.active).map((u) => ({ group: 'People', label: `${u.name}'s tasks`, user: u, run: () => setRoute({ view: 'person', id: u.id }) })),
     ].filter((i) => !s || i.label.toLowerCase().includes(s));

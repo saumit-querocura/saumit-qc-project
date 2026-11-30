@@ -50,7 +50,7 @@ export default function MyDay() {
     return taskList.filter((t) => t.status !== 'done' && !plannedIds.has(t.id) && t.title.toLowerCase().includes(s)).slice(0, 6);
   }, [q, taskList, plannedIds]);
 
-  const add = (id) => addToMyDay(id, day, true).then((r) => setItems(r.items)).catch(() => {});
+  const add = (id) => addToMyDay(id, day, true).then((r) => { setItems(r.items); setFlag(me.id, 'plannedDay'); }).catch(() => {});
   const remove = (id) => removeFromMyDay(id, day).then((r) => setItems(r.items)).catch(() => {});
   const drop = (targetId) => {
     if (!drag || drag === targetId) return;

@@ -1,7 +1,7 @@
 // Automatic, consistent SQLite snapshots (VACUUM INTO), one folder per team, so no team ever loses its data.
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, DATA_DIR, getSetting, setSetting, purgeWal, currentTeamId, forEachTeam } from './db.js';
+import { db, DATA_DIR, getSetting, setSetting, purgeWal, currentTeamId, forEachTeam, teamDbPath } from './db.js';
 
 const BACKUP_ROOT = process.env.QC_BACKUP_DIR || path.join(DATA_DIR, 'backups');
 const KEEP = Number(process.env.QC_BACKUP_KEEP || 14);
@@ -39,10 +39,16 @@ function prune() {
 
 /** Every team: back up if its newest automatic backup is older than a day. Checked hourly. */
 export function startBackupSchedule() {
-  const run = () => forEachTeam(() => {
-    const last = listBackups().find((b) => b.name.includes('-auto-'));
-    if (!last || Date.now() - new Date(last.created_at).getTime() > 23 * 3600e3) createBackup('auto');
-  });
+  // Look at files only (no database opened) to skip teams backed up today or unchanged since their last backup
+  const needs = (id) => {
+    const dir = path.join(BACKUP_ROOT, `team-${id}`);
+    let newest = 0;
+    try { for (const f of fs.readdirSync(dir)) if (f.includes('-auto-')) newest = Math.max(newest, fs.statSync(path.join(dir, f)).mtimeMs); } catch { /* none yet */ }
+    if (Date.now() - newest < 23 * 3600e3) return false;
+    const changed = Math.max(...[teamDbPath(id), `${teamDbPath(id)}-wal`].map((f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } }));
+    return !newest || changed > newest;
+  };
+  const run = () => forEachTeam(() => createBackup('auto'), needs);
   run();
   return setInterval(run, 3600e3);
 }

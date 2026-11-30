@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import compression from 'compression';
 import http from 'node:http';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -11,13 +12,14 @@ import { signToken, publicUser, requireAuth, requireRole, teamScope, teamAccess 
 import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dropFromTeam } from './realtime.js';
 import { hydrate, broadcastTask } from './services.js';
 import tasksRouter from './routes/tasks.js';
-import organizeRouter, { deliverDueReminders } from './routes/organize.js';
+import organizeRouter, { deliverAllReminders } from './routes/organize.js';
 import collabRouter, { sweepFiles, removeTeamFiles, storageUsed } from './routes/collab.js';
 import { createBackup, listBackups, startBackupSchedule, integrityOk, backupDir, copyStatus, setCopyDir, purgeBackups, removeTeamBackups, CLOUD } from './backup.js';
 import { cleanBrand, teamPublic } from './brand.js';
+import { STARTERS, starterList } from './starters.js';
 import { vapidPublicKey, saveSubscription, removeSubscription } from './push.js';
 import { notify } from './services.js';
-import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, startDigestScheduler } from './digest.js';
+import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, startDigestScheduler, digestChanged } from './digest.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 4300);
@@ -39,6 +41,7 @@ app.use((req, res, next) => {
   if (req.secure || req.headers['x-forwarded-proto'] === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   next();
 });
+app.use(compression({ threshold: 1024 }));
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 
@@ -157,6 +160,17 @@ app.post('/api/auth/login', rateLimit, (req, res) => {
 // ---- signed in: the person's own account and their teams ---------------------
 app.use('/api', requireAuth);
 
+// Fair use on a shared server: generous per-person limit so one runaway script can't slow everyone down
+const API_WINDOW = 60e3, API_MAX = Number(process.env.QC_API_PER_MINUTE || 600);
+const apiHits = new Map();
+app.use('/api', (req, res, next) => {
+  const t = Date.now(), k = req.account.id;
+  const e = apiHits.get(k);
+  if (!e || t - e.start > API_WINDOW) { apiHits.set(k, { start: t, n: 1 }); if (apiHits.size > 20000) for (const [id, v] of apiHits) if (t - v.start > API_WINDOW) apiHits.delete(id); return next(); }
+  if (++e.n > API_MAX) { res.setHeader('Retry-After', String(Math.ceil((e.start + API_WINDOW - t) / 1000))); return bad(res, 'Too many requests. Please wait a moment.', 429); }
+  next();
+});
+
 app.get('/api/me', (req, res) => res.json({ ...publicUser(req.account), teams: teamList(req.account.id) }));
 
 /** Name, photo, colour and password belong to the person and show in every team they are in. */
@@ -196,6 +210,7 @@ app.get('/api/push/key', (_req, res) => res.json({ key: vapidPublicKey() }));
 app.post('/api/push/subscribe', (req, res) => (saveSubscription(req.account.id, req.body?.subscription) ? res.json({ ok: true }) : bad(res, 'Invalid push subscription')));
 app.post('/api/push/unsubscribe', (req, res) => { removeSubscription(req.account.id, req.body?.endpoint); res.json({ ok: true }); });
 
+app.get('/api/starters', (_req, res) => res.json(starterList()));
 app.get('/api/teams', (req, res) => res.json(teamList(req.account.id)));
 
 app.post('/api/teams', (req, res) => {
@@ -203,6 +218,7 @@ app.post('/api/teams', (req, res) => {
   if (!String(name || '').trim()) return bad(res, 'Give your team a name');
   if (teamsOf(req.account.id).length >= MAX_TEAMS_PER_PERSON) return bad(res, `You can be in up to ${MAX_TEAMS_PER_PERSON} teams`);
   const t = createTeam(req.account, { name, timezone, brand });
+  if (STARTERS[req.body?.starter]) inTeam(t.id, () => addStarter(req.body.starter, inTeam(t.id, () => db.prepare('SELECT * FROM users WHERE id = ?').get(req.account.id))));
   res.status(201).json({ team: teamList(req.account.id).find((x) => x.id === t.id), teams: teamList(req.account.id) });
 });
 
@@ -259,8 +275,33 @@ app.patch('/api/team', requireRole('admin'), (req, res) => {
     name !== undefined ? String(name).trim().slice(0, 60) : t.name, JSON.stringify(nextBrand), timezone || t.timezone,
     regenerate_invite ? newInviteCode() : t.invite_code, t.id);
   const fresh = refreshCurrentTeam();
+  if (timezone) digestChanged(t.id);
   broadcast('team:updated', teamPublic(fresh));
   res.json({ ...teamPublic(fresh), invite_code: fresh.invite_code });
+});
+
+// ---- starter packs: a ready-made first project --------------------------------
+/** Create a starter project (in the current team) assigned to this person. */
+function addStarter(key, user) {
+  const st = STARTERS[key];
+  let projectId;
+  tx(() => {
+    projectId = Number(db.prepare('INSERT INTO projects (name, description, color, owner_id) VALUES (?, ?, ?, ?)').run(st.project, st.description, st.color, user.id).lastInsertRowid);
+    st.tasks.forEach(([title, priority, dueIn, checklist, status = 'todo'], i) => {
+      const id = Number(db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, creator_id, due_date, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(title, 'Example task from the starter pack: edit it, assign it to someone, or delete it.', status, priority, projectId, user.id, dueIn === null ? null : localDay(dueIn), (i + 1) * 1024).lastInsertRowid);
+      db.prepare("INSERT INTO task_assignees (task_id, user_id, assigned_by, state, responded_at) VALUES (?, ?, ?, 'accepted', ?)").run(id, user.id, user.id, now());
+      checklist.forEach((text, j) => db.prepare('INSERT INTO checklist_items (task_id, text, position) VALUES (?, ?, ?)').run(id, text, j));
+      db.prepare('INSERT INTO activity (task_id, user_id, type, data) VALUES (?, ?, ?, ?)').run(id, user.id, 'created', JSON.stringify({ title, starter: key }));
+    });
+  });
+  return projectId;
+}
+app.post('/api/team/starter', requireRole('admin', 'manager'), (req, res) => {
+  if (!STARTERS[req.body?.key]) return bad(res, 'Unknown starter pack');
+  const projectId = addStarter(req.body.key, req.user);
+  broadcast('import:done', { count: STARTERS[req.body.key].tasks.length });
+  res.status(201).json({ project_id: projectId });
 });
 
 /** Leave this team. The last admin must hand over first (or delete the team). */
@@ -613,7 +654,13 @@ app.use('/api', (_req, res) => bad(res, 'Not found', 404));
 const clientDist = process.env.QC_CLIENT_DIR || path.resolve(__dirname, '../../client/dist');
 if (fs.existsSync(clientDist)) {
   express.static.mime.define({ 'application/manifest+json': ['webmanifest'] });
-  app.use(express.static(clientDist));
+  // Built files have content hashes in their names, so browsers can keep them for a year; the page itself is always fresh
+  app.use(express.static(clientDist, {
+    setHeaders: (res, file) => {
+      if (/[\\/]assets[\\/]/.test(file)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      else res.setHeader('Cache-Control', 'no-cache');
+    },
+  }));
   app.get('*', (_req, res) => res.sendFile(path.join(clientDist, 'index.html')));
 }
 
@@ -632,7 +679,7 @@ const timers = [];
 if (process.env.QC_DIGEST !== 'off') timers.push(startDigestScheduler());
 if (process.env.QC_BACKUPS !== 'off') timers.push(startBackupSchedule());
 timers.push(setInterval(() => forEachTeam(sweepFiles), 3600e3));
-timers.push(setInterval(() => forEachTeam(deliverDueReminders), Number(process.env.QC_REMINDER_INTERVAL_MS) || 30e3));
+timers.push(setInterval(deliverAllReminders, Number(process.env.QC_REMINDER_INTERVAL_MS) || 30e3));
 
 // Graceful shutdown: finish in-flight requests and close the database cleanly.
 let stopping = false;

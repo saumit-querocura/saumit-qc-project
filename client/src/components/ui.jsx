@@ -28,6 +28,7 @@ const paths = {
   send: 'M4 12l16-8-6 16-2-7z',
   transfer: 'M4 8h13l-3-3M20 16H7l3 3',
   file: 'M6 3h8l5 5v13H6zM14 3v5h5',
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01',
   trash: 'M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3',
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm0-13v5l3 2',
   play: 'M7 5v14l11-7z',

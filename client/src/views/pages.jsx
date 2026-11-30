@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
-import { api, BUILT_IN_SERVER, desktop, getServerUrl, setServerUrl } from '../api.js';
+import { api, BUILT_IN_SERVER, desktop, getServerUrl, setServerUrl, setToken } from '../api.js';
 import { timeAgo, todayStr } from '../lib.js';
 import { Avatar, Icon, Modal, MoreMenu, Swatches } from '../components/ui.jsx';
 import { BackupSettings, HostingSettings, NotificationSettings, UpdateSettings } from '../components/reliability.jsx';
@@ -10,6 +10,7 @@ import { InviteModal } from '../components/Launch.jsx';
 import { BrandingSettings, inviteFromUrl, inviteLink, parseInviteCode, TeamMark, TeamSettings } from '../components/Teams.jsx';
 import { appName, PRODUCT } from '../brand.js';
 import { startCall } from '../components/Calls.jsx';
+import { StarterSettings } from '../components/Onboarding.jsx';
 import { ACHIEVEMENTS, personalStats, setSound, soundOn, unlockedIds, chime } from '../achievements.js';
 
 // ---------------------------------------------------------------------------
@@ -363,6 +364,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
 
         <TeamSettings />
         {isAdmin && <BrandingSettings />}
+        <StarterSettings />
 
         {isAdmin && (
           <section className="panel">
@@ -515,6 +517,15 @@ export function Login() {
     try {
       const body = mode === 'login' ? { email: f.email, password: f.password } : { ...f, invite_code: parseInviteCode(f.invite_code) || undefined };
       const r = await api(mode === 'login' ? '/auth/login' : '/auth/register', { method: 'POST', body });
+      // Signing in from an invite link: join that team too
+      const code = parseInviteCode(f.invite_code);
+      if (mode === 'login' && code.length >= 8) {
+        try {
+          setToken(r.token);
+          const j = await api('/teams/join', { method: 'POST', body: { code } });
+          r.teams = j.teams; r.joined = j.team.id;
+        } catch { /* invite no longer valid: just sign in */ }
+      }
       if (r.joined) { try { history.replaceState(null, '', location.pathname.replace(/\/join\/[0-9a-f]+/i, '/')); } catch { /* ignore */ } }
       signedIn(r.token, r.teams, r.joined);
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }

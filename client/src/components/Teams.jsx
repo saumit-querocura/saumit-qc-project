@@ -3,6 +3,7 @@ import { useStore } from '../store.jsx';
 import { api } from '../api.js';
 import { Icon, Modal } from './ui.jsx';
 import { confirmDelete } from './ConfirmDelete.jsx';
+import { StarterPicker } from './Onboarding.jsx';
 import { appName, brandCss, CORNERS, DEFAULT_LOGO, FONTS, logoOf, PRESETS, PRODUCT, resizeLogo, resolveBrand } from '../brand.js';
 
 /** Pull an invite code out of whatever was pasted: a full link, "?join=CODE", or the code itself. */
@@ -86,6 +87,7 @@ function CreateTeamForm({ onCancel, onDone, create }) {
   const [name, setName] = useState('');
   const [preset, setPreset] = useState(PRESETS[0]);
   const [logo, setLogo] = useState(null);
+  const [starter, setStarter] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const submit = async (e) => {
@@ -93,7 +95,7 @@ function CreateTeamForm({ onCancel, onDone, create }) {
     setBusy(true); setErr('');
     try {
       const brand = preset.key === 'querocura' ? { preset: 'querocura' } : { primary: preset.primary, secondary: preset.secondary, sidebar: preset.sidebar };
-      onDone(await create({ name, brand: logo ? { ...brand, logo } : brand }));
+      onDone(await create({ name, brand: logo ? { ...brand, logo } : brand, starter: starter || undefined }));
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
   };
   return (
@@ -105,6 +107,9 @@ function CreateTeamForm({ onCancel, onDone, create }) {
         </div>
       </div>
       <LogoPicker value={logo} onChange={setLogo} />
+      <div className="field">Start with <span className="hint" style={{ fontWeight: 500 }}>(an example project you can edit or delete, so it isn't empty)</span>
+        <StarterPicker value={starter} onChange={setStarter} />
+      </div>
       {err && <div className="error-text">{err}</div>}
       <div className="gate-btns"><button type="button" className="btn ghost" onClick={onCancel}>Back</button><button className="btn primary" disabled={busy || !name.trim()}>{busy ? 'Creating…' : 'Create team'}</button></div>
     </form>

@@ -6,6 +6,7 @@ import { addDays, dueInfo, PRIORITY, sortTasks, timeAgo, toDateStr, todayStr } f
 import { Avatar, Check, Icon } from '../components/ui.jsx';
 import { DeclineModal } from '../components/assign.jsx';
 import { LaunchChecklist } from '../components/Launch.jsx';
+import { GettingStarted } from '../components/Onboarding.jsx';
 import { personalStats, tipOfTheDay } from '../achievements.js';
 
 const DAILY_GOAL = 3;
@@ -107,6 +108,7 @@ export default function Home({ onQuickAdd }) {
       </section>
 
       <LaunchChecklist />
+      <GettingStarted onQuickAdd={onQuickAdd} />
       {pending.length > 0 && (
         <section className="soft-panel incoming">
           <header className="soft-h"><h2>New for you</h2><span className="muted">{pending.length} waiting for your answer</span></header>

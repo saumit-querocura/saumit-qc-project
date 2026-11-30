@@ -16,6 +16,12 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.3.0': [
+    ['star', 'Starter packs: begin a team with a ready-made project (Marketing, Events, Software, Office, Clinic…)'],
+    ['check', 'Getting started: a short checklist for everyone, and a tip the first time you open each page'],
+    ['help', 'Help: searchable answers to common questions, from the ? button at the top'],
+    ['bolt', 'Smoother and faster: gentle transitions, quicker loading, and built for many teams at once'],
+  ],
   '2.2.0': [
     ['bell', 'Messages, tasks and calls notify you even when X-factor is closed (browser and phone) or hidden in the tray'],
     ['phone', 'A call from another of your teams offers to switch so you can answer'],
@@ -168,7 +174,7 @@ export function InviteModal({ onClose }) {
 /** Admin-only checklist on Home until the team is set up. */
 export function LaunchChecklist() {
   const { isAdmin, team, projectList, userList, templateList, setRoute, toast } = useStore();
-  const [dismissed, setDismissed] = useState(() => { try { return localStorage.getItem('qc.launchDone') === '1'; } catch { return false; } });
+  const [dismissed, setDismissed] = useState(() => { try { return localStorage.getItem(`qc.launchDone.${team.id}`) === '1'; } catch { return false; } });
   const [inviting, setInviting] = useState(false);
   const [backupCopy, setBackupCopy] = useState(null);
   useEffect(() => { if (isAdmin) api('/admin/status').then((s) => setBackupCopy(s.cloud ? 'cloud' : !!s.backup_copy?.dir)).catch(() => {}); }, [isAdmin]);
@@ -182,7 +188,7 @@ export function LaunchChecklist() {
   ], [team.name, team.brand, projectList.length, invited, userList.length, templateList.length, backupCopy, setRoute]);
   if (!isAdmin || dismissed) return null;
   const left = steps.filter((s) => !s.done).length;
-  const finish = () => { try { localStorage.setItem('qc.launchDone', '1'); } catch { /* ignore */ } setDismissed(true); toast('Nice: your team is ready to go 🚀', 'success'); };
+  const finish = () => { try { localStorage.setItem(`qc.launchDone.${team.id}`, '1'); } catch { /* ignore */ } setDismissed(true); toast('Nice: your team is ready to go 🚀', 'success'); };
   return (
     <section className="soft-panel launch">
       <header className="soft-h">
