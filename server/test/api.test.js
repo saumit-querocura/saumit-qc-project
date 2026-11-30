@@ -318,3 +318,86 @@ test('sign-in rate limit is per visitor behind the local tunnel, not shared by e
   assert.equal(h.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(h.headers.get('x-powered-by'), null);
 });
+
+test('deleting a task erases it with its subtasks, comments, time, reminders and notifications', async () => {
+  const t = await call('ada', 'POST', '/tasks', { title: 'Secret plan', assignee_ids: [ids.ben] });
+  const sub = await call('ada', 'POST', '/tasks', { title: 'Secret step', parent_id: t.data.id });
+  await call('ben', 'POST', `/tasks/${t.data.id}/comments`, { body: 'very private words' });
+  await call('ben', 'POST', `/tasks/${t.data.id}/time`, { minutes: 15 });
+  await call('ben', 'POST', '/reminders', { task_id: t.data.id, remind_at: new Date(Date.now() + 864e5).toISOString() });
+  assert.ok((await call('ben', 'GET', '/notifications')).data.some((n) => n.task_id === t.data.id));
+
+  assert.equal((await call('cy', 'DELETE', `/tasks/${t.data.id}`)).status, 403, 'only creator / managers / admins');
+  assert.equal((await call('ada', 'DELETE', `/tasks/${t.data.id}`)).status, 200);
+  assert.equal((await call('ada', 'GET', `/tasks/${t.data.id}`)).status, 404);
+  assert.equal((await call('ada', 'GET', `/tasks/${sub.data.id}`)).status, 404, 'subtasks go too');
+  assert.ok(!(await call('ben', 'GET', '/notifications')).data.some((n) => n.task_id === t.data.id), 'notifications go too');
+  assert.ok(!(await call('ada', 'GET', '/activity?limit=200')).data.some((a) => a.task_id === t.data.id), 'history goes too');
+
+  // Nothing recoverable left in the database file itself
+  const { DatabaseSync } = await import('node:sqlite');
+  const raw = Buffer.concat(['querocura-tasks.db', 'querocura-tasks.db-wal'].map((f) => path.join(dataDir, f)).filter(fs.existsSync).map((f) => fs.readFileSync(f)));
+  assert.ok(!raw.includes('very private words'), 'deleted comment text is overwritten on disk');
+  assert.ok(DatabaseSync);
+});
+
+test('time entries, notifications and projects can be deleted permanently', async () => {
+  const t = await call('ben', 'POST', '/tasks', { title: 'Timed work' });
+  await call('ben', 'POST', `/tasks/${t.data.id}/time`, { minutes: 20 });
+  const entry = (await call('ben', 'GET', `/tasks/${t.data.id}`)).data.time_entries[0];
+  assert.equal((await call('cy', 'DELETE', `/tasks/${t.data.id}/time/${entry.id}`)).status, 403);
+  assert.equal((await call('ben', 'DELETE', `/tasks/${t.data.id}/time/${entry.id}`)).status, 200);
+  assert.equal((await call('ben', 'GET', `/tasks/${t.data.id}`)).data.time_entries.length, 0);
+
+  await call('ada', 'POST', '/notifications/test');
+  const mine = (await call('ada', 'GET', '/notifications')).data;
+  assert.ok(mine.length > 0);
+  assert.equal((await call('ben', 'DELETE', `/notifications/${mine[0].id}`)).status, 200);
+  assert.equal((await call('ada', 'GET', '/notifications')).data.length, mine.length, "you can't delete someone else's");
+  await call('ada', 'DELETE', `/notifications/${mine[0].id}`);
+  assert.equal((await call('ada', 'GET', '/notifications')).data.length, mine.length - 1);
+  assert.equal((await call('ada', 'DELETE', '/notifications')).data.unread, 0);
+  assert.equal((await call('ada', 'GET', '/notifications')).data.length, 0);
+
+  const keep = await call('ada', 'POST', '/projects', { name: 'Keep tasks' });
+  const kt = await call('ada', 'POST', '/tasks', { title: 'Survivor', project_id: keep.data.id });
+  await call('ada', 'DELETE', `/projects/${keep.data.id}`);
+  const survivor = (await call('ada', 'GET', `/tasks/${kt.data.id}`)).data;
+  assert.equal(survivor.project_id, null);
+
+  const wipe = await call('ada', 'POST', '/projects', { name: 'Wipe all' });
+  const wt = await call('ada', 'POST', '/tasks', { title: 'Goner', project_id: wipe.data.id });
+  assert.equal((await call('ben', 'DELETE', `/projects/${wipe.data.id}?with_tasks=1`)).status, 403);
+  const r = await call('ada', 'DELETE', `/projects/${wipe.data.id}?with_tasks=1`);
+  assert.equal(r.data.deleted_tasks, 1);
+  assert.equal((await call('ada', 'GET', `/tasks/${wt.data.id}`)).status, 404);
+});
+
+test('admins can delete an account completely, optionally with its comments', async () => {
+  const boot = await call('ada', 'GET', '/bootstrap');
+  const reg = await call(null, 'POST', '/auth/register', { name: 'Eve Exit', email: 'eve@x.com', password: 'password1', invite_code: boot.data.team.invite_code });
+  tokens.eve = reg.data.token;
+  const eve = reg.data.user.id;
+  const t = await call('ada', 'POST', '/tasks', { title: 'Shared work', assignee_ids: [eve, ids.ben] });
+  await call('eve', 'POST', `/tasks/${t.data.id}/comments`, { body: 'eve was here' });
+
+  assert.equal((await call('ben', 'DELETE', `/users/${eve}`)).status, 403);
+  assert.equal((await call('ada', 'DELETE', `/users/${ids.ada}`)).status, 400, 'not yourself');
+  assert.equal((await call('ada', 'DELETE', `/users/${eve}?delete_comments=1`)).status, 200);
+
+  assert.equal((await call('eve', 'GET', '/me')).status, 401, 'their session stops working');
+  const task = (await call('ada', 'GET', `/tasks/${t.data.id}`)).data;
+  assert.deepEqual(task.assignee_ids, [ids.ben], 'removed from tasks, which stay');
+  assert.equal(task.comments.length, 0, 'their comments are gone');
+  assert.ok(!(await call('ada', 'GET', '/bootstrap')).data.users.some((u) => u.id === eve), 'gone from the team list');
+});
+
+test('admins can replace all backups with one fresh backup', async () => {
+  await call('ada', 'POST', '/admin/backup');
+  await call('ada', 'POST', '/admin/backup');
+  assert.equal((await call('ben', 'POST', '/admin/backups/purge')).status, 403);
+  const r = await call('ada', 'POST', '/admin/backups/purge');
+  assert.equal(r.status, 200);
+  assert.ok(r.data.removed >= 2);
+  assert.equal(r.data.backups.length, 1);
+});

@@ -6,13 +6,13 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
-import { db, getSetting, setSetting, now, localDay, tx, DB_PATH } from './db.js';
+import { db, getSetting, setSetting, now, localDay, tx, DB_PATH, purgeWal } from './db.js';
 import { signToken, publicUser, requireAuth, requireRole } from './auth.js';
 import { attachRealtime, broadcast, onlineUserIds, closeRealtime } from './realtime.js';
 import { hydrate, broadcastTask } from './services.js';
 import tasksRouter from './routes/tasks.js';
 import organizeRouter, { deliverDueReminders } from './routes/organize.js';
-import { createBackup, listBackups, startBackupSchedule, integrityOk, BACKUP_DIR, copyStatus, setCopyDir } from './backup.js';
+import { createBackup, listBackups, startBackupSchedule, integrityOk, BACKUP_DIR, copyStatus, setCopyDir, purgeBackups } from './backup.js';
 import { notify } from './services.js';
 import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, startDigestScheduler } from './digest.js';
 
@@ -155,6 +155,25 @@ app.patch('/api/users/:id', requireRole('admin'), (req, res) => {
   res.json(updated);
 });
 
+/** Permanently remove a person's account. Their tasks stay (unassigned from them); optionally their comments go too. */
+app.delete('/api/users/:id', requireRole('admin'), (req, res) => {
+  const id = Number(req.params.id);
+  if (id === req.user.id) return bad(res, 'You cannot delete your own account');
+  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  if (!u) return bad(res, 'User not found', 404);
+  if (u.role === 'admin' && db.prepare("SELECT COUNT(*) c FROM users WHERE role = 'admin' AND active = 1").get().c <= 1) return bad(res, 'The team needs at least one admin');
+  const withComments = ['1', 'true'].includes(String(req.query.delete_comments));
+  const touched = db.prepare('SELECT DISTINCT task_id FROM task_assignees WHERE user_id = ?').all(id).map((r) => r.task_id);
+  tx(() => {
+    if (withComments) db.prepare('DELETE FROM comments WHERE user_id = ?').run(id);
+    db.prepare('DELETE FROM users WHERE id = ?').run(id);
+  });
+  purgeWal();
+  broadcast('user:deleted', { id });
+  touched.forEach((tid) => broadcastTask(tid));
+  res.json({ ok: true });
+});
+
 app.post('/api/users/:id/reset-password', requireRole('admin'), (req, res) => {
   const temp = crypto.randomBytes(6).toString('base64url');
   const info = db.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(bcrypt.hashSync(temp, 10), Number(req.params.id));
@@ -185,9 +204,18 @@ app.patch('/api/projects/:id', requireRole('admin', 'manager'), (req, res) => {
 });
 
 app.delete('/api/projects/:id', requireRole('admin'), (req, res) => {
-  db.prepare('DELETE FROM projects WHERE id = ?').run(Number(req.params.id));
-  broadcast('project:deleted', { id: Number(req.params.id) });
-  res.json({ ok: true });
+  const id = Number(req.params.id);
+  if (!db.prepare('SELECT id FROM projects WHERE id = ?').get(id)) return bad(res, 'Project not found', 404);
+  const withTasks = ['1', 'true'].includes(String(req.query.with_tasks));
+  const taskIds = withTasks ? db.prepare('SELECT id FROM tasks WHERE project_id = ?').all(id).map((t) => t.id) : [];
+  tx(() => {
+    if (withTasks) db.prepare('DELETE FROM tasks WHERE project_id = ?').run(id);
+    db.prepare('DELETE FROM projects WHERE id = ?').run(id);
+  });
+  purgeWal();
+  taskIds.forEach((tid) => broadcast('task:deleted', { id: tid }));
+  broadcast('project:deleted', { id });
+  res.json({ ok: true, deleted_tasks: taskIds.length });
 });
 
 // ---- labels ---------------------------------------------------------------
@@ -204,6 +232,7 @@ app.post('/api/labels', (req, res) => {
 
 app.delete('/api/labels/:id', requireRole('admin', 'manager'), (req, res) => {
   db.prepare('DELETE FROM labels WHERE id = ?').run(Number(req.params.id));
+  purgeWal();
   broadcast('label:deleted', { id: Number(req.params.id) });
   res.json({ ok: true });
 });
@@ -255,6 +284,17 @@ app.post('/api/notifications/read', (req, res) => {
     db.prepare('UPDATE notifications SET read = 1 WHERE user_id = ?').run(req.user.id);
   }
   res.json({ unread: db.prepare('SELECT COUNT(*) c FROM notifications WHERE user_id = ? AND read = 0').get(req.user.id).c });
+});
+
+app.delete('/api/notifications/:id', (req, res) => {
+  db.prepare('DELETE FROM notifications WHERE id = ? AND user_id = ?').run(Number(req.params.id), req.user.id);
+  purgeWal();
+  res.json({ unread: db.prepare('SELECT COUNT(*) c FROM notifications WHERE user_id = ? AND read = 0').get(req.user.id).c });
+});
+app.delete('/api/notifications', (req, res) => {
+  db.prepare('DELETE FROM notifications WHERE user_id = ?').run(req.user.id);
+  purgeWal();
+  res.json({ unread: 0 });
 });
 
 app.post('/api/notifications/test', (req, res) => {
@@ -339,6 +379,12 @@ app.post('/api/import', requireRole('admin', 'manager'), (req, res) => {
 app.post('/api/admin/backup', requireRole('admin'), (_req, res) => {
   const file = createBackup('manual');
   res.json({ ok: true, file: path.basename(file), backups: listBackups().slice(0, 20) });
+});
+/** Old backups still hold deleted items. This replaces every backup (and the offsite copies) with one fresh one. */
+app.post('/api/admin/backups/purge', requireRole('admin'), (_req, res) => {
+  const removed = purgeBackups();
+  const file = createBackup('auto');
+  res.json({ ok: true, removed, file: path.basename(file), backups: listBackups().slice(0, 20) });
 });
 app.get('/api/admin/backup/download', requireRole('admin'), (_req, res) => {
   const file = createBackup('download');

@@ -1,7 +1,7 @@
 // Automatic, consistent SQLite snapshots (VACUUM INTO) so the team never loses its data.
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, DB_PATH, getSetting, setSetting } from './db.js';
+import { db, DB_PATH, getSetting, setSetting, purgeWal } from './db.js';
 
 export const BACKUP_DIR = process.env.QC_BACKUP_DIR || path.join(path.dirname(DB_PATH), 'backups');
 const KEEP = Number(process.env.QC_BACKUP_KEEP || 14);
@@ -10,6 +10,7 @@ export function createBackup(label = 'auto') {
   fs.mkdirSync(BACKUP_DIR, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const file = path.join(BACKUP_DIR, `xfactor-${label}-${stamp}.db`);
+  purgeWal();
   db.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
   prune();
   copyOffsite(file);
@@ -71,4 +72,19 @@ function copyOffsite(file) {
     lastCopyError = `Could not copy the backup to ${dir}: ${e.message}`;
     console.error(lastCopyError);
   }
+}
+
+/** Delete every X-factor backup here and in the offsite folder. Returns how many files were removed. */
+export function purgeBackups() {
+  let removed = 0;
+  for (const dir of [BACKUP_DIR, getCopyDir()].filter(Boolean)) {
+    try {
+      for (const f of fs.readdirSync(dir)) {
+        if (!/^xfactor-.*\.db$/.test(f)) continue;
+        fs.rmSync(path.join(dir, f), { force: true });
+        removed++;
+      }
+    } catch { /* folder missing or unreachable */ }
+  }
+  return removed;
 }

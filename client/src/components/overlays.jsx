@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { parseQuickAdd, PRIORITY, STATUS, STATUSES, dueInfo } from '../lib.js';
 import { Avatar, Icon, LabelChip, Modal, Picker, PriorityBadge, StatusPill, Swatches, useUserOptions } from './ui.jsx';
+import { confirmDelete } from './ConfirmDelete.jsx';
 
 /** New-task dialog with smart syntax: @person #label !priority ^due +project ~estimate */
 export function QuickAdd({ preset = {}, onClose }) {
@@ -172,7 +173,7 @@ export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
 }
 
 export function ProjectModal({ project, onClose }) {
-  const { saveProject, deleteProject, isAdmin, setRoute } = useStore();
+  const { saveProject, deleteProject, isAdmin, setRoute, tasks } = useStore();
   const [p, setP] = useState(project || { name: '', description: '', color: '#0e8f83' });
   const save = async () => {
     if (!p.name.trim()) return;
@@ -183,7 +184,18 @@ export function ProjectModal({ project, onClose }) {
     <Modal title={project ? 'Edit project' : 'New project'} onClose={onClose}
       footer={<>
         {project && <button className="btn" style={{ marginRight: 'auto' }} onClick={() => saveProject({ ...project, archived: !project.archived }).then(onClose)}><Icon name="archive" size={14} />{project.archived ? 'Restore' : 'Archive'}</button>}
-        {project && isAdmin && <button className="btn danger" onClick={() => { if (confirm('Delete this project? Its tasks will be kept without a project.')) deleteProject(project.id).then(() => { onClose(); setRoute({ view: 'all' }); }); }}>Delete</button>}
+        {project && isAdmin && <button className="btn danger" onClick={async () => {
+          const count = Object.values(tasks).filter((t) => t.project_id === project.id).length;
+          const choice = await confirmDelete({
+            title: 'Delete this project permanently?',
+            what: project.name,
+            options: [
+              { value: 'keep', label: `Keep its ${count} task${count === 1 ? '' : 's'}`, hint: 'They stay in All tasks, without a project', removes: ['The project, its description and notes'] },
+              { value: 'all', label: `Delete its ${count} task${count === 1 ? '' : 's'} too`, hint: 'Everything in the project is erased', removes: ['The project, its description and notes', count === 1 ? 'Its task, with subtasks, comments, checklist and time' : `All ${count} tasks, with their subtasks, comments, checklists and time`] },
+            ],
+          });
+          if (choice) deleteProject(project.id, choice === 'all').then(() => { onClose(); setRoute({ view: 'all' }); }).catch(() => {});
+        }}>Delete</button>}
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save} disabled={!p.name.trim()}>{project ? 'Save' : 'Create project'}</button>
       </>}>

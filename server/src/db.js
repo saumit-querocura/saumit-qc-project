@@ -8,7 +8,13 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 export const DB_PATH = path.join(DATA_DIR, 'querocura-tasks.db');
 
 export const db = new DatabaseSync(DB_PATH);
-db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+// secure_delete overwrites deleted content with zeros, so removed tasks cannot be recovered from the file.
+db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON;');
+
+/** After a permanent delete, fold the write-ahead log into the database and empty it so no old copies linger. */
+export function purgeWal() {
+  try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch { /* busy: the next checkpoint clears it */ }
+}
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS settings (

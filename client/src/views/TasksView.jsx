@@ -15,6 +15,7 @@ function dueBucket(t) {
 import { DueChip, FilterBar, TaskCard } from '../components/tasks.jsx';
 import { Avatar, AvatarStack, Check, Icon, LabelChip, PriorityBadge, StatusPill } from '../components/ui.jsx';
 import { SaveViewModal } from '../components/organize.jsx';
+import { confirmDelete } from '../components/ConfirmDelete.jsx';
 
 const safeGet = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const safeSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
@@ -116,7 +117,7 @@ function Board({ tasks, onQuickAdd }) {
 
 // ---------------------------------------------------------------------------
 function ListView({ tasks, filters, setFilters, defaultGroup }) {
-  const { setOpenTaskId, users, projects, labels, updateTask, bulkUpdate, bulkDelete, canManage, userList, me } = useStore();
+  const { setOpenTaskId, users, projects, labels, updateTask, bulkUpdate, bulkDelete, canManage, userList, me, tasks: taskById } = useStore();
   const [sel, setSel] = useState([]);
   const sort = filters.sort || 'smart';
   const group = filters.group || defaultGroup;
@@ -220,7 +221,7 @@ function ListView({ tasks, filters, setFilters, defaultGroup }) {
             <option value="none">Nobody</option>
             {userList.filter((u) => u.active).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
           </select>
-          {canManage && <button className="btn sm" onClick={() => { if (confirm(`Delete ${sel.length} tasks? This cannot be undone.`)) bulkDelete(sel).then(() => setSel([])); }}><Icon name="trash" size={13} /> Delete</button>}
+          {canManage && <button className="btn sm" onClick={async () => { if (await confirmDelete({ title: `Delete ${sel.length} task${sel.length === 1 ? '' : 's'} permanently?`, what: sel.slice(0, 5).map((i) => taskById[i]?.title).filter(Boolean).join(', ') + (sel.length > 5 ? ` and ${sel.length - 5} more` : ''), removes: ['Their subtasks, checklists, comments and time logged', 'Their history, reminders and notifications'] })) bulkDelete(sel).then(() => setSel([])).catch(() => {}); }}><Icon name="trash" size={13} /> Delete</button>}
           <button className="btn sm" onClick={() => setSel([])}>Clear</button>
         </div>
       )}

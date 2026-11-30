@@ -58,6 +58,7 @@ To publish a new version later, run `npm run version:set -- 1.7.0`, add a line f
   - **Settings → Desktop notifications → Send test notification** checks the setup.
 - **Reliability:**
   - Daily automatic database backups (the last 14 are kept), plus **Back up now** and **Download a backup** for admins and a database integrity check.
+  - **Delete permanently.** Tasks (with subtasks, comments, checklist, time, reminders and notifications), projects (keeping or deleting their tasks), comments, time entries, templates, labels, saved views, Inbox notifications and, for admins, whole accounts. Every delete asks first and lists what will go. Deleted data is overwritten in the database file (`secure_delete`) and the write-ahead log is emptied. Older backups still hold it, so admins can use **Settings → Data safety → Remove deleted items from backups**, which replaces every backup (including the second copy folder) with one fresh backup.
   - Saves are retried automatically after a network blip, and a retried "create" never makes a duplicate task.
   - An offline banner, automatic reconnect and resync, and an error screen with a reload button instead of a blank page.
   - Clean shutdown on restart, and an API test suite that runs on every push.
