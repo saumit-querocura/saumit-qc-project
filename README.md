@@ -37,10 +37,10 @@ Any host that runs a Dockerfile with a persistent disk also works: Railway, Rend
 | `QC_DATA_DIR` | `/data` | Must be on the persistent disk. |
 | `QC_MAX_TEAMS` | `25` (default) | Teams per person. |
 | `QC_SIGNUPS_PER_HOUR` | `30` (default) | New accounts per visitor address per hour. |
-| `QC_OPEN_TEAMS` | `300` (default) | Team databases kept open at once; others reopen on demand. |
+| `QC_OPEN_TEAMS` | `500` (default) | Team databases kept open at once; others reopen on demand. |
 | `QC_API_PER_MINUTE` | `600` (default) | Fair-use requests per person per minute. |
 
-**Built for many teams:** team databases are opened on demand and the least recently used are closed. Reminders and morning briefs only open a team when something is due. Daily backups skip teams that haven't changed. Responses are compressed and app files are cached for a year. In a test, 300 teams on one server answered random requests in about 4 ms each, with no data crossing between teams.
+**Built for thousands of teams:** team databases are opened on demand and the least recently used are closed (500 open by default, 512 KB cache each). Each team's next reminder and morning-brief time is stored in `accounts.db`, so a restart opens no team. Compiled queries are reused. Password checks run on worker threads, so a burst of sign-ins never stalls the server. In a test with 3,000 teams on one server: restart in 0.26 s, 6,000 requests spread randomly across all teams at about 600 per second with 0 wrong answers, other requests answering in 1 ms during 300 simultaneous sign-ins, and 440 MB of memory. Reminders and morning briefs only open a team when something is due. Daily backups skip teams that haven't changed. Responses are compressed and app files are cached for a year. In a test, 300 teams on one server answered random requests in about 4 ms each, with no data crossing between teams.
 
 **Moving the existing QueroCura team to the cloud:** stop X-factor on the host laptop, copy `%APPDATA%\X-factor\team-server` (`accounts.db` and the `teams` folder) to the cloud disk's `/data`, then start the cloud server. Everyone's accounts, passwords, tasks and the invite code carry over.
 

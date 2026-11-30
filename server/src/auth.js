@@ -1,7 +1,14 @@
 import jwt from 'jsonwebtoken';
+import crypto from 'node:crypto';
 import { accounts, accountSetting, db, inTeam } from './db.js';
 
-const secret = () => accountSetting('jwt_secret');
+// The signing key is prepared once (turning the text secret into a key on every request is wasted work)
+let keyFor = null, key = null;
+const secret = () => {
+  const s = accountSetting('jwt_secret');
+  if (s !== keyFor) { keyFor = s; key = crypto.createSecretKey(Buffer.from(s)); }
+  return key;
+};
 
 /** Sessions belong to a person (not a team): one sign-in works for every team they are in. */
 export function signToken(account) {

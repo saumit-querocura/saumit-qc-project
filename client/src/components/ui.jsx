@@ -240,10 +240,24 @@ export function Modal({ title, onClose, children, footer, wide }) {
   );
 }
 
+/** A number that counts up to its value (once, when it first shows or changes). */
+export function CountUp({ value, ms = 700 }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (typeof value !== 'number' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setN(value); return undefined; }
+    const from = n, start = performance.now();
+    let raf;
+    const step = (t) => { const k = Math.min(1, (t - start) / ms); setN(Math.round(from + (value - from) * (1 - (1 - k) ** 3))); if (k < 1) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <>{n}</>;
+}
+
 export function Check({ on, onClick, round, size = 17, title }) {
   return (
     <button type="button" title={title} className={`check ${on ? 'on' : ''} ${round ? 'round' : ''}`} style={{ width: size, height: size }} onClick={(e) => { e.stopPropagation(); onClick?.(e); }} aria-pressed={!!on}>
-      {on && <Icon name="check" size={size - 5} stroke={3} />}
+      {on && <svg className="tick" width={size - 5} height={size - 5} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
     </button>
   );
 }
@@ -253,8 +267,9 @@ export function Toasts() {
   return (
     <div className="toasts">
       {toasts.map((t) => (
-        <div key={t.id} className={`toast ${t.kind}`}>
+        <div key={t.id} className={`toast ${t.kind}`} style={{ '--life': `${t.kind === 'error' ? 6 : 4}s` }}>
           <span>{t.message}</span>
+          <i className="toast-life" aria-hidden="true" />
           {t.action && <button onClick={() => { t.action.run(); setToasts((x) => x.filter((y) => y.id !== t.id)); }}>{t.action.label}</button>}
         </div>
       ))}
