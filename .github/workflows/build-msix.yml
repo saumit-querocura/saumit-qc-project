@@ -31,8 +31,8 @@ jobs:
     env:
       MSIX_CERT_BASE64: ${{ secrets.MSIX_CERT_BASE64 }}
       MSIX_CERT_PASSWORD: ${{ secrets.MSIX_CERT_PASSWORD }}
-      # Public team address built into the app (laptop host reached through a Cloudflare Tunnel).
-      VITE_XFACTOR_SERVER: ${{ inputs.server_url || vars.XFACTOR_SERVER_URL || 'https://tasks.querocura.com' }}
+      # Public team address built into the app: the host laptop, published with Tailscale Funnel.
+      VITE_XFACTOR_SERVER: ${{ inputs.server_url || vars.XFACTOR_SERVER_URL || 'https://laptop-n88n18uo.tail37cd2d.ts.net' }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
