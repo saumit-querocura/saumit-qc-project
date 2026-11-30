@@ -14,6 +14,9 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '1.6.2': [
+    ['check', 'Fixed a crash when X-factor was opened while already running'],
+  ],
   '1.6.1': [
     ['download', 'Turning on automatic updates is more reliable, with an administrator option'],
   ],

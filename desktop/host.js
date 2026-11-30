@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const dgram = require('node:dgram');
+const net = require('node:net');
 const { pathToFileURL } = require('node:url');
 
 const HTTP_PORT = Number(process.env.XFACTOR_PORT || 4300);
@@ -37,8 +38,39 @@ function lanAddresses() {
   return out;
 }
 
+/** Resolves true once nothing is listening on the port (waits for a previous X-factor to finish closing). */
+function portFree(port) {
+  return new Promise((resolve) => {
+    const t = net.createServer();
+    t.once('error', () => resolve(false));
+    t.once('listening', () => t.close(() => resolve(true)));
+    t.listen(port);
+  });
+}
+async function waitForPort(port, ms = 10000) {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    if (await portFree(port)) return true;
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  return false;
+}
+async function whoIsOnPort(port) {
+  try {
+    const h = await (await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(2000) })).json();
+    return h.app === 'x-factor' ? 'x-factor' : 'other';
+  } catch { return 'other'; }
+}
+
 async function startHost() {
   if (server) return status();
+  // After a restart or an update the previous X-factor may still be closing; give it time to let go.
+  if (!(await waitForPort(HTTP_PORT))) {
+    lastError = (await whoIsOnPort(HTTP_PORT)) === 'x-factor'
+      ? 'Another copy of X-factor is still running the team server on this computer. Quit it (right-click the X-factor icon by the clock → Quit, or end “X-factor” in Task Manager), then click Restart X-factor.'
+      : `Another program on this computer is using port ${HTTP_PORT}, which X-factor needs. Close that program, then click Restart X-factor.`;
+    throw new Error(lastError);
+  }
   const dataDir = path.join(app.getPath('userData'), 'team-server');
   process.env.QC_DATA_DIR = dataDir;
   process.env.PORT = String(HTTP_PORT);

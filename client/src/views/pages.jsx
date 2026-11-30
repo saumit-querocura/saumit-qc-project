@@ -382,6 +382,8 @@ export function Login() {
 
   const check = async () => {
     setConn({ state: 'checking' });
+    const hs = await desktop?.hostStatus?.().catch(() => null);
+    if (hs?.enabled && !hs.running) { setConn({ state: 'hostError', error: hs.error }); return; }
     const r = await locateServer();
     setConn(r);
     setServer(getServerUrl());
@@ -423,6 +425,15 @@ export function Login() {
     body = (
       <div className="auth-card">
         <div className="finding"><span className="radar" /><b>{conn.state === 'starting' ? 'Starting the team server on this computer…' : 'Looking for your team…'}</b><span className="hint">{conn.state === 'starting' ? 'If Windows asks, choose “Allow” so colleagues can connect.' : 'Checking the office network for X-factor.'}</span></div>
+      </div>
+    );
+  } else if (conn.state === 'hostError') {
+    body = (
+      <div className="auth-card">
+        <h2>The team server didn't start</h2>
+        <p className="error-text" style={{ margin: 0 }}>{conn.error || 'Something stopped the team server on this computer from starting.'}</p>
+        <button className="btn primary" style={{ justifyContent: 'center', padding: 11 }} onClick={() => desktop.relaunch()}>Restart X-factor</button>
+        <p className="hint" style={{ margin: 0 }}>Your team's data is safe; it's stored on this computer and nothing was lost.</p>
       </div>
     );
   } else if (conn.state === 'choose') {

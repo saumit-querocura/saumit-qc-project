@@ -128,7 +128,7 @@ export function StoreProvider({ children }) {
       listeners.current.forEach((fn) => fn(msg));
     }, (value) => {
       dispatch({ type: 'connected', value });
-      if (value && stateRef.current.loaded) boot().catch(() => {}); // resync after reconnect
+      if (value) boot().catch(() => {}); // first load once the server is reachable, or resync after reconnect
     });
     return stop;
   }, [authed, boot, toast]);

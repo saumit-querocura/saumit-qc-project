@@ -151,6 +151,17 @@ export function HostingSettings() {
   const [st, setSt] = useState(null);
   useEffect(() => { desktop?.hostStatus?.().then(setSt).catch(() => {}); }, []);
   if (!desktop?.hostStatus || !st) return null;
+  if (st.enabled && !st.running) {
+    return (
+      <section className="panel">
+        <div className="panel-h"><h3>Team server</h3><span className="tag danger">Not running</span></div>
+        <div className="panel-b" style={{ display: 'grid', gap: 10 }}>
+          <span className="error-text">{st.error || 'The team server on this computer could not start.'}</span>
+          <div><button className="btn sm primary" onClick={() => desktop.relaunch()}>Restart X-factor</button></div>
+        </div>
+      </section>
+    );
+  }
   if (!st.running) {
     return (
       <section className="panel">
@@ -266,5 +277,19 @@ export function UpdateSettings() {
         {st.notes && <p className="hint" style={{ margin: 0 }}>What's new: {st.notes}</p>}
       </div>
     </section>
+  );
+}
+
+/** Desktop host: the team server on this computer failed to start. */
+export function HostErrorBanner() {
+  const [st, setSt] = useState(null);
+  useEffect(() => { desktop?.hostStatus?.().then(setSt).catch(() => {}); }, []);
+  if (!st?.enabled || st.running) return null;
+  return (
+    <div className="offline-banner" role="alert">
+      <span className="pulse" />
+      <span style={{ flex: 1 }}>{st.error || "The team server on this computer didn't start, so colleagues can't connect."}</span>
+      <button className="btn sm primary" onClick={() => desktop.relaunch()}>Restart X-factor</button>
+    </div>
   );
 }
