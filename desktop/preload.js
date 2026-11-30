@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('qcDesktop', {
   enableHost: () => ipcRenderer.invoke('host:enable'),
   disableHost: () => ipcRenderer.invoke('host:disable'),
   discover: () => ipcRenderer.invoke('discover'),
+  chooseFolder: () => ipcRenderer.invoke('dialog:folder'),
   updateStatus: () => ipcRenderer.invoke('update:status'),
   checkForUpdates: () => ipcRenderer.invoke('update:check'),
   installUpdate: () => ipcRenderer.invoke('update:install'),

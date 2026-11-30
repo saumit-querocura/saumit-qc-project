@@ -10,6 +10,7 @@
     "dev:client": "npm run dev --prefix client",
     "desktop": "npm start --prefix desktop",
     "dist:msix": "npm run dist:msix --prefix desktop",
-    "test": "npm test --prefix server"
+    "test": "npm test --prefix server",
+    "version:set": "node scripts/set-version.mjs"
   }
 }

@@ -111,6 +111,7 @@ export function StoreProvider({ children }) {
       else if (type === 'label:updated') dispatch({ type: 'label', label: payload });
       else if (type === 'label:deleted') dispatch({ type: 'label:deleted', id: payload.id });
       else if (type === 'presence') dispatch({ type: 'online', online: payload.online });
+      else if (type === 'import:done') boot().catch(() => {});
       else if (type === 'template:updated') dispatch({ type: 'template', template: payload });
       else if (type === 'template:deleted') dispatch({ type: 'template:deleted', id: payload.id });
       else if (type === 'view:updated') dispatch({ type: 'view', view: payload });
@@ -257,7 +258,12 @@ export function StoreProvider({ children }) {
         dispatch({ type: 'unread', value: r.unread, ids });
       },
       async loadActivity() { dispatch({ type: 'activity:list', list: await run(api('/activity?limit=60')) }); },
-      async updateMe(body) { const u = await run(api('/me', { method: 'PATCH', body })); dispatch({ type: 'user', user: u }); return u; },
+      async updateMe(body) {
+        const { token, ...u } = await run(api('/me', { method: 'PATCH', body }));
+        if (token) setToken(token);
+        dispatch({ type: 'user', user: u });
+        return u;
+      },
       async updateUser(id, body) { const u = await run(api(`/users/${id}`, { method: 'PATCH', body })); dispatch({ type: 'user', user: u }); return u; },
       async updateTeam(body) { const t = await run(api('/team', { method: 'PATCH', body })); dispatch({ type: 'team', team: t }); return t; },
       api: (path, opts) => run(api(path, opts)),

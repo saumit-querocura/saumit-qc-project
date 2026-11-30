@@ -105,7 +105,8 @@ export function NotificationSettings() {
 export function BackupSettings() {
   const { api: callApi, toast } = useStore();
   const [st, setSt] = useState(null);
-  useEffect(() => { callApi('/admin/status').then(setSt).catch(() => {}); }, [callApi]);
+  const [copyDir, setCopyDir] = useState('');
+  useEffect(() => { callApi('/admin/status').then((s) => { setSt(s); setCopyDir(s.backup_copy?.dir || ''); }).catch(() => {}); }, [callApi]);
   const download = async () => {
     const { api } = await import('../api.js');
     const res = await api('/admin/backup/download', { raw: true });
@@ -125,6 +126,16 @@ export function BackupSettings() {
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn sm" onClick={() => callApi('/admin/backup', { method: 'POST' }).then((r) => { setSt({ ...st, backups: r.backups }); toast('Backup created', 'success'); })}>Back up now</button>
           <button className="btn sm" onClick={download}><Icon name="download" size={13} /> Download a backup</button>
+        </div>
+        <div className="field">
+          Second copy of backups <span className="hint" style={{ fontWeight: 500 }}>(recommended: a OneDrive / Google Drive folder or a USB drive)</span>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <input className="input sm" style={{ flex: 1, minWidth: 220 }} placeholder={"C:\\Users\\you\\OneDrive\\X-factor backups"} value={copyDir} onChange={(e) => setCopyDir(e.target.value)} />
+            {desktop?.chooseFolder && <button className="btn sm" onClick={() => desktop.chooseFolder().then((d) => d && setCopyDir(d))}>Browse…</button>}
+            <button className="btn sm primary" disabled={copyDir === (st.backup_copy?.dir || '')} onClick={() => callApi('/admin/backup-copy', { method: 'PATCH', body: { dir: copyDir } }).then((c) => { setSt({ ...st, backup_copy: c }); toast(c.dir ? 'Backups will also be copied there' : 'Second copy turned off', 'success'); }).catch(() => {})}>Save</button>
+          </div>
+          {st.backup_copy?.error && <span className="error-text">{st.backup_copy.error}</span>}
+          {st.backup_copy?.dir && !st.backup_copy.error && <span className="hint">✓ Each daily backup is also saved in this folder. This only works on the computer that hosts the team.</span>}
         </div>
         {st.backups.length > 0 && (
           <ul className="backup-list">{st.backups.slice(0, 5).map((b) => <li key={b.name}><span>{new Date(b.created_at).toLocaleString()}</span><span className="muted">{fmt(b.size)}</span></li>)}</ul>

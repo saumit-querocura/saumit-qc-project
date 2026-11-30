@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { db, now, tx } from '../db.js';
+import { db, now, tx, localDay } from '../db.js';
 import { broadcast } from '../realtime.js';
 import {
   hydrate, getTask, getTaskDetail, logActivity, notify, taskAudience, setAssignees, setLabels,
@@ -187,7 +187,7 @@ function applyPatch(id, b, user) {
         // Recurring task: spawn the next occurrence
         const cur = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
         if (cur.recurrence) {
-          const base = cur.due_date || new Date().toISOString().slice(0, 10);
+          const base = cur.due_date || localDay();
           const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, creator_id, start_date, due_date, estimate_hours, recurrence, position)
             VALUES (?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?)`).run(cur.title, cur.description, cur.priority, cur.project_id, cur.creator_id,
             cur.start_date ? addPeriod(cur.start_date, cur.recurrence) : null, addPeriod(base, cur.recurrence), cur.estimate_hours, cur.recurrence, cur.position);

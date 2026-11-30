@@ -4,6 +4,8 @@ import { api, desktop, getServerUrl, setServerUrl } from '../api.js';
 import { timeAgo, todayStr } from '../lib.js';
 import { Avatar, Icon, Modal, MoreMenu, Swatches } from '../components/ui.jsx';
 import { BackupSettings, HostingSettings, NotificationSettings, UpdateSettings } from '../components/reliability.jsx';
+import ImportCsv from '../components/ImportCsv.jsx';
+import { InviteModal } from '../components/Launch.jsx';
 
 // ---------------------------------------------------------------------------
 const NOTIF_TONE = { assigned: 'violet', mention: 'blue', comment: 'blue', status: 'teal', unblocked: 'teal', digest: 'navy', nudge: 'amber', accepted: 'teal', declined: 'coral', test: 'navy' };
@@ -89,6 +91,7 @@ export function Team({ onQuickAdd }) {
   const { userList, taskList, online, setRoute, isAdmin, updateUser, me, api: callApi, toast } = useStore();
   const [tempPw, setTempPw] = useState(null);
   const [showInactive, setShowInactive] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const stats = useMemo(() => {
     const today = todayStr();
     const monthAgo = new Date(Date.now() - 30 * 864e5).toISOString();
@@ -109,7 +112,10 @@ export function Team({ onQuickAdd }) {
     <div className="content">
       <div className="people-head">
         <p className="muted" style={{ margin: 0 }}>{userList.filter((u) => u.active).length} people in the main team · {online.length} online now</p>
-        {inactive > 0 && <button className="btn ghost sm" onClick={() => setShowInactive(!showInactive)}>{showInactive ? 'Hide' : 'Show'} deactivated ({inactive})</button>}
+        <span style={{ display: 'flex', gap: 8 }}>
+          {inactive > 0 && <button className="btn ghost sm" onClick={() => setShowInactive(!showInactive)}>{showInactive ? 'Hide' : 'Show'} deactivated ({inactive})</button>}
+          {isAdmin && <button className="btn sm primary" onClick={() => setInviting(true)}><Icon name="plus" size={13} /> Invite people</button>}
+        </span>
       </div>
       <div className="team-grid">
         {people.map((u) => {
@@ -154,6 +160,7 @@ export function Team({ onQuickAdd }) {
           );
         })}
       </div>
+      {inviting && <InviteModal onClose={() => setInviting(false)} />}
       {tempPw && (
         <Modal title="Temporary password" onClose={() => setTempPw(null)} footer={<button className="btn primary" onClick={() => { navigator.clipboard?.writeText(tempPw.pw); toast('Copied'); }}>Copy</button>}>
           <p style={{ margin: 0 }}>Share this temporary password with <b>{tempPw.user.name}</b>. They should change it in Settings after signing in.</p>
@@ -189,6 +196,7 @@ export function Settings({ theme, setTheme }) {
   const [pw, setPw] = useState({ current_password: '', new_password: '' });
   const [teamName, setTeamName] = useState(team.name);
   const [newLabel, setNewLabel] = useState({ name: '', color: '#7c6fdb' });
+  const [inviting, setInviting] = useState(false);
 
   const exportCsv = async () => {
     const res = await api('/export.csv', { raw: true });
@@ -291,6 +299,8 @@ export function Settings({ theme, setTheme }) {
                   <button className="btn sm ghost" onClick={() => confirm('Generate a new code? The old one will stop working.') && updateTeam({ regenerate_invite: true })}>Regenerate</button>
                 </div>
                 <span className="hint">New colleagues need this code to create an account and join the main team.</span>
+                <div><button className="btn sm primary" onClick={() => setInviting(true)}><Icon name="copy" size={13} /> Copy an invite message</button></div>
+                {inviting && <InviteModal onClose={() => setInviting(false)} />}
               </div>
             </div>
           </section>
@@ -299,6 +309,7 @@ export function Settings({ theme, setTheme }) {
         <UpdateSettings />
         <HostingSettings />
         {isAdmin && <BackupSettings />}
+        {canManage && <ImportCsv />}
 
         <section className="panel">
           <div className="panel-h"><h3>Data & connection</h3></div>
@@ -306,6 +317,7 @@ export function Settings({ theme, setTheme }) {
             <div className="server-line"><Icon name="link" size={14} /> Team server <code>{getServerUrl()}</code></div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button className="btn" onClick={exportCsv}><Icon name="download" size={14} /> Export all tasks (CSV)</button>
+              <button className="btn" onClick={() => { try { localStorage.removeItem(`qc.welcomed.${me.id}`); } catch { /* ignore */ } location.reload(); }}><Icon name="star" size={14} /> Replay the welcome tour</button>
               <button className="btn danger" onClick={signOut}><Icon name="logout" size={14} /> Sign out</button>
             </div>
           </div>

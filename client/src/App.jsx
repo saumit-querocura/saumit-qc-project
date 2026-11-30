@@ -6,6 +6,7 @@ import { Avatar, Icon, Toasts } from './components/ui.jsx';
 import TaskDrawer from './components/TaskDrawer.jsx';
 import FocusMode from './components/FocusMode.jsx';
 import { ShortcutsSheet, WelcomeTour } from './components/Guides.jsx';
+import { VersionBanner, WhatsNew } from './components/Launch.jsx';
 import { CommandPalette, ProjectModal, QuickAdd } from './components/overlays.jsx';
 import TasksView from './views/TasksView.jsx';
 import Dashboard from './views/Dashboard.jsx';
@@ -155,6 +156,7 @@ function Shell({ theme, setTheme }) {
         </header>
         <OfflineBanner />
         <UpdateBanner />
+        <VersionBanner />
         <NotifyPrompt />
         <ErrorBoundary key={route.view + (route.id || '')}>{body}</ErrorBoundary>
       </main>
@@ -165,6 +167,7 @@ function Shell({ theme, setTheme }) {
       {projectModal && <ProjectModal project={projectModal.id ? projectModal : null} onClose={() => setProjectModal(null)} />}
       {shortcuts && <ShortcutsSheet onClose={() => setShortcuts(false)} />}
       <WelcomeTour />
+      <WhatsNew />
       <TabBar onNewTask={() => openQuickAdd(scopePreset(route, me))} />
       <Toasts />
     </div>
