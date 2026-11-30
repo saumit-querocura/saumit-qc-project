@@ -1,20 +1,63 @@
 # X-factor
 
-*by QueroCura*
+X-factor is a task-management and organising app for **any company, department, club or group**. Anyone can sign up, create a team and invite people with a link. One account can be in **any number of teams**, with a switcher at the top of the sidebar. Each team's admins can **brand it as their own**: logo, colours, app name, font and corner style. The whole app, light and dark, then takes on that look for the team's members.
 
-X-factor is the internal task-management and organising app for the **QueroCura main team**. It uses the colours, fonts and logo from querocura.com. Everyone who signs in is a member of the main team, and anyone can create work and assign it to anyone else. Changes show up for everyone straight away.
-
-It ships as a **Windows `.msix` desktop app**. The same UI also runs in any browser.
+It runs as a **Windows app** (Microsoft Store or direct download) and in **any browser**, including on phones.
 
 ```
-┌──────────────────────┐        ┌───────────────────────────────┐
-│ Windows app (.msix)  │──┐     │  Team server (server/)        │
-│ Electron + React UI  │  ├────▶│  REST API · WebSocket live     │
-└──────────────────────┘  │     │  sync · SQLite database        │
-┌──────────────────────┐  │     │  also serves the web UI        │
-│ Browser (optional)   │──┘     └───────────────────────────────┘
-└──────────────────────┘
+┌──────────────────────┐        ┌────────────────────────────────────────┐
+│ Windows app          │──┐     │  X-factor server (server/)             │
+│ Electron + React UI  │  ├────▶│  REST API · WebSocket live sync        │
+└──────────────────────┘  │     │  accounts.db      people & teams       │
+┌──────────────────────┐  │     │  teams/<id>.db    one file per team    │
+│ Browser / phone      │──┘     │  also serves the web UI                │
+└──────────────────────┘        └────────────────────────────────────────┘
 ```
+
+**Teams are isolated by design.** Every team's data is in its own SQLite file. Each request runs inside exactly one team, chosen by the `X-Team` header and checked against the person's memberships. One team's tasks can never appear in another team's queries.
+
+## X-factor cloud (worldwide)
+
+One server hosts every team. **The cost does not depend on the number of companies.** You pay for the server only, and one small machine handles hundreds of teams.
+
+**Fly.io** (recommended, about $2–5/month; it needs a payment card):
+
+1. Install the Fly command line tool and sign in: `fly auth login`.
+2. In this folder, run `fly launch --no-deploy --copy-config`, then choose an app name and update `app =` in `fly.toml`.
+3. Create the data disk: `fly volumes create xfactor_data --size 1 --region gru` (use the region from `fly.toml`).
+4. Deploy: `fly deploy`. Your address will be `https://<app-name>.fly.dev`. You can add your own domain later with `fly certs add app.yourdomain.com`.
+5. In GitHub, go to **Settings → Secrets and variables → Actions → Variables** and add `XFACTOR_CLOUD_URL` with that address. The Store app connects to it.
+
+Any host that runs a Dockerfile with a persistent disk also works: Railway, Render, or a €4/month VPS with `docker compose up -d`. Set these environment variables:
+
+| Variable | Cloud value | Why |
+|---|---|---|
+| `QC_CLOUD` | `1` | Team admins can't pick folders on the server's disk. Backups are automatic. |
+| `QC_TRUST_PROXY` | `1` | One proxy hop, so sign-in limits apply per visitor. |
+| `QC_DATA_DIR` | `/data` | Must be on the persistent disk. |
+| `QC_MAX_TEAMS` | `25` (default) | Teams per person. |
+| `QC_SIGNUPS_PER_HOUR` | `30` (default) | New accounts per visitor address per hour. |
+
+**Moving the existing QueroCura team to the cloud:** stop X-factor on the host laptop, copy `%APPDATA%\X-factor\team-server` (`accounts.db` and the `teams` folder) to the cloud disk's `/data`, then start the cloud server. Everyone's accounts, passwords, tasks and the invite code carry over.
+
+**Upgrading from 1.x** happens automatically. The first start of 2.0 turns the single-team database into `accounts.db` plus `teams/1.db`, keeping everyone's sign-in, roles, tasks and invite code. Apps from before 2.0 keep working against a 2.0 server while they update, because a person in exactly one team gets that team automatically.
+
+## Publishing on the Microsoft Store
+
+The Store signs the app itself, so Store users never see certificate or SmartScreen warnings, and updates come from the Store.
+
+1. Create a developer account at **partner.microsoft.com** (free for individuals; companies pay a one-time fee).
+2. **Apps and games → New product → MSIX or PWA app**, then reserve the name (for example *X-factor*).
+3. Open **Product management → Product identity** and copy three values into GitHub variables (**Settings → Secrets and variables → Actions → Variables**):
+   - `STORE_IDENTITY_NAME` = *Package/Identity/Name*
+   - `STORE_PUBLISHER` = *Package/Identity/Publisher* (starts with `CN=`)
+   - `STORE_PUBLISHER_NAME` = *Package/Properties/PublisherDisplayName*
+4. Make sure `XFACTOR_CLOUD_URL` is set (see above). After the Store listing is live you can also add `XFACTOR_STORE_URL`, which invite messages will link to.
+5. Run the **Build Windows app** workflow. The **X-factor-Microsoft-Store** artifact contains `X-factor-Store-<version>.appx`.
+6. In Partner Center, start a submission: upload the `.appx` under **Packages**, fill in the listing and age rating, and set the privacy policy URL to `https://<your cloud address>/privacy.html`. Review `client/public/privacy.html` first, including the contact address.
+7. Electron apps declare the `runFullTrust` capability. Partner Center asks why; answer: *"Desktop app built with Electron; needs full trust to show notifications, a tray icon and start with Windows."*
+
+In the Store version, "Host the team on this computer" is turned off, and update prompts are replaced by Store updates. The direct-download `.exe` keeps self-hosting for teams that want their data on their own computer.
 
 ## Rolling X-factor out to the team
 
@@ -294,6 +337,8 @@ Security notes:
 
 ## Restoring a backup
 
+Backups are per team, in `data/backups/team-<id>/`.
+
 1. Stop the server.
-2. Copy the backup you want, for example `data/backups/xfactor-auto-….db`, over `data/querocura-tasks.db`. Delete `querocura-tasks.db-wal` and `querocura-tasks.db-shm` if they exist.
-3. Start the server again.
+2. Copy the backup you want, for example `data/backups/team-1/xfactor-t1-auto-….db`, over `data/teams/1.db`. Delete `1.db-wal` and `1.db-shm` if they exist.
+3. Start the server again. Accounts and memberships are in `data/accounts.db`, which is not affected.

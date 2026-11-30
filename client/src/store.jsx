@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { api, connectRealtime, desktop, getServerUrl, getToken, newKey, setServerUrl, setToken } from './api.js';
+import { api, connectRealtime, desktop, getServerUrl, getTeamId, getToken, newKey, setServerUrl, setTeamId, setToken } from './api.js';
 import { celebrate, cheer, lastPointer } from './celebrate.js';
 import { checkAchievements, chime, personalStats } from './achievements.js';
 
@@ -68,6 +68,24 @@ function reducer(s, a) {
 export function StoreProvider({ children }) {
   const [s, dispatch] = useReducer(reducer, initial);
   const [authed, setAuthed] = useState(!!getToken());
+  // Teams: one account can be in many. `teamId` is the one this window shows.
+  const [teamId, setTeamIdState] = useState(getTeamId());
+  const [teams, setTeams] = useState(null);
+  const [teamNotice, setTeamNotice] = useState(null);
+  const teamIdRef = useRef(teamId);
+  teamIdRef.current = teamId;
+  const chooseTeam = useCallback((id, notice = null) => {
+    setTeamId(id);
+    setTeamIdState(id);
+    setTeamNotice(notice);
+    dispatch({ type: 'reset' });
+    if (id) api(`/teams/${id}/open`, { method: 'POST' }).catch(() => {});
+  }, []);
+  const loadTeams = useCallback(async () => {
+    const me = await api('/me');
+    setTeams(me.teams);
+    return me.teams;
+  }, []);
   const [toasts, setToasts] = useState([]);
   const [route, setRoute] = useState({ view: 'home' });
   const [openTaskId, setOpenTaskId] = useState(null);
@@ -85,8 +103,29 @@ export function StoreProvider({ children }) {
   const signOut = useCallback(() => {
     setToken(null);
     setAuthed(false);
+    setTeams(null);
     dispatch({ type: 'reset' });
   }, []);
+
+  // Removed from the open team, or it was deleted: go back to the team picker
+  useEffect(() => {
+    const h = (e) => {
+      if (!teamIdRef.current) return;
+      chooseTeam(null, e.detail?.reason === 'deactivated' ? e.detail.error : e.detail?.reason === 'not_member' ? 'You are no longer a member of that team.' : null);
+      loadTeams().catch(() => {});
+    };
+    window.addEventListener('qc:team-lost', h);
+    return () => window.removeEventListener('qc:team-lost', h);
+  }, [chooseTeam, loadTeams]);
+
+  // Signed in: know which teams this person is in (for the picker and the switcher)
+  useEffect(() => {
+    if (!authed) return;
+    loadTeams().then((list) => {
+      if (teamIdRef.current && !list.some((t) => t.id === teamIdRef.current)) chooseTeam(null);
+      else if (!teamIdRef.current && list.length === 1) chooseTeam(list[0].id);
+    }).catch(() => {});
+  }, [authed, loadTeams, chooseTeam]);
 
   useEffect(() => {
     const h = () => signOut();
@@ -97,6 +136,7 @@ export function StoreProvider({ children }) {
   const boot = useCallback(async () => {
     const [data, tasks] = await Promise.all([api('/bootstrap'), api('/tasks?parent=any')]);
     dispatch({ type: 'boot', data, tasks });
+    if (data.teams) setTeams(data.teams);
     desktop?.setBadge?.(data.unread);
     // Catch up on notifications that arrived while this device was offline or the app was closed
     if (data.unread > 0) {
@@ -116,10 +156,18 @@ export function StoreProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    if (!authed) return;
-    boot().catch((e) => toast(e.message, 'error'));
+    if (!authed || !teamId) return;
+    boot().catch((e) => { if (!e.reason) toast(e.message, 'error'); });
     const stop = connectRealtime((msg) => {
       const { type, payload } = msg;
+      // Something happened in one of my other teams: tell me, and count it on that team
+      if (type === 'notification' && payload.team_id && payload.team_id !== teamIdRef.current) {
+        setTeams((list) => list?.map((t) => (t.id === payload.team_id ? { ...t, unread: t.unread + 1 } : t)));
+        showSystemNotification({ ...payload, message: `${payload.team_name}: ${payload.message}` }, () => chooseTeam(payload.team_id));
+        return;
+      }
+      if (type === 'teams:changed' || type === 'team:deleted') { loadTeams().catch(() => {}); if (type === 'team:deleted') chooseTeam(null, 'That team was deleted by its admin.'); return; }
+      if (type === 'team:updated') setTeams((list) => list?.map((t) => (t.id === payload.id ? { ...t, ...payload } : t)));
       if (type === 'task:created' || type === 'task:updated') dispatch({ type: 'task', task: payload });
       else if (type === 'task:deleted') dispatch({ type: 'task:deleted', id: payload.id });
       else if (type === 'user:updated') dispatch({ type: 'user', user: payload });
@@ -149,7 +197,7 @@ export function StoreProvider({ children }) {
       if (value) boot().catch(() => {}); // first load once the server is reachable, or resync after reconnect
     });
     return stop;
-  }, [authed, boot, toast]);
+  }, [authed, teamId, boot, toast, chooseTeam, loadTeams]);
 
   useEffect(() => { desktop?.setBadge?.(s.unread); }, [s.unread]);
 
@@ -291,8 +339,12 @@ export function StoreProvider({ children }) {
       async deleteUser(id, deleteComments = false) {
         await run(api(`/users/${id}${deleteComments ? '?delete_comments=1' : ''}`, { method: 'DELETE' }));
         dispatch({ type: 'user:deleted', id });
-        toast('Account deleted permanently');
+        toast('Removed from the team');
       },
+      async createTeam(body) { return run(api('/teams', { method: 'POST', body: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...body } })); },
+      async joinTeam(code) { return run(api('/teams/join', { method: 'POST', body: { code } })); },
+      async leaveTeam() { const r = await run(api('/team/leave', { method: 'POST' })); toast('You left the team'); return r; },
+      async deleteTeam(confirmName) { return run(api('/team', { method: 'DELETE', body: { confirm_name: confirmName } })); },
       async deleteNotification(id) {
         const r = await run(api(`/notifications/${id}`, { method: 'DELETE' }));
         dispatch({ type: 'notification:deleted', id, unread: r.unread });
@@ -322,10 +374,17 @@ export function StoreProvider({ children }) {
     };
   }, [toast]);
 
-  const signedIn = useCallback((token) => { setToken(token); setAuthed(true); }, []);
+  /** After sign-in or sign-up: open the team they just joined, the one they used last, or their only team. */
+  const signedIn = useCallback((token, list, openTeam) => {
+    setToken(token);
+    if (list) setTeams(list);
+    const pick = openTeam || (list?.some((t) => t.id === getTeamId()) ? getTeamId() : list?.length === 1 ? list[0].id : null);
+    chooseTeam(pick || null);
+    setAuthed(true);
+  }, [chooseTeam]);
 
   const value = {
-    ...s, authed, signedIn, signOut, announceAchievements, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, ...actions,
+    ...s, authed, signedIn, signOut, teamId, teams, chooseTeam, loadTeams, setTeams, teamNotice, announceAchievements, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, ...actions,
     taskList: useMemo(() => Object.values(s.tasks), [s.tasks]),
     userList: useMemo(() => Object.values(s.users).sort((a, b) => a.name.localeCompare(b.name)), [s.users]),
     projectList: useMemo(() => Object.values(s.projects).sort((a, b) => a.name.localeCompare(b.name)), [s.projects]),
@@ -339,12 +398,12 @@ export function StoreProvider({ children }) {
 }
 
 function showSystemNotification(n, onClick) {
-  const title = { reminder: 'Reminder', digest: 'Your morning brief', assigned: 'New task for you', mention: 'You were mentioned', nudge: 'Friendly nudge', declined: 'Task declined', accepted: 'Task accepted', test: 'X-factor notifications' }[n.type] || 'X-factor';
+  const title = { reminder: 'Reminder', digest: 'Your morning brief', assigned: 'New task for you', mention: 'You were mentioned', nudge: 'Friendly nudge', declined: 'Task declined', accepted: 'Task accepted', test: `${document.title.split(' · ')[0] || 'X-factor'} notifications` }[n.type] || document.title.split(' · ')[0] || 'X-factor';
   if (desktop?.notify) return desktop.notify({ title, body: n.message, taskId: n.task_id, view: n.type === 'digest' ? 'digest' : n.type === 'summary' ? 'inbox' : null });
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   if (document.hasFocus() && n.type !== 'test') return; // the in-app toast already shows it
   try {
-    const notif = new Notification(title, { body: n.message, icon: './logo.png', tag: n.id ? `xf-${n.id}` : undefined });
+    const notif = new Notification(title, { body: n.message, icon: document.querySelector("link[rel~='icon']")?.href || './logo.png', tag: n.id ? `xf-${n.id}` : undefined });
     notif.onclick = () => { window.focus(); onClick(); notif.close(); };
   } catch { /* some browsers only allow notifications from a service worker */ }
 }

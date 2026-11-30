@@ -123,12 +123,12 @@ export function BackupSettings() {
     <section className="panel">
       <div className="panel-h"><h3>Data safety</h3><span className={`tag ${st.integrity_ok ? 'accent' : 'danger'}`}>{st.integrity_ok ? 'Database healthy' : 'Integrity check failed'}</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
-        <span className="hint">The server backs up automatically every day and keeps the last 14 copies in <code>{st.backup_dir}</code>.</span>
+        <span className="hint">{st.cloud ? 'Your team is backed up automatically every day; the last 14 copies are kept. You can also download a copy any time.' : <>The server backs up automatically every day and keeps the last 14 copies in <code>{st.backup_dir}</code>.</>}</span>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn sm" onClick={() => callApi('/admin/backup', { method: 'POST' }).then((r) => { setSt({ ...st, backups: r.backups }); toast('Backup created', 'success'); })}>Back up now</button>
           <button className="btn sm" onClick={download}><Icon name="download" size={13} /> Download a backup</button>
         </div>
-        <div className="field">
+        {!st.cloud && <div className="field">
           Second copy of backups <span className="hint" style={{ fontWeight: 500 }}>(recommended: a OneDrive / Google Drive folder or a USB drive)</span>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <input className="input sm" style={{ flex: 1, minWidth: 220 }} placeholder={"C:\\Users\\you\\OneDrive\\X-factor backups"} value={copyDir} onChange={(e) => setCopyDir(e.target.value)} />
@@ -137,7 +137,7 @@ export function BackupSettings() {
           </div>
           {st.backup_copy?.error && <span className="error-text">{st.backup_copy.error}</span>}
           {st.backup_copy?.dir && !st.backup_copy.error && <span className="hint">✓ Each daily backup is also saved in this folder. This only works on the computer that hosts the team.</span>}
-        </div>
+        </div>}
         {st.backups.length > 0 && (
           <ul className="backup-list">{st.backups.slice(0, 5).map((b) => <li key={b.name}><span>{new Date(b.created_at).toLocaleString()}</span><span className="muted">{fmt(b.size)}</span></li>)}</ul>
         )}
@@ -258,19 +258,19 @@ export function UpdateSettings() {
   const label = {
     idle: 'Automatic updates are on', checking: 'Checking for updates…', 'up-to-date': 'You have the latest version',
     downloading: `Downloading ${st.next || 'update'}… ${st.percent || 0}%`, ready: `Version ${st.next} is ready to install`,
-    error: st.error || 'Could not check for updates', unsupported: 'Automatic updates run in the installed Windows app',
+    error: st.error || 'Could not check for updates', unsupported: 'Automatic updates run in the installed Windows app', store: 'Updates arrive automatically from the Microsoft Store',
   }[st.state] || st.state;
   return (
     <section className="panel">
       <div className="panel-h"><h3>App version</h3><span className="tag plain">X-factor {st.version}</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
-        <span className="hint">{label}. X-factor checks for new versions every few hours, downloads them in the background and installs them when you restart, or by itself when you're away.</span>
+        <span className="hint">{label}.{st.state !== 'store' && " X-factor checks for new versions every few hours, downloads them in the background and installs them when you restart, or by itself when you're away."}</span>
         {st.state === 'downloading' && <div className="progress"><i style={{ width: `${st.percent || 0}%` }} /></div>}
-        <div style={{ display: 'flex', gap: 8 }}>
+        {st.state !== 'store' && <div style={{ display: 'flex', gap: 8 }}>
           {st.state === 'ready'
             ? <button className="btn sm primary" onClick={() => desktop.installUpdate()}>Restart and update</button>
             : <button className="btn sm" disabled={st.state === 'checking' || st.state === 'downloading' || st.state === 'unsupported'} onClick={() => desktop.checkForUpdates()}>Check for updates</button>}
-        </div>
+        </div>}
         {trust?.applicable && !trust.trusted && (
           <div className="trust-box">
             <b>Automatic updates are not turned on for this PC yet.</b>

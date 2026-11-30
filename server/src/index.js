@@ -6,13 +6,14 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
-import { db, getSetting, setSetting, now, localDay, tx, DB_PATH, purgeWal } from './db.js';
-import { signToken, publicUser, requireAuth, requireRole } from './auth.js';
-import { attachRealtime, broadcast, onlineUserIds, closeRealtime } from './realtime.js';
+import { db, accounts, now, localDay, tx, purgeWal, sqlLocal, inTeam, currentTeam, refreshCurrentTeam, newInviteCode, isValidTimeZone, serverTimeZone, teamDb, teamDbPath, closeTeamDb, closeAll, forEachTeam, allTeamIds } from './db.js';
+import { signToken, publicUser, requireAuth, requireRole, teamScope, teamAccess } from './auth.js';
+import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dropFromTeam } from './realtime.js';
 import { hydrate, broadcastTask } from './services.js';
 import tasksRouter from './routes/tasks.js';
 import organizeRouter, { deliverDueReminders } from './routes/organize.js';
-import { createBackup, listBackups, startBackupSchedule, integrityOk, BACKUP_DIR, copyStatus, setCopyDir, purgeBackups } from './backup.js';
+import { createBackup, listBackups, startBackupSchedule, integrityOk, backupDir, copyStatus, setCopyDir, purgeBackups, removeTeamBackups, CLOUD } from './backup.js';
+import { cleanBrand, teamPublic } from './brand.js';
 import { notify } from './services.js';
 import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, startDigestScheduler } from './digest.js';
 
@@ -24,7 +25,9 @@ const PALETTE = ['#0e8f83', '#7c6fdb', '#2f8fd1', '#f0765a', '#e0a52c', '#5fc9bd
 const app = express();
 // Behind a tunnel or reverse proxy on this machine (Cloudflare Tunnel, Caddy, nginx), trust the
 // forwarded client address from the local proxy only, so per-person rate limits keep working.
-app.set('trust proxy', 'loopback');
+// In the cloud (behind the host's load balancer) set QC_TRUST_PROXY to the number of proxy hops, e.g. 1.
+const TRUST = process.env.QC_TRUST_PROXY;
+app.set('trust proxy', TRUST ? (/^\d+$/.test(TRUST) ? Number(TRUST) : TRUST === 'true' ? true : TRUST) : 'loopback');
 app.disable('x-powered-by');
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -59,69 +62,171 @@ function rateLimit(req, res, next) {
 
 // ---- public ---------------------------------------------------------------
 app.get('/api/health', (_req, res) => {
-  const users = db.prepare('SELECT COUNT(*) c FROM users').get().c;
-  res.json({ ok: true, app: 'x-factor', version: VERSION, team: getSetting('team_name'), team_id: getSetting('team_id'), needs_setup: users === 0 });
+  const teams = accounts.prepare('SELECT COUNT(*) c FROM teams').get().c;
+  // Older desktop apps look for one team here; report the only team when a server has just one.
+  const only = teams === 1 ? accounts.prepare('SELECT * FROM teams LIMIT 1').get() : null;
+  res.json({ ok: true, app: 'x-factor', version: VERSION, multi_team: true, cloud: CLOUD, teams, team: only?.name || null, team_id: only?.uid || null, needs_setup: false });
 });
 
-app.post('/api/auth/register', rateLimit, (req, res) => {
+const MAX_TEAMS_PER_PERSON = Number(process.env.QC_MAX_TEAMS || 25);
+const teamsOf = (userId) => accounts.prepare(`SELECT t.*, m.last_opened FROM memberships m JOIN teams t ON t.id = m.team_id WHERE m.user_id = ? ORDER BY COALESCE(m.last_opened, m.joined_at) DESC`).all(userId);
+/** The person's teams with their role and unread count in each (for the team switcher). */
+function teamList(userId) {
+  return teamsOf(userId).map((t) => {
+    const info = inTeam(t.id, () => ({
+      role: db.prepare('SELECT role, active FROM users WHERE id = ?').get(userId),
+      unread: db.prepare('SELECT COUNT(*) c FROM notifications WHERE user_id = ? AND read = 0').get(userId).c,
+      members: db.prepare('SELECT COUNT(*) c FROM users WHERE active = 1').get().c,
+    }));
+    return { ...teamPublic(t), role: info.role?.role || 'member', active: !!info.role?.active, unread: info.unread, members: info.members };
+  });
+}
+
+/** Add a person to a team (as a row in that team's own database). */
+function addMember(teamId, account, role = 'member') {
+  accounts.prepare('INSERT OR IGNORE INTO memberships (team_id, user_id) VALUES (?, ?)').run(teamId, account.id);
+  inTeam(teamId, () => {
+    const existing = db.prepare('SELECT id FROM users WHERE id = ?').get(account.id);
+    if (existing) db.prepare('UPDATE users SET active = 1, name = ?, email = ?, avatar = ?, color = ? WHERE id = ?').run(account.name, account.email, account.avatar, account.color, account.id);
+    else db.prepare("INSERT INTO users (id, email, name, password_hash, role, color, avatar) VALUES (?, ?, ?, '', ?, ?, ?)").run(account.id, account.email, account.name, role, account.color, account.avatar);
+    broadcast('user:updated', publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(account.id)));
+  });
+}
+
+function createTeam(account, { name, timezone, brand }) {
+  const tz = isValidTimeZone(timezone) ? timezone : serverTimeZone();
+  const info = accounts.prepare('INSERT INTO teams (uid, name, invite_code, brand, timezone, created_by) VALUES (?, ?, ?, ?, ?, ?)').run(
+    crypto.randomUUID(), String(name).trim().slice(0, 60), newInviteCode(), JSON.stringify(cleanBrand(brand || {})), tz, account.id);
+  const id = Number(info.lastInsertRowid);
+  teamDb(id); // create its database file
+  addMember(id, account, 'admin');
+  return accounts.prepare('SELECT * FROM teams WHERE id = ?').get(id);
+}
+
+const findTeamByCode = (code) => {
+  const c = String(code || '').trim().toUpperCase().replace(/[^0-9A-F]/g, '');
+  return c ? accounts.prepare('SELECT * FROM teams WHERE invite_code = ?').get(c) : null;
+};
+
+// See which team an invite belongs to (its name and look) before signing up or joining.
+app.get('/api/invites/:code', rateLimit, (req, res) => {
+  const t = findTeamByCode(req.params.code);
+  if (!t) return bad(res, 'That invite is not valid any more. Ask the team for a new link.', 404);
+  const members = inTeam(t.id, () => db.prepare('SELECT COUNT(*) c FROM users WHERE active = 1').get().c);
+  res.json({ ...teamPublic(t), members });
+});
+
+// New accounts per visitor address: generous for an office signing up together, but stops floods.
+const signups = new Map();
+function signupLimit(req, res, next) {
+  const ip = clientIp(req), t = Date.now(), hour = 3600e3;
+  if (signups.size > 5000) for (const [k, v] of signups) if (!v.some((x) => t - x < hour)) signups.delete(k);
+  const list = (signups.get(ip) || []).filter((x) => t - x < hour);
+  if (list.length >= Number(process.env.QC_SIGNUPS_PER_HOUR || 30)) return bad(res, 'Too many new accounts from this network. Try again in an hour.', 429);
+  list.push(t);
+  signups.set(ip, list);
+  next();
+}
+
+app.post('/api/auth/register', rateLimit, signupLimit, (req, res) => {
   const { name, email, password, invite_code } = req.body || {};
   if (!name?.trim() || !email?.trim() || !password) return bad(res, 'Name, email and password are required');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad(res, 'Enter a valid email');
   if (password.length < 8) return bad(res, 'Password must be at least 8 characters');
-  const count = db.prepare('SELECT COUNT(*) c FROM users').get().c;
-  const isFirst = count === 0;
-  if (!isFirst && String(invite_code || '').trim().toUpperCase() !== getSetting('invite_code').toUpperCase()) {
-    return bad(res, 'That team invite code is not valid. Ask an admin for the current code.', 403);
-  }
-  if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(email.trim())) return bad(res, 'An account with that email already exists', 409);
-  const info = db.prepare('INSERT INTO users (email, name, password_hash, role, color) VALUES (?, ?, ?, ?, ?)').run(
-    email.trim(), name.trim(), bcrypt.hashSync(password, 10), isFirst ? 'admin' : 'member', PALETTE[count % PALETTE.length]
-  );
-  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(info.lastInsertRowid));
-  broadcast('user:updated', publicUser(user));
-  res.status(201).json({ token: signToken(user), user: publicUser(user) });
+  const invite = invite_code ? findTeamByCode(invite_code) : null;
+  if (invite_code && !invite) return bad(res, 'That team invite code is not valid. Ask the team for a new link.', 403);
+  if (accounts.prepare('SELECT 1 FROM users WHERE email = ?').get(email.trim())) return bad(res, 'An account with that email already exists. Sign in instead.', 409);
+  const count = accounts.prepare('SELECT COUNT(*) c FROM users').get().c;
+  const info = accounts.prepare('INSERT INTO users (email, name, password_hash, color) VALUES (?, ?, ?, ?)').run(
+    email.trim(), name.trim().slice(0, 80), bcrypt.hashSync(password, 10), PALETTE[count % PALETTE.length]);
+  const account = accounts.prepare('SELECT * FROM users WHERE id = ?').get(Number(info.lastInsertRowid));
+  if (invite) addMember(invite.id, account);
+  res.status(201).json({ token: signToken(account), user: publicUser(account), teams: teamList(account.id), joined: invite ? invite.id : null });
 });
 
 app.post('/api/auth/login', rateLimit, (req, res) => {
   const { email, password } = req.body || {};
-  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(String(email || '').trim());
-  if (!user || !bcrypt.compareSync(String(password || ''), user.password_hash)) return bad(res, 'Wrong email or password', 401);
-  if (!user.active) return bad(res, 'This account has been deactivated. Contact an admin.', 403);
-  db.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), user.id);
-  res.json({ token: signToken(user), user: publicUser(user) });
+  const account = accounts.prepare('SELECT * FROM users WHERE email = ?').get(String(email || '').trim());
+  if (!account || !bcrypt.compareSync(String(password || ''), account.password_hash)) return bad(res, 'Wrong email or password', 401);
+  accounts.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), account.id);
+  res.json({ token: signToken(account), user: publicUser(account), teams: teamList(account.id) });
 });
 
-// ---- everything below requires a signed-in team member --------------------
+// ---- signed in: the person's own account and their teams ---------------------
 app.use('/api', requireAuth);
 
-app.get('/api/me', (req, res) => res.json(publicUser(req.user)));
+app.get('/api/me', (req, res) => res.json({ ...publicUser(req.account), teams: teamList(req.account.id) }));
 
+/** Name, photo, colour and password belong to the person and show in every team they are in. */
 app.patch('/api/me', (req, res) => {
   const { name, title, color, current_password, new_password, avatar } = req.body || {};
-  const u = req.user;
+  const a = req.account;
   if (avatar !== undefined) {
     if (avatar !== null && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(avatar))) return bad(res, 'The photo must be a JPEG, PNG or WebP image');
     if (avatar && avatar.length > 300_000) return bad(res, 'That photo is too large; please choose a smaller one');
-    db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(avatar, u.id);
   }
+  if (color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(String(color))) return bad(res, 'Pick a colour');
   if (new_password) {
-    if (!bcrypt.compareSync(String(current_password || ''), u.password_hash)) return bad(res, 'Current password is incorrect', 403);
+    if (!bcrypt.compareSync(String(current_password || ''), a.password_hash)) return bad(res, 'Current password is incorrect', 403);
     if (new_password.length < 8) return bad(res, 'New password must be at least 8 characters');
-    db.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(bcrypt.hashSync(new_password, 10), u.id);
+    accounts.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(bcrypt.hashSync(new_password, 10), a.id);
   }
-  db.prepare('UPDATE users SET name = ?, title = ?, color = ? WHERE id = ?').run(name?.trim() || u.name, title ?? u.title, color || u.color, u.id);
-  const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(u.id);
-  const updated = publicUser(fresh);
-  broadcast('user:updated', updated);
+  accounts.prepare('UPDATE users SET name = ?, color = ?, avatar = ? WHERE id = ?').run(name?.trim()?.slice(0, 80) || a.name, color || a.color, avatar === undefined ? a.avatar : avatar, a.id);
+  const fresh = accounts.prepare('SELECT * FROM users WHERE id = ?').get(a.id);
+  // Job title is per team (you might be "Designer" in one and "Volunteer" in another)
+  const current = Number(req.headers['x-team']) || null;
+  for (const t of teamsOf(a.id)) {
+    inTeam(t.id, () => {
+      const setTitle = title !== undefined && t.id === current;
+      db.prepare('UPDATE users SET name = ?, email = ?, color = ?, avatar = ?, title = CASE WHEN ? THEN ? ELSE title END WHERE id = ?')
+        .run(fresh.name, fresh.email, fresh.color, fresh.avatar, setTitle ? 1 : 0, String(title ?? '').slice(0, 80), a.id);
+      broadcast('user:updated', publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(a.id)));
+    });
+  }
+  const here = current && !teamAccess(a.id, current).error ? inTeam(current, () => db.prepare('SELECT * FROM users WHERE id = ?').get(a.id)) : fresh;
+  const updated = publicUser({ ...here, ...fresh, title: here.title });
   // A new password signs out other devices; give this device a fresh session.
   res.json(new_password ? { ...updated, token: signToken(fresh) } : updated);
 });
 
+app.get('/api/teams', (req, res) => res.json(teamList(req.account.id)));
+
+app.post('/api/teams', (req, res) => {
+  const { name, timezone, brand } = req.body || {};
+  if (!String(name || '').trim()) return bad(res, 'Give your team a name');
+  if (teamsOf(req.account.id).length >= MAX_TEAMS_PER_PERSON) return bad(res, `You can be in up to ${MAX_TEAMS_PER_PERSON} teams`);
+  const t = createTeam(req.account, { name, timezone, brand });
+  res.status(201).json({ team: teamList(req.account.id).find((x) => x.id === t.id), teams: teamList(req.account.id) });
+});
+
+app.post('/api/teams/join', rateLimit, (req, res) => {
+  const t = findTeamByCode(req.body?.code);
+  if (!t) return bad(res, 'That invite code is not valid. Ask the team for a new link.', 404);
+  if (teamsOf(req.account.id).length >= MAX_TEAMS_PER_PERSON) return bad(res, `You can be in up to ${MAX_TEAMS_PER_PERSON} teams`);
+  const already = accounts.prepare('SELECT 1 FROM memberships WHERE team_id = ? AND user_id = ?').get(t.id, req.account.id);
+  if (!already) addMember(t.id, req.account);
+  else {
+    const paused = inTeam(t.id, () => db.prepare('SELECT active FROM users WHERE id = ?').get(req.account.id));
+    if (paused && !paused.active) return bad(res, 'Your access to this team has been paused. Contact a team admin.', 403);
+  }
+  res.json({ team: teamList(req.account.id).find((x) => x.id === t.id), teams: teamList(req.account.id), already: !!already });
+});
+
+app.post('/api/teams/:id/open', (req, res) => {
+  accounts.prepare('UPDATE memberships SET last_opened = ? WHERE team_id = ? AND user_id = ?').run(now(), Number(req.params.id), req.account.id);
+  res.json({ ok: true });
+});
+
+// ---- everything below runs inside the chosen team (X-Team header) -----------
+app.use('/api', teamScope);
+
 app.get('/api/bootstrap', (req, res) => {
   const isAdmin = req.user.role === 'admin';
+  const team = currentTeam();
   res.json({
     me: publicUser(req.user),
-    team: { name: getSetting('team_name'), ...(isAdmin ? { invite_code: getSetting('invite_code') } : {}) },
+    team: { ...teamPublic(team), ...(isAdmin ? { invite_code: team.invite_code } : {}) },
+    teams: teamList(req.user.id),
     users: db.prepare('SELECT * FROM users ORDER BY name').all().map(publicUser),
     projects: db.prepare('SELECT * FROM projects ORDER BY archived, name').all(),
     labels: db.prepare('SELECT * FROM labels ORDER BY name').all(),
@@ -133,15 +238,65 @@ app.get('/api/bootstrap', (req, res) => {
   });
 });
 
-// ---- team & users (admin) -------------------------------------------------
+// ---- the team itself: name, look, time zone, invite (admins) -------------------
 app.patch('/api/team', requireRole('admin'), (req, res) => {
-  if (req.body?.name?.trim()) setSetting('team_name', req.body.name.trim());
-  if (req.body?.regenerate_invite) setSetting('invite_code', crypto.randomBytes(4).toString('hex').toUpperCase());
-  const team = { name: getSetting('team_name'), invite_code: getSetting('invite_code') };
-  broadcast('team:updated', { name: team.name });
-  res.json(team);
+  const t = currentTeam();
+  const { name, brand, timezone, regenerate_invite } = req.body || {};
+  if (name !== undefined && !String(name).trim()) return bad(res, 'The team needs a name');
+  if (timezone !== undefined && !isValidTimeZone(timezone)) return bad(res, 'Unknown time zone');
+  let nextBrand = JSON.parse(t.brand || '{}');
+  if (brand !== undefined) {
+    try { nextBrand = cleanBrand({ ...nextBrand, ...brand }, true); } catch (e) { return bad(res, e.message); }
+  }
+  accounts.prepare('UPDATE teams SET name = ?, brand = ?, timezone = ?, invite_code = ? WHERE id = ?').run(
+    name !== undefined ? String(name).trim().slice(0, 60) : t.name, JSON.stringify(nextBrand), timezone || t.timezone,
+    regenerate_invite ? newInviteCode() : t.invite_code, t.id);
+  const fresh = refreshCurrentTeam();
+  broadcast('team:updated', teamPublic(fresh));
+  res.json({ ...teamPublic(fresh), invite_code: fresh.invite_code });
 });
 
+/** Leave this team. The last admin must hand over first (or delete the team). */
+app.post('/api/team/leave', (req, res) => {
+  const t = currentTeam();
+  const admins = db.prepare("SELECT COUNT(*) c FROM users WHERE role = 'admin' AND active = 1 AND id <> ?").get(req.user.id).c;
+  const others = db.prepare('SELECT COUNT(*) c FROM users WHERE active = 1 AND id <> ?').get(req.user.id).c;
+  if (req.user.role === 'admin' && !admins && others) return bad(res, 'Make someone else an admin before you leave, so the team is not left without one');
+  if (!others) return bad(res, 'You are the only person in this team. Delete the team instead, from Settings.');
+  removeMember(t.id, req.user.id, false);
+  res.json({ ok: true, teams: teamList(req.user.id) });
+});
+
+/** Delete the whole team, everything in it and its backups, permanently. */
+app.delete('/api/team', requireRole('admin'), (req, res) => {
+  const t = currentTeam();
+  if (String(req.body?.confirm_name || '').trim() !== t.name) return bad(res, 'Type the team name exactly to confirm');
+  const members = accounts.prepare('SELECT user_id FROM memberships WHERE team_id = ?').all(t.id).map((m) => m.user_id);
+  broadcast('team:deleted', { id: t.id });
+  removeTeamBackups();
+  members.forEach((uid) => dropFromTeam(uid, t.id));
+  accounts.prepare('DELETE FROM teams WHERE id = ?').run(t.id);
+  closeTeamDb(t.id);
+  for (const ext of ['', '-wal', '-shm']) fs.rmSync(teamDbPath(t.id) + ext, { force: true });
+  res.json({ ok: true, teams: teamList(req.user.id) });
+});
+
+/** Remove a person from this team. Their own account, and their other teams, are untouched. */
+function removeMember(teamId, userId, deleteComments) {
+  const touched = db.prepare('SELECT DISTINCT task_id FROM task_assignees WHERE user_id = ?').all(userId).map((r) => r.task_id);
+  tx(() => {
+    if (deleteComments) db.prepare('DELETE FROM comments WHERE user_id = ?').run(userId);
+    db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+  });
+  accounts.prepare('DELETE FROM memberships WHERE team_id = ? AND user_id = ?').run(teamId, userId);
+  purgeWal();
+  broadcast('user:deleted', { id: userId });
+  touched.forEach((tid) => broadcastTask(tid));
+  dropFromTeam(userId, teamId);
+  sendToUser(userId, 'teams:changed', {});
+}
+
+// ---- people in this team (admins) -----------------------------------------
 app.patch('/api/users/:id', requireRole('admin'), (req, res) => {
   const id = Number(req.params.id);
   const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
@@ -149,35 +304,35 @@ app.patch('/api/users/:id', requireRole('admin'), (req, res) => {
   const { role, active, title } = req.body || {};
   if (id === req.user.id && (role && role !== 'admin' || active === false)) return bad(res, 'You cannot demote or deactivate yourself');
   if (role && !['admin', 'manager', 'member'].includes(role)) return bad(res, 'Unknown role');
-  db.prepare('UPDATE users SET role = ?, active = ?, title = ?, token_version = token_version + ? WHERE id = ?').run(role || u.role, active === undefined ? u.active : active ? 1 : 0, title ?? u.title, active === false ? 1 : 0, id);
+  db.prepare('UPDATE users SET role = ?, active = ?, title = ? WHERE id = ?').run(role || u.role, active === undefined ? u.active : active ? 1 : 0, title ?? u.title, id);
+  if (active === false) dropFromTeam(id, currentTeam().id);
   const updated = publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(id));
   broadcast('user:updated', updated);
   res.json(updated);
 });
 
-/** Permanently remove a person's account. Their tasks stay (unassigned from them); optionally their comments go too. */
+/** Remove a person from this team, optionally with their comments. */
 app.delete('/api/users/:id', requireRole('admin'), (req, res) => {
   const id = Number(req.params.id);
-  if (id === req.user.id) return bad(res, 'You cannot delete your own account');
+  if (id === req.user.id) return bad(res, 'You cannot remove yourself. Use “Leave team” instead.');
   const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
   if (!u) return bad(res, 'User not found', 404);
   if (u.role === 'admin' && db.prepare("SELECT COUNT(*) c FROM users WHERE role = 'admin' AND active = 1").get().c <= 1) return bad(res, 'The team needs at least one admin');
-  const withComments = ['1', 'true'].includes(String(req.query.delete_comments));
-  const touched = db.prepare('SELECT DISTINCT task_id FROM task_assignees WHERE user_id = ?').all(id).map((r) => r.task_id);
-  tx(() => {
-    if (withComments) db.prepare('DELETE FROM comments WHERE user_id = ?').run(id);
-    db.prepare('DELETE FROM users WHERE id = ?').run(id);
-  });
-  purgeWal();
-  broadcast('user:deleted', { id });
-  touched.forEach((tid) => broadcastTask(tid));
+  removeMember(currentTeam().id, id, ['1', 'true'].includes(String(req.query.delete_comments)));
   res.json({ ok: true });
 });
 
+/**
+ * Set a temporary password for someone who is locked out. Accounts are shared across teams, so this is only
+ * allowed when the person belongs to this team alone (no admin can take over an account used elsewhere).
+ */
 app.post('/api/users/:id/reset-password', requireRole('admin'), (req, res) => {
+  const id = Number(req.params.id);
+  if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(id)) return bad(res, 'User not found', 404);
+  const teams = accounts.prepare('SELECT COUNT(*) c FROM memberships WHERE user_id = ?').get(id).c;
+  if (teams > 1) return bad(res, 'This person is also in other teams, so only they can change their password (Settings → Password).', 403);
   const temp = crypto.randomBytes(6).toString('base64url');
-  const info = db.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(bcrypt.hashSync(temp, 10), Number(req.params.id));
-  if (!info.changes) return bad(res, 'User not found', 404);
+  accounts.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(bcrypt.hashSync(temp, 10), id);
   res.json({ temporary_password: temp });
 });
 
@@ -304,9 +459,10 @@ app.post('/api/notifications/test', (req, res) => {
 
 // ---- admin: backups & health --------------------------------------------
 app.get('/api/admin/status', requireRole('admin'), (_req, res) => {
-  res.json({ database: DB_PATH, integrity_ok: integrityOk(), backup_dir: BACKUP_DIR, backup_copy: copyStatus(), backups: listBackups().slice(0, 20), uptime_s: Math.round(process.uptime()), version: VERSION });
+  res.json({ ...(CLOUD ? {} : { database: teamDbPath(currentTeam().id), backup_dir: backupDir() }), cloud: CLOUD, integrity_ok: integrityOk(), backup_copy: copyStatus(), backups: listBackups().slice(0, 20), uptime_s: Math.round(process.uptime()), version: VERSION });
 });
 app.patch('/api/admin/backup-copy', requireRole('admin'), (req, res) => {
+  if (CLOUD) return bad(res, 'Backups are handled for you on X-factor cloud', 403);
   const dir = String(req.body?.dir || '').trim();
   if (dir && !path.isAbsolute(dir)) return bad(res, 'Choose a full folder path, for example C:\\Users\\you\\OneDrive\\X-factor backups');
   setCopyDir(dir);
@@ -415,8 +571,8 @@ app.get('/api/dashboard', (req, res) => {
     WHERE u.active = 1 GROUP BY u.id`).all(today, new Date(Date.now() - 30 * 864e5).toISOString());
   const days = 14;
   const since = localDay(-(days - 1));
-  const doneRows = Object.fromEntries(db.prepare(`SELECT date(completed_at, 'localtime') d, COUNT(*) c FROM tasks WHERE date(completed_at, 'localtime') >= ? GROUP BY d`).all(since).map((r) => [r.d, r.c]));
-  const createdRows = Object.fromEntries(db.prepare(`SELECT date(created_at, 'localtime') d, COUNT(*) c FROM tasks WHERE date(created_at, 'localtime') >= ? GROUP BY d`).all(since).map((r) => [r.d, r.c]));
+  const doneRows = Object.fromEntries(db.prepare(`SELECT date(completed_at, ?) d, COUNT(*) c FROM tasks WHERE date(completed_at, ?) >= ? GROUP BY d`).all(sqlLocal(), sqlLocal(), since).map((r) => [r.d, r.c]));
+  const createdRows = Object.fromEntries(db.prepare(`SELECT date(created_at, ?) d, COUNT(*) c FROM tasks WHERE date(created_at, ?) >= ? GROUP BY d`).all(sqlLocal(), sqlLocal(), since).map((r) => [r.d, r.c]));
   const trend = Array.from({ length: days }, (_, i) => {
     const d = localDay(-(days - 1 - i));
     return { date: d, completed: doneRows[d] || 0, created: createdRows[d] || 0 };
@@ -437,7 +593,7 @@ app.get('/api/export.csv', (req, res) => {
   const lines = rows.map((t) => [t.id, t.title, t.status, t.priority, projects[t.project_id], t.assignee_ids.map((i) => users[i]).join('; '), t.due_date,
     t.estimate_hours, (t.tracked_minutes / 60).toFixed(2), t.created_at, t.completed_at].map(esc).join(','));
   res.setHeader('Content-Type', 'text/csv');
-  res.setHeader('Content-Disposition', 'attachment; filename="querocura-tasks.csv"');
+  res.setHeader('Content-Disposition', `attachment; filename="${currentTeam().name.replace(/[^\w -]+/g, '').trim() || 'x-factor'}-tasks.csv"`);
   res.send([header.map(esc).join(','), ...lines].join('\n'));
 });
 
@@ -465,7 +621,7 @@ attachRealtime(server);
 const timers = [];
 if (process.env.QC_DIGEST !== 'off') timers.push(startDigestScheduler());
 if (process.env.QC_BACKUPS !== 'off') timers.push(startBackupSchedule());
-timers.push(setInterval(() => { try { deliverDueReminders(); } catch (e) { console.error('Reminder delivery failed', e); } }, Number(process.env.QC_REMINDER_INTERVAL_MS) || 30e3));
+timers.push(setInterval(() => forEachTeam(deliverDueReminders), Number(process.env.QC_REMINDER_INTERVAL_MS) || 30e3));
 
 // Graceful shutdown: finish in-flight requests and close the database cleanly.
 let stopping = false;
@@ -475,7 +631,7 @@ function shutdown(signal) {
   console.log(`${signal} received, shutting down…`);
   timers.forEach(clearInterval);
   closeRealtime();
-  const done = () => { try { db.close(); } catch { /* already closed */ } };
+  const done = () => closeAll();
   // Inside the desktop app (host mode) the app decides when to exit; standalone we exit ourselves.
   const embedded = !!process.versions.electron;
   return new Promise((resolve) => {
@@ -493,8 +649,5 @@ export const ready = new Promise((resolve, reject) => {
 });
 server.listen(PORT, () => {
   console.log(`X-factor server running on http://localhost:${PORT}`);
-  console.log(`Database: ${DB_PATH}`);
-  const users = db.prepare('SELECT COUNT(*) c FROM users').get().c;
-  if (users === 0) console.log('No accounts yet: the first person to register becomes the team admin.');
-  else console.log(`Team invite code: ${getSetting('invite_code')}`);
+  console.log(`${allTeamIds().length} team(s), ${accounts.prepare('SELECT COUNT(*) c FROM users').get().c} account(s)${CLOUD ? ' · cloud mode' : ''}`);
 });

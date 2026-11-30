@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
+import { logoOf } from '../brand.js';
 import { addDays, dueInfo, PRIORITY, sortTasks, timeAgo, toDateStr, todayStr } from '../lib.js';
 import { Avatar, Check, Icon } from '../components/ui.jsx';
 import { DeclineModal } from '../components/assign.jsx';
@@ -11,7 +12,7 @@ const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
 
 /** The personal home: today's progress, what to do next, and the team's wins. */
 export default function Home({ onQuickAdd }) {
-  const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask } = useStore();
+  const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team } = useStore();
   const [declining, setDeclining] = useState(null);
   const today = todayStr();
 
@@ -61,7 +62,7 @@ export default function Home({ onQuickAdd }) {
   return (
     <div className="content home">
       <section className="home-hero">
-        <img className="hero-mark" src="./logo.png" alt="" />
+        <img className="hero-mark" src={logoOf(team?.brand)} alt="" />
         <div className="home-hero-copy">
           <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           <h1>{greet}, <span>{me.name.split(' ')[0]}</span>.</h1>

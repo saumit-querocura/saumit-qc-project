@@ -14,10 +14,10 @@ let server;
 const tokens = {};
 const ids = {};
 
-async function call(who, method, url, body) {
+async function call(who, method, url, body, team = ids.team) {
   const res = await fetch(BASE + url, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(who && tokens[who] ? { Authorization: `Bearer ${tokens[who]}` } : {}) },
+    headers: { 'Content-Type': 'application/json', ...(team ? { 'X-Team': String(team) } : {}), ...(who && tokens[who] ? { Authorization: `Bearer ${tokens[who]}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
@@ -30,7 +30,7 @@ before(async () => {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';
-  server.stderr.on('data', (d) => (log += d));
+  server.stderr.on('data', (d) => { log += d; if (process.env.SHOW_LOG) process.stderr.write(d); });
   for (let i = 0; i < 50; i++) {
     try { if ((await fetch(BASE + '/health')).ok) return; } catch { /* not up yet */ }
     await new Promise((r) => setTimeout(r, 100));
@@ -43,14 +43,23 @@ after(() => {
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
-test('first account becomes admin; others need the invite code', async () => {
+test('anyone can sign up and create a team (becoming its admin); others join with the invite code', async () => {
   const a = await call(null, 'POST', '/auth/register', { name: 'Ada Admin', email: 'ada@x.com', password: 'password1' });
   assert.equal(a.status, 201);
-  assert.equal(a.data.user.role, 'admin');
+  assert.deepEqual(a.data.teams, [], 'a new account starts without a team');
   tokens.ada = a.data.token;
   ids.ada = a.data.user.id;
+  assert.equal((await call('ada', 'GET', '/bootstrap', undefined, null)).data.reason, 'no_team');
+  // (once someone is in exactly one team, older apps that don't say which team get that team)
+  const created = await call('ada', 'POST', '/teams', { name: 'Clinic Crew', timezone: 'America/Sao_Paulo' }, null);
+  assert.equal(created.status, 201);
+  assert.equal(created.data.team.role, 'admin');
+  ids.team = created.data.team.id;
 
   const boot = await call('ada', 'GET', '/bootstrap');
+  assert.equal(boot.data.me.role, 'admin');
+  assert.equal(boot.data.team.name, 'Clinic Crew');
+  assert.equal(boot.data.team.timezone, 'America/Sao_Paulo');
   const code = boot.data.team.invite_code;
   assert.ok(code);
 
@@ -60,7 +69,8 @@ test('first account becomes admin; others need the invite code', async () => {
   for (const [key, name] of [['ben', 'Ben Builder'], ['cy', 'Cy Carer']]) {
     const r = await call(null, 'POST', '/auth/register', { name, email: `${key}@x.com`, password: 'password1', invite_code: code });
     assert.equal(r.status, 201);
-    assert.equal(r.data.user.role, 'member');
+    assert.equal(r.data.joined, ids.team);
+    assert.equal(r.data.teams[0].role, 'member');
     tokens[key] = r.data.token;
     ids[key] = r.data.user.id;
   }
@@ -336,7 +346,8 @@ test('deleting a task erases it with its subtasks, comments, time, reminders and
 
   // Nothing recoverable left in the database file itself
   const { DatabaseSync } = await import('node:sqlite');
-  const raw = Buffer.concat(['querocura-tasks.db', 'querocura-tasks.db-wal'].map((f) => path.join(dataDir, f)).filter(fs.existsSync).map((f) => fs.readFileSync(f)));
+  const raw = Buffer.concat([`teams/${ids.team}.db`, `teams/${ids.team}.db-wal`].map((f) => path.join(dataDir, f)).filter(fs.existsSync).map((f) => fs.readFileSync(f)));
+  assert.ok(raw.length > 10000, 'read the real team database');
   assert.ok(!raw.includes('very private words'), 'deleted comment text is overwritten on disk');
   assert.ok(DatabaseSync);
 });
@@ -373,7 +384,7 @@ test('time entries, notifications and projects can be deleted permanently', asyn
   assert.equal((await call('ada', 'GET', `/tasks/${wt.data.id}`)).status, 404);
 });
 
-test('admins can delete an account completely, optionally with its comments', async () => {
+test('admins can remove a person from the team, optionally with their comments', async () => {
   const boot = await call('ada', 'GET', '/bootstrap');
   const reg = await call(null, 'POST', '/auth/register', { name: 'Eve Exit', email: 'eve@x.com', password: 'password1', invite_code: boot.data.team.invite_code });
   tokens.eve = reg.data.token;
@@ -385,7 +396,8 @@ test('admins can delete an account completely, optionally with its comments', as
   assert.equal((await call('ada', 'DELETE', `/users/${ids.ada}`)).status, 400, 'not yourself');
   assert.equal((await call('ada', 'DELETE', `/users/${eve}?delete_comments=1`)).status, 200);
 
-  assert.equal((await call('eve', 'GET', '/me')).status, 401, 'their session stops working');
+  assert.equal((await call('eve', 'GET', '/bootstrap')).status, 403, 'they can no longer open the team');
+  assert.equal((await call('eve', 'GET', '/me')).data.teams.length, 0, 'their account remains, without this team');
   const task = (await call('ada', 'GET', `/tasks/${t.data.id}`)).data;
   assert.deepEqual(task.assignee_ids, [ids.ben], 'removed from tasks, which stay');
   assert.equal(task.comments.length, 0, 'their comments are gone');
@@ -400,4 +412,70 @@ test('admins can replace all backups with one fresh backup', async () => {
   assert.equal(r.status, 200);
   assert.ok(r.data.removed >= 2);
   assert.equal(r.data.backups.length, 1);
+});
+
+test('teams are completely separate, and one person can be in several', async () => {
+  const z = await call(null, 'POST', '/auth/register', { name: 'Zed Other', email: 'zed@x.com', password: 'password1' });
+  tokens.zed = z.data.token;
+  const other = (await call('zed', 'POST', '/teams', { name: 'Other Co' }, null)).data.team.id;
+  const secret = await call('zed', 'POST', '/tasks', { title: 'Other Co secret' }, other);
+  assert.equal(secret.status, 201);
+
+  // Ada cannot reach Other Co at all, even with its id or its task ids
+  assert.equal((await call('ada', 'GET', '/bootstrap', undefined, other)).status, 403);
+  assert.equal((await call('ada', 'GET', `/tasks/${secret.data.id}`, undefined, other)).status, 403);
+  const mine = (await call('ada', 'GET', '/tasks?parent=any')).data;
+  assert.ok(!mine.some((t) => t.title === 'Other Co secret'), 'never mixed into another team');
+
+  // Ben joins Other Co too: one account, two teams, different roles
+  const code = (await call('zed', 'GET', '/bootstrap', undefined, other)).data.team.invite_code;
+  const preview = await call(null, 'GET', `/invites/${code}`, undefined, null);
+  assert.equal(preview.data.name, 'Other Co');
+  assert.equal(preview.data.invite_code, undefined, 'invite preview never reveals the code');
+  assert.equal((await call('ben', 'GET', '/bootstrap', undefined, null)).data.team.name, 'Clinic Crew', 'one team: chosen automatically');
+  const j = await call('ben', 'POST', '/teams/join', { code }, null);
+  assert.equal((await call('ben', 'GET', '/bootstrap', undefined, null)).data.reason, 'no_team', 'two teams: the app must say which');
+  assert.equal(j.status, 200);
+  assert.deepEqual(j.data.teams.map((t) => t.name).sort(), ['Clinic Crew', 'Other Co']);
+  assert.equal((await call('ben', 'GET', '/bootstrap', undefined, other)).data.me.role, 'member');
+  assert.ok((await call('ben', 'GET', '/tasks?parent=any', undefined, other)).data.some((t) => t.title === 'Other Co secret'));
+
+  // A profile change shows in both teams; the job title stays per team
+  await call('ben', 'PATCH', '/me', { name: 'Ben B. Builder', title: 'Volunteer' }, other);
+  const inClinic = (await call('ada', 'GET', '/bootstrap')).data.users.find((u) => u.id === ids.ben);
+  const inOther = (await call('zed', 'GET', '/bootstrap', undefined, other)).data.users.find((u) => u.id === ids.ben);
+  assert.equal(inClinic.name, 'Ben B. Builder');
+  assert.equal(inOther.title, 'Volunteer');
+  assert.notEqual(inClinic.title, 'Volunteer');
+
+  // Admins of one team cannot reset the password of someone who is also in another team
+  assert.equal((await call('zed', 'POST', `/users/${ids.ben}/reset-password`, undefined, other)).status, 403);
+  // Notifications say which team they came from
+  await call('zed', 'POST', '/tasks', { title: 'For Ben', assignee_ids: [ids.ben] }, other);
+  const counts = (await call('ben', 'GET', '/teams', undefined, null)).data;
+  assert.ok(counts.find((t) => t.id === other).unread >= 1);
+
+  // Leaving and deleting
+  assert.equal((await call('ben', 'POST', '/team/leave', undefined, other)).status, 200);
+  assert.equal((await call('ben', 'GET', '/bootstrap', undefined, other)).status, 403);
+  assert.equal((await call('zed', 'DELETE', '/team', { confirm_name: 'wrong' }, other)).status, 400);
+  assert.equal((await call('zed', 'DELETE', '/team', { confirm_name: 'Other Co' }, other)).status, 200);
+  assert.ok(!fs.existsSync(path.join(dataDir, 'teams', `${other}.db`)), 'its database file is gone');
+  assert.equal((await call('zed', 'GET', '/teams', undefined, null)).data.length, 0);
+});
+
+test('team branding: admins set logo, colours and name; values are checked', async () => {
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const r = await call('ada', 'PATCH', '/team', { name: 'Clinic Crew', brand: { logo: png, primary: '#AA3366', sidebar: '#101820', app_name: 'Crew Tasks', font: 'classic', corners: 'sharp' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.brand.primary, '#aa3366');
+  assert.equal(r.data.brand.app_name, 'Crew Tasks');
+  assert.equal((await call('ben', 'GET', '/bootstrap')).data.team.brand.logo, png, 'every member gets the look');
+  assert.equal((await call('ben', 'PATCH', '/team', { brand: { primary: '#000000' } })).status, 403);
+  assert.equal((await call('ada', 'PATCH', '/team', { brand: { primary: 'red; background:url(x)' } })).status, 400);
+  assert.equal((await call('ada', 'PATCH', '/team', { brand: { logo: 'data:image/svg+xml;base64,PHN2Zz4=' } })).status, 400);
+  assert.equal((await call('ada', 'PATCH', '/team', { timezone: 'Mars/Olympus' })).status, 400);
+  const cleared = await call('ada', 'PATCH', '/team', { brand: { logo: '' } });
+  assert.equal(cleared.data.brand.logo, undefined, 'an empty value removes it');
+  assert.equal(cleared.data.brand.primary, '#aa3366', 'other choices are kept');
 });

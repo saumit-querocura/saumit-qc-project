@@ -2,12 +2,17 @@
 //   npm run seed            (uses ./data, or QC_DATA_DIR)
 // Demo accounts all use the password: querocura123
 import bcrypt from 'bcryptjs';
-import { db, getSetting } from './db.js';
+import crypto from 'node:crypto';
+import { db, accounts, inTeam, teamDb, newInviteCode, serverTimeZone } from './db.js';
 
-if (db.prepare('SELECT COUNT(*) c FROM users').get().c > 0) {
+if (accounts.prepare('SELECT COUNT(*) c FROM users').get().c > 0) {
   console.log('Database already has accounts; seed skipped.');
   process.exit(0);
 }
+const teamId = Number(accounts.prepare('INSERT INTO teams (uid, name, invite_code, brand, timezone) VALUES (?, ?, ?, ?, ?)')
+  .run(crypto.randomUUID(), 'QueroCura Main Team', newInviteCode(), JSON.stringify({ preset: 'querocura' }), serverTimeZone()).lastInsertRowid);
+teamDb(teamId);
+inTeam(teamId, () => {
 
 const hash = bcrypt.hashSync('querocura123', 10);
 const people = [
@@ -17,8 +22,12 @@ const people = [
   ['Ana Costa', 'ana@querocura.com', 'member', 'Patient success', '#f0765a'],
   ['Leo Martins', 'leo@querocura.com', 'member', 'Designer', '#e0a52c'],
 ];
-const uid = people.map(([name, email, role, title, color]) =>
-  Number(db.prepare('INSERT INTO users (name, email, password_hash, role, title, color) VALUES (?, ?, ?, ?, ?, ?)').run(name, email, hash, role, title, color).lastInsertRowid));
+const uid = people.map(([name, email, role, title, color]) => {
+  const id = Number(accounts.prepare('INSERT INTO users (name, email, password_hash, color) VALUES (?, ?, ?, ?)').run(name, email, hash, color).lastInsertRowid);
+  accounts.prepare('INSERT INTO memberships (team_id, user_id) VALUES (?, ?)').run(teamId, id);
+  db.prepare("INSERT INTO users (id, name, email, password_hash, role, title, color) VALUES (?, ?, ?, '', ?, ?, ?)").run(id, name, email, role, title, color);
+  return id;
+});
 
 const proj = [
   ['Patient onboarding', 'Smooth first week for every new patient', '#0e8f83'],
@@ -76,4 +85,5 @@ db.prepare("INSERT INTO notifications (user_id, actor_id, task_id, type, message
 
 console.log('Demo data created.');
 console.log('Sign in as admin@querocura.com / querocura123 (or maria@, rahul@, ana@, leo@)');
-console.log(`Team invite code: ${getSetting('invite_code')}`);
+console.log(`Team invite code: ${accounts.prepare('SELECT invite_code FROM teams WHERE id = ?').get(teamId).invite_code}`);
+});

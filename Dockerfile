@@ -1,4 +1,4 @@
-# QueroCura Tasks team server (API + realtime + web UI)
+# X-factor server (API + realtime + web UI). Used for the cloud (fly.toml) and for self-hosting (docker-compose.yml).
 FROM node:22-slim AS client
 WORKDIR /app/client
 COPY client/package*.json ./

@@ -4,12 +4,13 @@ import { api } from '../api.js';
 import { fmtMinutes } from '../lib.js';
 import { Check, Icon } from './ui.jsx';
 import { chime, setFlag } from '../achievements.js';
+import { logoOf } from '../brand.js';
 
 const SESSIONS = [25, 50];
 
 /** Full-screen, distraction-free focus session on one task. Time is tracked on the task. */
 export default function FocusMode({ id, onClose }) {
-  const { tasks, projects, timer, startTimer, stopTimer, updateTask, setOpenTaskId, me, announceAchievements } = useStore();
+  const { tasks, projects, timer, startTimer, stopTimer, updateTask, setOpenTaskId, me, announceAchievements, team } = useStore();
   const task = tasks[id];
   const [minutes, setMinutes] = useState(() => { try { return Number(localStorage.getItem('qc.focusMinutes')) || 25; } catch { return 25; } });
   const [endsAt, setEndsAt] = useState(null);
@@ -71,7 +72,7 @@ export default function FocusMode({ id, onClose }) {
   return (
     <div className="fm" role="dialog" aria-label="Focus mode">
       <div className="fm-top">
-        <span className="fm-brand"><img src="./logo.png" alt="" /> Focus mode</span>
+        <span className="fm-brand"><img src={logoOf(team.brand, true)} alt="" /> Focus mode</span>
         <button className="btn glass sm" onClick={exit}><Icon name="close" size={13} /> Exit <span className="kbd dark-on">Esc</span></button>
       </div>
 

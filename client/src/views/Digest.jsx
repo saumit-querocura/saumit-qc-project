@@ -8,7 +8,7 @@ const PERIODS = [['today', 'Today'], ['yesterday', 'Last workday'], ['week', 'Th
 
 /** Team digest + standup notes. All summaries are generated on the team server; no data leaves it. */
 export default function Digest() {
-  const { api, me, users, subscribe, toast } = useStore();
+  const { api, me, users, subscribe, toast, team } = useStore();
   const [period, setPeriod] = useState(() => { try { return localStorage.getItem('qc.digest.period') || 'today'; } catch { return 'today'; } });
   const [d, setD] = useState(null);
   const [standupFor, setStandupFor] = useState(me.id);
@@ -33,7 +33,7 @@ export default function Digest() {
     navigator.clipboard?.writeText(text).then(() => toast(`${what} copied`, 'success'), () => toast('Could not copy', 'error'));
   };
   const digestText = d && [
-    `QueroCura main team: ${d.label}`,
+    `${team.name}: ${d.label}`,
     '',
     ...d.summary.map((l) => `• ${l}`),
     ...(d.completed.length ? ['', 'Completed:', ...d.completed.slice(0, 15).map((t) => `✓ #${t.id} ${t.title}${t.assignee_ids.length ? ` (${t.assignee_ids.map((u) => users[u]?.name.split(' ')[0]).join(', ')})` : ''}`)] : []),

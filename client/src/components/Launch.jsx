@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
+import { appName, PRODUCT } from '../brand.js';
+import { inviteLink } from './Teams.jsx';
 import { api, BUILT_IN_SERVER, desktop, getServerUrl } from '../api.js';
 import { Icon, Modal } from './ui.jsx';
 
@@ -14,6 +16,12 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.0.0': [
+    ['team', 'Be in as many teams as you like with one account, and switch from the top of the sidebar'],
+    ['plus', 'Anyone can create a team for their company or group, and invite people with a link'],
+    ['star', 'Branding: admins upload a logo and pick colours, font and name, and the whole app becomes theirs'],
+    ['clock', 'Each team has its own time zone for “today”, due dates and the morning brief'],
+  ],
   '1.7.0': [
     ['trash', 'Delete permanently: tasks, projects (with or without their tasks), comments, time entries, templates and Inbox notifications'],
     ['user', 'Admins can delete a person’s account completely, with or without their comments'],
@@ -113,17 +121,17 @@ export function publicAddress() {
 }
 
 export function inviteText(team) {
-  const web = publicAddress();
+  const name = appName(team.brand);
+  const link = team.invite_code ? inviteLink(team.invite_code) : null;
+  const store = import.meta.env.VITE_XFACTOR_STORE_URL;
   return [
-    `You're invited to ${team.name || 'our team'} on X-factor, the QueroCura task app.`,
+    `You're invited to join ${team.name || 'our team'} on ${name}.`,
     '',
-    `1. Download and install: ${DOWNLOAD_URL}`,
-    '   (If Windows says "Windows protected your PC", click "More info" → "Run anyway".)',
-    '2. Open X-factor. It connects to the team by itself, from home or the office.',
-    `3. Click "Create an account" and use the invite code: ${team.invite_code || '(ask your admin)'}`,
-    '4. When X-factor offers "Turn on automatic updates", click it and choose Yes.',
-    ...(web ? ['', `No install, or Windows blocks the app (Smart App Control)? Use X-factor in your browser instead: ${web}`,
-      '   (In Edge: ⋯ → Apps → Install this site as an app, to give it its own window.)'] : []),
+    ...(link ? [`1. Open this link to join: ${link}`, '   It works in any browser, on any computer or phone.'] : []),
+    `2. On Windows you can also get the app${store ? ` from the Microsoft Store: ${store}` : `: ${DOWNLOAD_URL}`}`,
+    `   then choose "Join a team" and paste the link, or the code ${team.invite_code || '(ask your admin)'}.`,
+    '',
+    `Already use ${PRODUCT} with another team? Sign in with the same account and this team is added next to it.`,
   ].join('\n');
 }
 
@@ -145,15 +153,15 @@ export function LaunchChecklist() {
   const [dismissed, setDismissed] = useState(() => { try { return localStorage.getItem('qc.launchDone') === '1'; } catch { return false; } });
   const [inviting, setInviting] = useState(false);
   const [backupCopy, setBackupCopy] = useState(null);
-  useEffect(() => { if (isAdmin) api('/admin/status').then((s) => setBackupCopy(!!s.backup_copy?.dir)).catch(() => {}); }, [isAdmin]);
+  useEffect(() => { if (isAdmin) api('/admin/status').then((s) => setBackupCopy(s.cloud ? 'cloud' : !!s.backup_copy?.dir)).catch(() => {}); }, [isAdmin]);
   const invited = (() => { try { return localStorage.getItem('qc.invited') === '1'; } catch { return false; } })();
   const steps = useMemo(() => [
-    { done: team.name && team.name !== 'QueroCura Main Team', label: 'Give your team a name', hint: 'Shown to everyone in the sidebar', action: () => setRoute({ view: 'settings' }), cta: 'Settings' },
-    { done: projectList.length > 0, label: 'Create your first project', hint: 'Group related work, e.g. Patient onboarding', action: () => setRoute({ view: 'all' }), cta: 'Use + next to Projects' },
-    { done: invited || userList.length > 1, label: 'Invite the team', hint: 'Copy a ready-made message with the download link and code', action: () => setInviting(true), cta: 'Invite' },
+    { done: !!(team.brand?.logo || team.brand?.primary || team.brand?.app_name), label: 'Make it yours: add your logo and colours', hint: 'Settings → Branding. The whole app takes on your look', action: () => setRoute({ view: 'settings' }), cta: 'Branding' },
+    { done: projectList.length > 0, label: 'Create your first project', hint: 'Group related work, e.g. Website launch', action: () => setRoute({ view: 'all' }), cta: 'Use + next to Projects' },
+    { done: invited || userList.length > 1, label: 'Invite the team', hint: 'Copy an invite link to send by email, WhatsApp or Teams', action: () => setInviting(true), cta: 'Invite' },
     { done: templateList.length > 0, label: 'Save a template for repeat work', hint: 'Open any task → ⋯ → Save as template', action: () => setRoute({ view: 'all' }), cta: 'Open board' },
-    { done: backupCopy === true, label: 'Keep a second copy of backups', hint: 'Copy daily backups to OneDrive or a USB drive', action: () => setRoute({ view: 'settings' }), cta: 'Set up' },
-  ], [team.name, projectList.length, invited, userList.length, templateList.length, backupCopy, setRoute]);
+    ...(backupCopy === 'cloud' ? [] : [{ done: backupCopy === true, label: 'Keep a second copy of backups', hint: 'Copy daily backups to OneDrive or a USB drive', action: () => setRoute({ view: 'settings' }), cta: 'Set up' }]),
+  ], [team.name, team.brand, projectList.length, invited, userList.length, templateList.length, backupCopy, setRoute]);
   if (!isAdmin || dismissed) return null;
   const left = steps.filter((s) => !s.done).length;
   const finish = () => { try { localStorage.setItem('qc.launchDone', '1'); } catch { /* ignore */ } setDismissed(true); toast('Nice: your team is ready to go 🚀', 'success'); };

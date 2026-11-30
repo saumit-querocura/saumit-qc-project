@@ -20,6 +20,9 @@ export function setServerUrl(url) { safeSet('qc.server', url ? url.replace(/\/+$
 
 export const getToken = () => safeGet('qc.token');
 export const setToken = (t) => safeSet('qc.token', t);
+/** The team this window is showing. Every request says which team it is for. */
+export const getTeamId = () => Number(safeGet('qc.team')) || null;
+export const setTeamId = (id) => safeSet('qc.team', id ? String(id) : null);
 
 export class ApiError extends Error {
   constructor(message, status) { super(message); this.status = status; }
@@ -41,7 +44,7 @@ export async function api(path, { method = 'GET', body, raw, retries } = {}) {
     try {
       res = await fetch(getServerUrl() + '/api' + path, {
         method,
-        headers: { 'Content-Type': 'application/json', ...(getToken() ? { Authorization: 'Bearer ' + getToken() } : {}) },
+        headers: { 'Content-Type': 'application/json', ...(getToken() ? { Authorization: 'Bearer ' + getToken() } : {}), ...(getTeamId() ? { 'X-Team': String(getTeamId()) } : {}) },
         body: body !== undefined ? JSON.stringify(body) : undefined,
       });
       // Retry gateway hiccups (server restarting behind a proxy) for safe requests
@@ -56,7 +59,12 @@ export async function api(path, { method = 'GET', body, raw, retries } = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && getToken()) window.dispatchEvent(new Event('qc:signed-out'));
-    throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
+    // Removed from this team (or it was deleted): go back to choosing a team
+    if (res.status === 403 && ['not_member', 'deactivated'].includes(data.reason)) window.dispatchEvent(new CustomEvent('qc:team-lost', { detail: data }));
+    if (data.reason === 'no_team') window.dispatchEvent(new CustomEvent('qc:team-lost', { detail: data }));
+    const err = new ApiError(data.error || `Request failed (${res.status})`, res.status);
+    err.reason = data.reason;
+    throw err;
   }
   return data;
 }
@@ -70,13 +78,13 @@ export function connectRealtime(onMessage, onStatus) {
   const open = () => {
     clearTimeout(timer);
     if (closed) return;
-    const url = getServerUrl().replace(/^http/, 'ws') + '/ws?token=' + encodeURIComponent(getToken() || '');
+    const url = getServerUrl().replace(/^http/, 'ws') + '/ws?token=' + encodeURIComponent(getToken() || '') + '&team=' + (getTeamId() || '');
     ws = new WebSocket(url);
     ws.onopen = () => { delay = 1000; onStatus?.(true); };
     ws.onmessage = (e) => { try { onMessage(JSON.parse(e.data)); } catch { /* ignore */ } };
     ws.onclose = (e) => {
       onStatus?.(false);
-      if (closed || e.code === 4001) return;
+      if (closed || e.code === 4001 || e.code === 4003) return;
       timer = setTimeout(open, delay);
       delay = Math.min(delay * 2, 15000);
     };

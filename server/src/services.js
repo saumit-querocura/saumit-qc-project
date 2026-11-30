@@ -1,5 +1,6 @@
 import { db, now } from './db.js';
 import { broadcast, sendToUser } from './realtime.js';
+import { currentTeam } from './db.js';
 
 const placeholders = (n) => Array(n).fill('?').join(',');
 
@@ -72,8 +73,11 @@ export function notify(userIds, { actorId, taskId, type, message }) {
   const stmt = db.prepare('INSERT INTO notifications (user_id, actor_id, task_id, type, message) VALUES (?, ?, ?, ?, ?)');
   for (const uid of unique) {
     const info = stmt.run(uid, actorId, taskId, type, message);
+    // Tagged with the team, so a person looking at another team still gets the desktop notification.
+    const team = currentTeam();
     sendToUser(uid, 'notification', {
       id: Number(info.lastInsertRowid), user_id: uid, actor_id: actorId, task_id: taskId, type, message, read: 0, created_at: now(),
+      team_id: team?.id, team_name: team?.name,
     });
   }
 }

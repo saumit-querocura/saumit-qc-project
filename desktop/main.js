@@ -112,8 +112,10 @@ ipcMain.handle('autostart:set', (_e, enabled) => {
   return { managedByWindows: false, enabled: app.getLoginItemSettings().openAtLogin };
 });
 ipcMain.handle('notify:supported', () => Notification.isSupported());
-ipcMain.handle('host:status', () => host.status());
-ipcMain.handle('host:enable', async () => { host.writeConfig({ host: true }); return host.startHost(); });
+// Microsoft Store installs connect to X-factor cloud; hosting a team server on the PC is for the direct-download app.
+const STORE = process.windowsStore === true;
+ipcMain.handle('host:status', () => (STORE ? { enabled: false, running: false, store: true } : host.status()));
+ipcMain.handle('host:enable', async () => { if (STORE) throw new Error('Hosting is not available in the Microsoft Store app'); host.writeConfig({ host: true }); return host.startHost(); });
 ipcMain.handle('host:disable', async () => {
   host.writeConfig({ host: false });
   await host.stopHost();
@@ -159,7 +161,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   ensureDefaultAutoStart();
   // Host mode: start the team server before the window loads so the UI connects straight away.
-  if (host.readConfig().host) {
+  if (!STORE && host.readConfig().host) {
     try { await host.startHost(); } catch (e) { logError('team server', e); }
   }
   createWindow();

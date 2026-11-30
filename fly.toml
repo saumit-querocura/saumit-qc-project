@@ -1,0 +1,38 @@
+# X-factor cloud on Fly.io (about $2–5 a month for one small always-on machine with a 1 GB disk).
+# One server hosts every team; the price does not depend on how many companies sign up.
+#   fly launch --no-deploy --copy-config     (pick an app name; keep this file)
+#   fly volumes create xfactor_data --size 1 --region gru
+#   fly deploy
+app = "x-factor-cloud"          # change to the name you choose
+primary_region = "gru"          # São Paulo. Others: iad (US East), lhr (London), fra, bom (Mumbai), sin, syd
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  QC_CLOUD = "1"                # team admins cannot pick folders on the server; backups are automatic
+  QC_TRUST_PROXY = "1"          # one proxy hop (Fly's edge), so sign-in limits are per visitor
+  QC_DATA_DIR = "/data"
+  PORT = "4300"
+
+[[mounts]]
+  source = "xfactor_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 4300
+  force_https = true
+  auto_stop_machines = "off"    # stay on: reminders and morning briefs run on the server
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/api/health"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

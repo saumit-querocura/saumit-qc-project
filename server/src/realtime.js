@@ -1,8 +1,8 @@
 import { WebSocketServer } from 'ws';
-import { verifyToken } from './auth.js';
-import { db, now } from './db.js';
+import { verifyToken, teamAccess, resolveTeamId } from './auth.js';
+import { accounts, currentTeamId, now } from './db.js';
 
-const clients = new Map(); // ws -> userId
+const clients = new Map(); // ws -> { userId, teamId }: each window watches one team
 let wssRef = null;
 
 /** Close every live connection immediately (used on shutdown so the port frees at once). */
@@ -22,15 +22,17 @@ export function attachRealtime(server) {
     const url = new URL(req.url, 'http://x');
     const user = verifyToken(url.searchParams.get('token'));
     if (!user) return ws.close(4001, 'unauthorized');
-    clients.set(ws, user.id);
-    db.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), user.id);
-    broadcastPresence();
+    const teamId = resolveTeamId(user.id, url.searchParams.get('team'));
+    if (teamAccess(user.id, teamId).error) return ws.close(4003, 'not a member of this team');
+    clients.set(ws, { userId: user.id, teamId });
+    accounts.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), user.id);
+    broadcastPresence(teamId);
     ws.isAlive = true;
     ws.on('pong', () => (ws.isAlive = true));
     ws.on('close', () => {
       clients.delete(ws);
-      db.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), user.id);
-      broadcastPresence();
+      accounts.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), user.id);
+      broadcastPresence(teamId);
     });
     ws.on('message', () => {}); // client -> server messages not needed (REST does writes)
   });
@@ -49,20 +51,26 @@ function send(ws, msg) {
   if (ws.readyState === 1) ws.send(JSON.stringify(msg));
 }
 
-/** Broadcast an event to every connected team member. */
-export function broadcast(type, payload) {
-  for (const ws of clients.keys()) send(ws, { type, payload });
+/** Send an event to everyone currently looking at this team (the team of the current request). */
+export function broadcast(type, payload, teamId = currentTeamId()) {
+  if (!teamId) return;
+  for (const [ws, c] of clients) if (c.teamId === teamId) send(ws, { type, payload });
 }
 
-/** Send an event to one user (all of their open windows). */
+/** Send an event to one person, in every window they have open (whichever team it shows). */
 export function sendToUser(userId, type, payload) {
-  for (const [ws, uid] of clients) if (uid === userId) send(ws, { type, payload });
+  for (const [ws, c] of clients) if (c.userId === userId) send(ws, { type, payload });
 }
 
-export function onlineUserIds() {
-  return [...new Set(clients.values())];
+/** Disconnect a person's windows on a team (they were removed from it). */
+export function dropFromTeam(userId, teamId) {
+  for (const [ws, c] of clients) if (c.userId === userId && c.teamId === teamId) { try { ws.close(4003, 'removed from team'); } catch { /* gone */ } }
 }
 
-function broadcastPresence() {
-  broadcast('presence', { online: onlineUserIds() });
+export function onlineUserIds(teamId = currentTeamId()) {
+  return [...new Set([...clients.values()].filter((c) => c.teamId === teamId).map((c) => c.userId))];
+}
+
+function broadcastPresence(teamId) {
+  broadcast('presence', { online: onlineUserIds(teamId) }, teamId);
 }
