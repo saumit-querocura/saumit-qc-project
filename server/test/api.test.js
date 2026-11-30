@@ -479,3 +479,135 @@ test('team branding: admins set logo, colours and name; values are checked', asy
   assert.equal(cleared.data.brand.logo, undefined, 'an empty value removes it');
   assert.equal(cleared.data.brand.primary, '#aa3366', 'other choices are kept');
 });
+
+test('progress: from checklist, set by hand, and done is 100%', async () => {
+  const t = await call('ben', 'POST', '/tasks', { title: 'Progress task', checklist: ['a', 'b', 'c', 'd'] });
+  assert.equal(t.data.progress_pct, 0);
+  const d = (await call('ben', 'GET', `/tasks/${t.data.id}`)).data;
+  await call('ben', 'PATCH', `/tasks/${t.data.id}/checklist/${d.checklist[0].id}`, { done: true });
+  let now = (await call('ben', 'GET', `/tasks/${t.data.id}`)).data;
+  assert.equal(now.progress_pct, 25);
+  assert.equal(now.progress_source, 'checklist');
+  assert.equal((await call('ben', 'PATCH', `/tasks/${t.data.id}`, { progress: 140 })).status, 400);
+  now = (await call('ben', 'PATCH', `/tasks/${t.data.id}`, { progress: 60 })).data;
+  assert.equal(now.progress_pct, 60);
+  assert.equal(now.progress_source, 'manual');
+  now = (await call('ben', 'PATCH', `/tasks/${t.data.id}`, { status: 'done' })).data;
+  assert.equal(now.progress_pct, 100);
+  // That counted as progress on one task today
+  const p = (await call('ben', 'GET', '/progress/me')).data;
+  assert.ok(p.days[p.today].includes(t.data.id));
+});
+
+test('moving a deadline records why and tells whoever delegated it', async () => {
+  const t = await call('ada', 'POST', '/tasks', { title: 'Quarterly report', due_date: '2026-12-05', assignee_ids: [ids.ben] });
+  await call('ben', 'POST', `/tasks/${t.data.id}/accept`);
+  const moved = await call('ben', 'PATCH', `/tasks/${t.data.id}`, { due_date: '2026-12-12', due_reason: 'Waiting for the finance numbers' });
+  assert.equal(moved.status, 200);
+  assert.equal(moved.data.deadline_changes, 1);
+  const detail = (await call('ada', 'GET', `/tasks/${t.data.id}`)).data;
+  assert.deepEqual([detail.deadline_history[0].from, detail.deadline_history[0].to, detail.deadline_history[0].reason, detail.deadline_history[0].later], ['2026-12-05', '2026-12-12', 'Waiting for the finance numbers', true]);
+  const n = (await call('ada', 'GET', '/notifications')).data.find((x) => x.type === 'deadline' && x.task_id === t.data.id);
+  assert.ok(n, 'the delegator is notified');
+  assert.match(n.message, /extended the deadline/);
+  assert.match(n.message, /finance numbers/);
+});
+
+test('a task can be transferred from one person to another', async () => {
+  const t = await call('ada', 'POST', '/tasks', { title: 'Call the supplier', assignee_ids: [ids.ben] });
+  assert.equal((await call('cy', 'POST', `/tasks/${t.data.id}/transfer`, { to_user_id: ids.cy })).status, 403, 'not yours to hand on');
+  const r = await call('ben', 'POST', `/tasks/${t.data.id}/transfer`, { to_user_id: ids.cy, note: 'Cy knows them better' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data.assignee_ids, [ids.cy]);
+  assert.equal(r.data.assignments[0].state, 'pending', 'the new person still accepts it');
+  const forCy = (await call('cy', 'GET', '/notifications')).data.find((x) => x.task_id === t.data.id);
+  assert.match(forCy.message, /handed “Call the supplier” over to you: “Cy knows them better”/);
+  assert.ok((await call('ada', 'GET', '/notifications')).data.some((x) => x.task_id === t.data.id && /moved from Ben/.test(x.message)), 'the delegator hears about it');
+});
+
+test('documents: attach to a task, download, delete; files never outlive their task', async () => {
+  const t = await call('ben', 'POST', '/tasks', { title: 'Contract review' });
+  const up = (name, type, body, who = 'ben', url = `/tasks/${t.data.id}/attachments`) => fetch(BASE + url, { method: 'POST', headers: { Authorization: `Bearer ${tokens[who]}`, 'X-Team': String(ids.team), 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(name), 'X-File-Type': type }, body });
+  const res = await up('Contrato final.pdf', 'application/pdf', Buffer.from('%PDF-1.4 hello'));
+  assert.equal(res.status, 201);
+  const a = await res.json();
+  assert.equal(a.name, 'Contrato final.pdf');
+  assert.equal((await call('ben', 'GET', `/tasks/${t.data.id}`)).data.attachments.length, 1);
+  const dl = await fetch(`${BASE}/attachments/${a.id}`, { headers: { Authorization: `Bearer ${tokens.cy}`, 'X-Team': String(ids.team) } });
+  assert.equal(dl.status, 200);
+  assert.equal(await dl.text(), '%PDF-1.4 hello');
+  assert.equal(dl.headers.get('content-type'), 'application/octet-stream', 'never rendered as a page');
+  assert.equal((await fetch(`${BASE}/attachments/${a.id}`)).status, 401);
+  assert.equal((await call('cy', 'DELETE', `/attachments/${a.id}`)).status, 403);
+  const dir = path.join(dataDir, 'files', `team-${ids.team}`);
+  assert.equal(fs.readdirSync(dir).length, 1);
+  const big = await up('huge.bin', 'application/octet-stream', Buffer.alloc(26 * 1024 * 1024));
+  assert.equal(big.status, 413);
+  await call('ben', 'DELETE', `/tasks/${t.data.id}`);
+  // the sweeper keeps files younger than a minute (an upload may be in flight), so age the file and sweep again
+  for (const f of fs.readdirSync(dir)) fs.utimesSync(path.join(dir, f), new Date(Date.now() - 120e3), new Date(Date.now() - 120e3));
+  const t2 = await call('ben', 'POST', '/tasks', { title: 'Sweep trigger' });
+  await call('ben', 'DELETE', `/tasks/${t2.data.id}`);
+  assert.equal(fs.readdirSync(dir).length, 0, 'the file is gone from disk');
+});
+
+test('messages: team chat, direct chats, groups, unread counts and privacy', async () => {
+  const list = (await call('ben', 'GET', '/conversations')).data;
+  const everyone = list.find((c) => c.kind === 'team');
+  assert.ok(everyone, 'everyone has the team chat');
+  const dm = (await call('ada', 'POST', '/conversations', { user_ids: [ids.ben] })).data;
+  assert.equal((await call('ben', 'POST', '/conversations', { user_ids: [ids.ada] })).data.id, dm.id, 'a direct chat is reused');
+  const sent = await call('ada', 'POST', `/conversations/${dm.id}/messages`, { body: 'Hi Ben, got a minute?', client_key: 'k-1' });
+  assert.equal(sent.status, 201);
+  assert.equal((await call('ada', 'POST', `/conversations/${dm.id}/messages`, { body: 'Hi Ben, got a minute?', client_key: 'k-1' })).data.id, sent.data.id, 'retries do not duplicate');
+  let ben = (await call('ben', 'GET', '/conversations')).data.find((c) => c.id === dm.id);
+  assert.equal(ben.unread, 1);
+  assert.equal((await call('cy', 'GET', `/conversations/${dm.id}/messages`)).status, 404, 'others cannot read a direct chat');
+  await call('ben', 'POST', `/conversations/${dm.id}/read`);
+  ben = (await call('ben', 'GET', '/conversations')).data.find((c) => c.id === dm.id);
+  assert.equal(ben.unread, 0);
+  const group = (await call('ada', 'POST', '/conversations', { user_ids: [ids.ben, ids.cy], name: 'Launch crew' })).data;
+  assert.equal(group.kind, 'group');
+  assert.deepEqual(group.member_ids.sort(), [ids.ada, ids.ben, ids.cy].sort());
+  const m = (await call('cy', 'POST', `/conversations/${group.id}/messages`, { body: 'Ready!' })).data;
+  assert.equal((await call('ben', 'DELETE', `/messages/${m.id}`)).status, 403);
+  assert.equal((await call('cy', 'DELETE', `/messages/${m.id}`)).status, 200);
+  assert.equal((await call('ada', 'GET', `/conversations/${group.id}/messages`)).data.length, 0, 'deleted for everyone');
+});
+
+test('calls: ringing, joining and passing connection messages between the two people', async () => {
+  const open = (who) => new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${tokens[who]}&team=${ids.team}`);
+    ws.inbox = [];
+    ws.onmessage = (e) => ws.inbox.push(JSON.parse(e.data));
+    ws.onopen = () => resolve(ws);
+    ws.onerror = reject;
+  });
+  const waitFor = async (ws, type) => {
+    for (let i = 0; i < 50; i++) { const m = ws.inbox.find((x) => x.type === type); if (m) { ws.inbox.splice(ws.inbox.indexOf(m), 1); return m.payload; } await new Promise((r) => setTimeout(r, 40)); }
+    throw new Error(`no ${type}`);
+  };
+  const a = await open('ada'), b = await open('ben'), c = await open('cy');
+  a.send(JSON.stringify({ type: 'call:start', call_id: 'test-call-0001', to: [ids.ben], video: true }));
+  const ring = await waitFor(b, 'call:incoming');
+  assert.equal(ring.from, ids.ada);
+  assert.equal(ring.video, true);
+  b.send(JSON.stringify({ type: 'call:join', call_id: 'test-call-0001' }));
+  assert.deepEqual((await waitFor(b, 'call:joined')).peers, [ids.ada]);
+  await waitFor(a, 'call:peer-joined');
+  b.send(JSON.stringify({ type: 'call:signal', call_id: 'test-call-0001', to: ids.ada, data: { sdp: 'offer' } }));
+  assert.deepEqual((await waitFor(a, 'call:signal')).data, { sdp: 'offer' });
+  // Someone not in the call cannot inject messages
+  c.send(JSON.stringify({ type: 'call:signal', call_id: 'test-call-0001', to: ids.ada, data: { sdp: 'evil' } }));
+  await new Promise((r) => setTimeout(r, 200));
+  assert.ok(!a.inbox.some((x) => x.type === 'call:signal'));
+  a.send(JSON.stringify({ type: 'call:leave', call_id: 'test-call-0001' }));
+  assert.equal((await waitFor(b, 'call:ended')).reason, 'ended');
+  // The call is noted in their direct chat
+  await new Promise((r) => setTimeout(r, 100));
+  const dm = (await call('ben', 'GET', '/conversations')).data.find((x) => x.kind === 'direct' && x.member_ids.includes(ids.ada));
+  assert.equal(dm.last_message.kind, 'call');
+  assert.equal(dm.last_message.data.missed, false);
+  [a, b, c].forEach((w) => w.close());
+  assert.ok((await call('ada', 'GET', '/calls/config')).data.iceServers.length >= 1);
+});

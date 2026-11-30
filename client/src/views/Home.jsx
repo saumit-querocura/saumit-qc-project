@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { logoOf } from '../brand.js';
 import { addDays, dueInfo, PRIORITY, sortTasks, timeAgo, toDateStr, todayStr } from '../lib.js';
@@ -10,11 +11,29 @@ import { personalStats, tipOfTheDay } from '../achievements.js';
 const DAILY_GOAL = 3;
 const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
 
+/**
+ * Which tasks I moved forward each day (finished, ticked a checklist item, raised its %, logged time,
+ * added a document, or moved it to In progress / Review). Kept fresh as I work.
+ */
+export function useDailyProgress() {
+  const { subscribe, me } = useStore();
+  const [data, setData] = useState(null);
+  const load = useCallback(() => api('/progress/me?days=90').then(setData).catch(() => {}), []);
+  useEffect(() => { load(); const iv = setInterval(load, 5 * 60e3); return () => clearInterval(iv); }, [load]);
+  useEffect(() => {
+    let t = null;
+    const off = subscribe((m) => { if (m.type === 'activity' && m.payload?.user_id === me.id) { clearTimeout(t); t = setTimeout(load, 400); } });
+    return () => { off(); clearTimeout(t); };
+  }, [subscribe, load, me.id]);
+  return data;
+}
+
 /** The personal home: today's progress, what to do next, and the team's wins. */
 export default function Home({ onQuickAdd }) {
   const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team } = useStore();
   const [declining, setDeclining] = useState(null);
   const today = todayStr();
+  const progress = useDailyProgress();
 
   const { mine, doneToday, upNext, later, streak, weekDone, teamWins, pending } = useMemo(() => {
     const mine = taskList.filter((t) => t.assignee_ids.includes(me.id));
@@ -32,8 +51,8 @@ export default function Home({ onQuickAdd }) {
       return 5;
     };
     const ordered = sortTasks(open.filter((t) => t.status !== 'backlog'), 'smart').sort((a, b) => rank(a) - rank(b) || PRIORITY[a.priority].rank - PRIORITY[b.priority].rank);
-    // Streak: consecutive working days (ending today or the last workday) with at least one completion
-    const days = new Set(mine.filter((t) => t.completed_at).map((t) => localDay(t.completed_at)));
+    // Streak: consecutive working days (ending today or the last workday) on which I moved at least one task forward
+    const days = new Set([...mine.filter((t) => t.completed_at).map((t) => localDay(t.completed_at)), ...Object.keys(progress?.days || {})]);
     let streak = 0;
     let d = new Date();
     if (!days.has(today)) d.setDate(d.getDate() - 1);
@@ -48,16 +67,21 @@ export default function Home({ onQuickAdd }) {
     const teamWins = taskList.filter((t) => t.completed_at && !t.parent_id).sort((a, b) => b.completed_at.localeCompare(a.completed_at)).slice(0, 6);
     const accepted = ordered.filter((t) => !pending.includes(t));
     return { mine, doneToday, upNext: accepted.slice(0, 5), later: accepted.slice(5), streak, weekDone, teamWins, pending };
-  }, [taskList, me.id, today]);
+  }, [taskList, me.id, today, progress]);
+  const { tasks } = useStore();
+  // Today's goal: make progress on 3 tasks (finishing counts, so does any real step forward)
+  const movedIds = [...new Set([...(progress?.days?.[progress?.today || today] || []), ...doneToday.map((t) => t.id)])];
+  const moved = movedIds.map((i) => tasks[i]).filter(Boolean).sort((a, b) => (b.status === 'done') - (a.status === 'done'));
 
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const goal = Math.max(DAILY_GOAL, doneToday.length);
-  const pct = Math.min(1, doneToday.length / DAILY_GOAL);
+  const n = moved.length;
+  const goal = Math.max(DAILY_GOAL, n);
+  const pct = Math.min(1, n / DAILY_GOAL);
   const overdue = upNext.filter((t) => dueInfo(t)?.overdue).length;
-  const mood = doneToday.length >= DAILY_GOAL ? 'Daily goal reached. Brilliant work!'
-    : doneToday.length ? `${DAILY_GOAL - doneToday.length} more to hit your daily goal.`
-    : upNext.length ? 'Pick one thing and get it moving.' : 'Your plate is clear.';
+  const mood = n >= DAILY_GOAL ? `Daily goal reached: you moved ${n} tasks forward. Brilliant work!`
+    : n ? `You've moved ${n} ${n === 1 ? 'task' : 'tasks'} forward. ${DAILY_GOAL - n} more for your daily goal.`
+    : upNext.length ? 'Move 3 tasks forward today: tick a step, update progress or finish one.' : 'Your plate is clear.';
 
   return (
     <div className="content home">
@@ -75,7 +99,7 @@ export default function Home({ onQuickAdd }) {
           </div>
         </div>
         <div className="home-stats">
-          <Ring pct={pct} label={`${doneToday.length}/${goal}`} sub="done today" />
+          <Ring pct={pct} label={`${n}/${goal}`} sub="moved forward" />
           <div className="home-stat"><b>{streak}</b><span>{streak === 1 ? 'day streak' : 'day streak'}</span><i className="flame" aria-hidden="true">{streak >= 3 ? '🔥' : '✨'}</i></div>
           <div className="home-stat"><b>{weekDone}</b><span>this week</span></div>
         </div>
@@ -149,12 +173,12 @@ export default function Home({ onQuickAdd }) {
         <aside className="home-side">
           <YourWeek />
           <section className="soft-panel">
-            <header className="soft-h"><h2>Done today</h2><span className="muted">{doneToday.length}</span></header>
-            {doneToday.length ? (
+            <header className="soft-h"><h2>Progress today</h2><span className="muted">{n}</span></header>
+            {n ? (
               <ul className="done-list">
-                {doneToday.map((t) => <li key={t.id} onClick={() => setOpenTaskId(t.id)}><Icon name="check" size={14} /> <span>{t.title}</span></li>)}
+                {moved.map((t) => <li key={t.id} onClick={() => setOpenTaskId(t.id)} className={t.status === 'done' ? '' : 'moved'}><Icon name={t.status === 'done' ? 'check' : 'flag'} size={14} /> <span>{t.title}</span><small className="muted">{t.status === 'done' ? 'done' : `${t.progress_pct}%`}</small></li>)}
               </ul>
-            ) : <p className="muted small" style={{ margin: 0 }}>Your finished tasks will collect here. The first one is the hardest.</p>}
+            ) : <p className="muted small" style={{ margin: 0 }}>Every task you move forward today shows up here: a ticked step, updated progress, time logged or a finished task.</p>}
           </section>
 
           <section className="soft-panel">

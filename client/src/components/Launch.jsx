@@ -17,6 +17,11 @@ const cmp = (a, b) => {
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
   '2.0.0': [
+    ['chat', 'Messages: chat one to one, in groups or with everyone, and share files'],
+    ['phone', 'Voice and video calls with screen sharing, from any chat or the People page'],
+    ['paperclip', 'Attach documents to tasks; transfer a task to someone else in two clicks'],
+    ['calendar', 'Moving a deadline asks why, and whoever delegated the task is told'],
+    ['flag', 'Progress on every task, and your daily goal now counts tasks you moved forward'],
     ['team', 'Be in as many teams as you like with one account, and switch from the top of the sidebar'],
     ['plus', 'Anyone can create a team for their company or group, and invite people with a link'],
     ['star', 'Branding: admins upload a logo and pick colours, font and name, and the whole app becomes theirs'],

@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { db, now, tx, localDay, purgeWal } from '../db.js';
 import { broadcast } from '../realtime.js';
+import { sweepFiles } from './collab.js';
 import {
   hydrate, getTask, getTaskDetail, logActivity, notify, taskAudience, setAssignees, setLabels,
-  createsCycle, userName, extractMentions, addPeriod, broadcastTask,
+  createsCycle, userName, extractMentions, addPeriod, broadcastTask, delegatorsOf,
 } from '../services.js';
 
 const r = Router();
@@ -11,7 +12,7 @@ const r = Router();
 const STATUSES = ['backlog', 'todo', 'in_progress', 'review', 'done'];
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 const STATUS_LABEL = { backlog: 'Backlog', todo: 'To do', in_progress: 'In progress', review: 'In review', done: 'Done' };
-const EDITABLE = ['title', 'description', 'status', 'priority', 'project_id', 'parent_id', 'start_date', 'due_date', 'estimate_hours', 'recurrence', 'position'];
+const EDITABLE = ['title', 'description', 'status', 'priority', 'project_id', 'parent_id', 'start_date', 'due_date', 'estimate_hours', 'recurrence', 'position', 'progress'];
 
 function bad(res, msg, code = 400) {
   return res.status(code).json({ error: msg });
@@ -28,6 +29,8 @@ function validate(body, partial) {
   for (const k of ['due_date', 'start_date']) {
     if (body[k] && !/^\d{4}-\d{2}-\d{2}$/.test(body[k])) return `Invalid ${k.replace('_', ' ')}`;
   }
+  if ('progress' in body && body.progress !== null && !(Number.isInteger(body.progress) && body.progress >= 0 && body.progress <= 100)) return 'Progress must be a whole number from 0 to 100';
+  if ('due_reason' in body && String(body.due_reason || '').length > 500) return 'Keep the reason under 500 characters';
   return null;
 }
 
@@ -107,6 +110,7 @@ r.post('/bulk', (req, res) => {
     if (!['admin', 'manager'].includes(req.user.role)) return bad(res, 'Only admins and managers can bulk delete', 403);
     tx(() => ids.forEach((id) => db.prepare('DELETE FROM tasks WHERE id = ?').run(Number(id))));
     purgeWal();
+    sweepFiles();
     ids.forEach((id) => broadcast('task:deleted', { id: Number(id) }));
     return res.json({ ok: true });
   }
@@ -151,7 +155,24 @@ function applyPatch(id, b, user) {
     }
 
     // activity for meaningful field changes
-    for (const k of ['title', 'status', 'priority', 'due_date', 'project_id', 'estimate_hours', 'recurrence', 'description']) {
+    // A moved deadline is recorded with its reason, and whoever handed the task out is told.
+    if ('due_date' in b && (b.due_date || null) !== (before.due_date || null)) {
+      const reason = String(b.due_reason || '').trim().slice(0, 500);
+      const from = before.due_date || null, to = b.due_date || null;
+      logActivity(id, user.id, 'deadline_changed', { from, to, reason, later: !!(from && to && to > from) });
+      const fmt = (d) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : 'no date');
+      if (from) {
+        const verb = !to ? 'removed the deadline of' : to > from ? 'extended the deadline of' : 'brought forward the deadline of';
+        notify(delegatorsOf(id), {
+          actorId: user.id, taskId: id, type: 'deadline',
+          message: `${user.name} ${verb} “${b.title || before.title}”: ${fmt(from)} → ${fmt(to)}${reason ? `. Reason: “${reason}”` : ' (no reason given)'}`,
+        });
+      }
+    }
+    if ('progress' in b && (b.progress ?? null) !== (before.progress ?? null)) {
+      logActivity(id, user.id, 'progress', { from: before.progress, to: b.progress });
+    }
+    for (const k of ['title', 'status', 'priority', 'project_id', 'estimate_hours', 'recurrence', 'description']) {
       if (k in b && (b[k] ?? null) !== (before[k] ?? null) && !(b[k] === '' && before[k] == null)) {
         logActivity(id, user.id, 'changed', { field: k, from: k === 'description' ? undefined : before[k], to: k === 'description' ? undefined : b[k] });
       }
@@ -227,10 +248,41 @@ r.delete('/:id', (req, res) => {
   const subIds = db.prepare('SELECT id FROM tasks WHERE parent_id = ?').all(id).map((x) => x.id);
   db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
   purgeWal();
+  sweepFiles();
   broadcast('task:deleted', { id });
   subIds.forEach((sid) => broadcast('task:deleted', { id: sid }));
   if (t.parent_id) broadcastTask(t.parent_id);
   res.json({ ok: true });
+});
+
+// ---- transfer: hand a task from one person to another ----------------------
+r.post('/:id/transfer', (req, res) => {
+  const id = Number(req.params.id);
+  const t = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
+  if (!t) return bad(res, 'Task not found', 404);
+  const current = db.prepare('SELECT user_id FROM task_assignees WHERE task_id = ?').all(id).map((r2) => r2.user_id);
+  const to = Number(req.body?.to_user_id);
+  const from = Number(req.body?.from_user_id) || (current.includes(req.user.id) ? req.user.id : current.length === 1 ? current[0] : null);
+  const note = String(req.body?.note || '').trim().slice(0, 300);
+  if (!from || !current.includes(from)) return bad(res, 'Choose who the task is moving from');
+  if (!to || to === from) return bad(res, 'Choose someone else to transfer it to');
+  const target = db.prepare('SELECT * FROM users WHERE id = ? AND active = 1').get(to);
+  if (!target) return bad(res, 'That person is not in this team');
+  const allowed = from === req.user.id || t.creator_id === req.user.id || ['admin', 'manager'].includes(req.user.role)
+    || db.prepare('SELECT 1 FROM task_assignees WHERE task_id = ? AND user_id = ? AND assigned_by = ?').get(id, from, req.user.id);
+  if (!allowed) return bad(res, 'Only the person doing it, whoever assigned it, or a manager can transfer this task', 403);
+  const fromName = userName(from);
+  tx(() => {
+    setAssignees(id, [...current.filter((u) => u !== from && u !== to), to], req.user.id);
+    db.prepare('UPDATE tasks SET updated_at = ? WHERE id = ?').run(now(), id);
+    logActivity(id, req.user.id, 'transferred', { from, to, note });
+  });
+  const said = note ? `: “${note}”` : '';
+  notify([to], { actorId: req.user.id, taskId: id, type: 'assigned', message: from === req.user.id ? `${req.user.name} handed “${t.title}” over to you${said}` : `${req.user.name} transferred “${t.title}” from ${fromName} to you${said}` });
+  if (from !== req.user.id) notify([from], { actorId: req.user.id, taskId: id, type: 'status', message: `${req.user.name} transferred “${t.title}” from you to ${target.name}${said}` });
+  notify(delegatorsOf(id).filter((u) => u !== to && u !== from), { actorId: req.user.id, taskId: id, type: 'status', message: `“${t.title}” moved from ${fromName} to ${target.name}${said}` });
+  broadcastTask(id);
+  res.json(getTask(id));
 });
 
 // ---- assignment workflow --------------------------------------------------
@@ -297,6 +349,7 @@ r.patch('/:id/checklist/:itemId', (req, res) => {
   const item = db.prepare('SELECT * FROM checklist_items WHERE id = ? AND task_id = ?').get(Number(req.params.itemId), Number(req.params.id));
   if (!item) return bad(res, 'Item not found', 404);
   db.prepare('UPDATE checklist_items SET text = ?, done = ? WHERE id = ?').run(text ?? item.text, done === undefined ? item.done : done ? 1 : 0, item.id);
+  if (done === true && !item.done) logActivity(item.task_id, req.user.id, 'checklist_done', { text: item.text });
   broadcastTask(item.task_id);
   res.json({ ok: true });
 });

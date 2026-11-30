@@ -7,6 +7,7 @@ import { NudgeButton, PendingBanner } from './assign.jsx';
 import { RemindButton, SaveTemplateModal } from './organize.jsx';
 import { todayStr } from '../lib.js';
 import { confirmDelete } from './ConfirmDelete.jsx';
+import { DeadlineModal, Documents, DeadlineHistory, ProgressBlock, TransferModal } from './TaskExtras.jsx';
 
 const FIELD_LABEL = { title: 'title', status: 'status', priority: 'priority', due_date: 'due date', project_id: 'project', estimate_hours: 'estimate', recurrence: 'repeat', description: 'description' };
 
@@ -18,6 +19,8 @@ export default function TaskDrawer({ id, onClose }) {
   const [tab, setTab] = useState('comments');
   const [show, setShow] = useState({});
   const [savingTpl, setSavingTpl] = useState(false);
+  const [deadline, setDeadline] = useState(null);
+  const [transfer, setTransfer] = useState(false);
   const userOptions = useUserOptions();
 
   const load = useCallback(() => api(`/tasks/${id}`).then(setDetail).catch((e) => { toast(e.message, 'error'); onClose(); }), [id, onClose, toast]);
@@ -40,6 +43,13 @@ export default function TaskDrawer({ id, onClose }) {
   const set = (changes) => updateTask(id, changes).catch(() => {});
   const running = timer?.task_id === id;
   const canDelete = t.creator_id === me.id || canManage;
+  // Changing an existing deadline asks why, so whoever handed the task out knows
+  const changeDue = (to) => {
+    if (!t.due_date || !to) return set({ due_date: to || null });
+    if (to !== t.due_date) setDeadline({ from: t.due_date, to });
+  };
+  const delegatedByOther = (t.creator_id && t.creator_id !== me.id) || t.assignments?.some((a) => a.user_id === me.id && a.assigned_by && a.assigned_by !== me.id);
+  const canTransfer = t.assignee_ids.length > 0 && (t.assignee_ids.includes(me.id) || t.creator_id === me.id || canManage || t.assignments?.some((a) => a.assigned_by === me.id));
 
   return (
     <>
@@ -59,6 +69,7 @@ export default function TaskDrawer({ id, onClose }) {
           <RemindButton task={t} />
           <NudgeButton task={t} className="btn ghost sm" />
           <MoreMenu items={[
+            ...(canTransfer ? [{ label: 'Transfer to someone else…', icon: 'transfer', run: () => setTransfer(true) }] : []),
             { label: 'Save as template', icon: 'copy', run: () => setSavingTpl(true) },
             { label: 'Copy task number', icon: 'link', run: () => { navigator.clipboard?.writeText(`#${t.id} ${t.title}`); toast('Copied'); } },
             ...(canDelete ? [{ label: 'Delete task', icon: 'trash', danger: true, run: async () => {
@@ -103,7 +114,7 @@ export default function TaskDrawer({ id, onClose }) {
               <label className={`strip-btn date ${dueInfo(t)?.overdue ? 'overdue' : ''}`} title="Due date">
                 <Icon name="calendar" size={13} />
                 <span>{t.due_date ? dueInfo(t).text : 'Due date'}</span>
-                <input type="date" value={t.due_date || ''} onChange={(e) => set({ due_date: e.target.value || null })} aria-label="Due date" />
+                <input type="date" value={t.due_date || ''} onChange={(e) => changeDue(e.target.value || null)} aria-label="Due date" />
               </label>
               <label className="strip-btn pick" title="Project">
                 <i className="dot" style={{ background: projects[t.project_id]?.color || 'var(--line-strong)' }} />
@@ -114,7 +125,10 @@ export default function TaskDrawer({ id, onClose }) {
                 </select>
               </label>
               {!t.assignee_ids.includes(me.id) && <button className="btn ghost sm" onClick={() => set({ assignee_ids: [...t.assignee_ids, me.id] })}>Assign to me</button>}
+              {canTransfer && <button className="btn ghost sm" onClick={() => setTransfer(true)} title="Hand this task to someone else"><Icon name="transfer" size={13} /> Transfer</button>}
             </div>
+            <ProgressBlock task={t} onSet={(progress) => set({ progress })} />
+            <DeadlineHistory detail={detail} users={users} />
 
             <PendingBanner task={t} />
             {t.is_blocked && (
@@ -154,6 +168,7 @@ export default function TaskDrawer({ id, onClose }) {
             )}
 
             {(t.blocked_by.length > 0 || (detail?.blocking || []).length > 0 || show.dep) && <Dependencies task={t} detail={detail} reload={load} />}
+            <Documents task={t} detail={detail} reload={load} />
 
             {(!t.subtask_total && !show.sub) || (!t.checklist_total && !show.check) || (!t.blocked_by.length && !(detail?.blocking || []).length && !show.dep) ? (
               <div className="add-sections">
@@ -215,6 +230,8 @@ export default function TaskDrawer({ id, onClose }) {
           </div>
         </div>
       </aside>
+      {deadline && <DeadlineModal task={t} change={deadline} needReason={!!delegatedByOther && deadline.to > deadline.from} onClose={() => setDeadline(null)} onSave={(reason) => { updateTask(id, { due_date: deadline.to, due_reason: reason }).then(() => setDeadline(null)).catch(() => {}); }} />}
+      {transfer && <TransferModal task={t} onClose={() => setTransfer(false)} />}
       {savingTpl && <SaveTemplateModal task={t} onClose={() => setSavingTpl(false)} />}
     </>
   );
@@ -398,6 +415,12 @@ function describe(a, users, projects) {
     case 'accepted': return 'accepted the task';
     case 'declined': return `declined the task${d.reason ? `: “${d.reason}”` : ''}`;
     case 'nudged': return `nudged ${names(d.user_ids)}`;
+    case 'deadline_changed': return `${!d.from ? 'set the deadline to' : !d.to ? 'removed the deadline' : d.later ? 'extended the deadline to' : 'moved the deadline to'} ${d.to || ''}${d.from && d.to ? ` (was ${d.from})` : ''}${d.reason ? `: “${d.reason}”` : ''}`;
+    case 'transferred': return `transferred it from ${names([d.from])} to ${names([d.to])}${d.note ? `: “${d.note}”` : ''}`;
+    case 'progress': return d.to == null ? 'went back to measuring progress from the checklist' : `set progress to ${d.to}%`;
+    case 'checklist_done': return `ticked “${d.text}”`;
+    case 'file_added': return `added the document “${d.name}”`;
+    case 'file_removed': return `removed the document “${d.name}”`;
     case 'changed': {
       const f = FIELD_LABEL[d.field] || d.field;
       if (d.field === 'description') return 'updated the description';

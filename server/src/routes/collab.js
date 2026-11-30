@@ -1,0 +1,323 @@
+// Messages, documents (task and chat attachments), call settings and daily progress.
+import { Router, raw } from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { db, DATA_DIR, currentTeamId, now, tx, purgeWal, sqlLocal, localDay } from '../db.js';
+import { sendToUserInTeam } from '../realtime.js';
+import { getTask, logActivity, broadcastTask, notify } from '../services.js';
+
+const r = Router();
+const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
+const MB = 1024 * 1024;
+const MAX_FILE = Number(process.env.QC_MAX_FILE_MB || 25) * MB;
+const TEAM_QUOTA = Number(process.env.QC_TEAM_STORAGE_MB || 2048) * MB;
+
+// ---- files on disk: <data>/files/team-<id>/<random name> -------------------
+export const filesDir = () => path.join(DATA_DIR, 'files', `team-${currentTeamId()}`);
+const filePath = (stored) => path.join(filesDir(), path.basename(stored));
+/** Remove files on disk that no attachment row points to any more (after cascading deletes). */
+export function sweepFiles() {
+  const dir = filesDir();
+  if (!fs.existsSync(dir)) return 0;
+  const keep = new Set(db.prepare('SELECT stored FROM attachments').all().map((a) => a.stored));
+  let n = 0;
+  for (const f of fs.readdirSync(dir)) {
+    if (keep.has(f)) continue;
+    try { if (Date.now() - fs.statSync(path.join(dir, f)).mtimeMs > 60e3) { fs.rmSync(path.join(dir, f), { force: true }); n++; } } catch { /* gone */ }
+  }
+  return n;
+}
+export const removeTeamFiles = () => fs.rmSync(filesDir(), { recursive: true, force: true });
+export const storageUsed = () => db.prepare('SELECT COALESCE(SUM(size), 0) s FROM attachments').get().s;
+
+const SAFE_INLINE = /^image\/(png|jpeg|gif|webp)$/;
+const cleanName = (n) => String(n || 'file').replace(/[\u0000-\u001f\\/:*?"<>|]+/g, '_').trim().slice(0, 180) || 'file';
+
+/** Store an uploaded body (sent as application/octet-stream with X-File-Name / X-File-Type headers). */
+function saveUpload(req) {
+  const buf = req.body;
+  if (!Buffer.isBuffer(buf) || !buf.length) return { error: 'The file is empty' };
+  if (buf.length > MAX_FILE) return { error: `Files can be up to ${MAX_FILE / MB} MB`, code: 413 };
+  if (storageUsed() + buf.length > TEAM_QUOTA) return { error: `This team has used its ${Math.round(TEAM_QUOTA / MB / 1024)} GB of file storage. Delete some old files first.`, code: 413 };
+  let name = 'file';
+  try { name = decodeURIComponent(String(req.headers['x-file-name'] || 'file')); } catch { /* keep default */ }
+  const mime = /^[\w.+-]+\/[\w.+-]+$/.test(String(req.headers['x-file-type'] || '')) ? String(req.headers['x-file-type']).toLowerCase() : 'application/octet-stream';
+  const stored = `${Date.now().toString(36)}-${crypto.randomBytes(12).toString('hex')}`;
+  fs.mkdirSync(filesDir(), { recursive: true });
+  fs.writeFileSync(filePath(stored), buf);
+  return { name: cleanName(name), mime, size: buf.length, stored };
+}
+const upload = raw({ type: () => true, limit: MAX_FILE + 1024 });
+const attachmentOut = (a) => ({ id: a.id, task_id: a.task_id, message_id: a.message_id, user_id: a.user_id, name: a.name, mime: a.mime, size: a.size, created_at: a.created_at });
+
+// ---- task documents ----------------------------------------------------------
+r.post('/tasks/:id/attachments', upload, (req, res) => {
+  const id = Number(req.params.id);
+  const t = getTask(id);
+  if (!t) return bad(res, 'Task not found', 404);
+  const f = saveUpload(req);
+  if (f.error) return bad(res, f.error, f.code);
+  const info = db.prepare('INSERT INTO attachments (task_id, user_id, name, mime, size, stored) VALUES (?, ?, ?, ?, ?, ?)').run(id, req.user.id, f.name, f.mime, f.size, f.stored);
+  logActivity(id, req.user.id, 'file_added', { name: f.name });
+  broadcastTask(id);
+  res.status(201).json(attachmentOut(db.prepare('SELECT * FROM attachments WHERE id = ?').get(Number(info.lastInsertRowid))));
+});
+
+/** Who may open an attachment: anyone in the team for task files; only chat members for chat files. */
+function canSee(a, userId) {
+  if (a.task_id) return true;
+  const m = db.prepare('SELECT conversation_id FROM messages WHERE id = ?').get(a.message_id);
+  return !!m && isMember(m.conversation_id, userId);
+}
+
+r.get('/attachments/:id', (req, res) => {
+  const a = db.prepare('SELECT * FROM attachments WHERE id = ?').get(Number(req.params.id));
+  if (!a || !canSee(a, req.user.id)) return bad(res, 'File not found', 404);
+  const p = filePath(a.stored);
+  if (!fs.existsSync(p)) return bad(res, 'That file is missing on the server', 410);
+  const inline = req.query.inline === '1' && SAFE_INLINE.test(a.mime);
+  res.setHeader('Content-Type', inline ? a.mime : 'application/octet-stream');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(a.name)}`);
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  fs.createReadStream(p).pipe(res);
+});
+
+r.delete('/attachments/:id', (req, res) => {
+  const a = db.prepare('SELECT * FROM attachments WHERE id = ?').get(Number(req.params.id));
+  if (!a || !canSee(a, req.user.id)) return bad(res, 'File not found', 404);
+  const task = a.task_id ? db.prepare('SELECT creator_id FROM tasks WHERE id = ?').get(a.task_id) : null;
+  if (a.user_id !== req.user.id && task?.creator_id !== req.user.id && !['admin', 'manager'].includes(req.user.role)) return bad(res, 'Only whoever added it, the task creator or a manager can delete this file', 403);
+  db.prepare('DELETE FROM attachments WHERE id = ?').run(a.id);
+  fs.rmSync(filePath(a.stored), { force: true });
+  purgeWal();
+  if (a.task_id) { logActivity(a.task_id, req.user.id, 'file_removed', { name: a.name }); broadcastTask(a.task_id); }
+  res.json({ ok: true });
+});
+
+// ---- conversations -----------------------------------------------------------
+/** The team-wide chat everyone is in. Created on first use. */
+function teamChat() {
+  let c = db.prepare("SELECT * FROM conversations WHERE kind = 'team'").get();
+  if (!c) {
+    db.prepare("INSERT INTO conversations (kind, name) VALUES ('team', 'Everyone')").run();
+    c = db.prepare("SELECT * FROM conversations WHERE kind = 'team'").get();
+  }
+  return c;
+}
+function isMember(convId, userId) {
+  const c = db.prepare('SELECT kind FROM conversations WHERE id = ?').get(convId);
+  if (!c) return false;
+  if (c.kind === 'team') return !!db.prepare('SELECT 1 FROM users WHERE id = ? AND active = 1').get(userId);
+  return !!db.prepare('SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ?').get(convId, userId);
+}
+const memberIds = (c) => (c.kind === 'team'
+  ? db.prepare('SELECT id FROM users WHERE active = 1').all().map((u) => u.id)
+  : db.prepare('SELECT user_id FROM conversation_members WHERE conversation_id = ?').all(c.id).map((m) => m.user_id));
+const readPointer = (convId, userId) => db.prepare('SELECT last_read_id FROM conversation_members WHERE conversation_id = ? AND user_id = ?').get(convId, userId)?.last_read_id || 0;
+
+function messageOut(m) {
+  const data = JSON.parse(m.data || '{}');
+  const file = m.kind === 'file' ? db.prepare('SELECT * FROM attachments WHERE message_id = ?').get(m.id) : null;
+  return { id: m.id, conversation_id: m.conversation_id, user_id: m.user_id, kind: m.kind, body: m.body, data, created_at: m.created_at, edited_at: m.edited_at, file: file ? attachmentOut(file) : null };
+}
+function conversationOut(c, userId) {
+  const last = db.prepare('SELECT * FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 1').get(c.id);
+  const read = readPointer(c.id, userId);
+  const unread = db.prepare('SELECT COUNT(*) n FROM messages WHERE conversation_id = ? AND id > ? AND (user_id IS NULL OR user_id <> ?)').get(c.id, read, userId).n;
+  return { id: c.id, kind: c.kind, name: c.name, member_ids: memberIds(c), created_by: c.created_by, last_message: last ? messageOut(last) : null, last_message_at: c.last_message_at || c.created_at, unread, last_read_id: read };
+}
+/** Push an event to every member of a conversation who is looking at this team. */
+const toMembers = (c, type, payload) => memberIds(c).forEach((u) => sendToUserInTeam(u, type, payload));
+
+r.get('/conversations', (req, res) => {
+  teamChat();
+  const list = db.prepare(`SELECT c.* FROM conversations c WHERE c.kind = 'team' OR EXISTS (SELECT 1 FROM conversation_members m WHERE m.conversation_id = c.id AND m.user_id = ?)
+    ORDER BY COALESCE(c.last_message_at, c.created_at) DESC`).all(req.user.id);
+  res.json(list.map((c) => conversationOut(c, req.user.id)));
+});
+
+/** Start a chat: one other person = a direct chat (reused if it exists); more = a group. */
+r.post('/conversations', (req, res) => {
+  const others = [...new Set((req.body?.user_ids || []).map(Number))].filter((u) => u && u !== req.user.id);
+  if (!others.length) return bad(res, 'Choose who to message');
+  if (others.length > 50) return bad(res, 'Groups can have up to 50 people');
+  const valid = db.prepare(`SELECT id FROM users WHERE active = 1 AND id IN (${others.map(() => '?').join(',')})`).all(...others).map((u) => u.id);
+  if (valid.length !== others.length) return bad(res, 'Someone you chose is not in this team');
+  let c;
+  if (others.length === 1) {
+    const key = [req.user.id, others[0]].sort((a, b) => a - b).join(':');
+    c = db.prepare('SELECT * FROM conversations WHERE direct_key = ?').get(key);
+    if (!c) {
+      tx(() => {
+        const id = Number(db.prepare("INSERT INTO conversations (kind, direct_key, created_by) VALUES ('direct', ?, ?)").run(key, req.user.id).lastInsertRowid);
+        [req.user.id, others[0]].forEach((u) => db.prepare('INSERT INTO conversation_members (conversation_id, user_id) VALUES (?, ?)').run(id, u));
+        c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(id);
+      });
+    }
+  } else {
+    const name = String(req.body?.name || '').trim().slice(0, 60) || null;
+    tx(() => {
+      const id = Number(db.prepare("INSERT INTO conversations (kind, name, created_by) VALUES ('group', ?, ?)").run(name, req.user.id).lastInsertRowid);
+      [req.user.id, ...others].forEach((u) => db.prepare('INSERT INTO conversation_members (conversation_id, user_id) VALUES (?, ?)').run(id, u));
+      c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(id);
+    });
+    toMembers(c, 'conversation:updated', { id: c.id });
+  }
+  res.status(201).json(conversationOut(c, req.user.id));
+});
+
+r.patch('/conversations/:id', (req, res) => {
+  const c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(Number(req.params.id));
+  if (!c || !isMember(c.id, req.user.id)) return bad(res, 'Chat not found', 404);
+  if (c.kind !== 'group') return bad(res, 'Only group chats can be renamed or changed');
+  const { name, add_user_ids } = req.body || {};
+  if (name !== undefined) db.prepare('UPDATE conversations SET name = ? WHERE id = ?').run(String(name).trim().slice(0, 60) || null, c.id);
+  for (const u of (add_user_ids || []).map(Number)) {
+    if (db.prepare('SELECT 1 FROM users WHERE id = ? AND active = 1').get(u)) db.prepare('INSERT OR IGNORE INTO conversation_members (conversation_id, user_id) VALUES (?, ?)').run(c.id, u);
+  }
+  toMembers(c, 'conversation:updated', { id: c.id });
+  res.json(conversationOut(db.prepare('SELECT * FROM conversations WHERE id = ?').get(c.id), req.user.id));
+});
+
+r.post('/conversations/:id/leave', (req, res) => {
+  const c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(Number(req.params.id));
+  if (!c || c.kind !== 'group') return bad(res, 'Only group chats can be left');
+  db.prepare('DELETE FROM conversation_members WHERE conversation_id = ? AND user_id = ?').run(c.id, req.user.id);
+  toMembers(c, 'conversation:updated', { id: c.id });
+  res.json({ ok: true });
+});
+
+r.get('/conversations/:id/messages', (req, res) => {
+  const id = Number(req.params.id);
+  if (!isMember(id, req.user.id)) return bad(res, 'Chat not found', 404);
+  const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER;
+  const limit = Math.min(Number(req.query.limit) || 50, 200);
+  const rows = db.prepare('SELECT * FROM messages WHERE conversation_id = ? AND id < ? ORDER BY id DESC LIMIT ?').all(id, before, limit);
+  res.json(rows.reverse().map(messageOut));
+});
+
+function postMessage(c, userId, { kind = 'text', body = '', data = {}, clientKey = null }) {
+  if (clientKey) {
+    const dup = db.prepare('SELECT * FROM messages WHERE client_key = ?').get(clientKey);
+    if (dup) return dup;
+  }
+  const info = db.prepare('INSERT INTO messages (conversation_id, user_id, kind, body, data, client_key) VALUES (?, ?, ?, ?, ?, ?)').run(c.id, userId, kind, body, JSON.stringify(data), clientKey);
+  db.prepare('UPDATE conversations SET last_message_at = ? WHERE id = ?').run(now(), c.id);
+  if (userId) db.prepare('INSERT INTO conversation_members (conversation_id, user_id, last_read_id) VALUES (?, ?, ?) ON CONFLICT(conversation_id, user_id) DO UPDATE SET last_read_id = excluded.last_read_id').run(c.id, userId, Number(info.lastInsertRowid));
+  return db.prepare('SELECT * FROM messages WHERE id = ?').get(Number(info.lastInsertRowid));
+}
+const announce = (c, m) => toMembers(c, 'message:new', messageOut(m));
+
+r.post('/conversations/:id/messages', (req, res) => {
+  const c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(Number(req.params.id));
+  if (!c || !isMember(c.id, req.user.id)) return bad(res, 'Chat not found', 404);
+  const body = String(req.body?.body || '').trim();
+  if (!body) return bad(res, 'Write a message first');
+  if (body.length > 8000) return bad(res, 'That message is too long');
+  const m = postMessage(c, req.user.id, { body, clientKey: req.body?.client_key ? String(req.body.client_key).slice(0, 64) : null });
+  announce(c, m);
+  res.status(201).json(messageOut(m));
+});
+
+r.post('/conversations/:id/files', upload, (req, res) => {
+  const c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(Number(req.params.id));
+  if (!c || !isMember(c.id, req.user.id)) return bad(res, 'Chat not found', 404);
+  const f = saveUpload(req);
+  if (f.error) return bad(res, f.error, f.code);
+  let m;
+  tx(() => {
+    m = postMessage(c, req.user.id, { kind: 'file', body: f.name });
+    db.prepare('INSERT INTO attachments (message_id, user_id, name, mime, size, stored) VALUES (?, ?, ?, ?, ?, ?)').run(m.id, req.user.id, f.name, f.mime, f.size, f.stored);
+  });
+  announce(c, m);
+  res.status(201).json(messageOut(m));
+});
+
+r.post('/conversations/:id/read', (req, res) => {
+  const id = Number(req.params.id);
+  if (!isMember(id, req.user.id)) return bad(res, 'Chat not found', 404);
+  const last = Number(req.body?.last_id) || db.prepare('SELECT COALESCE(MAX(id), 0) m FROM messages WHERE conversation_id = ?').get(id).m;
+  db.prepare('INSERT INTO conversation_members (conversation_id, user_id, last_read_id) VALUES (?, ?, ?) ON CONFLICT(conversation_id, user_id) DO UPDATE SET last_read_id = MAX(last_read_id, excluded.last_read_id)').run(id, req.user.id, last);
+  res.json({ ok: true });
+});
+
+r.patch('/messages/:id', (req, res) => {
+  const m = db.prepare('SELECT * FROM messages WHERE id = ?').get(Number(req.params.id));
+  if (!m || m.user_id !== req.user.id || m.kind !== 'text') return bad(res, 'You can only edit your own messages', 403);
+  const body = String(req.body?.body || '').trim();
+  if (!body) return bad(res, 'A message cannot be empty');
+  db.prepare('UPDATE messages SET body = ?, edited_at = ? WHERE id = ?').run(body.slice(0, 8000), now(), m.id);
+  const c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(m.conversation_id);
+  const fresh = messageOut(db.prepare('SELECT * FROM messages WHERE id = ?').get(m.id));
+  toMembers(c, 'message:updated', fresh);
+  res.json(fresh);
+});
+
+/** Delete a message permanently (and its file). Your own, or any message for team admins. */
+r.delete('/messages/:id', (req, res) => {
+  const m = db.prepare('SELECT * FROM messages WHERE id = ?').get(Number(req.params.id));
+  if (!m || !isMember(m.conversation_id, req.user.id)) return bad(res, 'Message not found', 404);
+  if (m.user_id !== req.user.id && req.user.role !== 'admin') return bad(res, 'You can only delete your own messages', 403);
+  const file = db.prepare('SELECT stored FROM attachments WHERE message_id = ?').get(m.id);
+  db.prepare('DELETE FROM messages WHERE id = ?').run(m.id);
+  if (file) fs.rmSync(filePath(file.stored), { force: true });
+  purgeWal();
+  toMembers(db.prepare('SELECT * FROM conversations WHERE id = ?').get(m.conversation_id), 'message:deleted', { id: m.id, conversation_id: m.conversation_id });
+  res.json({ ok: true });
+});
+
+// ---- calls -----------------------------------------------------------------
+/** STUN/TURN servers for calls. A TURN relay (QC_TURN_URL…) lets calls connect through strict office firewalls. */
+r.get('/calls/config', (_req, res) => {
+  const ice = [{ urls: (process.env.QC_STUN_URLS || 'stun:stun.l.google.com:19302,stun:stun.cloudflare.com:3478').split(',') }];
+  if (process.env.QC_TURN_URL) ice.push({ urls: process.env.QC_TURN_URL.split(','), username: process.env.QC_TURN_USER || '', credential: process.env.QC_TURN_PASS || '' });
+  res.json({ iceServers: ice, relay: !!process.env.QC_TURN_URL });
+});
+
+/** Record a call in its chat (called by the realtime layer). */
+export function logCall(convId, userId, data) {
+  const c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(convId);
+  if (!c) return;
+  const m = postMessage(c, userId, { kind: 'call', body: data.video ? 'Video call' : 'Voice call', data });
+  announce(c, m);
+}
+export { isMember as isConversationMember, memberIds as conversationMemberIds };
+export const conversationById = (id) => db.prepare('SELECT * FROM conversations WHERE id = ?').get(Number(id));
+export const directChatWith = (a, b) => {
+  const key = [a, b].sort((x, y) => x - y).join(':');
+  let c = db.prepare('SELECT * FROM conversations WHERE direct_key = ?').get(key);
+  if (!c) {
+    const id = Number(db.prepare("INSERT INTO conversations (kind, direct_key, created_by) VALUES ('direct', ?, ?)").run(key, a).lastInsertRowid);
+    [a, b].forEach((u) => db.prepare('INSERT INTO conversation_members (conversation_id, user_id) VALUES (?, ?)').run(id, u));
+    c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(id);
+  }
+  return c;
+};
+
+// ---- daily progress ----------------------------------------------------------
+// "Progress" on a task = finishing it, moving its status on, raising its %, ticking a checklist item,
+// finishing a subtask, adding a document or logging at least 5 minutes on it.
+const PROGRESS_TYPES = ['checklist_done', 'time_logged', 'file_added'];
+r.get('/progress/me', (req, res) => {
+  const days = Math.min(Number(req.query.days) || 60, 366);
+  const since = localDay(-(days - 1));
+  const mod = sqlLocal();
+  const rows = db.prepare(`
+    SELECT date(a.created_at, ?) d, COALESCE(t.parent_id, a.task_id) tid FROM activity a JOIN tasks t ON t.id = a.task_id
+    WHERE a.user_id = ? AND date(a.created_at, ?) >= ? AND (
+      a.type IN (${PROGRESS_TYPES.map(() => '?').join(',')})
+      OR (a.type = 'changed' AND json_extract(a.data, '$.field') = 'status' AND json_extract(a.data, '$.to') IN ('in_progress', 'review', 'done'))
+      OR (a.type = 'progress' AND COALESCE(json_extract(a.data, '$.to'), 0) > COALESCE(json_extract(a.data, '$.from'), 0))
+    )
+    UNION
+    SELECT date(e.started_at, ?) d, COALESCE(t.parent_id, e.task_id) tid FROM time_entries e JOIN tasks t ON t.id = e.task_id
+    WHERE e.user_id = ? AND date(e.started_at, ?) >= ? AND (julianday(COALESCE(e.ended_at, ?)) - julianday(e.started_at)) * 1440 >= 5
+  `).all(mod, req.user.id, mod, since, ...PROGRESS_TYPES, mod, req.user.id, mod, since, now());
+  const byDay = {};
+  for (const row of rows) (byDay[row.d] ||= new Set()).add(row.tid);
+  res.json({ today: localDay(), days: Object.fromEntries(Object.entries(byDay).map(([d, s]) => [d, [...s]])) });
+});
+
+export default r;

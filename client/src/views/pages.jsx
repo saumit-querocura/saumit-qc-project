@@ -9,6 +9,7 @@ import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { InviteModal } from '../components/Launch.jsx';
 import { BrandingSettings, inviteFromUrl, inviteLink, parseInviteCode, TeamMark, TeamSettings } from '../components/Teams.jsx';
 import { appName, PRODUCT } from '../brand.js';
+import { startCall } from '../components/Calls.jsx';
 import { ACHIEVEMENTS, personalStats, setSound, soundOn, unlockedIds, chime } from '../achievements.js';
 
 // ---------------------------------------------------------------------------
@@ -94,7 +95,7 @@ export function Inbox() {
 
 // ---------------------------------------------------------------------------
 export function Team({ onQuickAdd }) {
-  const { userList, taskList, online, setRoute, isAdmin, updateUser, deleteUser, me, api: callApi, toast, team } = useStore();
+  const { userList, taskList, online, setRoute, isAdmin, updateUser, deleteUser, me, api: callApi, toast, team, startChat } = useStore();
   const [tempPw, setTempPw] = useState(null);
   const [showInactive, setShowInactive] = useState(false);
   const [inviting, setInviting] = useState(false);
@@ -173,6 +174,8 @@ export function Team({ onQuickAdd }) {
               </div>
               <div className="person-actions">
                 {u.active && <button className="btn sm primary" onClick={() => onQuickAdd({ assignee_ids: [u.id] })}><Icon name="plus" size={13} /> Assign a task</button>}
+                {u.active && u.id !== me.id && <button className="btn sm" title={`Message ${u.name}`} onClick={() => startChat([u.id]).catch(() => {})}><Icon name="chat" size={13} /></button>}
+                {u.active && u.id !== me.id && <button className="btn sm" title={`Call ${u.name}`} onClick={() => startCall({ to: [u.id], video: false })}><Icon name="phone" size={13} /></button>}
                 <button className="btn sm ghost" onClick={() => setRoute({ view: 'person', id: u.id })}>View work <Icon name="chevron" size={12} /></button>
               </div>
             </div>

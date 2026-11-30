@@ -12,6 +12,7 @@ import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dr
 import { hydrate, broadcastTask } from './services.js';
 import tasksRouter from './routes/tasks.js';
 import organizeRouter, { deliverDueReminders } from './routes/organize.js';
+import collabRouter, { sweepFiles, removeTeamFiles, storageUsed } from './routes/collab.js';
 import { createBackup, listBackups, startBackupSchedule, integrityOk, backupDir, copyStatus, setCopyDir, purgeBackups, removeTeamBackups, CLOUD } from './backup.js';
 import { cleanBrand, teamPublic } from './brand.js';
 import { notify } from './services.js';
@@ -33,7 +34,7 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), display-capture=(self), geolocation=()');
   if (req.secure || req.headers['x-forwarded-proto'] === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   next();
 });
@@ -274,6 +275,7 @@ app.delete('/api/team', requireRole('admin'), (req, res) => {
   const members = accounts.prepare('SELECT user_id FROM memberships WHERE team_id = ?').all(t.id).map((m) => m.user_id);
   broadcast('team:deleted', { id: t.id });
   removeTeamBackups();
+  removeTeamFiles();
   members.forEach((uid) => dropFromTeam(uid, t.id));
   accounts.prepare('DELETE FROM teams WHERE id = ?').run(t.id);
   closeTeamDb(t.id);
@@ -368,6 +370,7 @@ app.delete('/api/projects/:id', requireRole('admin'), (req, res) => {
     db.prepare('DELETE FROM projects WHERE id = ?').run(id);
   });
   purgeWal();
+  if (withTasks) sweepFiles();
   taskIds.forEach((tid) => broadcast('task:deleted', { id: tid }));
   broadcast('project:deleted', { id });
   res.json({ ok: true, deleted_tasks: taskIds.length });
@@ -413,6 +416,7 @@ app.get('/api/tasks/:id/summary', (req, res) => {
 // ---- tasks ----------------------------------------------------------------
 app.use('/api/tasks', tasksRouter);
 app.use('/api', organizeRouter);
+app.use('/api', collabRouter);
 
 app.get('/api/timer', (req, res) => {
   res.json(db.prepare('SELECT * FROM time_entries WHERE user_id = ? AND ended_at IS NULL').get(req.user.id) || null);
@@ -459,7 +463,7 @@ app.post('/api/notifications/test', (req, res) => {
 
 // ---- admin: backups & health --------------------------------------------
 app.get('/api/admin/status', requireRole('admin'), (_req, res) => {
-  res.json({ ...(CLOUD ? {} : { database: teamDbPath(currentTeam().id), backup_dir: backupDir() }), cloud: CLOUD, integrity_ok: integrityOk(), backup_copy: copyStatus(), backups: listBackups().slice(0, 20), uptime_s: Math.round(process.uptime()), version: VERSION });
+  res.json({ ...(CLOUD ? {} : { database: teamDbPath(currentTeam().id), backup_dir: backupDir() }), cloud: CLOUD, storage_used: storageUsed(), storage_quota: Number(process.env.QC_TEAM_STORAGE_MB || 2048) * 1024 * 1024, integrity_ok: integrityOk(), backup_copy: copyStatus(), backups: listBackups().slice(0, 20), uptime_s: Math.round(process.uptime()), version: VERSION });
 });
 app.patch('/api/admin/backup-copy', requireRole('admin'), (req, res) => {
   if (CLOUD) return bad(res, 'Backups are handled for you on X-factor cloud', 403);
@@ -621,6 +625,7 @@ attachRealtime(server);
 const timers = [];
 if (process.env.QC_DIGEST !== 'off') timers.push(startDigestScheduler());
 if (process.env.QC_BACKUPS !== 'off') timers.push(startBackupSchedule());
+timers.push(setInterval(() => forEachTeam(sweepFiles), 3600e3));
 timers.push(setInterval(() => forEachTeam(deliverDueReminders), Number(process.env.QC_REMINDER_INTERVAL_MS) || 30e3));
 
 // Graceful shutdown: finish in-flight requests and close the database cleanly.

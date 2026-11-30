@@ -1,6 +1,7 @@
 import { WebSocketServer } from 'ws';
 import { verifyToken, teamAccess, resolveTeamId } from './auth.js';
 import { accounts, currentTeamId, now } from './db.js';
+import { handleCallMessage, leaveAllCalls } from './calls.js';
 
 const clients = new Map(); // ws -> { userId, teamId }: each window watches one team
 let wssRef = null;
@@ -31,10 +32,21 @@ export function attachRealtime(server) {
     ws.on('pong', () => (ws.isAlive = true));
     ws.on('close', () => {
       clients.delete(ws);
-      accounts.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), user.id);
-      broadcastPresence(teamId);
+      try { // (the database may already be closed while the server shuts down)
+        if (![...clients.values()].some((c) => c.userId === user.id && c.teamId === teamId)) leaveAllCalls(user.id, teamId);
+        accounts.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), user.id);
+        broadcastPresence(teamId);
+      } catch { /* shutting down */ }
     });
-    ws.on('message', () => {}); // client -> server messages not needed (REST does writes)
+    // Windows only send call signalling over the socket; everything else goes through the REST API.
+    ws.on('message', (raw) => {
+      if (raw.length > 120_000) return;
+      let msg;
+      try { msg = JSON.parse(raw); } catch { return; }
+      if (typeof msg?.type === 'string' && msg.type.startsWith('call:')) {
+        try { handleCallMessage(clients.get(ws) || { userId: user.id, teamId }, msg); } catch (e) { console.error('Call message failed', e); }
+      }
+    });
   });
   const iv = setInterval(() => {
     for (const ws of wss.clients) {
@@ -60,6 +72,11 @@ export function broadcast(type, payload, teamId = currentTeamId()) {
 /** Send an event to one person, in every window they have open (whichever team it shows). */
 export function sendToUser(userId, type, payload) {
   for (const [ws, c] of clients) if (c.userId === userId) send(ws, { type, payload });
+}
+
+/** Send an event to one person, only in windows showing this team. */
+export function sendToUserInTeam(userId, type, payload, teamId = currentTeamId()) {
+  for (const [ws, c] of clients) if (c.userId === userId && c.teamId === teamId) send(ws, { type, payload });
 }
 
 /** Disconnect a person's windows on a team (they were removed from it). */

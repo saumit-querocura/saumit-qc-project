@@ -17,6 +17,8 @@ import ProjectOverview from './views/ProjectOverview.jsx';
 import { ErrorBoundary, HostErrorBanner, OfflineBanner, NotifyPrompt, UpdateBanner } from './components/reliability.jsx';
 import { Inbox, Login, Settings, Team } from './views/pages.jsx';
 import Digest from './views/Digest.jsx';
+import Messages from './views/Messages.jsx';
+import { CallLayer } from './components/Calls.jsx';
 import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx';
 import { inviteFromUrl, TeamGate, TeamSwitcher } from './components/Teams.jsx';
 import { logoOf, useTeamBrand } from './brand.js';
@@ -124,6 +126,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
     saved: [views[route.id]?.name, views[route.id]?.shared ? 'Shared view' : 'Your saved view'],
     all: ['Team board', 'Every task across the team'],
     inbox: ['Inbox', 'Assignments, mentions and updates'],
+    messages: ['Messages', 'Chats and calls with your team'],
     digest: ['Digest', 'Summaries, standups and what needs attention'],
     team: ['People', 'Everyone in this team'],
     settings: ['Settings', ''],
@@ -136,6 +139,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   if (route.view === 'project' && projects[route.id] && projectTab === 'overview') body = <ProjectOverview project={projects[route.id]} onQuickAdd={openQuickAdd} />;
   else if (scope) body = <TasksView key={scope.key} scope={scope} defaultView={route.view === 'my' ? 'list' : 'board'} defaultGroup={route.view === 'my' || route.view === 'person' ? 'due' : 'status'} onQuickAdd={(p) => openQuickAdd({ ...scopePreset(route, me), ...p })} />;
   else if (route.view === 'inbox') body = <Inbox />;
+  else if (route.view === 'messages') body = <Messages />;
   else if (route.view === 'team') body = <Team onQuickAdd={openQuickAdd} />;
   else if (route.view === 'digest') body = <Digest />;
   else if (route.view === 'settings') body = <Settings theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />;
@@ -190,6 +194,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       <TabBar onNewTask={() => openQuickAdd(scopePreset(route, me))} />
       <Toasts />
       <ConfirmDeleteHost />
+      <CallLayer />
     </div>
   );
 }
@@ -263,7 +268,7 @@ function scopePreset(route, me) {
 }
 
 function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
-  const { route, setRoute, me, team, unread, taskList, projectList, viewList, canManage, signOut } = useStore();
+  const { route, setRoute, me, team, unread, chatUnread, taskList, projectList, viewList, canManage, signOut } = useStore();
   const myOpen = taskList.filter((t) => t.assignee_ids.includes(me.id) && t.status !== 'done').length;
   const delegatedWaiting = taskList.filter((t) => t.status !== 'done' && t.assignments?.some((a) => a.assigned_by === me.id && a.user_id !== me.id && a.state === 'pending')).length;
   const projectCounts = useMemo(() => {
@@ -288,6 +293,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
       {item('myday', 'sun', 'My Day')}
       {item('my', 'user', 'My work', myOpen)}
       {item('delegated', 'sub', 'Delegated', delegatedWaiting)}
+      {item('messages', 'chat', 'Messages', chatUnread, true)}
       {item('inbox', 'inbox', 'Inbox', unread, true)}
 
       <div className="nav-section">Team</div>

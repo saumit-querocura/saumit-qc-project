@@ -1,0 +1,307 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useStore } from '../store.jsx';
+import { api, downloadFile, fileUrl, newKey, uploadFile } from '../api.js';
+import { timeAgo, renderMentions } from '../lib.js';
+import { Avatar, AvatarStack, Icon, Modal } from '../components/ui.jsx';
+import { confirmDelete } from '../components/ConfirmDelete.jsx';
+import { startCall } from '../components/Calls.jsx';
+
+const MAX_CALL = 8;
+export const fmtSize = (b) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
+const dayLabel = (iso) => {
+  const d = new Date(iso), t = new Date();
+  const y = new Date(); y.setDate(t.getDate() - 1);
+  if (d.toDateString() === t.toDateString()) return 'Today';
+  if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+};
+const clock = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+
+/** Display name and picture for a chat. */
+export function chatTitle(c, users, me) {
+  if (!c) return '';
+  if (c.kind === 'team') return 'Everyone';
+  const others = c.member_ids.filter((u) => u !== me.id).map((u) => users[u]).filter(Boolean);
+  if (c.kind === 'direct') return others[0]?.name || 'Former member';
+  return c.name || others.map((u) => u.name.split(' ')[0]).join(', ') || 'Group';
+}
+function ChatAvatar({ c, size = 38 }) {
+  const { users, me, team } = useStore();
+  if (c.kind === 'team') return <span className="chat-av team" style={{ width: size, height: size }}><Icon name="team" size={size * 0.45} /></span>;
+  const others = c.member_ids.filter((u) => u !== me.id).map((u) => users[u]).filter(Boolean);
+  if (c.kind === 'direct') return <Avatar user={others[0]} size={size} />;
+  return <span className="chat-av group" style={{ width: size, height: size }}>{others.slice(0, 2).map((u) => <Avatar key={u.id} user={u} size={size * 0.62} />)}{!others.length && <Icon name="team" size={size * 0.45} />}{team && null}</span>;
+}
+const preview = (m, users, me) => {
+  if (!m) return 'No messages yet';
+  const who = m.user_id === me.id ? 'You: ' : '';
+  if (m.kind === 'call') return `${m.data?.missed ? 'Missed ' : ''}${m.data?.video ? 'video call' : 'call'}`;
+  if (m.kind === 'file') return `${who}📎 ${m.body}`;
+  return who + m.body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1');
+};
+
+export default function Messages() {
+  const { route, setRoute, conversationList, conversations, users, me, loadConversations } = useStore();
+  const [newChat, setNewChat] = useState(false);
+  const [q, setQ] = useState('');
+  useEffect(() => { loadConversations().catch(() => {}); }, [loadConversations]);
+  const openId = route.id || null;
+  const open = conversations[openId];
+  const list = conversationList.filter((c) => !q || chatTitle(c, users, me).toLowerCase().includes(q.toLowerCase()));
+  return (
+    <div className={`chat ${open ? 'has-open' : ''}`}>
+      <aside className="chat-list">
+        <div className="cl-head">
+          <div className="search-box"><Icon name="search" size={14} /><input placeholder="Search chats" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <button className="btn sm primary" onClick={() => setNewChat(true)} title="New chat"><Icon name="plus" size={14} /> New</button>
+        </div>
+        <div className="cl-items">
+          {list.map((c) => (
+            <button key={c.id} className={`cl-item ${c.id === openId ? 'on' : ''} ${c.unread ? 'unread' : ''}`} onClick={() => setRoute({ view: 'messages', id: c.id })}>
+              <ChatAvatar c={c} />
+              <span className="cl-text">
+                <span className="cl-row"><b>{chatTitle(c, users, me)}</b><small>{c.last_message ? timeAgo(c.last_message.created_at) : ''}</small></span>
+                <span className="cl-row"><span className="cl-prev">{preview(c.last_message, users, me)}</span>{c.unread > 0 && <span className="count hot">{c.unread}</span>}</span>
+              </span>
+            </button>
+          ))}
+          {!list.length && <div className="hint" style={{ padding: 16 }}>No chats match.</div>}
+        </div>
+      </aside>
+      {open ? <Thread key={open.id} c={open} /> : (
+        <div className="chat-empty">
+          <span className="zero-art"><Icon name="chat" size={30} /></span>
+          <b>Messages</b>
+          <span className="hint">Chat with anyone in the team, one to one or in groups, share files, and start voice or video calls.</span>
+          <button className="btn primary" onClick={() => setNewChat(true)}><Icon name="plus" size={14} /> Start a chat</button>
+        </div>
+      )}
+      {newChat && <NewChatModal onClose={() => setNewChat(false)} />}
+    </div>
+  );
+}
+
+function NewChatModal({ onClose }) {
+  const { userList, me, startChat } = useStore();
+  const [sel, setSel] = useState([]);
+  const [name, setName] = useState('');
+  const [q, setQ] = useState('');
+  const people = userList.filter((u) => u.active && u.id !== me.id && (!q || u.name.toLowerCase().includes(q.toLowerCase())));
+  const toggle = (id) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const go = () => startChat(sel, sel.length > 1 ? name : undefined).then(onClose).catch(() => {});
+  return (
+    <Modal title="New chat" onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!sel.length} onClick={go}>{sel.length > 1 ? 'Create group' : 'Open chat'}</button></>}>
+      <input className="input" autoFocus placeholder="Search people" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="pick-people">
+        {people.map((u) => (
+          <label key={u.id} className={`pp-row ${sel.includes(u.id) ? 'on' : ''}`}>
+            <input type="checkbox" checked={sel.includes(u.id)} onChange={() => toggle(u.id)} />
+            <Avatar user={u} size={30} /><span><b>{u.name}</b><small>{u.title || u.email}</small></span>
+          </label>
+        ))}
+        {!people.length && <span className="hint">No one else here yet. Invite people from the People page.</span>}
+      </div>
+      {sel.length > 1 && <label className="field">Group name <span className="hint" style={{ fontWeight: 500 }}>(optional)</span><input className="input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="e.g. Launch crew" /></label>}
+    </Modal>
+  );
+}
+
+function Thread({ c }) {
+  const { users, me, subscribe, markChatRead, setRoute, toast, isAdmin } = useStore();
+  const [msgs, setMsgs] = useState(null);
+  const [more, setMore] = useState(true);
+  const [pending, setPending] = useState([]); // { key, body, file, progress, error }
+  const [text, setText] = useState('');
+  const [editing, setEditing] = useState(null);
+  const [drag, setDrag] = useState(false);
+  const scroller = useRef(null);
+  const atBottom = useRef(true);
+  const fileInput = useRef(null);
+  const title = chatTitle(c, users, me);
+  const members = c.member_ids.map((u) => users[u]).filter(Boolean);
+  const canCall = c.member_ids.length >= 2 && c.member_ids.length <= MAX_CALL;
+
+  const load = useCallback(async (before) => {
+    const list = await api(`/conversations/${c.id}/messages${before ? `?before=${before}` : ''}`);
+    setMore(list.length === 50);
+    setMsgs((m) => (before ? [...list, ...(m || [])] : list));
+    if (!before && list.length) markChatRead(c.id, list.at(-1).id);
+    return list;
+  }, [c.id, markChatRead]);
+  useEffect(() => { load().catch((e) => toast(e.message, 'error')); }, [load, toast]);
+
+  useEffect(() => subscribe(({ type, payload }) => {
+    if (payload?.conversation_id !== c.id) return;
+    if (type === 'message:new') {
+      setMsgs((m) => (m && !m.some((x) => x.id === payload.id) ? [...m, payload] : m));
+      if (document.hasFocus()) markChatRead(c.id, payload.id);
+    }
+    if (type === 'message:updated') setMsgs((m) => m?.map((x) => (x.id === payload.id ? payload : x)));
+    if (type === 'message:deleted') setMsgs((m) => m?.filter((x) => x.id !== payload.id));
+  }), [subscribe, c.id, markChatRead]);
+  useEffect(() => {
+    const f = () => msgs?.length && markChatRead(c.id, msgs.at(-1).id);
+    window.addEventListener('focus', f);
+    return () => window.removeEventListener('focus', f);
+  }, [msgs, c.id, markChatRead]);
+
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el && atBottom.current) el.scrollTop = el.scrollHeight;
+  }, [msgs, pending]);
+  const onScroll = async (e) => {
+    const el = e.currentTarget;
+    atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    if (el.scrollTop < 60 && more && msgs?.length) {
+      const h = el.scrollHeight;
+      setMore(false);
+      await load(msgs[0].id).catch(() => {});
+      requestAnimationFrame(() => { el.scrollTop = el.scrollHeight - h; });
+    }
+  };
+
+  // Sending: shown at once, retried safely (the server ignores duplicates of the same key)
+  const sendText = async (body, key = newKey()) => {
+    setPending((p) => [...p.filter((x) => x.key !== key), { key, body }]);
+    atBottom.current = true;
+    try {
+      const m = await api(`/conversations/${c.id}/messages`, { method: 'POST', body: { body, client_key: key } });
+      setMsgs((list) => (list && !list.some((x) => x.id === m.id) ? [...list, m] : list));
+      setPending((p) => p.filter((x) => x.key !== key));
+    } catch (e) {
+      setPending((p) => p.map((x) => (x.key === key ? { ...x, error: e.message } : x)));
+    }
+  };
+  const sendFiles = async (files) => {
+    for (const file of files) {
+      const key = newKey();
+      setPending((p) => [...p, { key, file, progress: 0 }]);
+      atBottom.current = true;
+      try {
+        const m = await uploadFile(`/conversations/${c.id}/files`, file, (progress) => setPending((p) => p.map((x) => (x.key === key ? { ...x, progress } : x))));
+        setMsgs((list) => (list && !list.some((x) => x.id === m.id) ? [...list, m] : list));
+        setPending((p) => p.filter((x) => x.key !== key));
+      } catch (e) { setPending((p) => p.map((x) => (x.key === key ? { ...x, error: e.message } : x))); }
+    }
+  };
+  const submit = () => {
+    const body = text.trim();
+    if (!body) return;
+    if (editing) {
+      api(`/messages/${editing}`, { method: 'PATCH', body: { body } }).then((m) => setMsgs((l) => l.map((x) => (x.id === m.id ? m : x)))).catch((e) => toast(e.message, 'error'));
+      setEditing(null);
+    } else sendText(body);
+    setText('');
+  };
+  const remove = async (m) => {
+    if (!(await confirmDelete({ title: 'Delete this message?', what: m.kind === 'file' ? m.body : m.body.slice(0, 140), removes: [m.kind === 'file' ? 'The message and its file, for everyone' : 'The message, for everyone in this chat'], backupNote: false }))) return;
+    api(`/messages/${m.id}`, { method: 'DELETE' }).then(() => setMsgs((l) => l.filter((x) => x.id !== m.id))).catch((e) => toast(e.message, 'error'));
+  };
+
+  const rows = useMemo(() => {
+    const out = [];
+    let last = null;
+    for (const m of msgs || []) {
+      const day = dayLabel(m.created_at);
+      if (day !== last?.day) out.push({ sep: day, key: `d-${m.id}` });
+      const grouped = last && last.m.user_id === m.user_id && m.kind !== 'call' && last.m.kind !== 'call' && day === last.day && new Date(m.created_at) - new Date(last.m.created_at) < 5 * 60e3;
+      out.push({ m, grouped, key: m.id });
+      last = { m, day };
+    }
+    return out;
+  }, [msgs]);
+
+  return (
+    <section className={`chat-thread ${drag ? 'drag' : ''}`}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDrag(true); } }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDrag(false); }}
+      onDrop={(e) => { e.preventDefault(); setDrag(false); if (e.dataTransfer.files.length) sendFiles([...e.dataTransfer.files]); }}>
+      <header className="ct-head">
+        <button className="icon-btn ct-back" onClick={() => setRoute({ view: 'messages' })} aria-label="Back to chats"><Icon name="chevron" size={16} style={{ transform: 'rotate(180deg)' }} /></button>
+        <ChatAvatar c={c} size={36} />
+        <div className="ct-title"><b>{title}</b><small>{c.kind === 'direct' ? (members.find((u) => u.id !== me.id)?.title || 'Direct message') : `${members.length} people`}</small></div>
+        {c.kind !== 'direct' && <AvatarStack ids={c.member_ids} size={24} max={5} />}
+        {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: false })} title="Voice call"><Icon name="phone" size={14} /> Call</button>}
+        {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: true })} title="Video call"><Icon name="video" size={14} /></button>}
+      </header>
+      <div className="ct-body" ref={scroller} onScroll={onScroll}>
+        {msgs === null && <div className="skeleton-list">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>}
+        {msgs?.length === 0 && !pending.length && <div className="ct-start"><ChatAvatar c={c} size={56} /><b>{title}</b><span className="hint">{c.kind === 'team' ? 'Everyone in the team is here. Say hello!' : 'This is the start of your conversation.'}</span></div>}
+        {rows.map((r) => (r.sep ? <div key={r.key} className="ct-day"><span>{r.sep}</span></div> : (
+          <MessageRow key={r.key} m={r.m} grouped={r.grouped} users={users} me={me}
+            onEdit={() => { setEditing(r.m.id); setText(r.m.body); }} onDelete={() => remove(r.m)} canDelete={r.m.user_id === me.id || isAdmin} />
+        )))}
+        {pending.map((p) => (
+          <div key={p.key} className="msg mine pending">
+            <div className="bubble">
+              {p.file ? <span className="file-chip"><Icon name="file" size={14} /> {p.file.name} · {p.error ? '' : `${Math.round((p.progress || 0) * 100)}%`}</span> : p.body}
+              {p.error && <span className="msg-err">{p.error} {p.body && <button onClick={() => sendText(p.body, p.key)}>Retry</button>} <button onClick={() => setPending((x) => x.filter((y) => y.key !== p.key))}>Dismiss</button></span>}
+            </div>
+          </div>
+        ))}
+      </div>
+      <footer className="ct-compose">
+        {editing && <div className="ct-editing">Editing message <button className="btn ghost sm" onClick={() => { setEditing(null); setText(''); }}>Cancel</button></div>}
+        <button className="icon-btn" title="Attach files" onClick={() => fileInput.current?.click()}><Icon name="paperclip" size={18} /></button>
+        <input ref={fileInput} type="file" multiple hidden onChange={(e) => { sendFiles([...e.target.files]); e.target.value = ''; }} />
+        <textarea rows={1} placeholder={`Message ${title}`} value={text}
+          onChange={(e) => { setText(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`; }}
+          onPaste={(e) => { const files = [...e.clipboardData.files]; if (files.length) { e.preventDefault(); sendFiles(files); } }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } if (e.key === 'Escape' && editing) { setEditing(null); setText(''); } }} />
+        <button className="btn primary send-btn" disabled={!text.trim()} onClick={submit} title="Send (Enter)"><Icon name="send" size={16} /></button>
+      </footer>
+      {drag && <div className="drop-hint"><Icon name="paperclip" size={22} /> Drop files to send them to {title}</div>}
+    </section>
+  );
+}
+
+function MessageRow({ m, grouped, users, me, onEdit, onDelete, canDelete }) {
+  const mine = m.user_id === me.id;
+  const u = users[m.user_id];
+  if (m.kind === 'call') {
+    const d = m.data || {};
+    return (
+      <div className={`msg-call ${d.missed ? 'missed' : ''}`}>
+        <Icon name={d.video ? 'video' : 'phone'} size={14} />
+        {d.missed ? `Missed ${d.video ? 'video ' : ''}call from ${users[m.user_id]?.name?.split(' ')[0] || 'someone'}` : `${d.video ? 'Video' : 'Voice'} call · ${Math.floor((d.duration_s || 0) / 60)}m ${(d.duration_s || 0) % 60}s`}
+        <small>{clock(m.created_at)}</small>
+      </div>
+    );
+  }
+  return (
+    <div className={`msg ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''}`}>
+      {!mine && <span className="msg-av">{!grouped && <Avatar user={u} size={30} />}</span>}
+      <div className="msg-main">
+        {!grouped && <div className="msg-meta">{!mine && <b>{u?.name || 'Former member'}</b>}<small>{clock(m.created_at)}{m.edited_at ? ' · edited' : ''}</small></div>}
+        <div className="bubble">
+          {m.kind === 'file' && m.file ? <FileView file={m.file} /> : m.kind === 'file' ? <span className="hint">File removed</span>
+            : renderMentions(m.body, users).map((p, i) => (typeof p === 'string' ? <Linkify key={i} text={p} /> : <span key={i} className="mention">@{p.mention}</span>))}
+        </div>
+      </div>
+      <span className="msg-actions">
+        {mine && m.kind === 'text' && <button title="Edit" onClick={onEdit}><Icon name="edit" size={13} /></button>}
+        {canDelete && <button title="Delete" onClick={onDelete}><Icon name="trash" size={13} /></button>}
+      </span>
+    </div>
+  );
+}
+
+function Linkify({ text }) {
+  const parts = text.split(/(https?:\/\/[^\s<]+)/g);
+  return parts.map((p, i) => (/^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer noopener">{p}</a> : p));
+}
+
+/** A shared file: images preview inline, everything else is a download chip. */
+export function FileView({ file, compact }) {
+  const [src, setSrc] = useState(null);
+  const img = /^image\/(png|jpeg|gif|webp)$/.test(file.mime);
+  useEffect(() => { if (img) fileUrl(file.id, true).then(setSrc).catch(() => {}); }, [file.id, img]);
+  if (img && src && !compact) return <button className="file-img" onClick={() => downloadFile(file)} title={`Download ${file.name}`}><img src={src} alt={file.name} /></button>;
+  return (
+    <button className="file-chip" onClick={() => downloadFile(file).catch(() => {})} title="Download">
+      {img && src ? <img src={src} alt="" /> : <span className="fc-ext">{(file.name.split('.').pop() || 'file').slice(0, 4).toUpperCase()}</span>}
+      <span className="fc-name"><b>{file.name}</b><small>{fmtSize(file.size)}</small></span>
+      <Icon name="download" size={14} />
+    </button>
+  );
+}

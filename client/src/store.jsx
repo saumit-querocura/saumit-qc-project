@@ -11,6 +11,7 @@ const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
 const initial = {
   loaded: false, me: null, team: {}, users: {}, projects: {}, labels: {}, tasks: {},
   online: [], timer: null, unread: 0, notifications: null, connected: false, activity: [], templates: {}, views: {},
+  conversations: {},
 };
 
 function reducer(s, a) {
@@ -19,6 +20,15 @@ function reducer(s, a) {
       return { ...s, loaded: true, me: a.data.me, team: a.data.team, users: byId(a.data.users), projects: byId(a.data.projects),
         labels: byId(a.data.labels), tasks: byId(a.tasks), online: a.data.online, timer: a.data.timer, unread: a.data.unread, templates: byId(a.data.templates || []), views: byId(a.data.views || []) };
     case 'reset': return initial;
+    case 'conversations': return { ...s, conversations: byId(a.list) };
+    case 'conversation': return { ...s, conversations: { ...s.conversations, [a.c.id]: { ...s.conversations[a.c.id], ...a.c } } };
+    case 'conversation:read': return s.conversations[a.id] ? { ...s, conversations: { ...s.conversations, [a.id]: { ...s.conversations[a.id], unread: 0 } } } : s;
+    case 'message:new': {
+      const c = s.conversations[a.m.conversation_id];
+      if (!c) return s;
+      const unread = a.mine || a.open ? 0 : (c.unread || 0) + 1;
+      return { ...s, conversations: { ...s.conversations, [c.id]: { ...c, last_message: a.m, last_message_at: a.m.created_at, unread } } };
+    }
     case 'task': return a.task ? { ...s, tasks: { ...s.tasks, [a.task.id]: { ...s.tasks[a.task.id], ...a.task } } } : s;
     case 'tasks': return { ...s, tasks: { ...s.tasks, ...byId(a.tasks) } };
     case 'task:deleted': {
@@ -88,6 +98,8 @@ export function StoreProvider({ children }) {
   }, []);
   const [toasts, setToasts] = useState([]);
   const [route, setRoute] = useState({ view: 'home' });
+  const routeRef = useRef(route);
+  routeRef.current = route;
   const [openTaskId, setOpenTaskId] = useState(null);
   const [focusTaskId, setFocusTaskId] = useState(null);
   const listeners = useRef(new Set());
@@ -134,8 +146,9 @@ export function StoreProvider({ children }) {
   }, [signOut]);
 
   const boot = useCallback(async () => {
-    const [data, tasks] = await Promise.all([api('/bootstrap'), api('/tasks?parent=any')]);
+    const [data, tasks, convs] = await Promise.all([api('/bootstrap'), api('/tasks?parent=any'), api('/conversations').catch(() => [])]);
     dispatch({ type: 'boot', data, tasks });
+    dispatch({ type: 'conversations', list: convs });
     if (data.teams) setTeams(data.teams);
     desktop?.setBadge?.(data.unread);
     // Catch up on notifications that arrived while this device was offline or the app was closed
@@ -168,6 +181,24 @@ export function StoreProvider({ children }) {
       }
       if (type === 'teams:changed' || type === 'team:deleted') { loadTeams().catch(() => {}); if (type === 'team:deleted') chooseTeam(null, 'That team was deleted by its admin.'); return; }
       if (type === 'team:updated') setTeams((list) => list?.map((t) => (t.id === payload.id ? { ...t, ...payload } : t)));
+      if (type === 'message:new') {
+        const st = stateRef.current;
+        const mine = payload.user_id === st.me?.id;
+        const r = routeRef.current;
+        const open = r.view === 'messages' && r.id === payload.conversation_id && document.hasFocus();
+        if (!st.conversations[payload.conversation_id]) api('/conversations').then((list) => dispatch({ type: 'conversations', list })).catch(() => {});
+        dispatch({ type: 'message:new', m: payload, mine, open });
+        if (!mine && !open && payload.kind !== 'call') {
+          const who = st.users[payload.user_id]?.name || 'Someone';
+          const c = st.conversations[payload.conversation_id];
+          const where = c?.kind === 'team' ? ' in Everyone' : c?.kind === 'group' ? ` in ${c.name || 'a group'}` : '';
+          const text = payload.kind === 'file' ? `sent a file: ${payload.body}` : payload.body;
+          const go = () => setRoute({ view: 'messages', id: payload.conversation_id });
+          showSystemNotification({ type: 'message', message: `${who}${where}: ${text}`.slice(0, 240) }, go);
+          if (!document.hasFocus() || r.view !== 'messages') toast(`${who}${where}: ${text}`.slice(0, 140), 'notify', { label: 'Reply', run: go });
+        }
+      }
+      if (type === 'conversation:updated') api('/conversations').then((list) => dispatch({ type: 'conversations', list })).catch(() => {});
       if (type === 'task:created' || type === 'task:updated') dispatch({ type: 'task', task: payload });
       else if (type === 'task:deleted') dispatch({ type: 'task:deleted', id: payload.id });
       else if (type === 'user:updated') dispatch({ type: 'user', user: payload });
@@ -349,6 +380,20 @@ export function StoreProvider({ children }) {
         const r = await run(api(`/notifications/${id}`, { method: 'DELETE' }));
         dispatch({ type: 'notification:deleted', id, unread: r.unread });
       },
+      async loadConversations() { dispatch({ type: 'conversations', list: await run(api('/conversations')) }); },
+      async startChat(userIds, name) {
+        const c = await run(api('/conversations', { method: 'POST', body: { user_ids: userIds, name } }));
+        dispatch({ type: 'conversation', c });
+        setRoute({ view: 'messages', id: c.id });
+        return c;
+      },
+      markChatRead(id, lastId) { dispatch({ type: 'conversation:read', id }); return api(`/conversations/${id}/read`, { method: 'POST', body: { last_id: lastId } }).catch(() => {}); },
+      async transferTask(id, toUserId, note, fromUserId) {
+        const t = await run(api(`/tasks/${id}/transfer`, { method: 'POST', body: { to_user_id: toUserId, note, from_user_id: fromUserId } }));
+        dispatch({ type: 'task', task: t });
+        toast('Task transferred', 'success');
+        return t;
+      },
       async clearNotifications() {
         await run(api('/notifications', { method: 'DELETE' }));
         dispatch({ type: 'notification:deleted', id: null, unread: 0 });
@@ -393,12 +438,14 @@ export function StoreProvider({ children }) {
     viewList: useMemo(() => Object.values(s.views).sort((a, b) => a.position - b.position), [s.views]),
     canManage: s.me && ['admin', 'manager'].includes(s.me.role),
     isAdmin: s.me?.role === 'admin',
+    conversationList: useMemo(() => Object.values(s.conversations).sort((a, b) => (a.kind === 'team' ? -1 : b.kind === 'team' ? 1 : String(b.last_message_at).localeCompare(String(a.last_message_at)))), [s.conversations]),
+    chatUnread: useMemo(() => Object.values(s.conversations).reduce((n, c) => n + (c.unread || 0), 0), [s.conversations]),
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 function showSystemNotification(n, onClick) {
-  const title = { reminder: 'Reminder', digest: 'Your morning brief', assigned: 'New task for you', mention: 'You were mentioned', nudge: 'Friendly nudge', declined: 'Task declined', accepted: 'Task accepted', test: `${document.title.split(' · ')[0] || 'X-factor'} notifications` }[n.type] || document.title.split(' · ')[0] || 'X-factor';
+  const title = { reminder: 'Reminder', digest: 'Your morning brief', assigned: 'New task for you', mention: 'You were mentioned', nudge: 'Friendly nudge', declined: 'Task declined', accepted: 'Task accepted', test: `${document.title.split(' · ')[0] || 'X-factor'} notifications`, message: 'New message', deadline: 'Deadline changed', call: 'Incoming call' }[n.type] || document.title.split(' · ')[0] || 'X-factor';
   if (desktop?.notify) return desktop.notify({ title, body: n.message, taskId: n.task_id, view: n.type === 'digest' ? 'digest' : n.type === 'summary' ? 'inbox' : null });
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   if (document.hasFocus() && n.type !== 'test') return; // the in-app toast already shows it

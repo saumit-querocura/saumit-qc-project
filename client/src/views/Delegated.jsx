@@ -77,8 +77,11 @@ export default function Delegated({ onQuickAdd }) {
                       {a.state === 'pending' && t.status !== 'done' ? <span className="tag warn">Waiting to accept · sent {timeAgo(a.assigned_at)}</span> : <StatusPill status={t.status} />}
                       {t.is_blocked && <span className="tag danger"><Icon name="lock" size={11} /> Blocked</span>}
                       <DueChip task={t} />
+                      {t.deadline_changes > 0 && t.status !== 'done' && <span className="moved-badge" title="Open the task to see who moved it and why"><Icon name="calendar" size={10} />deadline moved{t.deadline_changes > 1 ? ` ×${t.deadline_changes}` : ''}</span>}
                     </span>
+                    {t.status !== 'done' && t.progress_pct > 0 && <span className="plan-progress" title={`${t.progress_pct}% done`}><i style={{ width: `${t.progress_pct}%` }} /></span>}
                   </div>
+                  {t.status !== 'done' && <span className="dl-pct">{t.progress_pct}%</span>}
                   <NudgeButton task={t} className="btn ghost sm" />
                 </li>
               ))}
