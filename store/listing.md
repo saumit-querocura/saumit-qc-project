@@ -20,6 +20,8 @@ X-factor is where your team plans, assigns and finishes work together, all in on
 
 Assign a task to anyone in seconds. Pick how urgent it is, and whether it's due by a date or runs from one time to another. The person you assign gets notified and accepts it. Track progress with checklists, or drag a progress bar. When a deadline has to move, X-factor asks why and tells whoever handed the task out, so nothing slips quietly.
 
+Write it down together. Notebooks hold meeting notes, plans, guides and journals: keep them private, share them with a few people, or open them to the whole team. Type / for headings, checklists, callouts, tables and images.
+
 Talk without switching apps. Chat one-to-one, in groups or with everyone, share files, react, @mention people, and start voice or video calls with screen sharing. Messages and calls reach you even when the app is closed.
 
 Make it yours. Add your logo and colours, choose a font and give the app your own name, and the whole app takes on your look for everyone in your team. Be part of as many teams as you like with one account.
@@ -37,6 +39,7 @@ Progress from checklists, or set by hand
 Deadline changes with a reason, so the delegator is told
 Transfer a task to someone else in two clicks
 Documents on tasks, plus one Files page for everything
+Notebooks: private, shared or team pages with rich formatting
 Team chat, direct and group messages with reactions and @mentions
 Voice and video calls with screen sharing
 Notifications even when the app is closed

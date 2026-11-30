@@ -42,6 +42,7 @@ export function Inbox() {
   const open = (n) => {
     if (!n.read) markRead([n.id]);
     if (n.link?.startsWith('chat:')) setRoute({ view: 'messages', id: Number(n.link.slice(5)) });
+    else if (n.link?.startsWith('page:')) setRoute({ view: 'notebooks', page: Number(n.link.slice(5)) });
     else if (n.task_id && tasks[n.task_id]) setOpenTaskId(n.task_id);
     else if (n.type === 'digest') setRoute({ view: 'digest' });
   };

@@ -151,9 +151,9 @@ export function StoreProvider({ children }) {
     if (!authed) return;
     try {
       const q = new URLSearchParams(location.search);
-      const t = { team: q.get('team'), chat: q.get('chat'), task: q.get('task'), call: q.get('call') };
-      if (t.team || t.chat || t.task || t.call) {
-        ['team', 'chat', 'task', 'call'].forEach((k) => q.delete(k));
+      const t = { team: q.get('team'), chat: q.get('chat'), task: q.get('task'), call: q.get('call'), page: q.get('page') };
+      if (t.team || t.chat || t.task || t.call || t.page) {
+        ['team', 'chat', 'task', 'call', 'page'].forEach((k) => q.delete(k));
         history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : ''));
         openTarget(t);
       }
@@ -167,6 +167,7 @@ export function StoreProvider({ children }) {
     if (!t || !s.loaded || (t.team && Number(t.team) !== teamId)) return;
     pendingOpen.current = null;
     if (t.chat) setRoute({ view: 'messages', id: Number(t.chat) });
+    else if (t.page) setRoute({ view: 'notebooks', page: Number(t.page) });
     else if (t.task) setOpenTaskId(Number(t.task));
     // (a call rings by itself as soon as this window connects)
   });

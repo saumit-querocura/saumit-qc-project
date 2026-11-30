@@ -20,6 +20,7 @@ import { Inbox, Login, Settings, Team } from './views/pages.jsx';
 import Digest from './views/Digest.jsx';
 import Messages from './views/Messages.jsx';
 import Files from './views/Files.jsx';
+import Notebooks from './views/Notebooks.jsx';
 import { CallLayer } from './components/Calls.jsx';
 import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx';
 import { inviteFromUrl, TeamGate, TeamSwitcher } from './components/Teams.jsx';
@@ -134,6 +135,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
     inbox: ['Inbox', 'Assignments, mentions and updates'],
     messages: ['Messages', 'Chats and calls with your team'],
     files: ['Files', 'Every document shared on tasks and in chats'],
+    notebooks: route.id ? ['', ''] : ['Notebooks', 'Notes for you, for a few people, or for the whole team'],
     digest: ['Digest', 'Summaries, standups and what needs attention'],
     team: ['People', 'Everyone in this team'],
     settings: ['Settings', ''],
@@ -148,6 +150,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   else if (route.view === 'inbox') body = <Inbox />;
   else if (route.view === 'messages') body = <Messages />;
   else if (route.view === 'files') body = <Files />;
+  else if (route.view === 'notebooks') body = <Notebooks />;
   else if (route.view === 'team') body = <Team onQuickAdd={openQuickAdd} />;
   else if (route.view === 'digest') body = <Digest />;
   else if (route.view === 'settings') body = <Settings theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />;
@@ -160,7 +163,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
     <div className="app">
       <Sidebar onNewProject={() => setProjectModal({})} onEditProject={(p) => setProjectModal(p)} toggleTheme={toggleTheme} onNewTask={() => openQuickAdd(scopePreset(route, me))} />
       <main className="main">
-        <header className={`topbar ${route.view === 'home' ? 'bare' : ''}`}>
+        <header className={`topbar ${route.view === 'home' || (route.view === 'notebooks' && route.id) ? 'bare' : ''} ${route.view === 'notebooks' && route.id ? 'nb-topbar' : ''}`}>
           <div style={{ minWidth: 0 }}>
             <h1>
               {route.view === 'project' && projects[route.id] && <i className="dot" style={{ background: projects[route.id].color, width: 12, height: 12 }} />}
@@ -191,7 +194,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
         <VersionBanner />
         <NotifyPrompt />
         <PageTip view={route.view} />
-        <ErrorBoundary key={route.view + (route.id || '')}><div className="view-enter">{body}</div></ErrorBoundary>
+        <ErrorBoundary key={route.view + (route.view === 'notebooks' ? '' : route.id || '')}><div className="view-enter">{body}</div></ErrorBoundary>
       </main>
       {openTaskId && !focusTaskId && <TaskDrawer key={openTaskId} id={openTaskId} onClose={() => setOpenTaskId(null)} />}
       {focusTaskId && <FocusMode key={focusTaskId} id={focusTaskId} onClose={() => setFocusTaskId(null)} />}
@@ -220,7 +223,7 @@ function TabBar({ onNewTask }) {
       <Icon name={icon} size={19} />{label}{badge > 0 && <span className="badge">{badge}</span>}
     </button>
   );
-  const others = [['inbox', 'inbox', 'Inbox', unread], ['myday', 'sun', 'My Day'], ['all', 'board', 'Team board'], ['delegated', 'sub', 'Delegated'], ['files', 'paperclip', 'Files'], ['digest', 'activity', 'Digest'], ['dashboard', 'flag', 'Insights'], ['team', 'team', 'People'], ['settings', 'settings', 'Settings']];
+  const others = [['inbox', 'inbox', 'Inbox', unread], ['myday', 'sun', 'My Day'], ['all', 'board', 'Team board'], ['delegated', 'sub', 'Delegated'], ['notebooks', 'book', 'Notebooks'], ['files', 'paperclip', 'Files'], ['digest', 'activity', 'Digest'], ['dashboard', 'flag', 'Insights'], ['team', 'team', 'People'], ['settings', 'settings', 'Settings']];
   const inMore = others.some(([v]) => v === route.view);
   return (
     <>
@@ -328,6 +331,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
 
       <div className="nav-section">Team</div>
       {item('all', 'board', 'Team board')}
+      {item('notebooks', 'book', 'Notebooks')}
       {item('files', 'paperclip', 'Files')}
       {item('digest', 'activity', 'Digest')}
       {item('dashboard', 'flag', 'Insights')}

@@ -135,6 +135,7 @@ export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
       { group: 'Go to', label: 'Insights', icon: 'flag', run: () => setRoute({ view: 'dashboard' }) },
       { group: 'Go to', label: 'Inbox', icon: 'inbox', run: () => setRoute({ view: 'inbox' }) },
       { group: 'Go to', label: 'Messages', icon: 'chat', run: () => setRoute({ view: 'messages' }) },
+      { group: 'Go to', label: 'Notebooks', icon: 'book', run: () => setRoute({ view: 'notebooks' }) },
       { group: 'Go to', label: 'Files: every shared document', icon: 'paperclip', run: () => setRoute({ view: 'files' }) },
       { group: 'Go to', label: 'Delegated: work I assigned', icon: 'sub', run: () => setRoute({ view: 'delegated' }) },
       { group: 'Go to', label: 'Digest & standup notes', icon: 'activity', run: () => setRoute({ view: 'digest' }) },
@@ -153,7 +154,8 @@ export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
     const more = (remote?.tasks || []).filter((t) => !seen.has(t.id)).map((t) => ({ group: 'Tasks', label: t.title, task: t, hint: 'matched in the description', run: () => setOpenTaskId(t.id) }));
     const msgs = (remote?.messages || []).map((m) => ({ group: 'Messages', icon: 'chat', label: `${users[m.user_id]?.name?.split(' ')[0] || 'Someone'}: ${m.body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1')}`, run: () => setRoute({ view: 'messages', id: m.conversation_id }) }));
     const files = (remote?.files || []).map((f) => ({ group: 'Files', icon: 'paperclip', label: f.name, hint: f.task_title ? `on “${f.task_title}”` : 'in a chat', run: () => (f.task_id ? setOpenTaskId(f.task_id) : setRoute({ view: 'messages', id: f.conversation_id })) }));
-    return s ? [...tasks, ...more, ...msgs, ...files, ...nav] : [...nav.slice(0, 8), ...tasks];
+    const pages = (remote?.pages || []).map((p) => ({ group: 'Notebook pages', icon: 'book', label: `${p.icon || '📄'} ${p.title || 'Untitled'}`, hint: `${p.nb_icon} ${p.nb_title}`, run: () => setRoute({ view: 'notebooks', id: p.notebook_id, page: p.id }) }));
+    return s ? [...tasks, ...more, ...pages, ...msgs, ...files, ...nav] : [...nav.slice(0, 8), ...tasks];
   }, [q, taskList, projectList, userList, onQuickAdd, setRoute, setOpenTaskId, toggleTheme, remote, users]);
 
   useEffect(() => setHl(0), [q]);
@@ -164,7 +166,7 @@ export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
     <div className="modal-wrap">
       <div className="scrim" onClick={onClose} />
       <div className="modal palette" role="dialog" aria-label="Command palette">
-        <input autoFocus className="input" placeholder="Search tasks, messages, files, people, projects or actions…" value={q} onChange={(e) => setQ(e.target.value)}
+        <input autoFocus className="input" placeholder="Search tasks, notes, messages, files, people or actions…" value={q} onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') onClose();
             if (e.key === 'ArrowDown') { e.preventDefault(); setHl((h) => Math.min(h + 1, items.length - 1)); }

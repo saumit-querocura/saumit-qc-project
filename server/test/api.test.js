@@ -824,3 +824,66 @@ test('catch-up: description points and tidy suggestion, and adding many checklis
   assert.deepEqual(s2.description.points.map((p) => p.on_checklist), [true, true, false]);
   assert.ok(s2.lines.some((l) => /1 not on the checklist yet/.test(l)));
 });
+
+test('notebooks: private, shared with chosen people, or whole team; pages, conflicts, history, images, search', async () => {
+  const doc = (text, extra = []) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }, ...extra] }] });
+  // Private: only Ada
+  const mine = (await call('ada', 'POST', '/notebooks', { title: 'My journal', icon: '🌱', visibility: 'private', first_page: { title: 'Day 1', content: doc('secret plans') } })).data;
+  assert.ok(mine.first_page_id);
+  assert.equal((await call('ben', 'GET', `/notebooks/${mine.id}`)).status, 404);
+  assert.equal((await call('ben', 'GET', `/pages/${mine.first_page_id}`)).status, 404);
+  // Shared with Ben (edit) and Cy (view)
+  const shared = (await call('ada', 'POST', '/notebooks', { title: 'Launch plan', visibility: 'people', members: [{ user_id: ids.ben, role: 'edit' }, { user_id: ids.cy, role: 'view' }] })).data;
+  assert.ok((await call('ben', 'GET', '/notifications')).data.some((n) => /shared the notebook “Launch plan”/.test(n.message) && n.link === `page:${shared.first_page_id}`));
+  const benList = (await call('ben', 'GET', '/notebooks')).data.notebooks.map((n) => n.title);
+  assert.ok(benList.includes('Launch plan') && !benList.includes('My journal'));
+  const pg = (await call('ben', 'GET', `/pages/${shared.first_page_id}`)).data;
+  assert.equal(pg.access, 'edit');
+  const saved = await call('ben', 'PATCH', `/pages/${pg.id}`, { title: 'Kick-off', content: doc('Hello ', [{ type: 'mention', attrs: { id: ids.ada, label: 'Ada' } }]), base_version: pg.version });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.data.version, pg.version + 1);
+  assert.ok((await call('ada', 'GET', '/notifications')).data.some((n) => /mentioned you in “Kick-off”/.test(n.message)));
+  assert.equal((await call('cy', 'PATCH', `/pages/${pg.id}`, { content: doc('nope') })).status, 403, 'viewers cannot edit');
+  // Someone else saved in between: a conflict, not a silent overwrite
+  const conflict = await call('ada', 'PATCH', `/pages/${pg.id}`, { content: doc('old copy'), base_version: pg.version });
+  assert.equal(conflict.status, 409);
+  assert.equal(conflict.data.page.title, 'Kick-off');
+  // History: Ada's save after Ben's keeps Ben's text as a version, which can be restored
+  await call('ada', 'PATCH', `/pages/${pg.id}`, { content: doc('Ada rewrote it'), base_version: saved.data.version });
+  const versions = (await call('ada', 'GET', `/pages/${pg.id}/versions`)).data;
+  assert.ok(versions.length >= 1);
+  const restored = (await call('ada', 'POST', `/pages/${pg.id}/versions/${versions[0].id}/restore`)).data;
+  assert.match(JSON.stringify(restored.content), /Hello /);
+  // Subpages, move, duplicate, delete
+  const sub = (await call('ben', 'POST', `/notebooks/${shared.id}/pages`, { title: 'Budget', parent_id: pg.id })).data;
+  assert.equal(sub.parent_id, pg.id);
+  assert.equal((await call('ben', 'POST', `/pages/${pg.id}/move`, { parent_id: sub.id })).status, 400, 'no page inside itself');
+  const copy = (await call('ben', 'POST', `/pages/${sub.id}/duplicate`)).data;
+  assert.equal(copy.title, 'Budget (copy)');
+  assert.equal((await call('ben', 'DELETE', `/pages/${copy.id}`)).status, 200);
+  // Images: only people who can open the notebook can see them
+  const img = await fetch(`${BASE}/pages/${pg.id}/images`, { method: 'POST', headers: { Authorization: `Bearer ${tokens.ben}`, 'X-Team': String(ids.team), 'Content-Type': 'application/octet-stream', 'X-File-Name': 'pic.png', 'X-File-Type': 'image/png' }, body: Buffer.from([137, 80, 78, 71, 1, 2, 3]) }).then((x) => x.json());
+  assert.ok(img.id);
+  const getImg = (who) => fetch(`${BASE}/attachments/${img.id}?inline=1`, { headers: { Authorization: `Bearer ${tokens[who]}`, 'X-Team': String(ids.team) } }).then((x) => x.status);
+  assert.equal(await getImg('cy'), 200);
+  // Only the owner changes sharing; removing Cy hides it from Cy
+  assert.equal((await call('ben', 'PATCH', `/notebooks/${shared.id}`, { visibility: 'team' })).status, 403);
+  await call('ada', 'PATCH', `/notebooks/${shared.id}`, { members: [{ user_id: ids.ben, role: 'edit' }] });
+  assert.equal((await call('cy', 'GET', `/notebooks/${shared.id}`)).status, 404);
+  assert.equal(await getImg('cy'), 404);
+  // Whole team, view only for members
+  const team = (await call('ben', 'POST', '/notebooks', { title: 'Team handbook', visibility: 'team', team_role: 'view' })).data;
+  assert.equal((await call('cy', 'GET', `/notebooks/${team.id}`)).data.access, 'view');
+  assert.equal((await call('ada', 'GET', `/notebooks/${team.id}`)).data.access, 'edit', 'admins look after team notebooks');
+  // Search respects access
+  const s1 = (await call('cy', 'GET', '/search?q=secret')).data.pages;
+  assert.equal(s1.length, 0);
+  const s2 = (await call('ada', 'GET', '/search?q=secret')).data.pages;
+  assert.equal(s2[0].title, 'Day 1');
+  // Favourites, then permanent delete
+  assert.equal((await call('ada', 'POST', `/pages/${mine.first_page_id}/favourite`)).data.favourite, true);
+  assert.equal((await call('ada', 'GET', '/notebooks')).data.favourites[0].id, mine.first_page_id);
+  assert.equal((await call('ben', 'DELETE', `/notebooks/${shared.id}`)).status, 403);
+  assert.equal((await call('ada', 'DELETE', `/notebooks/${shared.id}`)).status, 200);
+  assert.equal((await call('ben', 'GET', `/pages/${pg.id}`)).status, 404);
+});

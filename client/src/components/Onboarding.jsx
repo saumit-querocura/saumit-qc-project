@@ -55,6 +55,7 @@ const TIPS = {
   all: ['board', 'The team board', 'Every task, in columns by status. Drag cards between columns, switch to List, Calendar or Timeline at the top right, and use Filter to narrow it down.'],
   myday: ['sun', 'Plan your day', 'Add the few tasks you want to move forward today. Your daily goal is to move 3 tasks forward; finishing is great, but any real step counts.'],
   delegated: ['sub', 'Work you handed out', 'Everything you assigned to others: who has accepted, what is waiting, what is at risk, and deadlines that moved (open a task to see why).'],
+  notebooks: ['book', 'Notes that look great', 'Make a notebook just for you, for a few people, or for the whole team. In a page, type / for headings, checklists, callouts, tables and images, and @ to mention someone.'],
   files: ['paperclip', 'Every document in one place', 'Files from tasks and chats collect here. Click where a file was shared to jump to its task or conversation.'],
   inbox: ['inbox', 'Your inbox', 'Assignments, mentions, deadline changes and reminders land here. Click one to open it; clear old ones whenever you like.'],
   digest: ['activity', 'Summaries for you', 'A daily overview of what the team did, what is overdue and what is at risk. Copy it into email or chat in one click.'],
@@ -80,6 +81,9 @@ export function PageTip({ view }) {
 }
 
 const FAQ = [
+  ['Notebooks', 'Who can see my notebook?', 'You choose when you create it (and later under Share): Just me, Chosen people (each can edit or only view), or Whole team. Private notebooks are never shown to anyone else, admins included.'],
+  ['Notebooks', 'How do I format a page?', 'Type / anywhere for blocks: headings, checklists, callouts, tables, images, dividers and code. Select text for bold, colours, highlights and links, or to turn it into a task. Paste or drop images straight in.'],
+  ['Notebooks', 'What if two people edit the same page?', 'Changes save by themselves and appear for others live. If you both change it at the same moment, X-factor asks whose version to keep. Every page has a history (clock icon) you can restore from.'],
   ['Getting started', 'How do I create a task and assign it?', 'Press N (or New task in the sidebar). Type a title, choose who it is for, pick an urgency, and either a “Due by” date or a “From → to” period. The person you assign gets a notification and accepts it.'],
   ['Getting started', 'How do I invite people?', 'Admins: People → Invite people, or Settings → Invites. Send the link; people who already use X-factor for another team simply add yours to their account.'],
   ['Getting started', 'Can I be in more than one team?', 'Yes. Click your team’s name at the top of the sidebar to switch, or to create or join another team. One account works for all of them.'],

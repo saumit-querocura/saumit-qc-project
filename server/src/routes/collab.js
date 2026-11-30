@@ -7,6 +7,7 @@ import { db, DATA_DIR, currentTeamId, now, tx, purgeWal, sqlLocal, localDay } fr
 import { sendToUserInTeam } from '../realtime.js';
 import { pushToUser } from '../push.js';
 import { currentTeam } from '../db.js';
+import { pageAccess, searchPages } from './notebooks.js';
 import { getTask, logActivity, broadcastTask, notify, extractMentions, hydrate } from '../services.js';
 
 const r = Router();
@@ -17,7 +18,7 @@ const TEAM_QUOTA = Number(process.env.QC_TEAM_STORAGE_MB || 2048) * MB;
 
 // ---- files on disk: <data>/files/team-<id>/<random name> -------------------
 export const filesDir = () => path.join(DATA_DIR, 'files', `team-${currentTeamId()}`);
-const filePath = (stored) => path.join(filesDir(), path.basename(stored));
+export const filePath = (stored) => path.join(filesDir(), path.basename(stored));
 /** Remove files on disk that no attachment row points to any more (after cascading deletes). */
 export function sweepFiles() {
   const dir = filesDir();
@@ -37,7 +38,7 @@ const SAFE_INLINE = /^image\/(png|jpeg|gif|webp)$/;
 const cleanName = (n) => String(n || 'file').replace(/[\u0000-\u001f\\/:*?"<>|]+/g, '_').trim().slice(0, 180) || 'file';
 
 /** Store an uploaded body (sent as application/octet-stream with X-File-Name / X-File-Type headers). */
-function saveUpload(req) {
+export function saveUpload(req) {
   const buf = req.body;
   if (!Buffer.isBuffer(buf) || !buf.length) return { error: 'The file is empty' };
   if (buf.length > MAX_FILE) return { error: `Files can be up to ${MAX_FILE / MB} MB`, code: 413 };
@@ -50,7 +51,7 @@ function saveUpload(req) {
   fs.writeFileSync(filePath(stored), buf);
   return { name: cleanName(name), mime, size: buf.length, stored };
 }
-const upload = raw({ type: () => true, limit: MAX_FILE + 1024 });
+export const upload = raw({ type: () => true, limit: MAX_FILE + 1024 });
 const attachmentOut = (a) => ({ id: a.id, task_id: a.task_id, message_id: a.message_id, user_id: a.user_id, name: a.name, mime: a.mime, size: a.size, created_at: a.created_at });
 
 // ---- task documents ----------------------------------------------------------
@@ -69,6 +70,7 @@ r.post('/tasks/:id/attachments', upload, (req, res) => {
 /** Who may open an attachment: anyone in the team for task files; only chat members for chat files. */
 function canSee(a, userId) {
   if (a.task_id) return true;
+  if (a.page_id) return !!pageAccess(a.page_id, userId);
   const m = db.prepare('SELECT conversation_id FROM messages WHERE id = ?').get(a.message_id);
   return !!m && isMember(m.conversation_id, userId);
 }
@@ -319,7 +321,7 @@ const like = (q) => `%${q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
 /** One search over tasks, messages, documents, people and projects. */
 r.get('/search', (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 100);
-  if (q.length < 2) return res.json({ tasks: [], messages: [], files: [], people: [], projects: [] });
+  if (q.length < 2) return res.json({ tasks: [], messages: [], files: [], people: [], projects: [], pages: [] });
   const L = like(q);
   const convs = myConversationIds(req.user.id);
   const inConvs = convs.length ? `IN (${convs.map(() => '?').join(',')})` : 'IN (NULL)';
@@ -330,7 +332,7 @@ r.get('/search', (req, res) => {
     WHERE a.name LIKE ? ESCAPE '\\' AND (a.task_id IS NOT NULL OR m.conversation_id ${inConvs}) ORDER BY a.id DESC LIMIT 12`).all(L, ...convs).map((a) => ({ ...attachmentOut(a), task_title: a.task_title, conversation_id: a.conversation_id }));
   const people = db.prepare(`SELECT id, name, email, title, color, avatar, role, active FROM users WHERE active = 1 AND (name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\') ORDER BY name LIMIT 8`).all(L, L, L);
   const projects = db.prepare(`SELECT id, name, color, description FROM projects WHERE name LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' ORDER BY archived, name LIMIT 8`).all(L, L);
-  res.json({ tasks, messages, files, people, projects });
+  res.json({ tasks, messages, files, people, projects, pages: searchPages(q, req.user) });
 });
 
 /** Every document this person can see: attached to tasks, or shared in their chats. */

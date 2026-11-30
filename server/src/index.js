@@ -14,6 +14,7 @@ import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dr
 import { hydrate, broadcastTask } from './services.js';
 import tasksRouter from './routes/tasks.js';
 import organizeRouter, { deliverAllReminders } from './routes/organize.js';
+import notebooksRouter from './routes/notebooks.js';
 import collabRouter, { sweepFiles, removeTeamFiles, storageUsed } from './routes/collab.js';
 import { createBackup, listBackups, startBackupSchedule, integrityOk, backupDir, copyStatus, setCopyDir, purgeBackups, removeTeamBackups, CLOUD } from './backup.js';
 import { cleanBrand, teamPublic } from './brand.js';
@@ -535,6 +536,7 @@ app.get('/api/tasks/:id/summary', (req, res) => {
 app.use('/api/tasks', tasksRouter);
 app.use('/api', organizeRouter);
 app.use('/api', collabRouter);
+app.use('/api', notebooksRouter);
 
 app.get('/api/timer', (req, res) => {
   res.json(db.prepare('SELECT * FROM time_entries WHERE user_id = ? AND ended_at IS NULL').get(req.user.id) || null);
