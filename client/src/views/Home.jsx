@@ -106,7 +106,7 @@ export default function Home({ onQuickAdd }) {
           <div className="home-actions">
             <button className="btn primary lg" onClick={() => setRoute({ view: 'myday' })}><Icon name="sun" size={16} /> Plan my day</button>
             <button className="btn lg glass" onClick={() => onQuickAdd({ assignee_ids: [me.id] })}><Icon name="plus" size={16} /> Add a task</button>
-            {upNext[0] && <button className="btn lg glass" onClick={() => setFocusTaskId(upNext[0].id)} title="Open in focus mode"><Icon name="bolt" size={14} /> Focus on “{upNext[0].title.length > 32 ? upNext[0].title.slice(0, 31) + '…' : upNext[0].title}”</button>}
+            {upNext[0] && <button className="btn lg glass" onClick={() => setFocusTaskId(upNext[0].id)} title="Open in focus mode"><Icon name="bolt" size={14} /> <span>{`Focus on “${upNext[0].title.length > 32 ? upNext[0].title.slice(0, 31) + '…' : upNext[0].title}”`}</span></button>}
           </div>
         </div>
         <div className="home-stats">
@@ -217,14 +217,13 @@ function Ring({ pct, label, sub, done }) {
   const r = 34, c = 2 * Math.PI * r;
   // Draw from empty on first show, then follow progress
   const [shown, setShown] = useState(0);
-  useEffect(() => { const t = setTimeout(() => setShown(pct), 60); return () => clearTimeout(t); }, [pct]);
-  pct = shown;
+  useEffect(() => { const target = pct; const t = setTimeout(() => setShown(target), 60); return () => clearTimeout(t); }, [pct]);
   return (
     <div className={`ring ${done ? 'goal-done' : ''}`}>
       <svg viewBox="0 0 80 80" width="88" height="88" aria-hidden="true">
         <circle cx="40" cy="40" r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="8" />
         <circle cx="40" cy="40" r={r} fill="none" stroke="url(#ringGrad)" strokeWidth="8" strokeLinecap="round"
-          strokeDasharray={c} strokeDashoffset={c * (1 - pct)} transform="rotate(-90 40 40)" style={{ transition: 'stroke-dashoffset 0.8s cubic-bezier(.2,.8,.2,1)' }} />
+          strokeDasharray={c} strokeDashoffset={c * (1 - shown)} transform="rotate(-90 40 40)" style={{ transition: 'stroke-dashoffset 0.8s cubic-bezier(.2,.8,.2,1)' }} />
         <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style={{ stopColor: 'var(--mint)' }} /><stop offset="1" style={{ stopColor: 'var(--accent)' }} /></linearGradient></defs>
       </svg>
       <div className="ring-label"><b>{label}</b><span>{sub}</span></div>

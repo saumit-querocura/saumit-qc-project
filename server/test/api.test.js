@@ -752,3 +752,31 @@ test('forgotten password: emailed one-hour link, works once, signs out other dev
   tokens.cy = fresh;
   assert.equal((await call('cy', 'GET', '/me', undefined, null)).status, 200);
 });
+
+test('people can delete their own account (and teams only they belong to)', async () => {
+  const boot = await call('ada', 'GET', '/bootstrap');
+  const reg = await call(null, 'POST', '/auth/register', { name: 'Gina Gone', email: 'gina@x.com', password: 'password1', invite_code: boot.data.team.invite_code });
+  tokens.gina = reg.data.token;
+  const solo = (await call('gina', 'POST', '/teams', { name: 'Gina Solo' }, null)).data.team.id;
+  await call('gina', 'POST', '/tasks', { title: 'Gina secret plan' }, solo);
+  const dm = (await call('gina', 'POST', '/conversations', { user_ids: [ids.ada] })).data;
+  await call('gina', 'POST', `/conversations/${dm.id}/messages`, { body: 'gina was here' });
+  const plan = (await call('gina', 'GET', '/me/deletion', undefined, null)).data.teams;
+  assert.deepEqual(plan.map((t) => [t.name, t.action]).sort(), [['Clinic Crew', 'leave'], ['Gina Solo', 'delete_team']]);
+  assert.equal((await call('gina', 'DELETE', '/me', { password: 'wrong' }, null)).status, 403);
+  assert.equal((await call('gina', 'DELETE', '/me', { password: 'password1', erase_content: true }, null)).status, 200);
+  assert.equal((await call('gina', 'GET', '/me', undefined, null)).status, 401, 'signed out');
+  assert.equal((await call(null, 'POST', '/auth/login', { email: 'gina@x.com', password: 'password1' }, null)).status, 401, 'account gone');
+  assert.ok(!fs.existsSync(path.join(dataDir, 'teams', `${solo}.db`)), 'her solo team is erased');
+  assert.equal((await call('ada', 'GET', `/conversations/${dm.id}/messages`)).data.length, 0, 'her messages are erased');
+  assert.ok(!(await call('ada', 'GET', '/bootstrap')).data.users.some((u) => u.name === 'Gina Gone'));
+  // The only admin of a team with other people must hand over first
+  const z = await call(null, 'POST', '/auth/register', { name: 'Zoe Boss', email: 'zoe@x.com', password: 'password1' });
+  tokens.zoe = z.data.token;
+  const zt = (await call('zoe', 'POST', '/teams', { name: 'Zoe Inc' }, null)).data.team.id;
+  const zc = (await call('zoe', 'GET', '/bootstrap', undefined, zt)).data.team.invite_code;
+  await call('ben', 'POST', '/teams/join', { code: zc }, null);
+  const r = await call('zoe', 'DELETE', '/me', { password: 'password1' }, null);
+  assert.equal(r.status, 409);
+  assert.match(r.data.error, /Zoe Inc/);
+});

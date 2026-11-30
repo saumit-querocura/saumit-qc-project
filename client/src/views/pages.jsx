@@ -10,7 +10,8 @@ import { InviteModal } from '../components/Launch.jsx';
 import { BrandingSettings, inviteFromUrl, inviteLink, parseInviteCode, TeamMark, TeamSettings } from '../components/Teams.jsx';
 import { appName, PRODUCT } from '../brand.js';
 import { startCall } from '../components/Calls.jsx';
-import { StarterSettings } from '../components/Onboarding.jsx';
+import { DeleteAccount, StarterSettings } from '../components/Onboarding.jsx';
+import { getLang, languages, setLang } from '../i18n.js';
 import { ACHIEVEMENTS, personalStats, setSound, soundOn, unlockedIds, chime } from '../achievements.js';
 
 // ---------------------------------------------------------------------------
@@ -297,6 +298,9 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
                 <button key={k} className={theme === k ? 'on' : ''} onClick={() => setTheme(k)}><Icon name={i} size={13} />{l}</button>
               ))}
             </div>
+            <label className="field" style={{ justifySelf: 'start' }}>Language
+              <select className="input sm" value={getLang()} onChange={(e) => setLang(e.target.value)} data-no-tr>{Object.entries(languages).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+            </label>
             {team.brand?.primary ? <span className="hint">{team.name} uses its own colours, set by its admins.</span> : <div className="field">Accent colour
               <div className="accent-row">
                 {ACCENTS.map(([k, c, l]) => (
@@ -405,6 +409,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
             </div>
           </div>
         </section>
+        <DeleteAccount />
       </div>
     </div>
   );
@@ -632,6 +637,7 @@ export function Login() {
         {mode === 'register' && !urlInvite && <label className="field">Invite link or code <span className="hint" style={{ fontWeight: 500 }}>(optional)</span><input className="input" value={f.invite_code} onChange={set('invite_code')} placeholder="If someone invited you, paste it here" /></label>}
         {err && <div className="error-text">{err}</div>}
         <button className="btn primary" style={{ justifyContent: 'center', padding: '11px' }} disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : invite ? `Create account & join` : 'Create account'}</button>
+        {mode === 'register' && <span className="hint" style={{ textAlign: 'center', fontSize: 12 }}>By creating an account you agree to the <a href={`${getServerUrl()}/terms.html`} target="_blank" rel="noreferrer">Terms</a> and <a href={`${getServerUrl()}/privacy.html`} target="_blank" rel="noreferrer">Privacy policy</a>.</span>}
         <div className="auth-switch">
           {mode === 'login' ? <>New here? <button type="button" onClick={() => setMode('register')}>Create an account</button></> : <>Already have an account? <button type="button" onClick={() => setMode('login')}>Sign in</button></>}
         </div>
@@ -667,7 +673,8 @@ export function Login() {
             <li><i>✓</i> Board, list, calendar and timeline, with live updates</li>
           </ul>
         </div>
-        <small style={{ color: '#8f8cab' }}>{PRODUCT} · Windows, web and phone browsers · <a href={`${getServerUrl()}/privacy.html`} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Privacy</a></small>
+        <select className="lang-pick" value={getLang()} onChange={(e) => setLang(e.target.value)} aria-label="Language" data-no-tr>{Object.entries(languages).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <small style={{ color: '#8f8cab' }}>{PRODUCT} · Windows, web and phone browsers · <a href={`${getServerUrl()}/privacy.html`} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Privacy</a> · <a href={`${getServerUrl()}/terms.html`} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Terms</a></small>
       </div>
       <div className="auth-form">{body}</div>
     </div>

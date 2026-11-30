@@ -1,0 +1,180 @@
+// Interface languages. The app is written in English; this swaps the interface's fixed text for the chosen
+// language as it appears on screen (never what people type: task titles, messages, names and so on).
+const LANGS = { en: 'English', pt: 'Português (Brasil)' };
+export const languages = LANGS;
+
+export function getLang() {
+  try { const v = localStorage.getItem('qc.lang'); if (v && LANGS[v]) return v; } catch { /* ignore */ }
+  return (navigator.language || 'en').toLowerCase().startsWith('pt') ? 'pt' : 'en';
+}
+export function setLang(l) { try { localStorage.setItem('qc.lang', l); } catch { /* ignore */ } location.reload(); }
+
+const PT = {
+  // navigation
+  Home: 'Início', 'My Day': 'Meu Dia', 'My work': 'Meu trabalho', Delegated: 'Delegadas', Messages: 'Mensagens', Inbox: 'Caixa de entrada',
+  Team: 'Equipe', 'Team board': 'Quadro da equipe', Files: 'Arquivos', Digest: 'Resumo', Insights: 'Indicadores', People: 'Pessoas', Projects: 'Projetos', Views: 'Visualizações',
+  Settings: 'Configurações', 'New task': 'Nova tarefa', 'Search anything': 'Pesquisar', More: 'Mais', Help: 'Ajuda', 'Switch team': 'Trocar de equipe', Board: 'Quadro',
+  // page headers
+  'Your plan for today': 'Seu plano para hoje', 'Everything assigned to you': 'Tudo o que foi atribuído a você', 'Work you assigned to other people': 'Trabalho que você atribuiu a outras pessoas',
+  'Every task across the team': 'Todas as tarefas da equipe', 'Assignments, mentions and updates': 'Atribuições, menções e novidades', 'Chats and calls with your team': 'Conversas e chamadas com a sua equipe',
+  'Every document shared on tasks and in chats': 'Todos os documentos compartilhados em tarefas e conversas', 'Summaries, standups and what needs attention': 'Resumos, reuniões diárias e o que precisa de atenção',
+  'How the team is doing': 'Como a equipe está indo', 'Everyone in this team': 'Todos nesta equipe',
+  // home
+  'Good morning': 'Bom dia', 'Good afternoon': 'Boa tarde', 'Good evening': 'Boa noite', 'Plan my day': 'Planejar meu dia', 'Add a task': 'Adicionar tarefa',
+  'moved forward': 'avançadas', 'day streak': 'dias seguidos', 'this week': 'esta semana', 'Up next': 'A seguir', 'All my work': 'Todo o meu trabalho', 'Your week': 'Sua semana',
+  'tasks done': 'tarefas concluídas', 'Progress today': 'Progresso hoje', 'Team wins': 'Conquistas da equipe', 'Your plate is clear.': 'Você não tem nada pendente.',
+  'Getting started': 'Primeiros passos', 'Get your team set up': 'Configure a sua equipe', Hide: 'Ocultar', 'Add your photo': 'Adicione sua foto', 'Turn on notifications': 'Ative as notificações',
+  'Move a task forward': 'Avance uma tarefa', 'Say hello in Messages': 'Diga olá em Mensagens', 'Plan today in My Day': 'Planeje hoje em Meu Dia', 'Create or assign a task': 'Crie ou atribua uma tarefa',
+  'So teammates recognise you on tasks and in chats': 'Para que colegas reconheçam você em tarefas e conversas', 'Get assignments, messages and calls even when the app is closed': 'Receba atribuições, mensagens e chamadas mesmo com o app fechado',
+  'Tick a checklist step, drag the progress bar, or mark something done': 'Marque um item da lista, arraste a barra de progresso ou conclua algo', 'Everyone in the team is in the “Everyone” chat': 'Toda a equipe está na conversa “Todos”',
+  'Pick the few things that matter today': 'Escolha as poucas coisas que importam hoje', 'Press N anywhere; give it a due date or a from → to period': 'Pressione N em qualquer lugar; defina um prazo ou um período de → até',
+  'Turn on': 'Ativar', 'Make it yours: add your logo and colours': 'Deixe com a sua cara: logo e cores', 'Create your first project': 'Crie seu primeiro projeto', 'Invite the team': 'Convide a equipe',
+  'Save a template for repeat work': 'Salve um modelo para trabalho recorrente', Invite: 'Convidar', Branding: 'Identidade visual', 'Open board': 'Abrir quadro',
+  // tasks
+  'To do': 'A fazer', Backlog: 'Lista de espera', 'In progress': 'Em andamento', 'In review': 'Em revisão', Done: 'Concluída', Urgent: 'Urgente', High: 'Alta', Medium: 'Média', Low: 'Baixa',
+  Urgency: 'Urgência', 'No date': 'Sem data', 'Due by': 'Prazo até', 'From → to': 'De → até', From: 'De', To: 'Até', 'Add times': 'Adicionar horários', 'Remove times': 'Remover horários',
+  Today: 'Hoje', Tomorrow: 'Amanhã', Yesterday: 'Ontem', Friday: 'Sexta', 'Next week': 'Próxima semana', 'Create task': 'Criar tarefa', Cancel: 'Cancelar', 'Assign to…': 'Atribuir a…', 'Assign to me': 'Atribuir a mim',
+  'Add description': 'Adicionar descrição', 'Hide description': 'Ocultar descrição', 'Drop everything: it needs doing now': 'Pare tudo: precisa ser feito agora', 'Important, soon': 'Importante, em breve',
+  'Normal priority': 'Prioridade normal', 'Whenever there is time': 'Quando houver tempo', Progress: 'Progresso', Checklist: 'Lista de verificação', Subtasks: 'Subtarefas', Documents: 'Documentos',
+  'Add files': 'Adicionar arquivos', Comments: 'Comentários', Activity: 'Atividade', Time: 'Tempo', Transfer: 'Transferir', Focus: 'Foco', 'At risk': 'Em risco', Blocked: 'Bloqueada', Overdue: 'Atrasada',
+  'Set a date': 'Definir data', 'Use checklist': 'Usar a lista', 'Set by hand': 'Definido manualmente', 'Add a subtask and press Enter': 'Adicione uma subtarefa e pressione Enter', 'Add a checklist item': 'Adicione um item',
+  'Add a description…': 'Adicione uma descrição…', 'Transfer this task': 'Transferir esta tarefa', 'Extend the deadline?': 'Prorrogar o prazo?', 'Change the deadline?': 'Alterar o prazo?', 'Extend deadline': 'Prorrogar prazo',
+  'Change deadline': 'Alterar prazo', 'Delete task': 'Excluir tarefa', 'Transfer to someone else…': 'Transferir para outra pessoa…', 'Save as template': 'Salvar como modelo', 'Copy task number': 'Copiar número da tarefa',
+  Accept: 'Aceitar', Decline: 'Recusar', Nudge: 'Lembrar', 'Mark done': 'Concluir', Filter: 'Filtrar', List: 'Lista', Calendar: 'Calendário', Timeline: 'Linha do tempo', 'Save view': 'Salvar visualização', 'Add task': 'Adicionar tarefa',
+  'Drop tasks here': 'Solte as tarefas aqui', 'Search tasks': 'Pesquisar tarefas', 'Waiting to accept': 'Aguardando aceite', 'Write a comment… type @ to mention a teammate': 'Escreva um comentário… digite @ para mencionar alguém', Comment: 'Comentar',
+  // messages & calls
+  Everyone: 'Todos', 'Search chats': 'Pesquisar conversas', New: 'Nova', 'New chat': 'Nova conversa', 'Start a chat': 'Iniciar conversa', 'Open chat': 'Abrir conversa', 'Create group': 'Criar grupo', Call: 'Ligar',
+  'Direct message': 'Mensagem direta', 'No messages yet': 'Nenhuma mensagem ainda', Seen: 'Visto', Sent: 'Enviado', 'Make this a task': 'Transformar em tarefa', React: 'Reagir', Edit: 'Editar', Delete: 'Excluir',
+  'Incoming call…': 'Chamada recebida…', 'Incoming video call…': 'Videochamada recebida…', 'Ringing…': 'Chamando…', 'Connecting…': 'Conectando…', Mute: 'Silenciar', Unmute: 'Ativar som', 'Hang up': 'Desligar',
+  'Share your screen': 'Compartilhar tela', 'Stop sharing': 'Parar de compartilhar', Answer: 'Atender',
+  // inbox, files, people
+  'Mark all read': 'Marcar tudo como lido', 'Clear all': 'Limpar tudo', All: 'Todas', Unread: 'Não lidas', Assignments: 'Atribuições', Mentions: 'Menções', Briefs: 'Resumos', 'Earlier this week': 'No início da semana', Older: 'Mais antigas',
+  Everywhere: 'Em todo lugar', 'On tasks': 'Em tarefas', 'In chats': 'Em conversas', 'Added by me': 'Adicionados por mim', Spreadsheets: 'Planilhas', Images: 'Imagens', Other: 'Outros', 'No files yet': 'Nenhum arquivo ainda',
+  'Invite people': 'Convidar pessoas', 'Assign a task': 'Atribuir tarefa', Online: 'Online', 'Pause access': 'Pausar acesso', 'Remove from team…': 'Remover da equipe…', 'Reset password': 'Redefinir senha',
+  // settings
+  'Your profile': 'Seu perfil', Name: 'Nome', 'Job title': 'Cargo', 'Upload a photo': 'Enviar foto', 'Avatar colour': 'Cor do avatar', 'Save profile': 'Salvar perfil', Appearance: 'Aparência', Light: 'Claro', Dark: 'Escuro', System: 'Sistema',
+  'Accent colour': 'Cor de destaque', Language: 'Idioma', 'Change password': 'Alterar senha', 'Current password': 'Senha atual', 'New password': 'Nova senha', 'Update password': 'Atualizar senha',
+  'Sign out of all other devices': 'Sair de todos os outros dispositivos', 'Desktop notifications': 'Notificações', 'Send test notification': 'Enviar notificação de teste', 'Delete my account': 'Excluir minha conta', 'Delete my account…': 'Excluir minha conta…',
+  'Team name': 'Nome da equipe', 'Time zone': 'Fuso horário', 'Leave team': 'Sair da equipe', 'Delete team…': 'Excluir equipe…', Save: 'Salvar', 'Save branding': 'Salvar identidade', 'Discard changes': 'Descartar alterações', 'Starter packs': 'Pacotes iniciais',
+  'Add this project': 'Adicionar este projeto', 'Data safety': 'Segurança dos dados', 'Back up now': 'Fazer backup agora', 'Download a backup': 'Baixar um backup', 'App version': 'Versão do app', 'Check for updates': 'Verificar atualizações',
+  Labels: 'Etiquetas', Templates: 'Modelos', 'Add label': 'Adicionar etiqueta', 'Main colour': 'Cor principal', 'Light accent': 'Destaque claro', Sidebar: 'Barra lateral', 'App name': 'Nome do app', Tagline: 'Slogan', Font: 'Fonte', Corners: 'Cantos',
+  Logo: 'Logo', 'Upload logo': 'Enviar logo', Change: 'Trocar', Remove: 'Remover', 'Start from a look': 'Comece com um visual',
+  // sign-in & teams
+  'Welcome back': 'Bem-vindo de volta', 'Create your account': 'Crie sua conta', 'Sign in': 'Entrar', 'Create account': 'Criar conta', 'Full name': 'Nome completo', Email: 'E-mail', Password: 'Senha',
+  'Forgot password?': 'Esqueceu a senha?', 'New here?': 'Novo por aqui?', 'Create an account': 'Criar uma conta', 'Already have an account?': 'Já tem uma conta?', 'Sign out': 'Sair',
+  'Choose a team': 'Escolha uma equipe', 'Create a new team': 'Criar uma nova equipe', 'Join a team': 'Entrar em uma equipe', 'Back to my team': 'Voltar para minha equipe', 'Create team': 'Criar equipe', Back: 'Voltar',
+  'Start with': 'Começar com', Blank: 'Em branco', 'Start empty': 'Começar vazio', 'Your teams': 'Suas equipes', 'Create or join a team': 'Criar ou entrar em uma equipe', 'Teamwork,': 'Trabalho em equipe,', 'beautifully organised.': 'lindamente organizado.',
+  'Forgot your password?': 'Esqueceu sua senha?', 'Send reset link': 'Enviar link', 'Back to sign in': 'Voltar para entrar', 'Choose a new password': 'Escolha uma nova senha', 'Save and sign in': 'Salvar e entrar', 'Check your email': 'Verifique seu e-mail',
+  // tour & help
+  'Skip tour': 'Pular tour', Next: 'Próximo', 'Start the tour': 'Começar o tour', "Let's go": 'Vamos lá', 'Got it': 'Entendi', 'Replay the welcome tour': 'Rever o tour', 'Keyboard shortcuts': 'Atalhos de teclado', Close: 'Fechar',
+  'Your team': 'Sua equipe', 'Create and assign tasks': 'Crie e atribua tarefas', 'Home and your daily goal': 'Início e sua meta diária', 'The team board': 'O quadro da equipe', 'Open any task': 'Abra qualquer tarefa',
+  'Messages and calls': 'Mensagens e chamadas', 'Search everything': 'Pesquise tudo', 'Insights and Digest': 'Indicadores e Resumo', 'Make it yours': 'Deixe com a sua cara', 'Help is always here': 'A ajuda está sempre aqui',
+  'Chat with your team': 'Converse com a sua equipe', 'Plan your day': 'Planeje o seu dia', 'Work you handed out': 'Trabalho que você entregou', 'Every document in one place': 'Todos os documentos em um só lugar',
+  'Your inbox': 'Sua caixa de entrada', 'Summaries for you': 'Resumos para você', 'Your teammates': 'Seus colegas',
+  'Press N anywhere to add a task, and type @name ^fri !high to fill it in instantly.': 'Pressione N em qualquer lugar para criar uma tarefa e digite @nome ^sex !high para preenchê-la na hora.',
+  'Press F on an open task for focus mode: a calm timer that tracks time for you.': 'Pressione F numa tarefa aberta para o modo foco: um cronômetro tranquilo que registra o tempo para você.',
+  'Plan your morning in My Day; unfinished tasks move to tomorrow by themselves.': 'Planeje sua manhã em Meu Dia; o que ficar pendente passa para amanhã sozinho.',
+  'Use the bell on a task to get a reminder exactly when you need it.': 'Use o sino de uma tarefa para receber um lembrete na hora certa.',
+  'Save repeat work as a template: open a task → ⋯ → Save as template.': 'Salve trabalho recorrente como modelo: abra uma tarefa → ⋯ → Salvar como modelo.',
+  'Ctrl+K finds any task, person or project in a second.': 'Ctrl+K encontra qualquer tarefa, pessoa ou projeto em um segundo.',
+  'Filter the board and click Save view to pin it in the sidebar.': 'Filtre o quadro e clique em Salvar visualização para fixá-lo na barra lateral.',
+  'Nudge a teammate from any task you delegated; it is limited to once an hour.': 'Lembre um colega a partir de qualquer tarefa que você delegou; no máximo uma vez por hora.',
+  'The Timeline view lets you drag tasks to new dates across weeks.': 'Na Linha do tempo você arrasta tarefas para novas datas ao longo das semanas.',
+  'Press ? to see every keyboard shortcut.': 'Pressione ? para ver todos os atalhos de teclado.',
+  'Move 3 tasks forward today: tick a step, update progress or finish one.': 'Avance 3 tarefas hoje: marque um passo, atualize o progresso ou conclua uma.',
+  'Pick one thing and get it moving.': 'Escolha uma coisa e comece.',
+  'Settings → Branding. The whole app takes on your look': 'Configurações → Identidade visual. O app inteiro ganha o seu visual',
+  'Group related work, e.g. Website launch': 'Agrupe trabalhos relacionados, ex.: Lançamento do site',
+  'Copy an invite link to send by email, WhatsApp or Teams': 'Copie um link de convite para enviar por e-mail, WhatsApp ou Teams',
+  'Open any task → ⋯ → Save as template': 'Abra uma tarefa → ⋯ → Salvar como modelo',
+  'Keep a second copy of backups': 'Guarde uma segunda cópia dos backups',
+  'Copy daily backups to OneDrive or a USB drive': 'Copie os backups diários para o OneDrive ou um pendrive',
+  'Set up': 'Configurar',
+  'Use + next to Projects': 'Use + ao lado de Projetos',
+  'What needs to be done?  e.g. Prepare patient report @maria #ops !high ^fri': 'O que precisa ser feito?  ex.: Preparar relatório @maria #ops !high ^sex',
+  'Enter to create · Shift+Enter to create another': 'Enter para criar · Shift+Enter para criar outra',
+  'assign': 'atribuir',
+  'estimate': 'estimativa',
+  'For work that takes place over a period, like a campaign, an event or a training session.': 'Para trabalhos que acontecem ao longo de um período, como uma campanha, um evento ou um treinamento.',
+  '(optional, sent with the notification)': '(opcional, enviada com a notificação)',
+  'Search tasks, messages, files, people, projects or actions…': 'Pesquise tarefas, mensagens, arquivos, pessoas, projetos ou ações…',
+  'Help and how-tos': 'Ajuda e tutoriais',
+  'Search help, e.g. deadline, call, invite': 'Pesquise na ajuda, ex.: prazo, chamada, convite',
+  'No reason given': 'Nenhum motivo informado',
+  'Why is it being extended?': 'Por que o prazo está sendo prorrogado?',
+  'Why is it changing?': 'Por que está mudando?',
+  'Was': 'Era',
+  'Note for them': 'Recado para a pessoa',
+  'Search people': 'Pesquisar pessoas',
+  "They'll be asked to accept it, and whoever assigned it is told about the change.": 'A pessoa precisará aceitar, e quem atribuiu a tarefa será avisado da mudança.',
+  'Drop files here, paste, or click to attach briefs, contracts, photos and spreadsheets (up to 25 MB each)': 'Solte arquivos aqui, cole ou clique para anexar briefings, contratos, fotos e planilhas (até 25 MB cada)',
+  'Everything planned is done 🎉': 'Tudo o que foi planejado está concluído 🎉',
+  'Getting started ': 'Primeiros passos ', Tasks: 'Tarefas', 'Messages & calls': 'Mensagens e chamadas', 'Your account': 'Sua conta', 'For admins': 'Para administradores',
+};
+
+// Sentences with numbers or names in them
+const PT_RULES = [
+  [/^(\d+) tasks? (?:is|are) due soon but less than half done\.$/, '$1 tarefa(s) vencem em breve com menos da metade feita.'],
+  [/^(\d+) (?:thing is|things are) overdue; start there\.$/, '$1 item(ns) atrasado(s); comece por aí.'],
+  [/^Focus on “(.+)”$/, 'Focar em “$1”'],
+  [/^You've moved (\d+) tasks? forward\. (\d+) more for your daily goal\.$/, 'Você avançou $1 tarefa(s). Faltam $2 para a sua meta diária.'],
+  [/^Daily goal reached: you moved (\d+) tasks forward\. Brilliant work!$/, 'Meta diária atingida: você avançou $1 tarefas. Excelente!'],
+  [/^Move 3 tasks forward today: tick a step, update progress or finish one\. (\d+) tasks? (?:is|are) due soon but less than half done\.$/, 'Avance 3 tarefas hoje: marque um passo, atualize o progresso ou conclua uma. $1 tarefa(s) vencem em breve com menos da metade feita.'],
+  [/^(\d+) of (\d+)$/, '$1 de $2'], [/^(\d+) of (\d+) done$/, '$1 de $2 concluídas'], [/^(\d+) open$/, '$1 abertas'], [/^(\d+) OF (\d+)$/, '$1 DE $2'],
+  [/^(\d+) of (\d+) moved forward today$/, '$1 de $2 avançadas hoje'], [/^Due (.+)$/, 'Prazo $1'], [/^Message (.+)$/, 'Mensagem para $1'], [/^(.+) is typing…$/, '$1 está digitando…'],
+  [/^Join (.+)$/, 'Entrar em $1'], [/^Opening (.+)…$/, 'Abrindo $1…'], [/^(\d+) people$/, '$1 pessoas'], [/^(\d+) tasks?$/, '$1 tarefas'], [/^Seen by (.+)$/, 'Visto por $1'],
+];
+
+const SKIP = '.title, .bubble, .msg-main b, .focus-title, .plan-title, .cl-row b, .cl-prev, .fc-name, .tr-text b, .brand-name, .brand-team, .ct-title b, input, textarea, [contenteditable], .dl-title, .fl-where span, .ts-item span, .person-name, .who b, .cp-name, .cr-text b, .mention, .notif .msg span, code, pre, [data-no-tr]';
+const original = new WeakMap();
+const attrOriginal = new WeakMap();
+
+function translate(text, dict, rules) {
+  const t = text.trim();
+  if (!t || t.length > 200) return null;
+  const hit = dict[t] ?? rules.reduce((out, [re, rep]) => out ?? (re.test(t) ? t.replace(re, rep) : null), null);
+  return hit == null ? null : text.replace(t, hit);
+}
+
+/** Start translating the interface (call once at startup). */
+export function startI18n() {
+  const lang = getLang();
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
+  if (lang === 'en') return;
+  const dict = PT, rules = PT_RULES;
+  const doText = (n) => {
+    if (!n.parentElement || n.parentElement.closest(SKIP)) return;
+    const cur = n.data;
+    const orig = original.get(n);
+    const src = orig && cur === orig.out ? orig.in : cur; // React may have changed the English text since
+    const out = translate(src, dict, rules);
+    if (out != null && out !== cur) { original.set(n, { in: src, out }); n.data = out; }
+  };
+  const doAttrs = (el) => {
+    if (el.closest?.('[data-no-tr]')) return;
+    for (const a of ['placeholder', 'title', 'aria-label']) {
+      const v = el.getAttribute?.(a);
+      if (!v) continue;
+      const out = translate(v, dict, rules);
+      if (out != null && out !== v) { el.setAttribute(a, out); attrOriginal.set(el, true); }
+    }
+  };
+  const walk = (root) => {
+    if (root.nodeType === 3) return doText(root);
+    if (root.nodeType !== 1) return;
+    doAttrs(root);
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) (n.nodeType === 3 ? doText(n) : doAttrs(n));
+  };
+  let queued = new Set(), scheduled = false;
+  const flush = () => { scheduled = false; const q = queued; queued = new Set(); q.forEach((n) => n.isConnected && walk(n)); };
+  new MutationObserver((list) => {
+    for (const m of list) {
+      if (m.type === 'characterData') queued.add(m.target);
+      else if (m.type === 'attributes') queued.add(m.target);
+      else m.addedNodes.forEach((n) => queued.add(n));
+    }
+    if (!scheduled) { scheduled = true; queueMicrotask(flush); }
+  }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'title', 'aria-label'] });
+  walk(document.body);
+}

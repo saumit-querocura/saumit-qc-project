@@ -17,7 +17,7 @@ import organizeRouter, { deliverAllReminders } from './routes/organize.js';
 import collabRouter, { sweepFiles, removeTeamFiles, storageUsed } from './routes/collab.js';
 import { createBackup, listBackups, startBackupSchedule, integrityOk, backupDir, copyStatus, setCopyDir, purgeBackups, removeTeamBackups, CLOUD } from './backup.js';
 import { cleanBrand, teamPublic } from './brand.js';
-import { STARTERS, starterList } from './starters.js';
+import { STARTERS, starterFor, starterListFor, EXAMPLE_NOTE } from './starters.js';
 import { requestReset, completeReset, resetAvailable } from './mail.js';
 import { hashPassword, verifyPassword, DUMMY_HASH, stopHashing } from './hashing.js';
 import { vapidPublicKey, saveSubscription, removeSubscription } from './push.js';
@@ -234,7 +234,43 @@ app.get('/api/push/key', (_req, res) => res.json({ key: vapidPublicKey() }));
 app.post('/api/push/subscribe', (req, res) => (saveSubscription(req.account.id, req.body?.subscription) ? res.json({ ok: true }) : bad(res, 'Invalid push subscription')));
 app.post('/api/push/unsubscribe', (req, res) => { removeSubscription(req.account.id, req.body?.endpoint); res.json({ ok: true }); });
 
-app.get('/api/starters', (_req, res) => res.json(starterList()));
+app.get('/api/starters', (req, res) => res.json(starterListFor(req.query.lang)));
+// ---- delete my account (GDPR "right to erasure") -------------------------------
+/** What deleting this account would do in each team, so the person can decide before confirming. */
+function deletionPlan(userId) {
+  return teamsOf(userId).map((t) => inTeam(t.id, () => {
+    const me = db.prepare('SELECT role FROM users WHERE id = ?').get(userId);
+    const others = db.prepare('SELECT COUNT(*) c FROM users WHERE active = 1 AND id <> ?').get(userId).c;
+    const otherAdmins = db.prepare("SELECT COUNT(*) c FROM users WHERE role = 'admin' AND active = 1 AND id <> ?").get(userId).c;
+    const action = !others ? 'delete_team' : me?.role === 'admin' && !otherAdmins ? 'needs_admin' : 'leave';
+    return { id: t.id, name: t.name, action, members: others + 1 };
+  }));
+}
+app.get('/api/me/deletion', (req, res) => res.json({ teams: deletionPlan(req.account.id) }));
+
+app.delete('/api/me', async (req, res) => {
+  const a = req.account;
+  if (!(await verifyPassword(req.body?.password, a.password_hash))) return bad(res, 'Your password is not correct', 403);
+  const plan = deletionPlan(a.id);
+  const blocked = plan.filter((t) => t.action === 'needs_admin');
+  if (blocked.length) return bad(res, `Make someone else an admin of ${blocked.map((t) => t.name).join(', ')} first, so ${blocked.length === 1 ? 'it isn’t' : 'they aren’t'} left without one.`, 409);
+  const erase = !!req.body?.erase_content;
+  for (const t of plan) {
+    inTeam(t.id, () => {
+      if (t.action === 'delete_team') { destroyCurrentTeam(); return; }
+      if (erase) {
+        db.prepare('DELETE FROM messages WHERE user_id = ?').run(a.id);
+        db.prepare('DELETE FROM attachments WHERE user_id = ?').run(a.id);
+        sweepFiles();
+      }
+      removeMember(t.id, a.id, erase);
+    });
+  }
+  accounts.prepare('DELETE FROM users WHERE id = ?').run(a.id); // push devices and reset links go with it
+  accounts.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+  res.json({ ok: true });
+});
+
 /** Sign out every other device (e.g. a lost laptop). This device gets a fresh session. */
 app.post('/api/me/sign-out-everywhere', (req, res) => {
   accounts.prepare('UPDATE users SET token_version = token_version + 1 WHERE id = ?').run(req.account.id);
@@ -247,7 +283,7 @@ app.post('/api/teams', (req, res) => {
   if (!String(name || '').trim()) return bad(res, 'Give your team a name');
   if (teamsOf(req.account.id).length >= MAX_TEAMS_PER_PERSON) return bad(res, `You can be in up to ${MAX_TEAMS_PER_PERSON} teams`);
   const t = createTeam(req.account, { name, timezone, brand });
-  if (STARTERS[req.body?.starter]) inTeam(t.id, () => addStarter(req.body.starter, inTeam(t.id, () => db.prepare('SELECT * FROM users WHERE id = ?').get(req.account.id))));
+  if (STARTERS[req.body?.starter]) inTeam(t.id, () => addStarter(req.body.starter, db.prepare('SELECT * FROM users WHERE id = ?').get(req.account.id), req.body.lang));
   res.status(201).json({ team: teamList(req.account.id).find((x) => x.id === t.id), teams: teamList(req.account.id) });
 });
 
@@ -311,14 +347,14 @@ app.patch('/api/team', requireRole('admin'), (req, res) => {
 
 // ---- starter packs: a ready-made first project --------------------------------
 /** Create a starter project (in the current team) assigned to this person. */
-function addStarter(key, user) {
-  const st = STARTERS[key];
+function addStarter(key, user, lang) {
+  const st = starterFor(key, lang);
   let projectId;
   tx(() => {
     projectId = Number(db.prepare('INSERT INTO projects (name, description, color, owner_id) VALUES (?, ?, ?, ?)').run(st.project, st.description, st.color, user.id).lastInsertRowid);
     st.tasks.forEach(([title, priority, dueIn, checklist, status = 'todo'], i) => {
       const id = Number(db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, creator_id, due_date, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(title, 'Example task from the starter pack: edit it, assign it to someone, or delete it.', status, priority, projectId, user.id, dueIn === null ? null : localDay(dueIn), (i + 1) * 1024).lastInsertRowid);
+        .run(title, EXAMPLE_NOTE[lang] || EXAMPLE_NOTE.en, status, priority, projectId, user.id, dueIn === null ? null : localDay(dueIn), (i + 1) * 1024).lastInsertRowid);
       db.prepare("INSERT INTO task_assignees (task_id, user_id, assigned_by, state, responded_at) VALUES (?, ?, ?, 'accepted', ?)").run(id, user.id, user.id, now());
       checklist.forEach((text, j) => db.prepare('INSERT INTO checklist_items (task_id, text, position) VALUES (?, ?, ?)').run(id, text, j));
       db.prepare('INSERT INTO activity (task_id, user_id, type, data) VALUES (?, ?, ?, ?)').run(id, user.id, 'created', JSON.stringify({ title, starter: key }));
@@ -328,7 +364,7 @@ function addStarter(key, user) {
 }
 app.post('/api/team/starter', requireRole('admin', 'manager'), (req, res) => {
   if (!STARTERS[req.body?.key]) return bad(res, 'Unknown starter pack');
-  const projectId = addStarter(req.body.key, req.user);
+  const projectId = addStarter(req.body.key, req.user, req.body.lang);
   broadcast('import:done', { count: STARTERS[req.body.key].tasks.length });
   res.status(201).json({ project_id: projectId });
 });
@@ -348,6 +384,13 @@ app.post('/api/team/leave', (req, res) => {
 app.delete('/api/team', requireRole('admin'), (req, res) => {
   const t = currentTeam();
   if (String(req.body?.confirm_name || '').trim() !== t.name) return bad(res, 'Type the team name exactly to confirm');
+  destroyCurrentTeam();
+  res.json({ ok: true, teams: teamList(req.user.id) });
+});
+
+/** Erase the current team completely: its database, files, backups and memberships. */
+function destroyCurrentTeam() {
+  const t = currentTeam();
   const members = accounts.prepare('SELECT user_id FROM memberships WHERE team_id = ?').all(t.id).map((m) => m.user_id);
   broadcast('team:deleted', { id: t.id });
   removeTeamBackups();
@@ -356,8 +399,7 @@ app.delete('/api/team', requireRole('admin'), (req, res) => {
   accounts.prepare('DELETE FROM teams WHERE id = ?').run(t.id);
   closeTeamDb(t.id);
   for (const ext of ['', '-wal', '-shm']) fs.rmSync(teamDbPath(t.id) + ext, { force: true });
-  res.json({ ok: true, teams: teamList(req.user.id) });
-});
+}
 
 /** Remove a person from this team. Their own account, and their other teams, are untouched. */
 function removeMember(teamId, userId, deleteComments) {

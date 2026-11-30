@@ -5,6 +5,7 @@ import { api, desktop } from '../api.js';
 import { flags } from '../achievements.js';
 import { Icon, Modal } from './ui.jsx';
 import { appName } from '../brand.js';
+import { getLang } from '../i18n.js';
 
 const seen = (k) => { try { return localStorage.getItem(k) === '1'; } catch { return true; } };
 const mark = (k) => { try { localStorage.setItem(k, '1'); } catch { /* ignore */ } };
@@ -32,7 +33,7 @@ export function GettingStarted({ onQuickAdd }) {
     <section className="soft-panel launch getting-started">
       <header className="soft-h">
         <h2>Getting started</h2>
-        <span className="muted">{steps.length - left} of {steps.length}</span>
+        <span className="muted">{`${steps.length - left} of ${steps.length}`}</span>
         <button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => { mark(key); setHidden(true); }}>Hide</button>
       </header>
       <div className="progress" style={{ marginBottom: 12 }}><i style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} /></div>
@@ -93,6 +94,8 @@ const FAQ = [
   ['Your account', 'How do I change my photo, name or password?', 'Settings → Profile. Your name and photo are the same in every team you are in.'],
   ['Your account', 'I forgot my password', 'On the sign-in screen, click “Forgot password?” and we email you a link that works for an hour. If email isn’t set up on your server, a team admin can set a temporary password (People → ⋯ → Reset password).'],
   ['Your account', 'I lost my laptop or phone', 'Settings → Change password → “Sign out of all other devices”. Everywhere except the device you’re using is signed out at once.'],
+  ['Your account', 'How do I delete my account?', 'Settings → Delete my account. You see exactly what happens in each of your teams first, and can choose to erase everything you added too.'],
+  ['Your account', 'Can I use the app in Portuguese?', 'Yes: Settings → Appearance → Language (or the selector on the sign-in screen).'],
   ['Your account', 'How do I delete something for good?', 'Use Delete on the task, comment, file or message. It is erased permanently; admins can also clear old backups in Settings → Data safety.'],
   ['For admins', 'How do I make the app look like ours?', 'Settings → Branding: upload your logo, pick colours, a font and a name for the app. Everyone in your team sees it straight away.'],
   ['For admins', 'How do I start with example work?', 'Settings → Starter packs adds a ready-made project (marketing, events, software and more) you can edit or delete.'],
@@ -132,7 +135,7 @@ export function HelpCentre({ onClose, onShortcuts, onTour }) {
 /** Pick a starter pack (used when creating a team, and in Settings). */
 export function StarterPicker({ value, onChange, includeBlank = true }) {
   const [packs, setPacks] = useState([]);
-  useEffect(() => { api('/starters').then(setPacks).catch(() => {}); }, []);
+  useEffect(() => { api(`/starters?lang=${getLang()}`).then(setPacks).catch(() => {}); }, []);
   return (
     <div className="starter-grid">
       {includeBlank && <button type="button" className={`starter ${!value ? 'on' : ''}`} onClick={() => onChange(null)}><i style={{ background: 'var(--line-strong)' }} /><b>Blank</b><small>Start empty</small></button>}
@@ -151,7 +154,7 @@ export function StarterSettings() {
   const [key, setKey] = useState(null);
   const [busy, setBusy] = useState(false);
   if (!canManage) return null;
-  const add = () => { setBusy(true); callApi('/team/starter', { method: 'POST', body: { key } }).then((r) => { toast('Starter project added', 'success'); setRoute({ view: 'project', id: r.project_id }); }).catch(() => {}).finally(() => setBusy(false)); };
+  const add = () => { setBusy(true); callApi('/team/starter', { method: 'POST', body: { key, lang: getLang() } }).then((r) => { toast('Starter project added', 'success'); setRoute({ view: 'project', id: r.project_id }); }).catch(() => {}).finally(() => setBusy(false)); };
   return (
     <section className="panel">
       <div className="panel-h"><h3>Starter packs</h3></div>
@@ -160,6 +163,49 @@ export function StarterSettings() {
         <StarterPicker value={key} onChange={setKey} includeBlank={false} />
         <div><button className="btn primary sm" disabled={!key || busy} onClick={add}>Add this project</button></div>
       </div>
+    </section>
+  );
+}
+
+/** Settings → Delete my account: shows exactly what happens in each team first. */
+export function DeleteAccount() {
+  const { signOut, toast } = useStore();
+  const [open, setOpen] = useState(false);
+  const [plan, setPlan] = useState(null);
+  const [pw, setPw] = useState('');
+  const [erase, setErase] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const start = () => { setOpen(true); setErr(''); api('/me/deletion').then((r) => setPlan(r.teams)).catch((e) => setErr(e.message)); };
+  const blocked = plan?.filter((t) => t.action === 'needs_admin') || [];
+  const go = async () => {
+    setBusy(true); setErr('');
+    try { await api('/me', { method: 'DELETE', body: { password: pw, erase_content: erase } }); toast('Your account was deleted'); signOut(); } catch (e) { setErr(e.message); setBusy(false); }
+  };
+  const what = { leave: 'You leave this team', delete_team: 'You are the only member, so the whole team and everything in it is deleted', needs_admin: 'You are the only admin: make someone else an admin first' };
+  return (
+    <section className="panel danger-zone">
+      <div className="panel-h"><h3>Delete my account</h3></div>
+      <div className="panel-b" style={{ display: 'grid', gap: 10 }}>
+        <span className="hint">Permanently delete your account and sign out everywhere. You will be removed from all your teams.</span>
+        <div><button className="btn sm danger" onClick={start}><Icon name="trash" size={13} /> Delete my account…</button></div>
+      </div>
+      {open && (
+        <Modal title="Delete your account permanently?" onClose={() => setOpen(false)} footer={<>
+          <button className="btn ghost" onClick={() => setOpen(false)}>Cancel</button>
+          <button className="btn danger solid" disabled={!plan || blocked.length > 0 || !pw || busy} onClick={go}><Icon name="trash" size={13} /> {busy ? 'Deleting…' : 'Delete my account'}</button>
+        </>}>
+          {!plan ? <div className="skeleton" style={{ height: 60 }} /> : (
+            <div className="cd-list"><span>What happens in each of your teams:</span>
+              <ul>{plan.map((t) => <li key={t.id} className={t.action === 'needs_admin' ? 'error-text' : ''}><b>{t.name}</b>: {what[t.action]}</li>)}{!plan.length && <li>You are not in any team.</li>}</ul>
+            </div>
+          )}
+          <label className="toggle-row"><input type="checkbox" checked={erase} onChange={(e) => setErase(e.target.checked)} /> Also erase every comment, message and file I added (otherwise they stay, shown as “Former member”)</label>
+          <label className="field">Type your password to confirm<input className="input" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" /></label>
+          {err && <div className="error-text">{err}</div>}
+          <p className="cd-warn"><Icon name="trash" size={13} /> This cannot be undone.</p>
+        </Modal>
+      )}
     </section>
   );
 }

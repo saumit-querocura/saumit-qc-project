@@ -16,6 +16,12 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.6.0': [
+    ['chat', 'Português: choose the language in Settings or on the sign-in screen (starter projects too)'],
+    ['trash', 'Delete my account: in Settings, with a clear preview of what happens in each team'],
+    ['lock', 'Terms of service, and an updated privacy policy'],
+    ['check', 'Fixed: the daily-goal ring on Home fills up again'],
+  ],
   '2.5.0': [
     ['bolt', 'Faster for everyone, even with thousands of teams on one server'],
     ['check', 'Satisfying details: ticks draw themselves, numbers count up, and your daily goal glows when you hit it'],
@@ -205,7 +211,7 @@ export function LaunchChecklist() {
     <section className="soft-panel launch">
       <header className="soft-h">
         <h2>Get your team set up</h2>
-        <span className="muted">{steps.length - left} of {steps.length} done</span>
+        <span className="muted">{`${steps.length - left} of ${steps.length} done`}</span>
         <button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={finish}>{left ? 'Hide' : 'Done'}</button>
       </header>
       <div className="progress" style={{ marginBottom: 12 }}><i style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} /></div>
