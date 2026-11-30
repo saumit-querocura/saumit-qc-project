@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
-import { api, desktop, getServerUrl, setServerUrl } from '../api.js';
+import { api, BUILT_IN_SERVER, desktop, getServerUrl, setServerUrl } from '../api.js';
 import { timeAgo, todayStr } from '../lib.js';
 import { Avatar, Icon, Modal, MoreMenu, Swatches } from '../components/ui.jsx';
 import { BackupSettings, HostingSettings, NotificationSettings, UpdateSettings } from '../components/reliability.jsx';
@@ -385,8 +385,17 @@ function DigestSettings() {
 /** Finds the team server: the saved/built-in address first, then (desktop) the office network. */
 export async function locateServer() {
   const tryHealth = async () => { try { const h = await api('/health', { retries: 0 }); return h.app === 'x-factor' || h.ok ? h : null; } catch { return null; } };
+  const remember = (x) => { try { localStorage.setItem('qc.team_id', x.team_id || ''); } catch { /* ignore */ } };
   const h = await tryHealth();
-  if (h) { try { localStorage.setItem('qc.team_id', h.team_id || ''); } catch { /* ignore */ } return { state: 'ok', health: h }; }
+  if (h) { remember(h); return { state: 'ok', health: h }; }
+  // The remembered address didn't answer: try the team's public address built into the app.
+  if (BUILT_IN_SERVER && getServerUrl() !== BUILT_IN_SERVER) {
+    const saved = getServerUrl();
+    setServerUrl(BUILT_IN_SERVER);
+    const hb = await tryHealth();
+    if (hb) { remember(hb); return { state: 'ok', health: hb }; }
+    setServerUrl(saved);
+  }
   if (!desktop?.discover) return { state: 'none' };
   const found = await desktop.discover().catch(() => []);
   let known = null;
@@ -424,6 +433,18 @@ export function Login() {
   };
   useEffect(() => { check(); }, []);
 
+  const [hostingHere, setHostingHere] = useState(false);
+  useEffect(() => { desktop?.hostStatus?.().then((s) => setHostingHere(!!s?.running)).catch(() => {}); }, [conn.state]);
+  /** Undo "Host the team on this computer" and go back to finding the team. */
+  const leaveHosting = async () => {
+    setConn({ state: 'checking' });
+    try { await desktop.disableHost(); } catch { /* ignore */ }
+    setServerUrl(null);
+    try { localStorage.removeItem('qc.team_id'); } catch { /* ignore */ }
+    setHostingHere(false);
+    setMode('login');
+    await check();
+  };
   const host = async () => {
     setConn({ state: 'starting' });
     try {
@@ -504,6 +525,12 @@ export function Login() {
     body = (
       <form className="auth-card" onSubmit={submit}>
         <h2>{first ? 'Set up your team' : mode === 'login' ? 'Welcome back' : 'Join the main team'}</h2>
+        {first && hostingHere && (
+          <div className="pending-banner" style={{ margin: 0 }}>
+            <div className="pb-text"><b>This creates a brand-new, empty team on this computer.</b><span>Joining colleagues who already use X-factor? Go back and connect to their team instead.</span></div>
+            <button type="button" className="btn sm primary" onClick={leaveHosting}>Join an existing team instead</button>
+          </div>
+        )}
         <p className="hint" style={{ margin: 0 }}>
           {first ? 'You are the first one here. This account becomes the team admin.' : mode === 'login' ? 'Sign in with your X-factor account.' : 'Create your account with the invite code from your admin.'}
         </p>

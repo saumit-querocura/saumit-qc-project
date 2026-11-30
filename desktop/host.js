@@ -27,6 +27,7 @@ let server = null; // the imported server module
 let responder = null;
 let lastError = null;
 let sleepBlocker = null;
+let stoppedThisSession = false; // the embedded server can only be started once per app run
 
 function lanAddresses() {
   const out = [];
@@ -64,6 +65,10 @@ async function whoIsOnPort(port) {
 
 async function startHost() {
   if (server) return status();
+  if (stoppedThisSession) {
+    lastError = 'Hosting was turned off. Restart X-factor to start hosting again.';
+    throw new Error(lastError);
+  }
   // After a restart or an update the previous X-factor may still be closing; give it time to let go.
   if (!(await waitForPort(HTTP_PORT))) {
     lastError = (await whoIsOnPort(HTTP_PORT)) === 'x-factor'
@@ -144,6 +149,8 @@ async function stopHost() {
   responder = null;
   if (sleepBlocker !== null) { powerSaveBlocker.stop(sleepBlocker); sleepBlocker = null; }
   if (server?.stop) await server.stop();
+  if (server) stoppedThisSession = true;
+  server = null;
 }
 
 module.exports = { readConfig, writeConfig, startHost, stopHost, discover, status };
