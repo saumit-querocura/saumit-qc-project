@@ -1,6 +1,6 @@
 import { Component, useEffect, useState } from 'react';
 import { useStore } from '../store.jsx';
-import { desktop } from '../api.js';
+import { api, BUILT_IN_SERVER, desktop } from '../api.js';
 import { Icon } from './ui.jsx';
 
 /** Keeps one broken screen from taking down the whole app. */
@@ -182,6 +182,7 @@ export function HostingSettings() {
             ))}</div>
           </div>
         )}
+        <PublicAddressCheck />
         <span className="hint">Data folder: <code>{st.dataDir}</code>. Daily backups are kept in its <code>backups</code> folder.</span>
         {isAdmin && (
           <div><button className="btn sm danger" onClick={() => {
@@ -290,6 +291,36 @@ export function HostErrorBanner() {
       <span className="pulse" />
       <span style={{ flex: 1 }}>{st.error || "The team server on this computer didn't start, so colleagues can't connect."}</span>
       <button className="btn sm primary" onClick={() => desktop.relaunch()}>Restart X-factor</button>
+    </div>
+  );
+}
+
+/** Host: is the public address (Cloudflare Tunnel) really reaching this team? */
+function PublicAddressCheck() {
+  const [res, setRes] = useState(null);
+  const check = async () => {
+    setRes('checking');
+    try {
+      const mine = await api('/health', { retries: 0 });
+      const r = await fetch(`${BUILT_IN_SERVER}/api/health`, { cache: 'no-store' });
+      const theirs = await r.json();
+      setRes(theirs.team_id && theirs.team_id === mine.team_id ? 'ok' : 'other');
+    } catch { setRes('down'); }
+  };
+  useEffect(() => { if (BUILT_IN_SERVER) check(); }, []);
+  if (!BUILT_IN_SERVER) return null;
+  return (
+    <div className="field">
+      Address for colleagues anywhere
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontWeight: 500 }}>
+        <code className="addr">{BUILT_IN_SERVER}</code>
+        {res === 'ok' && <span className="tag accent">✓ Reaching this team from the internet</span>}
+        {res === 'checking' && <span className="tag">Checking…</span>}
+        {res === 'down' && <span className="tag danger">Not reachable yet</span>}
+        {res === 'other' && <span className="tag danger">Points to a different team</span>}
+        <button className="btn ghost sm" onClick={check}>Check again</button>
+      </div>
+      {res === 'down' && <span className="hint">Colleagues outside your network can't connect yet. Set up (or start) the Cloudflare Tunnel on this computer so this address forwards to X-factor here.</span>}
     </div>
   );
 }

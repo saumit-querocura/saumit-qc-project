@@ -22,6 +22,18 @@ const VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json
 const PALETTE = ['#0e8f83', '#7c6fdb', '#2f8fd1', '#f0765a', '#e0a52c', '#5fc9bd', '#c0508a', '#3e7d4f'];
 
 const app = express();
+// Behind a tunnel or reverse proxy on this machine (Cloudflare Tunnel, Caddy, nginx), trust the
+// forwarded client address from the local proxy only, so per-person rate limits keep working.
+app.set('trust proxy', 'loopback');
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (req.secure || req.headers['x-forwarded-proto'] === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  next();
+});
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 
@@ -29,8 +41,13 @@ const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
 
 // Simple in-memory rate limit for auth endpoints
 const attempts = new Map();
+function clientIp(req) {
+  // Cloudflare sends the visitor's address; only believe it when the request came through the local tunnel.
+  const viaLocal = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+  return (viaLocal && req.headers['cf-connecting-ip']) || req.ip;
+}
 function rateLimit(req, res, next) {
-  const key = req.ip;
+  const key = `${clientIp(req)}|${String(req.body?.email || '').toLowerCase().slice(0, 120)}`;
   const t = Date.now();
   if (attempts.size > 5000) for (const [k, v] of attempts) if (!v.some((x) => t - x < 10 * 60 * 1000)) attempts.delete(k);
   const list = (attempts.get(key) || []).filter((x) => t - x < 10 * 60 * 1000);

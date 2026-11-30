@@ -1049,3 +1049,4 @@ kbd { font-family: var(--font); font-size: 11.5px; font-weight: 700; padding: 1p
 .b-icon { font-size: 26px; line-height: 1.2; }
 .badge-tile b { font-size: 13.5px; }
 .badge-tile small { color: var(--muted); font-size: 12px; }
+code.addr { font-weight: 700; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); padding: 3px 8px; border-radius: 8px; }

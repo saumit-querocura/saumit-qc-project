@@ -307,3 +307,14 @@ test('resetting or changing a password signs out existing sessions', async () =>
   assert.equal((await call('dee', 'GET', '/me')).status, 200);
   assert.equal(changed.data.token_version, undefined, 'internal fields are not exposed');
 });
+
+test('sign-in rate limit is per visitor behind the local tunnel, not shared by everyone', async () => {
+  const attempt = (ip) => fetch(BASE + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip }, body: JSON.stringify({ email: 'nobody@x.com', password: 'wrong' }) });
+  let last;
+  for (let i = 0; i < 31; i++) last = await attempt('203.0.113.7');
+  assert.equal(last.status, 429, 'one visitor hammering sign-in is slowed down');
+  assert.equal((await attempt('198.51.100.9')).status, 401, 'another visitor is not affected');
+  const h = await fetch(BASE + '/health');
+  assert.equal(h.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(h.headers.get('x-powered-by'), null);
+});

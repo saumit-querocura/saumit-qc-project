@@ -31,7 +31,8 @@ jobs:
     env:
       MSIX_CERT_BASE64: ${{ secrets.MSIX_CERT_BASE64 }}
       MSIX_CERT_PASSWORD: ${{ secrets.MSIX_CERT_PASSWORD }}
-      VITE_XFACTOR_SERVER: ${{ inputs.server_url || vars.XFACTOR_SERVER_URL }}
+      # Public team address built into the app (laptop host reached through a Cloudflare Tunnel).
+      VITE_XFACTOR_SERVER: ${{ inputs.server_url || vars.XFACTOR_SERVER_URL || 'https://tasks.querocura.com' }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
