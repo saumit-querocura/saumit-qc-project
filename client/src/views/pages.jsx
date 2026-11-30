@@ -10,7 +10,7 @@ import { InviteModal } from '../components/Launch.jsx';
 import { BrandingSettings, inviteFromUrl, inviteLink, parseInviteCode, TeamMark, TeamSettings } from '../components/Teams.jsx';
 import { appName, PRODUCT } from '../brand.js';
 import { startCall } from '../components/Calls.jsx';
-import { DeleteAccount, EmailSettings, StarterSettings } from '../components/Onboarding.jsx';
+import { CallSettings, DeleteAccount, EmailSettings, StarterSettings } from '../components/Onboarding.jsx';
 import { getLang, languages, setLang } from '../i18n.js';
 import { ACHIEVEMENTS, personalStats, setSound, soundOn, unlockedIds, chime } from '../achievements.js';
 
@@ -373,6 +373,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         {isAdmin && <BrandingSettings />}
         <StarterSettings />
         <EmailSettings />
+        <CallSettings />
 
         {isAdmin && (
           <section className="panel">

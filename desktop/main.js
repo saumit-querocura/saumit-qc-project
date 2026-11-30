@@ -10,6 +10,9 @@ let win = null;
 let tray = null;
 let quitting = false;
 
+// Calls: the other person's voice plays as soon as it arrives (no extra click needed)
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
 // Only one X-factor may run. A second launch (e.g. clicking the Start menu icon while X-factor is in
 // the tray) just brings the running window forward and exits without starting anything.
 const gotLock = app.requestSingleInstanceLock();

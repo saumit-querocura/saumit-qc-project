@@ -44,7 +44,14 @@ Most calls connect directly. A relay lets the rest (strict office firewalls, som
 
 1. Go to **metered.ca → TURN Server → Sign up** and choose the free plan.
 2. In the dashboard, open **TURN Server → Credentials** (or "Add credential"). Metered shows a list of servers and a **username** and **password**.
-3. Set (use the addresses Metered shows; this is the usual set):
+3. **Easiest:** in Metered, open **Developers → API key**, copy it, and set your app's address (shown at the top, like `yourapp.metered.live`). X-factor then fetches fresh, short-lived relay logins by itself:
+   ```
+   setx QC_METERED_DOMAIN "yourapp.metered.live"
+   setx QC_METERED_KEY "YOUR-API-KEY"
+   ```
+   (In the cloud: `fly secrets set QC_METERED_DOMAIN=yourapp.metered.live QC_METERED_KEY=...`.) Fully quit and reopen X-factor, then check **Settings → Calls → Relay on**.
+
+   **Or, with a fixed login** (use the addresses Metered shows; this is the usual set):
    ```
    fly secrets set QC_TURN_URL="turn:global.relay.metered.ca:80,turn:global.relay.metered.ca:80?transport=tcp,turn:global.relay.metered.ca:443,turns:global.relay.metered.ca:443?transport=tcp" \
                    QC_TURN_USER="USERNAME" QC_TURN_PASS="PASSWORD"

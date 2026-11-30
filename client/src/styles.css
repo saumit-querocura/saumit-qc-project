@@ -1496,3 +1496,9 @@ code.addr { font-weight: 700; color: var(--ink); background: var(--surface-2); b
 .danger-zone { border-color: rgba(240, 118, 90, 0.35); }
 .lang-pick { justify-self: start; background: rgba(255,255,255,0.08); color: #cfcde0; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 4px 8px; font: inherit; font-size: 12px; }
 .lang-pick option { color: #111; }
+
+.cp-sound { align-self: center; display: inline-flex; align-items: center; gap: 8px; margin: 0 auto 4px; padding: 8px 16px; border-radius: 999px; border: 0; background: var(--mint); color: var(--on-mint); font: inherit; font-weight: 700; cursor: pointer; animation: goal-glow 1.6s ease-in-out infinite; }
+.cp-q { display: inline-flex; align-items: flex-end; gap: 2px; margin-left: 4px; }
+.cp-q i { width: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.3); }
+.cp-q.good i.on { background: #22b07d; } .cp-q.fair i.on { background: #e0a52c; } .cp-q.poor i.on { background: #e5484d; }
+.cp-slow { position: absolute; left: 12px; right: 12px; top: 40px; font-size: 12px; line-height: 1.4; background: rgba(0, 0, 0, 0.55); padding: 8px 10px; border-radius: 10px; color: rgba(255, 255, 255, 0.9); }

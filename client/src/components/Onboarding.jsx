@@ -232,3 +232,21 @@ export function EmailSettings() {
     </section>
   );
 }
+
+/** Settings → Calls (admins): is the call relay on? Without it, some calls between strict networks can't connect. */
+export function CallSettings() {
+  const { isAdmin } = useStore();
+  const [cfg, setCfg] = useState(null);
+  useEffect(() => { if (isAdmin) api('/calls/config').then(setCfg).catch(() => {}); }, [isAdmin]);
+  if (!isAdmin || !cfg) return null;
+  return (
+    <section className="panel">
+      <div className="panel-h"><h3>Calls</h3><span className={`tag ${cfg.relay ? 'accent' : 'warn'}`}>{cfg.relay ? 'Relay on' : 'Relay off'}</span></div>
+      <div className="panel-b" style={{ display: 'grid', gap: 8 }}>
+        {cfg.relay
+          ? <span className="hint">Calls connect directly when they can, and through the relay when a network blocks direct calls, so they connect from anywhere.</span>
+          : <span className="hint">Most calls connect directly. Without a relay, calls between some strict office or mobile networks take long to connect or don't connect at all. Whoever runs the server can turn one on for free (see store/SETUP.md, “Call relay”).</span>}
+      </div>
+    </section>
+  );
+}

@@ -36,11 +36,44 @@ const RINGBACK = [[440, 0, 1.0]];
 
 async function getMedia(video) {
   try {
-    return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: video ? { width: { ideal: 1280 }, height: { ideal: 720 } } : false });
+    return await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+      video: video ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } } : false,
+    });
   } catch (e) {
     if (video) { try { return await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { /* fall through */ } }
     throw new Error(e?.name === 'NotAllowedError' ? 'Allow microphone access to make calls (Windows Settings → Privacy → Microphone, or the browser address bar).' : 'No microphone was found on this device.');
   }
+}
+
+/**
+ * Start video at a good bitrate straight away (Chrome otherwise starts low and takes ~20 s to sharpen).
+ * Adds x-google-start/min bitrate to each video codec in the session description.
+ */
+function sharpen(desc) {
+  try {
+    const lines = desc.sdp.split('\r\n').filter((l, i, a) => l || i < a.length - 1); // no trailing empty line
+    let video = false;
+    const pts = new Set();
+    for (const l of lines) {
+      if (l.startsWith('m=')) video = l.startsWith('m=video');
+      const m = video && l.match(/^a=rtpmap:(\d+) (VP8|VP9|H264|AV1)\//i);
+      if (m) pts.add(m[1]);
+    }
+    const out = lines.map((l) => {
+      const m = l.match(/^a=fmtp:(\d+) (.*)$/);
+      if (m && pts.has(m[1]) && !/x-google-start-bitrate/.test(l)) { pts.delete(m[1]); return `${l};x-google-start-bitrate=1200;x-google-min-bitrate=300`; }
+      return l;
+    });
+    // codecs without an fmtp line get one
+    const extra = [...pts].map((pt) => `a=fmtp:${pt} x-google-start-bitrate=1200;x-google-min-bitrate=300`);
+    if (extra.length) {
+      const i = out.findIndex((l) => l.startsWith('m=video'));
+      let j = i + 1; while (j < out.length && !out[j].startsWith('m=')) j++;
+      out.splice(j, 0, ...extra);
+    }
+    return { type: desc.type, sdp: `${out.join('\r\n')}\r\n` };
+  } catch { return desc; }
 }
 
 const fmtDur = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -51,6 +84,37 @@ export function CallLayer() {
   const [peers, setPeers] = useState({}); // userId -> { stream, audio, video, screen, state }
   const [local, setLocal] = useState({ muted: false, camOff: false, sharing: false });
   const [mini, setMini] = useState(false);
+  const [soundBlocked, setSoundBlocked] = useState(false);
+  useEffect(() => { const h = () => setSoundBlocked(true); window.addEventListener('qc:sound-blocked', h); return () => window.removeEventListener('qc:sound-blocked', h); }, []);
+  // Connection quality for each person: round-trip time and packet loss, checked every 2 seconds
+  useEffect(() => {
+    if (!call || call.status !== 'live') return undefined;
+    const last = new Map();
+    const iv = setInterval(() => {
+      pcs.current.forEach(async (pc, uid) => {
+        try {
+          const stats = await pc.getStats();
+          let rtt = null, lost = 0, recv = 0, relay = false;
+          const byId = new Map([...stats.values()].map((r) => [r.id, r]));
+          stats.forEach((r) => {
+            if (r.type === 'candidate-pair' && (r.nominated || r.selected) && r.state === 'succeeded') {
+              rtt = r.currentRoundTripTime ?? rtt;
+              const lc = byId.get(r.localCandidateId), rc = byId.get(r.remoteCandidateId);
+              relay = lc?.candidateType === 'relay' || rc?.candidateType === 'relay';
+            }
+            if (r.type === 'inbound-rtp') { lost += r.packetsLost || 0; recv += r.packetsReceived || 0; }
+          });
+          const prev = last.get(uid) || { lost: 0, recv: 0 };
+          last.set(uid, { lost, recv });
+          const dl = lost - prev.lost, dr = recv - prev.recv;
+          const loss = dr + dl > 0 ? dl / (dr + dl) : 0;
+          const quality = rtt == null ? null : loss > 0.08 || rtt > 0.6 ? 'poor' : loss > 0.02 || rtt > 0.3 ? 'fair' : 'good';
+          patchPeer(uid, { quality, relay, rtt: rtt == null ? null : Math.round(rtt * 1000) });
+        } catch { /* closed */ }
+      });
+    }, 2000);
+    return () => clearInterval(iv);
+  }, [call?.status]); // eslint-disable-line react-hooks/exhaustive-deps
   const [, tick] = useState(0);
   const callRef = useRef(null);
   callRef.current = call;
@@ -74,31 +138,81 @@ export function CallLayer() {
     localStream.current?.getTracks().forEach((t) => t.stop());
     screenTrack.current?.stop();
     localStream.current = null; screenTrack.current = null;
-    setPeers({}); setCall(null); setLocal({ muted: false, camOff: false, sharing: false }); setMini(false);
+    setPeers({}); setCall(null); setLocal({ muted: false, camOff: false, sharing: false }); setMini(false); setSoundBlocked(false);
   }, []);
 
-  const loadIce = async () => { ice.current ||= await api('/calls/config').catch(() => ({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] })); return ice.current; };
+  // Connection settings are fetched ahead of time (and refreshed), so pressing Call starts straight away
+  const loadIce = async () => {
+    if (!ice.current || Date.now() - ice.current.at > 30 * 60e3) {
+      const cfg = await api('/calls/config').catch(() => null);
+      ice.current = { ...(cfg || { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] }), at: Date.now() };
+    }
+    return ice.current;
+  };
+  useEffect(() => { loadIce(); const iv = setInterval(loadIce, 25 * 60e3); return () => clearInterval(iv); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** One connection per other person. The newer participant makes the offer. */
   const peerConnection = (uid) => {
     if (pcs.current.has(uid)) return pcs.current.get(uid);
-    const pc = new RTCPeerConnection({ iceServers: ice.current.iceServers });
+    const pc = new RTCPeerConnection({ iceServers: ice.current.iceServers, iceCandidatePoolSize: 4, bundlePolicy: 'max-bundle', rtcpMuxPolicy: 'require' });
     pcs.current.set(uid, pc);
     const ms = new MediaStream();
     streams.current.set(uid, ms);
-    patchPeer(uid, { stream: ms, state: 'connecting', audio: true });
+    patchPeer(uid, { stream: ms, state: 'connecting', audio: true, since: Date.now() });
     pc.onicecandidate = (e) => e.candidate && send('call:signal', { to: uid, data: { candidate: e.candidate } });
     pc.ontrack = (e) => {
-      if (!ms.getTracks().includes(e.track)) ms.addTrack(e.track);
-      e.track.onunmute = () => patchPeer(uid, { stream: ms, tracks: ms.getTracks().length + Math.random() });
-      patchPeer(uid, { stream: ms, tracks: ms.getTracks().length });
+      // A new MediaStream object each time, so the audio/video players notice and start playing
+      const prev = streams.current.get(uid);
+      const next = new MediaStream([...(prev ? prev.getTracks().filter((t) => t.kind !== e.track.kind) : []), e.track]);
+      streams.current.set(uid, next);
+      e.track.onunmute = () => patchPeer(uid, { stream: streams.current.get(uid), tick: Math.random() });
+      patchPeer(uid, { stream: next });
+    };
+    const restart = () => {
+      if (!pc.__initiator || pc.signalingState !== 'stable') return;
+      pc.restartIce?.();
+      pc.createOffer({ iceRestart: true }).then((o) => pc.setLocalDescription(sharpen(o))).then(() => send('call:signal', { to: uid, data: { sdp: pc.localDescription } })).catch(() => {});
     };
     pc.onconnectionstatechange = () => {
       const st = pc.connectionState;
       patchPeer(uid, { state: st });
-      if (st === 'failed' && pc.__initiator) { pc.restartIce?.(); pc.createOffer({ iceRestart: true }).then((o) => pc.setLocalDescription(o)).then(() => send('call:signal', { to: uid, data: { sdp: pc.localDescription } })).catch(() => {}); }
+      if (st === 'connected') { clearTimeout(pc.__dropTimer); tuneSenders(); }
+      if (st === 'failed') restart();
+      // A brief network drop: try a fresh route after 3 s instead of waiting for "failed" (~30 s)
+      if (st === 'disconnected') { clearTimeout(pc.__dropTimer); pc.__dropTimer = setTimeout(() => pc.connectionState === 'disconnected' && restart(), 3000); }
     };
     return pc;
+  };
+
+  /** Sharper video: bitrate by number of people, smooth motion for cameras and crisp text for screens. */
+  const tuneSenders = () => {
+    const n = Math.max(1, pcs.current.size);
+    const camKbps = n === 1 ? 2500 : n === 2 ? 1500 : n <= 4 ? 900 : 600;
+    pcs.current.forEach((pc) => {
+      for (const sender of pc.getSenders()) {
+        const kind = sender.track?.kind;
+        if (!kind) continue;
+        try {
+          const p = sender.getParameters();
+          if (!p.encodings?.length) p.encodings = [{}];
+          const screen = kind === 'video' && sender.track === screenTrack.current;
+          p.encodings[0].maxBitrate = kind === 'audio' ? 64000 : (screen ? 2500 : camKbps) * 1000;
+          if (kind === 'video') { p.encodings[0].maxFramerate = screen ? 15 : 30; p.degradationPreference = screen ? 'maintain-resolution' : 'balanced'; }
+          if (kind === 'audio') p.encodings[0].priority = 'high';
+          sender.setParameters(p).catch(() => {});
+        } catch { /* older browsers */ }
+      }
+    });
+  };
+  /** Prefer VP9 (sharper at the same bitrate) where both sides have it; others fall back automatically. */
+  const preferCodecs = (pc) => {
+    try {
+      const caps = RTCRtpReceiver.getCapabilities?.('video');
+      if (!caps) return;
+      const rank = (c) => (/VP9/i.test(c.mimeType) ? 0 : /H264/i.test(c.mimeType) ? 1 : /VP8/i.test(c.mimeType) ? 2 : 3);
+      const sorted = [...caps.codecs].sort((a, b) => rank(a) - rank(b));
+      pc.getTransceivers().filter((t) => t.receiver.track?.kind === 'video').forEach((t) => t.setCodecPreferences?.(sorted));
+    } catch { /* not supported */ }
   };
 
   const attachLocal = (pc) => {
@@ -108,7 +222,7 @@ export function CallLayer() {
     for (const t of pc.getTransceivers()) {
       const kind = t.receiver.track?.kind;
       if (kind === 'audio') { t.sender.replaceTrack(audio); t.direction = 'sendrecv'; }
-      if (kind === 'video') { t.sender.replaceTrack(local.camOff && !screenTrack.current ? null : video); t.direction = 'sendrecv'; }
+      if (kind === 'video') { if (video) video.contentHint = screenTrack.current ? 'detail' : 'motion'; t.sender.replaceTrack(local.camOff && !screenTrack.current ? null : video); t.direction = 'sendrecv'; }
     }
   };
 
@@ -120,8 +234,10 @@ export function CallLayer() {
     const video = screenTrack.current || s.getVideoTracks()[0];
     pc.addTransceiver(audio || 'audio', { direction: 'sendrecv' });
     pc.addTransceiver(video || 'video', { direction: 'sendrecv' }); // always there, so camera/screen can be switched on later
+    if (video) video.contentHint = screenTrack.current ? 'detail' : 'motion';
+    preferCodecs(pc);
     const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
+    await pc.setLocalDescription(sharpen(offer));
     send('call:signal', { to: uid, data: { sdp: pc.localDescription } });
   };
 
@@ -132,7 +248,8 @@ export function CallLayer() {
         await pc.setRemoteDescription(data.sdp);
         if (data.sdp.type === 'offer') {
           attachLocal(pc);
-          await pc.setLocalDescription(await pc.createAnswer());
+          preferCodecs(pc);
+          await pc.setLocalDescription(sharpen(await pc.createAnswer()));
           send('call:signal', { to: from, data: { sdp: pc.localDescription } });
         }
         for (const c of queued.current.get(from) || []) await pc.addIceCandidate(c).catch(() => {});
@@ -209,14 +326,32 @@ export function CallLayer() {
     try {
       const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false });
       const track = s.getVideoTracks()[0];
+      track.contentHint = 'detail'; // keep text sharp rather than smooth
       screenTrack.current = track;
       track.onended = () => { if (screenTrack.current === track) toggleShare(); };
       pcs.current.forEach((pc) => pc.getTransceivers().find((t) => t.receiver.track?.kind === 'video')?.sender.replaceTrack(track));
+      setTimeout(tuneSenders, 300);
       const next = { ...local, sharing: true }; setLocal(next); mediaState(next);
     } catch { /* cancelled */ }
   };
 
   controller = { start, busy: () => !!callRef.current };
+  // Diagnostics (read-only): what is arriving from each person right now
+  window.__callStats = async () => {
+    const out = [];
+    for (const [uid, pc] of pcs.current) {
+      const st = await pc.getStats();
+      const row = { uid, state: pc.connectionState };
+      st.forEach((r) => {
+        if (r.type === 'inbound-rtp' && r.kind === 'audio') { row.audioLevel = Math.round((r.audioLevel || 0) * 1000) / 1000; row.audioEnergy = Math.round((r.totalAudioEnergy || 0) * 1000) / 1000; }
+        if (r.type === 'outbound-rtp' && r.kind === 'video') { row.sending = `${r.frameWidth || 0}x${r.frameHeight || 0}@${Math.round(r.framesPerSecond || 0)}fps`; row.limitedBy = r.qualityLimitationReason; }
+        if (r.type === 'media-source' && r.kind === 'video') row.camera = `${r.width || 0}x${r.height || 0}@${Math.round(r.framesPerSecond || 0)}`;
+        if (r.type === 'inbound-rtp' && r.kind === 'video') { row.video = `${r.frameWidth || 0}x${r.frameHeight || 0}@${Math.round(r.framesPerSecond || 0)}fps`; row.codec = st.get(r.codecId)?.mimeType; }
+      });
+      out.push(row);
+    }
+    return out;
+  };
 
   // ---- server events ----
   useEffect(() => subscribe(async ({ type, payload: p }) => {
@@ -317,6 +452,11 @@ export function CallLayer() {
           {local.muted && <i className="muted-badge"><Icon name="micoff" size={11} /></i>}
         </div>
       </div>
+      {soundBlocked && (
+        <button className="cp-sound" onClick={() => { document.querySelectorAll('.call-panel audio, .call-mini audio').forEach((a) => a.play().catch(() => {})); setSoundBlocked(false); }}>
+          <Icon name="mic" size={15} /> Click to hear the call
+        </button>
+      )}
       <div className="cp-controls">
         <button className={`call-btn ${local.muted ? 'off' : ''}`} onClick={toggleMute} title={local.muted ? 'Unmute' : 'Mute'}><Icon name={local.muted ? 'micoff' : 'mic'} size={18} /></button>
         <button className={`call-btn ${local.camOff ? 'off' : ''}`} onClick={toggleCam} title={local.camOff ? 'Turn camera on' : 'Turn camera off'}><Icon name={local.camOff ? 'videooff' : 'video'} size={18} /></button>
@@ -329,23 +469,48 @@ export function CallLayer() {
   );
 }
 
+/** Plays a person's sound. Starts playback explicitly (browsers don't always start a player whose sound arrives later). */
 function PeerAudio({ stream }) {
   const ref = useRef(null);
-  useEffect(() => { if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream; }, [stream]);
-  return <audio ref={ref} autoPlay />;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !stream) return undefined;
+    if (el.srcObject !== stream) el.srcObject = stream;
+    const play = () => { if (stream.getAudioTracks().length && el.paused) el.play().catch((e) => { if (e?.name === 'NotAllowedError') window.dispatchEvent(new Event('qc:sound-blocked')); }); };
+    play();
+    stream.addEventListener('addtrack', play);
+    const iv = setInterval(play, 1500); // and keep it going (e.g. after a device change)
+    return () => { stream.removeEventListener('addtrack', play); clearInterval(iv); };
+  }, [stream]);
+  return <audio ref={ref} autoPlay playsInline />;
+}
+
+function Quality({ q, relay, rtt }) {
+  if (!q) return null;
+  const n = { good: 3, fair: 2, poor: 1 }[q];
+  return (
+    <span className={`cp-q ${q}`} title={`${q === 'good' ? 'Good' : q === 'fair' ? 'OK' : 'Weak'} connection${rtt != null ? ` · ${rtt} ms` : ''}${relay ? ' · via relay' : ''}`}>
+      {[1, 2, 3].map((i) => <i key={i} className={i <= n ? 'on' : ''} style={{ height: 4 + i * 3 }} />)}
+    </span>
+  );
 }
 
 function PeerTile({ user, peer }) {
   const ref = useRef(null);
   const hasVideo = peer.video !== false && peer.stream?.getVideoTracks().some((t) => t.readyState === 'live' && !t.muted);
-  useEffect(() => { if (ref.current && ref.current.srcObject !== peer.stream) ref.current.srcObject = peer.stream; });
+  useEffect(() => { const el = ref.current; if (el && el.srcObject !== peer.stream) { el.srcObject = peer.stream; el.play?.().catch(() => {}); } });
   const bad = ['disconnected', 'failed'].includes(peer.state);
+  const connecting = peer.state === 'connecting' || peer.state === 'new';
+  const [, tick] = useState(0);
+  useEffect(() => { if (!connecting) return undefined; const t = setTimeout(() => tick((n) => n + 1), 8000); return () => clearTimeout(t); }, [connecting]);
+  const slow = connecting && peer.since && Date.now() - peer.since > 8000;
   return (
     <div className={`cp-tile ${hasVideo ? 'has-video' : ''} ${peer.screen ? 'screen' : ''}`}>
       <PeerAudio stream={peer.stream} />
       {hasVideo ? <video ref={ref} autoPlay playsInline muted /> : <Avatar user={user} size={84} />}
-      <span className="cp-name">{peer.audio === false && <Icon name="micoff" size={11} />} {user?.name || 'Guest'}{peer.screen ? ' · sharing screen' : ''}</span>
-      {(bad || peer.state === 'connecting' || peer.state === 'new') && <span className="cp-state">{bad ? 'Reconnecting…' : 'Connecting…'}</span>}
+      <span className="cp-name">{peer.audio === false && <Icon name="micoff" size={11} />} {user?.name || 'Guest'}{peer.screen ? ' · sharing screen' : ''} <Quality q={peer.quality} relay={peer.relay} rtt={peer.rtt} /></span>
+      {(bad || connecting) && <span className="cp-state">{bad ? 'Reconnecting…' : 'Connecting…'}</span>}
+      {slow && <span className="cp-slow">Still connecting. One of your networks may be blocking direct calls; a team admin can turn on the call relay (Settings → Calls).</span>}
     </div>
   );
 }
