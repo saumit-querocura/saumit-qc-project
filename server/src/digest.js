@@ -1,7 +1,7 @@
 // Summaries & digests: everything here is computed on this server from the
 // team's own data with rules and templates. Nothing is sent to outside services.
 import { db, getSetting, setSetting, forEachTeam, teamTimeZone, tzOffsetMinutes } from './db.js';
-import { hydrate, notify } from './services.js';
+import { hydrate, notify, riskOf } from './services.js';
 
 const STATUS_LABEL = { backlog: 'Backlog', todo: 'To do', in_progress: 'In progress', review: 'In review', done: 'Done' };
 const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3 };
@@ -55,12 +55,6 @@ function statusSince(taskIds) {
   return Object.fromEntries(rows.map((r) => [r.task_id, r.at]));
 }
 
-function riskOf(t, todayStr, soonStr) {
-  if (t.status === 'done' || !t.due_date) return null;
-  if (t.due_date < todayStr) return 'overdue';
-  if (t.due_date <= soonStr && (t.status === 'backlog' || t.status === 'todo' || t.is_blocked || !t.assignee_ids.length)) return 'at_risk';
-  return null;
-}
 
 // ---- team digest ---------------------------------------------------------------
 export function teamDigest(period = 'today', now = new Date()) {
@@ -111,7 +105,7 @@ export function teamDigest(period = 'today', now = new Date()) {
   if (created.length) lines.push(`${plural(created.length, 'new task')} came in${toReview.length ? ` and ${plural(toReview.length, 'task')} moved to review` : ''}.`);
   else if (toReview.length) lines.push(`${plural(toReview.length, 'task')} moved to review and ${toReview.length === 1 ? 'is' : 'are'} waiting for sign-off.`);
   if (overdue.length) lines.push(`${plural(overdue.length, 'task is', 'tasks are')} overdue${overdue.length <= 3 ? `: ${overdue.map((t) => `“${t.title}”`).join(', ')}` : ''}.`);
-  if (atRisk.length) lines.push(`${plural(atRisk.length, 'task is', 'tasks are')} due within 2 days but not started, unassigned or blocked.`);
+  if (atRisk.length) lines.push(`${plural(atRisk.length, 'task is', 'tasks are')} at risk: due within 2 days but less than half done, blocked or unassigned${atRisk.length <= 3 ? ` (${atRisk.map((t) => `“${t.title}”`).join(', ')})` : ''}.`);
   if (blocked.length) lines.push(`${plural(blocked.length, 'task is', 'tasks are')} waiting on other work.`);
   if (stale.length) lines.push(`${plural(stale.length, 'task has', 'tasks have')} had no movement for ${STALE_DAYS}+ days.`);
   if (unassigned.length) lines.push(`${plural(unassigned.length, 'open task has', 'open tasks have')} nobody assigned.`);

@@ -7,9 +7,12 @@ export function DueChip({ task }) {
   const d = dueInfo(task);
   if (!d) return null;
   return (
-    <span className={`chip ${d.overdue ? 'overdue' : d.soon ? 'soon' : ''}`} title={`Due ${task.due_date}`}>
-      <Icon name="calendar" size={11} /> {d.text}
-    </span>
+    <>
+      <span className={`chip ${d.overdue ? 'overdue' : d.soon ? 'soon' : ''}`} title={`Due ${task.due_date}`}>
+        <Icon name="calendar" size={11} /> {d.text}
+      </span>
+      {task.risk === 'at_risk' && <span className="chip at-risk" title={`Due soon but only ${task.progress_pct ?? 0}% done${task.is_blocked ? ', and blocked' : ''}${!task.assignee_ids?.length ? ', and nobody is on it' : ''}`}><Icon name="bolt" size={11} /> At risk</span>}
+    </>
   );
 }
 

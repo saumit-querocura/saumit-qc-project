@@ -89,7 +89,25 @@ export function NotificationSettings() {
           <button className="btn sm" onClick={() => testNotification().then(() => toast('Test sent. You should see a notification now.')).catch(() => {})}><Icon name="bolt" size={13} /> Send test notification</button>
         </div>
         {desktop && autoStart && !autoStart.managedByWindows && (
-          <label className="toggle-row"><input type="checkbox" checked={autoStart.enabled} onChange={(e) => desktop.setAutoStart(e.target.checked).then(setAutoStart)} /> Start X-factor when I sign in to Windows, so notifications always arrive</label>
+          <>
+            <label className="toggle-row"><input type="checkbox" checked={autoStart.enabled && !autoStart.blockedByWindows} disabled={autoStart.saving}
+              onChange={(e) => {
+                const want = e.target.checked;
+                setAutoStart({ ...autoStart, enabled: want, saving: true });
+                desktop.setAutoStart(want).then((st) => {
+                  setAutoStart(st);
+                  if (st.enabled !== want) toast("Windows didn't accept the change. Try again, or use Windows startup settings.", 'error');
+                  else toast(want ? 'X-factor will start when you sign in to Windows' : 'X-factor will no longer start with Windows', 'success');
+                }).catch(() => { setAutoStart({ ...autoStart, saving: false }); toast("Couldn't change the startup setting", 'error'); });
+              }} /> Start X-factor when I sign in to Windows, so notifications always arrive</label>
+            {autoStart.blockedByWindows && (
+              <div className="trust-box">
+                <span><b>Windows has switched X-factor off in its Startup apps list.</b> Turn it back on there, then come back here.</span>
+                <div><button className="btn sm primary" onClick={() => desktop.openStartupSettings?.()}>Open Windows startup settings</button> <button className="btn sm ghost" onClick={() => desktop.getAutoStart().then(setAutoStart)}>I've turned it on</button></div>
+              </div>
+            )}
+            {autoStart.supported === false && <span className="hint">Starting with Windows works in the installed app.</span>}
+          </>
         )}
         {desktop && autoStart?.managedByWindows && (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>

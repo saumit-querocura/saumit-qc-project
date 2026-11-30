@@ -1,6 +1,6 @@
 import { db, now } from './db.js';
 import { broadcast, sendToUser } from './realtime.js';
-import { currentTeam } from './db.js';
+import { currentTeam, localDay } from './db.js';
 
 const placeholders = (n) => Array(n).fill('?').join(',');
 
@@ -27,7 +27,8 @@ export function hydrate(rows) {
     `SELECT task_id k, SUM((julianday(COALESCE(ended_at, strftime('%Y-%m-%dT%H:%M:%fZ','now'))) - julianday(started_at)) * 1440) minutes FROM time_entries WHERE task_id IN ($IDS) GROUP BY task_id`
   );
 
-  return rows.map((t) => ({
+  const today = localDay(), soon = localDay(2);
+  return rows.map((t) => withRisk({
     ...t,
     assignee_ids: (assignees[t.id] || []).map((a) => a.user_id),
     assignments: (assignees[t.id] || []).map(({ task_id, ...a }) => a),
@@ -43,8 +44,20 @@ export function hydrate(rows) {
     attachment_count: files[t.id]?.total || 0,
     deadline_changes: moves[t.id]?.total || 0,
     ...progressOf(t, checklist[t.id], subtasks[t.id]),
-  }));
+  }, today, soon));
 }
+
+/**
+ * At risk = due within 2 days and clearly behind: under half done, not started, blocked, or nobody on it.
+ * (Overdue is its own state.)
+ */
+export function riskOf(t, today, soon) {
+  if (t.status === 'done' || !t.due_date) return null;
+  if (t.due_date < today) return 'overdue';
+  if (t.due_date <= soon && ((t.progress_pct ?? 0) < 50 || t.status === 'backlog' || t.is_blocked || !t.assignee_ids?.length)) return 'at_risk';
+  return null;
+}
+const withRisk = (t, today, soon) => ({ ...t, risk: riskOf(t, today, soon) });
 
 const STATUS_PROGRESS = { backlog: 0, todo: 0, in_progress: 30, review: 85, done: 100 };
 /**
@@ -95,15 +108,15 @@ export function logActivity(taskId, userId, type, data = {}) {
 }
 
 /** Create notifications for the given users (skipping the actor) and push them live. */
-export function notify(userIds, { actorId, taskId, type, message }) {
+export function notify(userIds, { actorId, taskId, type, message, link = null }) {
   const unique = [...new Set(userIds)].filter((u) => u && u !== actorId);
-  const stmt = db.prepare('INSERT INTO notifications (user_id, actor_id, task_id, type, message) VALUES (?, ?, ?, ?, ?)');
+  const stmt = db.prepare('INSERT INTO notifications (user_id, actor_id, task_id, type, message, link) VALUES (?, ?, ?, ?, ?, ?)');
   for (const uid of unique) {
-    const info = stmt.run(uid, actorId, taskId, type, message);
+    const info = stmt.run(uid, actorId, taskId, type, message, link);
     // Tagged with the team, so a person looking at another team still gets the desktop notification.
     const team = currentTeam();
     sendToUser(uid, 'notification', {
-      id: Number(info.lastInsertRowid), user_id: uid, actor_id: actorId, task_id: taskId, type, message, read: 0, created_at: now(),
+      id: Number(info.lastInsertRowid), user_id: uid, actor_id: actorId, task_id: taskId, type, message, link, read: 0, created_at: now(),
       team_id: team?.id, team_name: team?.name,
     });
   }

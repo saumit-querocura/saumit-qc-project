@@ -39,7 +39,7 @@ function ensureDefaultAutoStart() {
   if (process.platform !== 'win32' || process.windowsStore || !app.isPackaged) return;
   const flag = path.join(app.getPath('userData'), '.autostart-initialised');
   if (require('node:fs').existsSync(flag)) return;
-  app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'] });
+  app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'], enabled: true });
   require('node:fs').writeFileSync(flag, '1');
 }
 const startHidden = process.argv.includes('--hidden');
@@ -102,15 +102,23 @@ function createTray() {
 }
 
 ipcMain.handle('app:version', () => app.getVersion());
-ipcMain.handle('autostart:get', () => {
+// Windows matches the startup entry by program AND arguments, so reading it must use the same '--hidden'
+// argument it was written with (otherwise it always reads as "off" and the checkbox can't stay ticked).
+const LOGIN_ARGS = ['--hidden'];
+function autoStartState() {
   if (process.windowsStore) return { managedByWindows: true, enabled: true };
-  return { managedByWindows: false, enabled: app.getLoginItemSettings().openAtLogin };
-});
+  const st = app.getLoginItemSettings({ args: LOGIN_ARGS });
+  // Registered, but switched off in Windows Settings > Apps > Startup (or Task Manager)
+  const blocked = process.platform === 'win32' && st.openAtLogin && st.executableWillLaunchAtLogin === false;
+  return { managedByWindows: false, enabled: !!st.openAtLogin, blockedByWindows: blocked, supported: app.isPackaged };
+}
+ipcMain.handle('autostart:get', () => autoStartState());
 ipcMain.handle('autostart:set', (_e, enabled) => {
-  if (process.windowsStore) { shell.openExternal('ms-settings:startupapps'); return { managedByWindows: true, enabled: true }; }
-  app.setLoginItemSettings({ openAtLogin: !!enabled, args: ['--hidden'] });
-  return { managedByWindows: false, enabled: app.getLoginItemSettings().openAtLogin };
+  if (process.windowsStore) { shell.openExternal('ms-settings:startupapps'); return autoStartState(); }
+  app.setLoginItemSettings({ openAtLogin: !!enabled, args: LOGIN_ARGS, enabled: !!enabled });
+  return autoStartState();
 });
+ipcMain.handle('autostart:windows-settings', () => shell.openExternal('ms-settings:startupapps'));
 ipcMain.handle('notify:supported', () => Notification.isSupported());
 // Microsoft Store installs connect to X-factor cloud; hosting a team server on the PC is for the direct-download app.
 const STORE = process.windowsStore === true;

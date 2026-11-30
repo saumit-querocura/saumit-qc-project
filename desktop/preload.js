@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('qcDesktop', {
     return () => ipcRenderer.removeListener('update:status', h);
   },
   setAutoStart: (enabled) => ipcRenderer.invoke('autostart:set', enabled),
+  openStartupSettings: () => ipcRenderer.invoke('autostart:windows-settings'),
   notify: (payload) => ipcRenderer.send('notify', payload),
   setBadge: (count) => ipcRenderer.send('badge', Number(count) || 0),
   onOpenTask: (cb) => {

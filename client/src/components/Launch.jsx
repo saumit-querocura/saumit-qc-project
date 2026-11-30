@@ -16,6 +16,13 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.1.0': [
+    ['search', 'Search everything with Ctrl K: tasks, messages, documents, people and projects'],
+    ['paperclip', 'Files: every document shared on tasks and in chats, in one place'],
+    ['chat', 'Chat: reactions, “Seen”, typing…, @mentions that notify, and “Make this a task”'],
+    ['bolt', 'At risk: tasks due soon but less than half done are flagged before they slip'],
+    ['settings', 'Fixed: “Start X-factor when I sign in to Windows” now stays ticked'],
+  ],
   '2.0.0': [
     ['chat', 'Messages: chat one to one, in groups or with everyone, and share files'],
     ['phone', 'Voice and video calls with screen sharing, from any chat or the People page'],
