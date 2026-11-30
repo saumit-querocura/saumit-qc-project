@@ -14,6 +14,9 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '1.6.1': [
+    ['download', 'Turning on automatic updates is more reliable, with an administrator option'],
+  ],
   '1.6.0': [
     ['star', 'Launch checklist and an invite message for admins'],
     ['download', 'Import tasks from a spreadsheet (CSV)'],

@@ -196,14 +196,15 @@ function useUpdateState() {
 function useTrust() {
   const [t, setT] = useState(null);
   useEffect(() => { desktop?.trustStatus?.().then(setT).catch(() => {}); }, []);
-  const enable = async () => { const r = await desktop.trustCertificate(); setT(r); return r; };
-  return [t, enable];
+  const [busy, setBusy] = useState(false);
+  const enable = async (mode) => { setBusy(true); try { const r = await desktop.trustCertificate(mode); setT(r); return r; } finally { setBusy(false); } };
+  return [t, enable, busy];
 }
 
 /** Desktop: one-time step so updates verify, then a quiet banner once a new version has downloaded. */
 export function UpdateBanner() {
   const st = useUpdateState();
-  const [trust, enableTrust] = useTrust();
+  const [trust, enableTrust, trustBusy] = useTrust();
   const [later, setLater] = useState(false);
   const [dismissedTrust, setDismissedTrust] = useState(() => { try { return localStorage.getItem('qc.trustPrompt') === 'later'; } catch { return false; } });
   if (trust?.applicable && !trust.trusted && !dismissedTrust) {
@@ -211,7 +212,8 @@ export function UpdateBanner() {
       <div className="update-banner" role="status">
         <Icon name="download" size={16} />
         <span><b>Turn on automatic updates.</b> Windows will ask whether to trust QueroCura's certificate; click <b>Yes</b>. You only do this once, and new versions then install by themselves.{trust.error ? <em className="trust-err"> {trust.error}</em> : null}</span>
-        <button className="btn sm primary" onClick={() => enableTrust().catch(() => {})}>Turn on</button>
+        <button className="btn sm primary" disabled={trustBusy} onClick={() => enableTrust('user').catch(() => {})}>{trustBusy ? 'Waiting for Windows…' : trust.error ? 'Try again' : 'Turn on'}</button>
+        {trust.error && <button className="btn sm" disabled={trustBusy} onClick={() => enableTrust('machine').catch(() => {})}>Use administrator approval</button>}
         <button className="btn sm ghost" onClick={() => { try { localStorage.setItem('qc.trustPrompt', 'later'); } catch { /* ignore */ } setDismissedTrust(true); }}>Later</button>
       </div>
     );
@@ -230,7 +232,7 @@ export function UpdateBanner() {
 /** Settings card: version and updates. */
 export function UpdateSettings() {
   const st = useUpdateState();
-  const [trust, enableTrust] = useTrust();
+  const [trust, enableTrust, trustBusy] = useTrust();
   if (!desktop?.updateStatus || !st) return null;
   const label = {
     idle: 'Automatic updates are on', checking: 'Checking for updates…', 'up-to-date': 'You have the latest version',
@@ -253,7 +255,11 @@ export function UpdateSettings() {
             <b>Automatic updates are not turned on for this PC yet.</b>
             <span className="hint">X-factor is signed with QueroCura's own certificate. Trust it once and updates install by themselves. Windows asks you to confirm; click <b>Yes</b>.</span>
             {trust.error && <span className="error-text">{trust.error}</span>}
-            <div><button className="btn sm primary" onClick={() => enableTrust().catch(() => {})}>Turn on automatic updates</button></div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn sm primary" disabled={trustBusy} onClick={() => enableTrust('user').catch(() => {})}>{trustBusy ? 'Waiting for Windows…' : 'Turn on automatic updates'}</button>
+              <button className="btn sm" disabled={trustBusy} onClick={() => enableTrust('machine').catch(() => {})}>Turn on with administrator approval</button>
+            </div>
+            <span className="hint">X-factor minimises itself while Windows asks, so the box isn't hidden behind it.</span>
           </div>
         )}
         {trust?.applicable && trust.trusted && <span className="hint">✓ This PC trusts QueroCura's certificate, so updates are verified before they install.</span>}

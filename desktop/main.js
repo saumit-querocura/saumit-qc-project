@@ -115,7 +115,7 @@ ipcMain.handle('update:status', () => updater.getState());
 ipcMain.handle('update:check', () => updater.check());
 ipcMain.handle('update:install', () => updater.install(false));
 ipcMain.handle('trust:status', () => trust.status());
-ipcMain.handle('trust:install', async () => { const r = await trust.install(); if (r.trusted) updater.check(); return r; });
+ipcMain.handle('trust:install', async (_e, mode) => { const r = await trust.install(mode === 'machine' ? 'machine' : 'user'); if (r.trusted) updater.check(); return r; });
 
 ipcMain.on('notify', (_e, { title, body, taskId, view }) => {
   if (!Notification.isSupported()) return;
