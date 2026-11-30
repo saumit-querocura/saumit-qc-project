@@ -7,6 +7,9 @@ import { BackupSettings, HostingSettings, NotificationSettings, UpdateSettings }
 import ImportCsv from '../components/ImportCsv.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { InviteModal } from '../components/Launch.jsx';
+import { BrandingSettings, inviteFromUrl, inviteLink, parseInviteCode, TeamMark, TeamSettings } from '../components/Teams.jsx';
+import { appName, PRODUCT } from '../brand.js';
+import { startCall } from '../components/Calls.jsx';
 import { ACHIEVEMENTS, personalStats, setSound, soundOn, unlockedIds, chime } from '../achievements.js';
 
 // ---------------------------------------------------------------------------
@@ -92,7 +95,7 @@ export function Inbox() {
 
 // ---------------------------------------------------------------------------
 export function Team({ onQuickAdd }) {
-  const { userList, taskList, online, setRoute, isAdmin, updateUser, deleteUser, me, api: callApi, toast } = useStore();
+  const { userList, taskList, online, setRoute, isAdmin, updateUser, deleteUser, me, api: callApi, toast, team, startChat } = useStore();
   const [tempPw, setTempPw] = useState(null);
   const [showInactive, setShowInactive] = useState(false);
   const [inviting, setInviting] = useState(false);
@@ -115,7 +118,7 @@ export function Team({ onQuickAdd }) {
   return (
     <div className="content">
       <div className="people-head">
-        <p className="muted" style={{ margin: 0 }}>{userList.filter((u) => u.active).length} people in the main team · {online.length} online now</p>
+        <p className="muted" style={{ margin: 0 }}>{userList.filter((u) => u.active).length} people in {team.name} · {online.length} online now</p>
         <span style={{ display: 'flex', gap: 8 }}>
           {inactive > 0 && <button className="btn ghost sm" onClick={() => setShowInactive(!showInactive)}>{showInactive ? 'Hide' : 'Show'} deactivated ({inactive})</button>}
           {isAdmin && <button className="btn sm primary" onClick={() => setInviting(true)}><Icon name="plus" size={13} /> Invite people</button>}
@@ -141,17 +144,17 @@ export function Team({ onQuickAdd }) {
                   <MoreMenu items={[
                     ...['member', 'manager', 'admin'].filter((r) => r !== u.role).map((r) => ({ label: `Make ${r}`, icon: 'user', run: () => updateUser(u.id, { role: r }).then(() => toast(`${u.name.split(' ')[0]} is now ${r === 'admin' ? 'an admin' : `a ${r}`}`)) })),
                     { label: 'Reset password', icon: 'lock', run: () => callApi(`/users/${u.id}/reset-password`, { method: 'POST' }).then((r) => setTempPw({ user: u, pw: r.temporary_password })).catch(() => {}) },
-                    { label: u.active ? 'Deactivate' : 'Reactivate', icon: u.active ? 'close' : 'check', danger: u.active, run: () => { if (!u.active || confirm(`Deactivate ${u.name}? They won't be able to sign in.`)) updateUser(u.id, { active: !u.active }); } },
-                    { label: 'Delete account…', icon: 'trash', danger: true, run: async () => {
-                      const keep = ['They are removed from every task they were on', 'Their notifications, My Day, reminders, time logged and private views'];
+                    { label: u.active ? 'Pause access' : 'Reactivate', icon: u.active ? 'close' : 'check', danger: u.active, run: () => { if (!u.active || confirm(`Pause ${u.name}'s access? They won't be able to open ${team.name} until you reactivate them.`)) updateUser(u.id, { active: !u.active }); } },
+                    { label: 'Remove from team…', icon: 'trash', danger: true, run: async () => {
+                      const keep = [`Their access to ${team.name} (their account and any other teams stay)`, 'They are taken off every task they were on', 'Their notifications, My Day, reminders, time logged and private views here'];
                       const choice = await confirmDelete({
-                        title: `Delete ${u.name}'s account permanently?`,
+                        title: `Remove ${u.name} from ${team.name}?`,
                         what: `${u.name} · ${u.email}`,
                         options: [
                           { value: 'keep', label: 'Keep their comments', hint: 'Shown as “Former member” so discussions still make sense', removes: keep },
                           { value: 'all', label: 'Delete their comments too', hint: 'Every comment they wrote is erased', removes: [...keep, 'Every comment they wrote'] },
                         ],
-                        confirmLabel: 'Delete account',
+                        confirmLabel: 'Remove from team',
                       });
                       if (choice) deleteUser(u.id, choice === 'all').catch(() => {});
                     } },
@@ -171,6 +174,8 @@ export function Team({ onQuickAdd }) {
               </div>
               <div className="person-actions">
                 {u.active && <button className="btn sm primary" onClick={() => onQuickAdd({ assignee_ids: [u.id] })}><Icon name="plus" size={13} /> Assign a task</button>}
+                {u.active && u.id !== me.id && <button className="btn sm" title={`Message ${u.name}`} onClick={() => startChat([u.id]).catch(() => {})}><Icon name="chat" size={13} /></button>}
+                {u.active && u.id !== me.id && <button className="btn sm" title={`Call ${u.name}`} onClick={() => startCall({ to: [u.id], video: false })}><Icon name="phone" size={13} /></button>}
                 <button className="btn sm ghost" onClick={() => setRoute({ view: 'person', id: u.id })}>View work <Icon name="chevron" size={12} /></button>
               </div>
             </div>
@@ -234,7 +239,6 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
   const { me, team, isAdmin, canManage, updateMe, updateTeam, labelList, deleteLabel, createLabel, toast, signOut, templateList, deleteTemplate } = useStore();
   const [profile, setProfile] = useState({ name: me.name, title: me.title || '', color: me.color });
   const [pw, setPw] = useState({ current_password: '', new_password: '' });
-  const [teamName, setTeamName] = useState(team.name);
   const [newLabel, setNewLabel] = useState({ name: '', color: '#7c6fdb' });
   const [inviting, setInviting] = useState(false);
 
@@ -287,13 +291,13 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
                 <button key={k} className={theme === k ? 'on' : ''} onClick={() => setTheme(k)}><Icon name={i} size={13} />{l}</button>
               ))}
             </div>
-            <div className="field">Accent colour
+            {team.brand?.primary ? <span className="hint">{team.name} uses its own colours, set by its admins.</span> : <div className="field">Accent colour
               <div className="accent-row">
                 {ACCENTS.map(([k, c, l]) => (
                   <button key={k} className={`accent-chip ${accent === k ? 'on' : ''}`} style={{ '--c': c }} onClick={() => setAccent(k)} aria-pressed={accent === k}><i />{l}</button>
                 ))}
               </div>
-            </div>
+            </div>}
             <label className="toggle-row"><input type="checkbox" defaultChecked={soundOn()} onChange={(e) => { setSound(e.target.checked); if (e.target.checked) chime(); }} /> Play a soft sound when I finish a task</label>
           </div>
         </section>
@@ -352,23 +356,22 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
           </section>
         )}
 
+        <TeamSettings />
+        {isAdmin && <BrandingSettings />}
+
         {isAdmin && (
           <section className="panel">
-            <div className="panel-h"><h3>Team administration</h3><span className="role-badge admin">admin</span></div>
+            <div className="panel-h"><h3>Invites & morning brief</h3><span className="role-badge admin">admin</span></div>
             <div className="panel-b" style={{ display: 'grid', gap: 16 }}>
-              <div style={{ display: 'flex', gap: 10, alignItems: 'end' }}>
-                <label className="field" style={{ flex: 1 }}>Team name<input className="input" value={teamName} onChange={(e) => setTeamName(e.target.value)} /></label>
-                <button className="btn" onClick={() => updateTeam({ name: teamName }).then(() => toast('Team renamed', 'success'))}>Save</button>
-              </div>
               <DigestSettings />
               <div className="field">
                 Team invite code
                 <div className="invite">
                   <code>{team.invite_code}</code>
-                  <button className="btn sm" onClick={() => { navigator.clipboard?.writeText(team.invite_code); toast('Invite code copied'); }}>Copy</button>
-                  <button className="btn sm ghost" onClick={() => confirm('Generate a new code? The old one will stop working.') && updateTeam({ regenerate_invite: true })}>Regenerate</button>
+                  <button className="btn sm" onClick={() => { navigator.clipboard?.writeText(inviteLink(team.invite_code)); toast('Invite link copied'); }}><Icon name="link" size={13} /> Copy invite link</button>
+                  <button className="btn sm ghost" onClick={() => confirm('Generate a new code? The old link and code will stop working.') && updateTeam({ regenerate_invite: true })}>Regenerate</button>
                 </div>
-                <span className="hint">New colleagues need this code to create an account and join the main team.</span>
+                <span className="hint">Anyone with the link or code can join {team.name}. People who already use X-factor for another team just add this one.</span>
                 <div><button className="btn sm primary" onClick={() => setInviting(true)}><Icon name="copy" size={13} /> Copy an invite message</button></div>
                 {inviting && <InviteModal onClose={() => setInviting(false)} />}
               </div>
@@ -449,10 +452,20 @@ export async function locateServer() {
   return { state: 'none' };
 }
 
+const STORE_BUILD = !!import.meta.env.VITE_XFACTOR_STORE;
+
 export function Login() {
   const { signedIn } = useStore();
-  const [mode, setMode] = useState('login');
-  const [f, setF] = useState({ name: '', email: '', password: '', invite_code: '' });
+  const urlInvite = inviteFromUrl();
+  const [mode, setMode] = useState(urlInvite ? 'register' : 'login');
+  const [f, setF] = useState({ name: '', email: '', password: '', invite_code: urlInvite || '' });
+  const [invite, setInvite] = useState(null);
+  useEffect(() => {
+    const code = parseInviteCode(f.invite_code);
+    if (code.length < 8 || mode !== 'register') { setInvite(null); return undefined; }
+    const t = setTimeout(() => api(`/invites/${code}`).then(setInvite).catch(() => setInvite(null)), 300);
+    return () => clearTimeout(t);
+  }, [f.invite_code, mode]);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [conn, setConn] = useState({ state: 'checking' });
@@ -466,7 +479,6 @@ export function Login() {
     const r = await locateServer();
     setConn(r);
     setServer(getServerUrl());
-    if (r.health?.needs_setup) setMode('register');
   };
   useEffect(() => { check(); }, []);
 
@@ -496,13 +508,15 @@ export function Login() {
     setErr('');
     setBusy(true);
     try {
-      const r = await api(mode === 'login' ? '/auth/login' : '/auth/register', { method: 'POST', body: f });
-      signedIn(r.token);
+      const body = mode === 'login' ? { email: f.email, password: f.password } : { ...f, invite_code: parseInviteCode(f.invite_code) || undefined };
+      const r = await api(mode === 'login' ? '/auth/login' : '/auth/register', { method: 'POST', body });
+      if (r.joined) { try { history.replaceState(null, '', location.pathname.replace(/\/join\/[0-9a-f]+/i, '/')); } catch { /* ignore */ } }
+      signedIn(r.token, r.teams, r.joined);
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
   };
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const health = conn.health;
-  const first = health?.needs_setup;
+  const canHost = !!desktop?.enableHost && !STORE_BUILD && !health?.cloud;
 
   const manual = editServer ? (
     <div style={{ display: 'flex', gap: 8 }}>
@@ -542,8 +556,8 @@ export function Login() {
   } else if (conn.state === 'none') {
     body = (
       <div className="auth-card">
-        <h2>{desktop ? 'No team found yet' : "Can't reach the team server"}</h2>
-        {desktop ? (
+        <h2>{canHost ? 'No team found yet' : `Can't reach ${PRODUCT}`}</h2>
+        {canHost ? (
           <>
             <p className="hint" style={{ margin: 0 }}>If your team already uses X-factor, make sure you're on the office network and the host computer is switched on with X-factor open, then search again.</p>
             <button className="btn primary" style={{ justifyContent: 'center', padding: 11 }} onClick={check}><Icon name="search" size={14} /> Search again</button>
@@ -553,7 +567,10 @@ export function Login() {
               <div><b>Host the team on this computer</b><span>This computer keeps the team's data and colleagues connect to it automatically. Keep it switched on during work hours.</span></div>
             </button>
           </>
-        ) : <p className="hint" style={{ margin: 0 }}>The team server at <code>{getServerUrl()}</code> isn't answering. Check that the host computer is on, then try again.</p>}
+        ) : <>
+          <p className="hint" style={{ margin: 0 }}>{PRODUCT} at <code>{getServerUrl().replace(/^https?:\/\//, '')}</code> isn't answering. Check your internet connection, then try again.</p>
+          <button className="btn primary" style={{ justifyContent: 'center', padding: 11 }} onClick={check}>Try again</button>
+        </>}
         {conn.error && <div className="error-text">{conn.error}</div>}
         {manual || <button type="button" className="btn ghost sm" style={{ justifySelf: 'center' }} onClick={() => setEditServer(true)}>Enter the server address manually</button>}
       </div>
@@ -561,57 +578,54 @@ export function Login() {
   } else {
     body = (
       <form className="auth-card" onSubmit={submit}>
-        <h2>{first ? 'Set up your team' : mode === 'login' ? 'Welcome back' : 'Join the main team'}</h2>
-        {first && hostingHere && (
-          <div className="pending-banner" style={{ margin: 0 }}>
-            <div className="pb-text"><b>This creates a brand-new, empty team on this computer.</b><span>Joining colleagues who already use X-factor? Go back and connect to their team instead.</span></div>
-            <button type="button" className="btn sm primary" onClick={leaveHosting}>Join an existing team instead</button>
-          </div>
+        <h2>{mode === 'login' ? 'Welcome back' : invite ? `Join ${invite.name}` : 'Create your account'}</h2>
+        {invite && mode === 'register' && (
+          <div className="invite-preview"><TeamMark team={invite} size={44} /><div><b>{invite.name}</b><span className="hint">invited you · {invite.members} {invite.members === 1 ? 'person' : 'people'}</span></div></div>
         )}
         <p className="hint" style={{ margin: 0 }}>
-          {first ? 'You are the first one here. This account becomes the team admin.' : mode === 'login' ? 'Sign in with your X-factor account.' : 'Create your account with the invite code from your admin.'}
+          {mode === 'login' ? `Sign in with your ${PRODUCT} account. One account works for every team you're in.` : invite ? 'Create your account and you\'re straight in.' : 'Free to start. After this you can create a team for your company or group, or join one.'}
         </p>
         {mode === 'register' && <label className="field">Full name<input className="input" required value={f.name} onChange={set('name')} autoComplete="name" /></label>}
         <label className="field">Email<input className="input" type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></label>
         <label className="field">Password<input className="input" type="password" required minLength={mode === 'register' ? 8 : undefined} value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
-        {mode === 'register' && !first && <label className="field">Team invite code<input className="input" required value={f.invite_code} onChange={set('invite_code')} style={{ textTransform: 'uppercase', letterSpacing: '0.1em' }} /></label>}
+        {mode === 'register' && !urlInvite && <label className="field">Invite link or code <span className="hint" style={{ fontWeight: 500 }}>(optional)</span><input className="input" value={f.invite_code} onChange={set('invite_code')} placeholder="If someone invited you, paste it here" /></label>}
         {err && <div className="error-text">{err}</div>}
-        <button className="btn primary" style={{ justifyContent: 'center', padding: '11px' }} disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : first ? 'Create admin account' : 'Create account'}</button>
-        {!first && (
-          <div className="auth-switch">
-            {mode === 'login' ? <>New to the team? <button type="button" onClick={() => setMode('register')}>Create an account</button></> : <>Already have an account? <button type="button" onClick={() => setMode('login')}>Sign in</button></>}
-          </div>
-        )}
-        {manual || (
+        <button className="btn primary" style={{ justifyContent: 'center', padding: '11px' }} disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : invite ? `Create account & join` : 'Create account'}</button>
+        <div className="auth-switch">
+          {mode === 'login' ? <>New here? <button type="button" onClick={() => setMode('register')}>Create an account</button></> : <>Already have an account? <button type="button" onClick={() => setMode('login')}>Sign in</button></>}
+        </div>
+        {manual || (!health?.cloud && (
           <div className="server-line">
             <i className="dot" style={{ borderRadius: '50%', background: 'var(--teal)' }} />
-            <span>{health.team}</span>
+            <span>{health.team || 'Server'}</span>
             <code title={getServerUrl()}>{getServerUrl().replace(/^https?:\/\//, '')}</code>
             <button type="button" className="btn ghost sm" onClick={() => setEditServer(true)}>Change</button>
           </div>
-        )}
+        ))}
+        {health?.cloud && !manual && <button type="button" className="btn ghost sm" style={{ justifySelf: 'center', opacity: 0.7 }} onClick={() => setEditServer(true)}>Use a self-hosted server</button>}
       </form>
     );
   }
 
+  const brand = invite?.brand;
   return (
     <div className="auth">
       <div className="auth-art">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <img src="./logo.png" alt="" style={{ width: 46, height: 42, objectFit: 'contain' }} />
-          <div><div className="brand-name" style={{ fontSize: 24 }}>X-<span>factor</span></div><small style={{ color: '#8f8cab' }}>by QueroCura</small></div>
+          {invite ? <TeamMark team={invite} size={46} /> : <img src="./logo.png" alt="" style={{ width: 46, height: 42, objectFit: 'contain' }} />}
+          <div>{invite ? <><div className="brand-name" style={{ fontSize: 24 }}>{invite.name}</div><small style={{ color: '#8f8cab' }}>on {appName(brand)}</small></> : <div className="brand-name" style={{ fontSize: 24 }}>X-<span>factor</span></div>}</div>
         </div>
         <div>
-          <h1>Care runs on <span>teamwork.</span></h1>
-          <p>The QueroCura workspace for planning, assigning and tracking everything the team does, live for everyone.</p>
+          <h1>Teamwork, <span>beautifully organised.</span></h1>
+          <p>Plan, assign and track everything your team does, live for everyone. For companies, departments, clubs and groups of any size.</p>
           <ul>
             <li><i>✓</i> Assign work to anyone, and see who accepted it</li>
-            <li><i>✓</i> Your day at a glance, with a goal and a streak</li>
-            <li><i>✓</i> Board, list and calendar views with drag & drop</li>
-            <li><i>✓</i> Live updates and Windows notifications</li>
+            <li><i>✓</i> Be part of as many teams as you like, with one account</li>
+            <li><i>✓</i> Your own logo, colours and name: it looks like your app</li>
+            <li><i>✓</i> Board, list, calendar and timeline, with live updates</li>
           </ul>
         </div>
-        <small style={{ color: '#8f8cab' }}>Internal use only · QueroCura</small>
+        <small style={{ color: '#8f8cab' }}>{PRODUCT} · Windows, web and phone browsers · <a href={`${getServerUrl()}/privacy.html`} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Privacy</a></small>
       </div>
       <div className="auth-form">{body}</div>
     </div>

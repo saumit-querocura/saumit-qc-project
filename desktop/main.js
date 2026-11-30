@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, shell } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, shell, session, desktopCapturer } = require('electron');
 const path = require('node:path');
 const host = require('./host.js');
 const updater = require('./updater.js');
@@ -112,8 +112,10 @@ ipcMain.handle('autostart:set', (_e, enabled) => {
   return { managedByWindows: false, enabled: app.getLoginItemSettings().openAtLogin };
 });
 ipcMain.handle('notify:supported', () => Notification.isSupported());
-ipcMain.handle('host:status', () => host.status());
-ipcMain.handle('host:enable', async () => { host.writeConfig({ host: true }); return host.startHost(); });
+// Microsoft Store installs connect to X-factor cloud; hosting a team server on the PC is for the direct-download app.
+const STORE = process.windowsStore === true;
+ipcMain.handle('host:status', () => (STORE ? { enabled: false, running: false, store: true } : host.status()));
+ipcMain.handle('host:enable', async () => { if (STORE) throw new Error('Hosting is not available in the Microsoft Store app'); host.writeConfig({ host: true }); return host.startHost(); });
 ipcMain.handle('host:disable', async () => {
   host.writeConfig({ host: false });
   await host.stopHost();
@@ -131,9 +133,11 @@ ipcMain.handle('update:install', () => updater.install(false));
 ipcMain.handle('trust:status', () => trust.status());
 ipcMain.handle('trust:install', async (_e, mode) => { const r = await trust.install(mode === 'machine' ? 'machine' : 'user'); if (r.trusted) updater.check(); return r; });
 
-ipcMain.on('notify', (_e, { title, body, taskId, view }) => {
+ipcMain.on('notify', (_e, { title, body, taskId, view, urgent }) => {
+  // An incoming call brings the window up (without stealing the keyboard) so the answer buttons are visible
+  if (urgent && win) { if (win.isMinimized()) win.restore(); if (!win.isVisible()) win.showInactive(); win.flashFrame(true); }
   if (!Notification.isSupported()) return;
-  const n = new Notification({ title: title || NAME, body: body || '', icon: asset('icon.png'), timeoutType: 'default' });
+  const n = new Notification({ title: title || NAME, body: body || '', icon: asset('icon.png'), timeoutType: urgent ? 'never' : 'default' });
   n.on('click', () => {
     showWindow();
     if (taskId) win.webContents.send('open-task', taskId);
@@ -157,9 +161,16 @@ ipcMain.on('badge', (_e, count) => {
 app.whenReady().then(async () => {
   if (!gotLock) return;
   Menu.setApplicationMenu(null);
+  // Calls: microphone, camera and screen sharing. Only the app's own pages run in this window.
+  const ALLOWED = ['media', 'notifications', 'clipboard-sanitized-write', 'display-capture', 'fullscreen'];
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(ALLOWED.includes(permission)));
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => ALLOWED.includes(permission));
+  session.defaultSession.setDisplayMediaRequestHandler((_req, cb) => {
+    desktopCapturer.getSources({ types: ['screen'] }).then((s) => cb(s[0] ? { video: s[0] } : {})).catch(() => cb({}));
+  }, { useSystemPicker: true });
   ensureDefaultAutoStart();
   // Host mode: start the team server before the window loads so the UI connects straight away.
-  if (host.readConfig().host) {
+  if (!STORE && host.readConfig().host) {
     try { await host.startHost(); } catch (e) { logError('team server', e); }
   }
   createWindow();

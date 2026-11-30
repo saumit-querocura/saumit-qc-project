@@ -19,9 +19,10 @@ export function TaskCard({ task, onOpen, draggable, onDragStart, onDragEnd, clas
   const project = projects[task.project_id];
   const done = task.status === 'done';
   const running = timer?.task_id === task.id;
-  const hasProgress = task.checklist_total > 0 || task.subtask_total > 0;
   const total = task.checklist_total + task.subtask_total;
   const doneCount = task.checklist_done + task.subtask_done;
+  const pct = task.progress_pct ?? (total ? Math.round((doneCount / total) * 100) : 0);
+  const hasProgress = !done && (total > 0 || task.progress_source === 'manual' || pct > 0);
   const hot = task.priority === 'urgent' || task.priority === 'high';
   return (
     <div
@@ -43,15 +44,17 @@ export function TaskCard({ task, onOpen, draggable, onDragStart, onDragEnd, clas
         </div>
       )}
       {hasProgress && (
-        <div className="card-progress" title={`${doneCount} of ${total} steps done`}>
-          <div className="progress"><i style={{ width: `${(doneCount / total) * 100}%` }} /></div>
-          <span>{doneCount}/{total}</span>
+        <div className="card-progress" title={task.progress_source === 'checklist' ? `${doneCount} of ${total} steps done` : `${pct}% done`}>
+          <div className="progress"><i style={{ width: `${pct}%` }} /></div>
+          <span>{task.progress_source === 'checklist' ? `${doneCount}/${total}` : `${pct}%`}</span>
         </div>
       )}
       <div className="foot">
         <DueChip task={task} />
         {running && <span className="chip live"><span className="pulse" /> {fmtMinutes(task.tracked_minutes)}</span>}
+        {task.deadline_changes > 0 && !done && <span className="moved-badge" title={`Deadline moved ${task.deadline_changes} time${task.deadline_changes === 1 ? '' : 's'}. Open the task to see why`}><Icon name="calendar" size={10} />moved</span>}
         {task.comment_count > 0 && <span className="stat" title="Comments"><Icon name="comment" size={12} />{task.comment_count}</span>}
+        {task.attachment_count > 0 && <span className="stat" title="Documents"><Icon name="paperclip" size={12} />{task.attachment_count}</span>}
         {task.recurrence && <span className="stat" title={`Repeats ${task.recurrence}`}><Icon name="repeat" size={12} /></span>}
         <span className="spacer" />
         <AvatarStack ids={task.assignee_ids} size={22} />

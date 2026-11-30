@@ -1,6 +1,6 @@
 // Summaries & digests: everything here is computed on this server from the
 // team's own data with rules and templates. Nothing is sent to outside services.
-import { db, getSetting, setSetting } from './db.js';
+import { db, getSetting, setSetting, forEachTeam, teamTimeZone, tzOffsetMinutes } from './db.js';
 import { hydrate, notify } from './services.js';
 
 const STATUS_LABEL = { backlog: 'Backlog', todo: 'To do', in_progress: 'In progress', review: 'In review', done: 'Done' };
@@ -8,14 +8,19 @@ const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3 };
 const DAY = 864e5;
 const STALE_DAYS = 5;
 
-// ---- date helpers (server local time) ---------------------------------------
-const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
-const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
+// ---- date helpers (in the current team's time zone) --------------------------
+// "Wall clock" = the team's local time expressed with UTC fields, so getUTC* reads local values.
+const wall = (d) => new Date(d.getTime() + tzOffsetMinutes(d) * 60000);
+const fromWall = (w) => { const guess = new Date(w.getTime() - tzOffsetMinutes(w) * 60000); return new Date(w.getTime() - tzOffsetMinutes(guess) * 60000); };
+const startOfDay = (d) => { const w = wall(d); return fromWall(new Date(Date.UTC(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate()))); };
+const addDays = (d, n) => { const w = wall(d); return fromWall(new Date(Date.UTC(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate() + n))); };
+const ymd = (d) => wall(d).toISOString().slice(0, 10);
+const weekday = (d) => wall(d).getUTCDay();
+const localHour = (d) => wall(d).getUTCHours();
+const isWeekend = (d) => weekday(d) === 0 || weekday(d) === 6;
 /** The previous working day window: on Monday that is Fri 00:00 → Mon 00:00. */
 function prevLabel(start, today) {
-  return daysBetween(start, today) === 1 ? 'Yesterday' : `Since ${start.toLocaleDateString('en-GB', { weekday: 'long' })}`;
+  return daysBetween(start, today) === 1 ? 'Yesterday' : `Since ${start.toLocaleDateString('en-GB', { weekday: 'long', timeZone: teamTimeZone() })}`;
 }
 function previousWorkWindow(today) {
   let start = addDays(today, -1);
@@ -27,7 +32,7 @@ export function periodRange(period, now = new Date()) {
   const today = startOfDay(now);
   switch (period) {
     case 'yesterday': { const w = previousWorkWindow(today); return { ...w, label: prevLabel(w.start, today) }; }
-    case 'week': { const monday = addDays(today, -((today.getDay() + 6) % 7)); return { start: monday, end: addDays(today, 1), label: 'This week' }; }
+    case 'week': { const monday = addDays(today, -((weekday(today) + 6) % 7)); return { start: monday, end: addDays(today, 1), label: 'This week' }; }
     case '7d': return { start: addDays(today, -6), end: addDays(today, 1), label: 'Last 7 days' };
     case 'today':
     default: return { start: today, end: addDays(today, 1), label: 'Today' };
@@ -187,7 +192,7 @@ export function standup(userId, now = new Date()) {
   const blockerLines = blockers.map((t) => `#${t.id} ${t.title} is waiting on ${blockerText(t) || 'another task'}`);
 
   const text = [
-    `Standup: ${U[userId]?.name}, ${today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })}`,
+    `Standup: ${U[userId]?.name}, ${today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: teamTimeZone() })}`,
     '',
     `${prevTitle}${minutes >= 1 ? ` (${fmtMinutes(minutes)} tracked)` : ''}:`,
     ...yesterdayLines.map((l) => `• ${l}`),
@@ -331,30 +336,24 @@ export function saveDigestSettings({ enabled, hour, weekdays_only }) {
   return digestSettings();
 }
 
-/** Checks once a minute; sends each active member their morning brief once per day. */
+/** Checks once a minute; in every team, sends each active member their morning brief once per (local) day. */
 export function startDigestScheduler() {
-  const tick = () => {
-    try {
-      const cfg = digestSettings();
-      const now = new Date();
-      if (!cfg.enabled || now.getHours() < cfg.hour || (cfg.weekdays_only && isWeekend(now))) return;
-      const key = ymd(now);
-      if (getSetting('digest_last_sent') === key) return;
-      setSetting('digest_last_sent', key);
-      const active = db.prepare('SELECT id FROM users WHERE active = 1').all();
-      for (const u of active) {
-        notify([u.id], { actorId: null, taskId: null, type: 'digest', message: morningBrief(u.id, now) });
-      }
-      console.log(`Morning briefs sent to ${active.length} members`);
-    } catch (e) {
-      console.error('Digest scheduler error', e);
-    }
-  };
-  // Don't send a burst for "today" on a fresh install that starts after the hour
-  if (!getSetting('digest_last_sent')) {
+  const tickTeam = () => {
+    const cfg = digestSettings();
     const now = new Date();
-    if (now.getHours() >= digestSettings().hour) setSetting('digest_last_sent', ymd(now));
-  }
+    if (!getSetting('digest_last_sent')) {
+      // Don't send a burst for "today" in a brand-new team created after the hour
+      if (localHour(now) >= cfg.hour) setSetting('digest_last_sent', ymd(now));
+      return;
+    }
+    if (!cfg.enabled || localHour(now) < cfg.hour || (cfg.weekdays_only && isWeekend(now))) return;
+    const key = ymd(now);
+    if (getSetting('digest_last_sent') === key) return;
+    setSetting('digest_last_sent', key);
+    const active = db.prepare('SELECT id FROM users WHERE active = 1').all();
+    for (const u of active) notify([u.id], { actorId: null, taskId: null, type: 'digest', message: morningBrief(u.id, now) });
+  };
+  const tick = () => forEachTeam(tickTeam);
   tick();
   return setInterval(tick, 60 * 1000);
 }

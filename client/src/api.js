@@ -20,6 +20,9 @@ export function setServerUrl(url) { safeSet('qc.server', url ? url.replace(/\/+$
 
 export const getToken = () => safeGet('qc.token');
 export const setToken = (t) => safeSet('qc.token', t);
+/** The team this window is showing. Every request says which team it is for. */
+export const getTeamId = () => Number(safeGet('qc.team')) || null;
+export const setTeamId = (id) => safeSet('qc.team', id ? String(id) : null);
 
 export class ApiError extends Error {
   constructor(message, status) { super(message); this.status = status; }
@@ -41,7 +44,7 @@ export async function api(path, { method = 'GET', body, raw, retries } = {}) {
     try {
       res = await fetch(getServerUrl() + '/api' + path, {
         method,
-        headers: { 'Content-Type': 'application/json', ...(getToken() ? { Authorization: 'Bearer ' + getToken() } : {}) },
+        headers: { 'Content-Type': 'application/json', ...(getToken() ? { Authorization: 'Bearer ' + getToken() } : {}), ...(getTeamId() ? { 'X-Team': String(getTeamId()) } : {}) },
         body: body !== undefined ? JSON.stringify(body) : undefined,
       });
       // Retry gateway hiccups (server restarting behind a proxy) for safe requests
@@ -56,9 +59,66 @@ export async function api(path, { method = 'GET', body, raw, retries } = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && getToken()) window.dispatchEvent(new Event('qc:signed-out'));
-    throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
+    // Removed from this team (or it was deleted): go back to choosing a team
+    if (res.status === 403 && ['not_member', 'deactivated'].includes(data.reason)) window.dispatchEvent(new CustomEvent('qc:team-lost', { detail: data }));
+    if (data.reason === 'no_team') window.dispatchEvent(new CustomEvent('qc:team-lost', { detail: data }));
+    const err = new ApiError(data.error || `Request failed (${res.status})`, res.status);
+    err.reason = data.reason;
+    throw err;
   }
   return data;
+}
+
+const authHeaders = () => ({ ...(getToken() ? { Authorization: 'Bearer ' + getToken() } : {}), ...(getTeamId() ? { 'X-Team': String(getTeamId()) } : {}) });
+
+/** Upload a file (raw body) with progress. Resolves with the server's JSON reply. */
+export function uploadFile(path, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', getServerUrl() + '/api' + path);
+    Object.entries(authHeaders()).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name || 'file'));
+    xhr.setRequestHeader('X-File-Type', file.type || 'application/octet-stream');
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else reject(new ApiError(data.error || (xhr.status === 413 ? 'That file is too large' : `Upload failed (${xhr.status})`), xhr.status));
+    };
+    xhr.onerror = () => reject(new ApiError("Couldn't upload: check your connection and try again", 0));
+    xhr.send(file);
+  });
+}
+
+const blobCache = new Map();
+/** Fetch a file the app is allowed to see (it needs the sign-in header) as a local object URL. */
+export async function fileUrl(id, inline = false) {
+  const key = `${getTeamId()}:${id}:${inline ? 1 : 0}`;
+  if (blobCache.has(key)) return blobCache.get(key);
+  const res = await fetch(`${getServerUrl()}/api/attachments/${id}${inline ? '?inline=1' : ''}`, { headers: authHeaders() });
+  if (!res.ok) throw new ApiError((await res.json().catch(() => ({}))).error || 'Could not open the file', res.status);
+  const url = URL.createObjectURL(await res.blob());
+  blobCache.set(key, url);
+  return url;
+}
+export async function downloadFile(file) {
+  const url = await fileUrl(file.id);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+let liveSocket = null;
+/** Send a message over the live connection (used for call signalling). Returns false when offline. */
+export function sendRealtime(msg) {
+  if (liveSocket?.readyState !== 1) return false;
+  liveSocket.send(JSON.stringify(msg));
+  return true;
 }
 
 /** Live connection: reconnects automatically with backoff, and when the network comes back. */
@@ -70,13 +130,14 @@ export function connectRealtime(onMessage, onStatus) {
   const open = () => {
     clearTimeout(timer);
     if (closed) return;
-    const url = getServerUrl().replace(/^http/, 'ws') + '/ws?token=' + encodeURIComponent(getToken() || '');
+    const url = getServerUrl().replace(/^http/, 'ws') + '/ws?token=' + encodeURIComponent(getToken() || '') + '&team=' + (getTeamId() || '');
     ws = new WebSocket(url);
+    liveSocket = ws;
     ws.onopen = () => { delay = 1000; onStatus?.(true); };
     ws.onmessage = (e) => { try { onMessage(JSON.parse(e.data)); } catch { /* ignore */ } };
     ws.onclose = (e) => {
       onStatus?.(false);
-      if (closed || e.code === 4001) return;
+      if (closed || e.code === 4001 || e.code === 4003) return;
       timer = setTimeout(open, delay);
       delay = Math.min(delay * 2, 15000);
     };

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
+import { useDailyProgress } from './Home.jsx';
 import { dueInfo, fmtMinutes, PRIORITY, sortTasks, todayStr } from '../lib.js';
 import { DueChip } from '../components/tasks.jsx';
 import { Check, Icon, PriorityBadge } from '../components/ui.jsx';
@@ -22,6 +23,9 @@ export default function MyDay() {
   const planned = useMemo(() => (items || []).map((i) => ({ ...i, task: tasks[i.task_id] })).filter((i) => i.task), [items, tasks]);
   const plannedIds = new Set(planned.map((p) => p.task_id));
   const done = planned.filter((p) => p.task.status === 'done').length;
+  const progress = useDailyProgress();
+  const movedToday = new Set(progress?.days?.[progress?.today] || []);
+  const moved = planned.filter((p) => p.task.status === 'done' || movedToday.has(p.task.id)).length;
   const hours = planned.filter((p) => p.task.status !== 'done').reduce((a, p) => a + (p.task.estimate_hours || 0), 0);
   const unestimated = planned.filter((p) => p.task.status !== 'done' && !p.task.estimate_hours).length;
 
@@ -56,7 +60,7 @@ export default function MyDay() {
     orderMyDay(day, ids).then((r) => setItems(r.items)).catch(load);
     setDrag(null);
   };
-  const pct = planned.length ? (done / planned.length) * 100 : 0;
+  const pct = planned.length ? (moved / planned.length) * 100 : 0;
   useEffect(() => { if (planned.length >= 2 && done === planned.length) { setFlag(me.id, 'dayCleared'); announceAchievements(); } }, [done, planned.length, me.id, announceAchievements]);
   const load100 = Math.min(100, (hours / CAPACITY_H) * 100);
 
@@ -65,7 +69,8 @@ export default function MyDay() {
       <section className="myday-head soft-panel">
         <div>
           <p className="eyebrow" style={{ color: 'var(--accent)' }}>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-          <h2>{planned.length ? (done === planned.length ? 'Everything planned is done 🎉' : `${done} of ${planned.length} done`) : 'Plan your day'}</h2>
+          <h2>{planned.length ? (done === planned.length ? 'Everything planned is done 🎉' : `${moved} of ${planned.length} moved forward today`) : 'Plan your day'}</h2>
+          {planned.length > 0 && done < planned.length && <p className="muted small" style={{ margin: '2px 0 0' }}>{done} finished · {moved >= Math.min(3, planned.length) ? 'daily goal reached 🎯' : `move ${Math.min(3, planned.length) - moved} more forward for your daily goal`}</p>}
           <p className="muted" style={{ margin: '4px 0 0' }}>{planned.length ? 'Drag to put things in order. Unfinished tasks move to tomorrow automatically.' : 'Pick the few things that matter today. Suggestions are on the right.'}</p>
         </div>
         <div className="myday-meters">
@@ -101,7 +106,9 @@ export default function MyDay() {
                         {d && <DueChip task={t} />}
                         {projects[t.project_id] && <span className="tag plain"><i className="dot" style={{ background: projects[t.project_id].color }} />{projects[t.project_id].name}</span>}
                         {t.estimate_hours ? <span className="tag plain"><Icon name="clock" size={11} /> {t.estimate_hours}h{t.tracked_minutes ? ` · ${fmtMinutes(t.tracked_minutes)} done` : ''}</span> : null}
+                        {t.status !== 'done' && movedToday.has(t.id) && <span className="tag accent">↑ moved forward today</span>}
                       </span>
+                      {t.status !== 'done' && t.progress_pct > 0 && <span className="plan-progress" title={`${t.progress_pct}% done`}><i style={{ width: `${t.progress_pct}%` }} /></span>}
                     </div>
                     <PriorityBadge priority={t.priority} showLabel={false} />
                     {t.status !== 'done' && <button className="focus-mini" style={{ opacity: 1 }} title="Focus on this" onClick={(e) => { e.stopPropagation(); setFocusTaskId(t.id); }}><Icon name="bolt" size={14} /></button>}

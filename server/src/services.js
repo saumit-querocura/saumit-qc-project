@@ -1,5 +1,6 @@
 import { db, now } from './db.js';
 import { broadcast, sendToUser } from './realtime.js';
+import { currentTeam } from './db.js';
 
 const placeholders = (n) => Array(n).fill('?').join(',');
 
@@ -20,6 +21,8 @@ export function hydrate(rows) {
   const checklist = counts(`SELECT task_id k, COUNT(*) total, SUM(done) done FROM checklist_items WHERE task_id IN ($IDS) GROUP BY task_id`);
   const subtasks = counts(`SELECT parent_id k, COUNT(*) total, SUM(status = 'done') done FROM tasks WHERE parent_id IN ($IDS) GROUP BY parent_id`);
   const comments = counts(`SELECT task_id k, COUNT(*) total FROM comments WHERE task_id IN ($IDS) GROUP BY task_id`);
+  const files = counts(`SELECT task_id k, COUNT(*) total FROM attachments WHERE task_id IN ($IDS) GROUP BY task_id`);
+  const moves = counts(`SELECT task_id k, COUNT(*) total FROM activity WHERE type = 'deadline_changed' AND task_id IN ($IDS) GROUP BY task_id`);
   const time = counts(
     `SELECT task_id k, SUM((julianday(COALESCE(ended_at, strftime('%Y-%m-%dT%H:%M:%fZ','now'))) - julianday(started_at)) * 1440) minutes FROM time_entries WHERE task_id IN ($IDS) GROUP BY task_id`
   );
@@ -37,7 +40,30 @@ export function hydrate(rows) {
     subtask_done: subtasks[t.id]?.done || 0,
     comment_count: comments[t.id]?.total || 0,
     tracked_minutes: Math.round(time[t.id]?.minutes || 0),
+    attachment_count: files[t.id]?.total || 0,
+    deadline_changes: moves[t.id]?.total || 0,
+    ...progressOf(t, checklist[t.id], subtasks[t.id]),
   }));
+}
+
+const STATUS_PROGRESS = { backlog: 0, todo: 0, in_progress: 30, review: 85, done: 100 };
+/**
+ * How far along a task is, 0–100: done is 100; a percentage someone set by hand wins next;
+ * otherwise the share of checklist items and subtasks finished; otherwise a rough figure from its status.
+ */
+export function progressOf(t, cl, st) {
+  if (t.status === 'done') return { progress_pct: 100, progress_source: 'done' };
+  if (t.progress !== null && t.progress !== undefined) return { progress_pct: t.progress, progress_source: 'manual' };
+  const total = (cl?.total || 0) + (st?.total || 0);
+  if (total) return { progress_pct: Math.round((((cl?.done || 0) + (st?.done || 0)) / total) * 100), progress_source: 'checklist' };
+  return { progress_pct: STATUS_PROGRESS[t.status] ?? 0, progress_source: 'status' };
+}
+
+/** People who handed this task out: whoever assigned each assignee, and its creator. */
+export function delegatorsOf(taskId) {
+  const t = db.prepare('SELECT creator_id FROM tasks WHERE id = ?').get(taskId);
+  const by = db.prepare('SELECT DISTINCT assigned_by FROM task_assignees WHERE task_id = ? AND assigned_by IS NOT NULL').all(taskId).map((r) => r.assigned_by);
+  return [...new Set([...by, t?.creator_id].filter(Boolean))];
 }
 
 export function getTask(id) {
@@ -56,6 +82,8 @@ export function getTaskDetail(id) {
   task.blocked_by_tasks = db.prepare('SELECT t.id, t.title, t.status FROM task_dependencies d JOIN tasks t ON t.id = d.blocked_by_id WHERE d.task_id = ?').all(id);
   task.time_entries = db.prepare('SELECT * FROM time_entries WHERE task_id = ? ORDER BY started_at DESC').all(id);
   task.parent = task.parent_id ? db.prepare('SELECT id, title FROM tasks WHERE id = ?').get(task.parent_id) : null;
+  task.attachments = db.prepare('SELECT id, task_id, user_id, name, mime, size, created_at FROM attachments WHERE task_id = ? ORDER BY id DESC').all(id);
+  task.deadline_history = task.activity.filter((a) => a.type === 'deadline_changed').map((a) => ({ id: a.id, user_id: a.user_id, at: a.created_at, ...a.data }));
   return task;
 }
 
@@ -72,8 +100,11 @@ export function notify(userIds, { actorId, taskId, type, message }) {
   const stmt = db.prepare('INSERT INTO notifications (user_id, actor_id, task_id, type, message) VALUES (?, ?, ?, ?, ?)');
   for (const uid of unique) {
     const info = stmt.run(uid, actorId, taskId, type, message);
+    // Tagged with the team, so a person looking at another team still gets the desktop notification.
+    const team = currentTeam();
     sendToUser(uid, 'notification', {
       id: Number(info.lastInsertRowid), user_id: uid, actor_id: actorId, task_id: taskId, type, message, read: 0, created_at: now(),
+      team_id: team?.id, team_name: team?.name,
     });
   }
 }

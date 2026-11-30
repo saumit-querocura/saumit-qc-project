@@ -1,203 +1,364 @@
 import { DatabaseSync } from 'node:sqlite';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-const DATA_DIR = process.env.QC_DATA_DIR || path.resolve(process.cwd(), 'data');
-fs.mkdirSync(DATA_DIR, { recursive: true });
-export const DB_PATH = path.join(DATA_DIR, 'querocura-tasks.db');
+// ---------------------------------------------------------------------------
+// Storage layout
+//   accounts.db      people's logins, the list of teams and who is in which team
+//   teams/<id>.db    everything belonging to one team (its own file, fully separate)
+// Each request runs "inside" one team, so all existing queries on `db` reach only that team's file.
+// ---------------------------------------------------------------------------
+export const DATA_DIR = process.env.QC_DATA_DIR || path.resolve(process.cwd(), 'data');
+const TEAMS_DIR = path.join(DATA_DIR, 'teams');
+fs.mkdirSync(TEAMS_DIR, { recursive: true });
 
-export const db = new DatabaseSync(DB_PATH);
-// secure_delete overwrites deleted content with zeros, so removed tasks cannot be recovered from the file.
-db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON;');
+const PRAGMAS = 'PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON;';
 
-/** After a permanent delete, fold the write-ahead log into the database and empty it so no old copies linger. */
-export function purgeWal() {
-  try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch { /* busy: the next checkpoint clears it */ }
-}
-
-db.exec(`
-CREATE TABLE IF NOT EXISTS settings (
-  key TEXT PRIMARY KEY,
-  value TEXT NOT NULL
-);
-
+export const accounts = new DatabaseSync(path.join(DATA_DIR, 'accounts.db'));
+// secure_delete overwrites deleted content with zeros, so removed data cannot be recovered from the file.
+accounts.exec(PRAGMAS);
+accounts.exec(`
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   email TEXT NOT NULL UNIQUE COLLATE NOCASE,
   name TEXT NOT NULL,
   password_hash TEXT NOT NULL,
-  role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin','manager','member')),
-  title TEXT DEFAULT '',
+  token_version INTEGER NOT NULL DEFAULT 0,
+  avatar TEXT,
   color TEXT NOT NULL DEFAULT '#0e8f83',
-  active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   last_seen TEXT
 );
-
-CREATE TABLE IF NOT EXISTS projects (
+CREATE TABLE IF NOT EXISTS teams (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
+  uid TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL,
-  description TEXT DEFAULT '',
-  color TEXT NOT NULL DEFAULT '#0e8f83',
-  owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  archived INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-);
-
-CREATE TABLE IF NOT EXISTS labels (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  color TEXT NOT NULL DEFAULT '#7c6fdb'
-);
-
-CREATE TABLE IF NOT EXISTS tasks (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
-  parent_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
-  title TEXT NOT NULL,
-  description TEXT DEFAULT '',
-  status TEXT NOT NULL DEFAULT 'todo' CHECK (status IN ('backlog','todo','in_progress','review','done')),
-  priority TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('low','medium','high','urgent')),
-  creator_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  start_date TEXT,
-  due_date TEXT,
-  estimate_hours REAL,
-  recurrence TEXT CHECK (recurrence IN (NULL,'daily','weekly','monthly')),
-  position REAL NOT NULL DEFAULT 0,
-  completed_at TEXT,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-);
-CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
-CREATE INDEX IF NOT EXISTS idx_tasks_project ON tasks(project_id);
-CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent_id);
-
-CREATE TABLE IF NOT EXISTS task_assignees (
-  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  assigned_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  assigned_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-  PRIMARY KEY (task_id, user_id)
-);
-
-CREATE TABLE IF NOT EXISTS task_labels (
-  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-  label_id INTEGER NOT NULL REFERENCES labels(id) ON DELETE CASCADE,
-  PRIMARY KEY (task_id, label_id)
-);
-
-CREATE TABLE IF NOT EXISTS task_dependencies (
-  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-  blocked_by_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-  PRIMARY KEY (task_id, blocked_by_id),
-  CHECK (task_id <> blocked_by_id)
-);
-
-CREATE TABLE IF NOT EXISTS checklist_items (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-  text TEXT NOT NULL,
-  done INTEGER NOT NULL DEFAULT 0,
-  position REAL NOT NULL DEFAULT 0
-);
-
-CREATE TABLE IF NOT EXISTS comments (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  body TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-);
-
-CREATE TABLE IF NOT EXISTS activity (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  task_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
-  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  type TEXT NOT NULL,
-  data TEXT NOT NULL DEFAULT '{}',
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-);
-CREATE INDEX IF NOT EXISTS idx_activity_task ON activity(task_id);
-
-CREATE TABLE IF NOT EXISTS notifications (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  task_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
-  type TEXT NOT NULL,
-  message TEXT NOT NULL,
-  read INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-);
-CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(user_id, read);
-
-CREATE TABLE IF NOT EXISTS time_entries (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  started_at TEXT NOT NULL,
-  ended_at TEXT,
-  note TEXT DEFAULT ''
-);
-CREATE INDEX IF NOT EXISTS idx_time_user ON time_entries(user_id, ended_at);
-`);
-
-// ---- migrations (add columns to databases created by earlier versions) -----
-function addColumn(table, column, ddl) {
-  const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
-  if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
-}
-// Assignment workflow: pending (waiting for the assignee) → accepted. Declining removes the assignment.
-addColumn('task_assignees', 'state', "state TEXT NOT NULL DEFAULT 'accepted'");
-addColumn('task_assignees', 'responded_at', 'responded_at TEXT');
-// Idempotency key so a retried "create task" request never makes a duplicate.
-addColumn('tasks', 'client_key', 'client_key TEXT');
-// Profile photo as a small data URL (resized in the app before upload).
-addColumn('users', 'avatar', 'avatar TEXT');
-// Bumped on password change/reset and deactivation: signs out every existing session.
-addColumn('users', 'token_version', 'token_version INTEGER NOT NULL DEFAULT 0');
-db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_client_key ON tasks(client_key) WHERE client_key IS NOT NULL');
-
-// ---- organising & productivity -------------------------------------------
-db.exec(`
-CREATE TABLE IF NOT EXISTS my_day (
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-  day TEXT NOT NULL,
-  position REAL NOT NULL DEFAULT 0,
-  carried INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY (user_id, task_id, day)
-);
-CREATE TABLE IF NOT EXISTS reminders (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-  remind_at TEXT NOT NULL,
-  note TEXT DEFAULT '',
-  sent_at TEXT,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-);
-CREATE INDEX IF NOT EXISTS idx_reminders_due ON reminders(sent_at, remind_at);
-CREATE TABLE IF NOT EXISTS templates (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  name TEXT NOT NULL,
-  data TEXT NOT NULL,
+  invite_code TEXT NOT NULL UNIQUE,
+  brand TEXT NOT NULL DEFAULT '{}',
+  timezone TEXT NOT NULL DEFAULT 'UTC',
   created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
-CREATE TABLE IF NOT EXISTS saved_views (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+CREATE TABLE IF NOT EXISTS memberships (
+  team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  name TEXT NOT NULL,
-  icon TEXT DEFAULT 'flag',
-  config TEXT NOT NULL,
-  shared INTEGER NOT NULL DEFAULT 0,
-  position REAL NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  joined_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  last_opened TEXT,
+  PRIMARY KEY (team_id, user_id)
 );
+CREATE INDEX IF NOT EXISTS idx_memberships_user ON memberships(user_id);
 `);
-addColumn('projects', 'notes', "notes TEXT DEFAULT ''");
+
+export function accountSetting(key, fallback = null) {
+  const row = accounts.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+  return row ? row.value : fallback;
+}
+export function setAccountSetting(key, value) {
+  accounts.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, String(value));
+}
+
+export const serverTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+export const newInviteCode = () => {
+  for (;;) {
+    const c = crypto.randomBytes(5).toString('hex').toUpperCase();
+    if (!accounts.prepare('SELECT 1 FROM teams WHERE invite_code = ?').get(c)) return c;
+  }
+};
+
+/** Create the tables a team database needs (and upgrade files made by older versions). */
+function initTeamSchema(d) {
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    name TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin','manager','member')),
+    title TEXT DEFAULT '',
+    color TEXT NOT NULL DEFAULT '#0e8f83',
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    last_seen TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS projects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    color TEXT NOT NULL DEFAULT '#0e8f83',
+    owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    archived INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS labels (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    color TEXT NOT NULL DEFAULT '#7c6fdb'
+  );
+
+  CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+    parent_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'todo' CHECK (status IN ('backlog','todo','in_progress','review','done')),
+    priority TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('low','medium','high','urgent')),
+    creator_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    start_date TEXT,
+    due_date TEXT,
+    estimate_hours REAL,
+    recurrence TEXT CHECK (recurrence IN (NULL,'daily','weekly','monthly')),
+    position REAL NOT NULL DEFAULT 0,
+    completed_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
+  CREATE INDEX IF NOT EXISTS idx_tasks_project ON tasks(project_id);
+  CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent_id);
+
+  CREATE TABLE IF NOT EXISTS task_assignees (
+    task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    assigned_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    assigned_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    PRIMARY KEY (task_id, user_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS task_labels (
+    task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    label_id INTEGER NOT NULL REFERENCES labels(id) ON DELETE CASCADE,
+    PRIMARY KEY (task_id, label_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS task_dependencies (
+    task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    blocked_by_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    PRIMARY KEY (task_id, blocked_by_id),
+    CHECK (task_id <> blocked_by_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS checklist_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    text TEXT NOT NULL,
+    done INTEGER NOT NULL DEFAULT 0,
+    position REAL NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS activity (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    type TEXT NOT NULL,
+    data TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_activity_task ON activity(task_id);
+
+  CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    task_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
+    type TEXT NOT NULL,
+    message TEXT NOT NULL,
+    read INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(user_id, read);
+
+  CREATE TABLE IF NOT EXISTS time_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    note TEXT DEFAULT ''
+  );
+  CREATE INDEX IF NOT EXISTS idx_time_user ON time_entries(user_id, ended_at);
+  `);
+
+  // ---- migrations (add columns to databases created by earlier versions) -----
+  const addColumn = (table, column, ddl) => {
+    const cols = d.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+    if (!cols.includes(column)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+  };
+  // Assignment workflow: pending (waiting for the assignee) → accepted. Declining removes the assignment.
+  addColumn('task_assignees', 'state', "state TEXT NOT NULL DEFAULT 'accepted'");
+  addColumn('task_assignees', 'responded_at', 'responded_at TEXT');
+  // Idempotency key so a retried "create task" request never makes a duplicate.
+  addColumn('tasks', 'client_key', 'client_key TEXT');
+  // Profile photo as a small data URL (resized in the app before upload).
+  addColumn('users', 'avatar', 'avatar TEXT');
+  // Bumped on password change/reset and deactivation: signs out every existing session.
+  addColumn('users', 'token_version', 'token_version INTEGER NOT NULL DEFAULT 0');
+  d.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_client_key ON tasks(client_key) WHERE client_key IS NOT NULL');
+
+  // ---- organising & productivity -------------------------------------------
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS my_day (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    position REAL NOT NULL DEFAULT 0,
+    carried INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, task_id, day)
+  );
+  CREATE TABLE IF NOT EXISTS reminders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    remind_at TEXT NOT NULL,
+    note TEXT DEFAULT '',
+    sent_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_reminders_due ON reminders(sent_at, remind_at);
+  CREATE TABLE IF NOT EXISTS templates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    data TEXT NOT NULL,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE TABLE IF NOT EXISTS saved_views (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    icon TEXT DEFAULT 'flag',
+    config TEXT NOT NULL,
+    shared INTEGER NOT NULL DEFAULT 0,
+    position REAL NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  `);
+  addColumn('projects', 'notes', "notes TEXT DEFAULT ''");
+  // 2.1: progress, messages, calls and documents
+  addColumn('tasks', 'progress', 'progress INTEGER');
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS conversations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL CHECK (kind IN ('team','direct','group')),
+    name TEXT,
+    direct_key TEXT UNIQUE,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    last_message_at TEXT
+  );
+  CREATE TABLE IF NOT EXISTS conversation_members (
+    conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    last_read_id INTEGER NOT NULL DEFAULT 0,
+    joined_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    PRIMARY KEY (conversation_id, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_conv_members_user ON conversation_members(user_id);
+  CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    kind TEXT NOT NULL DEFAULT 'text' CHECK (kind IN ('text','file','call','system')),
+    body TEXT NOT NULL DEFAULT '',
+    data TEXT NOT NULL DEFAULT '{}',
+    client_key TEXT UNIQUE,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    edited_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, id);
+  CREATE TABLE IF NOT EXISTS attachments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
+    message_id INTEGER REFERENCES messages(id) ON DELETE CASCADE,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    mime TEXT NOT NULL DEFAULT 'application/octet-stream',
+    size INTEGER NOT NULL,
+    stored TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_attachments_task ON attachments(task_id);
+  `);
+
+}
+
+// ---- one open database per team, and the "current team" for this request ---
+const pool = new Map();
+export const teamDbPath = (teamId) => path.join(TEAMS_DIR, `${Number(teamId)}.db`);
+export function teamDb(teamId) {
+  const id = Number(teamId);
+  let d = pool.get(id);
+  if (!d) {
+    d = new DatabaseSync(teamDbPath(id));
+    d.exec(PRAGMAS);
+    initTeamSchema(d);
+    pool.set(id, d);
+  }
+  return d;
+}
+export function closeTeamDb(teamId) {
+  const d = pool.get(Number(teamId));
+  if (d) { try { d.close(); } catch { /* closed */ } pool.delete(Number(teamId)); }
+}
+export function closeAll() {
+  for (const id of [...pool.keys()]) closeTeamDb(id);
+  try { accounts.close(); } catch { /* closed */ }
+}
+
+const als = new AsyncLocalStorage();
+/** Run fn with `db` pointing at this team's database. */
+export function inTeam(teamId, fn) {
+  const team = accounts.prepare('SELECT * FROM teams WHERE id = ?').get(Number(teamId));
+  if (!team) throw new Error(`Unknown team ${teamId}`);
+  return als.run({ team, db: teamDb(team.id) }, fn);
+}
+export const currentTeam = () => als.getStore()?.team || null;
+export const currentTeamId = () => als.getStore()?.team?.id ?? null;
+export const refreshCurrentTeam = () => {
+  const st = als.getStore();
+  if (st) st.team = accounts.prepare('SELECT * FROM teams WHERE id = ?').get(st.team.id);
+  return st?.team;
+};
+export const allTeamIds = () => accounts.prepare('SELECT id FROM teams ORDER BY id').all().map((t) => t.id);
+/** Run fn once inside every team (background jobs). Errors in one team never stop the others. */
+export function forEachTeam(fn) {
+  for (const id of allTeamIds()) {
+    try { inTeam(id, fn); } catch (e) { console.error(`Team ${id}:`, e); }
+  }
+}
+
+/** The current team's database. Existing code keeps using `db.prepare(...)` unchanged. */
+export const db = new Proxy({}, {
+  get(_t, key) {
+    const d = als.getStore()?.db;
+    if (!d) throw new Error('No team selected for this operation');
+    const v = d[key];
+    return typeof v === 'function' ? v.bind(d) : v;
+  },
+});
+
+/** After a permanent delete, fold the write-ahead log into the database and empty it so no old copies linger. */
+export function purgeWal() {
+  try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch { /* busy: the next checkpoint clears it */ }
+}
 
 // ---- settings helpers ------------------------------------------------------
 export function getSetting(key, fallback = null) {
@@ -208,10 +369,6 @@ export function setSetting(key, value) {
   db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, String(value));
 }
 
-if (!getSetting('jwt_secret')) setSetting('jwt_secret', process.env.QC_JWT_SECRET || crypto.randomBytes(48).toString('hex'));
-if (!getSetting('invite_code')) setSetting('invite_code', process.env.QC_INVITE_CODE || crypto.randomBytes(4).toString('hex').toUpperCase());
-if (!getSetting('team_name')) setSetting('team_name', 'QueroCura Main Team');
-if (!getSetting('team_id')) setSetting('team_id', crypto.randomUUID());
 
 export function tx(fn) {
   db.exec('BEGIN');
@@ -226,9 +383,57 @@ export function tx(fn) {
 }
 
 export const now = () => new Date().toISOString();
-/** The calendar date (YYYY-MM-DD) in this server's local time zone, optionally offset by days. */
-export function localDay(offsetDays = 0) {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+// ---- time zones: every team sees "today" in its own local time --------------
+export const teamTimeZone = () => currentTeam()?.timezone || serverTimeZone();
+export function isValidTimeZone(tz) {
+  if (typeof tz !== 'string' || !tz.trim()) return false;
+  try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; }
 }
+/** Minutes the team's clock is ahead of UTC at that moment. */
+export function tzOffsetMinutes(date = new Date(), tz = teamTimeZone()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    .formatToParts(date).filter((p) => p.type !== 'literal').map((p) => [p.type, Number(p.value)]));
+  const asUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour % 24, parts.minute, parts.second);
+  return Math.round((asUtc - Math.floor(date.getTime() / 1000) * 1000) / 60000);
+}
+/** SQLite modifier that turns a stored UTC time into the team's local time, e.g. date(x, sqlLocal()). */
+export const sqlLocal = () => `${tzOffsetMinutes() >= 0 ? '+' : ''}${tzOffsetMinutes()} minutes`;
+/** The calendar date (YYYY-MM-DD) in the team's time zone, optionally offset by days. */
+export function localDay(offsetDays = 0) {
+  const w = new Date(Date.now() + tzOffsetMinutes() * 60000 + offsetDays * 864e5);
+  return w.toISOString().slice(0, 10);
+}
+
+// ---- upgrade from 1.x: one database for one team -> accounts + teams/1.db ----
+(function migrateSingleTeam() {
+  const legacy = path.join(DATA_DIR, 'querocura-tasks.db');
+  if (!fs.existsSync(legacy) || accounts.prepare('SELECT COUNT(*) c FROM teams').get().c > 0) return;
+  const old = new DatabaseSync(legacy);
+  old.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+  const set = Object.fromEntries(old.prepare('SELECT key, value FROM settings').all().map((r) => [r.key, r.value]));
+  const cols = old.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+  const people = old.prepare('SELECT * FROM users').all();
+  old.close();
+  for (const ext of ['', '-wal', '-shm']) if (fs.existsSync(legacy + ext)) fs.renameSync(legacy + ext, teamDbPath(1) + ext);
+  accounts.exec('BEGIN');
+  try {
+    if (set.jwt_secret) setAccountSetting('jwt_secret', set.jwt_secret);
+    accounts.prepare('INSERT INTO teams (id, uid, name, invite_code, brand, timezone) VALUES (1, ?, ?, ?, ?, ?)').run(
+      set.team_id || crypto.randomUUID(), set.team_name || 'My team', set.invite_code || newInviteCode(),
+      JSON.stringify({ preset: 'querocura' }), serverTimeZone());
+    for (const u of people) {
+      accounts.prepare('INSERT INTO users (id, email, name, password_hash, token_version, avatar, color, created_at, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(u.id, u.email, u.name, u.password_hash, cols.includes('token_version') ? u.token_version || 0 : 0, u.avatar || null, u.color, u.created_at, u.last_seen);
+      accounts.prepare('INSERT INTO memberships (team_id, user_id, joined_at) VALUES (1, ?, ?)').run(u.id, u.created_at);
+    }
+    accounts.exec('COMMIT');
+  } catch (e) { accounts.exec('ROLLBACK'); throw e; }
+  // Passwords now live only in accounts.db
+  const d = teamDb(1);
+  d.exec("UPDATE users SET password_hash = ''");
+  d.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+  console.log(`Upgraded the single-team database to the multi-team layout (${people.length} people moved).`);
+})();
+
+if (!accountSetting('jwt_secret')) setAccountSetting('jwt_secret', process.env.QC_JWT_SECRET || crypto.randomBytes(48).toString('hex'));

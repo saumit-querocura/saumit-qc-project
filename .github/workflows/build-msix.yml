@@ -110,6 +110,27 @@ jobs:
         working-directory: desktop
         run: npx electron-builder --win appx --x64 --publish never
 
+      # Calls: declare the microphone and camera so Windows lists X-factor under Privacy settings and allows them
+      - name: Declare microphone and camera
+        shell: pwsh
+        run: |
+          $mk = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe' |
+            Sort-Object { [version]$_.Directory.Parent.Name } -ErrorAction SilentlyContinue | Select-Object -Last 1
+          if (-not $mk) { throw 'makeappx.exe not found' }
+          foreach ($f in Get-ChildItem desktop/release/* -Include *.msix, *.appx) {
+            $dir = Join-Path $env:RUNNER_TEMP ("pkg-" + $f.BaseName)
+            & $mk.FullName unpack /p $f.FullName /d $dir /o | Out-Null
+            $m = Join-Path $dir 'AppxManifest.xml'
+            $xml = Get-Content $m -Raw
+            if ($xml -notmatch 'DeviceCapability Name="microphone"') {
+              $xml = $xml -replace '</Capabilities>', '<DeviceCapability Name="microphone"/><DeviceCapability Name="webcam"/></Capabilities>'
+              Set-Content -Path $m -Value $xml -Encoding utf8
+              & $mk.FullName pack /d $dir /p $f.FullName /o | Out-Null
+              if ($LASTEXITCODE -ne 0) { throw "Repacking $($f.Name) failed" }
+            }
+            Write-Host "Declared microphone and camera in $($f.Name)"
+          }
+
       # Signed with the Windows SDK signtool (the one bundled with electron-builder is too old for MSIX)
       - name: Sign MSIX
         shell: pwsh
@@ -137,4 +158,76 @@ jobs:
         with:
           name: X-factor-Windows
           path: out/*
+          if-no-files-found: error
+
+  # Microsoft Store package. The Store signs it, so no certificate is needed here.
+  # Runs once the Store identity is saved as repository variables (Settings → Secrets and variables → Actions → Variables):
+  #   STORE_IDENTITY_NAME      Package/Identity/Name from Partner Center (e.g. 12345YourName.X-factor)
+  #   STORE_PUBLISHER          Package/Identity/Publisher (e.g. CN=1A2B3C4D-....)
+  #   STORE_PUBLISHER_NAME     Publisher display name (e.g. QueroCura)
+  #   XFACTOR_CLOUD_URL        The X-factor cloud address the Store app connects to (e.g. https://app.example.com)
+  store:
+    if: vars.STORE_IDENTITY_NAME != ''
+    runs-on: windows-latest
+    env:
+      VITE_XFACTOR_STORE: '1'
+      VITE_XFACTOR_SERVER: ${{ vars.XFACTOR_CLOUD_URL }}
+      VITE_XFACTOR_STORE_URL: ${{ vars.XFACTOR_STORE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            desktop/package-lock.json
+      - name: Check the Store settings
+        shell: pwsh
+        run: |
+          if (-not $env:VITE_XFACTOR_SERVER) { Write-Host "::error::Set the repository variable XFACTOR_CLOUD_URL to your X-factor cloud address first."; exit 1 }
+          if ('${{ vars.STORE_PUBLISHER }}' -notmatch '^CN=') { Write-Host "::error::STORE_PUBLISHER must be the Publisher value from Partner Center, starting with CN="; exit 1 }
+      - name: Install dependencies
+        run: |
+          npm ci --prefix client
+          npm ci --prefix desktop
+      - name: Build the Store package
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          if (-not (Test-Path build/xfactor-signing.cer)) { New-Item -ItemType File build/xfactor-signing.cer | Out-Null }
+          npm run prepare-renderer
+          $v = (Get-Content package.json | ConvertFrom-Json).version
+          npx electron-builder --win appx --x64 --publish never `
+            "-c.appx.identityName=${{ vars.STORE_IDENTITY_NAME }}" `
+            "-c.appx.publisher=${{ vars.STORE_PUBLISHER }}" `
+            "-c.appx.publisherDisplayName=${{ vars.STORE_PUBLISHER_NAME || 'QueroCura' }}" `
+            "-c.appx.displayName=X-factor" `
+            "-c.appx.artifactName=X-factor-Store-$v.appx"
+          Get-ChildItem release/*.appx | Format-Table Name, Length
+
+      # Calls: declare the microphone and camera so Windows lists X-factor under Privacy settings and allows them
+      - name: Declare microphone and camera
+        shell: pwsh
+        run: |
+          $mk = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe' |
+            Sort-Object { [version]$_.Directory.Parent.Name } -ErrorAction SilentlyContinue | Select-Object -Last 1
+          if (-not $mk) { throw 'makeappx.exe not found' }
+          foreach ($f in Get-ChildItem desktop/release/X-factor-Store-* -Include *.msix, *.appx) {
+            $dir = Join-Path $env:RUNNER_TEMP ("pkg-" + $f.BaseName)
+            & $mk.FullName unpack /p $f.FullName /d $dir /o | Out-Null
+            $m = Join-Path $dir 'AppxManifest.xml'
+            $xml = Get-Content $m -Raw
+            if ($xml -notmatch 'DeviceCapability Name="microphone"') {
+              $xml = $xml -replace '</Capabilities>', '<DeviceCapability Name="microphone"/><DeviceCapability Name="webcam"/></Capabilities>'
+              Set-Content -Path $m -Value $xml -Encoding utf8
+              & $mk.FullName pack /d $dir /p $f.FullName /o | Out-Null
+              if ($LASTEXITCODE -ne 0) { throw "Repacking $($f.Name) failed" }
+            }
+            Write-Host "Declared microphone and camera in $($f.Name)"
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: X-factor-Microsoft-Store
+          path: desktop/release/X-factor-Store-*.appx
           if-no-files-found: error

@@ -19,7 +19,7 @@ function supported() {
 }
 
 function init() {
-  if (!supported()) { state = { ...state, state: 'unsupported' }; return; }
+  if (!supported()) { state = { ...state, state: process.windowsStore ? 'store' : 'unsupported' }; return; }
   ({ autoUpdater } = require('electron-updater'));
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;

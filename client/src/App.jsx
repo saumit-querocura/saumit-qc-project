@@ -17,12 +17,17 @@ import ProjectOverview from './views/ProjectOverview.jsx';
 import { ErrorBoundary, HostErrorBanner, OfflineBanner, NotifyPrompt, UpdateBanner } from './components/reliability.jsx';
 import { Inbox, Login, Settings, Team } from './views/pages.jsx';
 import Digest from './views/Digest.jsx';
+import Messages from './views/Messages.jsx';
+import { CallLayer } from './components/Calls.jsx';
 import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx';
+import { inviteFromUrl, TeamGate, TeamSwitcher } from './components/Teams.jsx';
+import { logoOf, useTeamBrand } from './brand.js';
 
-function useAccent() {
+function useAccent(branded) {
   const read = () => { try { return localStorage.getItem('qc.accent') || 'teal'; } catch { return 'teal'; } };
   const [accent, setAccentState] = useState(read);
-  useEffect(() => { document.documentElement.setAttribute('data-accent', accent); }, [accent]);
+  // A team with its own colours keeps them for everyone; personal accents apply to unbranded teams.
+  useEffect(() => { document.documentElement.setAttribute('data-accent', branded ? 'teal' : accent); }, [accent, branded]);
   const setAccent = (a) => { setAccentState(a); try { localStorage.setItem('qc.accent', a); } catch { /* ignore */ } };
   return [accent, setAccent];
 }
@@ -44,8 +49,13 @@ function useTheme() {
 export default function App() {
   const store = useStore();
   const [theme, setTheme] = useTheme();
-  const [accent, setAccent] = useAccent();
-  if (!store.authed) return <><Login /><Toasts /></>;
+  const branded = !!store.team?.brand?.primary;
+  const [accent, setAccent] = useAccent(branded);
+  useTeamBrand(store.authed && store.teamId && store.loaded ? store.team : null);
+  // An invite link opened while already signed in: offer to join that team first.
+  const [joining, setJoining] = useState(() => !!inviteFromUrl());
+  if (!store.authed) return <><Login /><Toasts /><ConfirmDeleteHost /></>;
+  if (!store.teamId || joining) return <><TeamGate onExit={store.teamId ? () => setJoining(false) : null} /><Toasts /><ConfirmDeleteHost /></>;
   if (!store.loaded) return <><Connecting /><Toasts /></>;
   return <Shell theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />;
 }
@@ -109,15 +119,16 @@ function Shell({ theme, setTheme, accent, setAccent }) {
 
   const header = {
     home: ['', ''],
-    dashboard: ['Insights', 'How the main team is doing'],
+    dashboard: ['Insights', 'How the team is doing'],
     my: ['My work', 'Everything assigned to you'],
     delegated: ['Delegated', 'Work you assigned to other people'],
     myday: ['My Day', 'Your plan for today'],
     saved: [views[route.id]?.name, views[route.id]?.shared ? 'Shared view' : 'Your saved view'],
-    all: ['Team board', 'Every task across the main team'],
+    all: ['Team board', 'Every task across the team'],
     inbox: ['Inbox', 'Assignments, mentions and updates'],
+    messages: ['Messages', 'Chats and calls with your team'],
     digest: ['Digest', 'Summaries, standups and what needs attention'],
-    team: ['People', 'Members of the main team'],
+    team: ['People', 'Everyone in this team'],
     settings: ['Settings', ''],
     project: [projects[route.id]?.name, projects[route.id]?.description],
     person: [users[route.id] ? `${users[route.id].name}${route.id === me.id ? ' (you)' : ''}` : '', users[route.id]?.title || 'Assigned tasks'],
@@ -128,6 +139,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   if (route.view === 'project' && projects[route.id] && projectTab === 'overview') body = <ProjectOverview project={projects[route.id]} onQuickAdd={openQuickAdd} />;
   else if (scope) body = <TasksView key={scope.key} scope={scope} defaultView={route.view === 'my' ? 'list' : 'board'} defaultGroup={route.view === 'my' || route.view === 'person' ? 'due' : 'status'} onQuickAdd={(p) => openQuickAdd({ ...scopePreset(route, me), ...p })} />;
   else if (route.view === 'inbox') body = <Inbox />;
+  else if (route.view === 'messages') body = <Messages />;
   else if (route.view === 'team') body = <Team onQuickAdd={openQuickAdd} />;
   else if (route.view === 'digest') body = <Digest />;
   else if (route.view === 'settings') body = <Settings theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />;
@@ -182,6 +194,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       <TabBar onNewTask={() => openQuickAdd(scopePreset(route, me))} />
       <Toasts />
       <ConfirmDeleteHost />
+      <CallLayer />
     </div>
   );
 }
@@ -207,7 +220,8 @@ function TabBar({ onNewTask }) {
 
 /** Signed in, but the team server hasn't answered yet: keep trying and say what to check. */
 function Connecting() {
-  const { signOut } = useStore();
+  const { signOut, teams, teamId, chooseTeam } = useStore();
+  const opening = teams?.find((t) => t.id === teamId);
   const [slow, setSlow] = useState(false);
   const [host, setHost] = useState(null);
   useEffect(() => {
@@ -219,8 +233,8 @@ function Connecting() {
   return (
     <div className="connecting">
       <div className="connecting-card">
-        <img src="./logo.png" alt="" className={hostFailed ? '' : 'breathing'} />
-        <h2>{hostFailed ? "The team server didn't start" : 'Connecting to your team…'}</h2>
+        <img src={logoOf(opening?.brand)} alt="" className={hostFailed ? '' : 'breathing'} />
+        <h2>{hostFailed ? "The team server didn't start" : opening ? `Opening ${opening.name}…` : 'Connecting to your team…'}</h2>
         {hostFailed ? (
           <>
             <p className="error-text">{host.error || 'Something stopped the team server on this computer from starting.'}</p>
@@ -231,11 +245,12 @@ function Connecting() {
           <>
             <p className="muted">This is taking longer than usual. X-factor keeps trying by itself. Please check that:</p>
             <ul className="connect-tips">
-              <li>you're on the office network (Wi-Fi or cable),</li>
-              <li>the computer that hosts the team is switched on, with X-factor running.</li>
+              <li>this device is connected to the internet,</li>
+              {desktop?.hostStatus && host?.enabled === false && !import.meta.env.VITE_XFACTOR_STORE && <li>if your team hosts X-factor on its own computer, that computer is on.</li>}
             </ul>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
               <button className="btn" onClick={() => location.reload()}>Try again now</button>
+              {teams?.length > 1 && <button className="btn ghost" onClick={() => chooseTeam(null)}>Switch team</button>}
               <button className="btn ghost" onClick={signOut}>Sign out</button>
             </div>
           </>
@@ -253,7 +268,7 @@ function scopePreset(route, me) {
 }
 
 function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
-  const { route, setRoute, me, team, unread, taskList, projectList, viewList, canManage, signOut } = useStore();
+  const { route, setRoute, me, team, unread, chatUnread, taskList, projectList, viewList, canManage, signOut } = useStore();
   const myOpen = taskList.filter((t) => t.assignee_ids.includes(me.id) && t.status !== 'done').length;
   const delegatedWaiting = taskList.filter((t) => t.status !== 'done' && t.assignments?.some((a) => a.assigned_by === me.id && a.user_id !== me.id && a.state === 'pending')).length;
   const projectCounts = useMemo(() => {
@@ -272,18 +287,13 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
   const archived = projectList.filter((p) => p.archived);
   return (
     <nav className="sidebar">
-      <div className="brand">
-        <img src="./logo.png" alt="" />
-        <div>
-          <div className="brand-name">X-<span>factor</span></div>
-          <div className="brand-team">{team.name}</div>
-        </div>
-      </div>
+      <TeamSwitcher />
       <button className="new-task-btn" onClick={onNewTask}><Icon name="plus" size={16} stroke={2.4} /> New task <span className="kbd dark">N</span></button>
       {item('home', 'home', 'Home')}
       {item('myday', 'sun', 'My Day')}
       {item('my', 'user', 'My work', myOpen)}
       {item('delegated', 'sub', 'Delegated', delegatedWaiting)}
+      {item('messages', 'chat', 'Messages', chatUnread, true)}
       {item('inbox', 'inbox', 'Inbox', unread, true)}
 
       <div className="nav-section">Team</div>
