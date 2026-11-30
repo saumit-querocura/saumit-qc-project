@@ -400,6 +400,7 @@ app.use('/api', (_req, res) => bad(res, 'Not found', 404));
 // ---- serve the web client (same UI as the desktop app) --------------------
 const clientDist = process.env.QC_CLIENT_DIR || path.resolve(__dirname, '../../client/dist');
 if (fs.existsSync(clientDist)) {
+  express.static.mime.define({ 'application/manifest+json': ['webmanifest'] });
   app.use(express.static(clientDist));
   app.get('*', (_req, res) => res.sendFile(path.join(clientDist, 'index.html')));
 }
