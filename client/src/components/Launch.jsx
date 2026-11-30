@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
-import { api, desktop } from '../api.js';
+import { api, BUILT_IN_SERVER, desktop, getServerUrl } from '../api.js';
 import { Icon, Modal } from './ui.jsx';
 
 export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.0.0';
@@ -14,6 +14,10 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '1.6.4': [
+    ['link', 'Connect from anywhere: X-factor now reaches the team over the internet'],
+    ['lock', 'Extra security for the team server'],
+  ],
   '1.6.3': [
     ['star', 'Achievements: earn badges for streaks and milestones (see Settings)'],
     ['sun', 'Your week on Home, with a daily tip'],
@@ -86,15 +90,25 @@ export function WhatsNew() {
   );
 }
 
+/** The address colleagues use to reach the team from anywhere (built into the app, or this page's own). */
+export function publicAddress() {
+  if (BUILT_IN_SERVER && !/localhost|127\.0\.0\.1/.test(BUILT_IN_SERVER)) return BUILT_IN_SERVER;
+  const here = getServerUrl();
+  return /localhost|127\.0\.0\.1/.test(here) ? null : here;
+}
+
 export function inviteText(team) {
+  const web = publicAddress();
   return [
     `You're invited to ${team.name || 'our team'} on X-factor, the QueroCura task app.`,
     '',
     `1. Download and install: ${DOWNLOAD_URL}`,
     '   (If Windows says "Windows protected your PC", click "More info" → "Run anyway".)',
-    '2. Open X-factor while you are on the office network. It finds the team by itself.',
+    '2. Open X-factor. It connects to the team by itself, from home or the office.',
     `3. Click "Create an account" and use the invite code: ${team.invite_code || '(ask your admin)'}`,
     '4. When X-factor offers "Turn on automatic updates", click it and choose Yes.',
+    ...(web ? ['', `No install, or Windows blocks the app (Smart App Control)? Use X-factor in your browser instead: ${web}`,
+      '   (In Edge: ⋯ → Apps → Install this site as an app, to give it its own window.)'] : []),
   ].join('\n');
 }
 
