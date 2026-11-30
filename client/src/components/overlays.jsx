@@ -3,8 +3,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
 import { parseQuickAdd, PRIORITY, STATUS, STATUSES, dueInfo } from '../lib.js';
-import { Avatar, Icon, LabelChip, Modal, Picker, PriorityBadge, StatusPill, Swatches, useUserOptions } from './ui.jsx';
+import { Avatar, Icon, LabelChip, Modal, Picker, PriorityBadge, StatusPill, Swatches, useUserOptions, priorityOptions } from './ui.jsx';
 import { confirmDelete } from './ConfirmDelete.jsx';
+import { ScheduleEditor } from './Schedule.jsx';
 
 /** New-task dialog with smart syntax: @person #label !priority ^due +project ~estimate */
 export function QuickAdd({ preset = {}, onClose }) {
@@ -18,13 +19,19 @@ export function QuickAdd({ preset = {}, onClose }) {
   const [status, setStatus] = useState(preset.status || 'todo');
   const [busy, setBusy] = useState(false);
   const [more, setMore] = useState(false);
+  const [prio, setPrio] = useState(preset.priority || null);
+  const [when, setWhen] = useState({ start_date: preset.start_date || null, start_time: null, due_date: preset.due_date || null, due_time: null });
   const parsed = useMemo(() => parseQuickAdd(text, { users: userList, labels: labelList, projects: projectList }), [text, userList, labelList, projectList]);
   const data = {
     ...parsed,
     project_id: parsed.project_id ?? preset.project_id ?? null,
-    due_date: parsed.due_date ?? preset.due_date ?? null,
+    // Typed shortcuts (^fri) fill the date unless one was picked below
+    due_date: when.touched ? when.due_date : (parsed.due_date ?? when.due_date ?? null),
+    start_date: when.start_date || null,
+    start_time: when.start_date ? when.start_time || null : null,
+    due_time: when.due_time || null,
     assignee_ids: [...new Set([...(picked ?? preset.assignee_ids ?? []), ...parsed.assignee_ids])],
-    priority: parsed.priority || 'medium',
+    priority: prio || parsed.priority || 'medium',
     status,
     description: desc,
     assign_note: note.trim() || undefined,
@@ -37,10 +44,10 @@ export function QuickAdd({ preset = {}, onClose }) {
       const t = tpl
         ? await createFromTemplate(tpl.id, { title: data.title.trim() || undefined, assignee_ids: data.assignee_ids, project_id: data.project_id ?? undefined, due_date: data.due_date || undefined })
         : await createTask(data);
-      if (keepOpen) { setText(''); setDesc(''); setNote(''); setPicked(null); } else { onClose(); if (!keepOpen && more) setOpenTaskId(t.id); }
+      if (keepOpen) { setText(''); setDesc(''); setNote(''); setPicked(null); setPrio(preset.priority || null); setWhen({ start_date: null, start_time: null, due_date: preset.due_date || null, due_time: null, touched: false }); } else { onClose(); if (!keepOpen && more) setOpenTaskId(t.id); }
     } catch { /* toast shown */ } finally { setBusy(false); }
   };
-  const due = data.due_date && dueInfo({ due_date: data.due_date, status: 'todo' });
+  const due = data.due_date && dueInfo({ ...data, status: 'todo' });
   return (
     <Modal title="New task" onClose={onClose} wide
       footer={<>
@@ -85,6 +92,13 @@ export function QuickAdd({ preset = {}, onClose }) {
         {!data.assignee_ids.includes(me.id) && <button className="btn sm" onClick={() => setPicked([...(picked ?? preset.assignee_ids ?? []), me.id])}>Assign to me</button>}
         <button className="btn ghost sm" onClick={() => setMore(!more)}>{more ? 'Hide description' : 'Add description'}</button>
       </div>
+      <div className="urgency-row">
+        <span>Urgency</span>
+        <Picker options={priorityOptions} value={data.priority} onChange={(v) => setPrio(v)}
+          renderButton={() => <button className="btn sm tinted" title="How urgent is this?"><PriorityBadge priority={data.priority} /> <Icon name="chevron" size={11} style={{ transform: 'rotate(90deg)' }} /></button>} />
+        <span className="hint" style={{ fontWeight: 400 }}>{{ urgent: 'Drop everything: it needs doing now', high: 'Important, soon', medium: 'Normal priority', low: 'Whenever there is time' }[data.priority]}</span>
+      </div>
+      <ScheduleEditor key={when.touched ? 'w' : `p-${data.due_date || ''}`} value={{ ...when, due_date: data.due_date }} onChange={(v) => setWhen({ ...v, touched: true })} />
       {more && <textarea className="textarea" placeholder="Details…" value={desc} onChange={(e) => setDesc(e.target.value)} />}
       {othersAssigned.length > 0 && (
         <label className="field">Message for {othersAssigned.map((u) => users[u]?.name.split(' ')[0]).join(', ')} <span className="hint" style={{ fontWeight: 500 }}>(optional, sent with the notification)</span>

@@ -1,7 +1,7 @@
 import { WebSocketServer } from 'ws';
 import { verifyToken, teamAccess, resolveTeamId } from './auth.js';
 import { accounts, currentTeamId, now } from './db.js';
-import { handleCallMessage, leaveAllCalls } from './calls.js';
+import { handleCallMessage, leaveAllCalls, ringAgain } from './calls.js';
 import { relayTyping } from './routes/collab.js';
 import { inTeam } from './db.js';
 
@@ -30,6 +30,7 @@ export function attachRealtime(server) {
     clients.set(ws, { userId: user.id, teamId });
     accounts.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), user.id);
     broadcastPresence(teamId);
+    ringAgain(user.id, teamId); // opened from a call notification: ring here straight away
     ws.isAlive = true;
     ws.on('pong', () => (ws.isAlive = true));
     ws.on('close', () => {
@@ -79,6 +80,12 @@ export function broadcast(type, payload, teamId = currentTeamId()) {
 /** Send an event to one person, in every window they have open (whichever team it shows). */
 export function sendToUser(userId, type, payload) {
   for (const [ws, c] of clients) if (c.userId === userId) send(ws, { type, payload });
+}
+
+/** Does this person have an X-factor window connected (optionally: showing this team)? */
+export function isUserConnected(userId, teamId = null) {
+  for (const c of clients.values()) if (c.userId === userId && (!teamId || c.teamId === teamId)) return true;
+  return false;
 }
 
 /** Send an event to one person, only in windows showing this team. */

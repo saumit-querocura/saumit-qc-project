@@ -1,0 +1,60 @@
+// Web push: system notifications (messages, assignments, mentions, incoming calls) for people who don't have
+// X-factor open. Standard VAPID web push, so no outside notification service or account is needed.
+import webpush from 'web-push';
+import { appendFileSync } from 'node:fs';
+import { accounts, accountSetting, setAccountSetting } from './db.js';
+import { isUserConnected } from './realtime.js';
+
+accounts.exec(`
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL UNIQUE,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_push_user ON push_subscriptions(user_id);
+`);
+
+if (!accountSetting('vapid_public')) {
+  const k = webpush.generateVAPIDKeys();
+  setAccountSetting('vapid_public', k.publicKey);
+  setAccountSetting('vapid_private', k.privateKey);
+}
+webpush.setVapidDetails(process.env.QC_VAPID_SUBJECT || 'mailto:admin@example.com', accountSetting('vapid_public'), accountSetting('vapid_private'));
+
+export const vapidPublicKey = () => accountSetting('vapid_public');
+
+export function saveSubscription(userId, sub) {
+  const endpoint = String(sub?.endpoint || '');
+  const p256dh = String(sub?.keys?.p256dh || '');
+  const auth = String(sub?.keys?.auth || '');
+  if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000 || !p256dh || !auth) return false;
+  accounts.prepare(`INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, ?, ?, ?)
+    ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`).run(userId, endpoint, p256dh, auth);
+  // Keep the newest 10 devices per person
+  accounts.prepare('DELETE FROM push_subscriptions WHERE user_id = ? AND id NOT IN (SELECT id FROM push_subscriptions WHERE user_id = ? ORDER BY id DESC LIMIT 10)').run(userId, userId);
+  return true;
+}
+export const removeSubscription = (userId, endpoint) => accounts.prepare('DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?').run(userId, String(endpoint || ''));
+export const hasPush = (userId) => !!accounts.prepare('SELECT 1 FROM push_subscriptions WHERE user_id = ?').get(userId);
+
+/**
+ * Send a push to every device a person registered. By default only when they have no X-factor window
+ * connected to that team (an open app shows its own notification and rings by itself).
+ */
+export function pushToUser(userId, payload, { always = false, ttl = 86400, urgency = 'normal', teamId = null } = {}) {
+  if (process.env.QC_PUSH === 'off') return;
+  if (!always && isUserConnected(userId, teamId)) return;
+  if (process.env.QC_PUSH_TEST_LOG) { appendFileSync(process.env.QC_PUSH_TEST_LOG, `${JSON.stringify({ userId, payload })}\n`); return; }
+  const subs = accounts.prepare('SELECT * FROM push_subscriptions WHERE user_id = ?').all(userId);
+  const body = JSON.stringify({ ...payload, body: String(payload.body || '').slice(0, 400) });
+  for (const s of subs) {
+    webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: ttl, urgency, ...(/^[A-Za-z0-9_-]{1,32}$/.test(payload.topic || '') ? { topic: payload.topic } : {}) })
+      .catch((e) => {
+        // The browser unsubscribed or the device is gone: forget it
+        if (e?.statusCode === 404 || e?.statusCode === 410) accounts.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(s.id);
+      });
+  }
+}

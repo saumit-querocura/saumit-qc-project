@@ -2,7 +2,9 @@
 // or through a TURN relay if configured). The server only rings people and passes connection messages along.
 import crypto from 'node:crypto';
 import { inTeam, db } from './db.js';
-import { sendToUserInTeam } from './realtime.js';
+import { sendToUserInTeam, sendToUser, isUserConnected } from './realtime.js';
+import { pushToUser } from './push.js';
+import { accounts } from './db.js';
 import { conversationById, isConversationMember, conversationMemberIds, directChatWith, logCall } from './routes/collab.js';
 
 const RING_MS = 45e3;
@@ -29,6 +31,26 @@ function end(call, reason) {
       if (convId) logCall(convId, call.from, { video: call.video, duration_s: duration, missed: !call.answeredAt, people: [...call.everyone] });
     });
   } catch (e) { console.error('Could not log the call', e); }
+}
+
+/**
+ * Ring a person everywhere: windows showing this team ring; windows on another of their teams offer to
+ * switch; and their phone/computer gets a system notification if X-factor isn't open on this team.
+ */
+function ring(call, u, from = call.from) {
+  const payload = { call_id: call.id, from, video: call.video, conversation_id: call.convId, invited: [...call.invited], joined: [...call.joined], team_id: call.teamId };
+  toUser(call, u, 'call:incoming', payload);
+  const caller = inTeam(call.teamId, () => db.prepare('SELECT name FROM users WHERE id = ?').get(from)?.name) || 'Someone';
+  const team = accounts.prepare('SELECT name FROM teams WHERE id = ?').get(call.teamId)?.name || '';
+  if (!isUserConnected(u, call.teamId)) sendToUser(u, 'call:elsewhere', { ...payload, caller, team_name: team });
+  pushToUser(u, { kind: 'call', title: `${caller} is calling you${call.video ? ' (video)' : ''}`, body: `${team} · tap to answer`, team_id: call.teamId, call_id: call.id, tag: `call-${call.id}`, topic: `call${call.id.replace(/[^\w-]/g, '').slice(0, 26)}` }, { teamId: call.teamId, ttl: 45, urgency: 'high' });
+}
+
+/** A window just connected: if this person is being rung on this team, ring there too. */
+export function ringAgain(userId, teamId) {
+  for (const call of calls.values()) {
+    if (call.teamId === teamId && call.invited.has(userId)) toUser(call, userId, 'call:incoming', { call_id: call.id, from: call.from, video: call.video, conversation_id: call.convId, invited: [...call.invited], joined: [...call.joined], team_id: teamId });
+  }
 }
 
 /** Handle a call message sent by a window (client = { userId, teamId }). */
@@ -59,7 +81,7 @@ export function handleCallMessage(client, msg) {
       c.timer = setTimeout(() => { if (calls.get(id) && !c.answeredAt) end(c, 'no_answer'); }, RING_MS);
       calls.set(id, c);
       toUser(c, userId, 'call:started', { call_id: id, invited, video, conversation_id: convId });
-      for (const u of invited) toUser(c, u, 'call:incoming', { call_id: id, from: userId, video, conversation_id: convId, invited: [...c.invited], joined: [...c.joined] });
+      for (const u of invited) ring(c, u);
       return;
     }
     case 'call:join': {
@@ -88,7 +110,7 @@ export function handleCallMessage(client, msg) {
       for (const u of ok.slice(0, MAX_PEOPLE - call.joined.size - call.invited.size)) {
         call.invited.add(u);
         call.rang.add(u);
-        toUser(call, u, 'call:incoming', { call_id: call.id, from: userId, video: call.video, conversation_id: call.convId, invited: [...call.invited], joined: [...call.joined] });
+        ring(call, u, userId);
       }
       toCall(call, 'call:invited', { call_id: call.id, invited: [...call.invited] });
       return;

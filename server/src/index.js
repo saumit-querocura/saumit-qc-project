@@ -15,6 +15,7 @@ import organizeRouter, { deliverDueReminders } from './routes/organize.js';
 import collabRouter, { sweepFiles, removeTeamFiles, storageUsed } from './routes/collab.js';
 import { createBackup, listBackups, startBackupSchedule, integrityOk, backupDir, copyStatus, setCopyDir, purgeBackups, removeTeamBackups, CLOUD } from './backup.js';
 import { cleanBrand, teamPublic } from './brand.js';
+import { vapidPublicKey, saveSubscription, removeSubscription } from './push.js';
 import { notify } from './services.js';
 import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, startDigestScheduler } from './digest.js';
 
@@ -189,6 +190,11 @@ app.patch('/api/me', (req, res) => {
   // A new password signs out other devices; give this device a fresh session.
   res.json(new_password ? { ...updated, token: signToken(fresh) } : updated);
 });
+
+// ---- push notifications (browser / installed web app, even when X-factor is closed) ----
+app.get('/api/push/key', (_req, res) => res.json({ key: vapidPublicKey() }));
+app.post('/api/push/subscribe', (req, res) => (saveSubscription(req.account.id, req.body?.subscription) ? res.json({ ok: true }) : bad(res, 'Invalid push subscription')));
+app.post('/api/push/unsubscribe', (req, res) => { removeSubscription(req.account.id, req.body?.endpoint); res.json({ ok: true }); });
 
 app.get('/api/teams', (req, res) => res.json(teamList(req.account.id)));
 

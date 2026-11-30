@@ -12,7 +12,7 @@ const r = Router();
 const STATUSES = ['backlog', 'todo', 'in_progress', 'review', 'done'];
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 const STATUS_LABEL = { backlog: 'Backlog', todo: 'To do', in_progress: 'In progress', review: 'In review', done: 'Done' };
-const EDITABLE = ['title', 'description', 'status', 'priority', 'project_id', 'parent_id', 'start_date', 'due_date', 'estimate_hours', 'recurrence', 'position', 'progress'];
+const EDITABLE = ['title', 'description', 'status', 'priority', 'project_id', 'parent_id', 'start_date', 'due_date', 'estimate_hours', 'recurrence', 'position', 'progress', 'start_time', 'due_time'];
 
 function bad(res, msg, code = 400) {
   return res.status(code).json({ error: msg });
@@ -29,6 +29,11 @@ function validate(body, partial) {
   for (const k of ['due_date', 'start_date']) {
     if (body[k] && !/^\d{4}-\d{2}-\d{2}$/.test(body[k])) return `Invalid ${k.replace('_', ' ')}`;
   }
+  for (const k of ['start_time', 'due_time']) {
+    if (body[k] && !/^([01]\d|2[0-3]):[0-5]\d$/.test(body[k])) return `Invalid ${k.replace('_', ' ')}`;
+  }
+  const sd = body.start_date, dd = body.due_date;
+  if (sd && dd && (sd > dd || (sd === dd && body.start_time && body.due_time && body.start_time >= body.due_time))) return 'The end has to be after the start';
   if ('progress' in body && body.progress !== null && !(Number.isInteger(body.progress) && body.progress >= 0 && body.progress <= 100)) return 'Progress must be a whole number from 0 to 100';
   if ('due_reason' in body && String(body.due_reason || '').length > 500) return 'Keep the reason under 500 characters';
   return null;
@@ -85,6 +90,7 @@ r.post('/', (req, res) => {
       status === 'done' ? now() : null, clientKey
     );
     const id = Number(info.lastInsertRowid);
+    if (b.start_time || b.due_time) db.prepare('UPDATE tasks SET start_time = ?, due_time = ? WHERE id = ?').run(b.start_time || null, b.due_time || null, id);
     const { added } = setAssignees(id, b.assignee_ids || [], req.user.id);
     setLabels(id, b.label_ids || []);
     (b.checklist || []).forEach((text, i) => db.prepare('INSERT INTO checklist_items (task_id, text, position) VALUES (?, ?, ?)').run(id, text, i));
