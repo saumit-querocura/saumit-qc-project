@@ -2,90 +2,157 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { api, desktop, getServerUrl, setServerUrl } from '../api.js';
 import { timeAgo, todayStr } from '../lib.js';
-import { Avatar, Icon, Modal, Swatches } from '../components/ui.jsx';
+import { Avatar, Icon, Modal, MoreMenu, Swatches } from '../components/ui.jsx';
 import { BackupSettings, HostingSettings, NotificationSettings, UpdateSettings } from '../components/reliability.jsx';
 
 // ---------------------------------------------------------------------------
+const NOTIF_TONE = { assigned: 'violet', mention: 'blue', comment: 'blue', status: 'teal', unblocked: 'teal', digest: 'navy', nudge: 'amber', accepted: 'teal', declined: 'coral', test: 'navy' };
+const NOTIF_ICON = { assigned: 'user', mention: 'comment', comment: 'comment', status: 'check', unblocked: 'link', digest: 'activity', nudge: 'bolt', accepted: 'check', declined: 'close', test: 'inbox' };
+
+function dayLabel(iso) {
+  const d = new Date(iso); const today = new Date(); const y = new Date(); y.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return 'Today';
+  if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  if (Date.now() - d.getTime() < 7 * 864e5) return 'Earlier this week';
+  return 'Older';
+}
+
 export function Inbox() {
-  const { notifications, loadNotifications, markRead, users, setOpenTaskId, tasks, setRoute } = useStore();
+  const { notifications, loadNotifications, markRead, users, setOpenTaskId, tasks, setRoute, me, acceptTask } = useStore();
   const [filter, setFilter] = useState('all');
   useEffect(() => { loadNotifications().catch(() => {}); }, [loadNotifications]);
-  if (!notifications) return <div className="content"><div className="hint">Loading…</div></div>;
-  const list = notifications.filter((n) => filter === 'all' || (filter === 'unread' ? !n.read : n.type === filter));
-  const icon = { assigned: 'user', mention: 'comment', comment: 'comment', status: 'check', unblocked: 'link', digest: 'activity', nudge: 'bolt', accepted: 'check', declined: 'close', test: 'inbox' };
+  if (!notifications) return <div className="content"><div className="skeleton-list">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" />)}</div></div>;
+  const list = notifications.filter((n) => filter === 'all' || (filter === 'unread' ? !n.read : filter === 'assigned' ? ['assigned', 'accepted', 'declined', 'nudge'].includes(n.type) : n.type === filter));
+  const groups = [];
+  for (const n of list) {
+    const label = dayLabel(n.created_at);
+    if (!groups.length || groups.at(-1).label !== label) groups.push({ label, items: [] });
+    groups.at(-1).items.push(n);
+  }
+  const unread = notifications.filter((n) => !n.read).length;
+  const open = (n) => { if (!n.read) markRead([n.id]); if (n.task_id && tasks[n.task_id]) setOpenTaskId(n.task_id); else if (n.type === 'digest') setRoute({ view: 'digest' }); };
   return (
-    <div className="content">
-      <div style={{ display: 'flex', gap: 10, marginBottom: 14, alignItems: 'center' }}>
+    <div className="content inbox">
+      <div className="inbox-head">
         <div className="seg">
-          {[['all', 'All'], ['unread', 'Unread'], ['assigned', 'Assigned'], ['mention', 'Mentions'], ['digest', 'Briefs']].map(([k, l]) => (
+          {[['all', 'All'], ['unread', `Unread${unread ? ` · ${unread}` : ''}`], ['assigned', 'Assignments'], ['mention', 'Mentions'], ['digest', 'Briefs']].map(([k, l]) => (
             <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>
           ))}
         </div>
         <span style={{ flex: 1 }} />
-        <button className="btn sm" onClick={() => markRead()} disabled={!notifications.some((n) => !n.read)}><Icon name="check" size={13} /> Mark all read</button>
+        <button className="btn sm" onClick={() => markRead()} disabled={!unread}><Icon name="check" size={13} /> Mark all read</button>
       </div>
-      <div className="panel" style={{ overflow: 'hidden' }}>
-        {list.map((n) => (
-          <div key={n.id} className={`notif ${n.read ? '' : 'unread'}`} onClick={() => { if (!n.read) markRead([n.id]); if (n.task_id && tasks[n.task_id]) setOpenTaskId(n.task_id); else if (n.type === 'digest') setRoute({ view: 'digest' }); }}>
-            {n.type === 'digest' ? <span className="avatar" style={{ width: 32, height: 32, background: 'var(--navy)', color: 'var(--mint)' }}><Icon name="activity" size={16} /></span> : <Avatar user={users[n.actor_id]} size={32} />}
-            <div className="msg">{n.message}<small><Icon name={icon[n.type] || 'inbox'} size={11} /> {timeAgo(n.created_at)}</small></div>
-            {!n.read && <i className="unread-dot" />}
+      {groups.map((g) => (
+        <section key={g.label} className="inbox-group">
+          <h5>{g.label}</h5>
+          <div className="soft-panel inbox-list">
+            {g.items.map((n) => {
+              const task = tasks[n.task_id];
+              const pending = n.type === 'assigned' && task && task.status !== 'done' && task.assignments?.find((a) => a.user_id === me.id)?.state === 'pending';
+              const actor = users[n.actor_id];
+              return (
+                <div key={n.id} className={`notif ${n.read ? '' : 'unread'}`} onClick={() => open(n)}>
+                  <span className="notif-avatar">
+                    {actor ? <Avatar user={actor} size={36} /> : <span className="avatar" style={{ width: 36, height: 36, background: 'var(--navy)', color: 'var(--mint)' }}><Icon name="activity" size={17} /></span>}
+                    <i className={`notif-badge ${NOTIF_TONE[n.type] || 'navy'}`}><Icon name={NOTIF_ICON[n.type] || 'inbox'} size={10} stroke={2.6} /></i>
+                  </span>
+                  <div className="msg">
+                    <span>{n.message}</span>
+                    <small>{timeAgo(n.created_at)}{task ? ` · ${task.status === 'done' ? 'done' : 'open'}` : ''}</small>
+                  </div>
+                  {pending && (
+                    <span className="notif-actions" onClick={(e) => e.stopPropagation()}>
+                      <button className="btn sm primary" onClick={() => { markRead([n.id]); acceptTask(task.id).catch(() => {}); }}><Icon name="check" size={12} /> Accept</button>
+                      <button className="btn sm" onClick={() => open(n)}>View</button>
+                    </span>
+                  )}
+                  {!n.read && <i className="unread-dot" />}
+                </div>
+              );
+            })}
           </div>
-        ))}
-        {!list.length && <div className="empty"><b>Inbox zero</b>When someone assigns you a task or mentions you, it shows up here.</div>}
-      </div>
+        </section>
+      ))}
+      {!list.length && (
+        <div className="soft-panel empty-art">
+          <span className="zero-art"><Icon name="inbox" size={30} /></span>
+          <b>{filter === 'unread' ? "You're all caught up" : 'Nothing here yet'}</b>
+          <span>When someone assigns you a task, mentions you or nudges you, it shows up here.</span>
+        </div>
+      )}
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-export function Team() {
+export function Team({ onQuickAdd }) {
   const { userList, taskList, online, setRoute, isAdmin, updateUser, me, api: callApi, toast } = useStore();
   const [tempPw, setTempPw] = useState(null);
+  const [showInactive, setShowInactive] = useState(false);
   const stats = useMemo(() => {
     const today = todayStr();
+    const monthAgo = new Date(Date.now() - 30 * 864e5).toISOString();
     const m = {};
-    for (const u of userList) m[u.id] = { open: 0, overdue: 0, done: 0 };
+    for (const u of userList) m[u.id] = { open: 0, overdue: 0, done: 0, active: 0 };
     for (const t of taskList) for (const uid of t.assignee_ids) {
       if (!m[uid]) continue;
-      if (t.status === 'done') m[uid].done++;
-      else { m[uid].open++; if (t.due_date && t.due_date < today) m[uid].overdue++; }
+      if (t.status === 'done') { if (t.completed_at >= monthAgo) m[uid].done++; }
+      else { m[uid].open++; if (t.status === 'in_progress') m[uid].active++; if (t.due_date && t.due_date < today) m[uid].overdue++; }
     }
     return m;
   }, [userList, taskList]);
+  const maxOpen = Math.max(4, ...Object.values(stats).map((x) => x.open));
+  const people = userList.filter((u) => u.active || showInactive).sort((a, b) => (online.includes(b.id) - online.includes(a.id)) || a.name.localeCompare(b.name));
+  const inactive = userList.filter((u) => !u.active).length;
+
   return (
     <div className="content">
-      <p className="hint" style={{ marginTop: 0 }}>Everyone who signs in is part of the main team. Click a person to see and assign their work.</p>
+      <div className="people-head">
+        <p className="muted" style={{ margin: 0 }}>{userList.filter((u) => u.active).length} people in the main team · {online.length} online now</p>
+        {inactive > 0 && <button className="btn ghost sm" onClick={() => setShowInactive(!showInactive)}>{showInactive ? 'Hide' : 'Show'} deactivated ({inactive})</button>}
+      </div>
       <div className="team-grid">
-        {userList.map((u) => (
-          <div key={u.id} className="panel member" style={u.active ? null : { opacity: 0.6 }}>
-            <div className="top">
-              <Avatar user={u} size={44} showPresence />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <b>{u.name}</b> <span className={`role-badge ${u.role}`}>{u.role}</span>
-                <small>{u.title || u.email}</small>
-                <small>{!u.active ? 'Deactivated' : online.includes(u.id) ? <span style={{ color: '#2fbf71', fontWeight: 700 }}>● Online</span> : u.last_seen ? `Last seen ${timeAgo(u.last_seen)}` : 'Not signed in yet'}</small>
+        {people.map((u) => {
+          const st = stats[u.id] || {};
+          const isOnline = online.includes(u.id);
+          return (
+            <div key={u.id} className={`soft-panel person ${u.active ? '' : 'inactive'}`}>
+              <div className="person-top">
+                <Avatar user={u} size={52} showPresence />
+                <div className="person-id">
+                  <div className="person-name"><b>{u.name}</b>{u.id === me.id && <span className="muted small">(you)</span>}</div>
+                  <span className="muted small">{u.title || u.email}</span>
+                  <span className="person-meta">
+                    {u.role !== 'member' && <span className={`role-badge ${u.role}`}>{u.role}</span>}
+                    <span className={`presence-text ${isOnline ? 'on' : ''}`}>{!u.active ? 'Deactivated' : isOnline ? 'Online' : u.last_seen ? `Seen ${timeAgo(u.last_seen)}` : 'Not signed in yet'}</span>
+                  </span>
+                </div>
+                {isAdmin && u.id !== me.id && (
+                  <MoreMenu items={[
+                    ...['member', 'manager', 'admin'].filter((r) => r !== u.role).map((r) => ({ label: `Make ${r}`, icon: 'user', run: () => updateUser(u.id, { role: r }).then(() => toast(`${u.name.split(' ')[0]} is now ${r === 'admin' ? 'an admin' : `a ${r}`}`)) })),
+                    { label: 'Reset password', icon: 'lock', run: () => callApi(`/users/${u.id}/reset-password`, { method: 'POST' }).then((r) => setTempPw({ user: u, pw: r.temporary_password })).catch(() => {}) },
+                    { label: u.active ? 'Deactivate' : 'Reactivate', icon: u.active ? 'close' : 'check', danger: u.active, run: () => { if (!u.active || confirm(`Deactivate ${u.name}? They won't be able to sign in.`)) updateUser(u.id, { active: !u.active }); } },
+                  ]} />
+                )}
+              </div>
+              <div className="load">
+                <div className="load-bar" title={`${st.open} open, ${st.overdue} overdue`}>
+                  <i style={{ width: `${(st.overdue / maxOpen) * 100}%`, background: 'var(--coral)' }} />
+                  <i style={{ width: `${((st.open - st.overdue) / maxOpen) * 100}%`, background: 'linear-gradient(90deg, var(--teal), var(--mint))' }} />
+                </div>
+                <div className="load-nums">
+                  <span><b>{st.open}</b> open</span>
+                  {st.overdue > 0 && <span className="danger"><b>{st.overdue}</b> overdue</span>}
+                  <span><b>{st.done}</b> done this month</span>
+                </div>
+              </div>
+              <div className="person-actions">
+                {u.active && <button className="btn sm primary" onClick={() => onQuickAdd({ assignee_ids: [u.id] })}><Icon name="plus" size={13} /> Assign a task</button>}
+                <button className="btn sm ghost" onClick={() => setRoute({ view: 'person', id: u.id })}>View work <Icon name="chevron" size={12} /></button>
               </div>
             </div>
-            <div className="nums">
-              <div><b>{stats[u.id]?.open}</b><small>Open</small></div>
-              <div><b style={stats[u.id]?.overdue ? { color: 'var(--coral)' } : null}>{stats[u.id]?.overdue}</b><small>Overdue</small></div>
-              <div><b style={{ color: 'var(--teal)' }}>{stats[u.id]?.done}</b><small>Done</small></div>
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button className="btn sm primary" onClick={() => setRoute({ view: 'person', id: u.id })}>View tasks</button>
-              {isAdmin && u.id !== me.id && (
-                <>
-                  <select className="select sm" value={u.role} onChange={(e) => updateUser(u.id, { role: e.target.value })} aria-label="Role">
-                    <option value="member">Member</option><option value="manager">Manager</option><option value="admin">Admin</option>
-                  </select>
-                  <button className="btn sm" onClick={() => updateUser(u.id, { active: !u.active })}>{u.active ? 'Deactivate' : 'Reactivate'}</button>
-                  <button className="btn sm ghost" onClick={() => callApi(`/users/${u.id}/reset-password`, { method: 'POST' }).then((r) => setTempPw({ user: u, pw: r.temporary_password })).catch(() => {})}>Reset password</button>
-                </>
-              )}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
       {tempPw && (
         <Modal title="Temporary password" onClose={() => setTempPw(null)} footer={<button className="btn primary" onClick={() => { navigator.clipboard?.writeText(tempPw.pw); toast('Copied'); }}>Copy</button>}>
@@ -95,6 +162,24 @@ export function Team() {
       )}
     </div>
   );
+}
+
+/** Center-crops and shrinks a photo to 256×256 JPEG before upload. */
+function resizePhoto(file) {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith('image/')) return reject(new Error('Please choose an image file'));
+    const img = new Image();
+    img.onload = () => {
+      const size = 256, c = document.createElement('canvas');
+      c.width = c.height = size;
+      const s = Math.min(img.width, img.height);
+      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(img.src);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => reject(new Error('Could not read that image'));
+    img.src = URL.createObjectURL(file);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -120,9 +205,22 @@ export function Settings({ theme, setTheme }) {
         <section className="panel">
           <div className="panel-h"><h3>Your profile</h3></div>
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
-            <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
-              <Avatar user={{ ...me, ...profile }} size={52} />
-              <div className="hint">{me.email}<br />Role: <b style={{ textTransform: 'capitalize' }}>{me.role}</b></div>
+            <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+              <Avatar user={{ ...me, ...profile }} size={64} />
+              <div style={{ display: 'grid', gap: 6 }}>
+                <div className="hint">{me.email} · <b style={{ textTransform: 'capitalize' }}>{me.role}</b></div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <label className="btn sm">
+                    <Icon name="user" size={13} /> {me.avatar ? 'Change photo' : 'Upload a photo'}
+                    <input type="file" accept="image/*" hidden onChange={async (e) => {
+                      const f = e.target.files?.[0]; e.target.value = '';
+                      if (!f) return;
+                      try { const avatar = await resizePhoto(f); await updateMe({ avatar }); toast('Photo updated', 'success'); } catch (err) { toast(err.message || 'Could not use that image', 'error'); }
+                    }} />
+                  </label>
+                  {me.avatar && <button className="btn sm ghost" onClick={() => updateMe({ avatar: null }).then(() => toast('Photo removed'))}>Remove</button>}
+                </div>
+              </div>
             </div>
             <div className="field-row">
               <label className="field">Name<input className="input" value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} /></label>

@@ -77,8 +77,13 @@ app.use('/api', requireAuth);
 app.get('/api/me', (req, res) => res.json(publicUser(req.user)));
 
 app.patch('/api/me', (req, res) => {
-  const { name, title, color, current_password, new_password } = req.body || {};
+  const { name, title, color, current_password, new_password, avatar } = req.body || {};
   const u = req.user;
+  if (avatar !== undefined) {
+    if (avatar !== null && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(avatar))) return bad(res, 'The photo must be a JPEG, PNG or WebP image');
+    if (avatar && avatar.length > 300_000) return bad(res, 'That photo is too large; please choose a smaller one');
+    db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(avatar, u.id);
+  }
   if (new_password) {
     if (!bcrypt.compareSync(String(current_password || ''), u.password_hash)) return bad(res, 'Current password is incorrect', 403);
     if (new_password.length < 8) return bad(res, 'New password must be at least 8 characters');

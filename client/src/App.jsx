@@ -4,6 +4,8 @@ import { desktop } from './api.js';
 import { fmtMinutes } from './lib.js';
 import { Avatar, Icon, Toasts } from './components/ui.jsx';
 import TaskDrawer from './components/TaskDrawer.jsx';
+import FocusMode from './components/FocusMode.jsx';
+import { ShortcutsSheet, WelcomeTour } from './components/Guides.jsx';
 import { CommandPalette, ProjectModal, QuickAdd } from './components/overlays.jsx';
 import TasksView from './views/TasksView.jsx';
 import Dashboard from './views/Dashboard.jsx';
@@ -36,9 +38,10 @@ export default function App() {
 }
 
 function Shell({ theme, setTheme }) {
-  const { route, setRoute, openTaskId, setOpenTaskId, me, users, projects, connected } = useStore();
+  const { route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, me, users, projects, connected } = useStore();
   const [quickAdd, setQuickAdd] = useState(null);
   const [palette, setPalette] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
   const [projectModal, setProjectModal] = useState(null);
   const toggleTheme = useCallback(() => setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'), [setTheme]);
   const openQuickAdd = useCallback((preset) => setQuickAdd(preset || {}), []);
@@ -48,8 +51,10 @@ function Shell({ theme, setTheme }) {
     const onKey = (e) => {
       const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((p) => !p); return; }
-      if (typing || e.ctrlKey || e.metaKey || e.altKey || quickAdd || palette) return;
+      if (typing || e.ctrlKey || e.metaKey || e.altKey || quickAdd || palette || focusTaskId || shortcuts) return;
       if (e.key === 'n' || e.key === 'c') { e.preventDefault(); openQuickAdd(scopePreset(route, me)); }
+      if (e.key === 'f' && openTaskId) { e.preventDefault(); setFocusTaskId(openTaskId); }
+      if (e.key === '?') { e.preventDefault(); setShortcuts(true); }
       if (e.key === '/') { e.preventDefault(); setPalette(true); }
       if (e.key === 'g') window.__qcG = Date.now();
       else if (window.__qcG && Date.now() - window.__qcG < 1000) {
@@ -60,7 +65,7 @@ function Shell({ theme, setTheme }) {
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [quickAdd, palette, route, me, openQuickAdd, setRoute]);
+  }, [quickAdd, palette, route, me, openQuickAdd, setRoute, openTaskId, focusTaskId, shortcuts, setFocusTaskId]);
 
   // Desktop app: clicking a Windows notification opens the task; tray "New task"
   useEffect(() => {
@@ -102,9 +107,9 @@ function Shell({ theme, setTheme }) {
   }[route.view] || [''];
 
   let body;
-  if (scope) body = <TasksView key={scope.key} scope={scope} defaultView={route.view === 'my' ? 'list' : 'board'} onQuickAdd={(p) => openQuickAdd({ ...scopePreset(route, me), ...p })} />;
+  if (scope) body = <TasksView key={scope.key} scope={scope} defaultView={route.view === 'my' ? 'list' : 'board'} defaultGroup={route.view === 'my' || route.view === 'person' ? 'due' : 'status'} onQuickAdd={(p) => openQuickAdd({ ...scopePreset(route, me), ...p })} />;
   else if (route.view === 'inbox') body = <Inbox />;
-  else if (route.view === 'team') body = <Team />;
+  else if (route.view === 'team') body = <Team onQuickAdd={openQuickAdd} />;
   else if (route.view === 'digest') body = <Digest />;
   else if (route.view === 'settings') body = <Settings theme={theme} setTheme={setTheme} />;
   else if (route.view === 'dashboard') body = <Dashboard onQuickAdd={openQuickAdd} />;
@@ -137,10 +142,13 @@ function Shell({ theme, setTheme }) {
         <NotifyPrompt />
         <ErrorBoundary key={route.view + (route.id || '')}>{body}</ErrorBoundary>
       </main>
-      {openTaskId && <TaskDrawer key={openTaskId} id={openTaskId} onClose={() => setOpenTaskId(null)} />}
+      {openTaskId && !focusTaskId && <TaskDrawer key={openTaskId} id={openTaskId} onClose={() => setOpenTaskId(null)} />}
+      {focusTaskId && <FocusMode key={focusTaskId} id={focusTaskId} onClose={() => setFocusTaskId(null)} />}
       {quickAdd && <QuickAdd preset={quickAdd} onClose={() => setQuickAdd(null)} />}
       {palette && <CommandPalette onClose={() => setPalette(false)} onQuickAdd={openQuickAdd} toggleTheme={toggleTheme} />}
       {projectModal && <ProjectModal project={projectModal.id ? projectModal : null} onClose={() => setProjectModal(null)} />}
+      {shortcuts && <ShortcutsSheet onClose={() => setShortcuts(false)} />}
+      <WelcomeTour />
       <TabBar onNewTask={() => openQuickAdd(scopePreset(route, me))} />
       <Toasts />
     </div>

@@ -50,6 +50,7 @@ export function StoreProvider({ children }) {
   const [toasts, setToasts] = useState([]);
   const [route, setRoute] = useState({ view: 'home' });
   const [openTaskId, setOpenTaskId] = useState(null);
+  const [focusTaskId, setFocusTaskId] = useState(null);
   const listeners = useRef(new Set());
   const stateRef = useRef(s);
   stateRef.current = s;
@@ -237,7 +238,7 @@ export function StoreProvider({ children }) {
   const signedIn = useCallback((token) => { setToken(token); setAuthed(true); }, []);
 
   const value = {
-    ...s, authed, signedIn, signOut, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, subscribe, ...actions,
+    ...s, authed, signedIn, signOut, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, ...actions,
     taskList: useMemo(() => Object.values(s.tasks), [s.tasks]),
     userList: useMemo(() => Object.values(s.users).sort((a, b) => a.name.localeCompare(b.name)), [s.users]),
     projectList: useMemo(() => Object.values(s.projects).sort((a, b) => a.name.localeCompare(b.name)), [s.projects]),

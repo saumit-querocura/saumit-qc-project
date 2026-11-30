@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
-import { fmtMinutes, renderMentions, STATUS, PRIORITY, timeAgo } from '../lib.js';
-import { Avatar, Check, Icon, LabelChip, Picker, PriorityBadge, StatusPill, priorityOptions, statusOptions, useUserOptions } from './ui.jsx';
+import { dueInfo, fmtMinutes, renderMentions, STATUS, PRIORITY, timeAgo } from '../lib.js';
+import { Avatar, Check, Icon, LabelChip, Picker, PriorityBadge, StatusPill, priorityOptions, statusOptions, MoreMenu, useUserOptions } from './ui.jsx';
 import { NudgeButton, PendingBanner } from './assign.jsx';
 
 const FIELD_LABEL = { title: 'title', status: 'status', priority: 'priority', due_date: 'due date', project_id: 'project', estimate_hours: 'estimate', recurrence: 'repeat', description: 'description' };
 
 export default function TaskDrawer({ id, onClose }) {
   const store = useStore();
-  const { tasks, users, labels, projects, labelList, projectList, me, updateTask, deleteTask, createTask, createLabel, setOpenTaskId, subscribe, timer, startTimer, stopTimer, canManage, toast } = store;
+  const { tasks, users, labels, projects, labelList, projectList, me, updateTask, deleteTask, createTask, createLabel, setOpenTaskId, setFocusTaskId, subscribe, timer, startTimer, stopTimer, canManage, toast } = store;
   const task = tasks[id];
   const [detail, setDetail] = useState(null);
   const [tab, setTab] = useState('comments');
+  const [show, setShow] = useState({});
   const userOptions = useUserOptions();
 
   const load = useCallback(() => api(`/tasks/${id}`).then(setDetail).catch((e) => { toast(e.message, 'error'); onClose(); }), [id, onClose, toast]);
@@ -46,66 +47,110 @@ export default function TaskDrawer({ id, onClose }) {
             {detail?.parent && <><button className="btn ghost sm" onClick={() => setOpenTaskId(detail.parent.id)}>{detail.parent.title}</button><Icon name="chevron" size={12} /></>}
             <span>#{t.id}</span>
           </div>
-          <button className={`btn sm ${t.status === 'done' ? '' : 'primary'}`} onClick={() => set({ status: t.status === 'done' ? 'todo' : 'done' })}>
-            <Icon name="check" size={14} /> {t.status === 'done' ? 'Reopen' : 'Mark complete'}
+          {t.status !== 'done' && <button className="btn sm focus-btn" onClick={() => setFocusTaskId(id)} title="Work on this in focus mode (F)"><Icon name="bolt" size={13} /> Focus</button>}
+          <button className={`icon-btn ${running ? 'live' : ''}`} onClick={() => (running ? stopTimer() : startTimer(id))} title={running ? 'Stop timer' : 'Start timer'}>
+            <Icon name={running ? 'stop' : 'clock'} size={16} />
           </button>
-          <button className="btn sm" onClick={() => (running ? stopTimer() : startTimer(id))} style={running ? { color: 'var(--coral)', borderColor: 'var(--coral)' } : null}>
-            <Icon name={running ? 'stop' : 'play'} size={13} /> {running ? 'Stop timer' : 'Start timer'}
-          </button>
-          <NudgeButton task={t} />
-          {canDelete && <button className="icon-btn" title="Delete task" onClick={() => { if (confirm('Delete this task and its subtasks?')) deleteTask(id).then(onClose); }}><Icon name="trash" /></button>}
+          <NudgeButton task={t} className="btn ghost sm" />
+          <MoreMenu items={[
+            { label: 'Copy task number', icon: 'link', run: () => { navigator.clipboard?.writeText(`#${t.id} ${t.title}`); toast('Copied'); } },
+            ...(canDelete ? [{ label: 'Delete task', icon: 'trash', danger: true, run: () => { if (confirm('Delete this task and its subtasks?')) deleteTask(id).then(onClose); } }] : []),
+          ]} />
           <button className="icon-btn" title="Close (Esc)" onClick={onClose}><Icon name="close" /></button>
         </div>
 
         <div className="drawer-b">
           <div className="drawer-main">
-            <TitleEditor value={t.title} onSave={(title) => title !== t.title && set({ title })} />
+            <div className="title-row">
+              <Check round size={26} on={t.status === 'done'} title={t.status === 'done' ? 'Reopen' : 'Mark complete'} onClick={() => set({ status: t.status === 'done' ? 'todo' : 'done' })} />
+              <TitleEditor value={t.title} onSave={(title) => title !== t.title && set({ title })} />
+            </div>
+
+            <div className="prop-strip">
+              <Picker options={statusOptions} value={t.status} onChange={(status) => set({ status })} renderButton={() => <button className="strip-btn"><StatusPill status={t.status} /></button>} />
+              <Picker multi options={userOptions} value={t.assignee_ids} onChange={(assignee_ids) => set({ assignee_ids })} placeholder="Assign to…"
+                renderButton={() => (
+                  <button className="strip-btn" title="Assignees">
+                    {t.assignee_ids.length ? t.assignee_ids.map((u) => {
+                      const st = t.assignments?.find((a) => a.user_id === u)?.state;
+                      return (
+                        <span key={u} className="assignee-chip" title={st === 'pending' ? `${users[u]?.name}: waiting to accept` : users[u]?.name}>
+                          <Avatar user={users[u]} size={22} showPresence /><span>{users[u]?.name.split(' ')[0]}</span>
+                          {st === 'pending' && <i className="waiting-dot" aria-label="waiting to accept" />}
+                        </span>
+                      );
+                    }) : <span className="ph"><Icon name="user" size={13} /> Assign</span>}
+                  </button>
+                )} />
+              <Picker options={priorityOptions} value={t.priority} onChange={(priority) => set({ priority })} renderButton={() => <button className="strip-btn"><PriorityBadge priority={t.priority} /></button>} />
+              <label className={`strip-btn date ${dueInfo(t)?.overdue ? 'overdue' : ''}`} title="Due date">
+                <Icon name="calendar" size={13} />
+                <span>{t.due_date ? dueInfo(t).text : 'Due date'}</span>
+                <input type="date" value={t.due_date || ''} onChange={(e) => set({ due_date: e.target.value || null })} aria-label="Due date" />
+              </label>
+              <label className="strip-btn pick" title="Project">
+                <i className="dot" style={{ background: projects[t.project_id]?.color || 'var(--line-strong)' }} />
+                <span>{projects[t.project_id]?.name || 'No project'}</span>
+                <select value={t.project_id || ''} onChange={(e) => set({ project_id: e.target.value ? Number(e.target.value) : null })} aria-label="Project">
+                  <option value="">No project</option>
+                  {projectList.filter((p) => !p.archived || p.id === t.project_id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+              {!t.assignee_ids.includes(me.id) && <button className="btn ghost sm" onClick={() => set({ assignee_ids: [...t.assignee_ids, me.id] })}>Assign to me</button>}
+            </div>
+
             <PendingBanner task={t} />
             {t.is_blocked && (
-              <div className="chip blocked" style={{ padding: '6px 10px', marginBottom: 10 }}>
-                <Icon name="lock" size={12} /> Blocked by {t.blocked_by.filter((b) => !b.done).map((b) => `#${b.id}`).join(', ')}; it can't be completed until those are done.
-              </div>
+              <div className="blocked-note"><Icon name="lock" size={13} /> Blocked by {t.blocked_by.filter((b) => !b.done).map((b) => `#${b.id}`).join(', ')}. It can be completed once those are done.</div>
             )}
             <CatchUp id={id} version={detail} />
             <Description value={t.description || ''} onSave={(description) => set({ description })} />
 
-            {/* Subtasks */}
-            <div className="section">
-              <div className="section-h"><Icon name="sub" size={15} /><h4>Subtasks</h4><span className="n">{t.subtask_done}/{t.subtask_total}</span></div>
-              {(detail?.subtasks || []).map((s) => (
-                <div key={s.id} className={`sub-row ${s.status === 'done' ? 'done' : ''}`} onClick={() => setOpenTaskId(s.id)}>
-                  <Check round on={s.status === 'done'} onClick={() => updateTask(s.id, { status: s.status === 'done' ? 'todo' : 'done' }).catch(() => {})} />
-                  <span className="txt">{s.title}</span>
-                  <PriorityBadge priority={s.priority} showLabel={false} />
-                  {s.assignee_ids.map((u) => <Avatar key={u} user={users[u]} size={20} />)}
-                </div>
-              ))}
-              <InlineAdd placeholder="Add a subtask and press Enter" onAdd={(title) => createTask({ title, parent_id: id, project_id: t.project_id, assignee_ids: t.assignee_ids }).then(load)} />
-            </div>
+            {(t.subtask_total > 0 || show.sub) && (
+              <div className="section">
+                <div className="section-h"><Icon name="sub" size={15} /><h4>Subtasks</h4><span className="n">{t.subtask_done}/{t.subtask_total}</span></div>
+                {(detail?.subtasks || []).map((s) => (
+                  <div key={s.id} className={`sub-row ${s.status === 'done' ? 'done' : ''}`} onClick={() => setOpenTaskId(s.id)}>
+                    <Check round on={s.status === 'done'} onClick={() => updateTask(s.id, { status: s.status === 'done' ? 'todo' : 'done' }).catch(() => {})} />
+                    <span className="txt">{s.title}</span>
+                    <PriorityBadge priority={s.priority} showLabel={false} />
+                    {s.assignee_ids.map((u) => <Avatar key={u} user={users[u]} size={20} />)}
+                  </div>
+                ))}
+                <InlineAdd autoFocus={show.sub && !t.subtask_total} placeholder="Add a subtask and press Enter" onAdd={(title) => createTask({ title, parent_id: id, project_id: t.project_id, assignee_ids: t.assignee_ids }).then(load)} />
+              </div>
+            )}
 
-            {/* Checklist */}
-            <div className="section">
-              <div className="section-h"><Icon name="checklist" size={15} /><h4>Checklist</h4><span className="n">{t.checklist_done}/{t.checklist_total}</span></div>
-              {t.checklist_total > 0 && <div className="progress" style={{ marginBottom: 8 }}><i style={{ width: `${(t.checklist_done / t.checklist_total) * 100}%` }} /></div>}
-              {(detail?.checklist || []).map((c) => (
-                <div key={c.id} className={`check-row ${c.done ? 'done' : ''}`}>
-                  <Check on={c.done} onClick={() => api(`/tasks/${id}/checklist/${c.id}`, { method: 'PATCH', body: { done: !c.done } }).then(load)} />
-                  <span className="txt">{c.text}</span>
-                  <button className="icon-btn" title="Remove" onClick={() => api(`/tasks/${id}/checklist/${c.id}`, { method: 'DELETE' }).then(load)}><Icon name="close" size={13} /></button>
-                </div>
-              ))}
-              <InlineAdd placeholder="Add a checklist item" onAdd={(text) => api(`/tasks/${id}/checklist`, { method: 'POST', body: { text } }).then(load)} />
-            </div>
+            {(t.checklist_total > 0 || show.check) && (
+              <div className="section">
+                <div className="section-h"><Icon name="checklist" size={15} /><h4>Checklist</h4><span className="n">{t.checklist_done}/{t.checklist_total}</span></div>
+                {t.checklist_total > 0 && <div className="progress" style={{ marginBottom: 8 }}><i style={{ width: `${(t.checklist_done / t.checklist_total) * 100}%` }} /></div>}
+                {(detail?.checklist || []).map((c) => (
+                  <div key={c.id} className={`check-row ${c.done ? 'done' : ''}`}>
+                    <Check on={c.done} onClick={() => api(`/tasks/${id}/checklist/${c.id}`, { method: 'PATCH', body: { done: !c.done } }).then(load)} />
+                    <span className="txt">{c.text}</span>
+                    <button className="icon-btn" title="Remove" onClick={() => api(`/tasks/${id}/checklist/${c.id}`, { method: 'DELETE' }).then(load)}><Icon name="close" size={13} /></button>
+                  </div>
+                ))}
+                <InlineAdd autoFocus={show.check && !t.checklist_total} placeholder="Add a checklist item" onAdd={(text) => api(`/tasks/${id}/checklist`, { method: 'POST', body: { text } }).then(load)} />
+              </div>
+            )}
 
-            {/* Dependencies */}
-            <Dependencies task={t} detail={detail} reload={load} />
+            {(t.blocked_by.length > 0 || (detail?.blocking || []).length > 0 || show.dep) && <Dependencies task={t} detail={detail} reload={load} />}
 
-            {/* Comments / activity / time */}
+            {(!t.subtask_total && !show.sub) || (!t.checklist_total && !show.check) || (!t.blocked_by.length && !(detail?.blocking || []).length && !show.dep) ? (
+              <div className="add-sections">
+                {!t.subtask_total && !show.sub && <button className="add-chip" onClick={() => setShow({ ...show, sub: true })}><Icon name="plus" size={12} /> Subtasks</button>}
+                {!t.checklist_total && !show.check && <button className="add-chip" onClick={() => setShow({ ...show, check: true })}><Icon name="plus" size={12} /> Checklist</button>}
+                {!t.blocked_by.length && !(detail?.blocking || []).length && !show.dep && <button className="add-chip" onClick={() => setShow({ ...show, dep: true })}><Icon name="plus" size={12} /> Blocked by…</button>}
+              </div>
+            ) : null}
+
             <div className="section">
               <div className="tabs">
-                <button className={tab === 'comments' ? 'on' : ''} onClick={() => setTab('comments')}>Comments {detail ? `(${detail.comments.length})` : ''}</button>
+                <button className={tab === 'comments' ? 'on' : ''} onClick={() => setTab('comments')}>Comments {detail?.comments.length ? `· ${detail.comments.length}` : ''}</button>
                 <button className={tab === 'activity' ? 'on' : ''} onClick={() => setTab('activity')}>Activity</button>
-                <button className={tab === 'time' ? 'on' : ''} onClick={() => setTab('time')}>Time ({fmtMinutes(t.tracked_minutes)})</button>
+                <button className={tab === 'time' ? 'on' : ''} onClick={() => setTab('time')}>Time {t.tracked_minutes ? `· ${fmtMinutes(t.tracked_minutes)}` : ''}</button>
               </div>
               {tab === 'comments' && <Comments id={id} detail={detail} reload={load} />}
               {tab === 'activity' && <Activity detail={detail} />}
@@ -114,73 +159,41 @@ export default function TaskDrawer({ id, onClose }) {
           </div>
 
           <div className="drawer-side">
-            <div className="prop">
-              <span>Status</span>
-              <Picker options={statusOptions} value={t.status} onChange={(status) => set({ status })} renderButton={() => <button className="picker-btn"><StatusPill status={t.status} /></button>} />
+            <h5 className="side-title">Details</h5>
+            <div className="prow">
+              <span>Start</span>
+              <input type="date" className="bare-input" value={t.start_date || ''} onChange={(e) => set({ start_date: e.target.value || null })} />
             </div>
-            <div className="prop">
-              <span>Assignees</span>
-              <Picker multi options={userOptions} value={t.assignee_ids} onChange={(assignee_ids) => set({ assignee_ids })} placeholder="Assign to…"
-                renderButton={() => (
-                  <button className="picker-btn">
-                    {t.assignee_ids.length ? t.assignee_ids.map((u) => {
-                      const st = t.assignments?.find((a) => a.user_id === u)?.state;
-                      return (
-                        <span key={u} className="assignee-chip" title={st === 'pending' ? 'Waiting for them to accept' : 'Accepted'}>
-                          <Avatar user={users[u]} size={22} showPresence /><span>{users[u]?.name.split(' ')[0]}</span>
-                          {st === 'pending' && <i className="waiting-dot" aria-label="waiting to accept" />}
-                        </span>
-                      );
-                    }) : <span className="ph">Assign someone</span>}
-                  </button>
-                )} />
-              {t.assignments?.some((a) => a.state === 'pending') && <span className="hint"><i className="waiting-dot inline" /> waiting to accept</span>}
-              {!t.assignee_ids.includes(me.id) && <button className="btn ghost sm" style={{ justifySelf: 'start' }} onClick={() => set({ assignee_ids: [...t.assignee_ids, me.id] })}>Assign to me</button>}
-            </div>
-            <div className="prop">
-              <span>Priority</span>
-              <Picker options={priorityOptions} value={t.priority} onChange={(priority) => set({ priority })} renderButton={() => <button className="picker-btn"><PriorityBadge priority={t.priority} /></button>} />
-            </div>
-            <div className="prop">
-              <span>Due date</span>
-              <div style={{ display: 'flex', gap: 4 }}>
-                <input type="date" className="input sm" style={{ flex: 1 }} value={t.due_date || ''} onChange={(e) => set({ due_date: e.target.value || null })} />
-                {t.due_date && <button className="icon-btn" title="Clear" onClick={() => set({ due_date: null })}><Icon name="close" size={13} /></button>}
-              </div>
-            </div>
-            <div className="prop">
-              <span>Start date</span>
-              <input type="date" className="input sm" value={t.start_date || ''} onChange={(e) => set({ start_date: e.target.value || null })} />
-            </div>
-            <div className="prop">
-              <span>Project</span>
-              <select className="select sm" style={{ width: '100%' }} value={t.project_id || ''} onChange={(e) => set({ project_id: e.target.value ? Number(e.target.value) : null })}>
-                <option value="">No project</option>
-                {projectList.filter((p) => !p.archived || p.id === t.project_id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            </div>
-            <div className="prop">
+            <div className="prow top">
               <span>Labels</span>
               <Picker multi options={labelList.map((l) => ({ value: l.id, label: l.name, icon: <i className="dot" style={{ background: l.color }} /> }))}
-                value={t.label_ids} onChange={(label_ids) => set({ label_ids })} placeholder="Find or create label"
+                value={t.label_ids} onChange={(label_ids) => set({ label_ids })} placeholder="Find or create label" align="right"
                 onCreate={(name) => createLabel(name).then((l) => set({ label_ids: [...t.label_ids, l.id] }))} createLabel="Create label"
-                renderButton={() => <button className="picker-btn">{t.label_ids.length ? t.label_ids.map((l) => <LabelChip key={l} label={labels[l]} />) : <span className="ph">Add labels</span>}</button>} />
+                renderButton={() => <button className="picker-btn">{t.label_ids.length ? t.label_ids.map((l) => <LabelChip key={l} label={labels[l]} />) : <span className="ph">Add</span>}</button>} />
             </div>
-            <div className="prop">
-              <span>Estimate (hours)</span>
-              <input type="number" min="0" step="0.5" className="input sm" defaultValue={t.estimate_hours ?? ''} key={`est-${t.estimate_hours}`}
-                onBlur={(e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== t.estimate_hours) set({ estimate_hours: v }); }} />
-              {t.estimate_hours > 0 && <span className="hint">{fmtMinutes(t.tracked_minutes)} tracked of {t.estimate_hours}h ({Math.round((t.tracked_minutes / 60 / t.estimate_hours) * 100)}%)</span>}
+            <div className="prow">
+              <span>Estimate</span>
+              <span className="est">
+                <input type="number" min="0" step="0.5" className="bare-input" placeholder="–" defaultValue={t.estimate_hours ?? ''} key={`est-${t.estimate_hours}`}
+                  onBlur={(e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== t.estimate_hours) set({ estimate_hours: v }); }} /> h
+              </span>
             </div>
-            <div className="prop">
+            {t.estimate_hours > 0 && (
+              <div className="est-bar" title={`${fmtMinutes(t.tracked_minutes)} tracked of ${t.estimate_hours}h`}>
+                <div className="progress"><i style={{ width: `${Math.min(100, (t.tracked_minutes / 60 / t.estimate_hours) * 100)}%`, background: t.tracked_minutes / 60 > t.estimate_hours ? 'var(--coral)' : undefined }} /></div>
+                <span>{fmtMinutes(t.tracked_minutes)} of {t.estimate_hours}h</span>
+              </div>
+            )}
+            <div className="prow">
               <span>Repeat</span>
-              <select className="select sm" style={{ width: '100%' }} value={t.recurrence || ''} onChange={(e) => set({ recurrence: e.target.value || null })}>
-                <option value="">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
+              <select className="bare-input" value={t.recurrence || ''} onChange={(e) => set({ recurrence: e.target.value || null })}>
+                <option value="">Never</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
               </select>
-              {t.recurrence && <span className="hint">The next copy is created when this one is completed.</span>}
             </div>
-            <div className="hint" style={{ marginTop: 'auto' }}>
-              Created by {users[t.creator_id]?.name || 'someone'} · {timeAgo(t.created_at)}<br />Updated {timeAgo(t.updated_at)}
+            {t.recurrence && <span className="hint">The next copy is created when this one is completed.</span>}
+            <div className="side-meta">
+              <span><Avatar user={users[t.creator_id]} size={18} /> Created by {users[t.creator_id]?.name.split(' ')[0] || 'someone'} · {timeAgo(t.created_at)}</span>
+              <span>Updated {timeAgo(t.updated_at)}</span>
             </div>
           </div>
         </div>
@@ -254,10 +267,10 @@ function Description({ value, onSave }) {
   return <div className={`desc-view ${value ? '' : 'placeholder'}`} onClick={() => setEditing(true)}>{value || 'Add a description…'}</div>;
 }
 
-function InlineAdd({ placeholder, onAdd }) {
+function InlineAdd({ placeholder, onAdd, autoFocus }) {
   const [v, setV] = useState('');
   return (
-    <input className="input sm" style={{ width: '100%', marginTop: 4 }} placeholder={placeholder} value={v} onChange={(e) => setV(e.target.value)}
+    <input autoFocus={autoFocus} className="input sm" style={{ width: '100%', marginTop: 4 }} placeholder={placeholder} value={v} onChange={(e) => setV(e.target.value)}
       onKeyDown={(e) => { if (e.key === 'Enter' && v.trim()) { onAdd(v.trim()); setV(''); } }} />
   );
 }

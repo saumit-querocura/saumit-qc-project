@@ -147,6 +147,8 @@ addColumn('task_assignees', 'state', "state TEXT NOT NULL DEFAULT 'accepted'");
 addColumn('task_assignees', 'responded_at', 'responded_at TEXT');
 // Idempotency key so a retried "create task" request never makes a duplicate.
 addColumn('tasks', 'client_key', 'client_key TEXT');
+// Profile photo as a small data URL (resized in the app before upload).
+addColumn('users', 'avatar', 'avatar TEXT');
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_client_key ON tasks(client_key) WHERE client_key IS NOT NULL');
 
 // ---- settings helpers ------------------------------------------------------

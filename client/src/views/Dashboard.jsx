@@ -19,7 +19,7 @@ export default function Dashboard({ onQuickAdd }) {
 
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  if (!d) return <div className="content"><div className="hint">Loading dashboard…</div></div>;
+  if (!d) return <div className="content"><div className="skeleton-list" style={{ maxWidth: 'none' }}>{[0, 1, 2].map((i) => <div key={i} className="skeleton" style={{ height: i ? 220 : 110 }} />)}</div></div>;
   const total = Object.values(d.byStatus).reduce((a, b) => a + b, 0);
   const open = total - (d.byStatus.done || 0);
   const maxTrend = Math.max(1, ...d.trend.map((x) => Math.max(x.completed, x.created)));

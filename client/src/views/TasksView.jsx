@@ -1,6 +1,17 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { addDays, applyFilters, parseDate, PRIORITIES, PRIORITY, sortTasks, STATUS, STATUSES, toDateStr, todayStr } from '../lib.js';
+
+const DUE_BUCKETS = [['overdue', 'Overdue'], ['today', 'Today'], ['week', 'This week'], ['later', 'Later'], ['none', 'No due date'], ['done', 'Done']];
+function dueBucket(t) {
+  if (t.status === 'done') return 'done';
+  if (!t.due_date) return 'none';
+  const today = todayStr();
+  if (t.due_date < today) return 'overdue';
+  if (t.due_date === today) return 'today';
+  if (t.due_date <= addDays(today, 7)) return 'week';
+  return 'later';
+}
 import { DueChip, FilterBar, TaskCard } from '../components/tasks.jsx';
 import { AvatarStack, Check, Icon, LabelChip, PriorityBadge, StatusPill } from '../components/ui.jsx';
 
@@ -8,7 +19,7 @@ const safeGet = (k) => { try { return JSON.parse(localStorage.getItem(k)); } cat
 const safeSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
 
 /** Board / List / Calendar over a scope of tasks (all, mine, a project). */
-export default function TasksView({ scope, defaultView = 'board', onQuickAdd }) {
+export default function TasksView({ scope, defaultView = 'board', defaultGroup = 'status', onQuickAdd }) {
   const { taskList, me } = useStore();
   const key = `qc.view.${scope.key}`;
   const [filters, setFiltersState] = useState(() => ({ view: defaultView, hideDone: false, ...(safeGet(key) || {}) }));
@@ -28,7 +39,7 @@ export default function TasksView({ scope, defaultView = 'board', onQuickAdd }) 
         </div>
       </FilterBar>
       {view === 'board' && <Board tasks={visible} onQuickAdd={onQuickAdd} />}
-      {view === 'list' && <ListView tasks={visible} filters={filters} setFilters={setFilters} />}
+      {view === 'list' && <ListView tasks={visible} filters={filters} setFilters={setFilters} defaultGroup={defaultGroup} />}
       {view === 'calendar' && <CalendarView tasks={visible} onQuickAdd={onQuickAdd} />}
     </div>
   );
@@ -99,27 +110,30 @@ function Board({ tasks, onQuickAdd }) {
 }
 
 // ---------------------------------------------------------------------------
-function ListView({ tasks, filters, setFilters }) {
+function ListView({ tasks, filters, setFilters, defaultGroup }) {
   const { setOpenTaskId, users, projects, labels, updateTask, bulkUpdate, bulkDelete, canManage, userList, me } = useStore();
   const [sel, setSel] = useState([]);
   const sort = filters.sort || 'smart';
-  const group = filters.group || 'status';
+  const group = filters.group || defaultGroup;
   const sorted = useMemo(() => sortTasks(tasks, sort), [tasks, sort]);
   const groups = useMemo(() => {
     if (group === 'none') return [{ key: 'all', label: null, items: sorted }];
     const keyOf = {
+      due: dueBucket,
       status: (t) => t.status,
       priority: (t) => t.priority,
       project: (t) => t.project_id || 0,
       assignee: (t) => t.assignee_ids[0] || 0,
     }[group];
     const order = {
+      due: DUE_BUCKETS.map(([k]) => k),
       status: STATUSES.map((s) => s.id),
       priority: PRIORITIES.map((p) => p.id),
       project: [...Object.keys(projects).map(Number), 0],
       assignee: [me.id, ...userList.filter((u) => u.id !== me.id).map((u) => u.id), 0],
     }[group];
     const labelOf = {
+      due: (k) => DUE_BUCKETS.find(([x]) => x === k)[1],
       status: (k) => STATUS[k].label,
       priority: (k) => PRIORITY[k].label,
       project: (k) => projects[k]?.name || 'No project',
@@ -140,7 +154,7 @@ function ListView({ tasks, filters, setFilters }) {
         <span style={{ flex: 1 }} />
         <label className="hint">Group&nbsp;
           <select className="select sm" value={group} onChange={(e) => setFilters({ ...filters, group: e.target.value })}>
-            <option value="status">Status</option><option value="priority">Priority</option><option value="project">Project</option><option value="assignee">Assignee</option><option value="none">No grouping</option>
+            <option value="due">Due date</option><option value="status">Status</option><option value="priority">Priority</option><option value="project">Project</option><option value="assignee">Assignee</option><option value="none">No grouping</option>
           </select>
         </label>
         <label className="hint">Sort&nbsp;
@@ -217,7 +231,7 @@ function Group({ g, children }) {
         <tr className="group-h" onClick={() => setOpen(!open)} style={{ cursor: 'pointer' }}>
           <td colSpan={7}>
             <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
-              <Icon name={open ? 'down' : 'chevron'} size={14} />{g.label}<span className="hint" style={{ fontFamily: 'var(--font)' }}>{g.items.length}</span>
+              <Icon name={open ? 'down' : 'chevron'} size={14} /><span className={g.key === 'overdue' ? 'grp-overdue' : g.key === 'today' ? 'grp-today' : ''}>{g.label}</span><span className="hint" style={{ fontFamily: 'var(--font)' }}>{g.items.length}</span>
             </span>
           </td>
         </tr>

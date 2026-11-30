@@ -34,6 +34,9 @@ It ships as a **Windows `.msix` desktop app**. The same UI also runs in any brow
   - Saves are retried automatically after a network blip, and a retried "create" never makes a duplicate task.
   - An offline banner, automatic reconnect and resync, and an error screen with a reload button instead of a blank page.
   - Clean shutdown on restart, and an API test suite that runs on every push.
+- **Focus mode.** Open a task and press **Focus** (or `F`) for a calm, full-screen session: a 25 or 50 minute countdown ring, the task's checklist to tick off, and a big **Mark done**. Time is tracked on the task automatically, and you get a notification when the session ends.
+- **Profile photos.** Upload one in Settings. It's cropped and resized to 256 px in the app and shown everywhere avatars appear.
+- **A welcome tour** for each new person, and a **keyboard shortcuts** sheet (press `?`).
 - **A home screen built to motivate.** A friendly greeting and a ring showing progress toward a daily goal of 3 tasks. Your **streak** of working days with at least one task finished. An **Up next** list ranked overdue → due today → in progress → urgent, where one click marks a task done. A **Team wins** feed of what colleagues just finished. Finishing a task sets off a small confetti burst in QueroCura colours, which is switched off for anyone who has reduced motion turned on.
 - **Simple navigation.** Home, My work and Inbox; then a Team section with Board, Digest, Insights and People; then Projects. Filters sit behind one **Filter** button and show as removable chips. Phones get a bottom tab bar.
 

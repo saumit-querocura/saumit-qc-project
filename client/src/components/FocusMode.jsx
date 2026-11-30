@@ -1,0 +1,112 @@
+import { useEffect, useRef, useState } from 'react';
+import { useStore } from '../store.jsx';
+import { api } from '../api.js';
+import { fmtMinutes } from '../lib.js';
+import { Check, Icon } from './ui.jsx';
+
+const SESSIONS = [25, 50];
+
+/** Full-screen, distraction-free focus session on one task. Time is tracked on the task. */
+export default function FocusMode({ id, onClose }) {
+  const { tasks, projects, timer, startTimer, stopTimer, updateTask, setOpenTaskId } = useStore();
+  const task = tasks[id];
+  const [minutes, setMinutes] = useState(() => { try { return Number(localStorage.getItem('qc.focusMinutes')) || 25; } catch { return 25; } });
+  const [endsAt, setEndsAt] = useState(null);
+  const [now, setNow] = useState(Date.now());
+  const [finished, setFinished] = useState(false);
+  const [checklist, setChecklist] = useState([]);
+  const started = useRef(false);
+
+  const loadChecklist = () => api(`/tasks/${id}`).then((d) => setChecklist(d.checklist || [])).catch(() => {});
+  useEffect(() => { loadChecklist(); }, [id]);
+
+  useEffect(() => {
+    const iv = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(iv);
+  }, []);
+
+  useEffect(() => {
+    if (!endsAt || finished || now < endsAt) return;
+    setFinished(true);
+    stopTimer().catch(() => {});
+    try {
+      if (window.qcDesktop?.notify) window.qcDesktop.notify({ title: 'Focus session complete', body: `Nice! ${minutes} minutes on “${task?.title}”. Take a short break.`, taskId: id });
+      else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification('Focus session complete', { body: `${minutes} minutes on “${task?.title}”. Take a short break.` });
+    } catch { /* ignore */ }
+  }, [now, endsAt, finished, minutes, task, id, stopTimer]);
+
+  useEffect(() => {
+    const k = (e) => { if (e.key === 'Escape') exit(); };
+    document.addEventListener('keydown', k);
+    return () => document.removeEventListener('keydown', k);
+  });
+
+  if (!task) return null;
+  const running = !!endsAt && !finished;
+  const total = minutes * 60e3;
+  const left = running ? Math.max(0, endsAt - now) : finished ? 0 : total;
+  const pct = 1 - left / total;
+  const mm = Math.floor(left / 60000), ss = Math.floor((left % 60000) / 1000);
+
+  const start = () => {
+    setFinished(false);
+    setEndsAt(Date.now() + total);
+    if (timer?.task_id !== id) startTimer(id).catch(() => {});
+    started.current = true;
+  };
+  const pause = () => { setEndsAt(null); stopTimer().catch(() => {}); };
+  const exit = () => { if (running) stopTimer().catch(() => {}); onClose(); };
+  const done = async () => {
+    if (running || timer?.task_id === id) await stopTimer().catch(() => {});
+    await updateTask(id, { status: 'done' }).catch(() => {});
+    onClose();
+  };
+  const toggleItem = (c) => api(`/tasks/${id}/checklist/${c.id}`, { method: 'PATCH', body: { done: !c.done } }).then(loadChecklist);
+  const r = 120, circ = 2 * Math.PI * r;
+
+  return (
+    <div className="fm" role="dialog" aria-label="Focus mode">
+      <div className="fm-top">
+        <span className="fm-brand"><img src="./logo.png" alt="" /> Focus mode</span>
+        <button className="btn glass sm" onClick={exit}><Icon name="close" size={13} /> Exit <span className="kbd dark-on">Esc</span></button>
+      </div>
+
+      <div className="fm-body">
+        {projects[task.project_id] && <span className="fm-proj"><i className="dot" style={{ background: projects[task.project_id].color }} />{projects[task.project_id].name}</span>}
+        <h1 className="fm-title">{task.title}</h1>
+
+        <div className="fm-ring">
+          <svg viewBox="0 0 280 280" width="280" height="280" aria-hidden="true">
+            <circle cx="140" cy="140" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="12" />
+            <circle cx="140" cy="140" r={r} fill="none" stroke="url(#focusGrad)" strokeWidth="12" strokeLinecap="round"
+              strokeDasharray={circ} strokeDashoffset={circ * (1 - pct)} transform="rotate(-90 140 140)" style={{ transition: 'stroke-dashoffset 0.5s linear' }} />
+            <defs><linearGradient id="focusGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7ee0d4" /><stop offset="1" stopColor="#7c6fdb" /></linearGradient></defs>
+          </svg>
+          <div className="fm-time">
+            {finished ? <><b>Done!</b><span>Take a 5-minute break</span></> : <><b>{String(mm).padStart(2, '0')}:{String(ss).padStart(2, '0')}</b><span>{running ? 'Stay with it' : 'Ready when you are'}</span></>}
+          </div>
+        </div>
+
+        <div className="fm-controls">
+          {!running && !finished && SESSIONS.map((m) => (
+            <button key={m} className={`btn glass sm ${minutes === m ? 'on' : ''}`} onClick={() => { setMinutes(m); try { localStorage.setItem('qc.focusMinutes', String(m)); } catch { /* ignore */ } }}>{m} min</button>
+          ))}
+          {running ? <button className="btn lg glass" onClick={pause}><Icon name="stop" size={14} /> Pause</button>
+            : <button className="btn lg primary" onClick={start}><Icon name="play" size={14} /> {finished ? 'Another session' : endsAt === null && started.current ? 'Resume' : 'Start focusing'}</button>}
+          <button className="btn lg glass" onClick={done}><Icon name="check" size={15} /> Mark done</button>
+        </div>
+        <p className="fm-hint">{fmtMinutes(task.tracked_minutes)} tracked on this task so far. Time in focus mode is added automatically.</p>
+
+        {checklist.length > 0 && (
+          <div className="fm-checklist">
+            {checklist.map((c) => (
+              <label key={c.id} className={c.done ? 'done' : ''}><Check on={c.done} onClick={() => toggleItem(c)} /> {c.text}</label>
+            ))}
+          </div>
+        )}
+        {task.description && <p className="fm-desc">{task.description.slice(0, 400)}</p>}
+        <button className="btn ghost sm fm-open" onClick={() => { exit(); setOpenTaskId(id); }}>Open full task</button>
+      </div>
+    </div>
+  );
+}
