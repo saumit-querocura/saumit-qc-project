@@ -14,7 +14,7 @@ import Home from './views/Home.jsx';
 import Delegated from './views/Delegated.jsx';
 import MyDay from './views/MyDay.jsx';
 import ProjectOverview from './views/ProjectOverview.jsx';
-import { ErrorBoundary, OfflineBanner, NotifyPrompt, UpdateBanner } from './components/reliability.jsx';
+import { ErrorBoundary, HostErrorBanner, OfflineBanner, NotifyPrompt, UpdateBanner } from './components/reliability.jsx';
 import { Inbox, Login, Settings, Team } from './views/pages.jsx';
 import Digest from './views/Digest.jsx';
 
@@ -36,7 +36,7 @@ export default function App() {
   const store = useStore();
   const [theme, setTheme] = useTheme();
   if (!store.authed) return <><Login /><Toasts /></>;
-  if (!store.loaded) return <div style={{ display: 'grid', placeItems: 'center', height: '100vh' }}><img src="./logo.png" alt="Loading" style={{ width: 64, opacity: 0.8 }} /><Toasts /></div>;
+  if (!store.loaded) return <><Connecting /><Toasts /></>;
   return <Shell theme={theme} setTheme={setTheme} />;
 }
 
@@ -154,6 +154,7 @@ function Shell({ theme, setTheme }) {
           <button className="search-trigger" onClick={() => setPalette(true)}><Icon name="search" size={14} /> Search anything <span className="kbd">Ctrl K</span></button>
           <div className={`conn ${connected ? '' : 'off'}`} title={connected ? 'Live: everyone sees changes instantly' : 'Reconnecting to the team server…'}><i /><span>{connected ? 'Live' : 'Reconnecting'}</span></div>
         </header>
+        <HostErrorBanner />
         <OfflineBanner />
         <UpdateBanner />
         <VersionBanner />
@@ -190,6 +191,46 @@ function TabBar({ onNewTask }) {
       {tab('all', 'board', 'Board')}
       {tab('inbox', 'inbox', 'Inbox', unread)}
     </nav>
+  );
+}
+
+/** Signed in, but the team server hasn't answered yet: keep trying and say what to check. */
+function Connecting() {
+  const { signOut } = useStore();
+  const [slow, setSlow] = useState(false);
+  const [host, setHost] = useState(null);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 5000);
+    desktop?.hostStatus?.().then(setHost).catch(() => {});
+    return () => clearTimeout(t);
+  }, []);
+  const hostFailed = host?.enabled && !host.running;
+  return (
+    <div className="connecting">
+      <div className="connecting-card">
+        <img src="./logo.png" alt="" className={hostFailed ? '' : 'breathing'} />
+        <h2>{hostFailed ? "The team server didn't start" : 'Connecting to your team…'}</h2>
+        {hostFailed ? (
+          <>
+            <p className="error-text">{host.error || 'Something stopped the team server on this computer from starting.'}</p>
+            <button className="btn primary" onClick={() => desktop.relaunch()}>Restart X-factor</button>
+            <p className="hint">Your team's data is safe on this computer; nothing was lost.</p>
+          </>
+        ) : slow ? (
+          <>
+            <p className="muted">This is taking longer than usual. X-factor keeps trying by itself. Please check that:</p>
+            <ul className="connect-tips">
+              <li>you're on the office network (Wi-Fi or cable),</li>
+              <li>the computer that hosts the team is switched on, with X-factor running.</li>
+            </ul>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+              <button className="btn" onClick={() => location.reload()}>Try again now</button>
+              <button className="btn ghost" onClick={signOut}>Sign out</button>
+            </div>
+          </>
+        ) : <p className="muted">One moment.</p>}
+      </div>
+    </div>
   );
 }
 

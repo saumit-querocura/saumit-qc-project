@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
 import { db, getSetting, setSetting, now, localDay, tx, DB_PATH } from './db.js';
 import { signToken, publicUser, requireAuth, requireRole } from './auth.js';
-import { attachRealtime, broadcast, onlineUserIds } from './realtime.js';
+import { attachRealtime, broadcast, onlineUserIds, closeRealtime } from './realtime.js';
 import { hydrate, broadcastTask } from './services.js';
 import tasksRouter from './routes/tasks.js';
 import organizeRouter, { deliverDueReminders } from './routes/organize.js';
@@ -410,6 +410,7 @@ function shutdown(signal) {
   stopping = true;
   console.log(`${signal} received, shutting down…`);
   timers.forEach(clearInterval);
+  closeRealtime();
   const done = () => { try { db.close(); } catch { /* already closed */ } };
   // Inside the desktop app (host mode) the app decides when to exit; standalone we exit ourselves.
   const embedded = !!process.versions.electron;

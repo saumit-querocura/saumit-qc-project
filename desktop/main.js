@@ -10,11 +10,24 @@ let win = null;
 let tray = null;
 let quitting = false;
 
-if (!app.requestSingleInstanceLock()) {
+// Only one X-factor may run. A second launch (e.g. clicking the Start menu icon while X-factor is in
+// the tray) just brings the running window forward and exits without starting anything.
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', () => showWindow());
 }
+
+// Never show a raw crash box: log the problem and keep the app running.
+const fsLog = require('node:fs');
+function logError(where, e) {
+  const line = `[${new Date().toISOString()}] ${where}: ${e?.stack || e}\n`;
+  console.error(line);
+  try { fsLog.appendFileSync(path.join(app.getPath('userData'), 'xfactor.log'), line); } catch { /* ignore */ }
+}
+process.on('uncaughtException', (e) => logError('uncaught', e));
+process.on('unhandledRejection', (e) => logError('unhandled rejection', e));
 
 // Windows toast notifications need an AppUserModelID. Inside an MSIX package Windows assigns one
 // from the package identity, and overriding it stops toasts from appearing, so only set it otherwise.
@@ -107,6 +120,7 @@ ipcMain.handle('host:disable', async () => {
   return host.status();
 });
 ipcMain.handle('discover', () => host.discover());
+ipcMain.handle('app:relaunch', () => { quitting = true; app.relaunch(); app.quit(); });
 ipcMain.handle('dialog:folder', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'Choose a folder for backup copies', properties: ['openDirectory', 'createDirectory'] });
   return r.canceled ? null : r.filePaths[0];
@@ -141,11 +155,12 @@ ipcMain.on('badge', (_e, count) => {
 });
 
 app.whenReady().then(async () => {
+  if (!gotLock) return;
   Menu.setApplicationMenu(null);
   ensureDefaultAutoStart();
   // Host mode: start the team server before the window loads so the UI connects straight away.
   if (host.readConfig().host) {
-    try { await host.startHost(); } catch (e) { console.error('Could not start the team server:', e.message); }
+    try { await host.startHost(); } catch (e) { logError('team server', e); }
   }
   createWindow();
   createTray();
@@ -155,6 +170,7 @@ app.whenReady().then(async () => {
 
 app.on('before-quit', async (e) => {
   quitting = true;
+  if (!gotLock) return;
   if (host.status().running && !app.__hostStopped) {
     e.preventDefault();
     app.__hostStopped = true;

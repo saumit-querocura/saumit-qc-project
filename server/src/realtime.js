@@ -3,9 +3,21 @@ import { verifyToken } from './auth.js';
 import { db, now } from './db.js';
 
 const clients = new Map(); // ws -> userId
+let wssRef = null;
+
+/** Close every live connection immediately (used on shutdown so the port frees at once). */
+export function closeRealtime() {
+  for (const ws of clients.keys()) { try { ws.terminate(); } catch { /* gone */ } }
+  clients.clear();
+  try { wssRef?.close(); } catch { /* closed */ }
+}
 
 export function attachRealtime(server) {
   const wss = new WebSocketServer({ server, path: '/ws' });
+  // ws re-emits the HTTP server's errors (e.g. port already in use). The HTTP server's own listener
+  // handles them; without this one they would crash the process.
+  wss.on('error', () => {});
+  wssRef = wss;
   wss.on('connection', (ws, req) => {
     const url = new URL(req.url, 'http://x');
     const user = verifyToken(url.searchParams.get('token'));
