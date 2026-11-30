@@ -1,0 +1,177 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useStore } from '../store.jsx';
+import { parseQuickAdd, PRIORITY, STATUS, STATUSES, dueInfo } from '../lib.js';
+import { Avatar, Icon, LabelChip, Modal, Picker, PriorityBadge, StatusPill, Swatches, useUserOptions } from './ui.jsx';
+
+/** New-task dialog with smart syntax: @person #label !priority ^due +project ~estimate */
+export function QuickAdd({ preset = {}, onClose }) {
+  const { userList, labelList, projectList, users, projects, createTask, setOpenTaskId, me } = useStore();
+  const [text, setText] = useState('');
+  const [desc, setDesc] = useState('');
+  const [note, setNote] = useState('');
+  const [picked, setPicked] = useState(null);
+  const userOptions = useUserOptions();
+  const [status, setStatus] = useState(preset.status || 'todo');
+  const [busy, setBusy] = useState(false);
+  const [more, setMore] = useState(false);
+  const parsed = useMemo(() => parseQuickAdd(text, { users: userList, labels: labelList, projects: projectList }), [text, userList, labelList, projectList]);
+  const data = {
+    ...parsed,
+    project_id: parsed.project_id ?? preset.project_id ?? null,
+    due_date: parsed.due_date ?? preset.due_date ?? null,
+    assignee_ids: [...new Set([...(picked ?? preset.assignee_ids ?? []), ...parsed.assignee_ids])],
+    priority: parsed.priority || 'medium',
+    status,
+    description: desc,
+    assign_note: note.trim() || undefined,
+  };
+  const othersAssigned = data.assignee_ids.filter((u) => u !== me.id);
+  const submit = async (keepOpen) => {
+    if (!data.title.trim() || busy) return;
+    setBusy(true);
+    try {
+      const t = await createTask(data);
+      if (keepOpen) { setText(''); setDesc(''); setNote(''); setPicked(null); } else { onClose(); if (!keepOpen && more) setOpenTaskId(t.id); }
+    } catch { /* toast shown */ } finally { setBusy(false); }
+  };
+  const due = data.due_date && dueInfo({ due_date: data.due_date, status: 'todo' });
+  return (
+    <Modal title="New task" onClose={onClose} wide
+      footer={<>
+        <span className="hint" style={{ marginRight: 'auto', alignSelf: 'center' }}>Enter to create · Shift+Enter to create another</span>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn primary" disabled={!data.title.trim() || busy} onClick={() => submit(false)}>Create task</button>
+      </>}>
+      <input autoFocus className="input" style={{ fontSize: 16, padding: '12px 14px' }} placeholder="What needs to be done?  e.g. Prepare patient report @maria #ops !high ^fri"
+        value={text} onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(e.shiftKey); } }} />
+      <div className="qa-preview">
+        <StatusPill status={status} />
+        <PriorityBadge priority={data.priority} />
+        {data.assignee_ids.map((id) => <span key={id} className="chip"><Avatar user={users[id]} size={16} /> {users[id]?.name}</span>)}
+        {data.label_ids.map((id) => <LabelChip key={id} label={labelList.find((l) => l.id === id)} />)}
+        {data.label_names.map((n) => <span key={n} className="chip">+ new label “{n}”</span>)}
+        {due && <span className="chip"><Icon name="calendar" size={11} /> {due.text}</span>}
+        {data.project_id && <span className="chip"><i className="dot" style={{ background: projects[data.project_id]?.color }} /> {projects[data.project_id]?.name}</span>}
+        {data.estimate_hours && <span className="chip"><Icon name="clock" size={11} /> {data.estimate_hours}h</span>}
+      </div>
+      <div className="syntax">
+        <span><code>@name</code> assign</span><span><code>#label</code></span><span><code>!high</code> / <code>!urgent</code></span>
+        <span><code>^today</code> <code>^fri</code> <code>^3d</code> <code>^2026-12-24</code></span><span><code>+project</code></span><span><code>~2h</code> estimate</span>
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <select className="select sm" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
+          {STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+        </select>
+        <Picker multi options={userOptions} value={data.assignee_ids} onChange={(v) => setPicked(v.filter((u) => !parsed.assignee_ids.includes(u)))} placeholder="Assign to…"
+          renderButton={() => <button className="btn sm tinted"><Icon name="user" size={13} /> {data.assignee_ids.length ? `Assigned (${data.assignee_ids.length})` : 'Assign to…'}</button>} />
+        {!data.assignee_ids.includes(me.id) && <button className="btn sm" onClick={() => setPicked([...(picked ?? preset.assignee_ids ?? []), me.id])}>Assign to me</button>}
+        <button className="btn ghost sm" onClick={() => setMore(!more)}>{more ? 'Hide description' : 'Add description'}</button>
+      </div>
+      {more && <textarea className="textarea" placeholder="Details…" value={desc} onChange={(e) => setDesc(e.target.value)} />}
+      {othersAssigned.length > 0 && (
+        <label className="field">Message for {othersAssigned.map((u) => users[u]?.name.split(' ')[0]).join(', ')} <span className="hint" style={{ fontWeight: 500 }}>(optional, sent with the notification)</span>
+          <input className="input" placeholder="e.g. Can you have this ready before Friday's meeting?" value={note} onChange={(e) => setNote(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(e.shiftKey); } }} />
+        </label>
+      )}
+    </Modal>
+  );
+}
+
+/** Ctrl+K command palette: jump to any task, view or action. */
+export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
+  const { taskList, setOpenTaskId, setRoute, projectList, userList, users } = useStore();
+  const [q, setQ] = useState('');
+  const [hl, setHl] = useState(0);
+  const items = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    const nav = [
+      { group: 'Actions', label: 'Create new task', icon: 'plus', run: () => onQuickAdd({}) },
+      { group: 'Actions', label: 'Toggle light / dark theme', icon: 'moon', run: toggleTheme },
+      { group: 'Go to', label: 'Home', icon: 'home', run: () => setRoute({ view: 'home' }) },
+      { group: 'Go to', label: 'My work', icon: 'user', run: () => setRoute({ view: 'my' }) },
+      { group: 'Go to', label: 'Team board', icon: 'board', run: () => setRoute({ view: 'all' }) },
+      { group: 'Go to', label: 'Insights', icon: 'flag', run: () => setRoute({ view: 'dashboard' }) },
+      { group: 'Go to', label: 'Inbox', icon: 'inbox', run: () => setRoute({ view: 'inbox' }) },
+      { group: 'Go to', label: 'Delegated: work I assigned', icon: 'sub', run: () => setRoute({ view: 'delegated' }) },
+      { group: 'Go to', label: 'Digest & standup notes', icon: 'activity', run: () => setRoute({ view: 'digest' }) },
+      { group: 'Go to', label: 'People', icon: 'team', run: () => setRoute({ view: 'team' }) },
+      { group: 'Go to', label: 'Settings', icon: 'settings', run: () => setRoute({ view: 'settings' }) },
+      ...projectList.filter((p) => !p.archived).map((p) => ({ group: 'Projects', label: p.name, dot: p.color, run: () => setRoute({ view: 'project', id: p.id }) })),
+      ...userList.filter((u) => u.active).map((u) => ({ group: 'People', label: `${u.name}'s tasks`, user: u, run: () => setRoute({ view: 'person', id: u.id }) })),
+    ].filter((i) => !s || i.label.toLowerCase().includes(s));
+    const tasks = taskList
+      .filter((t) => !s || t.title.toLowerCase().includes(s) || `#${t.id}` === s || String(t.id) === s)
+      .sort((a, b) => (a.status === 'done') - (b.status === 'done') || b.updated_at.localeCompare(a.updated_at))
+      .slice(0, s ? 30 : 8)
+      .map((t) => ({ group: 'Tasks', label: t.title, task: t, run: () => setOpenTaskId(t.id) }));
+    return s ? [...tasks, ...nav] : [...nav.slice(0, 8), ...tasks];
+  }, [q, taskList, projectList, userList, onQuickAdd, setRoute, setOpenTaskId, toggleTheme]);
+
+  useEffect(() => setHl(0), [q]);
+  const go = (i) => { onClose(); i.run(); };
+  let lastGroup = null;
+  return (
+    <div className="modal-wrap">
+      <div className="scrim" onClick={onClose} />
+      <div className="modal palette" role="dialog" aria-label="Command palette">
+        <input autoFocus className="input" placeholder="Search tasks, people, projects or actions…" value={q} onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') onClose();
+            if (e.key === 'ArrowDown') { e.preventDefault(); setHl((h) => Math.min(h + 1, items.length - 1)); }
+            if (e.key === 'ArrowUp') { e.preventDefault(); setHl((h) => Math.max(h - 1, 0)); }
+            if (e.key === 'Enter' && items[hl]) go(items[hl]);
+          }} />
+        <div className="opts">
+          {items.map((i, idx) => {
+            const header = i.group !== lastGroup ? <div className="group">{i.group}</div> : null;
+            lastGroup = i.group;
+            return (
+              <div key={idx}>
+                {header}
+                <button className={`opt ${idx === hl ? 'hl' : ''}`} onMouseEnter={() => setHl(idx)} onClick={() => go(i)}
+                  ref={(el) => idx === hl && el?.scrollIntoView({ block: 'nearest' })}>
+                  {i.icon && <Icon name={i.icon} size={15} />}
+                  {i.dot && <i className="dot" style={{ background: i.dot }} />}
+                  {i.user && <Avatar user={i.user} size={20} />}
+                  {i.task && <i className="dot" style={{ background: STATUS[i.task.status].color, borderRadius: '50%' }} />}
+                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.label}</span>
+                  {i.task && <>
+                    <PriorityBadge priority={i.task.priority} showLabel={false} />
+                    <span className="hint">#{i.task.id}{i.task.assignee_ids[0] ? ` · ${users[i.task.assignee_ids[0]]?.name.split(' ')[0]}` : ''}</span>
+                  </>}
+                </button>
+              </div>
+            );
+          })}
+          {!items.length && <div className="empty">Nothing found for “{q}”</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ProjectModal({ project, onClose }) {
+  const { saveProject, deleteProject, isAdmin, setRoute } = useStore();
+  const [p, setP] = useState(project || { name: '', description: '', color: '#0e8f83' });
+  const save = async () => {
+    if (!p.name.trim()) return;
+    const out = await saveProject(p).catch(() => null);
+    if (out) { onClose(); if (!project) setRoute({ view: 'project', id: out.id }); }
+  };
+  return (
+    <Modal title={project ? 'Edit project' : 'New project'} onClose={onClose}
+      footer={<>
+        {project && <button className="btn" style={{ marginRight: 'auto' }} onClick={() => saveProject({ ...project, archived: !project.archived }).then(onClose)}><Icon name="archive" size={14} />{project.archived ? 'Restore' : 'Archive'}</button>}
+        {project && isAdmin && <button className="btn danger" onClick={() => { if (confirm('Delete this project? Its tasks will be kept without a project.')) deleteProject(project.id).then(() => { onClose(); setRoute({ view: 'all' }); }); }}>Delete</button>}
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn primary" onClick={save} disabled={!p.name.trim()}>{project ? 'Save' : 'Create project'}</button>
+      </>}>
+      <label className="field">Name<input autoFocus className="input" value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && save()} placeholder="e.g. Patient onboarding" /></label>
+      <label className="field">Description<textarea className="textarea" value={p.description} onChange={(e) => setP({ ...p, description: e.target.value })} placeholder="What is this project about?" /></label>
+      <div className="field">Colour<Swatches value={p.color} onChange={(color) => setP({ ...p, color })} /></div>
+    </Modal>
+  );
+}
+

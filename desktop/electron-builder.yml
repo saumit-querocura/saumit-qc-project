@@ -1,0 +1,52 @@
+appId: com.querocura.xfactor
+productName: X-factor
+copyright: Copyright © QueroCura
+directories:
+  output: release
+  buildResources: build
+files:
+  - main.js
+  - preload.js
+  - host.js
+  - updater.js
+  - trust.js
+  - server-src/**
+  - renderer/**
+  - assets/**
+  - package.json
+# Public part of QueroCura's signing certificate, used by the one-time "Turn on automatic updates" step
+extraResources:
+  - from: build/xfactor-signing.cer
+    to: xfactor-signing.cer
+win:
+  icon: build/icon.png
+  signtoolOptions:
+    signingHashAlgorithms: [sha256]
+  target:
+    - target: appx
+      arch: [x64]
+    - target: nsis
+      arch: [x64]
+appx:
+  # The MSIX package identity. "publisher" MUST match the subject of the signing certificate.
+  identityName: QueroCura.XFactor
+  applicationId: XFactor
+  displayName: X-factor
+  publisher: CN=QueroCura
+  publisherDisplayName: QueroCura
+  backgroundColor: "#100e2a"
+  showNameOnTiles: true
+  languages: [en-US, pt-BR]
+  artifactName: X-factor-${version}-${arch}.msix
+  # Start with Windows (people can switch it off in Settings > Apps > Startup)
+  addAutoLaunchExtension: true
+# Auto-update feed: installed apps check this repository's GitHub Releases.
+publish:
+  provider: github
+  owner: saumit-querocura
+  repo: saumit-qc-project
+  releaseType: release
+nsis:
+  oneClick: true
+  # Same file name every release, so the "latest release" download link never changes
+  artifactName: X-factor-Setup.exe

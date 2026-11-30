@@ -1,0 +1,160 @@
+const { app, BrowserWindow, Menu, Notification, Tray, ipcMain, nativeImage, shell } = require('electron');
+const path = require('node:path');
+const host = require('./host.js');
+const updater = require('./updater.js');
+const trust = require('./trust.js');
+
+const APP_ID = 'com.querocura.xfactor';
+const NAME = 'X-factor';
+let win = null;
+let tray = null;
+let quitting = false;
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => showWindow());
+}
+
+// Windows toast notifications need an AppUserModelID. Inside an MSIX package Windows assigns one
+// from the package identity, and overriding it stops toasts from appearing, so only set it otherwise.
+if (process.platform === 'win32' && !process.windowsStore) app.setAppUserModelId(APP_ID);
+
+// First run outside MSIX: start with Windows by default so notifications always arrive.
+// (MSIX builds get the same through the package's StartupTask; people can turn it off in Windows Settings.)
+function ensureDefaultAutoStart() {
+  if (process.platform !== 'win32' || process.windowsStore || !app.isPackaged) return;
+  const flag = path.join(app.getPath('userData'), '.autostart-initialised');
+  if (require('node:fs').existsSync(flag)) return;
+  app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'] });
+  require('node:fs').writeFileSync(flag, '1');
+}
+const startHidden = process.argv.includes('--hidden');
+
+const asset = (f) => path.join(__dirname, 'assets', f);
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 980,
+    minHeight: 640,
+    title: NAME,
+    backgroundColor: '#f6f5f1',
+    icon: asset('icon.png'),
+    autoHideMenuBar: true,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.once('ready-to-show', () => { if (!startHidden) win.show(); });
+
+  // Open external links in the user's browser, never inside the app.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith('file:')) { e.preventDefault(); shell.openExternal(url); }
+  });
+
+  // Closing the window keeps the app in the tray so notifications keep arriving.
+  win.on('close', (e) => {
+    if (!quitting) { e.preventDefault(); win.hide(); }
+  });
+}
+
+function showWindow() {
+  if (!win) return createWindow();
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function createTray() {
+  tray = new Tray(nativeImage.createFromPath(asset('tray.png')));
+  tray.setToolTip(NAME);
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: `Open ${NAME}`, click: showWindow },
+    { label: 'New task', click: () => { showWindow(); win.webContents.send('new-task'); } },
+    { type: 'separator' },
+    { label: 'Quit', click: () => { quitting = true; app.quit(); } },
+  ]));
+  tray.on('click', showWindow);
+}
+
+ipcMain.handle('app:version', () => app.getVersion());
+ipcMain.handle('autostart:get', () => {
+  if (process.windowsStore) return { managedByWindows: true, enabled: true };
+  return { managedByWindows: false, enabled: app.getLoginItemSettings().openAtLogin };
+});
+ipcMain.handle('autostart:set', (_e, enabled) => {
+  if (process.windowsStore) { shell.openExternal('ms-settings:startupapps'); return { managedByWindows: true, enabled: true }; }
+  app.setLoginItemSettings({ openAtLogin: !!enabled, args: ['--hidden'] });
+  return { managedByWindows: false, enabled: app.getLoginItemSettings().openAtLogin };
+});
+ipcMain.handle('notify:supported', () => Notification.isSupported());
+ipcMain.handle('host:status', () => host.status());
+ipcMain.handle('host:enable', async () => { host.writeConfig({ host: true }); return host.startHost(); });
+ipcMain.handle('host:disable', async () => {
+  host.writeConfig({ host: false });
+  await host.stopHost();
+  return host.status();
+});
+ipcMain.handle('discover', () => host.discover());
+ipcMain.handle('update:status', () => updater.getState());
+ipcMain.handle('update:check', () => updater.check());
+ipcMain.handle('update:install', () => updater.install(false));
+ipcMain.handle('trust:status', () => trust.status());
+ipcMain.handle('trust:install', async () => { const r = await trust.install(); if (r.trusted) updater.check(); return r; });
+
+ipcMain.on('notify', (_e, { title, body, taskId, view }) => {
+  if (!Notification.isSupported()) return;
+  const n = new Notification({ title: title || NAME, body: body || '', icon: asset('icon.png'), timeoutType: 'default' });
+  n.on('click', () => {
+    showWindow();
+    if (taskId) win.webContents.send('open-task', taskId);
+    else if (view) win.webContents.send('open-view', view);
+  });
+  n.show();
+  if (win && !win.isFocused()) win.flashFrame(true);
+});
+
+ipcMain.on('badge', (_e, count) => {
+  if (!win) return;
+  win.setTitle(count > 0 ? `${NAME} (${count})` : NAME);
+  if (process.platform === 'win32') {
+    win.setOverlayIcon(count > 0 ? nativeImage.createFromPath(asset('badge.png')) : null, count > 0 ? `${count} unread` : '');
+  } else if (app.setBadgeCount) {
+    app.setBadgeCount(count);
+  }
+  tray?.setToolTip(count > 0 ? `${NAME}: ${count} unread` : NAME);
+});
+
+app.whenReady().then(async () => {
+  Menu.setApplicationMenu(null);
+  ensureDefaultAutoStart();
+  // Host mode: start the team server before the window loads so the UI connects straight away.
+  if (host.readConfig().host) {
+    try { await host.startHost(); } catch (e) { console.error('Could not start the team server:', e.message); }
+  }
+  createWindow();
+  createTray();
+  updater.init();
+  app.on('activate', showWindow);
+});
+
+app.on('before-quit', async (e) => {
+  quitting = true;
+  if (host.status().running && !app.__hostStopped) {
+    e.preventDefault();
+    app.__hostStopped = true;
+    try { await host.stopHost(); } finally { app.quit(); }
+  }
+});
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

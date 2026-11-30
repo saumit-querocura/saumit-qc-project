@@ -1,0 +1,139 @@
+name: Build Windows app (X-factor)
+
+# Every push builds the installers (downloadable as a workflow artifact).
+# A GitHub Release, which installed apps auto-update from, is published when:
+#   - a push to main carries a version (desktop/package.json) that has not been released yet, or
+#   - the workflow is run by hand with "Publish a release" ticked.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish a release (installed apps will auto-update to it)'
+        type: boolean
+        default: false
+      server_url:
+        description: 'Optional team server address to build in (normally leave empty: apps find the host on the office network)'
+        required: false
+  push:
+    paths: ['client/**', 'desktop/**', 'server/src/**', '.github/workflows/build-msix.yml']
+    branches: ['**']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      MSIX_CERT_BASE64: ${{ secrets.MSIX_CERT_BASE64 }}
+      MSIX_CERT_PASSWORD: ${{ secrets.MSIX_CERT_PASSWORD }}
+      VITE_XFACTOR_SERVER: ${{ inputs.server_url || vars.XFACTOR_SERVER_URL }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            desktop/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          npm ci --prefix client
+          npm ci --prefix desktop
+
+      - name: Decide whether to publish a release
+        shell: pwsh
+        run: |
+          $version = (Get-Content desktop/package.json | ConvertFrom-Json).version
+          $wanted = ('${{ github.event_name }}' -eq 'workflow_dispatch' -and '${{ inputs.publish }}' -eq 'true') -or ('${{ github.ref }}' -eq 'refs/heads/main')
+          gh release view "v$version" --repo $env:GITHUB_REPOSITORY *> $null
+          $exists = ($LASTEXITCODE -eq 0)
+          $global:LASTEXITCODE = 0
+          $publish = if ($wanted -and -not $exists) { 'always' } else { 'never' }
+          Write-Host "Version $version | publish requested: $wanted | already released: $exists | publish: $publish"
+          "XF_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "XF_PUBLISH=$publish" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Prepare signing certificate
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'xfactor-signing.pfx'
+          if ($env:MSIX_CERT_BASE64) {
+            Write-Host 'Using the certificate from repository secrets'
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:MSIX_CERT_BASE64))
+            $password = $env:MSIX_CERT_PASSWORD
+          } else {
+            Write-Host 'No MSIX_CERT_BASE64 secret: creating a self-signed certificate (CN=QueroCura)'
+            $password = [guid]::NewGuid().ToString()
+            Write-Host "::add-mask::$password"
+            $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=QueroCura' -KeyUsage DigitalSignature `
+              -FriendlyName 'X-factor signing' -CertStoreLocation 'Cert:\CurrentUser\My' `
+              -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}') -NotAfter (Get-Date).AddYears(3)
+            Export-PfxCertificate -Cert $cert -FilePath $pfx -Password (ConvertTo-SecureString $password -AsPlainText -Force) | Out-Null
+          }
+          $loaded = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfx, $password)
+          New-Item -ItemType Directory -Force -Path desktop/release | Out-Null
+          [IO.File]::WriteAllBytes('desktop/release/X-factor-certificate.cer', $loaded.Export('Cert'))
+          # The app ships the public certificate for its one-time "Turn on automatic updates" step
+          [IO.File]::WriteAllBytes('desktop/build/xfactor-signing.cer', $loaded.Export('Cert'))
+          Write-Host "Signing certificate: $($loaded.Subject), thumbprint $($loaded.Thumbprint)"
+          "SIGN_PFX=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "SIGN_PASSWORD=$password" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Releases need the permanent certificate
+        if: env.XF_PUBLISH == 'always' && env.MSIX_CERT_BASE64 == ''
+        shell: pwsh
+        run: |
+          Write-Host "::error::Publishing a release needs the permanent X-factor signing certificate (secrets MSIX_CERT_BASE64 and MSIX_CERT_PASSWORD). Without it every version is signed differently and installed apps would reject the update. See README > Updates."
+          exit 1
+
+      # The .exe is signed by electron-builder itself, before it writes latest.yml, so the
+      # checksum the auto-updater verifies matches the signed file.
+      - name: Build installer (.exe) and publish the update feed
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          $env:CSC_LINK = $env:SIGN_PFX
+          $env:CSC_KEY_PASSWORD = $env:SIGN_PASSWORD
+          npm run dist:exe -- --publish $env:XF_PUBLISH
+
+      - name: Build MSIX
+        working-directory: desktop
+        run: npx electron-builder --win appx --x64 --publish never
+
+      # Signed with the Windows SDK signtool (the one bundled with electron-builder is too old for MSIX)
+      - name: Sign MSIX
+        shell: pwsh
+        run: |
+          $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' |
+            Sort-Object { [version]$_.Directory.Parent.Name } -ErrorAction SilentlyContinue | Select-Object -Last 1
+          if (-not $signtool) { throw 'signtool.exe not found' }
+          foreach ($f in Get-ChildItem desktop/release/*.msix) {
+            & $signtool.FullName sign /fd SHA256 /f $env:SIGN_PFX /p $env:SIGN_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $f.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Signing failed for $($f.Name)" }
+          }
+
+      - name: Collect installer files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Copy-Item desktop/release/X-factor-Setup.exe out/
+          Copy-Item desktop/release/*.msix out/
+          Copy-Item desktop/release/X-factor-certificate.cer out/
+          Copy-Item desktop/install/* out/
+          Get-ChildItem out | Format-Table Name, Length
+          if ($env:XF_PUBLISH -eq 'always') { Write-Host "Published release v$env:XF_VERSION: https://github.com/$env:GITHUB_REPOSITORY/releases/tag/v$env:XF_VERSION" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: X-factor-Windows
+          path: out/*
+          if-no-files-found: error

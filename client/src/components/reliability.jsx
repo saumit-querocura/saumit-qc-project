@@ -1,0 +1,253 @@
+import { Component, useEffect, useState } from 'react';
+import { useStore } from '../store.jsx';
+import { desktop } from '../api.js';
+import { Icon } from './ui.jsx';
+
+/** Keeps one broken screen from taking down the whole app. */
+export class ErrorBoundary extends Component {
+  constructor(props) { super(props); this.state = { error: null }; }
+  static getDerivedStateFromError(error) { return { error }; }
+  componentDidCatch(error, info) { console.error('UI error', error, info?.componentStack); }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="content">
+        <div className="soft-panel empty-art" style={{ maxWidth: 520, margin: '40px auto' }}>
+          <Icon name="flag" size={30} />
+          <b>This screen hit a problem</b>
+          <span>Your work is saved on the team server. Reload to carry on.</span>
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+            <button className="btn primary" onClick={() => location.reload()}>Reload</button>
+            <button className="btn" onClick={() => this.setState({ error: null })}>Try again</button>
+          </div>
+          <code className="muted small" style={{ marginTop: 10 }}>{String(this.state.error?.message || this.state.error).slice(0, 200)}</code>
+        </div>
+      </div>
+    );
+  }
+}
+
+/** Shown when the live connection has been down for a few seconds. */
+export function OfflineBanner() {
+  const { connected } = useStore();
+  const [show, setShow] = useState(false);
+  const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+  useEffect(() => {
+    if (connected) { setShow(false); return; }
+    const t = setTimeout(() => setShow(true), 3000);
+    return () => clearTimeout(t);
+  }, [connected]);
+  useEffect(() => {
+    const up = () => setOnline(true), down = () => setOnline(false);
+    window.addEventListener('online', up); window.addEventListener('offline', down);
+    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
+  }, []);
+  if (!show) return null;
+  return (
+    <div className="offline-banner" role="status">
+      <span className="pulse" />
+      {online ? 'Reconnecting to the team server… Recent changes will sync once the connection is back.' : 'You are offline. X-factor will reconnect automatically when your internet is back.'}
+    </div>
+  );
+}
+
+/** Browser only: ask once (politely) to turn on desktop notifications. The desktop app has them built in. */
+export function NotifyPrompt() {
+  const [state, setState] = useState(() => {
+    if (desktop || typeof Notification === 'undefined') return 'na';
+    try { if (localStorage.getItem('qc.notifyPrompt') === 'dismissed') return 'dismissed'; } catch { /* ignore */ }
+    return Notification.permission;
+  });
+  if (state !== 'default') return null;
+  const dismiss = () => { try { localStorage.setItem('qc.notifyPrompt', 'dismissed'); } catch { /* ignore */ } setState('dismissed'); };
+  return (
+    <div className="notify-prompt">
+      <Icon name="inbox" size={16} />
+      <span><b>Turn on desktop notifications</b> so you know straight away when someone assigns you a task, mentions you or nudges you.</span>
+      <button className="btn sm primary" onClick={() => Notification.requestPermission().then(setState)}>Turn on</button>
+      <button className="btn sm ghost" onClick={dismiss}>Not now</button>
+    </div>
+  );
+}
+
+/** Settings card: notification status, test button, and (desktop) start with Windows. */
+export function NotificationSettings() {
+  const { testNotification, toast } = useStore();
+  const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
+  const [autoStart, setAutoStart] = useState(null);
+  useEffect(() => { desktop?.getAutoStart?.().then(setAutoStart).catch(() => {}); }, []);
+  const status = desktop ? 'On: Windows notifications' : perm === 'granted' ? 'On' : perm === 'denied' ? 'Blocked by the browser' : perm === 'unsupported' ? 'Not supported in this browser' : 'Off';
+  return (
+    <section className="panel">
+      <div className="panel-h"><h3>Desktop notifications</h3><span className={`tag ${desktop || perm === 'granted' ? 'accent' : 'warn'}`}>{status}</span></div>
+      <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
+        <span className="hint">You're notified when someone assigns you a task, accepts or declines one you assigned, mentions you, nudges you, or comments on your work, and with your morning brief.</span>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          {!desktop && perm === 'default' && <button className="btn primary sm" onClick={() => Notification.requestPermission().then(setPerm)}>Turn on</button>}
+          {!desktop && perm === 'denied' && <span className="hint">Allow notifications for this site in your browser's address-bar settings, then reload.</span>}
+          <button className="btn sm" onClick={() => testNotification().then(() => toast('Test sent. You should see a notification now.')).catch(() => {})}><Icon name="bolt" size={13} /> Send test notification</button>
+        </div>
+        {desktop && autoStart && !autoStart.managedByWindows && (
+          <label className="toggle-row"><input type="checkbox" checked={autoStart.enabled} onChange={(e) => desktop.setAutoStart(e.target.checked).then(setAutoStart)} /> Start X-factor when I sign in to Windows, so notifications always arrive</label>
+        )}
+        {desktop && autoStart?.managedByWindows && (
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span className="hint">X-factor starts when you sign in to Windows and stays in the system tray, so notifications always arrive.</span>
+            <button className="btn ghost sm" onClick={() => desktop.setAutoStart(true)}>Windows startup settings</button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Admin card: database health and backups. */
+export function BackupSettings() {
+  const { api: callApi, toast } = useStore();
+  const [st, setSt] = useState(null);
+  useEffect(() => { callApi('/admin/status').then(setSt).catch(() => {}); }, [callApi]);
+  const download = async () => {
+    const { api } = await import('../api.js');
+    const res = await api('/admin/backup/download', { raw: true });
+    if (!res.ok) return toast('Backup failed', 'error');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await res.blob());
+    a.download = `x-factor-backup-${new Date().toISOString().slice(0, 10)}.db`;
+    a.click();
+  };
+  if (!st) return null;
+  const fmt = (b) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.ceil(b / 1e3)} KB`);
+  return (
+    <section className="panel">
+      <div className="panel-h"><h3>Data safety</h3><span className={`tag ${st.integrity_ok ? 'accent' : 'danger'}`}>{st.integrity_ok ? 'Database healthy' : 'Integrity check failed'}</span></div>
+      <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
+        <span className="hint">The server backs up automatically every day and keeps the last 14 copies in <code>{st.backup_dir}</code>.</span>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn sm" onClick={() => callApi('/admin/backup', { method: 'POST' }).then((r) => { setSt({ ...st, backups: r.backups }); toast('Backup created', 'success'); })}>Back up now</button>
+          <button className="btn sm" onClick={download}><Icon name="download" size={13} /> Download a backup</button>
+        </div>
+        {st.backups.length > 0 && (
+          <ul className="backup-list">{st.backups.slice(0, 5).map((b) => <li key={b.name}><span>{new Date(b.created_at).toLocaleString()}</span><span className="muted">{fmt(b.size)}</span></li>)}</ul>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Desktop: hosting the team on this computer, and how colleagues connect. */
+export function HostingSettings() {
+  const { toast, isAdmin } = useStore();
+  const [st, setSt] = useState(null);
+  useEffect(() => { desktop?.hostStatus?.().then(setSt).catch(() => {}); }, []);
+  if (!desktop?.hostStatus || !st) return null;
+  if (!st.running) {
+    return (
+      <section className="panel">
+        <div className="panel-h"><h3>Team server</h3><span className="tag plain">Connected as a member</span></div>
+        <div className="panel-b"><span className="hint">This computer connects to the team server hosted on another computer. It finds the server on the office network automatically, even if the server's address changes.</span></div>
+      </section>
+    );
+  }
+  return (
+    <section className="panel">
+      <div className="panel-h"><h3>Team server</h3><span className="tag accent">Hosted on this computer</span></div>
+      <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
+        <span className="hint">The team's data lives on this computer ({st.hostname}). <b>Keep it switched on and X-factor running</b> (it stays in the system tray) during work hours. Colleagues on the same network are connected automatically when they open X-factor.</span>
+        {st.addresses.length > 0 && (
+          <div className="field">If someone needs the address (for example from a browser):
+            <div className="addr-list">{st.addresses.map((a) => (
+              <button key={a.url} className="chip" onClick={() => { navigator.clipboard?.writeText(a.url); toast('Address copied'); }} title="Copy">{a.url}</button>
+            ))}</div>
+          </div>
+        )}
+        <span className="hint">Data folder: <code>{st.dataDir}</code>. Daily backups are kept in its <code>backups</code> folder.</span>
+        {isAdmin && (
+          <div><button className="btn sm danger" onClick={() => {
+            if (!confirm('Stop hosting the team on this computer? Colleagues will be disconnected until it is hosted again.')) return;
+            desktop.disableHost().then(() => { setSt({ ...st, running: false }); toast('Hosting stopped. Restart X-factor to connect to another host.'); });
+          }}>Stop hosting</button></div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function useUpdateState() {
+  const [st, setSt] = useState(null);
+  useEffect(() => {
+    if (!desktop?.updateStatus) return;
+    desktop.updateStatus().then(setSt).catch(() => {});
+    return desktop.onUpdate?.(setSt);
+  }, []);
+  return st;
+}
+
+function useTrust() {
+  const [t, setT] = useState(null);
+  useEffect(() => { desktop?.trustStatus?.().then(setT).catch(() => {}); }, []);
+  const enable = async () => { const r = await desktop.trustCertificate(); setT(r); return r; };
+  return [t, enable];
+}
+
+/** Desktop: one-time step so updates verify, then a quiet banner once a new version has downloaded. */
+export function UpdateBanner() {
+  const st = useUpdateState();
+  const [trust, enableTrust] = useTrust();
+  const [later, setLater] = useState(false);
+  const [dismissedTrust, setDismissedTrust] = useState(() => { try { return localStorage.getItem('qc.trustPrompt') === 'later'; } catch { return false; } });
+  if (trust?.applicable && !trust.trusted && !dismissedTrust) {
+    return (
+      <div className="update-banner" role="status">
+        <Icon name="download" size={16} />
+        <span><b>Turn on automatic updates.</b> Windows will ask whether to trust QueroCura's certificate; click <b>Yes</b>. You only do this once, and new versions then install by themselves.{trust.error ? <em className="trust-err"> {trust.error}</em> : null}</span>
+        <button className="btn sm primary" onClick={() => enableTrust().catch(() => {})}>Turn on</button>
+        <button className="btn sm ghost" onClick={() => { try { localStorage.setItem('qc.trustPrompt', 'later'); } catch { /* ignore */ } setDismissedTrust(true); }}>Later</button>
+      </div>
+    );
+  }
+  if (!st || st.state !== 'ready' || later) return null;
+  return (
+    <div className="update-banner" role="status">
+      <Icon name="download" size={16} />
+      <span><b>X-factor {st.next} is ready.</b> Restart to update; it only takes a few seconds. Otherwise it installs automatically when you're away.</span>
+      <button className="btn sm primary" onClick={() => desktop.installUpdate()}>Restart now</button>
+      <button className="btn sm ghost" onClick={() => setLater(true)}>Later</button>
+    </div>
+  );
+}
+
+/** Settings card: version and updates. */
+export function UpdateSettings() {
+  const st = useUpdateState();
+  const [trust, enableTrust] = useTrust();
+  if (!desktop?.updateStatus || !st) return null;
+  const label = {
+    idle: 'Automatic updates are on', checking: 'Checking for updates…', 'up-to-date': 'You have the latest version',
+    downloading: `Downloading ${st.next || 'update'}… ${st.percent || 0}%`, ready: `Version ${st.next} is ready to install`,
+    error: st.error || 'Could not check for updates', unsupported: 'Automatic updates run in the installed Windows app',
+  }[st.state] || st.state;
+  return (
+    <section className="panel">
+      <div className="panel-h"><h3>App version</h3><span className="tag plain">X-factor {st.version}</span></div>
+      <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
+        <span className="hint">{label}. X-factor checks for new versions every few hours, downloads them in the background and installs them when you restart, or by itself when you're away.</span>
+        {st.state === 'downloading' && <div className="progress"><i style={{ width: `${st.percent || 0}%` }} /></div>}
+        <div style={{ display: 'flex', gap: 8 }}>
+          {st.state === 'ready'
+            ? <button className="btn sm primary" onClick={() => desktop.installUpdate()}>Restart and update</button>
+            : <button className="btn sm" disabled={st.state === 'checking' || st.state === 'downloading' || st.state === 'unsupported'} onClick={() => desktop.checkForUpdates()}>Check for updates</button>}
+        </div>
+        {trust?.applicable && !trust.trusted && (
+          <div className="trust-box">
+            <b>Automatic updates are not turned on for this PC yet.</b>
+            <span className="hint">X-factor is signed with QueroCura's own certificate. Trust it once and updates install by themselves. Windows asks you to confirm; click <b>Yes</b>.</span>
+            {trust.error && <span className="error-text">{trust.error}</span>}
+            <div><button className="btn sm primary" onClick={() => enableTrust().catch(() => {})}>Turn on automatic updates</button></div>
+          </div>
+        )}
+        {trust?.applicable && trust.trusted && <span className="hint">✓ This PC trusts QueroCura's certificate, so updates are verified before they install.</span>}
+        {st.notes && <p className="hint" style={{ margin: 0 }}>What's new: {st.notes}</p>}
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,242 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useStore } from '../store.jsx';
+import { initials, PRIORITY, STATUS, STATUSES, PRIORITIES, SWATCHES } from '../lib.js';
+
+const paths = {
+  home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 8a7 7 0 0 1 14 0',
+  board: 'M4 4h5v16H4zM10.5 4h5v10h-5zM17 4h3v7h-3z',
+  list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  calendar: 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 2v4M16 2v4',
+  inbox: 'M4 13h4l2 3h4l2-3h4M5 5h14l1 8v6H4v-6z',
+  team: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm-6 9a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 6.5M21 20a6 6 0 0 0-3.5-5.5',
+  settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  plus: 'M12 5v14M5 12h14',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 3-4.3-4.3',
+  close: 'M6 6l12 12M18 6 6 18',
+  trash: 'M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm0-13v5l3 2',
+  play: 'M7 5v14l11-7z',
+  stop: 'M7 7h10v10H7z',
+  comment: 'M4 5h16v11H8l-4 4z',
+  checklist: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
+  repeat: 'M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4',
+  folder: 'M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z',
+  sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
+  moon: 'M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z',
+  logout: 'M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H3',
+  chevron: 'M9 6l6 6-6 6',
+  down: 'M6 9l6 6 6-6',
+  left: 'M15 6l-6 6 6 6',
+  tag: 'M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9zM7.5 7.5h.01',
+  flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
+  download: 'M12 4v12M7 11l5 5 5-5M5 20h14',
+  sub: 'M6 4v10a3 3 0 0 0 3 3h9M14 13l4 4-4 4',
+  bolt: 'M13 2 4 14h7l-1 8 9-12h-7z',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  archive: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+  activity: 'M3 12h4l3-8 4 16 3-8h4',
+};
+
+export function Icon({ name, size = 16, stroke = 2, style, className }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" style={style} className={className} aria-hidden="true">
+      <path d={paths[name] || ''} />
+    </svg>
+  );
+}
+
+export function Avatar({ user, size = 26, showPresence }) {
+  const { online } = useStore();
+  if (!user) return <span className="avatar" style={{ width: size, height: size, background: 'var(--line-strong)', fontSize: size * 0.4 }}>?</span>;
+  return (
+    <span className="avatar" title={user.name} style={{ width: size, height: size, background: user.color, fontSize: size * 0.4, opacity: user.active === false ? 0.45 : 1 }}>
+      {initials(user.name)}
+      {showPresence && online.includes(user.id) && <i className="presence" />}
+    </span>
+  );
+}
+
+export function AvatarStack({ ids, size = 24, max = 3 }) {
+  const { users } = useStore();
+  const shown = ids.slice(0, max);
+  return (
+    <span className="avatar-stack">
+      {shown.map((id) => <Avatar key={id} user={users[id]} size={size} />)}
+      {ids.length > max && <span className="avatar" style={{ width: size, height: size, background: 'var(--ink)', fontSize: size * 0.38 }}>+{ids.length - max}</span>}
+    </span>
+  );
+}
+
+export function PriorityBadge({ priority, showLabel = true }) {
+  const p = PRIORITY[priority];
+  if (!p) return null;
+  const level = 4 - p.rank;
+  return (
+    <span className="prio" title={`${p.label} priority`}>
+      {priority === 'urgent' ? (
+        <Icon name="bolt" size={13} style={{ color: p.color }} stroke={2.4} />
+      ) : (
+        <span className="prio-bars">{[1, 2, 3].map((i) => <i key={i} style={{ height: 3 + i * 2.6, background: i <= level ? p.color : undefined }} />)}</span>
+      )}
+      {showLabel && p.label}
+    </span>
+  );
+}
+
+export function StatusPill({ status }) {
+  const s = STATUS[status];
+  return <span className="status-pill" style={{ '--c': s.color }}><i />{s.label}</span>;
+}
+
+export function LabelChip({ label }) {
+  if (!label) return null;
+  return <span className="chip label" style={{ '--c': label.color }}>{label.name}</span>;
+}
+
+export function useOutside(ref, onOut, active = true) {
+  useEffect(() => {
+    if (!active) return;
+    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) onOut(); };
+    const k = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onOut(); } };
+    document.addEventListener('mousedown', h);
+    document.addEventListener('keydown', k, true);
+    return () => { document.removeEventListener('mousedown', h); document.removeEventListener('keydown', k, true); };
+  }, [ref, onOut, active]);
+}
+
+/** Generic searchable picker (single or multi). */
+export function Picker({ options, value, onChange, multi, renderButton, placeholder = 'Search…', align, onCreate, createLabel }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const [hl, setHl] = useState(0);
+  const ref = useRef(null);
+  useOutside(ref, () => setOpen(false), open);
+  const filtered = useMemo(() => options.filter((o) => o.label.toLowerCase().includes(q.toLowerCase())), [options, q]);
+  const selected = multi ? value || [] : [value];
+  const toggle = (o) => {
+    if (multi) onChange(selected.includes(o.value) ? selected.filter((v) => v !== o.value) : [...selected, o.value]);
+    else { onChange(o.value); setOpen(false); }
+  };
+  const canCreate = onCreate && q.trim() && !options.some((o) => o.label.toLowerCase() === q.trim().toLowerCase());
+  return (
+    <div className="picker-wrap" ref={ref}>
+      <div onClick={() => { setOpen((o) => !o); setQ(''); setHl(0); }}>{renderButton()}</div>
+      {open && (
+        <div className={`popover ${align === 'right' ? 'right' : ''}`}>
+          {options.length > 6 || onCreate ? (
+            <input
+              autoFocus className="input sm" style={{ width: '100%' }} placeholder={placeholder} value={q}
+              onChange={(e) => { setQ(e.target.value); setHl(0); }}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowDown') { e.preventDefault(); setHl((h) => Math.min(h + 1, filtered.length - 1)); }
+                if (e.key === 'ArrowUp') { e.preventDefault(); setHl((h) => Math.max(h - 1, 0)); }
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (filtered[hl]) toggle(filtered[hl]);
+                  else if (canCreate) { onCreate(q.trim()); setQ(''); }
+                }
+              }}
+            />
+          ) : null}
+          <div className="opts">
+            {filtered.map((o, i) => (
+              <button key={String(o.value)} className={`opt ${i === hl ? 'hl' : ''}`} onMouseEnter={() => setHl(i)} onClick={() => toggle(o)}>
+                {o.icon}
+                <span>{o.label}</span>
+                {o.hint && <small className="hint">{o.hint}</small>}
+                {selected.includes(o.value) && <Icon name="check" className="tick" size={15} />}
+              </button>
+            ))}
+            {canCreate && (
+              <button className="opt" onClick={() => { onCreate(q.trim()); setQ(''); }}>
+                <Icon name="plus" size={14} /> {createLabel || 'Create'} “{q.trim()}”
+              </button>
+            )}
+            {!filtered.length && !canCreate && <div className="hint" style={{ padding: 8 }}>No matches</div>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** People for assignment pickers, each with their current workload so work is shared fairly. */
+export function useUserOptions() {
+  const { userList, me, taskList } = useStore();
+  return useMemo(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    const load = {};
+    for (const t of taskList) if (t.status !== 'done') for (const u of t.assignee_ids) {
+      const w = (load[u] ||= { open: 0, overdue: 0 });
+      w.open++;
+      if (t.due_date && t.due_date < today) w.overdue++;
+    }
+    const active = userList.filter((u) => u.active);
+    const least = active.filter((u) => u.id !== me?.id).sort((a, b) => (load[a.id]?.open || 0) - (load[b.id]?.open || 0))[0];
+    return active.map((u) => {
+      const w = load[u.id] || { open: 0, overdue: 0 };
+      return {
+        value: u.id,
+        label: u.name + (u.id === me?.id ? ' (you)' : ''),
+        icon: <Avatar user={u} size={22} showPresence />,
+        hint: <span className="load-hint">{w.open} open{w.overdue ? <b> · {w.overdue} overdue</b> : ''}{least && u.id === least.id && active.length > 2 ? <em>least busy</em> : null}</span>,
+      };
+    });
+  }, [userList, me, taskList]);
+}
+
+export const statusOptions = STATUSES.map((s) => ({ value: s.id, label: s.label, icon: <i className="dot" style={{ background: s.color, borderRadius: '50%' }} /> }));
+export const priorityOptions = PRIORITIES.map((p) => ({ value: p.id, label: p.label, icon: <PriorityBadge priority={p.id} showLabel={false} /> }));
+
+export function Swatches({ value, onChange }) {
+  return (
+    <div className="swatches">
+      {SWATCHES.map((c) => <button key={c} type="button" className={value === c ? 'on' : ''} style={{ background: c }} onClick={() => onChange(c)} aria-label={c} />)}
+    </div>
+  );
+}
+
+export function Modal({ title, onClose, children, footer, wide }) {
+  useEffect(() => {
+    const k = (e) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', k);
+    return () => document.removeEventListener('keydown', k);
+  }, [onClose]);
+  return (
+    <div className="modal-wrap">
+      <div className="scrim" onClick={onClose} />
+      <div className="modal" style={wide ? { width: 'min(720px, calc(100vw - 32px))' } : null} role="dialog" aria-label={title}>
+        <div className="modal-h"><h3>{title}</h3><button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
+        <div className="modal-b">{children}</div>
+        {footer && <div className="modal-f">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function Check({ on, onClick, round, size = 17, title }) {
+  return (
+    <button type="button" title={title} className={`check ${on ? 'on' : ''} ${round ? 'round' : ''}`} style={{ width: size, height: size }} onClick={(e) => { e.stopPropagation(); onClick?.(e); }} aria-pressed={!!on}>
+      {on && <Icon name="check" size={size - 5} stroke={3} />}
+    </button>
+  );
+}
+
+export function Toasts() {
+  const { toasts, setToasts } = useStore();
+  return (
+    <div className="toasts">
+      {toasts.map((t) => (
+        <div key={t.id} className={`toast ${t.kind}`}>
+          <span>{t.message}</span>
+          {t.action && <button onClick={() => { t.action.run(); setToasts((x) => x.filter((y) => y.id !== t.id)); }}>{t.action.label}</button>}
+        </div>
+      ))}
+    </div>
+  );
+}

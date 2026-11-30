@@ -1,0 +1,380 @@
+import { Router } from 'express';
+import { db, now, tx } from '../db.js';
+import { broadcast } from '../realtime.js';
+import {
+  hydrate, getTask, getTaskDetail, logActivity, notify, taskAudience, setAssignees, setLabels,
+  createsCycle, userName, extractMentions, addPeriod, broadcastTask,
+} from '../services.js';
+
+const r = Router();
+
+const STATUSES = ['backlog', 'todo', 'in_progress', 'review', 'done'];
+const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
+const STATUS_LABEL = { backlog: 'Backlog', todo: 'To do', in_progress: 'In progress', review: 'In review', done: 'Done' };
+const EDITABLE = ['title', 'description', 'status', 'priority', 'project_id', 'parent_id', 'start_date', 'due_date', 'estimate_hours', 'recurrence', 'position'];
+
+function bad(res, msg, code = 400) {
+  return res.status(code).json({ error: msg });
+}
+
+function validate(body, partial) {
+  if (!partial || 'title' in body) {
+    if (!body.title || !String(body.title).trim()) return 'A task needs a title';
+    if (String(body.title).length > 300) return 'Title is too long';
+  }
+  if ('status' in body && !STATUSES.includes(body.status)) return 'Unknown status';
+  if ('priority' in body && !PRIORITIES.includes(body.priority)) return 'Unknown priority';
+  if ('recurrence' in body && body.recurrence && !['daily', 'weekly', 'monthly'].includes(body.recurrence)) return 'Unknown repeat option';
+  for (const k of ['due_date', 'start_date']) {
+    if (body[k] && !/^\d{4}-\d{2}-\d{2}$/.test(body[k])) return `Invalid ${k.replace('_', ' ')}`;
+  }
+  return null;
+}
+
+// ---- list -----------------------------------------------------------------
+r.get('/', (req, res) => {
+  const { status, assignee, project, label, q, parent, mine, due_from, due_to, include_done } = req.query;
+  const where = [];
+  const args = [];
+  if (parent === 'any') { /* include subtasks */ } else if (parent) { where.push('t.parent_id = ?'); args.push(Number(parent)); } else where.push('t.parent_id IS NULL');
+  if (status) { const s = String(status).split(','); where.push(`t.status IN (${s.map(() => '?').join(',')})`); args.push(...s); }
+  if (include_done === '0') where.push("t.status <> 'done'");
+  if (project === 'none') where.push('t.project_id IS NULL');
+  else if (project) { where.push('t.project_id = ?'); args.push(Number(project)); }
+  if (assignee === 'none') where.push('NOT EXISTS (SELECT 1 FROM task_assignees a WHERE a.task_id = t.id)');
+  else if (assignee || mine) { where.push('EXISTS (SELECT 1 FROM task_assignees a WHERE a.task_id = t.id AND a.user_id = ?)'); args.push(mine ? req.user.id : Number(assignee)); }
+  if (label) { where.push('EXISTS (SELECT 1 FROM task_labels l WHERE l.task_id = t.id AND l.label_id = ?)'); args.push(Number(label)); }
+  if (q) { where.push('(t.title LIKE ? OR t.description LIKE ? OR CAST(t.id AS TEXT) = ?)'); args.push(`%${q}%`, `%${q}%`, String(q).replace('#', '')); }
+  if (due_from) { where.push('t.due_date >= ?'); args.push(due_from); }
+  if (due_to) { where.push('t.due_date <= ?'); args.push(due_to); }
+  const sql = `SELECT t.* FROM tasks t ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY t.position, t.id LIMIT 10000`;
+  res.json(hydrate(db.prepare(sql).all(...args)));
+});
+
+// ---- create ---------------------------------------------------------------
+/** Post an optional hand-over note as a comment that @mentions the new assignees. */
+function postAssignNote(taskId, user, note, userIds) {
+  const text = String(note || '').trim().slice(0, 2000);
+  if (!text || !userIds.length) return;
+  const names = db.prepare(`SELECT id, name FROM users WHERE id IN (${userIds.map(() => '?').join(',')})`).all(...userIds);
+  const body = `${names.map((u) => `@[${u.name}](${u.id})`).join(' ')} ${text}`;
+  const info = db.prepare('INSERT INTO comments (task_id, user_id, body) VALUES (?, ?, ?)').run(taskId, user.id, body);
+  broadcast('comment:created', db.prepare('SELECT * FROM comments WHERE id = ?').get(Number(info.lastInsertRowid)));
+}
+
+r.post('/', (req, res) => {
+  const b = req.body || {};
+  const err = validate(b, false);
+  if (err) return bad(res, err);
+  // Idempotency: a retried request with the same client_key returns the task created the first time.
+  const clientKey = b.client_key ? String(b.client_key).slice(0, 80) : null;
+  if (clientKey) {
+    const existing = db.prepare('SELECT id FROM tasks WHERE client_key = ?').get(clientKey);
+    if (existing) return res.status(200).json(getTask(existing.id));
+  }
+  const status = b.status || 'todo';
+  const maxPos = db.prepare('SELECT COALESCE(MAX(position), 0) p FROM tasks WHERE status = ?').get(status).p;
+  const id = tx(() => {
+    const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, parent_id, creator_id, start_date, due_date, estimate_hours, recurrence, position, completed_at, client_key)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      String(b.title).trim(), b.description || '', status, b.priority || 'medium', b.project_id || null, b.parent_id || null,
+      req.user.id, b.start_date || null, b.due_date || null, b.estimate_hours ?? null, b.recurrence || null, maxPos + 1024,
+      status === 'done' ? now() : null, clientKey
+    );
+    const id = Number(info.lastInsertRowid);
+    const { added } = setAssignees(id, b.assignee_ids || [], req.user.id);
+    setLabels(id, b.label_ids || []);
+    (b.checklist || []).forEach((text, i) => db.prepare('INSERT INTO checklist_items (task_id, text, position) VALUES (?, ?, ?)').run(id, text, i));
+    logActivity(id, req.user.id, 'created', { title: b.title });
+    if (added.length) {
+      logActivity(id, req.user.id, 'assigned', { user_ids: added });
+      notify(added, { actorId: req.user.id, taskId: id, type: 'assigned', message: `${req.user.name} assigned you “${b.title}”${b.assign_note ? `: “${String(b.assign_note).trim().slice(0, 80)}”` : ''}` });
+      postAssignNote(id, req.user, b.assign_note, added.filter((u) => u !== req.user.id));
+    }
+    return id;
+  });
+  const task = getTask(id);
+  broadcast('task:created', task);
+  if (task.parent_id) broadcastTask(task.parent_id);
+  res.status(201).json(task);
+});
+
+// ---- bulk -----------------------------------------------------------------
+r.post('/bulk', (req, res) => {
+  const { ids = [], changes = {}, action } = req.body || {};
+  if (!Array.isArray(ids) || !ids.length) return bad(res, 'No tasks selected');
+  if (action === 'delete') {
+    if (!['admin', 'manager'].includes(req.user.role)) return bad(res, 'Only admins and managers can bulk delete', 403);
+    tx(() => ids.forEach((id) => db.prepare('DELETE FROM tasks WHERE id = ?').run(id)));
+    ids.forEach((id) => broadcast('task:deleted', { id }));
+    return res.json({ ok: true });
+  }
+  const err = validate(changes, true);
+  if (err) return bad(res, err);
+  const results = ids.map((id) => applyPatch(Number(id), changes, req.user)).filter((x) => !x.error);
+  res.json(results.map((x) => x.task));
+});
+
+// ---- detail ---------------------------------------------------------------
+r.get('/:id', (req, res) => {
+  const t = getTaskDetail(Number(req.params.id));
+  if (!t) return bad(res, 'Task not found', 404);
+  res.json(t);
+});
+
+function applyPatch(id, b, user) {
+  const before = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
+  if (!before) return { error: 'Task not found', code: 404 };
+
+  if (b.status === 'done' && before.status !== 'done') {
+    const open = db.prepare(`SELECT t.id, t.title FROM task_dependencies d JOIN tasks t ON t.id = d.blocked_by_id WHERE d.task_id = ? AND t.status <> 'done'`).all(id);
+    if (open.length) return { error: `Blocked by #${open[0].id} “${open[0].title}”. Finish it first.`, code: 409 };
+  }
+  if (b.parent_id && Number(b.parent_id) === id) return { error: 'A task cannot be its own parent' };
+
+  let spawned = null;
+  tx(() => {
+    const sets = [];
+    const args = [];
+    for (const k of EDITABLE) {
+      if (k in b) { sets.push(`${k} = ?`); args.push(b[k] === '' ? null : b[k]); }
+    }
+    if ('status' in b && b.status !== before.status) {
+      sets.push('completed_at = ?');
+      args.push(b.status === 'done' ? now() : null);
+    }
+    if (sets.length) {
+      sets.push('updated_at = ?');
+      args.push(now(), id);
+      db.prepare(`UPDATE tasks SET ${sets.join(', ')} WHERE id = ?`).run(...args);
+    }
+
+    // activity for meaningful field changes
+    for (const k of ['title', 'status', 'priority', 'due_date', 'project_id', 'estimate_hours', 'recurrence', 'description']) {
+      if (k in b && (b[k] ?? null) !== (before[k] ?? null) && !(b[k] === '' && before[k] == null)) {
+        logActivity(id, user.id, 'changed', { field: k, from: k === 'description' ? undefined : before[k], to: k === 'description' ? undefined : b[k] });
+      }
+    }
+
+    if ('assignee_ids' in b) {
+      const { added, removed } = setAssignees(id, b.assignee_ids, user.id);
+      const title = b.title || before.title;
+      if (added.length) {
+        logActivity(id, user.id, 'assigned', { user_ids: added });
+        notify(added, { actorId: user.id, taskId: id, type: 'assigned', message: `${user.name} assigned you “${title}”${b.assign_note ? `: “${String(b.assign_note).trim().slice(0, 80)}”` : ''}` });
+        postAssignNote(id, user, b.assign_note, added.filter((u) => u !== user.id));
+      }
+      if (removed.length) logActivity(id, user.id, 'unassigned', { user_ids: removed });
+    }
+    if ('label_ids' in b) setLabels(id, b.label_ids);
+
+    if ('status' in b && b.status !== before.status) {
+      const title = b.title || before.title;
+      notify(taskAudience(id), {
+        actorId: user.id, taskId: id, type: 'status',
+        message: `${user.name} moved “${title}” to ${STATUS_LABEL[b.status]}`,
+      });
+      // Unblock notifications
+      if (b.status === 'done') {
+        const dependents = db.prepare('SELECT task_id FROM task_dependencies WHERE blocked_by_id = ?').all(id).map((d) => d.task_id);
+        for (const dep of dependents) {
+          const stillBlocked = db.prepare(`SELECT 1 FROM task_dependencies d JOIN tasks t ON t.id = d.blocked_by_id WHERE d.task_id = ? AND t.status <> 'done'`).get(dep);
+          if (!stillBlocked) {
+            const dt = db.prepare('SELECT title FROM tasks WHERE id = ?').get(dep);
+            notify(taskAudience(dep), { actorId: user.id, taskId: dep, type: 'unblocked', message: `“${dt.title}” is unblocked and ready to start` });
+          }
+        }
+        // Recurring task: spawn the next occurrence
+        const cur = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
+        if (cur.recurrence) {
+          const base = cur.due_date || new Date().toISOString().slice(0, 10);
+          const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, creator_id, start_date, due_date, estimate_hours, recurrence, position)
+            VALUES (?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?)`).run(cur.title, cur.description, cur.priority, cur.project_id, cur.creator_id,
+            cur.start_date ? addPeriod(cur.start_date, cur.recurrence) : null, addPeriod(base, cur.recurrence), cur.estimate_hours, cur.recurrence, cur.position);
+          spawned = Number(info.lastInsertRowid);
+          const assignees = db.prepare('SELECT user_id FROM task_assignees WHERE task_id = ?').all(id).map((a) => a.user_id);
+          setAssignees(spawned, assignees, user.id);
+          setLabels(spawned, db.prepare('SELECT label_id FROM task_labels WHERE task_id = ?').all(id).map((l) => l.label_id));
+          db.prepare('UPDATE tasks SET recurrence = NULL WHERE id = ?').run(id);
+          logActivity(spawned, user.id, 'created', { title: cur.title, recurring_from: id });
+        }
+      }
+    }
+  });
+  const task = broadcastTask(id);
+  if (spawned) broadcast('task:created', getTask(spawned));
+  if (before.parent_id) broadcastTask(before.parent_id);
+  if (b.parent_id && b.parent_id !== before.parent_id) broadcastTask(Number(b.parent_id));
+  return { task };
+}
+
+r.patch('/:id', (req, res) => {
+  const b = req.body || {};
+  const err = validate(b, true);
+  if (err) return bad(res, err);
+  const out = applyPatch(Number(req.params.id), b, req.user);
+  if (out.error) return bad(res, out.error, out.code || 400);
+  res.json(out.task);
+});
+
+r.delete('/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const t = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
+  if (!t) return bad(res, 'Task not found', 404);
+  if (t.creator_id !== req.user.id && !['admin', 'manager'].includes(req.user.role)) return bad(res, 'Only the creator, a manager or an admin can delete this task', 403);
+  db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
+  broadcast('task:deleted', { id });
+  if (t.parent_id) broadcastTask(t.parent_id);
+  res.json({ ok: true });
+});
+
+// ---- assignment workflow --------------------------------------------------
+r.post('/:id/accept', (req, res) => {
+  const id = Number(req.params.id);
+  const a = db.prepare('SELECT * FROM task_assignees WHERE task_id = ? AND user_id = ?').get(id, req.user.id);
+  if (!a) return bad(res, 'This task is not assigned to you', 404);
+  if (a.state !== 'accepted') {
+    db.prepare("UPDATE task_assignees SET state = 'accepted', responded_at = ? WHERE task_id = ? AND user_id = ?").run(now(), id, req.user.id);
+    const t = db.prepare('SELECT title FROM tasks WHERE id = ?').get(id);
+    logActivity(id, req.user.id, 'accepted', {});
+    if (a.assigned_by) notify([a.assigned_by], { actorId: req.user.id, taskId: id, type: 'accepted', message: `${req.user.name} accepted “${t.title}”` });
+  }
+  res.json(broadcastTask(id));
+});
+
+r.post('/:id/decline', (req, res) => {
+  const id = Number(req.params.id);
+  const reason = String(req.body?.reason || '').trim().slice(0, 1000);
+  if (!reason) return bad(res, 'Please say why, so the person who assigned it can plan around it');
+  const a = db.prepare('SELECT * FROM task_assignees WHERE task_id = ? AND user_id = ?').get(id, req.user.id);
+  if (!a) return bad(res, 'This task is not assigned to you', 404);
+  const t = db.prepare('SELECT title, creator_id FROM tasks WHERE id = ?').get(id);
+  tx(() => {
+    db.prepare('DELETE FROM task_assignees WHERE task_id = ? AND user_id = ?').run(id, req.user.id);
+    const target = a.assigned_by || t.creator_id;
+    const body = `${target && target !== req.user.id ? `@[${userName(target)}](${target}) ` : ''}I can't take this on: ${reason}`;
+    const info = db.prepare('INSERT INTO comments (task_id, user_id, body) VALUES (?, ?, ?)').run(id, req.user.id, body);
+    broadcast('comment:created', db.prepare('SELECT * FROM comments WHERE id = ?').get(Number(info.lastInsertRowid)));
+    logActivity(id, req.user.id, 'declined', { reason });
+    if (target) notify([target], { actorId: req.user.id, taskId: id, type: 'declined', message: `${req.user.name} declined “${t.title}”: ${reason.slice(0, 80)}` });
+  });
+  res.json(broadcastTask(id));
+});
+
+r.post('/:id/nudge', (req, res) => {
+  const id = Number(req.params.id);
+  const t = db.prepare('SELECT title, status FROM tasks WHERE id = ?').get(id);
+  if (!t) return bad(res, 'Task not found', 404);
+  if (t.status === 'done') return bad(res, 'This task is already done');
+  const recent = db.prepare(`SELECT 1 FROM activity WHERE task_id = ? AND user_id = ? AND type = 'nudged' AND created_at > ?`).get(id, req.user.id, new Date(Date.now() - 3600e3).toISOString());
+  if (recent) return bad(res, 'You already nudged about this task in the last hour', 429);
+  const targets = db.prepare('SELECT user_id FROM task_assignees WHERE task_id = ? AND user_id <> ?').all(id, req.user.id).map((x) => x.user_id);
+  if (!targets.length) return bad(res, 'Nobody else is assigned to nudge');
+  const msg = String(req.body?.message || '').trim().slice(0, 140);
+  logActivity(id, req.user.id, 'nudged', { user_ids: targets });
+  notify(targets, { actorId: req.user.id, taskId: id, type: 'nudge', message: `${req.user.name} nudged you about “${t.title}”${msg ? `: ${msg}` : ''}` });
+  res.json({ ok: true, nudged: targets.length });
+});
+
+// ---- checklist ------------------------------------------------------------
+r.post('/:id/checklist', (req, res) => {
+  const id = Number(req.params.id);
+  const text = String(req.body?.text || '').trim();
+  if (!text) return bad(res, 'Checklist item needs text');
+  const pos = db.prepare('SELECT COALESCE(MAX(position), 0) + 1 p FROM checklist_items WHERE task_id = ?').get(id).p;
+  const info = db.prepare('INSERT INTO checklist_items (task_id, text, position) VALUES (?, ?, ?)').run(id, text, pos);
+  broadcastTask(id);
+  res.status(201).json(db.prepare('SELECT * FROM checklist_items WHERE id = ?').get(Number(info.lastInsertRowid)));
+});
+
+r.patch('/:id/checklist/:itemId', (req, res) => {
+  const { text, done } = req.body || {};
+  const item = db.prepare('SELECT * FROM checklist_items WHERE id = ? AND task_id = ?').get(Number(req.params.itemId), Number(req.params.id));
+  if (!item) return bad(res, 'Item not found', 404);
+  db.prepare('UPDATE checklist_items SET text = ?, done = ? WHERE id = ?').run(text ?? item.text, done === undefined ? item.done : done ? 1 : 0, item.id);
+  broadcastTask(item.task_id);
+  res.json({ ok: true });
+});
+
+r.delete('/:id/checklist/:itemId', (req, res) => {
+  db.prepare('DELETE FROM checklist_items WHERE id = ? AND task_id = ?').run(Number(req.params.itemId), Number(req.params.id));
+  broadcastTask(Number(req.params.id));
+  res.json({ ok: true });
+});
+
+// ---- comments -------------------------------------------------------------
+r.post('/:id/comments', (req, res) => {
+  const id = Number(req.params.id);
+  const body = String(req.body?.body || '').trim();
+  if (!body) return bad(res, 'Comment is empty');
+  const task = db.prepare('SELECT title FROM tasks WHERE id = ?').get(id);
+  if (!task) return bad(res, 'Task not found', 404);
+  const info = db.prepare('INSERT INTO comments (task_id, user_id, body) VALUES (?, ?, ?)').run(id, req.user.id, body);
+  const comment = db.prepare('SELECT * FROM comments WHERE id = ?').get(Number(info.lastInsertRowid));
+  const mentioned = extractMentions(body);
+  notify(mentioned, { actorId: req.user.id, taskId: id, type: 'mention', message: `${req.user.name} mentioned you on “${task.title}”` });
+  notify(taskAudience(id).filter((u) => !mentioned.includes(u)), { actorId: req.user.id, taskId: id, type: 'comment', message: `${req.user.name} commented on “${task.title}”` });
+  broadcast('comment:created', comment);
+  broadcastTask(id);
+  res.status(201).json(comment);
+});
+
+r.delete('/:id/comments/:cid', (req, res) => {
+  const c = db.prepare('SELECT * FROM comments WHERE id = ?').get(Number(req.params.cid));
+  if (!c) return bad(res, 'Comment not found', 404);
+  if (c.user_id !== req.user.id && req.user.role !== 'admin') return bad(res, 'You can only delete your own comments', 403);
+  db.prepare('DELETE FROM comments WHERE id = ?').run(c.id);
+  broadcast('comment:deleted', { id: c.id, task_id: c.task_id });
+  broadcastTask(c.task_id);
+  res.json({ ok: true });
+});
+
+// ---- dependencies ---------------------------------------------------------
+r.post('/:id/dependencies', (req, res) => {
+  const id = Number(req.params.id);
+  const blocker = Number(req.body?.blocked_by_id);
+  if (!blocker || blocker === id) return bad(res, 'Pick a different task');
+  if (!db.prepare('SELECT 1 FROM tasks WHERE id = ?').get(blocker)) return bad(res, 'Task not found', 404);
+  if (createsCycle(id, blocker)) return bad(res, 'That would create a circular dependency', 409);
+  db.prepare('INSERT OR IGNORE INTO task_dependencies (task_id, blocked_by_id) VALUES (?, ?)').run(id, blocker);
+  logActivity(id, req.user.id, 'dependency_added', { blocked_by_id: blocker });
+  broadcastTask(id);
+  res.status(201).json({ ok: true });
+});
+
+r.delete('/:id/dependencies/:bid', (req, res) => {
+  const id = Number(req.params.id);
+  db.prepare('DELETE FROM task_dependencies WHERE task_id = ? AND blocked_by_id = ?').run(id, Number(req.params.bid));
+  logActivity(id, req.user.id, 'dependency_removed', { blocked_by_id: Number(req.params.bid) });
+  broadcastTask(id);
+  res.json({ ok: true });
+});
+
+// ---- time tracking --------------------------------------------------------
+r.post('/:id/timer/start', (req, res) => {
+  const id = Number(req.params.id);
+  tx(() => {
+    const running = db.prepare('SELECT * FROM time_entries WHERE user_id = ? AND ended_at IS NULL').all(req.user.id);
+    running.forEach((e) => db.prepare('UPDATE time_entries SET ended_at = ? WHERE id = ?').run(now(), e.id));
+    db.prepare('INSERT INTO time_entries (task_id, user_id, started_at) VALUES (?, ?, ?)').run(id, req.user.id, now());
+    running.forEach((e) => broadcastTask(e.task_id));
+  });
+  const t = db.prepare('SELECT status FROM tasks WHERE id = ?').get(id);
+  if (t && ['backlog', 'todo'].includes(t.status)) applyPatch(id, { status: 'in_progress' }, req.user);
+  else broadcastTask(id);
+  res.json(db.prepare('SELECT * FROM time_entries WHERE user_id = ? AND ended_at IS NULL').get(req.user.id));
+});
+
+r.post('/:id/time', (req, res) => {
+  const id = Number(req.params.id);
+  const minutes = Number(req.body?.minutes);
+  if (!minutes || minutes <= 0 || minutes > 24 * 60) return bad(res, 'Enter between 1 minute and 24 hours');
+  const end = new Date();
+  const start = new Date(end.getTime() - minutes * 60000);
+  db.prepare('INSERT INTO time_entries (task_id, user_id, started_at, ended_at, note) VALUES (?, ?, ?, ?, ?)').run(id, req.user.id, start.toISOString(), end.toISOString(), req.body?.note || '');
+  logActivity(id, req.user.id, 'time_logged', { minutes });
+  broadcastTask(id);
+  res.status(201).json({ ok: true });
+});
+
+export default r;

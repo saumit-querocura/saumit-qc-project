@@ -1,0 +1,260 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { api, connectRealtime, desktop, getServerUrl, getToken, newKey, setServerUrl, setToken } from './api.js';
+import { celebrate, cheer, lastPointer } from './celebrate.js';
+
+const Ctx = createContext(null);
+export const useStore = () => useContext(Ctx);
+
+const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
+
+const initial = {
+  loaded: false, me: null, team: {}, users: {}, projects: {}, labels: {}, tasks: {},
+  online: [], timer: null, unread: 0, notifications: null, connected: false, activity: [],
+};
+
+function reducer(s, a) {
+  switch (a.type) {
+    case 'boot':
+      return { ...s, loaded: true, me: a.data.me, team: a.data.team, users: byId(a.data.users), projects: byId(a.data.projects),
+        labels: byId(a.data.labels), tasks: byId(a.tasks), online: a.data.online, timer: a.data.timer, unread: a.data.unread };
+    case 'reset': return initial;
+    case 'task': return a.task ? { ...s, tasks: { ...s.tasks, [a.task.id]: { ...s.tasks[a.task.id], ...a.task } } } : s;
+    case 'tasks': return { ...s, tasks: { ...s.tasks, ...byId(a.tasks) } };
+    case 'task:deleted': {
+      const tasks = { ...s.tasks };
+      delete tasks[a.id];
+      for (const t of Object.values(tasks)) if (t.parent_id === a.id) delete tasks[t.id];
+      return { ...s, tasks };
+    }
+    case 'user': return { ...s, users: { ...s.users, [a.user.id]: a.user }, me: s.me?.id === a.user.id ? { ...s.me, ...a.user } : s.me };
+    case 'project': return { ...s, projects: { ...s.projects, [a.project.id]: a.project } };
+    case 'project:deleted': { const p = { ...s.projects }; delete p[a.id]; return { ...s, projects: p }; }
+    case 'label': return { ...s, labels: { ...s.labels, [a.label.id]: a.label } };
+    case 'label:deleted': { const l = { ...s.labels }; delete l[a.id]; return { ...s, labels: l }; }
+    case 'online': return { ...s, online: a.online };
+    case 'timer': return { ...s, timer: a.timer };
+    case 'team': return { ...s, team: { ...s.team, ...a.team } };
+    case 'connected': return { ...s, connected: a.value };
+    case 'notifications': return { ...s, notifications: a.list, unread: a.list.filter((n) => !n.read).length };
+    case 'notification': return { ...s, notifications: s.notifications ? [a.n, ...s.notifications] : null, unread: s.unread + 1 };
+    case 'unread': return { ...s, unread: a.value, notifications: s.notifications?.map((n) => (a.ids ? (a.ids.includes(n.id) ? { ...n, read: 1 } : n) : { ...n, read: 1 })) };
+    case 'activity': return { ...s, activity: [a.entry, ...s.activity].slice(0, 100) };
+    case 'activity:list': return { ...s, activity: a.list };
+    default: return s;
+  }
+}
+
+export function StoreProvider({ children }) {
+  const [s, dispatch] = useReducer(reducer, initial);
+  const [authed, setAuthed] = useState(!!getToken());
+  const [toasts, setToasts] = useState([]);
+  const [route, setRoute] = useState({ view: 'home' });
+  const [openTaskId, setOpenTaskId] = useState(null);
+  const listeners = useRef(new Set());
+  const stateRef = useRef(s);
+  stateRef.current = s;
+
+  const toast = useCallback((message, kind = 'info', action) => {
+    const id = Math.random().toString(36).slice(2);
+    setToasts((t) => [...t, { id, message, kind, action }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'error' ? 6000 : 4000);
+  }, []);
+
+  const signOut = useCallback(() => {
+    setToken(null);
+    setAuthed(false);
+    dispatch({ type: 'reset' });
+  }, []);
+
+  useEffect(() => {
+    const h = () => signOut();
+    window.addEventListener('qc:signed-out', h);
+    return () => window.removeEventListener('qc:signed-out', h);
+  }, [signOut]);
+
+  const boot = useCallback(async () => {
+    const [data, tasks] = await Promise.all([api('/bootstrap'), api('/tasks?parent=any')]);
+    dispatch({ type: 'boot', data, tasks });
+    desktop?.setBadge?.(data.unread);
+    // Catch up on notifications that arrived while this device was offline or the app was closed
+    if (data.unread > 0) {
+      try {
+        const list = await api('/notifications');
+        dispatch({ type: 'notifications', list });
+        const key = `qc.lastNotified.${data.me.id}`;
+        const last = Number(localStorage.getItem(key) || 0);
+        const fresh = list.filter((n) => !n.read && n.id > last).reverse();
+        if (last && fresh.length) {
+          if (fresh.length <= 3) fresh.forEach((n) => showSystemNotification(n, () => n.task_id && setOpenTaskId(n.task_id)));
+          else showSystemNotification({ type: 'summary', message: `You have ${fresh.length} new updates: assignments, mentions and more. Open your Inbox to catch up.` }, () => setRoute({ view: 'inbox' }));
+        }
+        if (list[0]) localStorage.setItem(key, String(Math.max(last, list[0].id)));
+      } catch { /* non-fatal */ }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!authed) return;
+    boot().catch((e) => toast(e.message, 'error'));
+    const stop = connectRealtime((msg) => {
+      const { type, payload } = msg;
+      if (type === 'task:created' || type === 'task:updated') dispatch({ type: 'task', task: payload });
+      else if (type === 'task:deleted') dispatch({ type: 'task:deleted', id: payload.id });
+      else if (type === 'user:updated') dispatch({ type: 'user', user: payload });
+      else if (type === 'project:updated') dispatch({ type: 'project', project: payload });
+      else if (type === 'project:deleted') dispatch({ type: 'project:deleted', id: payload.id });
+      else if (type === 'label:updated') dispatch({ type: 'label', label: payload });
+      else if (type === 'label:deleted') dispatch({ type: 'label:deleted', id: payload.id });
+      else if (type === 'presence') dispatch({ type: 'online', online: payload.online });
+      else if (type === 'team:updated') dispatch({ type: 'team', team: payload });
+      else if (type === 'activity') dispatch({ type: 'activity', entry: payload });
+      else if (type === 'notification') {
+        dispatch({ type: 'notification', n: payload });
+        try { localStorage.setItem(`qc.lastNotified.${payload.user_id}`, String(payload.id)); } catch { /* ignore */ }
+        const open = payload.task_id ? () => setOpenTaskId(payload.task_id) : payload.type === 'digest' ? () => setRoute({ view: 'digest' }) : null;
+        showSystemNotification(payload, () => open?.());
+        toast(payload.message, 'notify', open ? { label: payload.task_id ? 'Open' : 'View digest', run: open } : null);
+      }
+      listeners.current.forEach((fn) => fn(msg));
+    }, (value) => {
+      dispatch({ type: 'connected', value });
+      if (value && stateRef.current.loaded) boot().catch(() => {}); // resync after reconnect
+    });
+    return stop;
+  }, [authed, boot, toast]);
+
+  useEffect(() => { desktop?.setBadge?.(s.unread); }, [s.unread]);
+
+  // Desktop: if the host computer's network address changed, find the same team again automatically.
+  useEffect(() => {
+    if (!authed || s.connected || !desktop?.discover) return;
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      let teamId = null;
+      try { teamId = localStorage.getItem('qc.team_id'); } catch { /* ignore */ }
+      if (!teamId) return;
+      const found = await desktop.discover().catch(() => []);
+      const same = found.find((f) => f.team_id === teamId && f.url !== getServerUrl());
+      if (!cancelled && same) { setServerUrl(same.url); toast(`Reconnected to ${same.team} at its new address`, 'success'); }
+    }, 8000);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [authed, s.connected, toast]);
+
+  const subscribe = useCallback((fn) => { listeners.current.add(fn); return () => listeners.current.delete(fn); }, []);
+
+  // ---- actions ---------------------------------------------------------------
+  const actions = useMemo(() => {
+    const run = async (p) => { try { return await p; } catch (e) { toast(e.message, 'error'); throw e; } };
+    return {
+      async createTask(data) {
+        const labelIds = [...(data.label_ids || [])];
+        for (const name of data.label_names || []) {
+          const l = await run(api('/labels', { method: 'POST', body: { name } }));
+          dispatch({ type: 'label', label: l });
+          labelIds.push(l.id);
+        }
+        const { label_names, ...rest } = data;
+        const t = await run(api('/tasks', { method: 'POST', body: { ...rest, label_ids: labelIds, client_key: newKey() } }));
+        dispatch({ type: 'task', task: t });
+        return t;
+      },
+      async updateTask(id, changes) {
+        const prev = stateRef.current.tasks[id];
+        if (prev) dispatch({ type: 'task', task: { ...prev, ...changes, id } }); // optimistic
+        try {
+          const t = await api(`/tasks/${id}`, { method: 'PATCH', body: changes });
+          dispatch({ type: 'task', task: t });
+          if (changes.status === 'done' && prev && prev.status !== 'done') {
+            celebrate(lastPointer.x != null ? lastPointer : null);
+            const me = stateRef.current.me;
+            const today = new Date().toDateString();
+            const n = Object.values(stateRef.current.tasks).filter((x) => x.assignee_ids.includes(me.id) && x.completed_at && new Date(x.completed_at).toDateString() === today).length;
+            toast(`${cheer()} ${n > 0 ? `${n} done today.` : ''}`, 'success');
+          }
+          return t;
+        } catch (e) {
+          if (prev) dispatch({ type: 'task', task: prev });
+          toast(e.message, 'error');
+          throw e;
+        }
+      },
+      async bulkUpdate(ids, changes) {
+        const list = await run(api('/tasks/bulk', { method: 'POST', body: { ids, changes } }));
+        dispatch({ type: 'tasks', tasks: list });
+        toast(`Updated ${list.length} task${list.length === 1 ? '' : 's'}`, 'success');
+      },
+      async bulkDelete(ids) {
+        await run(api('/tasks/bulk', { method: 'POST', body: { ids, action: 'delete' } }));
+        ids.forEach((id) => dispatch({ type: 'task:deleted', id }));
+      },
+      async deleteTask(id) {
+        await run(api(`/tasks/${id}`, { method: 'DELETE' }));
+        dispatch({ type: 'task:deleted', id });
+        toast('Task deleted');
+      },
+      async acceptTask(id) {
+        const t = await run(api(`/tasks/${id}/accept`, { method: 'POST' }));
+        dispatch({ type: 'task', task: t });
+        toast('Accepted. It is on your list now.', 'success');
+      },
+      async declineTask(id, reason) {
+        const t = await run(api(`/tasks/${id}/decline`, { method: 'POST', body: { reason } }));
+        dispatch({ type: 'task', task: t });
+        toast('Declined. The assigner has been told why.');
+      },
+      async nudge(id, message) {
+        const r = await run(api(`/tasks/${id}/nudge`, { method: 'POST', body: { message } }));
+        toast(`Nudge sent to ${r.nudged} ${r.nudged === 1 ? 'person' : 'people'}`, 'success');
+      },
+      async testNotification() { await run(api('/notifications/test', { method: 'POST' })); },
+      async createLabel(name, color) {
+        const l = await run(api('/labels', { method: 'POST', body: { name, color } }));
+        dispatch({ type: 'label', label: l });
+        return l;
+      },
+      async deleteLabel(id) { await run(api(`/labels/${id}`, { method: 'DELETE' })); dispatch({ type: 'label:deleted', id }); },
+      async saveProject(p) {
+        const out = await run(api(p.id ? `/projects/${p.id}` : '/projects', { method: p.id ? 'PATCH' : 'POST', body: p }));
+        dispatch({ type: 'project', project: out });
+        return out;
+      },
+      async deleteProject(id) { await run(api(`/projects/${id}`, { method: 'DELETE' })); dispatch({ type: 'project:deleted', id }); },
+      async startTimer(taskId) { const t = await run(api(`/tasks/${taskId}/timer/start`, { method: 'POST' })); dispatch({ type: 'timer', timer: t }); },
+      async stopTimer() { await run(api('/timer/stop', { method: 'POST' })); dispatch({ type: 'timer', timer: null }); },
+      async loadNotifications() { dispatch({ type: 'notifications', list: await run(api('/notifications')) }); },
+      async markRead(ids) {
+        const r = await run(api('/notifications/read', { method: 'POST', body: { ids } }));
+        dispatch({ type: 'unread', value: r.unread, ids });
+      },
+      async loadActivity() { dispatch({ type: 'activity:list', list: await run(api('/activity?limit=60')) }); },
+      async updateMe(body) { const u = await run(api('/me', { method: 'PATCH', body })); dispatch({ type: 'user', user: u }); return u; },
+      async updateUser(id, body) { const u = await run(api(`/users/${id}`, { method: 'PATCH', body })); dispatch({ type: 'user', user: u }); return u; },
+      async updateTeam(body) { const t = await run(api('/team', { method: 'PATCH', body })); dispatch({ type: 'team', team: t }); return t; },
+      api: (path, opts) => run(api(path, opts)),
+    };
+  }, [toast]);
+
+  const signedIn = useCallback((token) => { setToken(token); setAuthed(true); }, []);
+
+  const value = {
+    ...s, authed, signedIn, signOut, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, subscribe, ...actions,
+    taskList: useMemo(() => Object.values(s.tasks), [s.tasks]),
+    userList: useMemo(() => Object.values(s.users).sort((a, b) => a.name.localeCompare(b.name)), [s.users]),
+    projectList: useMemo(() => Object.values(s.projects).sort((a, b) => a.name.localeCompare(b.name)), [s.projects]),
+    labelList: useMemo(() => Object.values(s.labels).sort((a, b) => a.name.localeCompare(b.name)), [s.labels]),
+    canManage: s.me && ['admin', 'manager'].includes(s.me.role),
+    isAdmin: s.me?.role === 'admin',
+  };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+function showSystemNotification(n, onClick) {
+  const title = { digest: 'Your morning brief', assigned: 'New task for you', mention: 'You were mentioned', nudge: 'Friendly nudge', declined: 'Task declined', accepted: 'Task accepted', test: 'X-factor notifications' }[n.type] || 'X-factor';
+  if (desktop?.notify) return desktop.notify({ title, body: n.message, taskId: n.task_id, view: n.type === 'digest' ? 'digest' : n.type === 'summary' ? 'inbox' : null });
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  if (document.hasFocus() && n.type !== 'test') return; // the in-app toast already shows it
+  try {
+    const notif = new Notification(title, { body: n.message, icon: './logo.png', tag: n.id ? `xf-${n.id}` : undefined });
+    notif.onclick = () => { window.focus(); onClick(); notif.close(); };
+  } catch { /* some browsers only allow notifications from a service worker */ }
+}
