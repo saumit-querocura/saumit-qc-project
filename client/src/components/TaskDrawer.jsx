@@ -6,6 +6,7 @@ import { Avatar, Check, Icon, LabelChip, Picker, PriorityBadge, StatusPill, prio
 import { NudgeButton, PendingBanner } from './assign.jsx';
 import { RemindButton, SaveTemplateModal } from './organize.jsx';
 import { todayStr } from '../lib.js';
+import { confirmDelete } from './ConfirmDelete.jsx';
 
 const FIELD_LABEL = { title: 'title', status: 'status', priority: 'priority', due_date: 'due date', project_id: 'project', estimate_hours: 'estimate', recurrence: 'repeat', description: 'description' };
 
@@ -60,7 +61,17 @@ export default function TaskDrawer({ id, onClose }) {
           <MoreMenu items={[
             { label: 'Save as template', icon: 'copy', run: () => setSavingTpl(true) },
             { label: 'Copy task number', icon: 'link', run: () => { navigator.clipboard?.writeText(`#${t.id} ${t.title}`); toast('Copied'); } },
-            ...(canDelete ? [{ label: 'Delete task', icon: 'trash', danger: true, run: () => { if (confirm('Delete this task and its subtasks?')) deleteTask(id).then(onClose); } }] : []),
+            ...(canDelete ? [{ label: 'Delete task', icon: 'trash', danger: true, run: async () => {
+              const n = (k, one, many) => (k ? `${k} ${k === 1 ? one : many}` : null);
+              const removes = [
+                n(detail?.subtasks?.length, 'subtask', 'subtasks'),
+                n(detail?.checklist?.length, 'checklist item', 'checklist items'),
+                n(detail?.comments?.length, 'comment', 'comments'),
+                n(detail?.time_entries?.length, 'time entry', 'time entries'),
+                'its history, reminders and notifications',
+              ].filter(Boolean);
+              if (await confirmDelete({ title: 'Delete this task permanently?', what: `#${t.id} ${t.title}`, removes })) deleteTask(id).then(onClose).catch(() => {});
+            } }] : []),
           ]} />
           <button className="icon-btn" title="Close (Esc)" onClick={onClose}><Icon name="close" /></button>
         </div>
@@ -345,7 +356,7 @@ function Comments({ id, detail, reload }) {
           <div className="bubble">
             <header>
               <b>{users[c.user_id]?.name || 'Former member'}</b><span>{timeAgo(c.created_at)}</span>
-              {(c.user_id === me.id || isAdmin) && <button onClick={() => api(`/tasks/${id}/comments/${c.id}`, { method: 'DELETE' }).then(reload)}>Delete</button>}
+              {(c.user_id === me.id || isAdmin) && <button onClick={async () => { if (await confirmDelete({ title: 'Delete this comment?', what: c.body.length > 120 ? `${c.body.slice(0, 120)}…` : c.body })) api(`/tasks/${id}/comments/${c.id}`, { method: 'DELETE' }).then(reload); }}>Delete</button>}
             </header>
             <p>{renderMentions(c.body, users).map((p, i) => (typeof p === 'string' ? p : <span key={i} className="mention">@{p.mention}</span>))}</p>
           </div>
@@ -420,7 +431,7 @@ function Activity({ detail }) {
 }
 
 function TimeLog({ id, detail, task, reload }) {
-  const { users, toast } = useStore();
+  const { users, toast, me } = useStore();
   const [mins, setMins] = useState('');
   if (!detail) return <div className="hint">Loading…</div>;
   const log = () => {
@@ -439,7 +450,13 @@ function TimeLog({ id, detail, task, reload }) {
         return (
           <div key={e.id} className="activity-row">
             <Avatar user={users[e.user_id]} size={20} />
-            <span><b>{users[e.user_id]?.name}</b> · {fmtMinutes(m)} {e.ended_at ? '' : <b style={{ color: 'var(--coral)' }}>running</b>} · {new Date(e.started_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span>
+            <span><b>{users[e.user_id]?.name || 'Former member'}</b> · {fmtMinutes(m)} {e.ended_at ? '' : <b style={{ color: 'var(--coral)' }}>running</b>} · {new Date(e.started_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span>
+            {e.ended_at && (e.user_id === me.id || me.role === 'admin') && (
+              <button className="icon-btn n-del" style={{ marginLeft: 'auto', width: 22, height: 22 }} title="Delete this time entry" aria-label="Delete this time entry"
+                onClick={async () => { if (await confirmDelete({ title: 'Delete this time entry?', what: `${fmtMinutes(m)} on ${new Date(e.started_at).toLocaleDateString()}`, backupNote: false })) api(`/tasks/${id}/time/${e.id}`, { method: 'DELETE' }).then(reload).catch((err) => toast(err.message, 'error')); }}>
+                <Icon name="trash" size={12} />
+              </button>
+            )}
           </div>
         );
       })}

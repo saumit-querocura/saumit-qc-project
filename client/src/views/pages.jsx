@@ -5,6 +5,7 @@ import { timeAgo, todayStr } from '../lib.js';
 import { Avatar, Icon, Modal, MoreMenu, Swatches } from '../components/ui.jsx';
 import { BackupSettings, HostingSettings, NotificationSettings, UpdateSettings } from '../components/reliability.jsx';
 import ImportCsv from '../components/ImportCsv.jsx';
+import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { InviteModal } from '../components/Launch.jsx';
 import { ACHIEVEMENTS, personalStats, setSound, soundOn, unlockedIds, chime } from '../achievements.js';
 
@@ -21,7 +22,7 @@ function dayLabel(iso) {
 }
 
 export function Inbox() {
-  const { notifications, loadNotifications, markRead, users, setOpenTaskId, tasks, setRoute, me, acceptTask } = useStore();
+  const { notifications, loadNotifications, markRead, users, setOpenTaskId, tasks, setRoute, me, acceptTask, deleteNotification, clearNotifications } = useStore();
   const [filter, setFilter] = useState('all');
   useEffect(() => { loadNotifications().catch(() => {}); }, [loadNotifications]);
   if (!notifications) return <div className="content"><div className="skeleton-list">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" />)}</div></div>;
@@ -44,6 +45,7 @@ export function Inbox() {
         </div>
         <span style={{ flex: 1 }} />
         <button className="btn sm" onClick={() => markRead()} disabled={!unread}><Icon name="check" size={13} /> Mark all read</button>
+        <button className="btn sm ghost danger" disabled={!notifications.length} onClick={async () => { if (await confirmDelete({ title: 'Clear your whole Inbox?', what: `${notifications.length} notification${notifications.length === 1 ? '' : 's'}`, removes: ['Every notification in your Inbox (only yours: tasks are not affected)'], confirmLabel: 'Clear Inbox', backupNote: false })) clearNotifications().catch(() => {}); }}><Icon name="trash" size={13} /> Clear all</button>
       </div>
       {groups.map((g) => (
         <section key={g.label} className="inbox-group">
@@ -70,6 +72,7 @@ export function Inbox() {
                     </span>
                   )}
                   {!n.read && <i className="unread-dot" />}
+                  <button className="icon-btn n-del" title="Delete this notification" aria-label="Delete this notification" onClick={(e) => { e.stopPropagation(); deleteNotification(n.id).catch(() => {}); }}><Icon name="trash" size={13} /></button>
                 </div>
               );
             })}
@@ -89,7 +92,7 @@ export function Inbox() {
 
 // ---------------------------------------------------------------------------
 export function Team({ onQuickAdd }) {
-  const { userList, taskList, online, setRoute, isAdmin, updateUser, me, api: callApi, toast } = useStore();
+  const { userList, taskList, online, setRoute, isAdmin, updateUser, deleteUser, me, api: callApi, toast } = useStore();
   const [tempPw, setTempPw] = useState(null);
   const [showInactive, setShowInactive] = useState(false);
   const [inviting, setInviting] = useState(false);
@@ -139,6 +142,19 @@ export function Team({ onQuickAdd }) {
                     ...['member', 'manager', 'admin'].filter((r) => r !== u.role).map((r) => ({ label: `Make ${r}`, icon: 'user', run: () => updateUser(u.id, { role: r }).then(() => toast(`${u.name.split(' ')[0]} is now ${r === 'admin' ? 'an admin' : `a ${r}`}`)) })),
                     { label: 'Reset password', icon: 'lock', run: () => callApi(`/users/${u.id}/reset-password`, { method: 'POST' }).then((r) => setTempPw({ user: u, pw: r.temporary_password })).catch(() => {}) },
                     { label: u.active ? 'Deactivate' : 'Reactivate', icon: u.active ? 'close' : 'check', danger: u.active, run: () => { if (!u.active || confirm(`Deactivate ${u.name}? They won't be able to sign in.`)) updateUser(u.id, { active: !u.active }); } },
+                    { label: 'Delete account…', icon: 'trash', danger: true, run: async () => {
+                      const keep = ['They are removed from every task they were on', 'Their notifications, My Day, reminders, time logged and private views'];
+                      const choice = await confirmDelete({
+                        title: `Delete ${u.name}'s account permanently?`,
+                        what: `${u.name} · ${u.email}`,
+                        options: [
+                          { value: 'keep', label: 'Keep their comments', hint: 'Shown as “Former member” so discussions still make sense', removes: keep },
+                          { value: 'all', label: 'Delete their comments too', hint: 'Every comment they wrote is erased', removes: [...keep, 'Every comment they wrote'] },
+                        ],
+                        confirmLabel: 'Delete account',
+                      });
+                      if (choice) deleteUser(u.id, choice === 'all').catch(() => {});
+                    } },
                   ]} />
                 )}
               </div>
@@ -215,7 +231,7 @@ function Achievements() {
 }
 
 export function Settings({ theme, setTheme, accent, setAccent }) {
-  const { me, team, isAdmin, canManage, updateMe, updateTeam, labelList, deleteLabel, createLabel, toast, signOut } = useStore();
+  const { me, team, isAdmin, canManage, updateMe, updateTeam, labelList, deleteLabel, createLabel, toast, signOut, templateList, deleteTemplate } = useStore();
   const [profile, setProfile] = useState({ name: me.name, title: me.title || '', color: me.color });
   const [pw, setPw] = useState({ current_password: '', new_password: '' });
   const [teamName, setTeamName] = useState(team.name);
@@ -302,7 +318,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {labelList.map((l) => (
                 <span key={l.id} className="chip label" style={{ '--c': l.color, padding: '4px 6px 4px 10px' }}>{l.name}
-                  {canManage && <button className="icon-btn" style={{ width: 18, height: 18 }} onClick={() => confirm(`Delete label “${l.name}”?`) && deleteLabel(l.id)} aria-label={`Delete ${l.name}`}><Icon name="close" size={11} /></button>}
+                  {canManage && <button className="icon-btn" style={{ width: 18, height: 18 }} onClick={async () => { if (await confirmDelete({ title: 'Delete this label?', what: l.name, removes: ['The label is taken off every task (the tasks stay)'], backupNote: false })) deleteLabel(l.id); }} aria-label={`Delete ${l.name}`}><Icon name="close" size={11} /></button>}
                 </span>
               ))}
               {!labelList.length && <span className="hint">No labels yet.</span>}
@@ -314,6 +330,27 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
             </div>
           </div>
         </section>
+
+        {templateList.length > 0 && (
+          <section className="panel">
+            <div className="panel-h"><h3>Templates</h3><span className="hint">{templateList.length} saved</span></div>
+            <div className="panel-b tpl-list">
+              {templateList.map((t) => (
+                <div key={t.id} className="tpl-row">
+                  <Icon name="copy" size={14} />
+                  <b>{t.name}</b>
+                  <span className="muted small">{[t.data?.checklist?.length && `${t.data.checklist.length} checklist items`, t.data?.subtasks?.length && `${t.data.subtasks.length} subtasks`].filter(Boolean).join(' · ')}</span>
+                  {(t.created_by === me.id || canManage) && (
+                    <button className="icon-btn" style={{ marginLeft: 'auto' }} title="Delete template" aria-label={`Delete template ${t.name}`}
+                      onClick={async () => { if (await confirmDelete({ title: 'Delete this template?', what: t.name, removes: ['Only the template. Tasks already made from it stay'], backupNote: false })) deleteTemplate(t.id).then(() => toast('Template deleted')).catch(() => {}); }}>
+                      <Icon name="trash" size={14} />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {isAdmin && (
           <section className="panel">

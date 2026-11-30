@@ -25,11 +25,27 @@ function reducer(s, a) {
       const tasks = { ...s.tasks };
       delete tasks[a.id];
       for (const t of Object.values(tasks)) if (t.parent_id === a.id) delete tasks[t.id];
-      return { ...s, tasks };
+      const gone = (x) => x.task_id === a.id || !!(x.task_id && !tasks[x.task_id] && s.tasks[x.task_id]);
+      const notifications = s.notifications?.filter((n) => !gone(n));
+      return { ...s, tasks, activity: s.activity.filter((x) => !gone(x)), notifications, unread: notifications ? notifications.filter((n) => !n.read).length : s.unread };
     }
     case 'user': return { ...s, users: { ...s.users, [a.user.id]: a.user }, me: s.me?.id === a.user.id ? { ...s.me, ...a.user } : s.me };
     case 'project': return { ...s, projects: { ...s.projects, [a.project.id]: a.project } };
-    case 'project:deleted': { const p = { ...s.projects }; delete p[a.id]; return { ...s, projects: p }; }
+    case 'project:deleted': {
+      const p = { ...s.projects }; delete p[a.id];
+      const tasks = { ...s.tasks };
+      for (const t of Object.values(tasks)) if (t.project_id === a.id) tasks[t.id] = { ...t, project_id: null };
+      return { ...s, projects: p, tasks };
+    }
+    case 'user:deleted': {
+      // Tasks they were on are re-sent by the server without them.
+      const users = { ...s.users }; delete users[a.id];
+      return { ...s, users };
+    }
+    case 'notification:deleted': {
+      const notifications = a.id == null ? [] : s.notifications?.filter((n) => n.id !== a.id);
+      return { ...s, notifications, unread: a.unread };
+    }
     case 'label': return { ...s, labels: { ...s.labels, [a.label.id]: a.label } };
     case 'label:deleted': { const l = { ...s.labels }; delete l[a.id]; return { ...s, labels: l }; }
     case 'template': return { ...s, templates: { ...s.templates, [a.template.id]: a.template } };
@@ -108,6 +124,7 @@ export function StoreProvider({ children }) {
       else if (type === 'task:deleted') dispatch({ type: 'task:deleted', id: payload.id });
       else if (type === 'user:updated') dispatch({ type: 'user', user: payload });
       else if (type === 'project:updated') dispatch({ type: 'project', project: payload });
+      else if (type === 'user:deleted') dispatch({ type: 'user:deleted', id: payload.id });
       else if (type === 'project:deleted') dispatch({ type: 'project:deleted', id: payload.id });
       else if (type === 'label:updated') dispatch({ type: 'label', label: payload });
       else if (type === 'label:deleted') dispatch({ type: 'label:deleted', id: payload.id });
@@ -211,11 +228,12 @@ export function StoreProvider({ children }) {
       async bulkDelete(ids) {
         await run(api('/tasks/bulk', { method: 'POST', body: { ids, action: 'delete' } }));
         ids.forEach((id) => dispatch({ type: 'task:deleted', id }));
+        toast(`${ids.length} task${ids.length === 1 ? '' : 's'} deleted permanently`);
       },
       async deleteTask(id) {
         await run(api(`/tasks/${id}`, { method: 'DELETE' }));
         dispatch({ type: 'task:deleted', id });
-        toast('Task deleted');
+        toast('Task deleted permanently');
       },
       async acceptTask(id) {
         const t = await run(api(`/tasks/${id}/accept`, { method: 'POST' }));
@@ -264,7 +282,26 @@ export function StoreProvider({ children }) {
         dispatch({ type: 'project', project: out });
         return out;
       },
-      async deleteProject(id) { await run(api(`/projects/${id}`, { method: 'DELETE' })); dispatch({ type: 'project:deleted', id }); },
+      async deleteProject(id, withTasks = false) {
+        const r = await run(api(`/projects/${id}${withTasks ? '?with_tasks=1' : ''}`, { method: 'DELETE' }));
+        if (withTasks) Object.values(stateRef.current.tasks).filter((t) => t.project_id === id).forEach((t) => dispatch({ type: 'task:deleted', id: t.id }));
+        dispatch({ type: 'project:deleted', id });
+        toast(withTasks ? `Project and ${r.deleted_tasks} task${r.deleted_tasks === 1 ? '' : 's'} deleted permanently` : 'Project deleted permanently');
+      },
+      async deleteUser(id, deleteComments = false) {
+        await run(api(`/users/${id}${deleteComments ? '?delete_comments=1' : ''}`, { method: 'DELETE' }));
+        dispatch({ type: 'user:deleted', id });
+        toast('Account deleted permanently');
+      },
+      async deleteNotification(id) {
+        const r = await run(api(`/notifications/${id}`, { method: 'DELETE' }));
+        dispatch({ type: 'notification:deleted', id, unread: r.unread });
+      },
+      async clearNotifications() {
+        await run(api('/notifications', { method: 'DELETE' }));
+        dispatch({ type: 'notification:deleted', id: null, unread: 0 });
+        toast('Inbox cleared');
+      },
       async startTimer(taskId) { const t = await run(api(`/tasks/${taskId}/timer/start`, { method: 'POST' })); dispatch({ type: 'timer', timer: t }); },
       async stopTimer() { await run(api('/timer/stop', { method: 'POST' })); dispatch({ type: 'timer', timer: null }); },
       async loadNotifications() { dispatch({ type: 'notifications', list: await run(api('/notifications')) }); },

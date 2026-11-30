@@ -14,6 +14,11 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '1.7.0': [
+    ['trash', 'Delete permanently: tasks, projects (with or without their tasks), comments, time entries, templates and Inbox notifications'],
+    ['user', 'Admins can delete a person’s account completely, with or without their comments'],
+    ['lock', 'Deleted items are erased from the database file, and admins can clear them from old backups too'],
+  ],
   '1.6.7': [
     ['download', 'In the browser, Edge and Chrome now offer “Install X-factor” as an app'],
   ],

@@ -1050,3 +1050,24 @@ kbd { font-family: var(--font); font-size: 11.5px; font-weight: 700; padding: 1p
 .badge-tile b { font-size: 13.5px; }
 .badge-tile small { color: var(--muted); font-size: 12px; }
 code.addr { font-weight: 700; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); padding: 3px 8px; border-radius: 8px; }
+
+/* ---- permanent delete confirmation ---- */
+.cd-what { margin: 0; font-weight: 600; font-size: 15px; }
+.cd-list { background: var(--surface-2, rgba(0,0,0,0.03)); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 13px; }
+.cd-list span { color: var(--muted); }
+.cd-list ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+.cd-warn { margin: 0; font-size: 12.5px; color: var(--coral); display: flex; gap: 6px; align-items: flex-start; line-height: 1.45; }
+.cd-warn svg { flex: none; margin-top: 2px; }
+.cd-options { display: grid; gap: 8px; }
+.cd-option { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.cd-option.on { border-color: var(--coral); background: rgba(255, 107, 107, 0.06); }
+.cd-option input { margin-top: 3px; accent-color: var(--coral); }
+.cd-option span { display: grid; gap: 2px; font-size: 13.5px; }
+.cd-option small { color: var(--muted); font-size: 12px; }
+.n-del { opacity: 0; transition: opacity 0.12s; }
+*:hover > .n-del, .n-del:focus-visible { opacity: 1; }
+
+.tpl-list { display: grid; gap: 4px; }
+.tpl-row { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.tpl-row:last-child { border-bottom: 0; }
+.tpl-row svg { color: var(--muted); flex: none; }

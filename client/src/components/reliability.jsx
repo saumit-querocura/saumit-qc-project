@@ -1,3 +1,4 @@
+import { confirmDelete } from './ConfirmDelete.jsx';
 import { Component, useEffect, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { api, BUILT_IN_SERVER, desktop } from '../api.js';
@@ -140,6 +141,14 @@ export function BackupSettings() {
         {st.backups.length > 0 && (
           <ul className="backup-list">{st.backups.slice(0, 5).map((b) => <li key={b.name}><span>{new Date(b.created_at).toLocaleString()}</span><span className="muted">{fmt(b.size)}</span></li>)}</ul>
         )}
+        <div className="field">
+          Remove deleted items from backups
+          <span className="hint" style={{ fontWeight: 500 }}>Anything deleted permanently is erased from the live database straight away, but older backups still contain it. This replaces every backup{st.backup_copy?.dir ? ' (including the second copy folder)' : ''} with one fresh backup of the team as it is now.</span>
+          <div><button className="btn sm danger" onClick={async () => {
+            if (!(await confirmDelete({ title: 'Replace all backups with a fresh one?', what: `${st.backups.length} backup${st.backups.length === 1 ? '' : 's'}${st.backup_copy?.dir ? ' here and in the second copy folder' : ''}`, removes: ['Every older backup, and with them every item that was deleted before now', 'You can no longer restore the team to an earlier day'], confirmLabel: 'Replace backups', backupNote: false }))) return;
+            callApi('/admin/backups/purge', { method: 'POST' }).then((r) => { setSt({ ...st, backups: r.backups }); toast(`Removed ${r.removed} old backup${r.removed === 1 ? '' : 's'}. A fresh backup was made.`, 'success'); }).catch(() => {});
+          }}><Icon name="trash" size={13} /> Remove deleted items from backups</button></div>
+        </div>
       </div>
     </section>
   );

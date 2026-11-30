@@ -17,6 +17,7 @@ import ProjectOverview from './views/ProjectOverview.jsx';
 import { ErrorBoundary, HostErrorBanner, OfflineBanner, NotifyPrompt, UpdateBanner } from './components/reliability.jsx';
 import { Inbox, Login, Settings, Team } from './views/pages.jsx';
 import Digest from './views/Digest.jsx';
+import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx';
 
 function useAccent() {
   const read = () => { try { return localStorage.getItem('qc.accent') || 'teal'; } catch { return 'teal'; } };
@@ -180,6 +181,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       <WhatsNew />
       <TabBar onNewTask={() => openQuickAdd(scopePreset(route, me))} />
       <Toasts />
+      <ConfirmDeleteHost />
     </div>
   );
 }
@@ -362,6 +364,6 @@ function SavedViewMenu({ view }) {
   const { deleteView, me, isAdmin, setRoute } = useStore();
   if (view.user_id !== me.id && !isAdmin) return null;
   return (
-    <button className="icon-btn" title="Delete this view" onClick={() => { if (confirm(`Delete the view “${view.name}”?`)) deleteView(view.id).then(() => setRoute({ view: 'all' })); }}><Icon name="trash" size={14} /></button>
+    <button className="icon-btn" title="Delete this view" onClick={async () => { if (await confirmDelete({ title: 'Delete this saved view?', what: view.name, removes: ['Only the saved filter. The tasks themselves stay'], backupNote: false })) deleteView(view.id).then(() => setRoute({ view: 'all' })); }}><Icon name="trash" size={14} /></button>
   );
 }

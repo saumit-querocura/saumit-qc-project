@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { db, now, tx, localDay } from '../db.js';
+import { db, now, tx, localDay, purgeWal } from '../db.js';
 import { broadcast } from '../realtime.js';
 import {
   hydrate, getTask, getTaskDetail, logActivity, notify, taskAudience, setAssignees, setLabels,
@@ -105,8 +105,9 @@ r.post('/bulk', (req, res) => {
   if (!Array.isArray(ids) || !ids.length) return bad(res, 'No tasks selected');
   if (action === 'delete') {
     if (!['admin', 'manager'].includes(req.user.role)) return bad(res, 'Only admins and managers can bulk delete', 403);
-    tx(() => ids.forEach((id) => db.prepare('DELETE FROM tasks WHERE id = ?').run(id)));
-    ids.forEach((id) => broadcast('task:deleted', { id }));
+    tx(() => ids.forEach((id) => db.prepare('DELETE FROM tasks WHERE id = ?').run(Number(id))));
+    purgeWal();
+    ids.forEach((id) => broadcast('task:deleted', { id: Number(id) }));
     return res.json({ ok: true });
   }
   const err = validate(changes, true);
@@ -222,8 +223,12 @@ r.delete('/:id', (req, res) => {
   const t = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
   if (!t) return bad(res, 'Task not found', 404);
   if (t.creator_id !== req.user.id && !['admin', 'manager'].includes(req.user.role)) return bad(res, 'Only the creator, a manager or an admin can delete this task', 403);
+  // Subtasks, checklist, comments, time, reminders, My Day entries and notifications go with it (ON DELETE CASCADE).
+  const subIds = db.prepare('SELECT id FROM tasks WHERE parent_id = ?').all(id).map((x) => x.id);
   db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
+  purgeWal();
   broadcast('task:deleted', { id });
+  subIds.forEach((sid) => broadcast('task:deleted', { id: sid }));
   if (t.parent_id) broadcastTask(t.parent_id);
   res.json({ ok: true });
 });
@@ -324,6 +329,7 @@ r.delete('/:id/comments/:cid', (req, res) => {
   if (!c) return bad(res, 'Comment not found', 404);
   if (c.user_id !== req.user.id && req.user.role !== 'admin') return bad(res, 'You can only delete your own comments', 403);
   db.prepare('DELETE FROM comments WHERE id = ?').run(c.id);
+  purgeWal();
   broadcast('comment:deleted', { id: c.id, task_id: c.task_id });
   broadcastTask(c.task_id);
   res.json({ ok: true });
@@ -363,6 +369,16 @@ r.post('/:id/timer/start', (req, res) => {
   if (t && ['backlog', 'todo'].includes(t.status)) applyPatch(id, { status: 'in_progress' }, req.user);
   else broadcastTask(id);
   res.json(db.prepare('SELECT * FROM time_entries WHERE user_id = ? AND ended_at IS NULL').get(req.user.id));
+});
+
+r.delete('/:id/time/:entryId', (req, res) => {
+  const e = db.prepare('SELECT * FROM time_entries WHERE id = ? AND task_id = ?').get(Number(req.params.entryId), Number(req.params.id));
+  if (!e) return bad(res, 'Time entry not found', 404);
+  if (e.user_id !== req.user.id && req.user.role !== 'admin') return bad(res, 'You can only delete your own time entries', 403);
+  db.prepare('DELETE FROM time_entries WHERE id = ?').run(e.id);
+  purgeWal();
+  broadcastTask(e.task_id);
+  res.json({ ok: true });
 });
 
 r.post('/:id/time', (req, res) => {
