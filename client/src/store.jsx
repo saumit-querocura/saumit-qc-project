@@ -22,6 +22,10 @@ function reducer(s, a) {
     case 'reset': return initial;
     case 'conversations': return { ...s, conversations: byId(a.list) };
     case 'conversation': return { ...s, conversations: { ...s.conversations, [a.c.id]: { ...s.conversations[a.c.id], ...a.c } } };
+    case 'conversation:seen': {
+      const c = s.conversations[a.p.conversation_id];
+      return c ? { ...s, conversations: { ...s.conversations, [c.id]: { ...c, reads: { ...c.reads, [a.p.user_id]: Math.max(c.reads?.[a.p.user_id] || 0, a.p.last_id) } } } } : s;
+    }
     case 'conversation:read': return s.conversations[a.id] ? { ...s, conversations: { ...s.conversations, [a.id]: { ...s.conversations[a.id], unread: 0 } } } : s;
     case 'message:new': {
       const c = s.conversations[a.m.conversation_id];
@@ -198,6 +202,7 @@ export function StoreProvider({ children }) {
           if (!document.hasFocus() || r.view !== 'messages') toast(`${who}${where}: ${text}`.slice(0, 140), 'notify', { label: 'Reply', run: go });
         }
       }
+      if (type === 'conversation:read') dispatch({ type: 'conversation:seen', p: payload });
       if (type === 'conversation:updated') api('/conversations').then((list) => dispatch({ type: 'conversations', list })).catch(() => {});
       if (type === 'task:created' || type === 'task:updated') dispatch({ type: 'task', task: payload });
       else if (type === 'task:deleted') dispatch({ type: 'task:deleted', id: payload.id });
@@ -446,7 +451,7 @@ export function StoreProvider({ children }) {
 
 function showSystemNotification(n, onClick) {
   const title = { reminder: 'Reminder', digest: 'Your morning brief', assigned: 'New task for you', mention: 'You were mentioned', nudge: 'Friendly nudge', declined: 'Task declined', accepted: 'Task accepted', test: `${document.title.split(' · ')[0] || 'X-factor'} notifications`, message: 'New message', deadline: 'Deadline changed', call: 'Incoming call' }[n.type] || document.title.split(' · ')[0] || 'X-factor';
-  if (desktop?.notify) return desktop.notify({ title, body: n.message, taskId: n.task_id, view: n.type === 'digest' ? 'digest' : n.type === 'summary' ? 'inbox' : null });
+  if (desktop?.notify) return desktop.notify({ title, body: n.message, taskId: n.task_id, view: n.type === 'digest' ? 'digest' : n.type === 'summary' ? 'inbox' : n.type === 'message' ? 'messages' : null });
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   if (document.hasFocus() && n.type !== 'test') return; // the in-app toast already shows it
   try {

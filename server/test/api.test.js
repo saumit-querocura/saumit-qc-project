@@ -611,3 +611,43 @@ test('calls: ringing, joining and passing connection messages between the two pe
   [a, b, c].forEach((w) => w.close());
   assert.ok((await call('ada', 'GET', '/calls/config')).data.iceServers.length >= 1);
 });
+
+test('search finds tasks, messages, files and people, but never chats you are not in', async () => {
+  await call('ada', 'POST', '/tasks', { title: 'Zebra campaign launch' });
+  const dm = (await call('ada', 'POST', '/conversations', { user_ids: [ids.ben] })).data;
+  await call('ada', 'POST', `/conversations/${dm.id}/messages`, { body: 'the zebra budget is approved' });
+  const forBen = (await call('ben', 'GET', '/search?q=zebra')).data;
+  assert.ok(forBen.tasks.some((t) => t.title === 'Zebra campaign launch'));
+  assert.ok(forBen.messages.some((m) => m.body.includes('zebra budget')));
+  const forCy = (await call('cy', 'GET', '/search?q=zebra')).data;
+  assert.equal(forCy.messages.length, 0, "Cy can't find a private chat between Ada and Ben");
+  assert.ok((await call('cy', 'GET', '/search?q=Ben')).data.people.some((p) => p.id === ids.ben));
+  assert.equal((await call('cy', 'GET', '/search?q=%25')).status, 200, 'wildcards are treated as text');
+});
+
+test('chat: reactions, seen receipts, @mentions notify, files list', async () => {
+  const group = (await call('ada', 'POST', '/conversations', { user_ids: [ids.ben, ids.cy], name: 'Design' })).data;
+  const m = (await call('ada', 'POST', `/conversations/${group.id}/messages`, { body: `@[Cy Carer](${ids.cy}) can you check the logo?` })).data;
+  const n = (await call('cy', 'GET', '/notifications')).data.find((x) => x.type === 'mention' && x.link === `chat:${group.id}`);
+  assert.ok(n, 'mentioned person is notified with a link to the chat');
+  assert.match(n.message, /mentioned you in Design: “@Cy Carer can you check the logo\?”/);
+  let r = (await call('ben', 'POST', `/messages/${m.id}/reactions`, { emoji: '👍' })).data;
+  assert.deepEqual(r.reactions, { '👍': [ids.ben] });
+  r = (await call('ben', 'POST', `/messages/${m.id}/reactions`, { emoji: '👍' })).data;
+  assert.deepEqual(r.reactions, {}, 'tapping again removes it');
+  assert.equal((await call('ben', 'POST', `/messages/${m.id}/reactions`, { emoji: '<script>' })).status, 400);
+  await call('cy', 'POST', `/conversations/${group.id}/read`);
+  const seen = (await call('ada', 'GET', '/conversations')).data.find((c) => c.id === group.id);
+  assert.equal(seen.reads[ids.cy], m.id, 'Ada can see Cy has read it');
+  const files = (await call('ben', 'GET', '/files')).data;
+  assert.ok(Array.isArray(files.files) && files.quota > 0);
+});
+
+test('at risk: due within two days and less than half done', async () => {
+  const today = (await call('ada', 'GET', '/progress/me')).data.today;
+  const soon = new Date(Date.parse(today + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
+  const t = await call('ada', 'POST', '/tasks', { title: 'Big report', due_date: soon, assignee_ids: [ids.ada] });
+  assert.equal(t.data.risk, 'at_risk');
+  const ok = await call('ada', 'PATCH', `/tasks/${t.data.id}`, { progress: 80 });
+  assert.equal(ok.data.risk, null, 'well under way, so not at risk');
+});

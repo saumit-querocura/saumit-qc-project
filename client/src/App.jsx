@@ -18,6 +18,7 @@ import { ErrorBoundary, HostErrorBanner, OfflineBanner, NotifyPrompt, UpdateBann
 import { Inbox, Login, Settings, Team } from './views/pages.jsx';
 import Digest from './views/Digest.jsx';
 import Messages from './views/Messages.jsx';
+import Files from './views/Files.jsx';
 import { CallLayer } from './components/Calls.jsx';
 import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx';
 import { inviteFromUrl, TeamGate, TeamSwitcher } from './components/Teams.jsx';
@@ -127,6 +128,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
     all: ['Team board', 'Every task across the team'],
     inbox: ['Inbox', 'Assignments, mentions and updates'],
     messages: ['Messages', 'Chats and calls with your team'],
+    files: ['Files', 'Every document shared on tasks and in chats'],
     digest: ['Digest', 'Summaries, standups and what needs attention'],
     team: ['People', 'Everyone in this team'],
     settings: ['Settings', ''],
@@ -140,6 +142,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   else if (scope) body = <TasksView key={scope.key} scope={scope} defaultView={route.view === 'my' ? 'list' : 'board'} defaultGroup={route.view === 'my' || route.view === 'person' ? 'due' : 'status'} onQuickAdd={(p) => openQuickAdd({ ...scopePreset(route, me), ...p })} />;
   else if (route.view === 'inbox') body = <Inbox />;
   else if (route.view === 'messages') body = <Messages />;
+  else if (route.view === 'files') body = <Files />;
   else if (route.view === 'team') body = <Team onQuickAdd={openQuickAdd} />;
   else if (route.view === 'digest') body = <Digest />;
   else if (route.view === 'settings') body = <Settings theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />;
@@ -298,6 +301,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
 
       <div className="nav-section">Team</div>
       {item('all', 'board', 'Team board')}
+      {item('files', 'paperclip', 'Files')}
       {item('digest', 'activity', 'Digest')}
       {item('dashboard', 'flag', 'Insights')}
       {item('team', 'team', 'People')}

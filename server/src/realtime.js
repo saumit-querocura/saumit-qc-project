@@ -2,6 +2,8 @@ import { WebSocketServer } from 'ws';
 import { verifyToken, teamAccess, resolveTeamId } from './auth.js';
 import { accounts, currentTeamId, now } from './db.js';
 import { handleCallMessage, leaveAllCalls } from './calls.js';
+import { relayTyping } from './routes/collab.js';
+import { inTeam } from './db.js';
 
 const clients = new Map(); // ws -> { userId, teamId }: each window watches one team
 let wssRef = null;
@@ -45,6 +47,11 @@ export function attachRealtime(server) {
       try { msg = JSON.parse(raw); } catch { return; }
       if (typeof msg?.type === 'string' && msg.type.startsWith('call:')) {
         try { handleCallMessage(clients.get(ws) || { userId: user.id, teamId }, msg); } catch (e) { console.error('Call message failed', e); }
+      } else if (msg?.type === 'chat:typing' && msg.conversation_id) {
+        const now2 = Date.now();
+        if (now2 - (ws.lastTyping || 0) < 2000) return; // at most every 2 seconds
+        ws.lastTyping = now2;
+        try { inTeam(teamId, () => relayTyping(user.id, msg.conversation_id)); } catch { /* ignore */ }
       }
     });
   });

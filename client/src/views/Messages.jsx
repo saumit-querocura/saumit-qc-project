@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
-import { api, downloadFile, fileUrl, newKey, uploadFile } from '../api.js';
+import { api, downloadFile, fileUrl, newKey, sendRealtime, uploadFile } from '../api.js';
 import { timeAgo, renderMentions } from '../lib.js';
 import { Avatar, AvatarStack, Icon, Modal } from '../components/ui.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { startCall } from '../components/Calls.jsx';
 
 const MAX_CALL = 8;
+const EMOJI = ['👍', '❤️', '😂', '🎉', '👀', '✅', '🙏', '😮'];
 export const fmtSize = (b) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
 const dayLabel = (iso) => {
   const d = new Date(iso), t = new Date();
@@ -107,7 +108,12 @@ function NewChatModal({ onClose }) {
 }
 
 function Thread({ c }) {
-  const { users, me, subscribe, markChatRead, setRoute, toast, isAdmin } = useStore();
+  const { users, me, subscribe, markChatRead, setRoute, toast, isAdmin, userList, createTask, setOpenTaskId, conversations } = useStore();
+  const [typing, setTyping] = useState({}); // userId -> until
+  const [mention, setMention] = useState(null); // { q, start }
+  const composer = useRef(null);
+  const lastTyped = useRef(0);
+  const reads = conversations[c.id]?.reads || c.reads || {};
   const [msgs, setMsgs] = useState(null);
   const [more, setMore] = useState(true);
   const [pending, setPending] = useState([]); // { key, body, file, progress, error }
@@ -138,7 +144,42 @@ function Thread({ c }) {
     }
     if (type === 'message:updated') setMsgs((m) => m?.map((x) => (x.id === payload.id ? payload : x)));
     if (type === 'message:deleted') setMsgs((m) => m?.filter((x) => x.id !== payload.id));
+    if (type === 'chat:typing') setTyping((t) => ({ ...t, [payload.user_id]: Date.now() + 4000 }));
+    if (type === 'message:new') setTyping((t) => { const n = { ...t }; delete n[payload.user_id]; return n; });
   }), [subscribe, c.id, markChatRead]);
+  useEffect(() => {
+    const iv = setInterval(() => setTyping((t) => (Object.values(t).some((u) => u < Date.now()) ? Object.fromEntries(Object.entries(t).filter(([, u]) => u > Date.now())) : t)), 1000);
+    return () => clearInterval(iv);
+  }, []);
+  const typingNames = Object.keys(typing).map((u) => users[u]?.name.split(' ')[0]).filter(Boolean);
+  const matches = mention ? userList.filter((u) => u.active && u.id !== me.id && c.member_ids.includes(u.id) && u.name.toLowerCase().includes(mention.q.toLowerCase())).slice(0, 6) : [];
+  const pickMention = (u) => {
+    const el = composer.current;
+    const caret = el?.selectionStart ?? text.length;
+    const next = text.slice(0, mention.start) + `@[${u.name}](${u.id}) ` + text.slice(caret);
+    setText(next);
+    setMention(null);
+    requestAnimationFrame(() => el?.focus());
+  };
+  const onType = (e) => {
+    const v = e.target.value;
+    setText(v);
+    e.target.style.height = 'auto';
+    e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
+    const caret = e.target.selectionStart;
+    const m = v.slice(0, caret).match(/(?:^|\s)@([\p{L}\w]*)$/u);
+    setMention(m ? { q: m[1], start: caret - m[1].length - 1 } : null);
+    if (v && Date.now() - lastTyped.current > 2500) { lastTyped.current = Date.now(); sendRealtime({ type: 'chat:typing', conversation_id: c.id }); }
+  };
+  const react = (m, emoji) => api(`/messages/${m.id}/reactions`, { method: 'POST', body: { emoji } }).then((out) => setMsgs((l) => l.map((x) => (x.id === out.id ? out : x)))).catch((e) => toast(e.message, 'error'));
+  const toTask = async (m) => {
+    const plain = m.body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1');
+    const who = users[m.user_id]?.name || 'someone';
+    try {
+      const t = await createTask({ title: plain.split('\n')[0].slice(0, 140), description: `From ${who} in ${title}:\n\n> ${plain.replace(/\n/g, '\n> ')}` });
+      toast(`Task #${t.id} created`, 'success', { label: 'Open', run: () => setOpenTaskId(t.id) });
+    } catch { /* toast shown */ }
+  };
   useEffect(() => {
     const f = () => msgs?.length && markChatRead(c.id, msgs.at(-1).id);
     window.addEventListener('focus', f);
@@ -211,6 +252,12 @@ function Thread({ c }) {
     return out;
   }, [msgs]);
 
+  // "Seen" under my latest message, in direct and group chats
+  const lastMine = [...(msgs || [])].reverse().find((m) => m.user_id === me.id && m.kind !== 'call');
+  const lastMineId = lastMine && (msgs || []).at(-1)?.id === lastMine.id ? lastMine.id : null;
+  const seenBy = lastMineId && c.kind !== 'team' ? c.member_ids.filter((u) => u !== me.id && (reads[u] || 0) >= lastMineId) : [];
+  const seenText = !lastMineId || c.kind === 'team' ? null : c.kind === 'direct' ? (seenBy.length ? 'Seen' : 'Sent') : seenBy.length ? `Seen by ${seenBy.length === c.member_ids.length - 1 ? 'everyone' : seenBy.map((u) => users[u]?.name.split(' ')[0]).join(', ')}` : 'Sent';
+
   return (
     <section className={`chat-thread ${drag ? 'drag' : ''}`}
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDrag(true); } }}
@@ -228,7 +275,8 @@ function Thread({ c }) {
         {msgs === null && <div className="skeleton-list">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>}
         {msgs?.length === 0 && !pending.length && <div className="ct-start"><ChatAvatar c={c} size={56} /><b>{title}</b><span className="hint">{c.kind === 'team' ? 'Everyone in the team is here. Say hello!' : 'This is the start of your conversation.'}</span></div>}
         {rows.map((r) => (r.sep ? <div key={r.key} className="ct-day"><span>{r.sep}</span></div> : (
-          <MessageRow key={r.key} m={r.m} grouped={r.grouped} users={users} me={me}
+          <MessageRow key={r.key} m={r.m} grouped={r.grouped} users={users} me={me} onReact={(e) => react(r.m, e)} onTask={() => toTask(r.m)}
+            seen={r.m.id === lastMineId ? seenText : null}
             onEdit={() => { setEditing(r.m.id); setText(r.m.body); }} onDelete={() => remove(r.m)} canDelete={r.m.user_id === me.id || isAdmin} />
         )))}
         {pending.map((p) => (
@@ -239,15 +287,21 @@ function Thread({ c }) {
             </div>
           </div>
         ))}
+        {typingNames.length > 0 && <div className="typing"><span className="dots"><i /><i /><i /></span> {typingNames.join(', ')} {typingNames.length === 1 ? 'is' : 'are'} typing…</div>}
       </div>
       <footer className="ct-compose">
+        {mention && matches.length > 0 && (
+          <div className="mention-pop">
+            {matches.map((u, i) => <button key={u.id} className={i === 0 ? 'hl' : ''} onMouseDown={(e) => { e.preventDefault(); pickMention(u); }}><Avatar user={u} size={20} /> {u.name}</button>)}
+          </div>
+        )}
         {editing && <div className="ct-editing">Editing message <button className="btn ghost sm" onClick={() => { setEditing(null); setText(''); }}>Cancel</button></div>}
         <button className="icon-btn" title="Attach files" onClick={() => fileInput.current?.click()}><Icon name="paperclip" size={18} /></button>
         <input ref={fileInput} type="file" multiple hidden onChange={(e) => { sendFiles([...e.target.files]); e.target.value = ''; }} />
-        <textarea rows={1} placeholder={`Message ${title}`} value={text}
-          onChange={(e) => { setText(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`; }}
+        <textarea ref={composer} rows={1} placeholder={`Message ${title}${c.kind !== 'direct' ? ' · type @ to mention someone' : ''}`} value={text}
+          onChange={onType}
           onPaste={(e) => { const files = [...e.clipboardData.files]; if (files.length) { e.preventDefault(); sendFiles(files); } }}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } if (e.key === 'Escape' && editing) { setEditing(null); setText(''); } }} />
+          onKeyDown={(e) => { if (mention && matches.length && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); pickMention(matches[0]); return; } if (e.key === 'Escape' && mention) { setMention(null); return; } if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } if (e.key === 'Escape' && editing) { setEditing(null); setText(''); } }} />
         <button className="btn primary send-btn" disabled={!text.trim()} onClick={submit} title="Send (Enter)"><Icon name="send" size={16} /></button>
       </footer>
       {drag && <div className="drop-hint"><Icon name="paperclip" size={22} /> Drop files to send them to {title}</div>}
@@ -255,7 +309,8 @@ function Thread({ c }) {
   );
 }
 
-function MessageRow({ m, grouped, users, me, onEdit, onDelete, canDelete }) {
+function MessageRow({ m, grouped, users, me, onEdit, onDelete, canDelete, onReact, onTask, seen }) {
+  const [picking, setPicking] = useState(false);
   const mine = m.user_id === me.id;
   const u = users[m.user_id];
   if (m.kind === 'call') {
@@ -277,8 +332,21 @@ function MessageRow({ m, grouped, users, me, onEdit, onDelete, canDelete }) {
           {m.kind === 'file' && m.file ? <FileView file={m.file} /> : m.kind === 'file' ? <span className="hint">File removed</span>
             : renderMentions(m.body, users).map((p, i) => (typeof p === 'string' ? <Linkify key={i} text={p} /> : <span key={i} className="mention">@{p.mention}</span>))}
         </div>
+        {Object.keys(m.reactions || {}).length > 0 && (
+          <div className="reactions">
+            {Object.entries(m.reactions).map(([e, who]) => (
+              <button key={e} className={who.includes(me.id) ? 'mine' : ''} onClick={() => onReact(e)} title={who.map((u) => users[u]?.name || 'Someone').join(', ')}>{e} {who.length}</button>
+            ))}
+          </div>
+        )}
+        {seen && <span className="seen">{seen}</span>}
       </div>
       <span className="msg-actions">
+        <span className="react-wrap">
+          <button title="React" onClick={() => setPicking(!picking)}>😊</button>
+          {picking && <span className="react-pick" onMouseLeave={() => setPicking(false)}>{EMOJI.map((e) => <button key={e} onClick={() => { onReact(e); setPicking(false); }}>{e}</button>)}</span>}
+        </span>
+        {m.kind === 'text' && <button title="Make this a task" onClick={onTask}><Icon name="checklist" size={13} /></button>}
         {mine && m.kind === 'text' && <button title="Edit" onClick={onEdit}><Icon name="edit" size={13} /></button>}
         {canDelete && <button title="Delete" onClick={onDelete}><Icon name="trash" size={13} /></button>}
       </span>

@@ -79,6 +79,7 @@ export default function Home({ onQuickAdd }) {
   const goal = Math.max(DAILY_GOAL, n);
   const pct = Math.min(1, n / DAILY_GOAL);
   const overdue = upNext.filter((t) => dueInfo(t)?.overdue).length;
+  const atRisk = [...upNext, ...later].filter((t) => t.risk === 'at_risk').length;
   const mood = n >= DAILY_GOAL ? `Daily goal reached: you moved ${n} tasks forward. Brilliant work!`
     : n ? `You've moved ${n} ${n === 1 ? 'task' : 'tasks'} forward. ${DAILY_GOAL - n} more for your daily goal.`
     : upNext.length ? 'Move 3 tasks forward today: tick a step, update progress or finish one.' : 'Your plate is clear.';
@@ -90,7 +91,7 @@ export default function Home({ onQuickAdd }) {
         <div className="home-hero-copy">
           <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           <h1>{greet}, <span>{me.name.split(' ')[0]}</span>.</h1>
-          <p className="lede">{mood}{overdue ? ` ${overdue} ${overdue === 1 ? 'thing is' : 'things are'} overdue; start there.` : ''}</p>
+          <p className="lede">{mood}{overdue ? ` ${overdue} ${overdue === 1 ? 'thing is' : 'things are'} overdue; start there.` : atRisk ? ` ${atRisk} ${atRisk === 1 ? 'task is' : 'tasks are'} due soon but less than half done.` : ''}</p>
           <p className="tip"><Icon name="bolt" size={13} /> {tipOfTheDay()}</p>
           <div className="home-actions">
             <button className="btn primary lg" onClick={() => setRoute({ view: 'myday' })}><Icon name="sun" size={16} /> Plan my day</button>
@@ -148,6 +149,7 @@ export default function Home({ onQuickAdd }) {
                       <span className="focus-meta">
                         {t.is_blocked && <span className="tag danger"><Icon name="lock" size={11} /> Blocked</span>}
                         {d && <span className={`tag ${d.overdue ? 'danger' : d.soon ? 'warn' : ''}`}>{d.overdue ? `Overdue · ${d.text}` : d.text}</span>}
+                        {t.risk === 'at_risk' && <span className="tag danger" title={`Only ${t.progress_pct}% done`}>At risk · {t.progress_pct}%</span>}
                         {t.status === 'in_progress' && <span className="tag accent">In progress</span>}
                         {t.status === 'review' && <span className="tag violet">In review</span>}
                         {projects[t.project_id] && <span className="tag plain"><i className="dot" style={{ background: projects[t.project_id].color }} />{projects[t.project_id].name}</span>}

@@ -254,6 +254,7 @@ function initTeamSchema(d) {
   addColumn('projects', 'notes', "notes TEXT DEFAULT ''");
   // 2.1: progress, messages, calls and documents
   addColumn('tasks', 'progress', 'progress INTEGER');
+  addColumn('notifications', 'link', 'link TEXT');
   d.exec(`
   CREATE TABLE IF NOT EXISTS conversations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -296,6 +297,12 @@ function initTeamSchema(d) {
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
   );
   CREATE INDEX IF NOT EXISTS idx_attachments_task ON attachments(task_id);
+  CREATE TABLE IF NOT EXISTS message_reactions (
+    message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    emoji TEXT NOT NULL,
+    PRIMARY KEY (message_id, user_id, emoji)
+  );
   `);
 
 }

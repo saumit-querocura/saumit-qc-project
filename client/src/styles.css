@@ -1328,3 +1328,36 @@ code.addr { font-weight: 700; color: var(--ink); background: var(--surface-2); b
 .pb-slider.mid::-webkit-slider-thumb { border-color: var(--amber); }
 .pb-slider::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--surface); border: 3px solid var(--accent); }
 .dl-pct { font-size: 12px; font-weight: 700; color: var(--muted); min-width: 36px; text-align: right; }
+.reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.reactions button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 1px 8px; font-size: 12.5px; cursor: pointer; color: var(--text); }
+.reactions button.mine { border-color: var(--accent); background: var(--accent-soft); }
+.seen { font-size: 11px; color: var(--muted); padding: 0 4px; }
+.react-wrap { position: relative; display: inline-flex; }
+.react-pick { position: absolute; bottom: 100%; right: 0; display: flex; gap: 2px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); z-index: 5; }
+.react-pick button { font-size: 17px !important; padding: 3px 5px !important; }
+.msg-actions button { font-size: 13px; }
+.typing { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); padding: 6px 4px 0 40px; }
+.typing .dots { display: inline-flex; gap: 3px; }
+.typing .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); animation: tdot 1.2s infinite ease-in-out; }
+.typing .dots i:nth-child(2) { animation-delay: 0.15s; } .typing .dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes tdot { 0%, 80%, 100% { opacity: 0.3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+.ct-compose { position: relative; }
+.mention-pop { position: absolute; bottom: calc(100% - 4px); left: 50px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 4px; display: grid; min-width: 220px; z-index: 6; }
+.mention-pop button { display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 6px 8px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13px; color: var(--text); text-align: left; }
+.mention-pop button:hover, .mention-pop button.hl { background: var(--sunken); }
+.chip.at-risk { background: rgba(240, 118, 90, 0.12); color: #c2462a; font-weight: 700; }
+:root[data-theme='dark'] .chip.at-risk { color: #f7a28e; }
+.files-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+.files-bar .search-box { flex: 1; min-width: 220px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); color: var(--muted); box-shadow: var(--shadow-sm); }
+.files-bar .search-box input { border: 0; outline: 0; background: none; color: var(--text); font: inherit; padding: 9px 0; width: 100%; }
+.storage-line { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--muted); margin-bottom: 12px; }
+.storage-line .pb-track { flex: 1; max-width: 260px; height: 6px; }
+.files-list { padding: 6px; }
+.fl-head { padding: 6px 10px 8px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.fl-row { display: grid; grid-template-columns: minmax(200px, 1.4fr) minmax(140px, 1fr) 120px 80px 32px; gap: 12px; align-items: center; padding: 6px 8px; border-top: 1px solid var(--line); }
+.fl-row .file-chip { border: 0; padding: 4px; background: none; }
+.fl-where { display: flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; text-align: left; min-width: 0; padding: 4px; border-radius: 8px; }
+.fl-where:hover { background: var(--sunken); }
+.fl-where span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-who { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); }
+@media (max-width: 860px) { .fl-row { grid-template-columns: 1fr auto; } .fl-where, .fl-who, .fl-row > small { display: none; } }

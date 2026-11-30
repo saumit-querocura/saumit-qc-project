@@ -5,7 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR, currentTeamId, now, tx, purgeWal, sqlLocal, localDay } from '../db.js';
 import { sendToUserInTeam } from '../realtime.js';
-import { getTask, logActivity, broadcastTask, notify } from '../services.js';
+import { getTask, logActivity, broadcastTask, notify, extractMentions, hydrate } from '../services.js';
 
 const r = Router();
 const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
@@ -120,13 +120,17 @@ const readPointer = (convId, userId) => db.prepare('SELECT last_read_id FROM con
 function messageOut(m) {
   const data = JSON.parse(m.data || '{}');
   const file = m.kind === 'file' ? db.prepare('SELECT * FROM attachments WHERE message_id = ?').get(m.id) : null;
-  return { id: m.id, conversation_id: m.conversation_id, user_id: m.user_id, kind: m.kind, body: m.body, data, created_at: m.created_at, edited_at: m.edited_at, file: file ? attachmentOut(file) : null };
+  const reactions = {};
+  for (const r2 of db.prepare('SELECT emoji, user_id FROM message_reactions WHERE message_id = ? ORDER BY rowid').all(m.id)) (reactions[r2.emoji] ||= []).push(r2.user_id);
+  return { id: m.id, conversation_id: m.conversation_id, user_id: m.user_id, kind: m.kind, body: m.body, data, created_at: m.created_at, edited_at: m.edited_at, file: file ? attachmentOut(file) : null, reactions };
 }
 function conversationOut(c, userId) {
   const last = db.prepare('SELECT * FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 1').get(c.id);
   const read = readPointer(c.id, userId);
   const unread = db.prepare('SELECT COUNT(*) n FROM messages WHERE conversation_id = ? AND id > ? AND (user_id IS NULL OR user_id <> ?)').get(c.id, read, userId).n;
-  return { id: c.id, kind: c.kind, name: c.name, member_ids: memberIds(c), created_by: c.created_by, last_message: last ? messageOut(last) : null, last_message_at: c.last_message_at || c.created_at, unread, last_read_id: read };
+  // How far each member has read (for "Seen"), in direct and group chats
+  const reads = c.kind === 'team' ? {} : Object.fromEntries(db.prepare('SELECT user_id, last_read_id FROM conversation_members WHERE conversation_id = ?').all(c.id).map((x) => [x.user_id, x.last_read_id]));
+  return { id: c.id, kind: c.kind, name: c.name, member_ids: memberIds(c), created_by: c.created_by, last_message: last ? messageOut(last) : null, last_message_at: c.last_message_at || c.created_at, unread, last_read_id: read, reads };
 }
 /** Push an event to every member of a conversation who is looking at this team. */
 const toMembers = (c, type, payload) => memberIds(c).forEach((u) => sendToUserInTeam(u, type, payload));
@@ -216,8 +220,17 @@ r.post('/conversations/:id/messages', (req, res) => {
   const body = String(req.body?.body || '').trim();
   if (!body) return bad(res, 'Write a message first');
   if (body.length > 8000) return bad(res, 'That message is too long');
+  const fresh = !req.body?.client_key || !db.prepare('SELECT 1 FROM messages WHERE client_key = ?').get(String(req.body.client_key).slice(0, 64));
   const m = postMessage(c, req.user.id, { body, clientKey: req.body?.client_key ? String(req.body.client_key).slice(0, 64) : null });
   announce(c, m);
+  // @mentions reach the person's Inbox (and a desktop notification), even in busy group chats
+  if (fresh) {
+    const members = new Set(memberIds(c));
+    const mentioned = [...new Set(extractMentions(body))].filter((u) => members.has(u) && u !== req.user.id);
+    const where = c.kind === 'team' ? 'Everyone' : c.kind === 'group' ? (c.name || 'a group chat') : 'a direct message';
+    const text = body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1');
+    if (mentioned.length) notify(mentioned, { actorId: req.user.id, taskId: null, type: 'mention', message: `${req.user.name} mentioned you in ${where}: “${text.slice(0, 120)}${text.length > 120 ? '…' : ''}”`, link: `chat:${c.id}` });
+  }
   res.status(201).json(messageOut(m));
 });
 
@@ -240,6 +253,8 @@ r.post('/conversations/:id/read', (req, res) => {
   if (!isMember(id, req.user.id)) return bad(res, 'Chat not found', 404);
   const last = Number(req.body?.last_id) || db.prepare('SELECT COALESCE(MAX(id), 0) m FROM messages WHERE conversation_id = ?').get(id).m;
   db.prepare('INSERT INTO conversation_members (conversation_id, user_id, last_read_id) VALUES (?, ?, ?) ON CONFLICT(conversation_id, user_id) DO UPDATE SET last_read_id = MAX(last_read_id, excluded.last_read_id)').run(id, req.user.id, last);
+  const c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(id);
+  if (c.kind !== 'team') toMembers(c, 'conversation:read', { conversation_id: id, user_id: req.user.id, last_id: last });
   res.json({ ok: true });
 });
 
@@ -267,6 +282,60 @@ r.delete('/messages/:id', (req, res) => {
   toMembers(db.prepare('SELECT * FROM conversations WHERE id = ?').get(m.conversation_id), 'message:deleted', { id: m.id, conversation_id: m.conversation_id });
   res.json({ ok: true });
 });
+
+const EMOJI = ['👍', '❤️', '😂', '🎉', '👀', '✅', '🙏', '😮'];
+/** Toggle an emoji reaction on a message. */
+r.post('/messages/:id/reactions', (req, res) => {
+  const m = db.prepare('SELECT * FROM messages WHERE id = ?').get(Number(req.params.id));
+  if (!m || !isMember(m.conversation_id, req.user.id)) return bad(res, 'Message not found', 404);
+  const emoji = String(req.body?.emoji || '');
+  if (!EMOJI.includes(emoji)) return bad(res, 'Unknown reaction');
+  const had = db.prepare('SELECT 1 FROM message_reactions WHERE message_id = ? AND user_id = ? AND emoji = ?').get(m.id, req.user.id, emoji);
+  if (had) db.prepare('DELETE FROM message_reactions WHERE message_id = ? AND user_id = ? AND emoji = ?').run(m.id, req.user.id, emoji);
+  else db.prepare('INSERT INTO message_reactions (message_id, user_id, emoji) VALUES (?, ?, ?)').run(m.id, req.user.id, emoji);
+  const out = messageOut(m);
+  toMembers(db.prepare('SELECT * FROM conversations WHERE id = ?').get(m.conversation_id), 'message:updated', out);
+  res.json(out);
+});
+
+/** The chats this person can read (for search and the files list). */
+const myConversationIds = (userId) => db.prepare(`SELECT id FROM conversations WHERE kind = 'team' OR id IN (SELECT conversation_id FROM conversation_members WHERE user_id = ?)`).all(userId).map((c) => c.id);
+const like = (q) => `%${q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+
+/** One search over tasks, messages, documents, people and projects. */
+r.get('/search', (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 100);
+  if (q.length < 2) return res.json({ tasks: [], messages: [], files: [], people: [], projects: [] });
+  const L = like(q);
+  const convs = myConversationIds(req.user.id);
+  const inConvs = convs.length ? `IN (${convs.map(() => '?').join(',')})` : 'IN (NULL)';
+  const num = /^#?\d+$/.test(q) ? Number(q.replace('#', '')) : -1;
+  const tasks = hydrate(db.prepare(`SELECT * FROM tasks WHERE id = ? OR title LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' ORDER BY (status = 'done'), (id = ?) DESC, updated_at DESC LIMIT 12`).all(num, L, L, num));
+  const messages = db.prepare(`SELECT m.* FROM messages m WHERE m.kind = 'text' AND m.conversation_id ${inConvs} AND m.body LIKE ? ESCAPE '\\' ORDER BY m.id DESC LIMIT 12`).all(...convs, L).map(messageOut);
+  const files = db.prepare(`SELECT a.*, t.title task_title, m.conversation_id FROM attachments a LEFT JOIN tasks t ON t.id = a.task_id LEFT JOIN messages m ON m.id = a.message_id
+    WHERE a.name LIKE ? ESCAPE '\\' AND (a.task_id IS NOT NULL OR m.conversation_id ${inConvs}) ORDER BY a.id DESC LIMIT 12`).all(L, ...convs).map((a) => ({ ...attachmentOut(a), task_title: a.task_title, conversation_id: a.conversation_id }));
+  const people = db.prepare(`SELECT id, name, email, title, color, avatar, role, active FROM users WHERE active = 1 AND (name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\') ORDER BY name LIMIT 8`).all(L, L, L);
+  const projects = db.prepare(`SELECT id, name, color, description FROM projects WHERE name LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' ORDER BY archived, name LIMIT 8`).all(L, L);
+  res.json({ tasks, messages, files, people, projects });
+});
+
+/** Every document this person can see: attached to tasks, or shared in their chats. */
+r.get('/files', (req, res) => {
+  const convs = myConversationIds(req.user.id);
+  const inConvs = convs.length ? `IN (${convs.map(() => '?').join(',')})` : 'IN (NULL)';
+  const q = String(req.query.q || '').trim();
+  const where = q ? `AND a.name LIKE ? ESCAPE '\\'` : '';
+  const rows = db.prepare(`SELECT a.*, t.title task_title, t.project_id, m.conversation_id FROM attachments a LEFT JOIN tasks t ON t.id = a.task_id LEFT JOIN messages m ON m.id = a.message_id
+    WHERE (a.task_id IS NOT NULL OR m.conversation_id ${inConvs}) ${where} ORDER BY a.id DESC LIMIT 500`).all(...convs, ...(q ? [like(q)] : []));
+  res.json({ files: rows.map((a) => ({ ...attachmentOut(a), task_title: a.task_title, project_id: a.project_id, conversation_id: a.conversation_id })), used: storageUsed(), quota: TEAM_QUOTA });
+});
+
+/** "Typing…" in a chat (sent over the live connection). */
+export function relayTyping(userId, convId) {
+  const c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(Number(convId));
+  if (!c || !isMember(c.id, userId)) return;
+  memberIds(c).filter((u) => u !== userId).forEach((u) => sendToUserInTeam(u, 'chat:typing', { conversation_id: c.id, user_id: userId }));
+}
 
 // ---- calls -----------------------------------------------------------------
 /** STUN/TURN servers for calls. A TURN relay (QC_TURN_URL…) lets calls connect through strict office firewalls. */
