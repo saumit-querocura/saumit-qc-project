@@ -3,11 +3,12 @@ import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { logoOf } from '../brand.js';
 import { addDays, dueInfo, PRIORITY, sortTasks, timeAgo, toDateStr, todayStr } from '../lib.js';
-import { Avatar, Check, Icon } from '../components/ui.jsx';
+import { Avatar, Check, CountUp, Icon } from '../components/ui.jsx';
 import { DeclineModal } from '../components/assign.jsx';
 import { LaunchChecklist } from '../components/Launch.jsx';
 import { GettingStarted } from '../components/Onboarding.jsx';
-import { personalStats, tipOfTheDay } from '../achievements.js';
+import { chime, personalStats, tipOfTheDay } from '../achievements.js';
+import { celebrate } from '../celebrate.js';
 
 const DAILY_GOAL = 3;
 const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
@@ -77,6 +78,14 @@ export default function Home({ onQuickAdd }) {
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const n = moved.length;
+  const { toast: say } = useStore();
+  useEffect(() => {
+    if (n < DAILY_GOAL) return;
+    const k = `qc.goal.${me.id}.${today}`;
+    try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch { return; }
+    celebrate(); chime('achievement');
+    say(`🎯 Daily goal reached: ${n} tasks moved forward today!`, 'success');
+  }, [n, me.id, today, say]);
   const goal = Math.max(DAILY_GOAL, n);
   const pct = Math.min(1, n / DAILY_GOAL);
   const overdue = upNext.filter((t) => dueInfo(t)?.overdue).length;
@@ -101,9 +110,9 @@ export default function Home({ onQuickAdd }) {
           </div>
         </div>
         <div className="home-stats">
-          <Ring pct={pct} label={`${n}/${goal}`} sub="moved forward" />
-          <div className="home-stat"><b>{streak}</b><span>{streak === 1 ? 'day streak' : 'day streak'}</span><i className="flame" aria-hidden="true">{streak >= 3 ? '🔥' : '✨'}</i></div>
-          <div className="home-stat"><b>{weekDone}</b><span>this week</span></div>
+          <Ring pct={pct} label={<><CountUp value={n} />/{goal}</>} sub="moved forward" done={n >= DAILY_GOAL} />
+          <div className="home-stat"><b><CountUp value={streak} /></b><span>{streak === 1 ? 'day streak' : 'day streak'}</span><i className="flame" aria-hidden="true">{streak >= 3 ? '🔥' : '✨'}</i></div>
+          <div className="home-stat"><b><CountUp value={weekDone} /></b><span>this week</span></div>
         </div>
       </section>
 
@@ -204,15 +213,19 @@ export default function Home({ onQuickAdd }) {
   );
 }
 
-function Ring({ pct, label, sub }) {
+function Ring({ pct, label, sub, done }) {
   const r = 34, c = 2 * Math.PI * r;
+  // Draw from empty on first show, then follow progress
+  const [shown, setShown] = useState(0);
+  useEffect(() => { const t = setTimeout(() => setShown(pct), 60); return () => clearTimeout(t); }, [pct]);
+  pct = shown;
   return (
-    <div className="ring">
+    <div className={`ring ${done ? 'goal-done' : ''}`}>
       <svg viewBox="0 0 80 80" width="88" height="88" aria-hidden="true">
         <circle cx="40" cy="40" r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="8" />
         <circle cx="40" cy="40" r={r} fill="none" stroke="url(#ringGrad)" strokeWidth="8" strokeLinecap="round"
           strokeDasharray={c} strokeDashoffset={c * (1 - pct)} transform="rotate(-90 40 40)" style={{ transition: 'stroke-dashoffset 0.8s cubic-bezier(.2,.8,.2,1)' }} />
-        <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7ee0d4" /><stop offset="1" stopColor="#2f8fd1" /></linearGradient></defs>
+        <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style={{ stopColor: 'var(--mint)' }} /><stop offset="1" style={{ stopColor: 'var(--accent)' }} /></linearGradient></defs>
       </svg>
       <div className="ring-label"><b>{label}</b><span>{sub}</span></div>
     </div>

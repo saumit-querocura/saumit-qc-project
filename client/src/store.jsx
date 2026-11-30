@@ -115,7 +115,7 @@ export function StoreProvider({ children }) {
 
   const toast = useCallback((message, kind = 'info', action) => {
     const id = Math.random().toString(36).slice(2);
-    setToasts((t) => [...t, { id, message, kind, action }]);
+    setToasts((t) => [...t, { id, message, kind, action }].slice(-3)); // at most three at a time, newest last
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'error' ? 6000 : 4000);
   }, []);
 

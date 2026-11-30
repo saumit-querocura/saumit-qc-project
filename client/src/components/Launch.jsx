@@ -16,6 +16,12 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.5.0': [
+    ['bolt', 'Faster for everyone, even with thousands of teams on one server'],
+    ['check', 'Satisfying details: ticks draw themselves, numbers count up, and your daily goal glows when you hit it'],
+    ['star', 'A small celebration the moment you reach your daily goal'],
+    ['bell', 'Calmer notifications: at most three at a time, each showing how long it stays'],
+  ],
   '2.4.0': [
     ['star', 'A guided tour of the whole app, highlighting the real buttons as it goes (replay it from Help)'],
     ['lock', 'Forgot your password? Get a reset link by email; plus “Sign out of all other devices”'],

@@ -1,6 +1,6 @@
 // Summaries & digests: everything here is computed on this server from the
 // team's own data with rules and templates. Nothing is sent to outside services.
-import { db, getSetting, setSetting, forEachTeam, teamTimeZone, tzOffsetMinutes, currentTeamId } from './db.js';
+import { db, getSetting, setSetting, forEachTeam, teamTimeZone, tzOffsetMinutes, currentTeamId, teamsDue, setTeamNext } from './db.js';
 import { hydrate, notify, riskOf } from './services.js';
 
 const STATUS_LABEL = { backlog: 'Backlog', todo: 'To do', in_progress: 'In progress', review: 'In review', done: 'Done' };
@@ -335,8 +335,7 @@ export function saveDigestSettings({ enabled, hour, weekdays_only }) {
  * Checks once a minute, but each team only when its brief could be due: every team remembers the next
  * moment worth checking (its brief hour, or the start of its next day), so thousands of teams stay cheap.
  */
-const nextCheck = new Map(); // teamId -> ms
-export const digestChanged = (teamId) => nextCheck.delete(teamId);
+export const digestChanged = (teamId) => setTeamNext('digest', teamId, 0);
 const msUntilLocal = (now, hour) => {
   const w = wall(now);
   const target = Date.UTC(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate(), hour, 0, 0);
@@ -356,11 +355,11 @@ export function startDigestScheduler() {
       for (const u of active) notify([u.id], { actorId: null, taskId: null, type: 'digest', message: morningBrief(u.id, now) });
     }
     // Next time this team needs a look: its brief hour (tomorrow if today's is done or passed)
-    nextCheck.set(teamId, Date.now() + Math.max(60e3, msUntilLocal(now, cfg.hour)));
+    setTeamNext('digest', teamId, Date.now() + Math.max(60e3, msUntilLocal(now, cfg.hour)));
   };
   const tick = () => {
-    const t = Date.now();
-    forEachTeam(null, (id) => (nextCheck.get(id) ?? 0) <= t, tickTeam);
+    const due = new Set(teamsDue('digest'));
+    forEachTeam(null, (id) => due.has(id), tickTeam);
   };
   tick();
   return setInterval(tick, 60 * 1000);

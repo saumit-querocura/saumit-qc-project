@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import nodemailer from 'nodemailer';
-import bcrypt from 'bcryptjs';
+import { hashPassword } from './hashing.js';
 import { accounts, now } from './db.js';
 
 accounts.exec(`
@@ -49,11 +49,13 @@ export async function requestReset(email) {
 }
 
 /** Set a new password with a reset link. Signs the account out everywhere. Returns the account or an error. */
-export function completeReset(token, password) {
+export async function completeReset(token, password) {
   if (!token || String(password || '').length < 8) return { error: 'Choose a password of at least 8 characters' };
-  const row = accounts.prepare('SELECT * FROM password_resets WHERE token_hash = ?').get(hash(String(token)));
+  // Used up the moment it's checked, so the same link can never work twice (even with two quick clicks)
+  const row = accounts.prepare('DELETE FROM password_resets WHERE token_hash = ? RETURNING *').get(hash(String(token)));
   if (!row || row.expires_at < now()) return { error: 'That reset link has expired or was already used. Ask for a new one.' };
-  accounts.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(bcrypt.hashSync(String(password), 10), row.user_id);
+  const hashed = await hashPassword(password);
+  accounts.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(hashed, row.user_id);
   accounts.prepare('DELETE FROM password_resets WHERE user_id = ?').run(row.user_id);
   return { account: accounts.prepare('SELECT * FROM users WHERE id = ?').get(row.user_id) };
 }

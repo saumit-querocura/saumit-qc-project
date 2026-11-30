@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
+import { openTeamCount } from './db.js';
 import { db, accounts, now, localDay, tx, purgeWal, sqlLocal, inTeam, currentTeam, refreshCurrentTeam, newInviteCode, isValidTimeZone, serverTimeZone, teamDb, teamDbPath, closeTeamDb, closeAll, forEachTeam, allTeamIds } from './db.js';
 import { signToken, publicUser, requireAuth, requireRole, teamScope, teamAccess } from './auth.js';
 import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dropFromTeam } from './realtime.js';
@@ -18,6 +19,7 @@ import { createBackup, listBackups, startBackupSchedule, integrityOk, backupDir,
 import { cleanBrand, teamPublic } from './brand.js';
 import { STARTERS, starterList } from './starters.js';
 import { requestReset, completeReset, resetAvailable } from './mail.js';
+import { hashPassword, verifyPassword, DUMMY_HASH, stopHashing } from './hashing.js';
 import { vapidPublicKey, saveSubscription, removeSubscription } from './push.js';
 import { notify } from './services.js';
 import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, startDigestScheduler, digestChanged } from './digest.js';
@@ -28,6 +30,11 @@ const VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json
 const PALETTE = ['#0e8f83', '#7c6fdb', '#2f8fd1', '#f0765a', '#e0a52c', '#5fc9bd', '#c0508a', '#3e7d4f'];
 
 const app = express();
+// Errors thrown in async route handlers go to the error handler (Express 4 doesn't do this by itself)
+for (const m of ['get', 'post', 'patch', 'put', 'delete']) {
+  const orig = app[m].bind(app);
+  app[m] = (route, ...fns) => (fns.length ? orig(route, ...fns.map((f) => (f?.constructor?.name === 'AsyncFunction' ? (req, res, next) => f(req, res, next).catch(next) : f))) : orig(route));
+}
 // Behind a tunnel or reverse proxy on this machine (Cloudflare Tunnel, Caddy, nginx), trust the
 // forwarded client address from the local proxy only, so per-person rate limits keep working.
 // In the cloud (behind the host's load balancer) set QC_TRUST_PROXY to the number of proxy hops, e.g. 1.
@@ -71,7 +78,8 @@ app.get('/api/health', (_req, res) => {
   const teams = accounts.prepare('SELECT COUNT(*) c FROM teams').get().c;
   // Older desktop apps look for one team here; report the only team when a server has just one.
   const only = teams === 1 ? accounts.prepare('SELECT * FROM teams LIMIT 1').get() : null;
-  res.json({ ok: true, app: 'x-factor', version: VERSION, multi_team: true, cloud: CLOUD, password_reset: resetAvailable(), teams, team: only?.name || null, team_id: only?.uid || null, needs_setup: false });
+  res.json({ ok: true, app: 'x-factor', version: VERSION, multi_team: true, cloud: CLOUD, password_reset: resetAvailable(), teams,
+    ...(process.env.QC_DEBUG_STATS === '1' ? { open_teams: openTeamCount(), rss_mb: Math.round(process.memoryUsage().rss / 1e6) } : {}), team: only?.name || null, team_id: only?.uid || null, needs_setup: false });
 });
 
 const MAX_TEAMS_PER_PERSON = Number(process.env.QC_MAX_TEAMS || 25);
@@ -134,7 +142,7 @@ function signupLimit(req, res, next) {
   next();
 }
 
-app.post('/api/auth/register', rateLimit, signupLimit, (req, res) => {
+app.post('/api/auth/register', rateLimit, signupLimit, async (req, res) => {
   const { name, email, password, invite_code } = req.body || {};
   if (!name?.trim() || !email?.trim() || !password) return bad(res, 'Name, email and password are required');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad(res, 'Enter a valid email');
@@ -142,9 +150,11 @@ app.post('/api/auth/register', rateLimit, signupLimit, (req, res) => {
   const invite = invite_code ? findTeamByCode(invite_code) : null;
   if (invite_code && !invite) return bad(res, 'That team invite code is not valid. Ask the team for a new link.', 403);
   if (accounts.prepare('SELECT 1 FROM users WHERE email = ?').get(email.trim())) return bad(res, 'An account with that email already exists. Sign in instead.', 409);
+  const hashed = await hashPassword(password);
+  if (accounts.prepare('SELECT 1 FROM users WHERE email = ?').get(email.trim())) return bad(res, 'An account with that email already exists. Sign in instead.', 409);
   const count = accounts.prepare('SELECT COUNT(*) c FROM users').get().c;
   const info = accounts.prepare('INSERT INTO users (email, name, password_hash, color) VALUES (?, ?, ?, ?)').run(
-    email.trim(), name.trim().slice(0, 80), bcrypt.hashSync(password, 10), PALETTE[count % PALETTE.length]);
+    email.trim(), name.trim().slice(0, 80), hashed, PALETTE[count % PALETTE.length]);
   const account = accounts.prepare('SELECT * FROM users WHERE id = ?').get(Number(info.lastInsertRowid));
   if (invite) addMember(invite.id, account);
   res.status(201).json({ token: signToken(account), user: publicUser(account), teams: teamList(account.id), joined: invite ? invite.id : null });
@@ -156,16 +166,17 @@ app.post('/api/auth/forgot', rateLimit, (req, res) => {
   requestReset(req.body?.email).catch((e) => console.error('Reset email failed:', e.message));
   res.json({ ok: true });
 });
-app.post('/api/auth/reset', rateLimit, (req, res) => {
-  const r = completeReset(req.body?.token, req.body?.password);
+app.post('/api/auth/reset', rateLimit, async (req, res) => {
+  const r = await completeReset(req.body?.token, req.body?.password);
   if (r.error) return bad(res, r.error);
   res.json({ token: signToken(r.account), user: publicUser(r.account), teams: teamList(r.account.id) });
 });
 
-app.post('/api/auth/login', rateLimit, (req, res) => {
+app.post('/api/auth/login', rateLimit, async (req, res) => {
   const { email, password } = req.body || {};
   const account = accounts.prepare('SELECT * FROM users WHERE email = ?').get(String(email || '').trim());
-  if (!account || !bcrypt.compareSync(String(password || ''), account.password_hash)) return bad(res, 'Wrong email or password', 401);
+  const ok = await verifyPassword(password, account?.password_hash || DUMMY_HASH);
+  if (!account || !ok) return bad(res, 'Wrong email or password', 401);
   accounts.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), account.id);
   res.json({ token: signToken(account), user: publicUser(account), teams: teamList(account.id) });
 });
@@ -187,7 +198,7 @@ app.use('/api', (req, res, next) => {
 app.get('/api/me', (req, res) => res.json({ ...publicUser(req.account), teams: teamList(req.account.id) }));
 
 /** Name, photo, colour and password belong to the person and show in every team they are in. */
-app.patch('/api/me', (req, res) => {
+app.patch('/api/me', async (req, res) => {
   const { name, title, color, current_password, new_password, avatar } = req.body || {};
   const a = req.account;
   if (avatar !== undefined) {
@@ -196,9 +207,9 @@ app.patch('/api/me', (req, res) => {
   }
   if (color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(String(color))) return bad(res, 'Pick a colour');
   if (new_password) {
-    if (!bcrypt.compareSync(String(current_password || ''), a.password_hash)) return bad(res, 'Current password is incorrect', 403);
+    if (!(await verifyPassword(current_password, a.password_hash))) return bad(res, 'Current password is incorrect', 403);
     if (new_password.length < 8) return bad(res, 'New password must be at least 8 characters');
-    accounts.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(bcrypt.hashSync(new_password, 10), a.id);
+    accounts.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(await hashPassword(new_password), a.id);
   }
   accounts.prepare('UPDATE users SET name = ?, color = ?, avatar = ? WHERE id = ?').run(name?.trim()?.slice(0, 80) || a.name, color || a.color, avatar === undefined ? a.avatar : avatar, a.id);
   const fresh = accounts.prepare('SELECT * FROM users WHERE id = ?').get(a.id);
@@ -393,13 +404,13 @@ app.delete('/api/users/:id', requireRole('admin'), (req, res) => {
  * Set a temporary password for someone who is locked out. Accounts are shared across teams, so this is only
  * allowed when the person belongs to this team alone (no admin can take over an account used elsewhere).
  */
-app.post('/api/users/:id/reset-password', requireRole('admin'), (req, res) => {
+app.post('/api/users/:id/reset-password', requireRole('admin'), async (req, res) => {
   const id = Number(req.params.id);
   if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(id)) return bad(res, 'User not found', 404);
   const teams = accounts.prepare('SELECT COUNT(*) c FROM memberships WHERE user_id = ?').get(id).c;
   if (teams > 1) return bad(res, 'This person is also in other teams, so only they can change their password (Settings → Password).', 403);
   const temp = crypto.randomBytes(6).toString('base64url');
-  accounts.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(bcrypt.hashSync(temp, 10), id);
+  accounts.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(await hashPassword(temp), id);
   res.json({ temporary_password: temp });
 });
 
@@ -707,7 +718,7 @@ function shutdown(signal) {
   console.log(`${signal} received, shutting down…`);
   timers.forEach(clearInterval);
   closeRealtime();
-  const done = () => closeAll();
+  const done = () => { stopHashing(); closeAll(); };
   // Inside the desktop app (host mode) the app decides when to exit; standalone we exit ourselves.
   const embedded = !!process.versions.electron;
   return new Promise((resolve) => {

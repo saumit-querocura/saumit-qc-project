@@ -1,6 +1,6 @@
 // My Day planner, reminders, templates and saved views.
 import { Router } from 'express';
-import { db, now, tx, localDay, allTeamIds, inTeam, currentTeamId } from '../db.js';
+import { db, now, tx, localDay, inTeam, currentTeamId, teamsDue, setTeamNext, NEVER } from '../db.js';
 import { broadcast } from '../realtime.js';
 import { hydrate, notify, getTask, setAssignees, setLabels, logActivity } from '../services.js';
 import { requireRole } from '../auth.js';
@@ -81,18 +81,15 @@ r.delete('/reminders/:id', (req, res) => {
 });
 
 /** Called every 30 seconds by the server: deliver reminders that are due. */
-// Each team's next reminder time is remembered, so the 30-second check only opens teams with one due.
-const nextReminder = new Map(); // teamId -> ms (Infinity = none)
-export const remindersChanged = (teamId) => nextReminder.delete(teamId);
+// Each team's next reminder time is stored with the team, so the 30-second check only opens teams with one due.
+export const remindersChanged = (teamId) => setTeamNext('reminder', teamId, 0);
 export function deliverAllReminders() {
-  const t = Date.now();
-  for (const id of allTeamIds()) {
-    if ((nextReminder.get(id) ?? 0) > t) continue;
+  for (const id of teamsDue('reminder')) {
     try {
       inTeam(id, () => {
         deliverDueReminders();
         const next = db.prepare('SELECT MIN(remind_at) m FROM reminders WHERE sent_at IS NULL').get().m;
-        nextReminder.set(id, next ? new Date(next).getTime() : Infinity);
+        setTeamNext('reminder', id, next ? new Date(next).getTime() : NEVER);
       });
     } catch (e) { console.error(`Reminders for team ${id}:`, e); }
   }

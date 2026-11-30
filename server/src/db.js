@@ -52,6 +52,15 @@ CREATE TABLE IF NOT EXISTS memberships (
 CREATE INDEX IF NOT EXISTS idx_memberships_user ON memberships(user_id);
 `);
 
+// When each team next needs a background check (ms since 1970), so no team is opened just to find out
+for (const [col, ddl] of [['next_reminder_at', 'INTEGER NOT NULL DEFAULT 0'], ['next_digest_at', 'INTEGER NOT NULL DEFAULT 0']]) {
+  if (!accounts.prepare('PRAGMA table_info(teams)').all().some((c) => c.name === col)) accounts.exec(`ALTER TABLE teams ADD COLUMN ${col} ${ddl}`);
+}
+accounts.exec('CREATE INDEX IF NOT EXISTS idx_teams_next_reminder ON teams(next_reminder_at); CREATE INDEX IF NOT EXISTS idx_teams_next_digest ON teams(next_digest_at);');
+export const NEVER = 8.64e15;
+export const teamsDue = (col, at = Date.now()) => accounts.prepare(`SELECT id FROM teams WHERE ${col === 'digest' ? 'next_digest_at' : 'next_reminder_at'} <= ? ORDER BY id`).all(at).map((t) => t.id);
+export const setTeamNext = (col, teamId, at) => accounts.prepare(`UPDATE teams SET ${col === 'digest' ? 'next_digest_at' : 'next_reminder_at'} = ? WHERE id = ?`).run(Math.round(at), teamId);
+
 export function accountSetting(key, fallback = null) {
   const row = accounts.prepare('SELECT value FROM settings WHERE key = ?').get(key);
   return row ? row.value : fallback;
@@ -315,14 +324,21 @@ const pool = new Map();
 const als = new AsyncLocalStorage();
 export const teamDbPath = (teamId) => path.join(TEAMS_DIR, `${Number(teamId)}.db`);
 // With thousands of teams, keep only the most recently used databases open; the rest reopen on demand.
-const MAX_OPEN = Number(process.env.QC_OPEN_TEAMS || 300);
+const MAX_OPEN = Number(process.env.QC_OPEN_TEAMS || 500);
+// Bump whenever initTeamSchema changes (new tables or columns)
+const SCHEMA_VERSION = 7;
 export function teamDb(teamId) {
   const id = Number(teamId);
   let d = pool.get(id);
   if (d) { pool.delete(id); pool.set(id, d); return d; } // most recently used goes to the end
   d = new DatabaseSync(teamDbPath(id));
   d.exec(PRAGMAS);
-  initTeamSchema(d);
+  d.exec('PRAGMA cache_size = -512'); // 512 KB page cache per open team (500 open teams ≈ 350 MB in all)
+  // Set up / upgrade the tables only when this file is behind (reopening a current file is instant)
+  if (d.prepare('PRAGMA user_version').get().user_version !== SCHEMA_VERSION) {
+    initTeamSchema(d);
+    d.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+  }
   pool.set(id, d);
   if (pool.size > MAX_OPEN) {
     const busy = als.getStore()?.team?.id;
@@ -368,11 +384,30 @@ export function forEachTeam(fn, only = null, withId = null) {
   }
 }
 
+// Compiled queries are reused (compiling SQL is a big part of a request's cost). Bounded per database.
+const stmtCache = new WeakMap();
+function cachedPrepare(d) {
+  let m = stmtCache.get(d);
+  if (!m) { m = new Map(); stmtCache.set(d, m); }
+  return (sql) => {
+    let st = m.get(sql);
+    if (!st) {
+      if (m.size > 400) m.clear(); // queries with long IN (...) lists vary; don't let them pile up
+      st = d.prepare(sql);
+      m.set(sql, st);
+    }
+    return st;
+  };
+}
+const rawPrepare = accounts.prepare.bind(accounts);
+accounts.prepare = cachedPrepare({ prepare: rawPrepare });
+
 /** The current team's database. Existing code keeps using `db.prepare(...)` unchanged. */
 export const db = new Proxy({}, {
   get(_t, key) {
     const d = als.getStore()?.db;
     if (!d) throw new Error('No team selected for this operation');
+    if (key === 'prepare') return cachedPrepare(d);
     const v = d[key];
     return typeof v === 'function' ? v.bind(d) : v;
   },
@@ -414,8 +449,14 @@ export function isValidTimeZone(tz) {
   try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; }
 }
 /** Minutes the team's clock is ahead of UTC at that moment. */
+const fmtCache = new Map(); // building a formatter is slow; keep one per time zone
+const fmtFor = (tz) => {
+  let f = fmtCache.get(tz);
+  if (!f) { f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }); fmtCache.set(tz, f); }
+  return f;
+};
 export function tzOffsetMinutes(date = new Date(), tz = teamTimeZone()) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  const parts = Object.fromEntries(fmtFor(tz)
     .formatToParts(date).filter((p) => p.type !== 'literal').map((p) => [p.type, Number(p.value)]));
   const asUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour % 24, parts.minute, parts.second);
   return Math.round((asUtc - Math.floor(date.getTime() / 1000) * 1000) / 60000);
