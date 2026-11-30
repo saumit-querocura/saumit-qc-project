@@ -267,6 +267,14 @@ function initTeamSchema(d) {
   // Optional times of day: "due by 17:00", or a session that runs 14:00 → 16:30
   addColumn('tasks', 'start_time', 'start_time TEXT');
   addColumn('tasks', 'due_time', 'due_time TEXT');
+  // Replies and reactions on task comments
+  addColumn('comments', 'parent_id', 'parent_id INTEGER REFERENCES comments(id) ON DELETE CASCADE');
+  d.exec(`CREATE TABLE IF NOT EXISTS comment_reactions (
+    comment_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    emoji TEXT NOT NULL,
+    PRIMARY KEY (comment_id, user_id, emoji)
+  )`);
   d.exec(`
   CREATE TABLE IF NOT EXISTS conversations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -326,7 +334,7 @@ export const teamDbPath = (teamId) => path.join(TEAMS_DIR, `${Number(teamId)}.db
 // With thousands of teams, keep only the most recently used databases open; the rest reopen on demand.
 const MAX_OPEN = Number(process.env.QC_OPEN_TEAMS || 500);
 // Bump whenever initTeamSchema changes (new tables or columns)
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 export function teamDb(teamId) {
   const id = Number(teamId);
   let d = pool.get(id);

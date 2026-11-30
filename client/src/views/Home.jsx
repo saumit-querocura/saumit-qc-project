@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
-import { logoOf } from '../brand.js';
+import { logoOf, useDark } from '../brand.js';
 import { addDays, dueInfo, PRIORITY, sortTasks, timeAgo, toDateStr, todayStr } from '../lib.js';
 import { Avatar, Check, CountUp, Icon } from '../components/ui.jsx';
 import { DeclineModal } from '../components/assign.jsx';
@@ -94,12 +94,13 @@ export default function Home({ onQuickAdd }) {
     : n ? `You've moved ${n} ${n === 1 ? 'task' : 'tasks'} forward. ${DAILY_GOAL - n} more for your daily goal.`
     : upNext.length ? 'Move 3 tasks forward today: tick a step, update progress or finish one.' : 'Your plate is clear.';
 
+  const dark = useDark();
   return (
     <div className="content home">
       <section className="home-hero">
-        <img className="hero-mark" src={logoOf(team?.brand)} alt="" />
+        <img className="hero-mark" src={logoOf(team?.brand, dark)} alt="" />
         <div className="home-hero-copy">
-          <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}{team?.brand?.tagline && <span className="hero-tagline"> · {team.brand.tagline}</span>}</p>
           <h1>{greet}, <span>{me.name.split(' ')[0]}</span>.</h1>
           <p className="lede">{mood}{overdue ? ` ${overdue} ${overdue === 1 ? 'thing is' : 'things are'} overdue; start there.` : atRisk ? ` ${atRisk} ${atRisk === 1 ? 'task is' : 'tasks are'} due soon but less than half done.` : ''}</p>
           <p className="tip"><Icon name="bolt" size={13} /> {tipOfTheDay()}</p>

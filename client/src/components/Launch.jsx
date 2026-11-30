@@ -16,6 +16,13 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.8.0': [
+    ['comment', 'Reply to comments on a task, and react to them with emoji'],
+    ['checklist', 'Turn the points in a description into a checklist: edit them first, then add them in one click'],
+    ['activity', 'Catch-up summary shows what the task is about and offers a tidier description you can fine-tune'],
+    ['phone', 'Calls: add people mid-call, choose your microphone, camera and speakers, see who is talking, and go full window'],
+    ['star', 'Branding: your tagline now shows in the sidebar, on Home and on invites; dark-mode logo used everywhere; option to hide the X-factor name'],
+  ],
   '2.7.0': [
     ['phone', 'Calls: fixed sound not playing, so you now hear the other person straight away'],
     ['video', 'Sharper video from the first second (HD), and clear text when sharing your screen'],

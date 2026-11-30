@@ -90,7 +90,9 @@ export function getTaskDetail(id) {
   if (!task) return null;
   task.checklist = db.prepare('SELECT * FROM checklist_items WHERE task_id = ? ORDER BY position, id').all(id).map((c) => ({ ...c, done: !!c.done }));
   task.subtasks = hydrate(db.prepare('SELECT * FROM tasks WHERE parent_id = ? ORDER BY position, id').all(id));
-  task.comments = db.prepare('SELECT * FROM comments WHERE task_id = ? ORDER BY created_at').all(id);
+  const reacts = {};
+  for (const r of db.prepare('SELECT r.comment_id, r.emoji, r.user_id FROM comment_reactions r JOIN comments c ON c.id = r.comment_id WHERE c.task_id = ? ORDER BY r.rowid').all(id)) ((reacts[r.comment_id] ||= {})[r.emoji] ||= []).push(r.user_id);
+  task.comments = db.prepare('SELECT * FROM comments WHERE task_id = ? ORDER BY created_at, id').all(id).map((c) => ({ ...c, reactions: reacts[c.id] || {} }));
   task.activity = db.prepare('SELECT * FROM activity WHERE task_id = ? ORDER BY created_at DESC, id DESC LIMIT 100').all(id).map((a) => ({ ...a, data: JSON.parse(a.data) }));
   task.blocking = db.prepare('SELECT t.id, t.title, t.status FROM task_dependencies d JOIN tasks t ON t.id = d.task_id WHERE d.blocked_by_id = ?').all(id);
   task.blocked_by_tasks = db.prepare('SELECT t.id, t.title, t.status FROM task_dependencies d JOIN tasks t ON t.id = d.blocked_by_id WHERE d.task_id = ?').all(id);

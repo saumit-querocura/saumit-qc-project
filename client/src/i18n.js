@@ -47,6 +47,18 @@ const PT = {
   'Direct message': 'Mensagem direta', 'No messages yet': 'Nenhuma mensagem ainda', Seen: 'Visto', Sent: 'Enviado', 'Make this a task': 'Transformar em tarefa', React: 'Reagir', Edit: 'Editar', Delete: 'Excluir',
   'Incoming call…': 'Chamada recebida…', 'Incoming video call…': 'Videochamada recebida…', 'Ringing…': 'Chamando…', 'Connecting…': 'Conectando…', Mute: 'Silenciar', Unmute: 'Ativar som', 'Hang up': 'Desligar',
   'Share your screen': 'Compartilhar tela', 'Stop sharing': 'Parar de compartilhar', Answer: 'Atender',
+  // v2.8: description tools, comment threads, calls
+  'Catch-up summary': 'Resumo rápido', "What it's about:": 'Do que se trata:', 'Tidy up the description': 'Arrumar a descrição', 'Use this description': 'Usar esta descrição', 'Keep mine': 'Manter a minha',
+  'Suggested tidy-up: capitals, full stops, spacing, list markers and common typos. Change anything you like, then save it.': 'Sugestão de ajustes: maiúsculas, pontuação, espaços, marcadores de lista e erros comuns. Altere o que quiser e salve.',
+  'Add the remaining point to the checklist': 'Adicionar o ponto restante à lista de verificação', 'Make it a checklist item': 'Transformar em item da lista', 'New checklist items': 'Novos itens da lista de verificação',
+  'from the description; edit, untick or add before saving': 'da descrição; edite, desmarque ou adicione antes de salvar', 'Another item': 'Outro item', 'Click to edit': 'Clique para editar',
+  Reply: 'Responder', 'Add a reaction': 'Adicionar reação', 'Delete this reply?': 'Excluir esta resposta?',
+  'Add people to the call': 'Adicionar pessoas à chamada', 'Add someone to this call': 'Adicionar alguém a esta chamada', 'Search people…': 'Pesquisar pessoas…', 'Nobody matches': 'Ninguém encontrado',
+  'Everyone in the team is already here': 'Toda a equipe já está aqui', 'Calls can have up to 8 people.': 'As chamadas podem ter até 8 pessoas.', 'Microphone, camera and speakers': 'Microfone, câmera e alto-falantes',
+  Devices: 'Dispositivos', Microphone: 'Microfone', Camera: 'Câmera', Speakers: 'Alto-falantes', 'Your choice is remembered for next time.': 'Sua escolha fica salva para a próxima vez.', 'Looking for devices…': 'Procurando dispositivos…',
+  Bigger: 'Maior', Smaller: 'Menor', 'Make the call bigger': 'Aumentar a chamada', 'Make the call smaller': 'Diminuir a chamada', 'Make bigger': 'Aumentar', 'Show everyone': 'Mostrar todos', Minimise: 'Minimizar',
+  'Double-click to make bigger': 'Clique duas vezes para aumentar', 'Double-click to show everyone': 'Clique duas vezes para mostrar todos', "That device is being used by another app": 'Esse dispositivo está sendo usado por outro app', "Couldn't switch to that device": 'Não foi possível trocar para esse dispositivo',
+  'Shown in the sidebar, on Home and on your invite page': 'Aparece na barra lateral, no Início e na página de convite', 'Choose an app name first.': 'Escolha primeiro um nome para o app.',
   // inbox, files, people
   'Mark all read': 'Marcar tudo como lido', 'Clear all': 'Limpar tudo', All: 'Todas', Unread: 'Não lidas', Assignments: 'Atribuições', Mentions: 'Menções', Briefs: 'Resumos', 'Earlier this week': 'No início da semana', Older: 'Mais antigas',
   Everywhere: 'Em todo lugar', 'On tasks': 'Em tarefas', 'In chats': 'Em conversas', 'Added by me': 'Adicionados por mim', Spreadsheets: 'Planilhas', Images: 'Imagens', Other: 'Outros', 'No files yet': 'Nenhum arquivo ainda',
@@ -114,6 +126,16 @@ const PT = {
 
 // Sentences with numbers or names in them
 const PT_RULES = [
+  [/^Make (\d+) checklist items$/, 'Criar $1 itens na lista de verificação'],
+  [/^Turn the (\d+) points into a checklist$/, 'Transformar os $1 pontos em lista de verificação'],
+  [/^Add (\d+) to the checklist$/, 'Adicionar $1 à lista de verificação'],
+  [/^Added (\d+) checklist items?$/, '$1 item(ns) adicionado(s) à lista'],
+  [/^Reply to (.+)…$/, 'Responder a $1…'],
+  [/^Calling (.+)…$/, 'Chamando $1…'],
+  [/^(.+) didn't answer$/, '$1 não atendeu'],
+  [/^ · (\d+) people$/, ' · $1 pessoas'],
+  [/^The description lists (\d+) points?(.*)\.$/, 'A descrição tem $1 ponto(s)$2.'],
+  [/^Hide the (.+) name$/, 'Ocultar o nome $1'],
   [/^(\d+) tasks? (?:is|are) due soon but less than half done\.$/, '$1 tarefa(s) vencem em breve com menos da metade feita.'],
   [/^(\d+) (?:thing is|things are) overdue; start there\.$/, '$1 item(ns) atrasado(s); comece por aí.'],
   [/^Focus on “(.+)”$/, 'Focar em “$1”'],
@@ -129,19 +151,34 @@ const SKIP = '.title, .bubble, .msg-main b, .focus-title, .plan-title, .cl-row b
 const original = new WeakMap();
 const attrOriginal = new WeakMap();
 
+// A team can hide the product name ("Hide X-factor" in Branding): every mention becomes its own app name.
+let alias = null;
+let rewalk = null;
+const PRODUCT_RE = /X-factor/g;
+export function setProductAlias(name) {
+  const next = name && name.trim() ? name.trim() : null;
+  if (next === alias) return;
+  alias = next;
+  if (alias && !rewalk) startI18n(true);
+  rewalk?.();
+}
+
 function translate(text, dict, rules) {
   const t = text.trim();
-  if (!t || t.length > 200) return null;
-  const hit = dict[t] ?? rules.reduce((out, [re, rep]) => out ?? (re.test(t) ? t.replace(re, rep) : null), null);
+  if (!t || t.length > 400) return null;
+  let hit = t.length > 200 || !dict ? null : dict[t] ?? rules.reduce((out, [re, rep]) => out ?? (re.test(t) ? t.replace(re, rep) : null), null);
+  if (alias && (hit ?? t).includes('X-factor')) hit = (hit ?? t).replace(PRODUCT_RE, alias);
   return hit == null ? null : text.replace(t, hit);
 }
 
+let started = false;
 /** Start translating the interface (call once at startup). */
-export function startI18n() {
+export function startI18n(forAlias = false) {
   const lang = getLang();
-  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
-  if (lang === 'en') return;
-  const dict = PT, rules = PT_RULES;
+  if (!forAlias) document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
+  if (started || (lang === 'en' && !forAlias)) return;
+  started = true;
+  const dict = lang === 'pt' ? PT : null, rules = lang === 'pt' ? PT_RULES : [];
   const doText = (n) => {
     if (!n.parentElement || n.parentElement.closest(SKIP)) return;
     const cur = n.data;
@@ -149,6 +186,7 @@ export function startI18n() {
     const src = orig && cur === orig.out ? orig.in : cur; // React may have changed the English text since
     const out = translate(src, dict, rules);
     if (out != null && out !== cur) { original.set(n, { in: src, out }); n.data = out; }
+    else if (out == null && orig && cur === orig.out) { original.delete(n); n.data = src; } // the alias was switched off
   };
   const doAttrs = (el) => {
     if (el.closest?.('[data-no-tr]')) return;
@@ -166,6 +204,7 @@ export function startI18n() {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     for (let n = w.nextNode(); n; n = w.nextNode()) (n.nodeType === 3 ? doText(n) : doAttrs(n));
   };
+  rewalk = () => walk(document.body);
   let queued = new Set(), scheduled = false;
   const flush = () => { scheduled = false; const q = queued; queued = new Set(); q.forEach((n) => n.isConnected && walk(n)); };
   new MutationObserver((list) => {

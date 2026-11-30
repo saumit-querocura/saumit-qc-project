@@ -663,7 +663,7 @@ export function Login() {
       <div className="auth-art">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           {invite ? <TeamMark team={invite} size={46} /> : <img src="./logo.png" alt="" style={{ width: 46, height: 42, objectFit: 'contain' }} />}
-          <div>{invite ? <><div className="brand-name" style={{ fontSize: 24 }}>{invite.name}</div><small style={{ color: '#8f8cab' }}>on {appName(brand)}</small></> : <div className="brand-name" style={{ fontSize: 24 }}>X-<span>factor</span></div>}</div>
+          <div>{invite ? <><div className="brand-name" style={{ fontSize: 24 }}>{invite.name}</div><small style={{ color: '#8f8cab' }}>{brand?.tagline ? `${brand.tagline} · ` : ''}on {appName(brand)}</small></> : <div className="brand-name" style={{ fontSize: 24 }}>X-<span>factor</span></div>}</div>
         </div>
         <div>
           <h1>Teamwork, <span>beautifully organised.</span></h1>

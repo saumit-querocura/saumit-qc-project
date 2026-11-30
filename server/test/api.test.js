@@ -793,3 +793,34 @@ test('admins can check email setup and send themselves a test email', async () =
   assert.equal(JSON.parse(fs.readFileSync(log, 'utf8').trim()).to, 'ada@x.com');
   assert.equal((await call('ada', 'POST', '/admin/email/test')).status, 502, 'limited to one every 30 s');
 });
+
+test('comments: threaded replies notify the thread, and comments take reactions', async () => {
+  const t = await call('ada', 'POST', '/tasks', { title: 'Threaded task', assignee_ids: [ids.ben] });
+  const top = (await call('ben', 'POST', `/tasks/${t.data.id}/comments`, { body: 'Should we use the blue logo?' })).data;
+  const reply = await call('ada', 'POST', `/tasks/${t.data.id}/comments`, { body: 'Yes, the blue one', parent_id: top.id });
+  assert.equal(reply.data.parent_id, top.id);
+  const nested = await call('ben', 'POST', `/tasks/${t.data.id}/comments`, { body: 'Great', parent_id: reply.data.id });
+  assert.equal(nested.data.parent_id, top.id, 'replies to replies stay in one thread');
+  assert.ok((await call('ben', 'GET', '/notifications')).data.some((n) => /replied on “Threaded task”: “Yes, the blue one”/.test(n.message)));
+  const r = await call('cy', 'POST', `/tasks/${t.data.id}/comments/${top.id}/reactions`, { emoji: '👍' });
+  assert.deepEqual(r.data.reactions, { '👍': [ids.cy] });
+  assert.equal((await call('cy', 'POST', `/tasks/${t.data.id}/comments/${top.id}/reactions`, { emoji: 'x' })).status, 400);
+  const d = (await call('ada', 'GET', `/tasks/${t.data.id}`)).data;
+  assert.deepEqual(d.comments.find((c) => c.id === top.id).reactions, { '👍': [ids.cy] });
+  await call('ben', 'DELETE', `/tasks/${t.data.id}/comments/${top.id}`);
+  assert.equal((await call('ada', 'GET', `/tasks/${t.data.id}`)).data.comments.length, 0, 'deleting a comment removes its replies');
+});
+
+test('catch-up: description points and tidy suggestion, and adding many checklist items at once', async () => {
+  const t = await call('ada', 'POST', '/tasks', { title: 'Desc task', description: 'call the printer guy\nbuy paper\nsend teh invoice' });
+  const s = (await call('ada', 'GET', `/tasks/${t.data.id}/summary`)).data;
+  assert.deepEqual(s.description.points.map((p) => p.text), ['Call the printer guy', 'Buy paper', 'Send teh invoice']);
+  assert.equal(s.description.tidy, 'Call the printer guy\nBuy paper\nSend the invoice');
+  assert.ok(s.lines.some((l) => /lists 3 points/.test(l)));
+  const r = await call('ada', 'POST', `/tasks/${t.data.id}/checklist`, { items: [{ text: 'Call the printer guy' }, { text: 'Buy paper', done: true }] });
+  assert.equal(r.status, 201);
+  assert.equal(r.data.length, 2);
+  const s2 = (await call('ada', 'GET', `/tasks/${t.data.id}/summary`)).data;
+  assert.deepEqual(s2.description.points.map((p) => p.on_checklist), [true, true, false]);
+  assert.ok(s2.lines.some((l) => /1 not on the checklist yet/.test(l)));
+});

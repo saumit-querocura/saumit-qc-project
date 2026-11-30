@@ -24,7 +24,7 @@ import { CallLayer } from './components/Calls.jsx';
 import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx';
 import { inviteFromUrl, TeamGate, TeamSwitcher } from './components/Teams.jsx';
 import { HelpCentre, PageTip } from './components/Onboarding.jsx';
-import { logoOf, useTeamBrand } from './brand.js';
+import { logoOf, useDark, useTeamBrand } from './brand.js';
 
 function useAccent(branded) {
   const read = () => { try { return localStorage.getItem('qc.accent') || 'teal'; } catch { return 'teal'; } };
@@ -251,6 +251,7 @@ function TabBar({ onNewTask }) {
 function Connecting() {
   const { signOut, teams, teamId, chooseTeam } = useStore();
   const opening = teams?.find((t) => t.id === teamId);
+  const dark = useDark();
   const [slow, setSlow] = useState(false);
   const [host, setHost] = useState(null);
   useEffect(() => {
@@ -262,7 +263,7 @@ function Connecting() {
   return (
     <div className="connecting">
       <div className="connecting-card">
-        <img src={logoOf(opening?.brand)} alt="" className={hostFailed ? '' : 'breathing'} />
+        <img src={logoOf(opening?.brand, dark)} alt="" className={hostFailed ? '' : 'breathing'} />
         <h2>{hostFailed ? "The team server didn't start" : opening ? `Opening ${opening.name}…` : 'Connecting to your team…'}</h2>
         {hostFailed ? (
           <>

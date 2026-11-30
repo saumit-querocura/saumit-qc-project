@@ -1,5 +1,6 @@
 // White-label theming: a team's logo, colours, font and name re-skin the whole app for its members.
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { setProductAlias } from './i18n.js';
 
 export const DEFAULT_LOGO = './logo.png';
 export const PRODUCT = 'X-factor';
@@ -51,6 +52,20 @@ export function resolveBrand(brand = {}) {
 
 export const appName = (brand) => brand?.app_name || PRODUCT;
 export const logoOf = (brand, dark) => (dark && brand?.logo_dark) || brand?.logo || DEFAULT_LOGO;
+/** The product name to show: the team's own name for the app when it hides X-factor. */
+export const productName = (brand) => (brand?.hide_xfactor && brand?.app_name) || PRODUCT;
+
+const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
+/** True while the app is in dark mode (follows the theme switch and the system setting). */
+export function useDark() {
+  const [dark, setDark] = useState(isDark);
+  useEffect(() => {
+    const o = new MutationObserver(() => setDark(isDark()));
+    o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => o.disconnect();
+  }, []);
+  return dark;
+}
 
 /** The CSS that turns the app into the team's app. */
 export function brandCss(input) {
@@ -109,6 +124,7 @@ export function useTeamBrand(team) {
     el.textContent = team ? brandCss(brand) : '';
     document.documentElement.toggleAttribute('data-branded', !!(brand.primary || brand.preset));
     document.title = team ? `${appName(brand)} · ${team.name}` : PRODUCT;
+    setProductAlias(team && brand.hide_xfactor && brand.app_name ? brand.app_name : null);
     const icon = document.querySelector("link[rel~='icon']");
     if (icon) icon.href = brand.logo || './logo.png';
     return undefined;
