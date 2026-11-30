@@ -114,7 +114,17 @@ To publish a new version later, run `npm run version:set -- 1.7.0`, add a line f
 | `+project` | project (matches the start of the name) | `+website` |
 | `~hours` | estimate | `~2h`, `~0.5` |
 
-## Quick start: one office computer hosts the team (recommended)
+## Reaching the team from anywhere (Tailscale Funnel)
+
+Colleagues work from different networks, so the host laptop is published on the internet with **Tailscale Funnel**. It's free and needs no card. Its address, `https://laptop-n88n18uo.tail37cd2d.ts.net`, is built into the desktop app, and people whose PCs block the app (Smart App Control) can open the same address in a browser.
+
+To set it up on the host (already done):
+1. Install Tailscale and sign in.
+2. In an administrator Command Prompt, run `"C:\Program Files\Tailscale\tailscale.exe" funnel --bg 4300`.
+
+To change the address later, set the repository variable `XFACTOR_SERVER_URL` and publish a new version.
+
+## Quick start: one office computer hosts the team
 
 No separate server setup is needed. The X-factor desktop app can host the team itself.
 
