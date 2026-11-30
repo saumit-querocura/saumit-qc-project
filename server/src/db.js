@@ -255,6 +255,9 @@ function initTeamSchema(d) {
   // 2.1: progress, messages, calls and documents
   addColumn('tasks', 'progress', 'progress INTEGER');
   addColumn('notifications', 'link', 'link TEXT');
+  // Optional times of day: "due by 17:00", or a session that runs 14:00 → 16:30
+  addColumn('tasks', 'start_time', 'start_time TEXT');
+  addColumn('tasks', 'due_time', 'due_time TEXT');
   d.exec(`
   CREATE TABLE IF NOT EXISTS conversations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

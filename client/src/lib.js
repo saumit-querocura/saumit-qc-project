@@ -43,7 +43,21 @@ export function dueInfo(task) {
   else if (diff === -1) text = 'Yesterday';
   else if (diff > 1 && diff < 7) text = parseDate(task.due_date).toLocaleDateString(undefined, { weekday: 'short' });
   else text = parseDate(task.due_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  return { text, overdue: !done && diff < 0, soon: !done && diff >= 0 && diff <= 1, diff };
+  // A due time today that has already passed counts as overdue
+  const nowHm = new Date().toTimeString().slice(0, 5);
+  const late = !done && (diff < 0 || (diff === 0 && !!task.due_time && task.due_time < nowHm));
+  const st = task.start_time, dt = task.due_time;
+  if (task.start_date && task.start_date !== task.due_date) {
+    // Runs over several days: "11 Dec 09:00 → Fri 17:00"
+    const from = parseDate(task.start_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    text = `${from}${st ? ` ${st}` : ''} → ${text}${dt ? ` ${dt}` : ''}`;
+  } else if (task.start_date) {
+    // One day, maybe with a time slot: "Today 14:00–16:30"
+    text = `${text}${st || dt ? ` ${st || ''}${st && dt ? '–' : ''}${dt || ''}` : ''}`;
+  } else if (dt) {
+    text = `${text} ${dt}`; // "Fri 17:00"
+  }
+  return { text, overdue: late, soon: !done && !late && diff >= 0 && diff <= 1, diff };
 }
 
 export function timeAgo(iso) {

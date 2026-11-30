@@ -16,6 +16,12 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.2.0': [
+    ['bell', 'Messages, tasks and calls notify you even when X-factor is closed (browser and phone) or hidden in the tray'],
+    ['phone', 'A call from another of your teams offers to switch so you can answer'],
+    ['flag', 'New tasks: pick the urgency from a menu'],
+    ['calendar', 'Choose “Due by” a date and time, or “From → to” for work that runs over a period'],
+  ],
   '2.1.0': [
     ['search', 'Search everything with Ctrl K: tasks, messages, documents, people and projects'],
     ['paperclip', 'Files: every document shared on tasks and in chats, in one place'],

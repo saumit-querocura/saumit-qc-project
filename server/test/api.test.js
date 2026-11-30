@@ -26,7 +26,7 @@ async function call(who, method, url, body, team = ids.team) {
 
 before(async () => {
   server = spawn(process.execPath, ['--no-warnings', 'src/index.js'], {
-    env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: dataDir, QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_REMINDER_INTERVAL_MS: '300' },
+    env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: dataDir, QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_REMINDER_INTERVAL_MS: '300', QC_PUSH_TEST_LOG: path.join(dataDir, 'push.log') },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';
@@ -650,4 +650,66 @@ test('at risk: due within two days and less than half done', async () => {
   assert.equal(t.data.risk, 'at_risk');
   const ok = await call('ada', 'PATCH', `/tasks/${t.data.id}`, { progress: 80 });
   assert.equal(ok.data.risk, null, 'well under way, so not at risk');
+});
+
+test('push: devices register, and people without X-factor open get notified (messages, tasks, calls)', async () => {
+  assert.match((await call('cy', 'GET', '/push/key', undefined, null)).data.key, /^[A-Za-z0-9_-]{60,}$/);
+  assert.equal((await call('cy', 'POST', '/push/subscribe', { subscription: { endpoint: 'http://evil', keys: {} } }, null)).status, 400);
+  assert.equal((await call('cy', 'POST', '/push/subscribe', { subscription: { endpoint: 'https://push.example.com/abc', keys: { p256dh: 'x', auth: 'y' } } }, null)).status, 200);
+  const log = path.join(dataDir, 'push.log');
+  fs.writeFileSync(log, '');
+  const pushed = () => fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  // Cy has nothing open: an assignment and a chat message both reach her as system notifications
+  await call('ada', 'POST', '/tasks', { title: 'Push me', assignee_ids: [ids.cy] });
+  const dm = (await call('ada', 'POST', '/conversations', { user_ids: [ids.cy] })).data;
+  await call('ada', 'POST', `/conversations/${dm.id}/messages`, { body: 'Are you there?' });
+  let got = pushed().filter((p) => p.userId === ids.cy);
+  assert.ok(got.some((p) => p.payload.kind === 'notification' && /Push me/.test(p.payload.body)));
+  assert.ok(got.some((p) => p.payload.kind === 'message' && p.payload.body === 'Are you there?' && p.payload.conversation_id === dm.id));
+  // With X-factor open on this team, no push (the app shows it itself)
+  const ws = await new Promise((resolve) => { const w = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${tokens.cy}&team=${ids.team}`); w.onopen = () => resolve(w); });
+  fs.writeFileSync(log, '');
+  await call('ada', 'POST', `/conversations/${dm.id}/messages`, { body: 'Second one' });
+  assert.equal(pushed().filter((p) => p.userId === ids.cy).length, 0);
+  ws.close();
+  await new Promise((r) => setTimeout(r, 200));
+  // A call rings her devices when the app is closed, and rings again the moment she opens it
+  fs.writeFileSync(log, '');
+  const ada = await new Promise((resolve) => { const w = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${tokens.ada}&team=${ids.team}`); w.onopen = () => resolve(w); });
+  ada.send(JSON.stringify({ type: 'call:start', call_id: 'push-call-0001', to: [ids.cy], video: false }));
+  await new Promise((r) => setTimeout(r, 300));
+  const ringPush = pushed().find((p) => p.userId === ids.cy && p.payload.kind === 'call');
+  assert.ok(ringPush, 'call pushed');
+  assert.match(ringPush.payload.title, /Ada Admin is calling you/);
+  const cy = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${tokens.cy}&team=${ids.team}`);
+  const rang = await new Promise((resolve) => { cy.onmessage = (e) => { const m = JSON.parse(e.data); if (m.type === 'call:incoming') resolve(m.payload); }; setTimeout(() => resolve(null), 2000); });
+  assert.equal(rang?.call_id, 'push-call-0001', 'opening the app rings straight away');
+  ada.send(JSON.stringify({ type: 'call:leave', call_id: 'push-call-0001' }));
+  ada.close(); cy.close();
+});
+
+test('tasks can be due by a date and time, or run from one time to another', async () => {
+  const a = await call('ada', 'POST', '/tasks', { title: 'Send invoice', priority: 'urgent', due_date: '2026-12-10', due_time: '17:00' });
+  assert.deepEqual([a.data.priority, a.data.due_date, a.data.due_time, a.data.start_date], ['urgent', '2026-12-10', '17:00', null]);
+  const b = await call('ada', 'POST', '/tasks', { title: 'Training session', start_date: '2026-12-11', start_time: '14:00', due_date: '2026-12-11', due_time: '16:30' });
+  assert.deepEqual([b.data.start_date, b.data.start_time, b.data.due_date, b.data.due_time], ['2026-12-11', '14:00', '2026-12-11', '16:30']);
+  assert.equal((await call('ada', 'POST', '/tasks', { title: 'Backwards', start_date: '2026-12-12', due_date: '2026-12-11' })).status, 400);
+  assert.equal((await call('ada', 'POST', '/tasks', { title: 'Bad time', due_date: '2026-12-11', due_time: '25:99' })).status, 400);
+  const c = await call('ada', 'PATCH', `/tasks/${a.data.id}`, { due_time: null });
+  assert.equal(c.data.due_time, null);
+});
+
+test('a call in one team reaches you while you are looking at another team', async () => {
+  const side = (await call('ada', 'POST', '/teams', { name: 'Side Project' }, null)).data.team.id;
+  const open = (who, team) => new Promise((resolve) => { const w = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${tokens[who]}&team=${team}`); w.inbox = []; w.onmessage = (e) => w.inbox.push(JSON.parse(e.data)); w.onopen = () => resolve(w); });
+  const adaOnSide = await open('ada', side);
+  const ben = await open('ben', ids.team);
+  ben.send(JSON.stringify({ type: 'call:start', call_id: 'cross-team-0001', to: [ids.ada], video: false }));
+  await new Promise((r) => setTimeout(r, 300));
+  const offer = adaOnSide.inbox.find((m) => m.type === 'call:elsewhere');
+  assert.ok(offer, 'offered to switch teams');
+  assert.equal(offer.payload.team_id, ids.team);
+  assert.match(offer.payload.caller, /Ben/);
+  ben.send(JSON.stringify({ type: 'call:leave', call_id: 'cross-team-0001' }));
+  adaOnSide.close(); ben.close();
 });

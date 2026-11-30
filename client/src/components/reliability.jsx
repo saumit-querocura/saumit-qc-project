@@ -1,4 +1,5 @@
 import { confirmDelete } from './ConfirmDelete.jsx';
+import { askForNotifications } from '../push.js';
 import { Component, useEffect, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { api, BUILT_IN_SERVER, desktop } from '../api.js';
@@ -65,7 +66,7 @@ export function NotifyPrompt() {
     <div className="notify-prompt">
       <Icon name="inbox" size={16} />
       <span><b>Turn on desktop notifications</b> so you know straight away when someone assigns you a task, mentions you or nudges you.</span>
-      <button className="btn sm primary" onClick={() => Notification.requestPermission().then(setState)}>Turn on</button>
+      <button className="btn sm primary" onClick={() => askForNotifications().then(setState)}>Turn on</button>
       <button className="btn sm ghost" onClick={dismiss}>Not now</button>
     </div>
   );
@@ -84,7 +85,7 @@ export function NotificationSettings() {
       <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
         <span className="hint">You're notified when someone assigns you a task, accepts or declines one you assigned, mentions you, nudges you, or comments on your work, and with your morning brief.</span>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          {!desktop && perm === 'default' && <button className="btn primary sm" onClick={() => Notification.requestPermission().then(setPerm)}>Turn on</button>}
+          {!desktop && perm === 'default' && <button className="btn primary sm" onClick={() => askForNotifications().then(setPerm)}>Turn on</button>}
           {!desktop && perm === 'denied' && <span className="hint">Allow notifications for this site in your browser's address-bar settings, then reload.</span>}
           <button className="btn sm" onClick={() => testNotification().then(() => toast('Test sent. You should see a notification now.')).catch(() => {})}><Icon name="bolt" size={13} /> Send test notification</button>
         </div>

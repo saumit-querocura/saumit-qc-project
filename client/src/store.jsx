@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import { api, connectRealtime, desktop, getServerUrl, getTeamId, getToken, newKey, setServerUrl, setTeamId, setToken } from './api.js';
 import { celebrate, cheer, lastPointer } from './celebrate.js';
 import { checkAchievements, chime, personalStats } from './achievements.js';
+import { disablePush, enablePush } from './push.js';
 
 const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
@@ -117,6 +118,7 @@ export function StoreProvider({ children }) {
   }, []);
 
   const signOut = useCallback(() => {
+    disablePush();
     setToken(null);
     setAuthed(false);
     setTeams(null);
@@ -133,6 +135,39 @@ export function StoreProvider({ children }) {
     window.addEventListener('qc:team-lost', h);
     return () => window.removeEventListener('qc:team-lost', h);
   }, [chooseTeam, loadTeams]);
+
+  // Opened from a notification (?team=…&chat=…|task=…|call=…), or a notification was clicked while open
+  const pendingOpen = useRef(null);
+  const [, bumpOpen] = useState(0);
+  const openTarget = useCallback((t) => {
+    if (!t) return;
+    pendingOpen.current = t;
+    if (t.team && Number(t.team) !== teamIdRef.current) chooseTeam(Number(t.team));
+    else bumpOpen((n) => n + 1);
+  }, [chooseTeam]);
+  useEffect(() => {
+    if (!authed) return;
+    try {
+      const q = new URLSearchParams(location.search);
+      const t = { team: q.get('team'), chat: q.get('chat'), task: q.get('task'), call: q.get('call') };
+      if (t.team || t.chat || t.task || t.call) {
+        ['team', 'chat', 'task', 'call'].forEach((k) => q.delete(k));
+        history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : ''));
+        openTarget(t);
+      }
+    } catch { /* ignore */ }
+    const onMsg = (e) => { if (e.data?.type === 'open') openTarget(e.data); };
+    navigator.serviceWorker?.addEventListener('message', onMsg);
+    return () => navigator.serviceWorker?.removeEventListener('message', onMsg);
+  }, [authed, openTarget]);
+  useEffect(() => {
+    const t = pendingOpen.current;
+    if (!t || !s.loaded || (t.team && Number(t.team) !== teamId)) return;
+    pendingOpen.current = null;
+    if (t.chat) setRoute({ view: 'messages', id: Number(t.chat) });
+    else if (t.task) setOpenTaskId(Number(t.task));
+    // (a call rings by itself as soon as this window connects)
+  });
 
   // Signed in: know which teams this person is in (for the picker and the switcher)
   useEffect(() => {
@@ -153,6 +188,7 @@ export function StoreProvider({ children }) {
     const [data, tasks, convs] = await Promise.all([api('/bootstrap'), api('/tasks?parent=any'), api('/conversations').catch(() => [])]);
     dispatch({ type: 'boot', data, tasks });
     dispatch({ type: 'conversations', list: convs });
+    enablePush();
     if (data.teams) setTeams(data.teams);
     desktop?.setBadge?.(data.unread);
     // Catch up on notifications that arrived while this device was offline or the app was closed
@@ -181,6 +217,14 @@ export function StoreProvider({ children }) {
       if (type === 'notification' && payload.team_id && payload.team_id !== teamIdRef.current) {
         setTeams((list) => list?.map((t) => (t.id === payload.team_id ? { ...t, unread: t.unread + 1 } : t)));
         showSystemNotification({ ...payload, message: `${payload.team_name}: ${payload.message}` }, () => chooseTeam(payload.team_id));
+        return;
+      }
+      // Someone is calling me in another of my teams: offer to switch (the call rings there on arrival)
+      if (type === 'call:elsewhere') {
+        if (payload.team_id === teamIdRef.current) return;
+        const go = () => chooseTeam(payload.team_id);
+        desktop?.notify?.({ title: `${payload.caller} is calling you`, body: `${payload.team_name}: switch to answer`, urgent: true });
+        toast(`📞 ${payload.caller} is calling you in ${payload.team_name}`, 'notify', { label: 'Switch & answer', run: go });
         return;
       }
       if (type === 'teams:changed' || type === 'team:deleted') { loadTeams().catch(() => {}); if (type === 'team:deleted') chooseTeam(null, 'That team was deleted by its admin.'); return; }

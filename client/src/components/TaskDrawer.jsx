@@ -8,6 +8,7 @@ import { RemindButton, SaveTemplateModal } from './organize.jsx';
 import { todayStr } from '../lib.js';
 import { confirmDelete } from './ConfirmDelete.jsx';
 import { DeadlineModal, Documents, DeadlineHistory, ProgressBlock, TransferModal } from './TaskExtras.jsx';
+import { ScheduleEditor } from './Schedule.jsx';
 
 const FIELD_LABEL = { title: 'title', status: 'status', priority: 'priority', due_date: 'due date', project_id: 'project', estimate_hours: 'estimate', recurrence: 'repeat', description: 'description' };
 
@@ -21,6 +22,7 @@ export default function TaskDrawer({ id, onClose }) {
   const [savingTpl, setSavingTpl] = useState(false);
   const [deadline, setDeadline] = useState(null);
   const [transfer, setTransfer] = useState(false);
+  const [showWhen, setShowWhen] = useState(false);
   const userOptions = useUserOptions();
 
   const load = useCallback(() => api(`/tasks/${id}`).then(setDetail).catch((e) => { toast(e.message, 'error'); onClose(); }), [id, onClose, toast]);
@@ -44,9 +46,12 @@ export default function TaskDrawer({ id, onClose }) {
   const running = timer?.task_id === id;
   const canDelete = t.creator_id === me.id || canManage;
   // Changing an existing deadline asks why, so whoever handed the task out knows
-  const changeDue = (to) => {
-    if (!t.due_date || !to) return set({ due_date: to || null });
-    if (to !== t.due_date) setDeadline({ from: t.due_date, to });
+  const changeWhen = (v) => {
+    const patch = {};
+    for (const k of ['start_date', 'start_time', 'due_date', 'due_time']) if ((v[k] || null) !== (t[k] || null)) patch[k] = v[k] || null;
+    if (!Object.keys(patch).length) return;
+    if (patch.due_date && t.due_date && patch.due_date !== t.due_date) { setDeadline({ from: t.due_date, to: patch.due_date, patch }); return; }
+    set(patch);
   };
   const delegatedByOther = (t.creator_id && t.creator_id !== me.id) || t.assignments?.some((a) => a.user_id === me.id && a.assigned_by && a.assigned_by !== me.id);
   const canTransfer = t.assignee_ids.length > 0 && (t.assignee_ids.includes(me.id) || t.creator_id === me.id || canManage || t.assignments?.some((a) => a.assigned_by === me.id));
@@ -111,11 +116,10 @@ export default function TaskDrawer({ id, onClose }) {
                   </button>
                 )} />
               <Picker options={priorityOptions} value={t.priority} onChange={(priority) => set({ priority })} renderButton={() => <button className="strip-btn"><PriorityBadge priority={t.priority} /></button>} />
-              <label className={`strip-btn date ${dueInfo(t)?.overdue ? 'overdue' : ''}`} title="Due date">
+              <button className={`strip-btn date ${dueInfo(t)?.overdue ? 'overdue' : ''} ${showWhen ? 'on' : ''}`} title="When: due by a date, or from → to" onClick={() => setShowWhen(!showWhen)}>
                 <Icon name="calendar" size={13} />
-                <span>{t.due_date ? dueInfo(t).text : 'Due date'}</span>
-                <input type="date" value={t.due_date || ''} onChange={(e) => changeDue(e.target.value || null)} aria-label="Due date" />
-              </label>
+                <span>{t.due_date ? `${t.start_date ? '' : 'Due '}${dueInfo(t).text}` : 'Set a date'}</span>
+              </button>
               <label className="strip-btn pick" title="Project">
                 <i className="dot" style={{ background: projects[t.project_id]?.color || 'var(--line-strong)' }} />
                 <span>{projects[t.project_id]?.name || 'No project'}</span>
@@ -127,6 +131,7 @@ export default function TaskDrawer({ id, onClose }) {
               {!t.assignee_ids.includes(me.id) && <button className="btn ghost sm" onClick={() => set({ assignee_ids: [...t.assignee_ids, me.id] })}>Assign to me</button>}
               {canTransfer && <button className="btn ghost sm" onClick={() => setTransfer(true)} title="Hand this task to someone else"><Icon name="transfer" size={13} /> Transfer</button>}
             </div>
+            {showWhen && <ScheduleEditor compact value={{ start_date: t.start_date, start_time: t.start_time, due_date: t.due_date, due_time: t.due_time }} onChange={changeWhen} />}
             <ProgressBlock task={t} onSet={(progress) => set({ progress })} />
             <DeadlineHistory detail={detail} users={users} />
 
@@ -193,8 +198,8 @@ export default function TaskDrawer({ id, onClose }) {
           <div className="drawer-side">
             <h5 className="side-title">Details</h5>
             <div className="prow">
-              <span>Start</span>
-              <input type="date" className="bare-input" value={t.start_date || ''} onChange={(e) => set({ start_date: e.target.value || null })} />
+              <span>When</span>
+              <button className="bare-input" style={{ textAlign: 'left', cursor: 'pointer' }} onClick={() => setShowWhen(true)}>{t.due_date ? (t.start_date ? dueInfo(t).text : `Due by ${dueInfo(t).text}`) : 'No date'}</button>
             </div>
             <div className="prow top">
               <span>Labels</span>
@@ -230,7 +235,7 @@ export default function TaskDrawer({ id, onClose }) {
           </div>
         </div>
       </aside>
-      {deadline && <DeadlineModal task={t} change={deadline} needReason={!!delegatedByOther && deadline.to > deadline.from} onClose={() => setDeadline(null)} onSave={(reason) => { updateTask(id, { due_date: deadline.to, due_reason: reason }).then(() => setDeadline(null)).catch(() => {}); }} />}
+      {deadline && <DeadlineModal task={t} change={deadline} needReason={!!delegatedByOther && deadline.to > deadline.from} onClose={() => setDeadline(null)} onSave={(reason) => { updateTask(id, { ...(deadline.patch || {}), due_date: deadline.to, due_reason: reason }).then(() => setDeadline(null)).catch(() => {}); }} />}
       {transfer && <TransferModal task={t} onClose={() => setTransfer(false)} />}
       {savingTpl && <SaveTemplateModal task={t} onClose={() => setSavingTpl(false)} />}
     </>

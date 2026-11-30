@@ -1,7 +1,7 @@
 {
   "name": "x-factor",
   "productName": "X-factor",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "X-factor by QueroCura: team task management",
   "author": "QueroCura",
   "private": true,
@@ -23,6 +23,7 @@
     "electron-updater": "^6.8.11",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
+    "web-push": "^3.6.7",
     "ws": "^8.18.0"
   }
 }

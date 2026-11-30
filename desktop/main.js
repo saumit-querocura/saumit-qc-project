@@ -62,6 +62,8 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // Keep timers running while hidden in the tray, so calls ring and notifications arrive instantly
+      backgroundThrottling: false,
     },
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
@@ -78,7 +80,16 @@ function createWindow() {
 
   // Closing the window keeps the app in the tray so notifications keep arriving.
   win.on('close', (e) => {
-    if (!quitting) { e.preventDefault(); win.hide(); }
+    if (quitting) return;
+    e.preventDefault();
+    win.hide();
+    // First time only: explain that X-factor keeps running so messages and calls still reach you
+    const flag = path.join(app.getPath('userData'), '.tray-hint-shown');
+    const fs = require('node:fs');
+    if (!fs.existsSync(flag) && Notification.isSupported()) {
+      fs.writeFileSync(flag, '1');
+      new Notification({ title: `${NAME} is still running`, body: 'It stays in the system tray so messages and calls still reach you. To close it completely, right-click the tray icon and choose Quit.', icon: asset('icon.png') }).show();
+    }
   });
 }
 
@@ -96,7 +107,11 @@ function createTray() {
     { label: `Open ${NAME}`, click: showWindow },
     { label: 'New task', click: () => { showWindow(); win.webContents.send('new-task'); } },
     { type: 'separator' },
-    { label: 'Quit', click: () => { quitting = true; app.quit(); } },
+    { label: 'Quit', click: async () => {
+      const r = await dialog.showMessageBox({ type: 'question', buttons: ['Keep running', 'Quit anyway'], defaultId: 0, cancelId: 0, title: NAME,
+        message: `Quit ${NAME}?`, detail: "While it's closed, calls won't ring and new messages won't pop up on this computer. Closing the window keeps it running in the tray instead." });
+      if (r.response === 1) { quitting = true; app.quit(); }
+    } },
   ]));
   tray.on('click', showWindow);
 }

@@ -5,6 +5,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR, currentTeamId, now, tx, purgeWal, sqlLocal, localDay } from '../db.js';
 import { sendToUserInTeam } from '../realtime.js';
+import { pushToUser } from '../push.js';
+import { currentTeam } from '../db.js';
 import { getTask, logActivity, broadcastTask, notify, extractMentions, hydrate } from '../services.js';
 
 const r = Router();
@@ -212,7 +214,19 @@ function postMessage(c, userId, { kind = 'text', body = '', data = {}, clientKey
   if (userId) db.prepare('INSERT INTO conversation_members (conversation_id, user_id, last_read_id) VALUES (?, ?, ?) ON CONFLICT(conversation_id, user_id) DO UPDATE SET last_read_id = excluded.last_read_id').run(c.id, userId, Number(info.lastInsertRowid));
   return db.prepare('SELECT * FROM messages WHERE id = ?').get(Number(info.lastInsertRowid));
 }
-const announce = (c, m) => toMembers(c, 'message:new', messageOut(m));
+function announce(c, m) {
+  toMembers(c, 'message:new', messageOut(m));
+  if (m.kind === 'call' || !m.user_id) return;
+  // People who aren't in X-factor get a system notification for the new message
+  const team = currentTeam();
+  const who = db.prepare('SELECT name FROM users WHERE id = ?').get(m.user_id)?.name || 'Someone';
+  const where = c.kind === 'team' ? ' in Everyone' : c.kind === 'group' ? ` in ${c.name || 'a group'}` : '';
+  const text = m.kind === 'file' ? `📎 ${m.body}` : m.body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1');
+  for (const u of memberIds(c)) {
+    if (u === m.user_id) continue;
+    pushToUser(u, { kind: 'message', title: `${who}${where}`, body: text.slice(0, 200), team_id: team.id, team_name: team.name, conversation_id: c.id, tag: `chat-${team.id}-${c.id}` }, { teamId: team.id });
+  }
+}
 
 r.post('/conversations/:id/messages', (req, res) => {
   const c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(Number(req.params.id));
