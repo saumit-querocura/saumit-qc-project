@@ -51,7 +51,7 @@ export default function Digest() {
         {d && <button className="btn sm" onClick={() => copy(digestText, 'Digest')}><Icon name="checklist" size={13} /> Copy digest</button>}
       </div>
 
-      {!d ? <div className="hint">Building digest…</div> : (
+      {!d ? <div className="skeleton-list" style={{ maxWidth: 'none' }}>{[0, 1].map((i) => <div key={i} className="skeleton" style={{ height: i ? 260 : 200 }} />)}</div> : (
         <>
           <div className="panel digest-hero">
             <div className="digest-hero-text">

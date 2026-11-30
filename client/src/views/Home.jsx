@@ -9,7 +9,7 @@ const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
 
 /** The personal home: today's progress, what to do next, and the team's wins. */
 export default function Home({ onQuickAdd }) {
-  const { me, taskList, users, projects, setOpenTaskId, updateTask, setRoute, acceptTask } = useStore();
+  const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask } = useStore();
   const [declining, setDeclining] = useState(null);
   const today = todayStr();
 
@@ -66,7 +66,7 @@ export default function Home({ onQuickAdd }) {
           <p className="lede">{mood}{overdue ? ` ${overdue} ${overdue === 1 ? 'thing is' : 'things are'} overdue; start there.` : ''}</p>
           <div className="home-actions">
             <button className="btn primary lg" onClick={() => onQuickAdd({ assignee_ids: [me.id] })}><Icon name="plus" size={16} /> Add a task</button>
-            {upNext[0] && <button className="btn lg glass" onClick={() => setOpenTaskId(upNext[0].id)}><Icon name="play" size={14} /> Start “{upNext[0].title.length > 32 ? upNext[0].title.slice(0, 31) + '…' : upNext[0].title}”</button>}
+            {upNext[0] && <button className="btn lg glass" onClick={() => setFocusTaskId(upNext[0].id)} title="Open in focus mode"><Icon name="bolt" size={14} /> Focus on “{upNext[0].title.length > 32 ? upNext[0].title.slice(0, 31) + '…' : upNext[0].title}”</button>}
           </div>
         </div>
         <div className="home-stats">
@@ -124,6 +124,7 @@ export default function Home({ onQuickAdd }) {
                       </span>
                     </div>
                     {(t.priority === 'urgent' || t.priority === 'high') && <span className="prio-pill">{PRIORITY[t.priority].label}</span>}
+                    <button className="focus-mini" title="Focus on this" onClick={(e) => { e.stopPropagation(); setFocusTaskId(t.id); }}><Icon name="bolt" size={14} /></button>
                   </li>
                 );
               })}

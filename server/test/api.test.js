@@ -187,3 +187,14 @@ test('test notification reaches the user', async () => {
   const n = await call('cy', 'GET', '/notifications');
   assert.ok(n.data.some((x) => x.type === 'test'));
 });
+
+test('profile photo: valid images are saved, other content is refused', async () => {
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const ok = await call('ben', 'PATCH', '/me', { avatar: png });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.data.avatar, png);
+  assert.equal((await call('ben', 'PATCH', '/me', { avatar: 'data:text/html;base64,PHNjcmlwdD4=' })).status, 400);
+  assert.equal((await call('ben', 'PATCH', '/me', { avatar: 'javascript:alert(1)' })).status, 400);
+  const cleared = await call('ben', 'PATCH', '/me', { avatar: null });
+  assert.equal(cleared.data.avatar, null);
+});

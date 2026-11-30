@@ -54,8 +54,8 @@ export function Avatar({ user, size = 26, showPresence }) {
   const { online } = useStore();
   if (!user) return <span className="avatar" style={{ width: size, height: size, background: 'var(--line-strong)', fontSize: size * 0.4 }}>?</span>;
   return (
-    <span className="avatar" title={user.name} style={{ width: size, height: size, background: user.color, fontSize: size * 0.4, opacity: user.active === false ? 0.45 : 1 }}>
-      {initials(user.name)}
+    <span className={`avatar ${user.avatar ? 'photo' : ''}`} title={user.name} style={{ width: size, height: size, background: user.color, fontSize: size * 0.4, opacity: user.active === false ? 0.45 : 1 }}>
+      {user.avatar ? <img src={user.avatar} alt="" /> : initials(user.name)}
       {showPresence && online.includes(user.id) && <i className="presence" />}
     </span>
   );
@@ -240,3 +240,26 @@ export function Toasts() {
     </div>
   );
 }
+
+/** A small "⋯" menu. items: [{ label, icon, run, danger }] */
+export function MoreMenu({ items, label }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useOutside(ref, () => setOpen(false), open);
+  if (!items.length) return null;
+  return (
+    <div className="picker-wrap" ref={ref}>
+      <button className="icon-btn" onClick={() => setOpen(!open)} title="More" aria-haspopup="menu" aria-expanded={open}>{label || <Icon name="more" size={18} stroke={3} />}</button>
+      {open && (
+        <div className="popover right" role="menu">
+          {items.map((it) => (
+            <button key={it.label} className="opt" role="menuitem" style={it.danger ? { color: 'var(--coral)' } : null} onClick={() => { setOpen(false); it.run(); }}>
+              <Icon name={it.icon} size={14} /> <span>{it.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
