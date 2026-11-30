@@ -65,7 +65,8 @@ export default function Home({ onQuickAdd }) {
           <h1>{greet}, <span>{me.name.split(' ')[0]}</span>.</h1>
           <p className="lede">{mood}{overdue ? ` ${overdue} ${overdue === 1 ? 'thing is' : 'things are'} overdue; start there.` : ''}</p>
           <div className="home-actions">
-            <button className="btn primary lg" onClick={() => onQuickAdd({ assignee_ids: [me.id] })}><Icon name="plus" size={16} /> Add a task</button>
+            <button className="btn primary lg" onClick={() => setRoute({ view: 'myday' })}><Icon name="sun" size={16} /> Plan my day</button>
+            <button className="btn lg glass" onClick={() => onQuickAdd({ assignee_ids: [me.id] })}><Icon name="plus" size={16} /> Add a task</button>
             {upNext[0] && <button className="btn lg glass" onClick={() => setFocusTaskId(upNext[0].id)} title="Open in focus mode"><Icon name="bolt" size={14} /> Focus on “{upNext[0].title.length > 32 ? upNext[0].title.slice(0, 31) + '…' : upNext[0].title}”</button>}
           </div>
         </div>

@@ -4,16 +4,19 @@ import { api } from '../api.js';
 import { dueInfo, fmtMinutes, renderMentions, STATUS, PRIORITY, timeAgo } from '../lib.js';
 import { Avatar, Check, Icon, LabelChip, Picker, PriorityBadge, StatusPill, priorityOptions, statusOptions, MoreMenu, useUserOptions } from './ui.jsx';
 import { NudgeButton, PendingBanner } from './assign.jsx';
+import { RemindButton, SaveTemplateModal } from './organize.jsx';
+import { todayStr } from '../lib.js';
 
 const FIELD_LABEL = { title: 'title', status: 'status', priority: 'priority', due_date: 'due date', project_id: 'project', estimate_hours: 'estimate', recurrence: 'repeat', description: 'description' };
 
 export default function TaskDrawer({ id, onClose }) {
   const store = useStore();
-  const { tasks, users, labels, projects, labelList, projectList, me, updateTask, deleteTask, createTask, createLabel, setOpenTaskId, setFocusTaskId, subscribe, timer, startTimer, stopTimer, canManage, toast } = store;
+  const { tasks, users, labels, projects, labelList, projectList, me, updateTask, deleteTask, createTask, createLabel, setOpenTaskId, setFocusTaskId, addToMyDay, subscribe, timer, startTimer, stopTimer, canManage, toast } = store;
   const task = tasks[id];
   const [detail, setDetail] = useState(null);
   const [tab, setTab] = useState('comments');
   const [show, setShow] = useState({});
+  const [savingTpl, setSavingTpl] = useState(false);
   const userOptions = useUserOptions();
 
   const load = useCallback(() => api(`/tasks/${id}`).then(setDetail).catch((e) => { toast(e.message, 'error'); onClose(); }), [id, onClose, toast]);
@@ -51,8 +54,11 @@ export default function TaskDrawer({ id, onClose }) {
           <button className={`icon-btn ${running ? 'live' : ''}`} onClick={() => (running ? stopTimer() : startTimer(id))} title={running ? 'Stop timer' : 'Start timer'}>
             <Icon name={running ? 'stop' : 'clock'} size={16} />
           </button>
+          {t.status !== 'done' && <button className="btn ghost sm" title="Add to My Day" onClick={() => addToMyDay(id, todayStr()).catch(() => {})}><Icon name="sun" size={14} /> My Day</button>}
+          <RemindButton task={t} />
           <NudgeButton task={t} className="btn ghost sm" />
           <MoreMenu items={[
+            { label: 'Save as template', icon: 'copy', run: () => setSavingTpl(true) },
             { label: 'Copy task number', icon: 'link', run: () => { navigator.clipboard?.writeText(`#${t.id} ${t.title}`); toast('Copied'); } },
             ...(canDelete ? [{ label: 'Delete task', icon: 'trash', danger: true, run: () => { if (confirm('Delete this task and its subtasks?')) deleteTask(id).then(onClose); } }] : []),
           ]} />
@@ -198,6 +204,7 @@ export default function TaskDrawer({ id, onClose }) {
           </div>
         </div>
       </aside>
+      {savingTpl && <SaveTemplateModal task={t} onClose={() => setSavingTpl(false)} />}
     </>
   );
 }

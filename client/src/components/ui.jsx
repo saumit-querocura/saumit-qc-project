@@ -40,6 +40,11 @@ const paths = {
   archive: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4',
   edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
   activity: 'M3 12h4l3-8 4 16 3-8h4',
+  bell: 'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  timeline: 'M3 6h8M7 12h10M5 18h7M14 6h7M19 12h2M14 18h4',
+  star: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
 };
 
 export function Icon({ name, size = 16, stroke = 2, style, className }) {

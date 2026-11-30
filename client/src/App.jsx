@@ -11,6 +11,8 @@ import TasksView from './views/TasksView.jsx';
 import Dashboard from './views/Dashboard.jsx';
 import Home from './views/Home.jsx';
 import Delegated from './views/Delegated.jsx';
+import MyDay from './views/MyDay.jsx';
+import ProjectOverview from './views/ProjectOverview.jsx';
 import { ErrorBoundary, OfflineBanner, NotifyPrompt, UpdateBanner } from './components/reliability.jsx';
 import { Inbox, Login, Settings, Team } from './views/pages.jsx';
 import Digest from './views/Digest.jsx';
@@ -38,7 +40,7 @@ export default function App() {
 }
 
 function Shell({ theme, setTheme }) {
-  const { route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, me, users, projects, connected } = useStore();
+  const { route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, me, users, projects, views, connected } = useStore();
   const [quickAdd, setQuickAdd] = useState(null);
   const [palette, setPalette] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
@@ -58,7 +60,7 @@ function Shell({ theme, setTheme }) {
       if (e.key === '/') { e.preventDefault(); setPalette(true); }
       if (e.key === 'g') window.__qcG = Date.now();
       else if (window.__qcG && Date.now() - window.__qcG < 1000) {
-        const map = { h: 'home', d: 'dashboard', m: 'my', a: 'all', i: 'inbox', t: 'team', s: 'settings', r: 'digest', e: 'delegated' };
+        const map = { y: 'myday', h: 'home', d: 'dashboard', m: 'my', a: 'all', i: 'inbox', t: 'team', s: 'settings', r: 'digest', e: 'delegated' };
         if (map[e.key]) setRoute({ view: map[e.key] });
         window.__qcG = 0;
       }
@@ -83,20 +85,24 @@ function Shell({ theme, setTheme }) {
     my: { key: 'my', filter: (t) => t.assignee_ids.includes(me.id), hide: ['assignee'] },
     project: (id) => ({ key: `project-${id}`, filter: (t) => t.project_id === id, hide: ['project'] }),
     person: (id) => ({ key: `person-${id}`, filter: (t) => t.assignee_ids.includes(id), hide: ['assignee'] }),
+    saved: (v) => ({ key: `saved-${v.id}`, filter: () => true, initial: v.config }),
   }), [me.id]);
 
   const scope = useMemo(() => {
     if (route.view === 'all' || route.view === 'my') return scopes[route.view];
     if (route.view === 'project') return scopes.project(route.id);
     if (route.view === 'person') return scopes.person(route.id);
+    if (route.view === 'saved' && views[route.id]) return scopes.saved(views[route.id]);
     return null;
-  }, [route, scopes]);
+  }, [route, scopes, views]);
 
   const header = {
     home: ['', ''],
     dashboard: ['Insights', 'How the main team is doing'],
     my: ['My work', 'Everything assigned to you'],
     delegated: ['Delegated', 'Work you assigned to other people'],
+    myday: ['My Day', 'Your plan for today'],
+    saved: [views[route.id]?.name, views[route.id]?.shared ? 'Shared view' : 'Your saved view'],
     all: ['Team board', 'Every task across the main team'],
     inbox: ['Inbox', 'Assignments, mentions and updates'],
     digest: ['Digest', 'Summaries, standups and what needs attention'],
@@ -107,13 +113,16 @@ function Shell({ theme, setTheme }) {
   }[route.view] || [''];
 
   let body;
-  if (scope) body = <TasksView key={scope.key} scope={scope} defaultView={route.view === 'my' ? 'list' : 'board'} defaultGroup={route.view === 'my' || route.view === 'person' ? 'due' : 'status'} onQuickAdd={(p) => openQuickAdd({ ...scopePreset(route, me), ...p })} />;
+  const projectTab = route.tab || 'tasks';
+  if (route.view === 'project' && projects[route.id] && projectTab === 'overview') body = <ProjectOverview project={projects[route.id]} onQuickAdd={openQuickAdd} />;
+  else if (scope) body = <TasksView key={scope.key} scope={scope} defaultView={route.view === 'my' ? 'list' : 'board'} defaultGroup={route.view === 'my' || route.view === 'person' ? 'due' : 'status'} onQuickAdd={(p) => openQuickAdd({ ...scopePreset(route, me), ...p })} />;
   else if (route.view === 'inbox') body = <Inbox />;
   else if (route.view === 'team') body = <Team onQuickAdd={openQuickAdd} />;
   else if (route.view === 'digest') body = <Digest />;
   else if (route.view === 'settings') body = <Settings theme={theme} setTheme={setTheme} />;
   else if (route.view === 'dashboard') body = <Dashboard onQuickAdd={openQuickAdd} />;
   else if (route.view === 'delegated') body = <Delegated onQuickAdd={openQuickAdd} />;
+  else if (route.view === 'myday') body = <MyDay />;
   else body = <Home onQuickAdd={openQuickAdd} />;
 
   return (
@@ -129,9 +138,16 @@ function Shell({ theme, setTheme }) {
               {route.view === 'project' && projects[route.id] && (
                 <button className="icon-btn" title="Edit project" onClick={() => setProjectModal(projects[route.id])}><Icon name="edit" size={14} /></button>
               )}
+              {route.view === 'saved' && views[route.id] && <SavedViewMenu view={views[route.id]} />}
             </h1>
             {header[1] && <div className="sub">{header[1]}</div>}
           </div>
+          {route.view === 'project' && projects[route.id] && (
+            <div className="seg page-tabs">
+              <button className={projectTab === 'overview' ? 'on' : ''} onClick={() => setRoute({ ...route, tab: 'overview' })}>Overview</button>
+              <button className={projectTab === 'tasks' ? 'on' : ''} onClick={() => setRoute({ ...route, tab: 'tasks' })}>Tasks</button>
+            </div>
+          )}
           <span className="spacer" />
           <TimerPill />
           <button className="search-trigger" onClick={() => setPalette(true)}><Icon name="search" size={14} /> Search anything <span className="kbd">Ctrl K</span></button>
@@ -182,7 +198,7 @@ function scopePreset(route, me) {
 }
 
 function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
-  const { route, setRoute, me, team, unread, taskList, projectList, canManage, signOut } = useStore();
+  const { route, setRoute, me, team, unread, taskList, projectList, viewList, canManage, signOut } = useStore();
   const myOpen = taskList.filter((t) => t.assignee_ids.includes(me.id) && t.status !== 'done').length;
   const delegatedWaiting = taskList.filter((t) => t.status !== 'done' && t.assignments?.some((a) => a.assigned_by === me.id && a.user_id !== me.id && a.state === 'pending')).length;
   const projectCounts = useMemo(() => {
@@ -210,6 +226,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
       </div>
       <button className="new-task-btn" onClick={onNewTask}><Icon name="plus" size={16} stroke={2.4} /> New task <span className="kbd dark">N</span></button>
       {item('home', 'home', 'Home')}
+      {item('myday', 'sun', 'My Day')}
       {item('my', 'user', 'My work', myOpen)}
       {item('delegated', 'sub', 'Delegated', delegatedWaiting)}
       {item('inbox', 'inbox', 'Inbox', unread, true)}
@@ -219,6 +236,17 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
       {item('digest', 'activity', 'Digest')}
       {item('dashboard', 'flag', 'Insights')}
       {item('team', 'team', 'People')}
+
+      {viewList.length > 0 && (
+        <>
+          <div className="nav-section">Views</div>
+          {viewList.map((v) => (
+            <button key={v.id} className={`nav-item ${route.view === 'saved' && route.id === v.id ? 'active' : ''}`} onClick={() => setRoute({ view: 'saved', id: v.id })}>
+              <Icon name={v.shared ? 'team' : 'star'} size={15} /> <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.name}</span>
+            </button>
+          ))}
+        </>
+      )}
 
       <div className="nav-section">
         Projects
@@ -274,5 +302,13 @@ function TimerPill() {
       <b>{Math.floor(secs / 3600)}:{z(Math.floor((secs % 3600) / 60))}:{z(secs % 60)}</b>
       <button onClick={stopTimer}>Stop</button>
     </div>
+  );
+}
+
+function SavedViewMenu({ view }) {
+  const { deleteView, me, isAdmin, setRoute } = useStore();
+  if (view.user_id !== me.id && !isAdmin) return null;
+  return (
+    <button className="icon-btn" title="Delete this view" onClick={() => { if (confirm(`Delete the view “${view.name}”?`)) deleteView(view.id).then(() => setRoute({ view: 'all' })); }}><Icon name="trash" size={14} /></button>
   );
 }

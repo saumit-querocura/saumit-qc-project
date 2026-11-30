@@ -5,7 +5,8 @@ import { Avatar, Icon, LabelChip, Modal, Picker, PriorityBadge, StatusPill, Swat
 
 /** New-task dialog with smart syntax: @person #label !priority ^due +project ~estimate */
 export function QuickAdd({ preset = {}, onClose }) {
-  const { userList, labelList, projectList, users, projects, createTask, setOpenTaskId, me } = useStore();
+  const { userList, labelList, projectList, users, projects, createTask, setOpenTaskId, me, templateList, useTemplate: createFromTemplate } = useStore();
+  const [tpl, setTpl] = useState(null);
   const [text, setText] = useState('');
   const [desc, setDesc] = useState('');
   const [note, setNote] = useState('');
@@ -27,10 +28,12 @@ export function QuickAdd({ preset = {}, onClose }) {
   };
   const othersAssigned = data.assignee_ids.filter((u) => u !== me.id);
   const submit = async (keepOpen) => {
-    if (!data.title.trim() || busy) return;
+    if ((!data.title.trim() && !tpl) || busy) return;
     setBusy(true);
     try {
-      const t = await createTask(data);
+      const t = tpl
+        ? await createFromTemplate(tpl.id, { title: data.title.trim() || undefined, assignee_ids: data.assignee_ids, project_id: data.project_id ?? undefined, due_date: data.due_date || undefined })
+        : await createTask(data);
       if (keepOpen) { setText(''); setDesc(''); setNote(''); setPicked(null); } else { onClose(); if (!keepOpen && more) setOpenTaskId(t.id); }
     } catch { /* toast shown */ } finally { setBusy(false); }
   };
@@ -40,9 +43,20 @@ export function QuickAdd({ preset = {}, onClose }) {
       footer={<>
         <span className="hint" style={{ marginRight: 'auto', alignSelf: 'center' }}>Enter to create · Shift+Enter to create another</span>
         <button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn primary" disabled={!data.title.trim() || busy} onClick={() => submit(false)}>Create task</button>
+        <button className="btn primary" disabled={(!data.title.trim() && !tpl) || busy} onClick={() => submit(false)}>{tpl ? `Create from “${tpl.name}”` : "Create task"}</button>
       </>}>
-      <input autoFocus className="input" style={{ fontSize: 16, padding: '12px 14px' }} placeholder="What needs to be done?  e.g. Prepare patient report @maria #ops !high ^fri"
+      {templateList.length > 0 && (
+        <div className="tpl-row">
+          <span className="muted small">From a template:</span>
+          {templateList.slice(0, 6).map((t) => (
+            <button key={t.id} type="button" className={`tpl-chip ${tpl?.id === t.id ? 'on' : ''}`} onClick={() => setTpl(tpl?.id === t.id ? null : t)}>
+              <Icon name="copy" size={12} /> {t.name}
+              {t.data.checklist?.length ? <small>{t.data.checklist.length} steps</small> : null}
+            </button>
+          ))}
+        </div>
+      )}
+      <input autoFocus className="input" style={{ fontSize: 16, padding: '12px 14px' }} placeholder={tpl ? `Title (leave empty for “${tpl.data.title || tpl.name}”)  e.g. Onboard Ana @maria ^fri` : 'What needs to be done?  e.g. Prepare patient report @maria #ops !high ^fri'}
         value={text} onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(e.shiftKey); } }} />
       <div className="qa-preview">
@@ -90,6 +104,7 @@ export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
       { group: 'Actions', label: 'Create new task', icon: 'plus', run: () => onQuickAdd({}) },
       { group: 'Actions', label: 'Toggle light / dark theme', icon: 'moon', run: toggleTheme },
       { group: 'Go to', label: 'Home', icon: 'home', run: () => setRoute({ view: 'home' }) },
+      { group: 'Go to', label: 'My Day: plan today', icon: 'sun', run: () => setRoute({ view: 'myday' }) },
       { group: 'Go to', label: 'My work', icon: 'user', run: () => setRoute({ view: 'my' }) },
       { group: 'Go to', label: 'Team board', icon: 'board', run: () => setRoute({ view: 'all' }) },
       { group: 'Go to', label: 'Insights', icon: 'flag', run: () => setRoute({ view: 'dashboard' }) },

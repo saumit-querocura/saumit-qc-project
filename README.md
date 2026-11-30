@@ -34,6 +34,16 @@ It ships as a **Windows `.msix` desktop app**. The same UI also runs in any brow
   - Saves are retried automatically after a network blip, and a retried "create" never makes a duplicate task.
   - An offline banner, automatic reconnect and resync, and an error screen with a reload button instead of a blank page.
   - Clean shutdown on restart, and an API test suite that runs on every push.
+- **My Day planner.**
+  - Each morning, pick what you'll do today from smart suggestions (overdue, due today, in progress, urgent) or search for any task.
+  - Drag the list into order, and watch your planned hours against an 8-hour day.
+  - Anything unfinished carries over to tomorrow automatically.
+  - Add tasks from the **My Day** button on any task, or from **Plan my day** on Home.
+- **Reminders.** The bell on a task offers in 1 hour, this afternoon, this evening, tomorrow morning, next week, or a custom time. You get a desktop notification when it's due.
+- **Templates.** Any task's ⋯ menu has **Save as template**, which keeps its description, priority, project, labels, estimate, checklist and subtasks. Then go to **New task → From a template**, adding a title and assignee if you like.
+- **Saved views.** Filter a board or list and click **Save view** to pin it under *Views* in the sidebar. Managers can share views with the whole team.
+- **Project overview.** Each project gets an *Overview* tab: a progress ring, a status breakdown, what's coming up in the next 14 days, what's overdue, who's involved, and shared **project notes** (editable by managers).
+- **Timeline view.** A Gantt-style view next to Board, List and Calendar. Bars run from start date to due date, grouped by project; drag a bar to reschedule.
 - **Focus mode.** Open a task and press **Focus** (or `F`) for a calm, full-screen session: a 25 or 50 minute countdown ring, the task's checklist to tick off, and a big **Mark done**. Time is tracked on the task automatically, and you get a notification when the session ends.
 - **Profile photos.** Upload one in Settings. It's cropped and resized to 256 px in the app and shown everywhere avatars appear.
 - **A welcome tour** for each new person, and a **keyboard shortcuts** sheet (press `?`).
@@ -61,7 +71,7 @@ It ships as a **Windows `.msix` desktop app**. The same UI also runs in any brow
 - **Speed tools:**
   - `Ctrl+K` command palette
   - `N` for a new task
-  - `g` then `h`/`m`/`e`/`a`/`i`/`r`/`d`/`t`/`s` (Home, My work, Delegated, Team board, Inbox, Digest, Insights, People, Settings) to jump between pages
+  - `g` then `h`/`y`/`m`/`e`/`a`/`i`/`r`/`d`/`t`/`s` (Home, My Day, My work, Delegated, Team board, Inbox, Digest, Insights, People, Settings) to jump between pages
   - **smart quick-add**: `Prepare report @maria #ops !high ^fri +onboarding ~2h`
 - **Light and dark themes** in QueroCura navy, teal and mint. Fonts are bundled, so the app works offline from Google Fonts.
 - **CSV export** of all tasks.
@@ -230,6 +240,7 @@ server/    Node + Express + node:sqlite + ws (REST API, live updates, auth)
   src/index.js         auth, users, team, projects, labels, notifications, dashboard, export
   src/digest.js        team digest, standups, task catch-up summaries, morning brief scheduler
   src/backup.js        automatic and on-demand database backups
+  src/routes/organize.js  My Day, reminders, templates, saved views, project notes
   test/api.test.js     end-to-end API tests (npm test)
 client/    React 19 + Vite UI (shared by browser and desktop)
 desktop/   Electron shell, tray, notifications and the electron-builder MSIX config
