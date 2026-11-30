@@ -5,7 +5,8 @@ import { fmtMinutes } from './lib.js';
 import { Avatar, Icon, Toasts } from './components/ui.jsx';
 import TaskDrawer from './components/TaskDrawer.jsx';
 import FocusMode from './components/FocusMode.jsx';
-import { ShortcutsSheet, WelcomeTour } from './components/Guides.jsx';
+import { ShortcutsSheet } from './components/Guides.jsx';
+import { AppTour } from './components/Tour.jsx';
 import { VersionBanner, WhatsNew } from './components/Launch.jsx';
 import { CommandPalette, ProjectModal, QuickAdd } from './components/overlays.jsx';
 import TasksView from './views/TasksView.jsx';
@@ -180,7 +181,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
           )}
           <span className="spacer" />
           <TimerPill />
-          <button className="search-trigger" onClick={() => setPalette(true)}><Icon name="search" size={14} /> Search anything <span className="kbd">Ctrl K</span></button>
+          <button className="search-trigger" onClick={() => setPalette(true)}><Icon name="search" size={14} /> <span className="st-label">Search anything</span> <span className="kbd">Ctrl K</span></button>
           <button className="icon-btn help-btn" onClick={() => setHelp(true)} title="Help and how-tos"><Icon name="help" size={17} /></button>
           <div className={`conn ${connected ? '' : 'off'}`} title={connected ? 'Live: everyone sees changes instantly' : 'Reconnecting to the team server…'}><i /><span>{connected ? 'Live' : 'Reconnecting'}</span></div>
         </header>
@@ -198,8 +199,8 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       {palette && <CommandPalette onClose={() => setPalette(false)} onQuickAdd={openQuickAdd} toggleTheme={toggleTheme} />}
       {projectModal && <ProjectModal project={projectModal.id ? projectModal : null} onClose={() => setProjectModal(null)} />}
       {shortcuts && <ShortcutsSheet onClose={() => setShortcuts(false)} />}
-      {help && <HelpCentre onClose={() => setHelp(false)} onShortcuts={() => { setHelp(false); setShortcuts(true); }} onTour={() => { try { localStorage.removeItem(`qc.welcomed.${me.id}`); } catch { /* ignore */ } location.reload(); }} />}
-      <WelcomeTour />
+      {help && <HelpCentre onClose={() => setHelp(false)} onShortcuts={() => { setHelp(false); setShortcuts(true); }} onTour={() => { setHelp(false); window.dispatchEvent(new Event('qc:tour')); }} />}
+      <AppTour />
       <WhatsNew />
       <TabBar onNewTask={() => openQuickAdd(scopePreset(route, me))} />
       <Toasts />
@@ -211,20 +212,38 @@ function Shell({ theme, setTheme, accent, setAccent }) {
 
 /** Bottom navigation for narrow screens (browser on a phone). */
 function TabBar({ onNewTask }) {
-  const { route, setRoute, unread } = useStore();
+  const { route, setRoute, unread, chatUnread, chooseTeam, teams } = useStore();
+  const [more, setMore] = useState(false);
+  const go = (view) => { setMore(false); setRoute({ view }); };
   const tab = (view, icon, label, badge) => (
-    <button className={route.view === view ? 'on' : ''} onClick={() => setRoute({ view })}>
+    <button className={route.view === view ? 'on' : ''} onClick={() => go(view)}>
       <Icon name={icon} size={19} />{label}{badge > 0 && <span className="badge">{badge}</span>}
     </button>
   );
+  const others = [['inbox', 'inbox', 'Inbox', unread], ['myday', 'sun', 'My Day'], ['all', 'board', 'Team board'], ['delegated', 'sub', 'Delegated'], ['files', 'paperclip', 'Files'], ['digest', 'activity', 'Digest'], ['dashboard', 'flag', 'Insights'], ['team', 'team', 'People'], ['settings', 'settings', 'Settings']];
+  const inMore = others.some(([v]) => v === route.view);
   return (
-    <nav className="tabbar" aria-label="Main">
-      {tab('home', 'home', 'Home')}
-      {tab('my', 'user', 'My work')}
-      <button className="add" onClick={onNewTask} aria-label="New task"><span className="plus"><Icon name="plus" size={20} stroke={2.6} /></span></button>
-      {tab('all', 'board', 'Board')}
-      {tab('inbox', 'inbox', 'Inbox', unread)}
-    </nav>
+    <>
+      <nav className="tabbar" aria-label="Main">
+        {tab('home', 'home', 'Home')}
+        {tab('messages', 'chat', 'Messages', chatUnread)}
+        <button className="add" onClick={onNewTask} aria-label="New task"><span className="plus"><Icon name="plus" size={20} stroke={2.6} /></span></button>
+        {tab('my', 'user', 'My work')}
+        <button className={inMore || more ? 'on' : ''} onClick={() => setMore(!more)}><Icon name="more" size={19} />More{unread > 0 && <span className="badge">{unread}</span>}</button>
+      </nav>
+      {more && (
+        <>
+          <div className="scrim sheet-scrim" onClick={() => setMore(false)} />
+          <div className="more-sheet" role="menu">
+            {others.map(([v, i, l, b]) => (
+              <button key={v} className={route.view === v ? 'on' : ''} onClick={() => go(v)}><Icon name={i} size={18} /><span>{l}</span>{b > 0 && <span className="badge">{b}</span>}</button>
+            ))}
+            <button onClick={() => { setMore(false); window.dispatchEvent(new Event('qc:help')); }}><Icon name="help" size={18} /><span>Help</span></button>
+            {teams?.length > 0 && <button onClick={() => { setMore(false); chooseTeam(null); }}><Icon name="team" size={18} /><span>Switch team</span></button>}
+          </div>
+        </>
+      )}
+    </>
   );
 }
 
@@ -288,7 +307,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
   }, [taskList]);
   const [showArchived, setShowArchived] = useState(false);
   const item = (view, icon, label, count, hot) => (
-    <button className={`nav-item ${route.view === view ? 'active' : ''}`} onClick={() => setRoute({ view })}>
+    <button className={`nav-item ${route.view === view ? 'active' : ''}`} data-tour={`nav-${view}`} onClick={() => setRoute({ view })}>
       <Icon name={icon} size={16} /> {label}
       {count > 0 && <span className={`count ${hot ? 'hot' : ''}`}>{count}</span>}
     </button>
@@ -298,7 +317,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
   return (
     <nav className="sidebar">
       <TeamSwitcher />
-      <button className="new-task-btn" onClick={onNewTask}><Icon name="plus" size={16} stroke={2.4} /> New task <span className="kbd dark">N</span></button>
+      <button className="new-task-btn" data-tour="new-task" onClick={onNewTask}><Icon name="plus" size={16} stroke={2.4} /> New task <span className="kbd dark">N</span></button>
       {item('home', 'home', 'Home')}
       {item('myday', 'sun', 'My Day')}
       {item('my', 'user', 'My work', myOpen)}

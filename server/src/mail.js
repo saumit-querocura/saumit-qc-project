@@ -1,0 +1,59 @@
+// Email (optional): password reset links. Set QC_SMTP_URL (any SMTP provider, e.g. smtps://user:pass@smtp.example.com)
+// and QC_PUBLIC_URL (the address people open X-factor at). Links are only ever built from QC_PUBLIC_URL,
+// never from the request, so nobody can make the server email a link to their own site.
+import crypto from 'node:crypto';
+import { appendFileSync } from 'node:fs';
+import nodemailer from 'nodemailer';
+import bcrypt from 'bcryptjs';
+import { accounts, now } from './db.js';
+
+accounts.exec(`
+CREATE TABLE IF NOT EXISTS password_resets (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+`);
+
+const PUBLIC_URL = (process.env.QC_PUBLIC_URL || '').replace(/\/+$/, '');
+const FROM = process.env.QC_MAIL_FROM || 'X-factor <no-reply@localhost>';
+let transport = null;
+if (process.env.QC_SMTP_URL) {
+  try { transport = nodemailer.createTransport(process.env.QC_SMTP_URL); } catch (e) { console.error('Email is not set up correctly:', e.message); }
+}
+export const resetAvailable = () => !!PUBLIC_URL && (!!transport || !!process.env.QC_MAIL_TEST_LOG);
+
+async function send(to, subject, text, html) {
+  if (process.env.QC_MAIL_TEST_LOG) { appendFileSync(process.env.QC_MAIL_TEST_LOG, `${JSON.stringify({ to, subject, text })}\n`); return; }
+  await transport.sendMail({ from: FROM, to, subject, text, html });
+}
+
+const hash = (t) => crypto.createHash('sha256').update(t).digest('hex');
+
+/** Email a one-hour reset link. Says nothing about whether the address has an account. */
+export async function requestReset(email) {
+  if (!resetAvailable()) return;
+  const u = accounts.prepare('SELECT * FROM users WHERE email = ?').get(String(email || '').trim());
+  if (!u) return;
+  // At most 3 live links per person
+  accounts.prepare("DELETE FROM password_resets WHERE expires_at < strftime('%Y-%m-%dT%H:%M:%fZ','now')").run();
+  if (accounts.prepare('SELECT COUNT(*) c FROM password_resets WHERE user_id = ?').get(u.id).c >= 3) return;
+  const token = crypto.randomBytes(32).toString('base64url');
+  accounts.prepare('INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)').run(hash(token), u.id, new Date(Date.now() + 3600e3).toISOString());
+  const link = `${PUBLIC_URL}/?reset=${token}`;
+  const first = u.name.split(' ')[0];
+  await send(u.email, 'Reset your X-factor password',
+    `Hi ${first},\n\nSomeone asked to reset the password for your X-factor account. If it was you, open this link within the next hour:\n\n${link}\n\nIf it wasn't you, you can ignore this email; your password stays the same.\n`,
+    `<p>Hi ${first.replace(/[<>&]/g, '')},</p><p>Someone asked to reset the password for your X-factor account. If it was you, open this link within the next hour:</p><p><a href="${link}">Choose a new password</a></p><p style="color:#666">If it wasn't you, you can ignore this email; your password stays the same.</p>`);
+}
+
+/** Set a new password with a reset link. Signs the account out everywhere. Returns the account or an error. */
+export function completeReset(token, password) {
+  if (!token || String(password || '').length < 8) return { error: 'Choose a password of at least 8 characters' };
+  const row = accounts.prepare('SELECT * FROM password_resets WHERE token_hash = ?').get(hash(String(token)));
+  if (!row || row.expires_at < now()) return { error: 'That reset link has expired or was already used. Ask for a new one.' };
+  accounts.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(bcrypt.hashSync(String(password), 10), row.user_id);
+  accounts.prepare('DELETE FROM password_resets WHERE user_id = ?').run(row.user_id);
+  return { account: accounts.prepare('SELECT * FROM users WHERE id = ?').get(row.user_id) };
+}

@@ -17,6 +17,7 @@ import collabRouter, { sweepFiles, removeTeamFiles, storageUsed } from './routes
 import { createBackup, listBackups, startBackupSchedule, integrityOk, backupDir, copyStatus, setCopyDir, purgeBackups, removeTeamBackups, CLOUD } from './backup.js';
 import { cleanBrand, teamPublic } from './brand.js';
 import { STARTERS, starterList } from './starters.js';
+import { requestReset, completeReset, resetAvailable } from './mail.js';
 import { vapidPublicKey, saveSubscription, removeSubscription } from './push.js';
 import { notify } from './services.js';
 import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, startDigestScheduler, digestChanged } from './digest.js';
@@ -70,7 +71,7 @@ app.get('/api/health', (_req, res) => {
   const teams = accounts.prepare('SELECT COUNT(*) c FROM teams').get().c;
   // Older desktop apps look for one team here; report the only team when a server has just one.
   const only = teams === 1 ? accounts.prepare('SELECT * FROM teams LIMIT 1').get() : null;
-  res.json({ ok: true, app: 'x-factor', version: VERSION, multi_team: true, cloud: CLOUD, teams, team: only?.name || null, team_id: only?.uid || null, needs_setup: false });
+  res.json({ ok: true, app: 'x-factor', version: VERSION, multi_team: true, cloud: CLOUD, password_reset: resetAvailable(), teams, team: only?.name || null, team_id: only?.uid || null, needs_setup: false });
 });
 
 const MAX_TEAMS_PER_PERSON = Number(process.env.QC_MAX_TEAMS || 25);
@@ -149,6 +150,18 @@ app.post('/api/auth/register', rateLimit, signupLimit, (req, res) => {
   res.status(201).json({ token: signToken(account), user: publicUser(account), teams: teamList(account.id), joined: invite ? invite.id : null });
 });
 
+// Forgotten password: always the same answer, so nobody can find out which emails have accounts
+app.post('/api/auth/forgot', rateLimit, (req, res) => {
+  if (!resetAvailable()) return bad(res, 'Password reset by email is not set up on this server. Ask your team admin to set a temporary password.', 501);
+  requestReset(req.body?.email).catch((e) => console.error('Reset email failed:', e.message));
+  res.json({ ok: true });
+});
+app.post('/api/auth/reset', rateLimit, (req, res) => {
+  const r = completeReset(req.body?.token, req.body?.password);
+  if (r.error) return bad(res, r.error);
+  res.json({ token: signToken(r.account), user: publicUser(r.account), teams: teamList(r.account.id) });
+});
+
 app.post('/api/auth/login', rateLimit, (req, res) => {
   const { email, password } = req.body || {};
   const account = accounts.prepare('SELECT * FROM users WHERE email = ?').get(String(email || '').trim());
@@ -211,6 +224,11 @@ app.post('/api/push/subscribe', (req, res) => (saveSubscription(req.account.id, 
 app.post('/api/push/unsubscribe', (req, res) => { removeSubscription(req.account.id, req.body?.endpoint); res.json({ ok: true }); });
 
 app.get('/api/starters', (_req, res) => res.json(starterList()));
+/** Sign out every other device (e.g. a lost laptop). This device gets a fresh session. */
+app.post('/api/me/sign-out-everywhere', (req, res) => {
+  accounts.prepare('UPDATE users SET token_version = token_version + 1 WHERE id = ?').run(req.account.id);
+  res.json({ token: signToken(accounts.prepare('SELECT * FROM users WHERE id = ?').get(req.account.id)) });
+});
 app.get('/api/teams', (req, res) => res.json(teamList(req.account.id)));
 
 app.post('/api/teams', (req, res) => {

@@ -16,6 +16,12 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.4.0': [
+    ['star', 'A guided tour of the whole app, highlighting the real buttons as it goes (replay it from Help)'],
+    ['lock', 'Forgot your password? Get a reset link by email; plus “Sign out of all other devices”'],
+    ['chat', 'Phones: Messages in the bottom bar, and every page under “More”'],
+    ['check', 'Fits every screen: no more panels running off the edge on phones'],
+  ],
   '2.3.0': [
     ['star', 'Starter packs: begin a team with a ready-made project (Marketing, Events, Software, Office, Clinic…)'],
     ['check', 'Getting started: a short checklist for everyone, and a tip the first time you open each page'],

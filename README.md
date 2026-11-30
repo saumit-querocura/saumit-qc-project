@@ -53,6 +53,10 @@ Any host that runs a Dockerfile with a persistent disk also works: Railway, Rend
   - Most calls connect directly. About 1 in 10, between strict office or mobile networks, needs a **TURN relay**. Add one with `QC_TURN_URL` (e.g. `turn:turn.example.com:3478`), `QC_TURN_USER` and `QC_TURN_PASS`. Metered.ca, Cloudflare Calls or your own `coturn` all work.
 - **Documents:** attach files to tasks, or send them in chats (25 MB each by default). Images preview; other files download. Files are stored in `data/files/team-<id>/` and are deleted from disk when their task, message or team is deleted. `QC_MAX_FILE_MB` (default 25) and `QC_TEAM_STORAGE_MB` (default 2048) set the limits. The daily database backups don't include files, so back up `data/files` with your hosting provider's disk snapshots.
 
+## Password reset by email (optional)
+
+Set `QC_SMTP_URL` (any SMTP provider, e.g. `smtps://user:password@smtp-relay.brevo.com:465`; Brevo, Mailgun, Amazon SES or Gmail with an app password all work) and `QC_PUBLIC_URL` (the address people open X-factor at, e.g. `https://app.example.com`). Optionally set `QC_MAIL_FROM`. "Forgot password?" then emails a one-hour, single-use link. Using it signs the account out everywhere. Reset links are built only from `QC_PUBLIC_URL`, never from request headers. Without email, team admins can still set a temporary password for people who are only in their team. Anyone can use **Settings → Sign out of all other devices**.
+
 ## Notifications when X-factor is closed
 
 - **Windows app:** closing the window keeps X-factor running in the tray, without background slowdown, so calls ring and messages pop up instantly. It starts with Windows by default. **Quit** in the tray menu warns that calls won't ring while it's closed.
