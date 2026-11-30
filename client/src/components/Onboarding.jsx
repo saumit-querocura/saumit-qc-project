@@ -1,0 +1,163 @@
+// Guidance for newcomers: a personal getting-started list, a tip on each page the first time, and a help centre.
+import { useEffect, useMemo, useState } from 'react';
+import { useStore } from '../store.jsx';
+import { api, desktop } from '../api.js';
+import { flags } from '../achievements.js';
+import { Icon, Modal } from './ui.jsx';
+import { appName } from '../brand.js';
+
+const seen = (k) => { try { return localStorage.getItem(k) === '1'; } catch { return true; } };
+const mark = (k) => { try { localStorage.setItem(k, '1'); } catch { /* ignore */ } };
+
+/** Everyone's first steps (members and admins alike), on Home until done or hidden. */
+export function GettingStarted({ onQuickAdd }) {
+  const { me, team, isAdmin, taskList, conversationList, setRoute, toast } = useStore();
+  const key = `qc.started.${team.id}.${me.id}`;
+  const [hidden, setHidden] = useState(() => seen(key));
+  const adminFirst = isAdmin && !seen(`qc.launchDone.${team.id}`);
+  const f = flags(me.id);
+  const notifOn = !!desktop || (typeof Notification !== 'undefined' && Notification.permission === 'granted');
+  const steps = useMemo(() => [
+    { done: !!me.avatar, label: 'Add your photo', hint: 'So teammates recognise you on tasks and in chats', cta: 'Settings', run: () => setRoute({ view: 'settings' }) },
+    { done: notifOn, label: 'Turn on notifications', hint: 'Get assignments, messages and calls even when the app is closed', cta: 'Turn on', run: () => setRoute({ view: 'settings' }) },
+    { done: taskList.some((t) => t.assignee_ids.includes(me.id) && (t.status !== 'todo' && t.status !== 'backlog' || t.progress_pct > 0)), label: 'Move a task forward', hint: 'Tick a checklist step, drag the progress bar, or mark something done', cta: 'My work', run: () => setRoute({ view: 'my' }) },
+    { done: conversationList.some((c) => c.last_message?.user_id === me.id) || !!f.sentMessage, label: 'Say hello in Messages', hint: 'Everyone in the team is in the “Everyone” chat', cta: 'Messages', run: () => setRoute({ view: 'messages' }) },
+    { done: !!f.plannedDay, label: 'Plan today in My Day', hint: 'Pick the few things that matter today', cta: 'My Day', run: () => setRoute({ view: 'myday' }) },
+    { done: taskList.some((t) => t.creator_id === me.id), label: 'Create or assign a task', hint: 'Press N anywhere; give it a due date or a from → to period', cta: 'New task', run: () => onQuickAdd?.({}) },
+  ], [me, notifOn, taskList, conversationList, f.sentMessage, f.plannedDay, setRoute, onQuickAdd]);
+  const left = steps.filter((s) => !s.done).length;
+  useEffect(() => { if (!left && !hidden) { mark(key); setHidden(true); toast(`You've got the hang of ${appName(team.brand)} 🎉`, 'success'); } }, [left, hidden, key, toast, team.brand]);
+  if (hidden || adminFirst) return null;
+  return (
+    <section className="soft-panel launch getting-started">
+      <header className="soft-h">
+        <h2>Getting started</h2>
+        <span className="muted">{steps.length - left} of {steps.length}</span>
+        <button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => { mark(key); setHidden(true); }}>Hide</button>
+      </header>
+      <div className="progress" style={{ marginBottom: 12 }}><i style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} /></div>
+      <ol className="launch-steps">
+        {steps.map((s) => (
+          <li key={s.label} className={s.done ? 'done' : ''}>
+            <span className="ls-check">{s.done ? <Icon name="check" size={13} stroke={3} /> : null}</span>
+            <div><b>{s.label}</b><span className="muted small">{s.hint}</span></div>
+            {!s.done && <button className="btn sm" onClick={s.run}>{s.cta}</button>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+const TIPS = {
+  messages: ['chat', 'Chat with your team', 'Use “Everyone” for team news, or start a private or group chat with New. Type @ to mention someone, drop files in, and use Call for voice or video.'],
+  all: ['board', 'The team board', 'Every task, in columns by status. Drag cards between columns, switch to List, Calendar or Timeline at the top right, and use Filter to narrow it down.'],
+  myday: ['sun', 'Plan your day', 'Add the few tasks you want to move forward today. Your daily goal is to move 3 tasks forward; finishing is great, but any real step counts.'],
+  delegated: ['sub', 'Work you handed out', 'Everything you assigned to others: who has accepted, what is waiting, what is at risk, and deadlines that moved (open a task to see why).'],
+  files: ['paperclip', 'Every document in one place', 'Files from tasks and chats collect here. Click where a file was shared to jump to its task or conversation.'],
+  inbox: ['inbox', 'Your inbox', 'Assignments, mentions, deadline changes and reminders land here. Click one to open it; clear old ones whenever you like.'],
+  digest: ['activity', 'Summaries for you', 'A daily overview of what the team did, what is overdue and what is at risk. Copy it into email or chat in one click.'],
+  team: ['team', 'Your teammates', 'See everyone’s workload, assign them a task, message them, or start a call.'],
+};
+/** A short explanation the first time someone opens a page. */
+export function PageTip({ view }) {
+  const { me, team } = useStore();
+  const tip = TIPS[view];
+  const key = `qc.tip.${view}.${me.id}`;
+  const [hidden, setHidden] = useState(() => seen(key));
+  useEffect(() => { setHidden(seen(key)); }, [key]);
+  if (!tip || hidden) return null;
+  const [icon, title, text] = tip;
+  return (
+    <div className="page-tip" role="note">
+      <span className="pt-icon"><Icon name={icon} size={16} /></span>
+      <div><b>{title}</b><span>{text}</span></div>
+      <button className="btn sm" onClick={() => { mark(key); setHidden(true); }}>Got it</button>
+      {team && null}
+    </div>
+  );
+}
+
+const FAQ = [
+  ['Getting started', 'How do I create a task and assign it?', 'Press N (or New task in the sidebar). Type a title, choose who it is for, pick an urgency, and either a “Due by” date or a “From → to” period. The person you assign gets a notification and accepts it.'],
+  ['Getting started', 'How do I invite people?', 'Admins: People → Invite people, or Settings → Invites. Send the link; people who already use X-factor for another team simply add yours to their account.'],
+  ['Getting started', 'Can I be in more than one team?', 'Yes. Click your team’s name at the top of the sidebar to switch, or to create or join another team. One account works for all of them.'],
+  ['Tasks', 'What does “At risk” mean?', 'The task is due within 2 days but less than half done, blocked, or nobody is on it. It shows before the task becomes overdue so there is time to act.'],
+  ['Tasks', 'How is progress measured?', 'From the checklist and subtasks automatically, or drag the progress bar in the task to set it by hand. Finished tasks are 100%.'],
+  ['Tasks', 'I need more time. How do I move a deadline?', 'Open the task, click its date and pick the new one. You will be asked why; the person who gave you the task is told the new date and your reason.'],
+  ['Tasks', 'Can I hand a task to someone else?', 'Yes: open the task → Transfer. Add a note; they accept it, and whoever assigned it is told.'],
+  ['Tasks', 'What counts towards my daily goal?', 'Moving 3 tasks forward: finishing one, ticking a checklist step, raising its progress, logging 5+ minutes, adding a document, or moving it to In progress or Review.'],
+  ['Messages & calls', 'How do I call someone?', 'Open a chat and press Call (voice) or the camera button (video), or use the phone icon on the People page. You can share your screen during the call.'],
+  ['Messages & calls', 'Will I get messages and calls when the app is closed?', 'In the Windows app, closing the window keeps it running in the tray. In a browser or on a phone, turn on notifications once in Settings: messages and calls then arrive as system notifications.'],
+  ['Messages & calls', 'How do I share a document?', 'Drop it into a chat, or open a task → Documents → Add files. Everything also appears on the Files page.'],
+  ['Your account', 'How do I change my photo, name or password?', 'Settings → Profile. Your name and photo are the same in every team you are in.'],
+  ['Your account', 'How do I delete something for good?', 'Use Delete on the task, comment, file or message. It is erased permanently; admins can also clear old backups in Settings → Data safety.'],
+  ['For admins', 'How do I make the app look like ours?', 'Settings → Branding: upload your logo, pick colours, a font and a name for the app. Everyone in your team sees it straight away.'],
+  ['For admins', 'How do I start with example work?', 'Settings → Starter packs adds a ready-made project (marketing, events, software and more) you can edit or delete.'],
+];
+/** Searchable answers to common questions. */
+export function HelpCentre({ onClose, onShortcuts, onTour }) {
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(null);
+  const list = FAQ.filter(([, qq, a]) => !q || `${qq} ${a}`.toLowerCase().includes(q.toLowerCase()));
+  const groups = [...new Set(list.map((x) => x[0]))];
+  return (
+    <Modal title="Help" onClose={onClose} wide footer={<>
+      <button className="btn ghost" onClick={onTour}><Icon name="star" size={13} /> Replay the welcome tour</button>
+      <button className="btn ghost" onClick={onShortcuts}><Icon name="bolt" size={13} /> Keyboard shortcuts</button>
+      <span style={{ flex: 1 }} />
+      <button className="btn primary" onClick={onClose}>Close</button>
+    </>}>
+      <input className="input" autoFocus placeholder="Search help, e.g. deadline, call, invite" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="faq">
+        {groups.map((g) => (
+          <section key={g}>
+            <h5>{g}</h5>
+            {list.filter((x) => x[0] === g).map(([, qq, a]) => (
+              <div key={qq} className={`faq-item ${open === qq || q ? 'open' : ''}`}>
+                <button onClick={() => setOpen(open === qq ? null : qq)}><Icon name="chevron" size={12} /> {qq}</button>
+                {(open === qq || q) && <p>{a}</p>}
+              </div>
+            ))}
+          </section>
+        ))}
+        {!list.length && <p className="hint">Nothing matches. Try another word, or ask in the Everyone chat.</p>}
+      </div>
+    </Modal>
+  );
+}
+
+/** Pick a starter pack (used when creating a team, and in Settings). */
+export function StarterPicker({ value, onChange, includeBlank = true }) {
+  const [packs, setPacks] = useState([]);
+  useEffect(() => { api('/starters').then(setPacks).catch(() => {}); }, []);
+  return (
+    <div className="starter-grid">
+      {includeBlank && <button type="button" className={`starter ${!value ? 'on' : ''}`} onClick={() => onChange(null)}><i style={{ background: 'var(--line-strong)' }} /><b>Blank</b><small>Start empty</small></button>}
+      {packs.map((p) => (
+        <button type="button" key={p.key} className={`starter ${value === p.key ? 'on' : ''}`} onClick={() => onChange(p.key)}>
+          <i style={{ background: p.color }} /><b>{p.name}</b><small>{p.project} · {p.tasks} example tasks</small>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Settings → Starter packs: add a ready-made project any time (admins and managers). */
+export function StarterSettings() {
+  const { canManage, api: callApi, toast, setRoute } = useStore();
+  const [key, setKey] = useState(null);
+  const [busy, setBusy] = useState(false);
+  if (!canManage) return null;
+  const add = () => { setBusy(true); callApi('/team/starter', { method: 'POST', body: { key } }).then((r) => { toast('Starter project added', 'success'); setRoute({ view: 'project', id: r.project_id }); }).catch(() => {}).finally(() => setBusy(false)); };
+  return (
+    <section className="panel">
+      <div className="panel-h"><h3>Starter packs</h3></div>
+      <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
+        <span className="hint">Add a ready-made project with example tasks, checklists and dates. Edit it to fit, or delete the whole project later.</span>
+        <StarterPicker value={key} onChange={setKey} includeBlank={false} />
+        <div><button className="btn primary sm" disabled={!key || busy} onClick={add}>Add this project</button></div>
+      </div>
+    </section>
+  );
+}

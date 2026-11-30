@@ -312,18 +312,30 @@ function initTeamSchema(d) {
 
 // ---- one open database per team, and the "current team" for this request ---
 const pool = new Map();
+const als = new AsyncLocalStorage();
 export const teamDbPath = (teamId) => path.join(TEAMS_DIR, `${Number(teamId)}.db`);
+// With thousands of teams, keep only the most recently used databases open; the rest reopen on demand.
+const MAX_OPEN = Number(process.env.QC_OPEN_TEAMS || 300);
 export function teamDb(teamId) {
   const id = Number(teamId);
   let d = pool.get(id);
-  if (!d) {
-    d = new DatabaseSync(teamDbPath(id));
-    d.exec(PRAGMAS);
-    initTeamSchema(d);
-    pool.set(id, d);
+  if (d) { pool.delete(id); pool.set(id, d); return d; } // most recently used goes to the end
+  d = new DatabaseSync(teamDbPath(id));
+  d.exec(PRAGMAS);
+  initTeamSchema(d);
+  pool.set(id, d);
+  if (pool.size > MAX_OPEN) {
+    const busy = als.getStore()?.team?.id;
+    for (const [old, od] of pool) {
+      if (pool.size <= MAX_OPEN) break;
+      if (old === id || old === busy) continue;
+      try { od.close(); } catch { /* closed */ }
+      pool.delete(old);
+    }
   }
   return d;
 }
+export const openTeamCount = () => pool.size;
 export function closeTeamDb(teamId) {
   const d = pool.get(Number(teamId));
   if (d) { try { d.close(); } catch { /* closed */ } pool.delete(Number(teamId)); }
@@ -333,7 +345,7 @@ export function closeAll() {
   try { accounts.close(); } catch { /* closed */ }
 }
 
-const als = new AsyncLocalStorage();
+
 /** Run fn with `db` pointing at this team's database. */
 export function inTeam(teamId, fn) {
   const team = accounts.prepare('SELECT * FROM teams WHERE id = ?').get(Number(teamId));
@@ -349,9 +361,10 @@ export const refreshCurrentTeam = () => {
 };
 export const allTeamIds = () => accounts.prepare('SELECT id FROM teams ORDER BY id').all().map((t) => t.id);
 /** Run fn once inside every team (background jobs). Errors in one team never stop the others. */
-export function forEachTeam(fn) {
+export function forEachTeam(fn, only = null, withId = null) {
   for (const id of allTeamIds()) {
-    try { inTeam(id, fn); } catch (e) { console.error(`Team ${id}:`, e); }
+    if (only && !only(id)) continue;
+    try { inTeam(id, withId ? () => withId(id) : fn); } catch (e) { console.error(`Team ${id}:`, e); }
   }
 }
 

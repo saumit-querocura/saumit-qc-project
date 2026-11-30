@@ -713,3 +713,15 @@ test('a call in one team reaches you while you are looking at another team', asy
   ben.send(JSON.stringify({ type: 'call:leave', call_id: 'cross-team-0001' }));
   adaOnSide.close(); ben.close();
 });
+
+test('starter packs give a new team a ready-made first project', async () => {
+  const list = (await call('ada', 'GET', '/starters')).data;
+  assert.ok(list.length >= 5 && list.some((s) => s.key === 'marketing'));
+  const t = (await call('ada', 'POST', '/teams', { name: 'Starter Co', starter: 'event' }, null)).data.team.id;
+  const tasks = (await call('ada', 'GET', '/tasks', undefined, t)).data;
+  assert.equal(tasks.length, 6);
+  assert.ok(tasks.every((x) => x.assignee_ids[0] === ids.ada && x.project_id));
+  assert.ok(tasks.some((x) => x.checklist_total > 0 && x.due_date));
+  assert.equal((await call('ben', 'POST', '/team/starter', { key: 'software' })).status, 403, 'members cannot add packs');
+  assert.equal((await call('ada', 'POST', '/team/starter', { key: 'nope' })).status, 400);
+});

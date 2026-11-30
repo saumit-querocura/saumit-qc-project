@@ -5,6 +5,7 @@ import { timeAgo, renderMentions } from '../lib.js';
 import { Avatar, AvatarStack, Icon, Modal } from '../components/ui.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { startCall } from '../components/Calls.jsx';
+import { setFlag } from '../achievements.js';
 
 const MAX_CALL = 8;
 const EMOJI = ['👍', '❤️', '😂', '🎉', '👀', '✅', '🙏', '😮'];
@@ -209,6 +210,7 @@ function Thread({ c }) {
       const m = await api(`/conversations/${c.id}/messages`, { method: 'POST', body: { body, client_key: key } });
       setMsgs((list) => (list && !list.some((x) => x.id === m.id) ? [...list, m] : list));
       setPending((p) => p.filter((x) => x.key !== key));
+      setFlag(me.id, 'sentMessage');
     } catch (e) {
       setPending((p) => p.map((x) => (x.key === key ? { ...x, error: e.message } : x)));
     }

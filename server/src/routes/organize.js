@@ -1,6 +1,6 @@
 // My Day planner, reminders, templates and saved views.
 import { Router } from 'express';
-import { db, now, tx, localDay } from '../db.js';
+import { db, now, tx, localDay, allTeamIds, inTeam, currentTeamId } from '../db.js';
 import { broadcast } from '../realtime.js';
 import { hydrate, notify, getTask, setAssignees, setLabels, logActivity } from '../services.js';
 import { requireRole } from '../auth.js';
@@ -70,6 +70,7 @@ r.post('/reminders', (req, res) => {
   if (!getTask(Number(task_id))) return bad(res, 'Task not found', 404);
   if (Number.isNaN(when.getTime())) return bad(res, 'Pick a valid date and time');
   if (when.getTime() < Date.now() - 60e3) return bad(res, 'Pick a time in the future');
+  remindersChanged(currentTeamId());
   const info = db.prepare('INSERT INTO reminders (user_id, task_id, remind_at, note) VALUES (?, ?, ?, ?)').run(req.user.id, Number(task_id), when.toISOString(), String(note || '').slice(0, 200));
   res.status(201).json(db.prepare('SELECT * FROM reminders WHERE id = ?').get(Number(info.lastInsertRowid)));
 });
@@ -80,6 +81,22 @@ r.delete('/reminders/:id', (req, res) => {
 });
 
 /** Called every 30 seconds by the server: deliver reminders that are due. */
+// Each team's next reminder time is remembered, so the 30-second check only opens teams with one due.
+const nextReminder = new Map(); // teamId -> ms (Infinity = none)
+export const remindersChanged = (teamId) => nextReminder.delete(teamId);
+export function deliverAllReminders() {
+  const t = Date.now();
+  for (const id of allTeamIds()) {
+    if ((nextReminder.get(id) ?? 0) > t) continue;
+    try {
+      inTeam(id, () => {
+        deliverDueReminders();
+        const next = db.prepare('SELECT MIN(remind_at) m FROM reminders WHERE sent_at IS NULL').get().m;
+        nextReminder.set(id, next ? new Date(next).getTime() : Infinity);
+      });
+    } catch (e) { console.error(`Reminders for team ${id}:`, e); }
+  }
+}
 export function deliverDueReminders() {
   const due = db.prepare(`SELECT r.*, t.title, t.status FROM reminders r JOIN tasks t ON t.id = r.task_id WHERE r.sent_at IS NULL AND r.remind_at <= ?`).all(now());
   for (const rem of due) {

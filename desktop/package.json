@@ -1,7 +1,7 @@
 {
   "name": "x-factor",
   "productName": "X-factor",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "X-factor by QueroCura: team task management",
   "author": "QueroCura",
   "private": true,
@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
+    "compression": "^1.8.2",
     "cors": "^2.8.5",
     "electron-updater": "^6.8.11",
     "express": "^4.21.2",
