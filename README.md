@@ -55,7 +55,7 @@ Any host that runs a Dockerfile with a persistent disk also works: Railway, Rend
 
 ## Password reset by email (optional)
 
-Set `QC_SMTP_URL` (any SMTP provider, e.g. `smtps://user:password@smtp-relay.brevo.com:465`; Brevo, Mailgun, Amazon SES or Gmail with an app password all work) and `QC_PUBLIC_URL` (the address people open X-factor at, e.g. `https://app.example.com`). Optionally set `QC_MAIL_FROM`. "Forgot password?" then emails a one-hour, single-use link. Using it signs the account out everywhere. Reset links are built only from `QC_PUBLIC_URL`, never from request headers. Without email, team admins can still set a temporary password for people who are only in their team. Anyone can use **Settings → Sign out of all other devices**.
+Set `QC_SMTP_HOST`, `QC_SMTP_PORT`, `QC_SMTP_USER` and `QC_SMTP_PASS` (or a single `QC_SMTP_URL`; any SMTP provider, e.g. `smtps://user:password@smtp-relay.brevo.com:465`; Brevo, Mailgun, Amazon SES or Gmail with an app password all work) and `QC_PUBLIC_URL` (the address people open X-factor at, e.g. `https://app.example.com`). Optionally set `QC_MAIL_FROM`. Admins can check it in **Settings → Email → Send me a test email**. Step-by-step Brevo setup, for the host laptop and for the cloud, is in `store/SETUP.md`. "Forgot password?" then emails a one-hour, single-use link. Using it signs the account out everywhere. Reset links are built only from `QC_PUBLIC_URL`, never from request headers. Without email, team admins can still set a temporary password for people who are only in their team. Anyone can use **Settings → Sign out of all other devices**.
 
 ## Notifications when X-factor is closed
 

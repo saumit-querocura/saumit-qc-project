@@ -16,6 +16,9 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.6.1': [
+    ['inbox', 'Admins: Settings → Email shows whether “Forgot password?” emails are on, with a one-click test email'],
+  ],
   '2.6.0': [
     ['chat', 'Português: choose the language in Settings or on the sign-in screen (starter projects too)'],
     ['trash', 'Delete my account: in Settings, with a clear preview of what happens in each team'],

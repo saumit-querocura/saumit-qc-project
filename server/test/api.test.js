@@ -780,3 +780,16 @@ test('people can delete their own account (and teams only they belong to)', asyn
   assert.equal(r.status, 409);
   assert.match(r.data.error, /Zoe Inc/);
 });
+
+test('admins can check email setup and send themselves a test email', async () => {
+  const st = (await call('ada', 'GET', '/admin/email')).data;
+  assert.equal(st.enabled, true);
+  assert.equal(st.public_url, 'https://xf.example.com');
+  assert.equal(JSON.stringify(st).includes('PASS'), false);
+  assert.equal((await call('ben', 'POST', '/admin/email/test')).status, 403);
+  const log = path.join(dataDir, 'mail.log');
+  fs.writeFileSync(log, '');
+  assert.equal((await call('ada', 'POST', '/admin/email/test')).status, 200);
+  assert.equal(JSON.parse(fs.readFileSync(log, 'utf8').trim()).to, 'ada@x.com');
+  assert.equal((await call('ada', 'POST', '/admin/email/test')).status, 502, 'limited to one every 30 s');
+});
