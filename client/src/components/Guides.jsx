@@ -4,7 +4,7 @@ import { Icon, Modal } from './ui.jsx';
 
 const SHORTCUTS = [
   ['General', [['Ctrl K', 'Search tasks, people, projects and actions'], ['N', 'New task'], ['?', 'Show keyboard shortcuts'], ['Esc', 'Close the open panel']]],
-  ['Go to', [['G then H', 'Home'], ['G then M', 'My work'], ['G then E', 'Delegated'], ['G then I', 'Inbox'], ['G then A', 'Team board'], ['G then R', 'Digest'], ['G then D', 'Insights'], ['G then T', 'People'], ['G then S', 'Settings']]],
+  ['Go to', [['G then H', 'Home'], ['G then Y', 'My Day'], ['G then M', 'My work'], ['G then E', 'Delegated'], ['G then I', 'Inbox'], ['G then A', 'Team board'], ['G then R', 'Digest'], ['G then D', 'Insights'], ['G then T', 'People'], ['G then S', 'Settings']]],
   ['In a task', [['F', 'Focus mode on the open task'], ['Ctrl Enter', 'Send comment / save description'], ['@', 'Mention a teammate in a comment']]],
   ['Quick add', [['@name', 'Assign'], ['#label', 'Add a label'], ['!high  !urgent', 'Priority'], ['^fri  ^3d', 'Due date'], ['+project', 'Project'], ['~2h', 'Estimate']]],
 ];

@@ -9,14 +9,14 @@ const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
 
 const initial = {
   loaded: false, me: null, team: {}, users: {}, projects: {}, labels: {}, tasks: {},
-  online: [], timer: null, unread: 0, notifications: null, connected: false, activity: [],
+  online: [], timer: null, unread: 0, notifications: null, connected: false, activity: [], templates: {}, views: {},
 };
 
 function reducer(s, a) {
   switch (a.type) {
     case 'boot':
       return { ...s, loaded: true, me: a.data.me, team: a.data.team, users: byId(a.data.users), projects: byId(a.data.projects),
-        labels: byId(a.data.labels), tasks: byId(a.tasks), online: a.data.online, timer: a.data.timer, unread: a.data.unread };
+        labels: byId(a.data.labels), tasks: byId(a.tasks), online: a.data.online, timer: a.data.timer, unread: a.data.unread, templates: byId(a.data.templates || []), views: byId(a.data.views || []) };
     case 'reset': return initial;
     case 'task': return a.task ? { ...s, tasks: { ...s.tasks, [a.task.id]: { ...s.tasks[a.task.id], ...a.task } } } : s;
     case 'tasks': return { ...s, tasks: { ...s.tasks, ...byId(a.tasks) } };
@@ -31,6 +31,10 @@ function reducer(s, a) {
     case 'project:deleted': { const p = { ...s.projects }; delete p[a.id]; return { ...s, projects: p }; }
     case 'label': return { ...s, labels: { ...s.labels, [a.label.id]: a.label } };
     case 'label:deleted': { const l = { ...s.labels }; delete l[a.id]; return { ...s, labels: l }; }
+    case 'template': return { ...s, templates: { ...s.templates, [a.template.id]: a.template } };
+    case 'template:deleted': { const t = { ...s.templates }; delete t[a.id]; return { ...s, templates: t }; }
+    case 'view': return { ...s, views: { ...s.views, [a.view.id]: a.view } };
+    case 'view:deleted': { const v = { ...s.views }; delete v[a.id]; return { ...s, views: v }; }
     case 'online': return { ...s, online: a.online };
     case 'timer': return { ...s, timer: a.timer };
     case 'team': return { ...s, team: { ...s.team, ...a.team } };
@@ -107,6 +111,10 @@ export function StoreProvider({ children }) {
       else if (type === 'label:updated') dispatch({ type: 'label', label: payload });
       else if (type === 'label:deleted') dispatch({ type: 'label:deleted', id: payload.id });
       else if (type === 'presence') dispatch({ type: 'online', online: payload.online });
+      else if (type === 'template:updated') dispatch({ type: 'template', template: payload });
+      else if (type === 'template:deleted') dispatch({ type: 'template:deleted', id: payload.id });
+      else if (type === 'view:updated') dispatch({ type: 'view', view: payload });
+      else if (type === 'view:deleted') dispatch({ type: 'view:deleted', id: payload.id });
       else if (type === 'team:updated') dispatch({ type: 'team', team: payload });
       else if (type === 'activity') dispatch({ type: 'activity', entry: payload });
       else if (type === 'notification') {
@@ -208,6 +216,27 @@ export function StoreProvider({ children }) {
         toast(`Nudge sent to ${r.nudged} ${r.nudged === 1 ? 'person' : 'people'}`, 'success');
       },
       async testNotification() { await run(api('/notifications/test', { method: 'POST' })); },
+      // My Day (dates are the person's local day)
+      async getMyDay(day) { return run(api(`/my-day?day=${day}`)); },
+      async addToMyDay(taskId, day, quiet) { const r = await run(api('/my-day', { method: 'POST', body: { day, task_id: taskId } })); if (!quiet) toast('Added to My Day', 'success'); return r; },
+      async removeFromMyDay(taskId, day) { return run(api(`/my-day/${taskId}?day=${day}`, { method: 'DELETE' })); },
+      async orderMyDay(day, taskIds) { return run(api('/my-day/order', { method: 'PATCH', body: { day, task_ids: taskIds } })); },
+      // Reminders
+      async addReminder(taskId, when, note) {
+        const r = await run(api('/reminders', { method: 'POST', body: { task_id: taskId, remind_at: when.toISOString(), note } }));
+        toast(`Reminder set for ${when.toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`, 'success');
+        return r;
+      },
+      async listReminders() { return run(api('/reminders')); },
+      async deleteReminder(id) { return run(api(`/reminders/${id}`, { method: 'DELETE' })); },
+      // Templates
+      async saveTemplate(name, fromTaskId) { const t = await run(api('/templates', { method: 'POST', body: { name, from_task_id: fromTaskId } })); dispatch({ type: 'template', template: t }); toast(`Saved template “${name}”`, 'success'); return t; },
+      async deleteTemplate(id) { await run(api(`/templates/${id}`, { method: 'DELETE' })); dispatch({ type: 'template:deleted', id }); },
+      async useTemplate(id, overrides) { const t = await run(api(`/templates/${id}/use`, { method: 'POST', body: overrides })); dispatch({ type: 'task', task: t }); return t; },
+      // Saved views
+      async saveView(name, config, shared) { const v = await run(api('/views', { method: 'POST', body: { name, config, shared } })); dispatch({ type: 'view', view: v }); toast(`Saved view “${name}”`, 'success'); return v; },
+      async deleteView(id) { await run(api(`/views/${id}`, { method: 'DELETE' })); dispatch({ type: 'view:deleted', id }); },
+      async saveProjectNotes(id, notes) { const p = await run(api(`/projects/${id}/notes`, { method: 'PATCH', body: { notes } })); dispatch({ type: 'project', project: p }); return p; },
       async createLabel(name, color) {
         const l = await run(api('/labels', { method: 'POST', body: { name, color } }));
         dispatch({ type: 'label', label: l });
@@ -243,6 +272,8 @@ export function StoreProvider({ children }) {
     userList: useMemo(() => Object.values(s.users).sort((a, b) => a.name.localeCompare(b.name)), [s.users]),
     projectList: useMemo(() => Object.values(s.projects).sort((a, b) => a.name.localeCompare(b.name)), [s.projects]),
     labelList: useMemo(() => Object.values(s.labels).sort((a, b) => a.name.localeCompare(b.name)), [s.labels]),
+    templateList: useMemo(() => Object.values(s.templates).sort((a, b) => a.name.localeCompare(b.name)), [s.templates]),
+    viewList: useMemo(() => Object.values(s.views).sort((a, b) => a.position - b.position), [s.views]),
     canManage: s.me && ['admin', 'manager'].includes(s.me.role),
     isAdmin: s.me?.role === 'admin',
   };
@@ -250,7 +281,7 @@ export function StoreProvider({ children }) {
 }
 
 function showSystemNotification(n, onClick) {
-  const title = { digest: 'Your morning brief', assigned: 'New task for you', mention: 'You were mentioned', nudge: 'Friendly nudge', declined: 'Task declined', accepted: 'Task accepted', test: 'X-factor notifications' }[n.type] || 'X-factor';
+  const title = { reminder: 'Reminder', digest: 'Your morning brief', assigned: 'New task for you', mention: 'You were mentioned', nudge: 'Friendly nudge', declined: 'Task declined', accepted: 'Task accepted', test: 'X-factor notifications' }[n.type] || 'X-factor';
   if (desktop?.notify) return desktop.notify({ title, body: n.message, taskId: n.task_id, view: n.type === 'digest' ? 'digest' : n.type === 'summary' ? 'inbox' : null });
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   if (document.hasFocus() && n.type !== 'test') return; // the in-app toast already shows it

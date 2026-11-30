@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { addDays, applyFilters, parseDate, PRIORITIES, PRIORITY, sortTasks, STATUS, STATUSES, toDateStr, todayStr } from '../lib.js';
 
@@ -13,7 +13,8 @@ function dueBucket(t) {
   return 'later';
 }
 import { DueChip, FilterBar, TaskCard } from '../components/tasks.jsx';
-import { AvatarStack, Check, Icon, LabelChip, PriorityBadge, StatusPill } from '../components/ui.jsx';
+import { Avatar, AvatarStack, Check, Icon, LabelChip, PriorityBadge, StatusPill } from '../components/ui.jsx';
+import { SaveViewModal } from '../components/organize.jsx';
 
 const safeGet = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const safeSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
@@ -22,7 +23,8 @@ const safeSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } 
 export default function TasksView({ scope, defaultView = 'board', defaultGroup = 'status', onQuickAdd }) {
   const { taskList, me } = useStore();
   const key = `qc.view.${scope.key}`;
-  const [filters, setFiltersState] = useState(() => ({ view: defaultView, hideDone: false, ...(safeGet(key) || {}) }));
+  const [filters, setFiltersState] = useState(() => ({ view: defaultView, hideDone: false, ...(scope.initial || {}), ...(scope.initial ? {} : safeGet(key) || {}) }));
+  const [saving, setSaving] = useState(false);
   const setFilters = (f) => { setFiltersState(f); safeSet(key, { view: f.view, hideDone: f.hideDone, sort: f.sort, group: f.group }); };
 
   const scoped = useMemo(() => taskList.filter(scope.filter), [taskList, scope]);
@@ -32,8 +34,9 @@ export default function TasksView({ scope, defaultView = 'board', defaultGroup =
   return (
     <div className="content flush">
       <FilterBar filters={filters} setFilters={setFilters} hide={scope.hide || []}>
+        {!scope.initial && <button className="btn ghost sm" onClick={() => setSaving(true)} title="Save these filters as a view in the sidebar"><Icon name="star" size={13} /> Save view</button>}
         <div className="seg view-seg" role="tablist">
-          {[['board', 'Board'], ['list', 'List'], ['calendar', 'Calendar']].map(([v, l]) => (
+          {[['board', 'Board'], ['list', 'List'], ['calendar', 'Calendar'], ['timeline', 'Timeline']].map(([v, l]) => (
             <button key={v} className={view === v ? 'on' : ''} onClick={() => setFilters({ ...filters, view: v })} title={`${l} view`}><Icon name={v} size={14} /><span>{l}</span></button>
           ))}
         </div>
@@ -41,6 +44,8 @@ export default function TasksView({ scope, defaultView = 'board', defaultGroup =
       {view === 'board' && <Board tasks={visible} onQuickAdd={onQuickAdd} />}
       {view === 'list' && <ListView tasks={visible} filters={filters} setFilters={setFilters} defaultGroup={defaultGroup} />}
       {view === 'calendar' && <CalendarView tasks={visible} onQuickAdd={onQuickAdd} />}
+      {view === 'timeline' && <Timeline tasks={visible} />}
+      {saving && <SaveViewModal config={{ ...filters, ...(scope.base || {}) }} onClose={() => setSaving(false)} />}
     </div>
   );
 }
@@ -302,3 +307,129 @@ function CalendarView({ tasks, onQuickAdd }) {
   );
 }
 
+
+// ---------------------------------------------------------------------------
+const DAY_W = 34;
+const DAYS = 42;
+
+/** Gantt-style timeline: bars from start date to due date, drag a bar to reschedule. */
+function Timeline({ tasks }) {
+  const { projects, users, setOpenTaskId, updateTask } = useStore();
+  const [offsetWeeks, setOffsetWeeks] = useState(0);
+  const [dragging, setDragging] = useState(null); // { id, startX, delta }
+  const today = todayStr();
+  const start = useMemo(() => {
+    const d = parseDate(today);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7 + offsetWeeks * 7);
+    return toDateStr(d);
+  }, [today, offsetWeeks]);
+  const days = Array.from({ length: DAYS }, (_, i) => addDays(start, i));
+  const end = days[DAYS - 1];
+  const idx = (d) => Math.round((parseDate(d) - parseDate(start)) / 864e5);
+
+  const { groups, undated } = useMemo(() => {
+    const dated = tasks.filter((t) => t.due_date || t.start_date);
+    const by = new Map();
+    for (const t of sortTasks(dated, 'due')) {
+      const k = t.project_id || 0;
+      if (!by.has(k)) by.set(k, []);
+      by.get(k).push(t);
+    }
+    return { groups: [...by.entries()].sort((a, b) => (projects[a[0]]?.name || '~').localeCompare(projects[b[0]]?.name || '~')), undated: tasks.filter((t) => !t.due_date && !t.start_date && t.status !== 'done').length };
+  }, [tasks, projects]);
+
+  const range = (t) => {
+    const s = t.start_date || t.due_date;
+    const e = t.due_date || t.start_date;
+    return s <= e ? [s, e] : [e, s];
+  };
+  const onDown = (e, t) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragging({ id: t.id, startX: e.clientX, delta: 0, moved: false });
+  };
+  const onMove = (e) => {
+    if (!dragging) return;
+    const delta = Math.round((e.clientX - dragging.startX) / DAY_W);
+    if (delta !== dragging.delta) setDragging({ ...dragging, delta, moved: true });
+  };
+  const onUp = (t) => {
+    if (!dragging) return;
+    const { delta, moved } = dragging;
+    setDragging(null);
+    if (!moved) return setOpenTaskId(t.id);
+    if (!delta) return;
+    const changes = {};
+    if (t.start_date) changes.start_date = addDays(t.start_date, delta);
+    if (t.due_date) changes.due_date = addDays(t.due_date, delta);
+    updateTask(t.id, changes).catch(() => {});
+  };
+
+  return (
+    <div className="timeline-wrap">
+      <div className="tl-toolbar">
+        <button className="icon-btn" onClick={() => setOffsetWeeks(offsetWeeks - 2)} aria-label="Earlier"><Icon name="left" /></button>
+        <button className="btn sm" onClick={() => setOffsetWeeks(0)}>Today</button>
+        <button className="icon-btn" onClick={() => setOffsetWeeks(offsetWeeks + 2)} aria-label="Later"><Icon name="chevron" /></button>
+        <span className="muted small">{parseDate(start).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} – {parseDate(end).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+        <span style={{ flex: 1 }} />
+        {undated > 0 && <span className="muted small">{undated} open task{undated === 1 ? '' : 's'} without dates aren't shown</span>}
+        <span className="muted small">Drag a bar to reschedule</span>
+      </div>
+      <div className="timeline" style={{ '--dw': `${DAY_W}px` }}>
+        <div className="tl-head">
+          <div className="tl-label-col" />
+          <div className="tl-days">
+            {days.map((d) => {
+              const dt = parseDate(d);
+              const weekend = dt.getDay() === 0 || dt.getDay() === 6;
+              return (
+                <div key={d} className={`tl-day ${weekend ? 'we' : ''} ${d === today ? 'today' : ''}`}>
+                  {dt.getDate() === 1 || d === start || dt.getDay() === 1 ? <small>{dt.toLocaleDateString(undefined, { month: 'short' })}</small> : <small>&nbsp;</small>}
+                  <b>{dt.getDate()}</b>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        {groups.map(([pid, list]) => (
+          <div key={pid} className="tl-group">
+            <div className="tl-group-h"><i className="dot" style={{ background: projects[pid]?.color || 'var(--line-strong)' }} />{projects[pid]?.name || 'No project'}<span className="muted small">{list.length}</span></div>
+            {list.map((t) => {
+              const [s0, e0] = range(t);
+              const shift = dragging?.id === t.id ? dragging.delta : 0;
+              const a = idx(s0) + shift, b = idx(e0) + shift;
+              const visible = b >= 0 && a < DAYS;
+              const left = Math.max(a, 0), right = Math.min(b, DAYS - 1);
+              const late = t.status !== 'done' && t.due_date && t.due_date < today;
+              return (
+                <div key={t.id} className="tl-row">
+                  <div className="tl-label-col" onClick={() => setOpenTaskId(t.id)}>
+                    <StatusDot status={t.status} />
+                    <span className={`tl-title ${t.status === 'done' ? 'done' : ''}`}>{t.title}</span>
+                    {t.assignee_ids[0] && <Avatar user={users[t.assignee_ids[0]]} size={20} />}
+                  </div>
+                  <div className="tl-track">
+                    {days.map((d, i) => <span key={d} className={`tl-cell ${d === today ? 'today' : ''} ${[0, 6].includes(parseDate(d).getDay()) ? 'we' : ''}`} style={{ left: i * DAY_W }} />)}
+                    {visible && (
+                      <div className={`tl-bar ${right - left < 2 ? 'short' : ''} ${t.status === 'done' ? 'done' : ''} ${late ? 'late' : ''} ${dragging?.id === t.id ? 'drag' : ''}`}
+                        style={{ left: left * DAY_W + 3, width: (right - left + 1) * DAY_W - 6, '--c': projects[t.project_id]?.color || PRIORITY[t.priority].color }}
+                        onPointerDown={(e) => onDown(e, t)} onPointerMove={onMove} onPointerUp={() => onUp(t)} title={`${t.title}\n${s0 === e0 ? e0 : `${s0} → ${e0}`}`}>
+                        <span>{t.title}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+        {!groups.length && <div className="empty"><b>Nothing scheduled</b>Give tasks a start or due date to see them on the timeline.</div>}
+      </div>
+    </div>
+  );
+}
+
+function StatusDot({ status }) {
+  return <i className="dot" style={{ background: STATUS[status].color, borderRadius: '50%', flex: '0 0 auto' }} title={STATUS[status].label} />;
+}

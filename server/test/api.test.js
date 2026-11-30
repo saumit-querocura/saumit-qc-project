@@ -26,7 +26,7 @@ async function call(who, method, url, body) {
 
 before(async () => {
   server = spawn(process.execPath, ['--no-warnings', 'src/index.js'], {
-    env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: dataDir, QC_DIGEST: 'off', QC_BACKUPS: 'off' },
+    env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: dataDir, QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_REMINDER_INTERVAL_MS: '300' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';
@@ -197,4 +197,66 @@ test('profile photo: valid images are saved, other content is refused', async ()
   assert.equal((await call('ben', 'PATCH', '/me', { avatar: 'javascript:alert(1)' })).status, 400);
   const cleared = await call('ben', 'PATCH', '/me', { avatar: null });
   assert.equal(cleared.data.avatar, null);
+});
+
+test('My Day: plan, reorder, remove, and unfinished tasks carry over to the next day', async () => {
+  const a = await call('ben', 'POST', '/tasks', { title: 'Plan A', assignee_ids: [ids.ben] });
+  const b = await call('ben', 'POST', '/tasks', { title: 'Plan B', assignee_ids: [ids.ben] });
+  const c = await call('ben', 'POST', '/tasks', { title: 'Plan C', assignee_ids: [ids.ben] });
+  for (const t of [a, b, c]) assert.equal((await call('ben', 'POST', '/my-day', { day: '2030-03-04', task_id: t.data.id })).status, 201);
+  const ordered = await call('ben', 'PATCH', '/my-day/order', { day: '2030-03-04', task_ids: [c.data.id, a.data.id, b.data.id] });
+  assert.deepEqual(ordered.data.items.map((i) => i.task_id), [c.data.id, a.data.id, b.data.id]);
+  await call('ben', 'DELETE', `/my-day/${b.data.id}?day=2030-03-04`);
+  await call('ben', 'PATCH', `/tasks/${a.data.id}`, { status: 'done' });
+  const next = await call('ben', 'GET', '/my-day?day=2030-03-05');
+  assert.deepEqual(next.data.items.map((i) => i.task_id), [c.data.id], 'only the unfinished, still-planned task carries over');
+  assert.equal(next.data.items[0].carried, true);
+  const other = await call('cy', 'GET', '/my-day?day=2030-03-04');
+  assert.equal(other.data.items.length, 0, 'My Day is personal');
+});
+
+test('reminders are delivered as notifications when due', async () => {
+  assert.equal((await call('cy', 'POST', '/reminders', { task_id: ids.report, remind_at: '2001-01-01T00:00:00Z' })).status, 400);
+  const r = await call('cy', 'POST', '/reminders', { task_id: ids.report, remind_at: new Date(Date.now() + 500).toISOString(), note: 'call the clinic' });
+  assert.equal(r.status, 201);
+  assert.equal((await call('cy', 'GET', '/reminders')).data.length, 1);
+  await new Promise((res) => setTimeout(res, 1500));
+  const n = await call('cy', 'GET', '/notifications');
+  assert.ok(n.data.some((x) => x.type === 'reminder' && x.message.includes('call the clinic')));
+  assert.equal((await call('cy', 'GET', '/reminders')).data.length, 0, 'delivered reminders are no longer pending');
+});
+
+test('templates: save a task as a template and create from it with checklist and subtasks', async () => {
+  const src = await call('ada', 'POST', '/tasks', { title: 'Onboard new patient', priority: 'high', checklist: ['Welcome call', 'Send forms'] });
+  await call('ada', 'POST', '/tasks', { title: 'Book first visit', parent_id: src.data.id });
+  const tpl = await call('ada', 'POST', '/templates', { name: 'Patient onboarding', from_task_id: src.data.id });
+  assert.equal(tpl.status, 201);
+  assert.deepEqual(tpl.data.data.checklist, ['Welcome call', 'Send forms']);
+  assert.deepEqual(tpl.data.data.subtasks, ['Book first visit']);
+  const made = await call('ben', 'POST', `/templates/${tpl.data.id}/use`, { title: 'Onboard Ana Souza', assignee_ids: [ids.cy] });
+  assert.equal(made.status, 201);
+  assert.equal(made.data.priority, 'high');
+  assert.equal(made.data.checklist_total, 2);
+  const detail = await call('ben', 'GET', `/tasks/${made.data.id}`);
+  assert.equal(detail.data.subtasks.length, 1);
+  assert.equal(made.data.assignments[0].state, 'pending');
+  assert.equal((await call('cy', 'DELETE', `/templates/${tpl.data.id}`)).status, 403, 'members cannot delete others’ templates');
+});
+
+test('saved views: personal by default, sharing needs a manager', async () => {
+  const mine = await call('ben', 'POST', '/views', { name: 'My urgent', config: { priority: 'urgent' } });
+  assert.equal(mine.status, 201);
+  assert.equal((await call('ben', 'POST', '/views', { name: 'Team', config: {}, shared: true })).status, 403);
+  const shared = await call('ada', 'POST', '/views', { name: 'Overdue (team)', config: { due: 'overdue' }, shared: true });
+  assert.equal(shared.status, 201);
+  const cyViews = await call('cy', 'GET', '/views');
+  assert.deepEqual(cyViews.data.map((v) => v.name), ['Overdue (team)'], 'others see shared views, not personal ones');
+  assert.equal((await call('cy', 'DELETE', `/views/${mine.data.id}`)).status, 403);
+});
+
+test('project notes: managers can edit', async () => {
+  const p = await call('ada', 'POST', '/projects', { name: 'Clinic launch' });
+  assert.equal((await call('ben', 'PATCH', `/projects/${p.data.id}/notes`, { notes: 'x' })).status, 403);
+  const n = await call('ada', 'PATCH', `/projects/${p.data.id}/notes`, { notes: 'Goal: open on 1 March' });
+  assert.equal(n.data.notes, 'Goal: open on 1 March');
 });

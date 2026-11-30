@@ -11,6 +11,7 @@ import { signToken, publicUser, requireAuth, requireRole } from './auth.js';
 import { attachRealtime, broadcast, onlineUserIds } from './realtime.js';
 import { hydrate, broadcastTask } from './services.js';
 import tasksRouter from './routes/tasks.js';
+import organizeRouter, { deliverDueReminders } from './routes/organize.js';
 import { createBackup, listBackups, startBackupSchedule, integrityOk, BACKUP_DIR } from './backup.js';
 import { notify } from './services.js';
 import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, startDigestScheduler } from './digest.js';
@@ -106,6 +107,8 @@ app.get('/api/bootstrap', (req, res) => {
     online: onlineUserIds(),
     timer: db.prepare('SELECT * FROM time_entries WHERE user_id = ? AND ended_at IS NULL').get(req.user.id) || null,
     unread: db.prepare('SELECT COUNT(*) c FROM notifications WHERE user_id = ? AND read = 0').get(req.user.id).c,
+    templates: db.prepare('SELECT * FROM templates ORDER BY name').all().map((t) => ({ ...t, data: JSON.parse(t.data) })),
+    views: db.prepare('SELECT * FROM saved_views WHERE user_id = ? OR shared = 1 ORDER BY position, id').all(req.user.id).map((v) => ({ ...v, shared: !!v.shared, config: JSON.parse(v.config) })),
   });
 });
 
@@ -204,6 +207,7 @@ app.get('/api/tasks/:id/summary', (req, res) => {
 
 // ---- tasks ----------------------------------------------------------------
 app.use('/api/tasks', tasksRouter);
+app.use('/api', organizeRouter);
 
 app.get('/api/timer', (req, res) => {
   res.json(db.prepare('SELECT * FROM time_entries WHERE user_id = ? AND ended_at IS NULL').get(req.user.id) || null);
@@ -323,6 +327,7 @@ attachRealtime(server);
 const timers = [];
 if (process.env.QC_DIGEST !== 'off') timers.push(startDigestScheduler());
 if (process.env.QC_BACKUPS !== 'off') timers.push(startBackupSchedule());
+timers.push(setInterval(() => { try { deliverDueReminders(); } catch (e) { console.error('Reminder delivery failed', e); } }, Number(process.env.QC_REMINDER_INTERVAL_MS) || 30e3));
 
 // Graceful shutdown: finish in-flight requests and close the database cleanly.
 let stopping = false;
