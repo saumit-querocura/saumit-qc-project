@@ -62,6 +62,10 @@ Set `QC_SMTP_URL` (any SMTP provider, e.g. `smtps://user:password@smtp-relay.bre
 - **Windows app:** closing the window keeps X-factor running in the tray, without background slowdown, so calls ring and messages pop up instantly. It starts with Windows by default. **Quit** in the tray menu warns that calls won't ring while it's closed.
 - **Browser and phones (installed web app):** standard web push. After someone allows notifications, messages, assignments, mentions, reminders and incoming calls show as system notifications even when no X-factor tab is open. On Windows, Edge or Chrome needs "continue running in the background" (on by default); on iPhone, add X-factor to the Home Screen first. Call notifications stay on screen until you answer. Clicking one opens the right team and chat or task, and an incoming call rings as soon as X-factor opens. VAPID keys are generated automatically. Set `QC_VAPID_SUBJECT` to `mailto:you@yourcompany.com` in the cloud.
 
+## Languages
+
+The interface is available in **English** and **Português (Brasil)**. People choose a language in Settings → Appearance or on the sign-in screen; the default follows the device's language. Starter projects are created in the chosen language. Translations live in `client/src/i18n.js`: an exact-text dictionary plus a few patterns for sentences with numbers. Text people write (tasks, messages, names) is never translated. Notifications and digests written by the server are still in English.
+
 ## Publishing on the Microsoft Store
 
 The Store signs the app itself, so Store users never see certificate or SmartScreen warnings, and updates come from the Store.
@@ -74,7 +78,8 @@ The Store signs the app itself, so Store users never see certificate or SmartScr
    - `STORE_PUBLISHER_NAME` = *Package/Properties/PublisherDisplayName*
 4. Make sure `XFACTOR_CLOUD_URL` is set (see above). After the Store listing is live you can also add `XFACTOR_STORE_URL`, which invite messages will link to.
 5. Run the **Build Windows app** workflow. The **X-factor-Microsoft-Store** artifact contains `X-factor-Store-<version>.appx`.
-6. In Partner Center, start a submission: upload the `.appx` under **Packages**, fill in the listing and age rating, and set the privacy policy URL to `https://<your cloud address>/privacy.html`. Review `client/public/privacy.html` first, including the contact address.
+6. Everything for the listing (description in English and Portuguese, features, keywords, age-rating answers, the `runFullTrust` explanation and 1920×1080 screenshots) is in `store/listing.md` and `store/screenshots/`. Email and call-relay setup are in `store/SETUP.md`.
+7. In Partner Center, start a submission: upload the `.appx` under **Packages**, fill in the listing and age rating, and set the privacy policy URL to `https://<your cloud address>/privacy.html`. Review `client/public/privacy.html` first, including the contact address.
 7. Electron apps declare the `runFullTrust` capability. Partner Center asks why; answer: *"Desktop app built with Electron; needs full trust to show notifications, a tray icon and start with Windows."*
 
 In the Store version, "Host the team on this computer" is turned off, and update prompts are replaced by Store updates. The direct-download `.exe` keeps self-hosting for teams that want their data on their own computer.

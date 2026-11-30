@@ -1493,3 +1493,6 @@ code.addr { font-weight: 700; color: var(--ink); background: var(--surface-2); b
 @keyframes fade-in { from { opacity: 0; } }
 .nav-item.active { box-shadow: inset 3px 0 0 var(--mint); }
 .skeleton { animation-duration: 1.6s; }
+.danger-zone { border-color: rgba(240, 118, 90, 0.35); }
+.lang-pick { justify-self: start; background: rgba(255,255,255,0.08); color: #cfcde0; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 4px 8px; font: inherit; font-size: 12px; }
+.lang-pick option { color: #111; }

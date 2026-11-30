@@ -66,3 +66,34 @@ export const STARTERS = {
 };
 
 export const starterList = () => Object.entries(STARTERS).map(([key, s]) => ({ key, name: s.name, project: s.project, color: s.color, description: s.description, tasks: s.tasks.length }));
+
+// Portuguese (Brazil) versions: same packs, same timing, translated text.
+const PT = {
+  marketing: { name: 'Marketing', project: 'Lançamento de campanha', description: 'Planeje, crie e lance uma campanha', tasks: [
+    ['Definir o objetivo e o público da campanha', ['Para quem é?', 'O que devem fazer?', 'Como vamos medir?']], ['Escrever a mensagem principal e os textos', ['Título', 'Versão curta', 'Versão longa']],
+    ['Criar as peças visuais', ['Posts para redes sociais', 'Banner', 'Cabeçalho do e-mail']], ['Agendar os posts nas redes sociais', []], ['Enviar o e-mail de lançamento', ['Revisão final', 'Envio de teste', 'Enviar']], ['Analisar os resultados após uma semana', []]] },
+  operations: { name: 'Escritório e administração', project: 'Rotina do escritório', description: 'Administração do dia a dia, fornecedores e documentos', tasks: [
+    ['Pagar as faturas de fornecedores do mês', ['Conferir valores', 'Aprovar', 'Pagar']], ['Comprar material de escritório', []], ['Renovar a apólice de seguro', ['Pedir dois orçamentos', 'Escolher', 'Assinar']],
+    ['Reunião mensal da equipe', ['Pauta', 'Reservar a sala', 'Compartilhar a ata']], ['Atualizar a lista de contatos', []]] },
+  event: { name: 'Evento', project: 'Evento da equipe', description: 'Da ideia até o grande dia', tasks: [
+    ['Definir data, orçamento e lista de convidados', ['Data', 'Orçamento', 'Convidados']], ['Reservar o local', ['Escolher 3 opções', 'Visitar', 'Reservar']], ['Enviar os convites', []],
+    ['Organizar comida e bebidas', ['Restrições alimentares', 'Fazer o pedido']], ['Planejar a programação', []], ['Mensagem de agradecimento depois', []]] },
+  software: { name: 'Software', project: 'Lançamento de versão', description: 'Desenvolver, testar e publicar a próxima versão', tasks: [
+    ['Escrever o plano da versão', ['Escopo', 'Riscos', 'Datas']], ['Desenvolver a funcionalidade principal', ['Design', 'Código', 'Revisão de código']], ['Corrigir os 5 principais bugs reportados', []],
+    ['Testar em todos os dispositivos suportados', ['Windows', 'Celular', 'Navegador']], ['Escrever as notas da versão', []], ['Publicar e acompanhar', ['Publicar', 'Acompanhar erros por um dia']]] },
+  health: { name: 'Clínica / saúde', project: 'Acolhimento de pacientes', description: 'Uma primeira semana tranquila para cada novo paciente', tasks: [
+    ['Ligação de boas-vindas ao novo paciente', ['Apresentar a equipe de cuidado', 'Tirar dúvidas']], ['Coletar o histórico médico', ['Alergias', 'Medicamentos', 'Tratamentos anteriores']],
+    ['Agendar a primeira consulta', []], ['Enviar o kit de boas-vindas', []], ['Fazer contato após uma semana', []]] },
+  personal: { name: 'Pequena equipe / pessoal', project: 'Organizando a vida', description: 'Um lugar simples para tudo o que está na sua lista', tasks: [
+    ['Anotar tudo o que está na minha cabeça', []], ['Escolher as 3 coisas mais importantes da semana', []], ['Convidar as pessoas com quem trabalho', []], ['Planejar amanhã em Meu Dia', []]] },
+};
+export const EXAMPLE_NOTE = { en: 'Example task from the starter pack: edit it, assign it to someone, or delete it.', pt: 'Tarefa de exemplo do pacote inicial: edite, atribua a alguém ou exclua.' };
+
+/** A starter pack in the requested language (falls back to English). */
+export function starterFor(key, lang) {
+  const st = STARTERS[key];
+  const tr = lang === 'pt' ? PT[key] : null;
+  if (!tr) return st;
+  return { ...st, name: tr.name, project: tr.project, description: tr.description, tasks: st.tasks.map((t, i) => [tr.tasks[i]?.[0] || t[0], t[1], t[2], tr.tasks[i]?.[1] || t[3], t[4]]) };
+}
+export const starterListFor = (lang) => Object.keys(STARTERS).map((key) => { const s = starterFor(key, lang); return { key, name: s.name, project: s.project, color: s.color, description: s.description, tasks: s.tasks.length }; });

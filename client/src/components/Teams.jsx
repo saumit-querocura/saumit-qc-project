@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { Icon, Modal } from './ui.jsx';
 import { confirmDelete } from './ConfirmDelete.jsx';
 import { StarterPicker } from './Onboarding.jsx';
+import { getLang } from '../i18n.js';
 import { appName, brandCss, CORNERS, DEFAULT_LOGO, FONTS, logoOf, PRESETS, PRODUCT, resizeLogo, resolveBrand } from '../brand.js';
 
 /** Pull an invite code out of whatever was pasted: a full link, "?join=CODE", or the code itself. */
@@ -95,7 +96,7 @@ function CreateTeamForm({ onCancel, onDone, create }) {
     setBusy(true); setErr('');
     try {
       const brand = preset.key === 'querocura' ? { preset: 'querocura' } : { primary: preset.primary, secondary: preset.secondary, sidebar: preset.sidebar };
-      onDone(await create({ name, brand: logo ? { ...brand, logo } : brand, starter: starter || undefined }));
+      onDone(await create({ name, brand: logo ? { ...brand, logo } : brand, starter: starter || undefined, lang: getLang() }));
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
   };
   return (

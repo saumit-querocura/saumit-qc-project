@@ -13,6 +13,7 @@ import '@fontsource/nunito/800.css';
 import '@fontsource/lora/500.css';
 import '@fontsource/lora/700.css';
 import './styles.css';
+import { startI18n } from './i18n.js';
 import { StoreProvider } from './store.jsx';
 import App from './App.jsx';
 
@@ -21,3 +22,4 @@ createRoot(document.getElementById('root')).render(
     <App />
   </StoreProvider>
 );
+startI18n();

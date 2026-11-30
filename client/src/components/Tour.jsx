@@ -107,7 +107,7 @@ export function AppTour() {
       {rect ? <div className="tour-spot" style={{ left: rect.x - pad, top: rect.y - pad, width: rect.w + pad * 2, height: rect.h + pad * 2 }} /> : <div className="tour-dim" />}
       <div className={`tour-card ${rect ? '' : 'center'}`} style={{ left: pos.left, top: pos.top, width: card.w }}>
         {!rect && step.icon && <span className="tc-icon"><Icon name={step.icon} size={22} /></span>}
-        <small>{i + 1} of {steps.length}</small>
+        <small>{`${i + 1} of ${steps.length}`}</small>
         <h3>{step.title}</h3>
         <p>{step.text}</p>
         <div className="tc-foot">
