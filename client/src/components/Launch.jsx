@@ -16,6 +16,13 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.7.0': [
+    ['phone', 'Calls: fixed sound not playing, so you now hear the other person straight away'],
+    ['video', 'Sharper video from the first second (HD), and clear text when sharing your screen'],
+    ['bolt', 'Calls connect faster and recover by themselves from short network drops'],
+    ['flag', 'A signal-strength indicator for each person on a call'],
+    ['inbox', 'Admins: Settings → Email and Settings → Calls show what is switched on, with a test email button'],
+  ],
   '2.6.0': [
     ['chat', 'Português: choose the language in Settings or on the sign-in screen (starter projects too)'],
     ['trash', 'Delete my account: in Settings, with a clear preview of what happens in each team'],

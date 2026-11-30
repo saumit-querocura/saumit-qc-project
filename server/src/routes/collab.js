@@ -353,10 +353,29 @@ export function relayTyping(userId, convId) {
 
 // ---- calls -----------------------------------------------------------------
 /** STUN/TURN servers for calls. A TURN relay (QC_TURN_URL…) lets calls connect through strict office firewalls. */
-r.get('/calls/config', (_req, res) => {
+// Relay credentials from Metered's API (short-lived, recommended): QC_METERED_DOMAIN=yourapp.metered.live, QC_METERED_KEY=<API key>
+let metered = { at: 0, servers: null };
+async function meteredServers() {
+  const domain = process.env.QC_METERED_DOMAIN, key = process.env.QC_METERED_KEY;
+  if (!domain || !key) return null;
+  if (metered.servers && Date.now() - metered.at < 30 * 60e3) return metered.servers;
+  try {
+    const r = await fetch(`https://${domain.replace(/^https?:\/\//, '').replace(/\/.*$/, '')}/api/v1/turn/credentials?apiKey=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const list = await r.json();
+    if (!Array.isArray(list) || !list.length) throw new Error('no servers');
+    metered = { at: Date.now(), servers: list };
+  } catch (e) { console.error('Could not get call relay credentials from Metered:', e.message); }
+  return metered.servers;
+}
+export const relayConfigured = () => !!(process.env.QC_TURN_URL || (process.env.QC_METERED_DOMAIN && process.env.QC_METERED_KEY));
+
+r.get('/calls/config', async (_req, res) => {
   const ice = [{ urls: (process.env.QC_STUN_URLS || 'stun:stun.l.google.com:19302,stun:stun.cloudflare.com:3478').split(',') }];
   if (process.env.QC_TURN_URL) ice.push({ urls: process.env.QC_TURN_URL.split(','), username: process.env.QC_TURN_USER || '', credential: process.env.QC_TURN_PASS || '' });
-  res.json({ iceServers: ice, relay: !!process.env.QC_TURN_URL });
+  const m = await meteredServers();
+  if (m) ice.push(...m.filter((x) => String(x.urls || x.url || '').startsWith('turn')));
+  res.json({ iceServers: ice, relay: ice.some((x) => [].concat(x.urls || []).some((u) => /^turns?:/.test(u))) });
 });
 
 /** Record a call in its chat (called by the realtime layer). */

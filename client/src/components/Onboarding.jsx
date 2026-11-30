@@ -209,3 +209,44 @@ export function DeleteAccount() {
     </section>
   );
 }
+
+/** Settings → Email (admins): is password-reset email switched on, and a one-click test. */
+export function EmailSettings() {
+  const { isAdmin, api: callApi, toast } = useStore();
+  const [st, setSt] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (isAdmin) api('/admin/email').then(setSt).catch(() => {}); }, [isAdmin]);
+  if (!isAdmin || !st) return null;
+  const test = () => { setBusy(true); callApi('/admin/email/test', { method: 'POST' }).then((r) => toast(`Test email sent to ${r.to}. Check your inbox (and spam).`, 'success')).catch(() => {}).finally(() => setBusy(false)); };
+  return (
+    <section className="panel">
+      <div className="panel-h"><h3>Email</h3><span className={`tag ${st.enabled ? 'accent' : 'warn'}`}>{st.enabled ? 'On' : 'Off'}</span></div>
+      <div className="panel-b" style={{ display: 'grid', gap: 10 }}>
+        {st.enabled ? (
+          <span className="hint">“Forgot password?” emails are sent from <b>{st.from}</b>, with links to <b>{st.public_url}</b>.</span>
+        ) : (
+          <span className="hint">“Forgot password?” emails are off, so people who forget their password need an admin to set a temporary one. To switch it on, whoever runs the server adds: {st.missing.join(' and ')}. See store/SETUP.md.</span>
+        )}
+        {st.enabled && <div><button className="btn sm" disabled={busy} onClick={test}><Icon name="inbox" size={13} /> {busy ? 'Sending…' : 'Send me a test email'}</button></div>}
+      </div>
+    </section>
+  );
+}
+
+/** Settings → Calls (admins): is the call relay on? Without it, some calls between strict networks can't connect. */
+export function CallSettings() {
+  const { isAdmin } = useStore();
+  const [cfg, setCfg] = useState(null);
+  useEffect(() => { if (isAdmin) api('/calls/config').then(setCfg).catch(() => {}); }, [isAdmin]);
+  if (!isAdmin || !cfg) return null;
+  return (
+    <section className="panel">
+      <div className="panel-h"><h3>Calls</h3><span className={`tag ${cfg.relay ? 'accent' : 'warn'}`}>{cfg.relay ? 'Relay on' : 'Relay off'}</span></div>
+      <div className="panel-b" style={{ display: 'grid', gap: 8 }}>
+        {cfg.relay
+          ? <span className="hint">Calls connect directly when they can, and through the relay when a network blocks direct calls, so they connect from anywhere.</span>
+          : <span className="hint">Most calls connect directly. Without a relay, calls between some strict office or mobile networks take long to connect or don't connect at all. Whoever runs the server can turn one on for free (see store/SETUP.md, “Call relay”).</span>}
+      </div>
+    </section>
+  );
+}

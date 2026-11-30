@@ -18,7 +18,7 @@ import collabRouter, { sweepFiles, removeTeamFiles, storageUsed } from './routes
 import { createBackup, listBackups, startBackupSchedule, integrityOk, backupDir, copyStatus, setCopyDir, purgeBackups, removeTeamBackups, CLOUD } from './backup.js';
 import { cleanBrand, teamPublic } from './brand.js';
 import { STARTERS, starterFor, starterListFor, EXAMPLE_NOTE } from './starters.js';
-import { requestReset, completeReset, resetAvailable } from './mail.js';
+import { requestReset, completeReset, resetAvailable, emailStatus, sendTestEmail } from './mail.js';
 import { hashPassword, verifyPassword, DUMMY_HASH, stopHashing } from './hashing.js';
 import { vapidPublicKey, saveSubscription, removeSubscription } from './push.js';
 import { notify } from './services.js';
@@ -663,6 +663,11 @@ app.post('/api/admin/backups/purge', requireRole('admin'), (_req, res) => {
   const removed = purgeBackups();
   const file = createBackup('auto');
   res.json({ ok: true, removed, file: path.basename(file), backups: listBackups().slice(0, 20) });
+});
+app.get('/api/admin/email', requireRole('admin'), (_req, res) => res.json(emailStatus()));
+app.post('/api/admin/email/test', requireRole('admin'), async (req, res) => {
+  try { await sendTestEmail(req.user.email); res.json({ ok: true, to: req.user.email }); }
+  catch (e) { bad(res, `The test email could not be sent: ${e.message}`, 502); }
 });
 app.get('/api/admin/backup/download', requireRole('admin'), (_req, res) => {
   const file = createBackup('download');

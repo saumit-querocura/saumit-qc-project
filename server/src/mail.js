@@ -18,9 +18,30 @@ CREATE TABLE IF NOT EXISTS password_resets (
 
 const PUBLIC_URL = (process.env.QC_PUBLIC_URL || '').replace(/\/+$/, '');
 const FROM = process.env.QC_MAIL_FROM || 'X-factor <no-reply@localhost>';
+// Either one URL (QC_SMTP_URL) or separate parts (no special-character encoding needed):
+//   QC_SMTP_HOST=smtp-relay.brevo.com  QC_SMTP_PORT=587  QC_SMTP_USER=…@smtp-brevo.com  QC_SMTP_PASS=<SMTP key>
 let transport = null;
-if (process.env.QC_SMTP_URL) {
-  try { transport = nodemailer.createTransport(process.env.QC_SMTP_URL); } catch (e) { console.error('Email is not set up correctly:', e.message); }
+try {
+  if (process.env.QC_SMTP_HOST) {
+    const port = Number(process.env.QC_SMTP_PORT || 587);
+    transport = nodemailer.createTransport({ host: process.env.QC_SMTP_HOST, port, secure: port === 465, auth: { user: process.env.QC_SMTP_USER, pass: process.env.QC_SMTP_PASS } });
+  } else if (process.env.QC_SMTP_URL) {
+    transport = nodemailer.createTransport(process.env.QC_SMTP_URL);
+  }
+} catch (e) { console.error('Email is not set up correctly:', e.message); }
+
+/** What an admin may see about email (never the login or key). */
+export const emailStatus = () => ({ enabled: resetAvailable(), from: FROM.replace(/^.*<([^>]+)>.*$/, '$1'), public_url: PUBLIC_URL || null, missing: [!transport && !process.env.QC_MAIL_TEST_LOG && 'email server (QC_SMTP_HOST or QC_SMTP_URL)', !PUBLIC_URL && 'public address (QC_PUBLIC_URL)'].filter(Boolean) });
+
+let lastTest = 0;
+/** Send a test email to the admin themself, so setup can be checked in one click. */
+export async function sendTestEmail(to) {
+  if (!resetAvailable()) throw new Error(`Email isn't switched on yet. Missing: ${emailStatus().missing.join(', ')}.`);
+  if (Date.now() - lastTest < 30e3) throw new Error('Please wait 30 seconds between test emails.');
+  lastTest = Date.now();
+  if (transport && !process.env.QC_MAIL_TEST_LOG) await transport.verify();
+  await send(to, 'X-factor test email', `It works! X-factor can send email from ${FROM}. Password reset links will point to ${PUBLIC_URL}.\n`,
+    `<p><b>It works!</b> X-factor can send email from ${FROM.replace(/[<>&]/g, '')}.</p><p style="color:#666">Password reset links will point to ${PUBLIC_URL}.</p>`);
 }
 export const resetAvailable = () => !!PUBLIC_URL && (!!transport || !!process.env.QC_MAIL_TEST_LOG);
 
