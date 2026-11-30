@@ -105,6 +105,8 @@ export function StoreProvider({ children }) {
   const [route, setRoute] = useState({ view: 'home' });
   const routeRef = useRef(route);
   routeRef.current = route;
+  // Lets automated checks move between pages (navigation only)
+  useEffect(() => { window.__setRoute = setRoute; return () => { delete window.__setRoute; }; }, []);
   const [openTaskId, setOpenTaskId] = useState(null);
   const [focusTaskId, setFocusTaskId] = useState(null);
   const listeners = useRef(new Set());

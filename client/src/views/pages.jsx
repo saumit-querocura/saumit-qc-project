@@ -318,7 +318,10 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
               <label className="field">Current password<input type="password" className="input" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></label>
               <label className="field">New password<input type="password" className="input" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} placeholder="At least 8 characters" /></label>
             </div>
-            <div><button className="btn" disabled={!pw.current_password || pw.new_password.length < 8} onClick={() => updateMe(pw).then(() => { setPw({ current_password: '', new_password: '' }); toast('Password changed', 'success'); }).catch(() => {})}>Update password</button></div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn" disabled={!pw.current_password || pw.new_password.length < 8} onClick={() => updateMe(pw).then(() => { setPw({ current_password: '', new_password: '' }); toast('Password changed', 'success'); }).catch(() => {})}>Update password</button>
+              <button className="btn ghost" title="For example if a laptop or phone was lost" onClick={() => { if (confirm('Sign out of X-factor on every other computer and phone? This one stays signed in.')) api('/me/sign-out-everywhere', { method: 'POST' }).then((r) => { setToken(r.token); toast('Signed out everywhere else', 'success'); }).catch((e) => toast(e.message, 'error')); }}>Sign out of all other devices</button>
+            </div>
           </div>
         </section>
 
@@ -464,7 +467,9 @@ const STORE_BUILD = !!import.meta.env.VITE_XFACTOR_STORE;
 export function Login() {
   const { signedIn } = useStore();
   const urlInvite = inviteFromUrl();
-  const [mode, setMode] = useState(urlInvite ? 'register' : 'login');
+  const resetToken = (() => { try { return new URLSearchParams(location.search).get('reset'); } catch { return null; } })();
+  const [mode, setMode] = useState(resetToken ? 'reset' : urlInvite ? 'register' : 'login');
+  const [forgotSent, setForgotSent] = useState(false);
   const [f, setF] = useState({ name: '', email: '', password: '', invite_code: urlInvite || '' });
   const [invite, setInvite] = useState(null);
   useEffect(() => {
@@ -515,6 +520,13 @@ export function Login() {
     setErr('');
     setBusy(true);
     try {
+      if (mode === 'forgot') { await api('/auth/forgot', { method: 'POST', body: { email: f.email } }); setForgotSent(true); return; }
+      if (mode === 'reset') {
+        const r = await api('/auth/reset', { method: 'POST', body: { token: resetToken, password: f.password } });
+        try { history.replaceState(null, '', location.pathname); } catch { /* ignore */ }
+        signedIn(r.token, r.teams);
+        return;
+      }
       const body = mode === 'login' ? { email: f.email, password: f.password } : { ...f, invite_code: parseInviteCode(f.invite_code) || undefined };
       const r = await api(mode === 'login' ? '/auth/login' : '/auth/register', { method: 'POST', body });
       // Signing in from an invite link: join that team too
@@ -593,6 +605,18 @@ export function Login() {
     );
   } else {
     body = (
+      mode === 'forgot' || mode === 'reset' ? (
+        <form className="auth-card" onSubmit={submit}>
+          <h2>{mode === 'reset' ? 'Choose a new password' : 'Forgot your password?'}</h2>
+          {mode === 'forgot' && !forgotSent && <p className="hint" style={{ margin: 0 }}>{health?.password_reset ? "Enter your email and we'll send you a link to choose a new one." : "Password reset by email isn't set up on this server. Ask your team admin to set a temporary password for you (People → ⋯ → Reset password)."}</p>}
+          {mode === 'forgot' && forgotSent && <div className="invite-preview"><Icon name="inbox" size={22} /><div><b>Check your email</b><span className="hint">If {f.email} has an account, a link is on its way. It works for one hour.</span></div></div>}
+          {mode === 'forgot' && health?.password_reset && !forgotSent && <label className="field">Email<input className="input" type="email" required autoFocus value={f.email} onChange={set('email')} autoComplete="email" /></label>}
+          {mode === 'reset' && <label className="field">New password<input className="input" type="password" required minLength={8} autoFocus value={f.password} onChange={set('password')} autoComplete="new-password" placeholder="At least 8 characters" /></label>}
+          {err && <div className="error-text">{err}</div>}
+          {(mode === 'reset' || (health?.password_reset && !forgotSent)) && <button className="btn primary" style={{ justifyContent: 'center', padding: '11px' }} disabled={busy}>{busy ? 'Please wait…' : mode === 'reset' ? 'Save and sign in' : 'Send reset link'}</button>}
+          <div className="auth-switch"><button type="button" onClick={() => { setMode('login'); setForgotSent(false); setErr(''); try { history.replaceState(null, '', location.pathname); } catch { /* ignore */ } }}>Back to sign in</button></div>
+        </form>
+      ) : (
       <form className="auth-card" onSubmit={submit}>
         <h2>{mode === 'login' ? 'Welcome back' : invite ? `Join ${invite.name}` : 'Create your account'}</h2>
         {invite && mode === 'register' && (
@@ -604,6 +628,7 @@ export function Login() {
         {mode === 'register' && <label className="field">Full name<input className="input" required value={f.name} onChange={set('name')} autoComplete="name" /></label>}
         <label className="field">Email<input className="input" type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></label>
         <label className="field">Password<input className="input" type="password" required minLength={mode === 'register' ? 8 : undefined} value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
+        {mode === 'login' && <button type="button" className="link-btn" onClick={() => { setMode('forgot'); setErr(''); }}>Forgot password?</button>}
         {mode === 'register' && !urlInvite && <label className="field">Invite link or code <span className="hint" style={{ fontWeight: 500 }}>(optional)</span><input className="input" value={f.invite_code} onChange={set('invite_code')} placeholder="If someone invited you, paste it here" /></label>}
         {err && <div className="error-text">{err}</div>}
         <button className="btn primary" style={{ justifyContent: 'center', padding: '11px' }} disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : invite ? `Create account & join` : 'Create account'}</button>
@@ -620,6 +645,7 @@ export function Login() {
         ))}
         {health?.cloud && !manual && <button type="button" className="btn ghost sm" style={{ justifySelf: 'center', opacity: 0.7 }} onClick={() => setEditServer(true)}>Use a self-hosted server</button>}
       </form>
+      )
     );
   }
 

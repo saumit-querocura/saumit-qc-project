@@ -26,7 +26,7 @@ async function call(who, method, url, body, team = ids.team) {
 
 before(async () => {
   server = spawn(process.execPath, ['--no-warnings', 'src/index.js'], {
-    env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: dataDir, QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_REMINDER_INTERVAL_MS: '300', QC_PUSH_TEST_LOG: path.join(dataDir, 'push.log') },
+    env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: dataDir, QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_REMINDER_INTERVAL_MS: '300', QC_PUSH_TEST_LOG: path.join(dataDir, 'push.log'), QC_MAIL_TEST_LOG: path.join(dataDir, 'mail.log'), QC_PUBLIC_URL: 'https://xf.example.com' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';
@@ -724,4 +724,31 @@ test('starter packs give a new team a ready-made first project', async () => {
   assert.ok(tasks.some((x) => x.checklist_total > 0 && x.due_date));
   assert.equal((await call('ben', 'POST', '/team/starter', { key: 'software' })).status, 403, 'members cannot add packs');
   assert.equal((await call('ada', 'POST', '/team/starter', { key: 'nope' })).status, 400);
+});
+
+test('forgotten password: emailed one-hour link, works once, signs out other devices', async () => {
+  const log = path.join(dataDir, 'mail.log');
+  fs.writeFileSync(log, '');
+  assert.equal((await call(null, 'GET', '/health', undefined, null)).data.password_reset, true);
+  assert.equal((await call(null, 'POST', '/auth/forgot', { email: 'nobody@nowhere.test' }, null)).status, 200, 'same answer for unknown emails');
+  assert.equal(fs.readFileSync(log, 'utf8').trim(), '', 'but nothing is sent');
+  const old = tokens.cy;
+  await call(null, 'POST', '/auth/forgot', { email: 'cy@x.com' }, null);
+  await new Promise((r) => setTimeout(r, 100));
+  const mail = JSON.parse(fs.readFileSync(log, 'utf8').trim().split('\n')[0]);
+  assert.equal(mail.to, 'cy@x.com');
+  const link = mail.text.match(/https:\/\/xf\.example\.com\/\?reset=([\w-]+)/);
+  assert.ok(link, 'link uses the configured public address');
+  assert.equal((await call(null, 'POST', '/auth/reset', { token: link[1], password: 'short' }, null)).status, 400);
+  const r = await call(null, 'POST', '/auth/reset', { token: link[1], password: 'brand-new-pass' }, null);
+  assert.equal(r.status, 200);
+  tokens.cy = r.data.token;
+  assert.equal((await call(null, 'POST', '/auth/reset', { token: link[1], password: 'again-again' }, null)).status, 400, 'a link works only once');
+  assert.equal((await fetch(BASE + '/me', { headers: { Authorization: `Bearer ${old}` } })).status, 401, 'old sessions are signed out');
+  assert.equal((await call(null, 'POST', '/auth/login', { email: 'cy@x.com', password: 'brand-new-pass' }, null)).status, 200);
+  // Sign out everywhere keeps this device signed in
+  const fresh = (await call('cy', 'POST', '/me/sign-out-everywhere', undefined, null)).data.token;
+  assert.equal((await fetch(BASE + '/me', { headers: { Authorization: `Bearer ${tokens.cy}` } })).status, 401);
+  tokens.cy = fresh;
+  assert.equal((await call('cy', 'GET', '/me', undefined, null)).status, 200);
 });

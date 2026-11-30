@@ -91,6 +91,8 @@ const FAQ = [
   ['Messages & calls', 'Will I get messages and calls when the app is closed?', 'In the Windows app, closing the window keeps it running in the tray. In a browser or on a phone, turn on notifications once in Settings: messages and calls then arrive as system notifications.'],
   ['Messages & calls', 'How do I share a document?', 'Drop it into a chat, or open a task → Documents → Add files. Everything also appears on the Files page.'],
   ['Your account', 'How do I change my photo, name or password?', 'Settings → Profile. Your name and photo are the same in every team you are in.'],
+  ['Your account', 'I forgot my password', 'On the sign-in screen, click “Forgot password?” and we email you a link that works for an hour. If email isn’t set up on your server, a team admin can set a temporary password (People → ⋯ → Reset password).'],
+  ['Your account', 'I lost my laptop or phone', 'Settings → Change password → “Sign out of all other devices”. Everywhere except the device you’re using is signed out at once.'],
   ['Your account', 'How do I delete something for good?', 'Use Delete on the task, comment, file or message. It is erased permanently; admins can also clear old backups in Settings → Data safety.'],
   ['For admins', 'How do I make the app look like ours?', 'Settings → Branding: upload your logo, pick colours, a font and a name for the app. Everyone in your team sees it straight away.'],
   ['For admins', 'How do I start with example work?', 'Settings → Starter packs adds a ready-made project (marketing, events, software and more) you can edit or delete.'],
