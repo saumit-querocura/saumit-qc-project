@@ -14,6 +14,10 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '1.6.5': [
+    ['link', 'Connecting is smarter: X-factor also tries the team’s internet address'],
+    ['check', '“Join an existing team instead” if you chose to host a team by mistake'],
+  ],
   '1.6.4': [
     ['link', 'Connect from anywhere: X-factor now reaches the team over the internet'],
     ['lock', 'Extra security for the team server'],
