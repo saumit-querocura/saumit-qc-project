@@ -1,8 +1,8 @@
 {
   "name": "x-factor",
-  "productName": "X-factor",
-  "version": "2.8.0",
-  "description": "X-factor by QueroCura: team task management",
+  "productName": "Agram",
+  "version": "2.9.0",
+  "description": "Agram by QueroCura: team task management",
   "author": "QueroCura",
   "private": true,
   "main": "main.js",

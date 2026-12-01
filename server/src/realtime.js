@@ -82,7 +82,7 @@ export function sendToUser(userId, type, payload) {
   for (const [ws, c] of clients) if (c.userId === userId) send(ws, { type, payload });
 }
 
-/** Does this person have an X-factor window connected (optionally: showing this team)? */
+/** Does this person have an Agram window connected (optionally: showing this team)? */
 export function isUserConnected(userId, teamId = null) {
   for (const c of clients.values()) if (c.userId === userId && (!teamId || c.teamId === teamId)) return true;
   return false;

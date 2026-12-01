@@ -15,7 +15,7 @@ const saveText = (name, text) => {
 function RecoveryCodes({ codes, onDone }) {
   const { toast } = useStore();
   const [saved, setSaved] = useState(false);
-  const text = `X-factor recovery codes (each works once)\n${new Date().toLocaleDateString('en-IN')}\n\n${codes.join('\n')}\n\nKeep these somewhere safe, away from your phone.`;
+  const text = `Agram recovery codes (each works once)\n${new Date().toLocaleDateString('en-IN')}\n\n${codes.join('\n')}\n\nKeep these somewhere safe, away from your phone.`;
   return (
     <div className="sec-codes">
       <p className="hint" style={{ margin: 0 }}><b>Save these recovery codes.</b> If you lose your phone, each one lets you sign in once. They won't be shown again.</p>
@@ -45,7 +45,7 @@ export function EmailTwoFactorSetup({ onDone, onCancel, onUseApp }) {
     <div className="sec-setup">
       {step === 'password' ? (
         <form onSubmit={(e) => { e.preventDefault(); send(); }} style={{ display: 'grid', gap: 10 }}>
-          <p className="hint" style={{ margin: 0 }}>Each time you sign in, X-factor emails you a 6-digit code. Even if someone learns your password, they can't get in without your email.</p>
+          <p className="hint" style={{ margin: 0 }}>Each time you sign in, Agram emails you a 6-digit code. Even if someone learns your password, they can't get in without your email.</p>
           <label className="field">Your password<input className="input" type="password" autoFocus required value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" /></label>
           {err && <div className="error-text">{err}</div>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -89,7 +89,7 @@ export function TwoFactorSetup({ onDone, onCancel }) {
     <div className="sec-setup">
       {step === 'password' && (
         <form onSubmit={(e) => { e.preventDefault(); start(); }} style={{ display: 'grid', gap: 10 }}>
-          <p className="hint" style={{ margin: 0 }}>After your password, X-factor will also ask for a 6-digit code from an app on your phone. Even if someone learns your password, they can't get in without your phone.</p>
+          <p className="hint" style={{ margin: 0 }}>After your password, Agram will also ask for a 6-digit code from an app on your phone. Even if someone learns your password, they can't get in without your phone.</p>
           <label className="field">Your password<input className="input" type="password" autoFocus required value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" /></label>
           {err && <div className="error-text">{err}</div>}
           <div style={{ display: 'flex', gap: 8 }}><button className="btn primary" disabled={busy || !pw}>Continue</button>{onCancel && <button type="button" className="btn ghost" onClick={onCancel}>Cancel</button>}</div>
@@ -156,7 +156,7 @@ export function SecuritySettings() {
             <b>Two-step sign-in</b>
             <span className="hint">{on
               ? `On. ${methods.includes('email') ? 'A 6-digit code is emailed to you each time you sign in' : 'Signing in needs a code from your authenticator app'}${methods.length === 2 ? ' (or use your authenticator app)' : ''}.${methods.includes('app') ? ` ${account.recovery_left} recovery ${account.recovery_left === 1 ? 'code' : 'codes'} left.` : ''}`
-              : 'After your password, X-factor emails you a 6-digit code. No extra app needed. Strongly recommended for admins.'}</span>
+              : 'After your password, Agram emails you a 6-digit code. No extra app needed. Strongly recommended for admins.'}</span>
           </div>
           {account && (on ? (
             <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -303,7 +303,7 @@ export function VerifyEmail() {
     try {
       const r = await api('/me/verify-email', { method: 'POST', body: { code } });
       if (r.teams) setTeams(r.teams);
-      toast('✓ Email confirmed. Welcome to X-factor!', 'success');
+      toast('✓ Email confirmed. Welcome to Agram!', 'success');
       // Start fresh so the team (and anything that waited for the check) loads properly
       setTimeout(() => location.reload(), 700);
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }

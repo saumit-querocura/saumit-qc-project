@@ -1,4 +1,4 @@
-// Browser / installed web app: register for push so notifications and calls arrive even when X-factor is closed.
+// Browser / installed web app: register for push so notifications and calls arrive even when Agram is closed.
 import { api, desktop } from './api.js';
 
 const b64 = (s) => { const pad = '='.repeat((4 - (s.length % 4)) % 4); const raw = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...raw].map((c) => c.charCodeAt(0))); };

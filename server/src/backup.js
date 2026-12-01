@@ -82,7 +82,7 @@ export function integrityOk() {
 
 /**
  * Optional second copy of every automatic backup in another folder (for example a OneDrive,
- * Google Drive or USB folder) when a team hosts X-factor on its own computer. Not available in the cloud.
+ * Google Drive or USB folder) when a team hosts Agram on its own computer. Not available in the cloud.
  */
 export function getCopyDir() { return CLOUD ? '' : process.env.QC_BACKUP_COPY_DIR || getSetting('backup_copy_dir', '') || ''; }
 export function setCopyDir(dir) { setSetting('backup_copy_dir', dir || ''); }

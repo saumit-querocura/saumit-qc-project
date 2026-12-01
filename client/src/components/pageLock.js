@@ -1,6 +1,6 @@
 // End-to-end encrypted notebook pages. The page is encrypted here in the browser with a key made from a
 // passphrase (PBKDF2-SHA256, 310,000 rounds → AES-256-GCM). The server, its backups and its admins only
-// ever see the sealed copy; without the passphrase nobody (X-factor included) can read the page.
+// ever see the sealed copy; without the passphrase nobody (Agram included) can read the page.
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));

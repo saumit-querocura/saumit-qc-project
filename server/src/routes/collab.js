@@ -223,7 +223,7 @@ function postMessage(c, userId, { kind = 'text', body = '', data = {}, clientKey
 function announce(c, m) {
   toMembers(c, 'message:new', messageOut(m));
   if (m.kind === 'call' || !m.user_id) return;
-  // People who aren't in X-factor get a system notification for the new message
+  // People who aren't in Agram get a system notification for the new message
   const team = currentTeam();
   const who = db.prepare('SELECT name FROM users WHERE id = ?').get(m.user_id)?.name || 'Someone';
   const where = c.kind === 'team' ? ' in Everyone' : c.kind === 'group' ? ` in ${c.name || 'a group'}` : '';

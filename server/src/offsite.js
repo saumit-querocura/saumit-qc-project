@@ -43,7 +43,7 @@ export function encrypt(buf, pass = cfg().pass) {
   return Buffer.concat([MAGIC, salt, iv, c.getAuthTag(), body]);
 }
 export function decrypt(buf, pass) {
-  if (!buf.subarray(0, 4).equals(MAGIC)) throw new Error('Not an X-factor encrypted backup');
+  if (!buf.subarray(0, 4).equals(MAGIC)) throw new Error('Not an Agram encrypted backup');
   const salt = buf.subarray(4, 20), iv = buf.subarray(20, 32), tag = buf.subarray(32, 48);
   const d = crypto.createDecipheriv('aes-256-gcm', keyFor(pass, salt), iv);
   d.setAuthTag(tag);

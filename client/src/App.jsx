@@ -275,15 +275,15 @@ function Connecting() {
         {hostFailed ? (
           <>
             <p className="error-text">{host.error || 'Something stopped the team server on this computer from starting.'}</p>
-            <button className="btn primary" onClick={() => desktop.relaunch()}>Restart X-factor</button>
+            <button className="btn primary" onClick={() => desktop.relaunch()}>Restart Agram</button>
             <p className="hint">Your team's data is safe on this computer; nothing was lost.</p>
           </>
         ) : slow ? (
           <>
-            <p className="muted">This is taking longer than usual. X-factor keeps trying by itself. Please check that:</p>
+            <p className="muted">This is taking longer than usual. Agram keeps trying by itself. Please check that:</p>
             <ul className="connect-tips">
               <li>this device is connected to the internet,</li>
-              {desktop?.hostStatus && host?.enabled === false && !import.meta.env.VITE_XFACTOR_STORE && <li>if your team hosts X-factor on its own computer, that computer is on.</li>}
+              {desktop?.hostStatus && host?.enabled === false && !import.meta.env.VITE_XFACTOR_STORE && <li>if your team hosts Agram on its own computer, that computer is on.</li>}
             </ul>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
               <button className="btn" onClick={() => location.reload()}>Try again now</button>

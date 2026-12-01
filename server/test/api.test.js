@@ -653,7 +653,7 @@ test('at risk: due within two days and less than half done', async () => {
   assert.equal(ok.data.risk, null, 'well under way, so not at risk');
 });
 
-test('push: devices register, and people without X-factor open get notified (messages, tasks, calls)', async () => {
+test('push: devices register, and people without Agram open get notified (messages, tasks, calls)', async () => {
   assert.match((await call('cy', 'GET', '/push/key', undefined, null)).data.key, /^[A-Za-z0-9_-]{60,}$/);
   assert.equal((await call('cy', 'POST', '/push/subscribe', { subscription: { endpoint: 'http://evil', keys: {} } }, null)).status, 400);
   assert.equal((await call('cy', 'POST', '/push/subscribe', { subscription: { endpoint: 'https://push.example.com/abc', keys: { p256dh: 'x', auth: 'y' } } }, null)).status, 200);
@@ -667,7 +667,7 @@ test('push: devices register, and people without X-factor open get notified (mes
   let got = pushed().filter((p) => p.userId === ids.cy);
   assert.ok(got.some((p) => p.payload.kind === 'notification' && /Push me/.test(p.payload.body)));
   assert.ok(got.some((p) => p.payload.kind === 'message' && p.payload.body === 'Are you there?' && p.payload.conversation_id === dm.id));
-  // With X-factor open on this team, no push (the app shows it itself)
+  // With Agram open on this team, no push (the app shows it itself)
   const ws = await new Promise((resolve) => { const w = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${tokens.cy}&team=${ids.team}`); w.onopen = () => resolve(w); });
   fs.writeFileSync(log, '');
   await call('ada', 'POST', `/conversations/${dm.id}/messages`, { body: 'Second one' });
@@ -950,7 +950,7 @@ test('two-step sign-in: set up with an authenticator, sign in with a code once, 
   tokens.tara = reg.data.token;
   assert.equal((await call('tara', 'POST', '/me/2fa/setup', { password: 'nope' }, null)).status, 403);
   const setup = (await call('tara', 'POST', '/me/2fa/setup', { password: 'blue kite morning' }, null)).data;
-  assert.match(setup.otpauth, /^otpauth:\/\/totp\/X-factor(:|%3A)tara%40x\.com\?secret=[A-Z2-7]+&issuer=X-factor/);
+  assert.match(setup.otpauth, /^otpauth:\/\/totp\/Agram(:|%3A)tara%40x\.com\?secret=[A-Z2-7]+&issuer=Agram/);
   assert.equal((await call('tara', 'POST', '/me/2fa/enable', { code: '000000' }, null)).status, 400);
   const on = (await call('tara', 'POST', '/me/2fa/enable', { code: totp(setup.secret) }, null)).data;
   assert.equal(on.recovery_codes.length, 10);
@@ -1001,7 +1001,7 @@ test('a sign-in from a new kind of device emails the person', async () => {
   await fetch(`${BASE}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '10.20.30.40', 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) Chrome/130.0 Mobile Safari/537.36' }, body: JSON.stringify({ email: 'lila@x.com', password: 'quiet orange harbour' }) });
   await new Promise((r) => setTimeout(r, 300));
   const lines = fs.readFileSync(path.join(dataDir, 'mail.log'), 'utf8').trim().split('\n').slice(before - 1).map((l) => JSON.parse(l));
-  const alert = lines.find((m) => m.subject === 'New sign-in to your X-factor account' && m.to === 'lila@x.com');
+  const alert = lines.find((m) => m.subject === 'New sign-in to your Agram account' && m.to === 'lila@x.com');
   assert.ok(alert, 'alert sent');
   assert.match(alert.text, /Chrome on Android/);
   assert.match(alert.text, /IST/);
@@ -1069,7 +1069,7 @@ test('India: compliance starter with GST/TDS dates that repeat, and the team cal
 
 test('two-step sign-in by email: no app needed', async () => {
   const lastCode = (to) => {
-    const m = fs.readFileSync(path.join(dataDir, 'mail.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((x) => x.to === to && /is your X-factor code$/.test(x.subject)).at(-1);
+    const m = fs.readFileSync(path.join(dataDir, 'mail.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((x) => x.to === to && /is your Agram code$/.test(x.subject)).at(-1);
     return m?.subject.slice(0, 6);
   };
   const reg = await call(null, 'POST', '/auth/register', { name: 'Esha Email', email: 'esha@x.com', password: 'green paper window' }, null);

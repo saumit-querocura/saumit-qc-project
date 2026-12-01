@@ -1,6 +1,6 @@
 // Speak instead of typing: a microphone button that turns speech into text (Hindi, English or Portuguese,
 // following the app's language). Uses the browser's own speech service (Chrome and Edge send the audio to
-// Google / Microsoft to recognise it); nothing is recorded or kept by X-factor.
+// Google / Microsoft to recognise it); nothing is recorded or kept by Agram.
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { desktop } from '../api.js';

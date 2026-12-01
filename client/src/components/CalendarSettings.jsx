@@ -1,5 +1,5 @@
 // Settings → Working days & holidays (admins). Many Indian teams work Monday to Saturday, and every team has
-// its own holiday list; X-factor uses both to warn about deadlines on days off.
+// its own holiday list; Agram uses both to warn about deadlines on days off.
 import { useEffect, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
@@ -29,7 +29,7 @@ export function CalendarSettings() {
     <section className="panel">
       <div className="panel-h"><h2 className="h3">Working days & holidays</h2><span className="tag accent">Admins</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
-        <span className="hint">X-factor warns when a deadline falls on a day off, and marks holidays on the calendar.</span>
+        <span className="hint">Agram warns when a deadline falls on a day off, and marks holidays on the calendar.</span>
         <div className="field">Working days
           <div className="seg wd-seg">
             {ORDER.map((d) => <button key={d} type="button" className={work.includes(d) ? 'on' : ''} onClick={() => setWork((w) => (w.includes(d) ? w.filter((x) => x !== d) : [...w, d].sort()))}>{dayName(d).slice(0, 3)}</button>)}

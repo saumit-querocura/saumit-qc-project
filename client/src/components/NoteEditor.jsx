@@ -250,7 +250,7 @@ const NoteEditor = forwardRef(function NoteEditor({ content, editable = true, on
             <LinkButton editor={editor} />
             <ColorMenu editor={editor} />
             {onMakeTask && (
-              <button type="button" className="nb-tb-btn wide" title="Create an X-factor task from the selected text" onClick={() => {
+              <button type="button" className="nb-tb-btn wide" title="Create an Agram task from the selected text" onClick={() => {
                 const { from, to } = editor.state.selection;
                 const text = editor.state.doc.textBetween(from, to, ' ').trim();
                 if (text) onMakeTask(text);

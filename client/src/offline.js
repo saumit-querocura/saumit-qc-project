@@ -1,4 +1,4 @@
-// Working without internet: the last copy of the team's tasks is kept on this device (IndexedDB), so X-factor
+// Working without internet: the last copy of the team's tasks is kept on this device (IndexedDB), so Agram
 // opens and shows your work offline, and changes made offline wait in an "outbox" and are sent, in order,
 // as soon as the connection is back. The server ignores repeats (client keys), so nothing is done twice.
 import { api, ApiError } from './api.js';

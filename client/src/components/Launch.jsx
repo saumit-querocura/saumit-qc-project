@@ -6,7 +6,7 @@ import { api, BUILT_IN_SERVER, desktop, getServerUrl } from '../api.js';
 import { Icon, Modal } from './ui.jsx';
 
 export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.0.0';
-const DOWNLOAD_URL = 'https://github.com/saumit-querocura/saumit-qc-project/releases/latest/download/X-factor-Setup.exe';
+const DOWNLOAD_URL = 'https://github.com/saumit-querocura/saumit-qc-project/releases/latest/download/Agram-Setup.exe';
 
 const cmp = (a, b) => {
   const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
@@ -16,11 +16,16 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.9.0': [
+    ['star', 'X-factor is now Agram: bring everything into focus. New logo, new colours, same app'],
+    ['check', 'Your teams, tasks, chats, notebooks and settings are all still here, and updates keep arriving as before'],
+    ['settings', 'On Windows the app is now called Agram everywhere (Start menu, taskbar, Task Manager) with the new icon; start-with-Windows moves over by itself'],
+  ],
   '2.8.0': [
     ['star', 'Easier for everyone: bigger text, high contrast, a very readable font, bigger buttons, less motion, and Simple mode (Settings → Easier to use)'],
     ['mic', 'Speak instead of typing: the 🎤 button in New task, chat and comments understands Hindi and English'],
     ['check', 'Works better with screen readers and the keyboard, with clearer text contrast everywhere'],
-    ['bolt', 'Works offline: X-factor opens without internet, and tasks, checklist ticks, comments and messages you add are sent when you are back'],
+    ['bolt', 'Works offline: Agram opens without internet, and tasks, checklist ticks, comments and messages you add are sent when you are back'],
     ['inbox', 'New accounts confirm their email with a code, which keeps fake accounts out'],
     ['lock', 'Security: two-step sign-in with a code by email (no app needed), your signed-in devices, an email when someone signs in from a new device, and an audit log for admins'],
     ['lock', 'Encryption: lock a notebook page with a passphrase (only people who know it can read it); files are encrypted on the server'],
@@ -28,12 +33,12 @@ const CHANGES = {
     ['book', 'New: Notebooks. Notes just for you, shared with chosen people, or for the whole team, with beautiful covers, icons and 8 templates'],
     ['edit', 'Rich pages: type / for headings, checklists, callouts, tables, images and more; @ to mention someone; colours, highlights and links'],
     ['clock', 'Pages save by themselves, update live for everyone, and keep a history you can restore'],
-    ['download', 'Settings → Your data: download a copy of everything X-factor keeps about you'],
+    ['download', 'Settings → Your data: download a copy of everything Agram keeps about you'],
     ['comment', 'Reply to comments on a task, and react to them with emoji'],
     ['checklist', 'Turn the points in a description into a checklist: edit them first, then add them in one click'],
     ['activity', 'Catch-up summary shows what the task is about and offers a tidier description you can fine-tune'],
     ['phone', 'Calls: add people mid-call, choose your microphone, camera and speakers, see who is talking, and go full window'],
-    ['star', 'Branding: your tagline now shows in the sidebar, on Home and on invites; dark-mode logo used everywhere; option to hide the X-factor name'],
+    ['star', 'Branding: your tagline now shows in the sidebar, on Home and on invites; dark-mode logo used everywhere; option to hide the Agram name'],
   ],
   '2.7.0': [
     ['phone', 'Calls: fixed sound not playing, so you now hear the other person straight away'],
@@ -67,7 +72,7 @@ const CHANGES = {
     ['bolt', 'Smoother and faster: gentle transitions, quicker loading, and built for many teams at once'],
   ],
   '2.2.0': [
-    ['bell', 'Messages, tasks and calls notify you even when X-factor is closed (browser and phone) or hidden in the tray'],
+    ['bell', 'Messages, tasks and calls notify you even when Agram is closed (browser and phone) or hidden in the tray'],
     ['phone', 'A call from another of your teams offers to switch so you can answer'],
     ['flag', 'New tasks: pick the urgency from a menu'],
     ['calendar', 'Choose “Due by” a date and time, or “From → to” for work that runs over a period'],
@@ -77,7 +82,7 @@ const CHANGES = {
     ['paperclip', 'Files: every document shared on tasks and in chats, in one place'],
     ['chat', 'Chat: reactions, “Seen”, typing…, @mentions that notify, and “Make this a task”'],
     ['bolt', 'At risk: tasks due soon but less than half done are flagged before they slip'],
-    ['settings', 'Fixed: “Start X-factor when I sign in to Windows” now stays ticked'],
+    ['settings', 'Fixed: “Start Agram when I sign in to Windows” now stays ticked'],
   ],
   '2.0.0': [
     ['chat', 'Messages: chat one to one, in groups or with everyone, and share files'],
@@ -96,17 +101,17 @@ const CHANGES = {
     ['lock', 'Deleted items are erased from the database file, and admins can clear them from old backups too'],
   ],
   '1.6.7': [
-    ['download', 'In the browser, Edge and Chrome now offer “Install X-factor” as an app'],
+    ['download', 'In the browser, Edge and Chrome now offer “Install Agram” as an app'],
   ],
   '1.6.6': [
     ['link', 'Connects to the team from anywhere, automatically'],
   ],
   '1.6.5': [
-    ['link', 'Connecting is smarter: X-factor also tries the team’s internet address'],
+    ['link', 'Connecting is smarter: Agram also tries the team’s internet address'],
     ['check', '“Join an existing team instead” if you chose to host a team by mistake'],
   ],
   '1.6.4': [
-    ['link', 'Connect from anywhere: X-factor now reaches the team over the internet'],
+    ['link', 'Connect from anywhere: Agram now reaches the team over the internet'],
     ['lock', 'Extra security for the team server'],
   ],
   '1.6.3': [
@@ -116,7 +121,7 @@ const CHANGES = {
     ['check', 'Pop-up windows can no longer be hidden behind other panels'],
   ],
   '1.6.2': [
-    ['check', 'Fixed a crash when X-factor was opened while already running'],
+    ['check', 'Fixed a crash when Agram was opened while already running'],
   ],
   '1.6.1': [
     ['download', 'Turning on automatic updates is more reliable, with an administrator option'],
@@ -150,8 +155,8 @@ export function VersionBanner() {
     <div className="update-banner" role="status">
       <Icon name="flag" size={16} />
       <span>{older
-        ? <><b>Your X-factor ({APP_VERSION}) is older than the team server ({server}).</b> Open Settings → App version and update, so everything works as expected.</>
-        : <><b>The team server is on an older version ({server}) than your app ({APP_VERSION}).</b> Ask the person hosting X-factor to restart it so it updates.</>}</span>
+        ? <><b>Your Agram ({APP_VERSION}) is older than the team server ({server}).</b> Open Settings → App version and update, so everything works as expected.</>
+        : <><b>The team server is on an older version ({server}) than your app ({APP_VERSION}).</b> Ask the person hosting Agram to restart it so it updates.</>}</span>
       <button className="btn sm ghost" onClick={() => setHidden(true)}>Dismiss</button>
     </div>
   );
@@ -164,7 +169,7 @@ export function WhatsNew() {
   const [prev, setPrev] = useState(() => {
     try {
       const v = localStorage.getItem(key);
-      // People who used X-factor before this feature existed have seen the tour but have no version stored.
+      // People who used Agram before this feature existed have seen the tour but have no version stored.
       if (!v && localStorage.getItem(`qc.welcomed.${me.id}`)) return '1.5.0';
       return v;
     } catch { return APP_VERSION; }
@@ -175,7 +180,7 @@ export function WhatsNew() {
   const items = Object.entries(CHANGES).filter(([v]) => cmp(v, prev) > 0 && cmp(v, APP_VERSION) <= 0).flatMap(([, list]) => list).slice(0, 8);
   if (!items.length) { mark(); return null; }
   return (
-    <Modal title={`What's new in X-factor ${APP_VERSION}`} onClose={mark} footer={<button className="btn primary" onClick={mark}>Got it</button>}>
+    <Modal title={`What's new in Agram ${APP_VERSION}`} onClose={mark} footer={<button className="btn primary" onClick={mark}>Got it</button>}>
       <ul className="whats-new">{items.map(([icon, text]) => <li key={text}><span><Icon name={icon} size={16} /></span>{text}</li>)}</ul>
     </Modal>
   );

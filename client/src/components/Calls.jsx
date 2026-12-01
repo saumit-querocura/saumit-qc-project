@@ -1,5 +1,5 @@
 // Voice and video calls (WebRTC). Everyone in a call connects directly to everyone else (up to 8 people);
-// the X-factor server only rings people and passes connection details along.
+// the Agram server only rings people and passes connection details along.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '../store.jsx';

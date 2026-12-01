@@ -23,6 +23,9 @@ export function inviteLink(code) {
 }
 
 /** A team's logo, or its initials on its colour. */
+/** "Agram", lettered like the logo (the gradient picks up the team's highlight colour on dark backgrounds). */
+export const Wordmark = ({ className = '' }) => <span className={`wordmark ${className}`}>Agram</span>;
+
 export function TeamMark({ team, size = 34, dark: forceDark }) {
   const b = resolveBrand(team?.brand);
   const dark = useDark();
@@ -188,7 +191,7 @@ export function TeamSwitcher() {
       <button className="brand" onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} title="Switch team">
         <TeamMark team={team} size={36} />
         <div className="brand-text">
-          <div className="brand-name">{brand.app_name || (brand.logo ? team.name : <>X-<span>factor</span></>)}</div>
+          <div className="brand-name">{brand.app_name || (brand.logo ? team.name : <Wordmark />)}</div>
           <div className="brand-team" title={brand.tagline || undefined}>{brand.tagline || (brand.app_name || !brand.logo ? team.name : 'Workspace')}</div>
         </div>
         {otherUnread > 0 && <i className="ts-dot" title={`${otherUnread} unread in your other teams`} />}

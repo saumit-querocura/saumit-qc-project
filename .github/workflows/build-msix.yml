@@ -1,4 +1,4 @@
-name: Build Windows app (X-factor)
+name: Build Windows app (Agram)
 
 # Every push builds the installers (downloadable as a workflow artifact).
 # A GitHub Release, which installed apps auto-update from, is published when:
@@ -76,13 +76,13 @@ jobs:
             $password = [guid]::NewGuid().ToString()
             Write-Host "::add-mask::$password"
             $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=QueroCura' -KeyUsage DigitalSignature `
-              -FriendlyName 'X-factor signing' -CertStoreLocation 'Cert:\CurrentUser\My' `
+              -FriendlyName 'Agram signing' -CertStoreLocation 'Cert:\CurrentUser\My' `
               -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}') -NotAfter (Get-Date).AddYears(3)
             Export-PfxCertificate -Cert $cert -FilePath $pfx -Password (ConvertTo-SecureString $password -AsPlainText -Force) | Out-Null
           }
           $loaded = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfx, $password)
           New-Item -ItemType Directory -Force -Path desktop/release | Out-Null
-          [IO.File]::WriteAllBytes('desktop/release/X-factor-certificate.cer', $loaded.Export('Cert'))
+          [IO.File]::WriteAllBytes('desktop/release/Agram-certificate.cer', $loaded.Export('Cert'))
           # The app ships the public certificate for its one-time "Turn on automatic updates" step
           [IO.File]::WriteAllBytes('desktop/build/xfactor-signing.cer', $loaded.Export('Cert'))
           Write-Host "Signing certificate: $($loaded.Subject), thumbprint $($loaded.Thumbprint)"
@@ -93,7 +93,7 @@ jobs:
         if: env.XF_PUBLISH == 'always' && env.MSIX_CERT_BASE64 == ''
         shell: pwsh
         run: |
-          Write-Host "::error::Publishing a release needs the permanent X-factor signing certificate (secrets MSIX_CERT_BASE64 and MSIX_CERT_PASSWORD). Without it every version is signed differently and installed apps would reject the update. See README > Updates."
+          Write-Host "::error::Publishing a release needs the permanent Agram signing certificate (secrets MSIX_CERT_BASE64 and MSIX_CERT_PASSWORD). Without it every version is signed differently and installed apps would reject the update. See README > Updates."
           exit 1
 
       # The .exe is signed by electron-builder itself, before it writes latest.yml, so the
@@ -110,7 +110,7 @@ jobs:
         working-directory: desktop
         run: npx electron-builder --win appx --x64 --publish never
 
-      # Calls: declare the microphone and camera so Windows lists X-factor under Privacy settings and allows them
+      # Calls: declare the microphone and camera so Windows lists Agram under Privacy settings and allows them
       - name: Declare microphone and camera
         shell: pwsh
         run: |
@@ -147,25 +147,25 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path out | Out-Null
-          Copy-Item desktop/release/X-factor-Setup.exe out/
+          Copy-Item desktop/release/Agram-Setup.exe out/
           Copy-Item desktop/release/*.msix out/
-          Copy-Item desktop/release/X-factor-certificate.cer out/
+          Copy-Item desktop/release/Agram-certificate.cer out/
           Copy-Item desktop/install/* out/
           Get-ChildItem out | Format-Table Name, Length
           if ($env:XF_PUBLISH -eq 'always') { Write-Host "Published release v$env:XF_VERSION: https://github.com/$env:GITHUB_REPOSITORY/releases/tag/v$env:XF_VERSION" }
 
       - uses: actions/upload-artifact@v4
         with:
-          name: X-factor-Windows
+          name: Agram-Windows
           path: out/*
           if-no-files-found: error
 
   # Microsoft Store package. The Store signs it, so no certificate is needed here.
   # Runs once the Store identity is saved as repository variables (Settings → Secrets and variables → Actions → Variables):
-  #   STORE_IDENTITY_NAME      Package/Identity/Name from Partner Center (e.g. 12345YourName.X-factor)
+  #   STORE_IDENTITY_NAME      Package/Identity/Name from Partner Center (e.g. 12345YourName.Agram)
   #   STORE_PUBLISHER          Package/Identity/Publisher (e.g. CN=1A2B3C4D-....)
   #   STORE_PUBLISHER_NAME     Publisher display name (e.g. QueroCura)
-  #   XFACTOR_CLOUD_URL        The X-factor cloud address the Store app connects to (e.g. https://app.example.com)
+  #   XFACTOR_CLOUD_URL        The Agram cloud address the Store app connects to (e.g. https://app.example.com)
   store:
     if: vars.STORE_IDENTITY_NAME != ''
     runs-on: windows-latest
@@ -185,7 +185,7 @@ jobs:
       - name: Check the Store settings
         shell: pwsh
         run: |
-          if (-not $env:VITE_XFACTOR_SERVER) { Write-Host "::error::Set the repository variable XFACTOR_CLOUD_URL to your X-factor cloud address first."; exit 1 }
+          if (-not $env:VITE_XFACTOR_SERVER) { Write-Host "::error::Set the repository variable XFACTOR_CLOUD_URL to your Agram cloud address first."; exit 1 }
           if ('${{ vars.STORE_PUBLISHER }}' -notmatch '^CN=') { Write-Host "::error::STORE_PUBLISHER must be the Publisher value from Partner Center, starting with CN="; exit 1 }
       - name: Install dependencies
         run: |
@@ -202,18 +202,18 @@ jobs:
             "-c.appx.identityName=${{ vars.STORE_IDENTITY_NAME }}" `
             "-c.appx.publisher=${{ vars.STORE_PUBLISHER }}" `
             "-c.appx.publisherDisplayName=${{ vars.STORE_PUBLISHER_NAME || 'QueroCura' }}" `
-            "-c.appx.displayName=X-factor" `
-            "-c.appx.artifactName=X-factor-Store-$v.appx"
+            "-c.appx.displayName=Agram" `
+            "-c.appx.artifactName=Agram-Store-$v.appx"
           Get-ChildItem release/*.appx | Format-Table Name, Length
 
-      # Calls: declare the microphone and camera so Windows lists X-factor under Privacy settings and allows them
+      # Calls: declare the microphone and camera so Windows lists Agram under Privacy settings and allows them
       - name: Declare microphone and camera
         shell: pwsh
         run: |
           $mk = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe' |
             Sort-Object { [version]$_.Directory.Parent.Name } -ErrorAction SilentlyContinue | Select-Object -Last 1
           if (-not $mk) { throw 'makeappx.exe not found' }
-          foreach ($f in Get-ChildItem desktop/release/X-factor-Store-* -Include *.msix, *.appx) {
+          foreach ($f in Get-ChildItem desktop/release/Agram-Store-* -Include *.msix, *.appx) {
             $dir = Join-Path $env:RUNNER_TEMP ("pkg-" + $f.BaseName)
             & $mk.FullName unpack /p $f.FullName /d $dir /o | Out-Null
             $m = Join-Path $dir 'AppxManifest.xml'
@@ -228,6 +228,6 @@ jobs:
           }
       - uses: actions/upload-artifact@v4
         with:
-          name: X-factor-Microsoft-Store
-          path: desktop/release/X-factor-Store-*.appx
+          name: Agram-Microsoft-Store
+          path: desktop/release/Agram-Store-*.appx
           if-no-files-found: error

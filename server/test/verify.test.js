@@ -16,7 +16,7 @@ const call = async (token, method, url, body, team) => {
   const r = await fetch(BASE + url, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(team ? { 'X-Team': String(team) } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: r.status, data: await r.json().catch(() => ({})) };
 };
-const codeFor = (to) => fs.readFileSync(mail, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((m) => m.to === to && /is your X-factor code$/.test(m.subject)).at(-1)?.subject.slice(0, 6);
+const codeFor = (to) => fs.readFileSync(mail, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((m) => m.to === to && /is your Agram code$/.test(m.subject)).at(-1)?.subject.slice(0, 6);
 const start = async (extra = {}) => {
   server = spawn(process.execPath, ['--no-warnings', 'src/index.js'], { env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: dir, QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_MAIL_TEST_LOG: mail, QC_PUBLIC_URL: 'https://xf.example.com', ...extra }, stdio: 'ignore' });
   for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE + '/health')).ok) return; } catch { /* starting */ } await new Promise((r) => setTimeout(r, 100)); }

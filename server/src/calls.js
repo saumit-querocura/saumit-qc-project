@@ -35,7 +35,7 @@ function end(call, reason) {
 
 /**
  * Ring a person everywhere: windows showing this team ring; windows on another of their teams offer to
- * switch; and their phone/computer gets a system notification if X-factor isn't open on this team.
+ * switch; and their phone/computer gets a system notification if Agram isn't open on this team.
  */
 function ring(call, u, from = call.from) {
   const payload = { call_id: call.id, from, video: call.video, conversation_id: call.convId, invited: [...call.invited], joined: [...call.joined], team_id: call.teamId };
