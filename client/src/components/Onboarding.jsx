@@ -161,7 +161,7 @@ export function StarterSettings() {
   const add = () => { setBusy(true); callApi('/team/starter', { method: 'POST', body: { key, lang: getLang() } }).then((r) => { toast('Starter project added', 'success'); setRoute({ view: 'project', id: r.project_id }); }).catch(() => {}).finally(() => setBusy(false)); };
   return (
     <section className="panel">
-      <div className="panel-h"><h3>Starter packs</h3></div>
+      <div className="panel-h"><h2 className="h3">Starter packs</h2></div>
       <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
         <span className="hint">Add a ready-made project with example tasks, checklists and dates. Edit it to fit, or delete the whole project later.</span>
         <StarterPicker value={key} onChange={setKey} includeBlank={false} />
@@ -190,7 +190,7 @@ export function MyData() {
   };
   return (
     <section className="panel">
-      <div className="panel-h"><h3>Your data</h3></div>
+      <div className="panel-h"><h2 className="h3">Your data</h2></div>
       <div className="panel-b" style={{ display: 'grid', gap: 10 }}>
         <span className="hint">Download a copy of everything X-factor keeps about you in all your teams: your profile, tasks, comments, messages you sent, time logged, notebooks you own and more.</span>
         <div><button className="btn sm" disabled={busy} onClick={get}><Icon name="download" size={13} /> {busy ? 'Preparing…' : 'Download my data'}</button></div>
@@ -216,7 +216,7 @@ export function DeleteAccount() {
   const what = { leave: 'You leave this team', delete_team: 'You are the only member, so the whole team and everything in it is deleted', needs_admin: 'You are the only admin: make someone else an admin first' };
   return (
     <section className="panel danger-zone">
-      <div className="panel-h"><h3>Delete my account</h3></div>
+      <div className="panel-h"><h2 className="h3">Delete my account</h2></div>
       <div className="panel-b" style={{ display: 'grid', gap: 10 }}>
         <span className="hint">Permanently delete your account and sign out everywhere. You will be removed from all your teams.</span>
         <div><button className="btn sm danger" onClick={start}><Icon name="trash" size={13} /> Delete my account…</button></div>
@@ -251,7 +251,7 @@ export function EmailSettings() {
   const test = () => { setBusy(true); callApi('/admin/email/test', { method: 'POST' }).then((r) => toast(`Test email sent to ${r.to}. Check your inbox (and spam).`, 'success')).catch(() => {}).finally(() => setBusy(false)); };
   return (
     <section className="panel">
-      <div className="panel-h"><h3>Email</h3><span className={`tag ${st.enabled ? 'accent' : 'warn'}`}>{st.enabled ? 'On' : 'Off'}</span></div>
+      <div className="panel-h"><h2 className="h3">Email</h2><span className={`tag ${st.enabled ? 'accent' : 'warn'}`}>{st.enabled ? 'On' : 'Off'}</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 10 }}>
         {st.enabled ? (
           <span className="hint">“Forgot password?” emails are sent from <b>{st.from}</b>, with links to <b>{st.public_url}</b>.</span>
@@ -272,7 +272,7 @@ export function CallSettings() {
   if (!isAdmin || !cfg) return null;
   return (
     <section className="panel">
-      <div className="panel-h"><h3>Calls</h3><span className={`tag ${cfg.relay ? 'accent' : 'warn'}`}>{cfg.relay ? 'Relay on' : 'Relay off'}</span></div>
+      <div className="panel-h"><h2 className="h3">Calls</h2><span className={`tag ${cfg.relay ? 'accent' : 'warn'}`}>{cfg.relay ? 'Relay on' : 'Relay off'}</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 8 }}>
         {cfg.relay
           ? <span className="hint">Calls connect directly when they can, and through the relay when a network blocks direct calls, so they connect from anywhere.</span>

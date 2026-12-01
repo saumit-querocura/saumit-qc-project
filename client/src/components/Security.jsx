@@ -148,7 +148,7 @@ export function SecuritySettings() {
   const methods = account?.two_factor_methods || [];
   return (
     <section className="panel sec-panel" id="security">
-      <div className="panel-h"><h3>Security</h3>{account && <span className={`tag ${on ? 'accent' : 'plain'}`}>{on ? '🔐 Two-step on' : 'Two-step off'}</span>}</div>
+      <div className="panel-h"><h2 className="h3">Security</h2>{account && <span className={`tag ${on ? 'accent' : 'plain'}`}>{on ? '🔐 Two-step on' : 'Two-step off'}</span>}</div>
       <div className="panel-b" style={{ display: 'grid', gap: 16 }}>
         <div className="sec-row">
           <span className="sec-ico">{on ? '🔐' : '🔓'}</span>
@@ -241,7 +241,7 @@ export function TeamSecurity() {
   };
   return (
     <section className="panel">
-      <div className="panel-h"><h3>Team security</h3><span className="tag accent">Admins</span></div>
+      <div className="panel-h"><h2 className="h3">Team security</h2><span className="tag accent">Admins</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
         <label className="check-line">
           <input type="checkbox" checked={!!team?.require_2fa} onChange={(e) => toggle(e.target.checked)} />

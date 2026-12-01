@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import { VoiceButton, addSpoken } from './Voice.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
@@ -66,9 +67,12 @@ export function QuickAdd({ preset = {}, onClose }) {
           ))}
         </div>
       )}
-      <input autoFocus className="input" style={{ fontSize: 16, padding: '12px 14px' }} placeholder={tpl ? `Title (leave empty for “${tpl.data.title || tpl.name}”)  e.g. Onboard Ana @maria ^fri` : 'What needs to be done?  e.g. Prepare patient report @maria #ops !high ^fri'}
+      <div className="qa-title-row">
+      <input autoFocus className="input" aria-label="Task title" style={{ fontSize: 16, padding: '12px 14px' }} placeholder={tpl ? `Title (leave empty for “${tpl.data.title || tpl.name}”)  e.g. Onboard Ana @maria ^fri` : 'What needs to be done?  e.g. Prepare patient report @maria #ops !high ^fri'}
         value={text} onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(e.shiftKey); } }} />
+        <VoiceButton label="Say the task" onText={(t) => setText((x) => addSpoken(x, t))} />
+      </div>
       <div className="qa-preview">
         <StatusPill status={status} />
         <PriorityBadge priority={data.priority} />
@@ -79,7 +83,7 @@ export function QuickAdd({ preset = {}, onClose }) {
         {data.project_id && <span className="chip"><i className="dot" style={{ background: projects[data.project_id]?.color }} /> {projects[data.project_id]?.name}</span>}
         {data.estimate_hours && <span className="chip"><Icon name="clock" size={11} /> {data.estimate_hours}h</span>}
       </div>
-      <div className="syntax">
+      <div className="syntax adv">
         <span><code>@name</code> assign</span><span><code>#label</code></span><span><code>!high</code> / <code>!urgent</code></span>
         <span><code>^today</code> <code>^fri</code> <code>^3d</code> <code>^2026-12-24</code></span><span><code>+project</code></span><span><code>~2h</code> estimate</span>
       </div>

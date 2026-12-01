@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { VoiceButton, addSpoken } from '../components/Voice.jsx';
 import { useStore } from '../store.jsx';
 import { isNetworkError, kvGet, kvSet, onOutbox, outboxItems, queue } from '../offline.js';
 import { api, downloadFile, fileUrl, newKey, sendRealtime, uploadFile } from '../api.js';
@@ -331,7 +332,8 @@ function Thread({ c }) {
           onChange={onType}
           onPaste={(e) => { const files = [...e.clipboardData.files]; if (files.length) { e.preventDefault(); sendFiles(files); } }}
           onKeyDown={(e) => { if (mention && matches.length && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); pickMention(matches[0]); return; } if (e.key === 'Escape' && mention) { setMention(null); return; } if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } if (e.key === 'Escape' && editing) { setEditing(null); setText(''); } }} />
-        <button className="btn primary send-btn" disabled={!text.trim()} onClick={submit} title="Send (Enter)"><Icon name="send" size={16} /></button>
+        <VoiceButton label="Say your message" onText={(t) => setText((x) => addSpoken(x, t))} />
+        <button className="btn primary send-btn" disabled={!text.trim()} onClick={submit} title="Send (Enter)" aria-label="Send"><Icon name="send" size={16} /></button>
       </footer>
       {drag && <div className="drop-hint"><Icon name="paperclip" size={22} /> Drop files to send them to {title}</div>}
     </section>

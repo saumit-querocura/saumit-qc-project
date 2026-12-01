@@ -93,7 +93,7 @@ export default function Digest() {
               <div className="panel-b">{su ? <Standup su={su} /> : <div className="hint">Loading…</div>}</div>
             </div>
             <div className="panel">
-              <div className="panel-h"><h3>By person</h3><span className="hint">{d.label.toLowerCase()}</span></div>
+              <div className="panel-h"><h2 className="h3">By person</h2><span className="hint">{d.label.toLowerCase()}</span></div>
               <div className="panel-b" style={{ display: 'grid', gap: 2 }}>
                 {d.people.map((p) => users[p.user_id] && (
                   <button key={p.user_id} className="person-row" onClick={() => setStandupFor(p.user_id)} title="Show standup notes">

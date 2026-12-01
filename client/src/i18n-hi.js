@@ -86,6 +86,10 @@ export const HI = {
   'One last ': 'बस एक ', 'step.': 'आख़िरी कदम।',
   "You're offline.": 'आप ऑफ़लाइन हैं।', 'Reconnecting to the team server…': 'टीम सर्वर से फिर जुड़ रहा है…',
   "⏳ Will send when you're back online": '⏳ इंटरनेट आने पर भेजा जाएगा', '⏳ waiting to send': '⏳ भेजे जाने का इंतज़ार',
+  'Easier to use': 'इस्तेमाल आसान बनाएँ', 'Text size': 'अक्षरों का आकार', Normal: 'सामान्य', Large: 'बड़ा', Larger: 'और बड़ा', Largest: 'सबसे बड़ा', 'Just for you, on this device': 'सिर्फ़ आपके लिए, इस डिवाइस पर',
+  '🌱 Simple mode': '🌱 सरल मोड', '◐ High contrast': '◐ तेज़ कंट्रास्ट', '🔤 Very readable font': '🔤 आसानी से पढ़ा जाने वाला फ़ॉन्ट', '👆 Bigger buttons': '👆 बड़े बटन', '🧘 Less motion': '🧘 कम हलचल', '🔗 Underline links': '🔗 लिंक के नीचे लाइन',
+  'Simple mode': 'सरल मोड', 'Bigger text': 'बड़े अक्षर', 'No thanks': 'नहीं, धन्यवाद', 'Want it simpler or bigger?': 'इसे और आसान या बड़ा चाहिए?',
+  'Back to the usual settings': 'सामान्य सेटिंग्स पर लौटें', 'Skip to content': 'सीधे सामग्री पर जाएँ', 'Listening…': 'सुन रहे हैं…', 'Say the task': 'टास्क बोलें', 'Say your message': 'अपना मैसेज बोलें', 'Say your comment': 'अपना कमेंट बोलें', 'Stop listening': 'सुनना बंद करें',
   // general
   'Loading…': 'लोड हो रहा है…', 'Nothing found': 'कुछ नहीं मिला', Yes: 'हाँ', No: 'नहीं', 'Live': 'लाइव', Reconnecting: 'फिर से जुड़ रहा है',
 };

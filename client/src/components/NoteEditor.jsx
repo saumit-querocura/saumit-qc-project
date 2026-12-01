@@ -208,7 +208,7 @@ const NoteEditor = forwardRef(function NoteEditor({ content, editable = true, on
     editable,
     shouldRerenderOnTransaction: true,
     editorProps: {
-      attributes: { class: 'nb-prose', spellcheck: 'true' },
+      attributes: { class: 'nb-prose', spellcheck: 'true', 'aria-label': 'Page content', 'aria-multiline': 'true' },
       handleDOMEvents: { keydown: touch, mousedown: touch, paste: touch, drop: touch, beforeinput: touch, cut: touch },
       handlePaste: (view, event) => {
         const files = [...(event.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));

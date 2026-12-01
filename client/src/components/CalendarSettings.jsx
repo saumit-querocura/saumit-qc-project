@@ -27,7 +27,7 @@ export function CalendarSettings() {
   const upcoming = list.filter((h) => h.date >= `${year}-01-01`);
   return (
     <section className="panel">
-      <div className="panel-h"><h3>Working days & holidays</h3><span className="tag accent">Admins</span></div>
+      <div className="panel-h"><h2 className="h3">Working days & holidays</h2><span className="tag accent">Admins</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
         <span className="hint">X-factor warns when a deadline falls on a day off, and marks holidays on the calendar.</span>
         <div className="field">Working days

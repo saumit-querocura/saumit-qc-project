@@ -17,6 +17,9 @@ const cmp = (a, b) => {
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
   '2.8.0': [
+    ['star', 'Easier for everyone: bigger text, high contrast, a very readable font, bigger buttons, less motion, and Simple mode (Settings → Easier to use)'],
+    ['mic', 'Speak instead of typing: the 🎤 button in New task, chat and comments understands Hindi and English'],
+    ['check', 'Works better with screen readers and the keyboard, with clearer text contrast everywhere'],
     ['bolt', 'Works offline: X-factor opens without internet, and tasks, checklist ticks, comments and messages you add are sent when you are back'],
     ['inbox', 'New accounts confirm their email with a code, which keeps fake accounts out'],
     ['lock', 'Security: two-step sign-in with a code by email (no app needed), your signed-in devices, an email when someone signs in from a new device, and an audit log for admins'],

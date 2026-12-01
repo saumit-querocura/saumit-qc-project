@@ -12,6 +12,11 @@ import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
 import '@fontsource/lora/500.css';
 import '@fontsource/lora/700.css';
+import '@fontsource/atkinson-hyperlegible/400.css';
+import '@fontsource/atkinson-hyperlegible/700.css';
+import { applyEase } from './ease.js';
+
+applyEase(); // before anything is drawn
 import './styles.css';
 import { startI18n } from './i18n.js';
 import { StoreProvider } from './store.jsx';

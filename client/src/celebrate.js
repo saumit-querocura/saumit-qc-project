@@ -3,7 +3,7 @@ const COLORS = ['#0e8f83', '#7ee0d4', '#f0765a', '#7c6fdb', '#2f8fd1', '#e0a52c'
 
 export function celebrate(origin) {
   try {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-reduce-motion')) return;
   } catch { /* ignore */ }
   const canvas = document.createElement('canvas');
   const dpr = window.devicePixelRatio || 1;

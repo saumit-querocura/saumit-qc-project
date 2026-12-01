@@ -11,6 +11,7 @@ import { BrandingSettings, inviteFromUrl, inviteLink, parseInviteCode, TeamMark,
 import { appName, PRODUCT } from '../brand.js';
 import { startCall } from '../components/Calls.jsx';
 import { SecuritySettings, TeamSecurity } from '../components/Security.jsx';
+import { EaseSettings } from '../components/Ease.jsx';
 import { CalendarSettings } from '../components/CalendarSettings.jsx';
 import { CallSettings, DeleteAccount, EmailSettings, MyData, StarterSettings } from '../components/Onboarding.jsx';
 import { getLang, languages, setLang } from '../i18n.js';
@@ -231,7 +232,7 @@ function Achievements() {
   const n = ACHIEVEMENTS.filter((a) => have[a.id]).length;
   return (
     <section className="panel">
-      <div className="panel-h"><h3>Your achievements</h3><span className="muted small">{n} of {ACHIEVEMENTS.length} · {st.total} tasks done in total</span></div>
+      <div className="panel-h"><h2 className="h3">Your achievements</h2><span className="muted small">{n} of {ACHIEVEMENTS.length} · {st.total} tasks done in total</span></div>
       <div className="panel-b badges">
         {ACHIEVEMENTS.map((a) => (
           <div key={a.id} className={`badge-tile ${have[a.id] ? 'on' : ''}`} title={have[a.id] ? `Unlocked ${new Date(have[a.id]).toLocaleDateString()}` : 'Not unlocked yet'}>
@@ -265,7 +266,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
     <div className="content">
       <div className="settings-grid">
         <section className="panel">
-          <div className="panel-h"><h3>Your profile</h3></div>
+          <div className="panel-h"><h2 className="h3">Your profile</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
             <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
               <Avatar user={{ ...me, ...profile }} size={64} />
@@ -293,8 +294,9 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
           </div>
         </section>
 
+        <EaseSettings />
         <section className="panel">
-          <div className="panel-h"><h3>Appearance</h3></div>
+          <div className="panel-h"><h2 className="h3">Appearance</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
             <div className="seg" style={{ justifySelf: 'start' }}>
               {[['light', 'Light', 'sun'], ['dark', 'Dark', 'moon'], ['system', 'System', 'settings']].map(([k, l, i]) => (
@@ -319,7 +321,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         <NotificationSettings />
 
         <section className="panel">
-          <div className="panel-h"><h3>Change password</h3></div>
+          <div className="panel-h"><h2 className="h3">Change password</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
             <div className="field-row">
               <label className="field">Current password<input type="password" className="input" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></label>
@@ -333,7 +335,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         </section>
 
         <section className="panel">
-          <div className="panel-h"><h3>Labels</h3></div>
+          <div className="panel-h"><h2 className="h3">Labels</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {labelList.map((l) => (
@@ -353,7 +355,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
 
         {templateList.length > 0 && (
           <section className="panel">
-            <div className="panel-h"><h3>Templates</h3><span className="hint">{templateList.length} saved</span></div>
+            <div className="panel-h"><h2 className="h3">Templates</h2><span className="hint">{templateList.length} saved</span></div>
             <div className="panel-b tpl-list">
               {templateList.map((t) => (
                 <div key={t.id} className="tpl-row">
@@ -380,7 +382,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
 
         {isAdmin && (
           <section className="panel">
-            <div className="panel-h"><h3>Invites & morning brief</h3><span className="role-badge admin">admin</span></div>
+            <div className="panel-h"><h2 className="h3">Invites & morning brief</h2><span className="role-badge admin">admin</span></div>
             <div className="panel-b" style={{ display: 'grid', gap: 16 }}>
               <DigestSettings />
               <div className="field">
@@ -406,7 +408,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         {canManage && <ImportCsv />}
 
         <section className="panel">
-          <div className="panel-h"><h3>Data & connection</h3></div>
+          <div className="panel-h"><h2 className="h3">Data & connection</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
             <div className="server-line"><Icon name="link" size={14} /> Team server <code>{getServerUrl()}</code></div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -694,7 +696,7 @@ export function Login() {
 
   const brand = invite?.brand;
   return (
-    <div className="auth">
+    <main className="auth">
       <div className="auth-art">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           {invite ? <TeamMark team={invite} size={46} /> : <img src="./logo.png" alt="" style={{ width: 46, height: 42, objectFit: 'contain' }} />}
@@ -714,6 +716,6 @@ export function Login() {
         <small style={{ color: '#8f8cab' }}>{PRODUCT} · Windows, web and phone browsers · <a href={`${getServerUrl()}/privacy.html`} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Privacy</a> · <a href={`${getServerUrl()}/terms.html`} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Terms</a></small>
       </div>
       <div className="auth-form">{body}</div>
-    </div>
+    </main>
   );
 }

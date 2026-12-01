@@ -486,6 +486,7 @@ function PageView({ id, nb, canEdit, reloadNb, onDeleted }) {
             <button className={`nb-page-emoji ${page.icon ? '' : 'empty'}`} disabled={!canEdit} onClick={() => setIconOpen(!iconOpen)} title="Choose an icon">{page.icon || (canEdit ? '＋ icon' : '')}</button>
             {iconOpen && <EmojiGrid onPick={setIcon} onRemove={page.icon ? () => setIcon(null) : null} />}
           </span>
+          <h1 className="sr-only">{title || 'Untitled page'}</h1>
           <textarea className="nb-title" rows={1} placeholder="Untitled" value={title} readOnly={!canEdit} maxLength={140}
             ref={(el) => { if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; } }}
             onChange={(e) => { setTitle(e.target.value.replace(/\n/g, '')); queue({ title: e.target.value.replace(/\n/g, '') }); }}

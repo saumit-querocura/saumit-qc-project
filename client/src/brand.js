@@ -74,7 +74,7 @@ export function brandCss(input) {
   // "Ink" is the deep brand colour used for the welcome card, focus mode and dark surfaces.
   // With a dark sidebar it is the sidebar colour; with a light sidebar it is a deep shade of the main colour.
   const ink = lightSidebar ? mix(b.primary, '#05040f', 0.84) : b.sidebar;
-  const accent = readable(b.primary, '#ffffff', 3.2);
+  const accent = readable(b.primary, '#ffffff', 5); // text and white-on-colour buttons; a margin so it also reads on tinted backgrounds
   const accentDark = mix(b.primary, '#ffffff', 0.32);
   const sbText = lightSidebar ? '#2b2f3a' : '#cfcde0';
   const sbMuted = lightSidebar ? '#6b7080' : mix(b.sidebar, '#ffffff', 0.5);

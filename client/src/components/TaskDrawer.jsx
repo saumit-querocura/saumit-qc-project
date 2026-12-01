@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { VoiceButton, addSpoken } from './Voice.jsx';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
 import { isNetworkError, kvGet, kvSet, queue } from '../offline.js';
@@ -81,7 +82,7 @@ export default function TaskDrawer({ id, onClose }) {
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <aside className="drawer" role="dialog" aria-label={`Task ${t.title}`}>
+      <div className="drawer" role="dialog" aria-label={`Task ${t.title}`}>
         <div className="drawer-h">
           <div className="crumbs">
             {projects[t.project_id] && <><i className="dot" style={{ background: projects[t.project_id].color }} />{projects[t.project_id].name}<Icon name="chevron" size={12} /></>}
@@ -118,6 +119,7 @@ export default function TaskDrawer({ id, onClose }) {
           <div className="drawer-main">
             <div className="title-row">
               <Check round size={26} on={t.status === 'done'} title={t.status === 'done' ? 'Reopen' : 'Mark complete'} onClick={() => set({ status: t.status === 'done' ? 'todo' : 'done' })} />
+              <h2 className="sr-only">{t.title}</h2>
               <TitleEditor value={t.title} onSave={(title) => title !== t.title && set({ title })} />
             </div>
 
@@ -177,7 +179,7 @@ export default function TaskDrawer({ id, onClose }) {
 
             {(t.subtask_total > 0 || show.sub) && (
               <div className="section">
-                <div className="section-h"><Icon name="sub" size={15} /><h4>Subtasks</h4><span className="n">{t.subtask_done}/{t.subtask_total}</span></div>
+                <div className="section-h"><Icon name="sub" size={15} /><h3 className="h4">Subtasks</h3><span className="n">{t.subtask_done}/{t.subtask_total}</span></div>
                 {(detail?.subtasks || []).map((s) => (
                   <div key={s.id} className={`sub-row ${s.status === 'done' ? 'done' : ''}`} onClick={() => setOpenTaskId(s.id)}>
                     <Check round on={s.status === 'done'} onClick={() => updateTask(s.id, { status: s.status === 'done' ? 'todo' : 'done' }).catch(() => {})} />
@@ -192,7 +194,7 @@ export default function TaskDrawer({ id, onClose }) {
 
             {(t.checklist_total > 0 || show.check) && (
               <div className="section">
-                <div className="section-h"><Icon name="checklist" size={15} /><h4>Checklist</h4><span className="n">{t.checklist_done}/{t.checklist_total}</span></div>
+                <div className="section-h"><Icon name="checklist" size={15} /><h3 className="h4">Checklist</h3><span className="n">{t.checklist_done}/{t.checklist_total}</span></div>
                 {t.checklist_total > 0 && <div className="progress" style={{ marginBottom: 8 }}><i style={{ width: `${(t.checklist_done / t.checklist_total) * 100}%` }} /></div>}
                 {(detail?.checklist || []).map((c) => (
                   <div key={c.id} className={`check-row ${c.done ? 'done' : ''}`}>
@@ -212,7 +214,7 @@ export default function TaskDrawer({ id, onClose }) {
               <div className="add-sections">
                 {!t.subtask_total && !show.sub && <button className="add-chip" onClick={() => setShow({ ...show, sub: true })}><Icon name="plus" size={12} /> Subtasks</button>}
                 {!t.checklist_total && !show.check && <button className="add-chip" onClick={() => setShow({ ...show, check: true })}><Icon name="plus" size={12} /> Checklist</button>}
-                {!t.blocked_by.length && !(detail?.blocking || []).length && !show.dep && <button className="add-chip" onClick={() => setShow({ ...show, dep: true })}><Icon name="plus" size={12} /> Blocked by…</button>}
+                {!t.blocked_by.length && !(detail?.blocking || []).length && !show.dep && <button className="add-chip adv" onClick={() => setShow({ ...show, dep: true })}><Icon name="plus" size={12} /> Blocked by…</button>}
               </div>
             ) : null}
 
@@ -220,7 +222,7 @@ export default function TaskDrawer({ id, onClose }) {
               <div className="tabs">
                 <button className={tab === 'comments' ? 'on' : ''} onClick={() => setTab('comments')}>Comments {detail?.comments.length ? `· ${detail.comments.length}` : ''}</button>
                 <button className={tab === 'activity' ? 'on' : ''} onClick={() => setTab('activity')}>Activity</button>
-                <button className={tab === 'time' ? 'on' : ''} onClick={() => setTab('time')}>Time {t.tracked_minutes ? `· ${fmtMinutes(t.tracked_minutes)}` : ''}</button>
+                <button className={`${tab === 'time' ? 'on' : ''} adv`} onClick={() => setTab('time')}>Time {t.tracked_minutes ? `· ${fmtMinutes(t.tracked_minutes)}` : ''}</button>
               </div>
               {tab === 'comments' && <Comments id={id} detail={detail} reload={load} onOffline={(body, parent_id) => act(`/tasks/${id}/comments`, { method: 'POST', body: { body, parent_id } }, (d) => ({ ...d, comments: [...(d.comments || []), { id: -Date.now(), user_id: me.id, body, parent_id: parent_id || null, created_at: new Date().toISOString(), reactions: {}, pending: true }] }), 'comment')} />}
               {tab === 'activity' && <Activity detail={detail} />}
@@ -229,7 +231,7 @@ export default function TaskDrawer({ id, onClose }) {
           </div>
 
           <div className="drawer-side">
-            <h5 className="side-title">Details</h5>
+            <h3 className="side-title">Details</h3>
             <div className="prow">
               <span>When</span>
               <button className="bare-input" style={{ textAlign: 'left', cursor: 'pointer' }} onClick={() => setShowWhen(true)}>{t.due_date ? (t.start_date ? dueInfo(t).text : `Due by ${dueInfo(t).text}`) : 'No date'}</button>
@@ -241,7 +243,7 @@ export default function TaskDrawer({ id, onClose }) {
                 onCreate={(name) => createLabel(name).then((l) => set({ label_ids: [...t.label_ids, l.id] }))} createLabel="Create label"
                 renderButton={() => <button className="picker-btn">{t.label_ids.length ? t.label_ids.map((l) => <LabelChip key={l} label={labels[l]} />) : <span className="ph">Add</span>}</button>} />
             </div>
-            <div className="prow">
+            <div className="prow adv">
               <span>Estimate</span>
               <span className="est">
                 <input type="number" min="0" step="0.5" className="bare-input" placeholder="–" defaultValue={t.estimate_hours ?? ''} key={`est-${t.estimate_hours}`}
@@ -256,7 +258,7 @@ export default function TaskDrawer({ id, onClose }) {
             )}
             <div className="prow">
               <span>Repeat</span>
-              <select className="bare-input" value={t.recurrence || ''} onChange={(e) => set({ recurrence: e.target.value || null })}>
+              <select className="bare-input" aria-label="Repeat" value={t.recurrence || ''} onChange={(e) => set({ recurrence: e.target.value || null })}>
                 <option value="">Never</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Every 3 months</option><option value="yearly">Yearly</option>
               </select>
             </div>
@@ -267,7 +269,7 @@ export default function TaskDrawer({ id, onClose }) {
             </div>
           </div>
         </div>
-      </aside>
+      </div>
       {deadline && <DeadlineModal task={t} change={deadline} needReason={!!delegatedByOther && deadline.to > deadline.from} onClose={() => setDeadline(null)} onSave={(reason) => { updateTask(id, { ...(deadline.patch || {}), due_date: deadline.to, due_reason: reason }).then(() => setDeadline(null)).catch(() => {}); }} />}
       {transfer && <TransferModal task={t} onClose={() => setTransfer(false)} />}
       {savingTpl && <SaveTemplateModal task={t} onClose={() => setSavingTpl(false)} />}
@@ -343,7 +345,7 @@ function PointsToChecklist({ points, onAdd, onCancel }) {
   const chosen = items.filter((x) => x.keep && x.text.trim());
   return (
     <div className="section points-box">
-      <div className="section-h"><Icon name="checklist" size={15} /><h4>New checklist items</h4><span className="hint" style={{ marginLeft: 8 }}>from the description; edit, untick or add before saving</span></div>
+      <div className="section-h"><Icon name="checklist" size={15} /><h3 className="h4">New checklist items</h3><span className="hint" style={{ marginLeft: 8 }}>from the description; edit, untick or add before saving</span></div>
       {items.map((x, i) => (
         <div key={i} className={`check-row ${x.keep ? '' : 'skipped'}`}>
           <input type="checkbox" checked={x.keep} onChange={(e) => up(i, { keep: e.target.checked })} aria-label={`Include item ${i + 1}`} />
@@ -422,7 +424,7 @@ function Dependencies({ task, detail, reload }) {
   return (
     <div className="section">
       <div className="section-h">
-        <Icon name="link" size={15} /><h4>Dependencies</h4><span className="spacer" />
+        <Icon name="link" size={15} /><h3 className="h4">Dependencies</h3><span className="spacer" />
         <Picker options={options} value={null} onChange={add} placeholder="Search tasks…" align="right" renderButton={() => <button className="btn ghost sm"><Icon name="plus" size={13} /> Blocked by…</button>} />
       </div>
       {!blockedBy.length && !blocking.length && <div className="hint">No dependencies. Add tasks that must be finished before this one.</div>}
@@ -542,6 +544,7 @@ function CommentBox({ placeholder, button, onSend, onCancel, small, autoFocus })
         )}
         <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
           <button className="btn primary sm" onClick={send} disabled={!v.trim()}>{button}</button>
+          <VoiceButton label="Say your comment" onText={(t) => setV((x) => addSpoken(x, t))} />
           {onCancel && <button className="btn sm" onClick={onCancel}>Cancel</button>}
           <span className="hint">Ctrl+Enter to send</span>
         </div>

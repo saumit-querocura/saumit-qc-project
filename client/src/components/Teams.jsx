@@ -225,7 +225,7 @@ export function TeamSettings() {
   };
   return (
     <section className="panel">
-      <div className="panel-h"><h3>Team</h3><span className="hint">{userList.filter((u) => u.active).length} people</span></div>
+      <div className="panel-h"><h2 className="h3">Team</h2><span className="hint">{userList.filter((u) => u.active).length} people</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
         {isAdmin ? (
           <>
@@ -300,7 +300,7 @@ export function BrandingSettings() {
   );
   return (
     <section className="panel brand-panel">
-      <div className="panel-h"><h3>Branding</h3><span className="tag accent">Admins</span></div>
+      <div className="panel-h"><h2 className="h3">Branding</h2><span className="tag accent">Admins</span></div>
       <div className="panel-b brand-grid">
         <div className="brand-controls">
           <span className="hint">Make {PRODUCT} look like your own app. Everyone in {team.name} sees your logo, colours and name, on Windows and in the browser.</span>

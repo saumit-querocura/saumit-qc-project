@@ -164,11 +164,12 @@ function Shell({ theme, setTheme, accent, setAccent }) {
 
   return (
     <div className="app">
+      <a className="skip-link" href="#main-content" onClick={(e) => { e.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to content</a>
       <Sidebar onNewProject={() => setProjectModal({})} onEditProject={(p) => setProjectModal(p)} toggleTheme={toggleTheme} onNewTask={() => openQuickAdd(scopePreset(route, me))} />
-      <main className="main">
+      <main className="main" id="main-content" tabIndex={-1}>
         <header className={`topbar ${route.view === 'home' || (route.view === 'notebooks' && route.id) ? 'bare' : ''} ${route.view === 'notebooks' && route.id ? 'nb-topbar' : ''}`}>
           <div style={{ minWidth: 0 }}>
-            <h1>
+            {(header[0] || route.view === 'project' || route.view === 'person') && <h1>
               {route.view === 'project' && projects[route.id] && <i className="dot" style={{ background: projects[route.id].color, width: 12, height: 12 }} />}
               {route.view === 'person' && users[route.id] && <Avatar user={users[route.id]} size={28} showPresence />}
               {header[0]}
@@ -176,7 +177,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
                 <button className="icon-btn" title="Edit project" onClick={() => setProjectModal(projects[route.id])}><Icon name="edit" size={14} /></button>
               )}
               {route.view === 'saved' && views[route.id] && <SavedViewMenu view={views[route.id]} />}
-            </h1>
+            </h1>}
             {header[1] && <div className="sub">{header[1]}</div>}
           </div>
           {route.view === 'project' && projects[route.id] && (
@@ -242,7 +243,7 @@ function TabBar({ onNewTask }) {
           <div className="scrim sheet-scrim" onClick={() => setMore(false)} />
           <div className="more-sheet" role="menu">
             {others.map(([v, i, l, b]) => (
-              <button key={v} className={route.view === v ? 'on' : ''} onClick={() => go(v)}><Icon name={i} size={18} /><span>{l}</span>{b > 0 && <span className="badge">{b}</span>}</button>
+              <button key={v} className={`${route.view === v ? 'on' : ''} ${['delegated', 'digest', 'dashboard'].includes(v) ? 'adv' : ''}`} onClick={() => go(v)}><Icon name={i} size={18} /><span>{l}</span>{b > 0 && <span className="badge">{b}</span>}</button>
             ))}
             <button onClick={() => { setMore(false); window.dispatchEvent(new Event('qc:help')); }}><Icon name="help" size={18} /><span>Help</span></button>
             {teams?.length > 0 && <button onClick={() => { setMore(false); chooseTeam(null); }}><Icon name="team" size={18} /><span>Switch team</span></button>}
@@ -300,6 +301,8 @@ function scopePreset(route, me) {
   if (route.view === 'project') return { project_id: route.id };
   if (route.view === 'person') return { assignee_ids: [route.id] };
   if (route.view === 'my') return { assignee_ids: [me.id] };
+  // Simple mode: new tasks are yours unless you pick someone, so they show up in My work
+  if (document.documentElement.hasAttribute('data-simple') && ['home', 'myday'].includes(route.view)) return { assignee_ids: [me.id] };
   return {};
 }
 
@@ -313,8 +316,9 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
     return m;
   }, [taskList]);
   const [showArchived, setShowArchived] = useState(false);
+  const ADV = ['delegated', 'digest', 'dashboard'];
   const item = (view, icon, label, count, hot) => (
-    <button className={`nav-item ${route.view === view ? 'active' : ''}`} data-tour={`nav-${view}`} onClick={() => setRoute({ view })}>
+    <button className={`nav-item ${route.view === view ? 'active' : ''} ${ADV.includes(view) ? 'adv' : ''}`} data-tour={`nav-${view}`} onClick={() => setRoute({ view })}>
       <Icon name={icon} size={16} /> {label}
       {count > 0 && <span className={`count ${hot ? 'hot' : ''}`}>{count}</span>}
     </button>
@@ -341,14 +345,14 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
       {item('team', 'team', 'People')}
 
       {viewList.length > 0 && (
-        <>
+        <div className="adv">
           <div className="nav-section">Views</div>
           {viewList.map((v) => (
             <button key={v.id} className={`nav-item ${route.view === 'saved' && route.id === v.id ? 'active' : ''}`} onClick={() => setRoute({ view: 'saved', id: v.id })}>
               <Icon name={v.shared ? 'team' : 'star'} size={15} /> <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.name}</span>
             </button>
           ))}
-        </>
+        </div>
       )}
 
       <div className="nav-section">

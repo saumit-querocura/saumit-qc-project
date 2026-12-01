@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { setEase } from '../ease.js';
+import { useEase } from '../components/Ease.jsx';
 import { nextHoliday, offDay } from '../holidays.js';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
@@ -96,6 +98,9 @@ export default function Home({ onQuickAdd }) {
     : upNext.length ? 'Move 3 tasks forward today: tick a step, update progress or finish one.' : 'Your plate is clear.';
 
   const dark = useDark();
+  const ease = useEase();
+  const [easeAsked, setEaseAsked] = useState(() => { try { return localStorage.getItem(`qc.easeAsked.${me.id}`) === '1'; } catch { return true; } });
+  const doneAsking = () => { setEaseAsked(true); try { localStorage.setItem(`qc.easeAsked.${me.id}`, '1'); } catch { /* ignore */ } };
   return (
     <div className="content home">
       <section className="home-hero">
@@ -126,6 +131,17 @@ export default function Home({ onQuickAdd }) {
           <div className="home-stat"><b><CountUp value={weekDone} /></b><span>this week</span></div>
         </div>
       </section>
+      {!easeAsked && !ease.simple && ease.size === 'normal' && (
+        <section className="ease-offer" aria-label="Make X-factor easier to use">
+          <span className="ease-offer-ico" aria-hidden="true">🌱</span>
+          <div><b>Want it simpler or bigger?</b><span className="hint">Simple mode shows only the essentials. You can also make the text bigger. Change it any time in Settings → Easier to use.</span></div>
+          <div className="ease-offer-actions">
+            <button className="btn sm primary" onClick={() => { setEase({ simple: true }); doneAsking(); }}>Simple mode</button>
+            <button className="btn sm" onClick={() => { setEase({ size: 'large' }); doneAsking(); }}>Bigger text</button>
+            <button className="btn sm ghost" onClick={doneAsking}>No thanks</button>
+          </div>
+        </section>
+      )}
 
       <LaunchChecklist />
       <GettingStarted onQuickAdd={onQuickAdd} />
