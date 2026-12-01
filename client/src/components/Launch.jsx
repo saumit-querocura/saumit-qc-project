@@ -19,6 +19,7 @@ const CHANGES = {
   '2.9.0': [
     ['star', 'X-factor is now Agram: bring everything into focus. New logo, new colours, same app'],
     ['check', 'Your teams, tasks, chats, notebooks and settings are all still here, and updates keep arriving as before'],
+    ['settings', 'On Windows the app is now called Agram everywhere (Start menu, taskbar, Task Manager) with the new icon; start-with-Windows moves over by itself'],
   ],
   '2.8.0': [
     ['star', 'Easier for everyone: bigger text, high contrast, a very readable font, bigger buttons, less motion, and Simple mode (Settings → Easier to use)'],

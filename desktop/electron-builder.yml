@@ -1,8 +1,7 @@
 appId: com.querocura.xfactor
 productName: Agram
-# The program file keeps its old name, so Windows' start-with-Windows entry, firewall permission (for hosting)
-# and pinned taskbar icons from before the rename keep working.
-executableName: X-factor
+# The program is Agram.exe (it was X-factor.exe; the app moves "start with Windows" over by itself)
+executableName: Agram
 copyright: Copyright © QueroCura
 directories:
   output: release

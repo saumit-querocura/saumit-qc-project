@@ -48,6 +48,18 @@ if (process.platform === 'win32' && !process.windowsStore) app.setAppUserModelId
 // (MSIX builds get the same through the package's StartupTask; people can turn it off in Windows Settings.)
 function ensureDefaultAutoStart() {
   if (process.platform !== 'win32' || process.windowsStore || !app.isPackaged) return;
+  // Renamed from X-factor.exe to Agram.exe: move "start with Windows" over to the new program file (once)
+  try {
+    const fs = require('node:fs');
+    const moved = path.join(app.getPath('userData'), '.renamed-agram');
+    if (!fs.existsSync(moved)) {
+      const st = app.getLoginItemSettings({ args: ['--hidden'] });
+      const old = (st.launchItems || []).find((i) => /x-factor\.exe$/i.test(i.path || ''))
+        || (app.getLoginItemSettings({ path: path.join(path.dirname(process.execPath), 'X-factor.exe'), args: ['--hidden'] }).openAtLogin ? { enabled: true } : null);
+      if (old) app.setLoginItemSettings({ openAtLogin: true, path: process.execPath, args: ['--hidden'], enabled: old.enabled !== false });
+      fs.writeFileSync(moved, '1');
+    }
+  } catch (e) { logError('autostart rename', e); }
   const flag = path.join(app.getPath('userData'), '.autostart-initialised');
   if (require('node:fs').existsSync(flag)) return;
   app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'], enabled: true });
