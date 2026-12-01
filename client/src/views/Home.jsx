@@ -132,7 +132,7 @@ export default function Home({ onQuickAdd }) {
         </div>
       </section>
       {!easeAsked && !ease.simple && ease.size === 'normal' && (
-        <section className="ease-offer" aria-label="Make X-factor easier to use">
+        <section className="ease-offer" aria-label="Make Agram easier to use">
           <span className="ease-offer-ico" aria-hidden="true">🌱</span>
           <div><b>Want it simpler or bigger?</b><span className="hint">Simple mode shows only the essentials. You can also make the text bigger. Change it any time in Settings → Easier to use.</span></div>
           <div className="ease-offer-actions">

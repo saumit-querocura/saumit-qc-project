@@ -1,4 +1,4 @@
-// Connection to the X-factor team server.
+// Connection to the Agram team server.
 // In the browser the UI is served by the server itself (same origin).
 // In the desktop app the server address is built in at build time (VITE_XFACTOR_SERVER),
 // so people can install and start straight away; it can still be changed on the sign-in screen.

@@ -102,12 +102,12 @@ export function NotificationSettings() {
                 desktop.setAutoStart(want).then((st) => {
                   setAutoStart(st);
                   if (st.enabled !== want) toast("Windows didn't accept the change. Try again, or use Windows startup settings.", 'error');
-                  else toast(want ? 'X-factor will start when you sign in to Windows' : 'X-factor will no longer start with Windows', 'success');
+                  else toast(want ? 'Agram will start when you sign in to Windows' : 'Agram will no longer start with Windows', 'success');
                 }).catch(() => { setAutoStart({ ...autoStart, saving: false }); toast("Couldn't change the startup setting", 'error'); });
-              }} /> Start X-factor when I sign in to Windows, so notifications always arrive</label>
+              }} /> Start Agram when I sign in to Windows, so notifications always arrive</label>
             {autoStart.blockedByWindows && (
               <div className="trust-box">
-                <span><b>Windows has switched X-factor off in its Startup apps list.</b> Turn it back on there, then come back here.</span>
+                <span><b>Windows has switched Agram off in its Startup apps list.</b> Turn it back on there, then come back here.</span>
                 <div><button className="btn sm primary" onClick={() => desktop.openStartupSettings?.()}>Open Windows startup settings</button> <button className="btn sm ghost" onClick={() => desktop.getAutoStart().then(setAutoStart)}>I've turned it on</button></div>
               </div>
             )}
@@ -116,7 +116,7 @@ export function NotificationSettings() {
         )}
         {desktop && autoStart?.managedByWindows && (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <span className="hint">X-factor starts when you sign in to Windows and stays in the system tray, so notifications always arrive.</span>
+            <span className="hint">Agram starts when you sign in to Windows and stays in the system tray, so notifications always arrive.</span>
             <button className="btn ghost sm" onClick={() => desktop.setAutoStart(true)}>Windows startup settings</button>
           </div>
         )}
@@ -154,7 +154,7 @@ export function BackupSettings() {
         {!st.cloud && <div className="field">
           Second copy of backups <span className="hint" style={{ fontWeight: 500 }}>(recommended: a OneDrive / Google Drive folder or a USB drive)</span>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <input className="input sm" style={{ flex: 1, minWidth: 220 }} placeholder={"C:\\Users\\you\\OneDrive\\X-factor backups"} value={copyDir} onChange={(e) => setCopyDir(e.target.value)} />
+            <input className="input sm" style={{ flex: 1, minWidth: 220 }} placeholder={"C:\\Users\\you\\OneDrive\\Agram backups"} value={copyDir} onChange={(e) => setCopyDir(e.target.value)} />
             {desktop?.chooseFolder && <button className="btn sm" onClick={() => desktop.chooseFolder().then((d) => d && setCopyDir(d))}>Browse…</button>}
             <button className="btn sm primary" disabled={copyDir === (st.backup_copy?.dir || '')} onClick={() => callApi('/admin/backup-copy', { method: 'PATCH', body: { dir: copyDir } }).then((c) => { setSt({ ...st, backup_copy: c }); toast(c.dir ? 'Backups will also be copied there' : 'Second copy turned off', 'success'); }).catch(() => {})}>Save</button>
           </div>
@@ -189,7 +189,7 @@ export function HostingSettings() {
         <div className="panel-h"><h2 className="h3">Team server</h2><span className="tag danger">Not running</span></div>
         <div className="panel-b" style={{ display: 'grid', gap: 10 }}>
           <span className="error-text">{st.error || 'The team server on this computer could not start.'}</span>
-          <div><button className="btn sm primary" onClick={() => desktop.relaunch()}>Restart X-factor</button></div>
+          <div><button className="btn sm primary" onClick={() => desktop.relaunch()}>Restart Agram</button></div>
         </div>
       </section>
     );
@@ -206,7 +206,7 @@ export function HostingSettings() {
     <section className="panel">
       <div className="panel-h"><h2 className="h3">Team server</h2><span className="tag accent">Hosted on this computer</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
-        <span className="hint">The team's data lives on this computer ({st.hostname}). <b>Keep it switched on and X-factor running</b> (it stays in the system tray) during work hours. Colleagues on the same network are connected automatically when they open X-factor.</span>
+        <span className="hint">The team's data lives on this computer ({st.hostname}). <b>Keep it switched on and Agram running</b> (it stays in the system tray) during work hours. Colleagues on the same network are connected automatically when they open Agram.</span>
         {st.addresses.length > 0 && (
           <div className="field">If someone needs the address (for example from a browser):
             <div className="addr-list">{st.addresses.map((a) => (
@@ -219,7 +219,7 @@ export function HostingSettings() {
         {isAdmin && (
           <div><button className="btn sm danger" onClick={() => {
             if (!confirm('Stop hosting the team on this computer? Colleagues will be disconnected until it is hosted again.')) return;
-            desktop.disableHost().then(() => { setSt({ ...st, running: false }); toast('Hosting stopped. Restart X-factor to connect to another host.'); });
+            desktop.disableHost().then(() => { setSt({ ...st, running: false }); toast('Hosting stopped. Restart Agram to connect to another host.'); });
           }}>Stop hosting</button></div>
         )}
       </div>
@@ -266,7 +266,7 @@ export function UpdateBanner() {
   return (
     <div className="update-banner" role="status">
       <Icon name="download" size={16} />
-      <span><b>X-factor {st.next} is ready.</b> Restart to update; it only takes a few seconds. Otherwise it installs automatically when you're away.</span>
+      <span><b>Agram {st.next} is ready.</b> Restart to update; it only takes a few seconds. Otherwise it installs automatically when you're away.</span>
       <button className="btn sm primary" onClick={() => desktop.installUpdate()}>Restart now</button>
       <button className="btn sm ghost" onClick={() => setLater(true)}>Later</button>
     </div>
@@ -285,9 +285,9 @@ export function UpdateSettings() {
   }[st.state] || st.state;
   return (
     <section className="panel">
-      <div className="panel-h"><h2 className="h3">App version</h2><span className="tag plain">X-factor {st.version}</span></div>
+      <div className="panel-h"><h2 className="h3">App version</h2><span className="tag plain">Agram {st.version}</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
-        <span className="hint">{label}.{st.state !== 'store' && " X-factor checks for new versions every few hours, downloads them in the background and installs them when you restart, or by itself when you're away."}</span>
+        <span className="hint">{label}.{st.state !== 'store' && " Agram checks for new versions every few hours, downloads them in the background and installs them when you restart, or by itself when you're away."}</span>
         {st.state === 'downloading' && <div className="progress"><i style={{ width: `${st.percent || 0}%` }} /></div>}
         {st.state !== 'store' && <div style={{ display: 'flex', gap: 8 }}>
           {st.state === 'ready'
@@ -297,13 +297,13 @@ export function UpdateSettings() {
         {trust?.applicable && !trust.trusted && (
           <div className="trust-box">
             <b>Automatic updates are not turned on for this PC yet.</b>
-            <span className="hint">X-factor is signed with QueroCura's own certificate. Trust it once and updates install by themselves. Windows asks you to confirm; click <b>Yes</b>.</span>
+            <span className="hint">Agram is signed with QueroCura's own certificate. Trust it once and updates install by themselves. Windows asks you to confirm; click <b>Yes</b>.</span>
             {trust.error && <span className="error-text">{trust.error}</span>}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button className="btn sm primary" disabled={trustBusy} onClick={() => enableTrust('user').catch(() => {})}>{trustBusy ? 'Waiting for Windows…' : 'Turn on automatic updates'}</button>
               <button className="btn sm" disabled={trustBusy} onClick={() => enableTrust('machine').catch(() => {})}>Turn on with administrator approval</button>
             </div>
-            <span className="hint">X-factor minimises itself while Windows asks, so the box isn't hidden behind it.</span>
+            <span className="hint">Agram minimises itself while Windows asks, so the box isn't hidden behind it.</span>
           </div>
         )}
         {trust?.applicable && trust.trusted && <span className="hint">✓ This PC trusts QueroCura's certificate, so updates are verified before they install.</span>}
@@ -322,7 +322,7 @@ export function HostErrorBanner() {
     <div className="offline-banner" role="alert">
       <span className="pulse" />
       <span style={{ flex: 1 }}>{st.error || "The team server on this computer didn't start, so colleagues can't connect."}</span>
-      <button className="btn sm primary" onClick={() => desktop.relaunch()}>Restart X-factor</button>
+      <button className="btn sm primary" onClick={() => desktop.relaunch()}>Restart Agram</button>
     </div>
   );
 }

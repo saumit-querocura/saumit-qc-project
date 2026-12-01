@@ -83,9 +83,9 @@ export function PageTip({ view }) {
 const FAQ = [
   ['Notebooks', 'Who can see my notebook?', 'You choose when you create it (and later under Share): Just me, Chosen people (each can edit or only view), or Whole team. Private notebooks are never shown to anyone else, admins included.'],
   ['Notebooks', 'How do I format a page?', 'Type / anywhere for blocks: headings, checklists, callouts, tables, images, dividers and code. Select text for bold, colours, highlights and links, or to turn it into a task. Paste or drop images straight in.'],
-  ['Notebooks', 'What if two people edit the same page?', 'Changes save by themselves and appear for others live. If you both change it at the same moment, X-factor asks whose version to keep. Every page has a history (clock icon) you can restore from.'],
+  ['Notebooks', 'What if two people edit the same page?', 'Changes save by themselves and appear for others live. If you both change it at the same moment, Agram asks whose version to keep. Every page has a history (clock icon) you can restore from.'],
   ['Getting started', 'How do I create a task and assign it?', 'Press N (or New task in the sidebar). Type a title, choose who it is for, pick an urgency, and either a “Due by” date or a “From → to” period. The person you assign gets a notification and accepts it.'],
-  ['Getting started', 'How do I invite people?', 'Admins: People → Invite people, or Settings → Invites. Send the link; people who already use X-factor for another team simply add yours to their account.'],
+  ['Getting started', 'How do I invite people?', 'Admins: People → Invite people, or Settings → Invites. Send the link; people who already use Agram for another team simply add yours to their account.'],
   ['Getting started', 'Can I be in more than one team?', 'Yes. Click your team’s name at the top of the sidebar to switch, or to create or join another team. One account works for all of them.'],
   ['Tasks', 'What does “At risk” mean?', 'The task is due within 2 days but less than half done, blocked, or nobody is on it. It shows before the task becomes overdue so there is time to act.'],
   ['Tasks', 'How is progress measured?', 'From the checklist and subtasks automatically, or drag the progress bar in the task to set it by hand. Finished tasks are 100%.'],
@@ -172,7 +172,7 @@ export function StarterSettings() {
 }
 
 /** Settings → Delete my account: shows exactly what happens in each team first. */
-/** "Download my data": a copy of everything X-factor keeps about you (LGPD / GDPR). */
+/** "Download my data": a copy of everything Agram keeps about you (LGPD / GDPR). */
 export function MyData() {
   const { toast } = useStore();
   const [busy, setBusy] = useState(false);
@@ -192,7 +192,7 @@ export function MyData() {
     <section className="panel">
       <div className="panel-h"><h2 className="h3">Your data</h2></div>
       <div className="panel-b" style={{ display: 'grid', gap: 10 }}>
-        <span className="hint">Download a copy of everything X-factor keeps about you in all your teams: your profile, tasks, comments, messages you sent, time logged, notebooks you own and more.</span>
+        <span className="hint">Download a copy of everything Agram keeps about you in all your teams: your profile, tasks, comments, messages you sent, time logged, notebooks you own and more.</span>
         <div><button className="btn sm" disabled={busy} onClick={get}><Icon name="download" size={13} /> {busy ? 'Preparing…' : 'Download my data'}</button></div>
       </div>
     </section>

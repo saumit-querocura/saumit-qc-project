@@ -3,10 +3,12 @@ import { useEffect, useState } from 'react';
 import { setProductAlias } from './i18n.js';
 
 export const DEFAULT_LOGO = './logo.png';
-export const PRODUCT = 'X-factor';
+export const PRODUCT = 'Agram';
 
 export const PRESETS = [
-  { key: 'querocura', name: 'QueroCura', primary: '#0e8f83', secondary: '#7ee0d4', sidebar: '#100e2a' },
+  // The default look ("querocura" is its saved name from before the rename, so existing teams get Agram's colours)
+  { key: 'querocura', name: 'Agram', primary: '#2563eb', secondary: '#22d3ee', sidebar: '#0b1437' },
+  { key: 'teal', name: 'Teal', primary: '#0e8f83', secondary: '#7ee0d4', sidebar: '#100e2a' },
   { key: 'ocean', name: 'Ocean', primary: '#1f6fd1', secondary: '#8cc4ff', sidebar: '#0d1b2e' },
   { key: 'forest', name: 'Forest', primary: '#2f7d4f', secondary: '#9ee0b2', sidebar: '#0f1f16' },
   { key: 'sunset', name: 'Sunset', primary: '#e0573a', secondary: '#ffc2a8', sidebar: '#2a1210' },
@@ -52,7 +54,7 @@ export function resolveBrand(brand = {}) {
 
 export const appName = (brand) => brand?.app_name || PRODUCT;
 export const logoOf = (brand, dark) => (dark && brand?.logo_dark) || brand?.logo || DEFAULT_LOGO;
-/** The product name to show: the team's own name for the app when it hides X-factor. */
+/** The product name to show: the team's own name for the app when it hides Agram. */
 export const productName = (brand) => (brand?.hide_xfactor && brand?.app_name) || PRODUCT;
 
 const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
@@ -123,6 +125,7 @@ export function useTeamBrand(team) {
     if (!el) { el = document.createElement('style'); el.id = 'team-brand'; document.head.appendChild(el); }
     el.textContent = team ? brandCss(brand) : '';
     document.documentElement.toggleAttribute('data-branded', !!(brand.primary || brand.preset));
+    document.documentElement.toggleAttribute('data-custom-brand', !!brand.primary); // their own colours: no Agram gradient
     document.title = team ? `${appName(brand)} · ${team.name}` : PRODUCT;
     setProductAlias(team && brand.hide_xfactor && brand.app_name ? brand.app_name : null);
     const icon = document.querySelector("link[rel~='icon']");

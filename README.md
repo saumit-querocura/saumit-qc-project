@@ -1,12 +1,12 @@
-# X-factor
+# Agram
 
-X-factor is a task-management and organising app for **any company, department, club or group**. Anyone can sign up, create a team and invite people with a link. One account can be in **any number of teams**, with a switcher at the top of the sidebar. Each team's admins can **brand it as their own**: logo, colours, app name, font and corner style. The whole app, light and dark, then takes on that look for the team's members.
+Agram is a task-management and organising app for **any company, department, club or group**. Anyone can sign up, create a team and invite people with a link. One account can be in **any number of teams**, with a switcher at the top of the sidebar. Each team's admins can **brand it as their own**: logo, colours, app name, font and corner style. The whole app, light and dark, then takes on that look for the team's members.
 
 It runs as a **Windows app** (Microsoft Store or direct download) and in **any browser**, including on phones.
 
 ```
 ┌──────────────────────┐        ┌────────────────────────────────────────┐
-│ Windows app          │──┐     │  X-factor server (server/)             │
+│ Windows app          │──┐     │  Agram server (server/)             │
 │ Electron + React UI  │  ├────▶│  REST API · WebSocket live sync        │
 └──────────────────────┘  │     │  accounts.db      people & teams       │
 ┌──────────────────────┐  │     │  teams/<id>.db    one file per team    │
@@ -16,7 +16,7 @@ It runs as a **Windows app** (Microsoft Store or direct download) and in **any b
 
 **Teams are isolated by design.** Every team's data is in its own SQLite file. Each request runs inside exactly one team, chosen by the `X-Team` header and checked against the person's memberships. One team's tasks can never appear in another team's queries.
 
-## X-factor cloud (worldwide)
+## Agram cloud (worldwide)
 
 One server hosts every team. **The cost does not depend on the number of companies.** You pay for the server only, and one small machine handles hundreds of teams.
 
@@ -42,7 +42,7 @@ Any host that runs a Dockerfile with a persistent disk also works: Railway, Rend
 
 **Built for thousands of teams:** team databases are opened on demand and the least recently used are closed (500 open by default, 512 KB cache each). Each team's next reminder and morning-brief time is stored in `accounts.db`, so a restart opens no team. Compiled queries are reused. Password checks run on worker threads, so a burst of sign-ins never stalls the server. In a test with 3,000 teams on one server: restart in 0.26 s, 6,000 requests spread randomly across all teams at about 600 per second with 0 wrong answers, other requests answering in 1 ms during 300 simultaneous sign-ins, and 440 MB of memory. Reminders and morning briefs only open a team when something is due. Daily backups skip teams that haven't changed. Responses are compressed and app files are cached for a year. In a test, 300 teams on one server answered random requests in about 4 ms each, with no data crossing between teams.
 
-**Moving the existing QueroCura team to the cloud:** stop X-factor on the host laptop, copy `%APPDATA%\X-factor\team-server` (`accounts.db` and the `teams` folder) to the cloud disk's `/data`, then start the cloud server. Everyone's accounts, passwords, tasks and the invite code carry over.
+**Moving the existing QueroCura team to the cloud:** stop Agram on the host laptop, copy `%APPDATA%\Agram\team-server` (`accounts.db` and the `teams` folder) to the cloud disk's `/data`, then start the cloud server. Everyone's accounts, passwords, tasks and the invite code carry over.
 
 **Upgrading from 1.x** happens automatically. The first start of 2.0 turns the single-team database into `accounts.db` plus `teams/1.db`, keeping everyone's sign-in, roles, tasks and invite code. Apps from before 2.0 keep working against a 2.0 server while they update, because a person in exactly one team gets that team automatically.
 
@@ -55,12 +55,12 @@ Any host that runs a Dockerfile with a persistent disk also works: Railway, Rend
 
 ## Password reset by email (optional)
 
-Set `QC_SMTP_HOST`, `QC_SMTP_PORT`, `QC_SMTP_USER` and `QC_SMTP_PASS` (or a single `QC_SMTP_URL`; any SMTP provider, e.g. `smtps://user:password@smtp-relay.brevo.com:465`; Brevo, Mailgun, Amazon SES or Gmail with an app password all work) and `QC_PUBLIC_URL` (the address people open X-factor at, e.g. `https://app.example.com`). Optionally set `QC_MAIL_FROM`. Admins can check it in **Settings → Email → Send me a test email**. Step-by-step Brevo setup, for the host laptop and for the cloud, is in `store/SETUP.md`. "Forgot password?" then emails a one-hour, single-use link. Using it signs the account out everywhere. Reset links are built only from `QC_PUBLIC_URL`, never from request headers. Without email, team admins can still set a temporary password for people who are only in their team. Anyone can use **Settings → Sign out of all other devices**.
+Set `QC_SMTP_HOST`, `QC_SMTP_PORT`, `QC_SMTP_USER` and `QC_SMTP_PASS` (or a single `QC_SMTP_URL`; any SMTP provider, e.g. `smtps://user:password@smtp-relay.brevo.com:465`; Brevo, Mailgun, Amazon SES or Gmail with an app password all work) and `QC_PUBLIC_URL` (the address people open Agram at, e.g. `https://app.example.com`). Optionally set `QC_MAIL_FROM`. Admins can check it in **Settings → Email → Send me a test email**. Step-by-step Brevo setup, for the host laptop and for the cloud, is in `store/SETUP.md`. "Forgot password?" then emails a one-hour, single-use link. Using it signs the account out everywhere. Reset links are built only from `QC_PUBLIC_URL`, never from request headers. Without email, team admins can still set a temporary password for people who are only in their team. Anyone can use **Settings → Sign out of all other devices**.
 
-## Notifications when X-factor is closed
+## Notifications when Agram is closed
 
-- **Windows app:** closing the window keeps X-factor running in the tray, without background slowdown, so calls ring and messages pop up instantly. It starts with Windows by default. **Quit** in the tray menu warns that calls won't ring while it's closed.
-- **Browser and phones (installed web app):** standard web push. After someone allows notifications, messages, assignments, mentions, reminders and incoming calls show as system notifications even when no X-factor tab is open. On Windows, Edge or Chrome needs "continue running in the background" (on by default); on iPhone, add X-factor to the Home Screen first. Call notifications stay on screen until you answer. Clicking one opens the right team and chat or task, and an incoming call rings as soon as X-factor opens. VAPID keys are generated automatically. Set `QC_VAPID_SUBJECT` to `mailto:you@yourcompany.com` in the cloud.
+- **Windows app:** closing the window keeps Agram running in the tray, without background slowdown, so calls ring and messages pop up instantly. It starts with Windows by default. **Quit** in the tray menu warns that calls won't ring while it's closed.
+- **Browser and phones (installed web app):** standard web push. After someone allows notifications, messages, assignments, mentions, reminders and incoming calls show as system notifications even when no Agram tab is open. On Windows, Edge or Chrome needs "continue running in the background" (on by default); on iPhone, add Agram to the Home Screen first. Call notifications stay on screen until you answer. Clicking one opens the right team and chat or task, and an incoming call rings as soon as Agram opens. VAPID keys are generated automatically. Set `QC_VAPID_SUBJECT` to `mailto:you@yourcompany.com` in the cloud.
 
 ## Languages
 
@@ -71,25 +71,25 @@ The interface is available in **English** and **Português (Brasil)**. People ch
 The Store signs the app itself, so Store users never see certificate or SmartScreen warnings, and updates come from the Store.
 
 1. Create a developer account at **partner.microsoft.com** (free for individuals; companies pay a one-time fee).
-2. **Apps and games → New product → MSIX or PWA app**, then reserve the name (for example *X-factor*).
+2. **Apps and games → New product → MSIX or PWA app**, then reserve the name (for example *Agram*).
 3. Open **Product management → Product identity** and copy three values into GitHub variables (**Settings → Secrets and variables → Actions → Variables**):
    - `STORE_IDENTITY_NAME` = *Package/Identity/Name*
    - `STORE_PUBLISHER` = *Package/Identity/Publisher* (starts with `CN=`)
    - `STORE_PUBLISHER_NAME` = *Package/Properties/PublisherDisplayName*
 4. Make sure `XFACTOR_CLOUD_URL` is set (see above). After the Store listing is live you can also add `XFACTOR_STORE_URL`, which invite messages will link to.
-5. Run the **Build Windows app** workflow. The **X-factor-Microsoft-Store** artifact contains `X-factor-Store-<version>.appx`.
+5. Run the **Build Windows app** workflow. The **Agram-Microsoft-Store** artifact contains `Agram-Store-<version>.appx`.
 6. Everything for the listing (description in English and Portuguese, features, keywords, age-rating answers, the `runFullTrust` explanation and 1920×1080 screenshots) is in `store/listing.md` and `store/screenshots/`. Email and call-relay setup are in `store/SETUP.md`.
 7. In Partner Center, start a submission: upload the `.appx` under **Packages**, fill in the listing and age rating, and set the privacy policy URL to `https://<your cloud address>/privacy.html`. Review `client/public/privacy.html` first, including the contact address.
 7. Electron apps declare the `runFullTrust` capability. Partner Center asks why; answer: *"Desktop app built with Electron; needs full trust to show notifications, a tray icon and start with Windows."*
 
 In the Store version, "Host the team on this computer" is turned off, and update prompts are replaced by Store updates. The direct-download `.exe` keeps self-hosting for teams that want their data on their own computer.
 
-## Rolling X-factor out to the team
+## Rolling Agram out to the team
 
 1. **Signing certificate (one time, about 5 minutes).** Follow *Updates → One-time setup: the permanent signing certificate* below and add the two GitHub secrets. Until they exist, no release is published.
-2. **Publish the release.** Re-run the latest **Build Windows app** run on `main` (Actions tab → the run → *Re-run jobs*), or push any change to `main`. That publishes `X-factor-Setup.exe` at <https://github.com/saumit-querocura/saumit-qc-project/releases/latest>.
+2. **Publish the release.** Re-run the latest **Build Windows app** run on `main` (Actions tab → the run → *Re-run jobs*), or push any change to `main`. That publishes `Agram-Setup.exe` at <https://github.com/saumit-querocura/saumit-qc-project/releases/latest>.
 3. **The host computer** (your laptop for now):
-   - Install X-factor and choose **Host the team on this computer**.
+   - Install Agram and choose **Host the team on this computer**.
    - Allow it through Windows Firewall on **Private networks**.
    - Create the admin account.
 4. **Work through *Get your team set up* on Home:**
@@ -99,7 +99,7 @@ In the Store version, "Host the team on this computer" is turned off, and update
    - set a second backup folder (OneDrive or a USB drive)
    - optionally import your existing tasks from a spreadsheet (Settings → Import tasks)
 5. **Invite people.** Go to People → **Invite people** → *Copy invite message* and send it by email, WhatsApp or Teams. It has the download link, install tips and the invite code.
-6. **Each person, once:** click **Turn on automatic updates** when X-factor offers it, then **Yes**. After that they get every new version by themselves.
+6. **Each person, once:** click **Turn on automatic updates** when Agram offers it, then **Yes**. After that they get every new version by themselves.
 
 To publish a new version later, run `npm run version:set -- 1.7.0`, add a line for the version in `CHANGES` (in `client/src/components/Launch.jsx`) so people see *What's new*, and merge to `main`.
 
@@ -195,9 +195,9 @@ To change the address later, set the repository variable `XFACTOR_SERVER_URL` an
 
 ## Quick start: one office computer hosts the team
 
-No separate server setup is needed. The X-factor desktop app can host the team itself.
+No separate server setup is needed. The Agram desktop app can host the team itself.
 
-1. **Get the installer.** Download it from the latest release: <https://github.com/saumit-querocura/saumit-qc-project/releases/latest/download/X-factor-Setup.exe>. This link always points to the newest version. Every build is also available from the Actions tab as **X-factor-Windows**, together with *How to install X-factor.txt*.
+1. **Get the installer.** Download it from the latest release: <https://github.com/saumit-querocura/saumit-qc-project/releases/latest/download/Agram-Setup.exe>. This link always points to the newest version. Every build is also available from the Actions tab as **Agram-Windows**, together with *How to install Agram.txt*.
 2. **Host computer** (for now, your laptop): run the `.exe`. On "No team found yet", choose **Host the team on this computer**. When Windows Firewall asks, allow **Private networks**. Then create the admin account.
 3. **Everyone else:** send them the `.exe`. They double-click it (**More info → Run anyway** on the SmartScreen warning), and their app finds the host on the office network automatically. They create an account with the invite code from Settings → Team administration.
 
@@ -205,7 +205,7 @@ How it works:
 - The host app runs the team server internally (port 4300, plus UDP 4301 so other apps can find it).
 - Colleagues' apps find it by broadcasting on the local network. They remember the team, so if the host's IP address changes they find it again by themselves.
 - The host keeps the laptop from idle-sleeping while it hosts. Closing the lid still sleeps it, and colleagues then see "Reconnecting…" until it's back.
-- Data and daily backups live in `%APPDATA%\X-factor\team-server` on the host. Settings → Team server shows the addresses, so people can also use a browser at `http://<host-ip>:4300`.
+- Data and daily backups live in `%APPDATA%\Agram\team-server` on the host. Settings → Team server shows the addresses, so people can also use a browser at `http://<host-ip>:4300`.
 
 Moving to an always-on machine later: copy the `team-server` folder (or a backup) to the new machine, start hosting there (either the desktop app or `server/` with Docker), and colleagues' apps follow automatically because the team ID is the same.
 
@@ -213,14 +213,14 @@ Moving to an always-on machine later: copy the `team-server` folder (or a backup
 
 The installed `.exe` updates itself. Nobody needs to be sent a new file.
 
-- X-factor checks this repository's **GitHub Releases** a little after start-up and then every 4 hours, and downloads a new version in the background.
+- Agram checks this repository's **GitHub Releases** a little after start-up and then every 4 hours, and downloads a new version in the background.
 - A banner offers **Restart now**. Otherwise the update installs when the app next restarts, or by itself when nobody is using it (window hidden, or the PC idle for 30 minutes).
 - That includes the host laptop: its team server restarts in a few seconds, and colleagues reconnect automatically.
 - **Settings → App version** shows the current version and has a **Check for updates** button.
 - The MSIX version doesn't auto-update. Use the `.exe` for that.
 
-**Turning on automatic updates on a PC (once per person).** X-factor is signed with QueroCura's own free certificate, which Windows doesn't trust out of the box. Every update's signature is checked strictly before it installs, so each PC has to trust that certificate once:
-- After installing, X-factor shows **Turn on automatic updates** (also under Settings → App version).
+**Turning on automatic updates on a PC (once per person).** Agram is signed with QueroCura's own free certificate, which Windows doesn't trust out of the box. Every update's signature is checked strictly before it installs, so each PC has to trust that certificate once:
+- After installing, Agram shows **Turn on automatic updates** (also under Settings → App version).
 - Clicking it makes Windows ask *"Do you want to install this certificate?"*. Click **Yes**.
 - From then on, updates install by themselves.
 - If someone clicks No, nothing breaks. They just stay on their current version until they turn updates on.
@@ -230,7 +230,7 @@ The installed `.exe` updates itself. Nobody needs to be sent a new file.
 1. Open **PowerShell** and run:
    ```powershell
    $c = New-SelfSignedCertificate -Type Custom -Subject "CN=QueroCura" -KeyUsage DigitalSignature `
-        -FriendlyName "X-factor signing" -CertStoreLocation Cert:\CurrentUser\My `
+        -FriendlyName "Agram signing" -CertStoreLocation Cert:\CurrentUser\My `
         -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3","2.5.29.19={text}") -NotAfter (Get-Date).AddYears(10)
    $pw = Read-Host -AsSecureString "Choose a password for the certificate"
    Export-PfxCertificate -Cert $c -FilePath "$HOME\Desktop\xfactor-signing.pfx" -Password $pw
@@ -295,17 +295,17 @@ To let people **install from a single file and start straight away**, two things
 1. **A server address built into the app.** Set the repository variable `XFACTOR_SERVER_URL` (Settings → Secrets and variables → Actions → Variables) to your team server's address, for example `https://xfactor.querocura.com`, or type it when you run the workflow by hand. Every build then connects to that server automatically, and people just sign in.
 2. **A signing certificate Windows already trusts.** Windows only installs an `.msix` with a double-click when it is signed by a trusted publisher:
    - **With a trusted certificate** (a commercial code-signing certificate, or Microsoft's Azure Trusted Signing service): send just the `.msix`. People double-click it, click **Install**, and they're in.
-   - **With the free self-signed certificate** (the default): Windows refuses a bare `.msix`. Send the whole zip instead, and people run `Install-X-factor.ps1` once. It trusts the certificate and installs the app.
-   - **Alternative:** the build also produces `X-factor-Setup.exe`. It installs with a double-click, but Windows SmartScreen shows "Windows protected your PC" until the publisher is trusted (**More info → Run anyway**).
+   - **With the free self-signed certificate** (the default): Windows refuses a bare `.msix`. Send the whole zip instead, and people run `Install-Agram.ps1` once. It trusts the certificate and installs the app.
+   - **Alternative:** the build also produces `Agram-Setup.exe`. It installs with a double-click, but Windows SmartScreen shows "Windows protected your PC" until the publisher is trusted (**More info → Run anyway**).
 
 ## 3. Install the Windows app (.msix)
 
 The **Build Windows app (.msix)** GitHub Action builds and signs the package on a Windows runner. It runs on every push that changes `client/` or `desktop/`, and you can also start it from the Actions tab.
 
-1. Open the latest run of the workflow and download the **X-factor-Windows** artifact.
-2. Unzip it. It contains `X-factor-1.1.0-x64.msix`, `X-factor-certificate.cer` and `Install-X-factor.ps1`.
-3. Right-click `Install-X-factor.ps1` and choose **Run with PowerShell**. The script trusts the QueroCura certificate on that PC (one admin prompt) and installs the app.
-4. Open **X-factor** from the Start menu. On the sign-in screen, click **Change** and enter your team server address, for example `http://192.168.1.20:4300`.
+1. Open the latest run of the workflow and download the **Agram-Windows** artifact.
+2. Unzip it. It contains `Agram-1.1.0-x64.msix`, `Agram-certificate.cer` and `Install-Agram.ps1`.
+3. Right-click `Install-Agram.ps1` and choose **Run with PowerShell**. The script trusts the QueroCura certificate on that PC (one admin prompt) and installs the app.
+4. Open **Agram** from the Start menu. On the sign-in screen, click **Change** and enter your team server address, for example `http://192.168.1.20:4300`.
 
 ### Signing certificate
 

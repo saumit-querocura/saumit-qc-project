@@ -1,16 +1,16 @@
 # Production checklist
 
-What X-factor needs before many teams rely on it. **Done** items are built into the app; **You** items need someone at QueroCura (an account, a decision, or a secret only you should hold).
+What Agram needs before many teams rely on it. **Done** items are built into the app; **You** items need someone at QueroCura (an account, a decision, or a secret only you should hold).
 
 ## 1. Hosting
 
 | | Item | Status |
 |---|---|---|
 | Done | `fly.toml` now uses the **Mumbai** region (`bom`), so Indian teams' data stays in India and pages load fast. | ✅ new |
-| You | **Where the server runs.** Today it runs on the laptop (Tailscale address). For the public Store app it should run in the cloud (`fly.toml` is ready; about US$2–5 a month, the same for 1 or 1,000 teams). Cloud hosts, Fly.io included, normally ask for a payment card, so someone with a company card has to create the account. Until then, keep the laptop on and X-factor running. | Waiting |
+| You | **Where the server runs.** Today it runs on the laptop (Tailscale address). For the public Store app it should run in the cloud (`fly.toml` is ready; about US$2–5 a month, the same for 1 or 1,000 teams). Cloud hosts, Fly.io included, normally ask for a payment card, so someone with a company card has to create the account. Until then, keep the laptop on and Agram running. | Waiting |
 | You | **A domain**, for example `app.querocura.com`, pointed at the server (`fly certs add app.querocura.com`). | Waiting |
 | Done | Health check (`/api/health`), automatic restart, safe shutdown, gzip, caching, HTTPS-only cookies and headers. | ✅ |
-| Done | Security headers: Content Security Policy (only X-factor's own scripts can run), no framing, HSTS, nosniff. | ✅ |
+| Done | Security headers: Content Security Policy (only Agram's own scripts can run), no framing, HSTS, nosniff. | ✅ |
 | Done | Rate limits on sign-in, sign-up, password reset and invites; fair-use limit on the API; file-storage quota per team. | ✅ |
 
 ## 2. Settings to fill in (secrets: set them on the server, never in chat or in the code)
@@ -41,7 +41,7 @@ The server lists anything missing in its log at start-up (`[setup] … not ready
 1. Create an account at backblaze.com and choose B2 Cloud Storage. It has a free allowance (check the current amount at sign-up). Create a **private** bucket, e.g. `xfactor-backups`.
 2. Under **Application Keys**, add a key limited to that bucket with read and write access. Note the *keyID*, *applicationKey* and the bucket's *Endpoint* (like `s3.us-west-004.backblazeb2.com`).
 3. Make a long passphrase (6+ random words) and **save it in a password manager**. Without it, nobody (including us) can open the copies.
-4. Set the settings (cloud: `fly secrets set …`; laptop: `setx …`, then fully quit and reopen X-factor):
+4. Set the settings (cloud: `fly secrets set …`; laptop: `setx …`, then fully quit and reopen Agram):
    ```
    QC_S3_ENDPOINT=https://s3.us-west-004.backblazeb2.com
    QC_S3_REGION=us-west-004
@@ -100,9 +100,9 @@ The server lists anything missing in its log at start-up (`[setup] … not ready
 
 ## 8. Microsoft Store
 
-See `store/listing.md`. Still to do by you: reserve the name (the "X-factor" name may clash with the TV show's trademark), keep the signing certificate (`.pfx`) somewhere private and out of shared folders, and add the `STORE_*` repository variables so the Store package builds.
+See `store/listing.md`. Still to do by you: reserve the name (the "Agram" name may clash with the TV show's trademark), keep the signing certificate (`.pfx`) somewhere private and out of shared folders, and add the `STORE_*` repository variables so the Store package builds.
 
-## Later (worth doing as X-factor grows)
+## Later (worth doing as Agram grows)
 
 - Two-step sign-in for admins.
 - A second server region, or a managed database, once one server is no longer enough. The load test handled 3,000 teams on one small machine.

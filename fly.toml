@@ -1,4 +1,4 @@
-# X-factor cloud on Fly.io (about $2–5 a month for one small always-on machine with a 1 GB disk).
+# Agram cloud on Fly.io (about $2–5 a month for one small always-on machine with a 1 GB disk).
 # One server hosts every team; the price does not depend on how many companies sign up.
 #   fly launch --no-deploy --copy-config     (pick an app name; keep this file)
 #   fly volumes create xfactor_data --size 1 --region bom

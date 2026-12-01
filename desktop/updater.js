@@ -1,6 +1,6 @@
 // Automatic updates from GitHub Releases (electron-updater).
 // Checks at start-up and every 4 hours, downloads in the background, and installs on the next
-// restart, or by itself when nobody is using X-factor (window hidden or the PC idle for 30 min).
+// restart, or by itself when nobody is using Agram (window hidden or the PC idle for 30 min).
 const { app, BrowserWindow, powerMonitor } = require('electron');
 
 const CHECK_EVERY = 4 * 3600e3;
@@ -58,7 +58,7 @@ function check() {
 
 function install(silent = false) {
   if (!autoUpdater || state.state !== 'ready') return false;
-  // isSilent: no installer UI; isForceRunAfter: reopen X-factor afterwards.
+  // isSilent: no installer UI; isForceRunAfter: reopen Agram afterwards.
   setImmediate(() => autoUpdater.quitAndInstall(silent, true));
   return true;
 }

@@ -26,7 +26,7 @@ export function ShortcutsSheet({ onClose }) {
 }
 
 const STEPS = [
-  { icon: 'home', tone: 'mint', title: 'Welcome to X-factor', text: 'Home shows what to do next, your daily goal and your streak. Move 3 tasks forward a day (tick a step, update progress or finish one) and watch the ring fill up.' },
+  { icon: 'home', tone: 'mint', title: 'Welcome to Agram', text: 'Home shows what to do next, your daily goal and your streak. Move 3 tasks forward a day (tick a step, update progress or finish one) and watch the ring fill up.' },
   { icon: 'user', tone: 'violet', title: 'Hand work to anyone', text: 'Assign a task to a teammate; they accept it or explain why not. Everything you delegate is tracked under Delegated, and a nudge is one click away.' },
   { icon: 'bolt', tone: 'amber', title: 'Focus mode', text: 'Open a task and press Focus (or F) for a calm full-screen timer. Time is tracked on the task automatically.' },
   { icon: 'inbox', tone: 'coral', title: 'Never miss a thing', text: 'You get a notification when you are assigned, mentioned or nudged. Press ? any time to see keyboard shortcuts.' },

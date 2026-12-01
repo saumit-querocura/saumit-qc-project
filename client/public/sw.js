@@ -1,6 +1,6 @@
-// X-factor service worker: shows notifications (messages, tasks, incoming calls) when X-factor isn't open,
+// Agram service worker: shows notifications (messages, tasks, incoming calls) when Agram isn't open,
 // and opens the right place when one is clicked.
-// It also keeps the app itself on this device, so X-factor opens without internet (your work comes from
+// It also keeps the app itself on this device, so Agram opens without internet (your work comes from
 // the copy the app saves; changes wait in its outbox). The team's data (/api) is never cached here.
 const SHELL = 'xf-shell-v1';
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(SHELL).then((c) => c.addAll(['./', './manifest.webmanifest', './logo.png'])).catch(() => {})); });
@@ -38,13 +38,13 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('push', (event) => {
   let p = {};
-  try { p = event.data ? event.data.json() : {}; } catch { p = { title: 'X-factor', body: event.data?.text() || '' }; }
+  try { p = event.data ? event.data.json() : {}; } catch { p = { title: 'Agram', body: event.data?.text() || '' }; }
   event.waitUntil((async () => {
-    // If X-factor is open and in front, it already shows this itself
+    // If Agram is open and in front, it already shows this itself
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     if (p.kind !== 'call' && wins.some((w) => w.focused && w.visibilityState === 'visible')) return;
     const call = p.kind === 'call';
-    await self.registration.showNotification(p.title || 'X-factor', {
+    await self.registration.showNotification(p.title || 'Agram', {
       body: p.body || '',
       tag: p.tag,
       renotify: true,

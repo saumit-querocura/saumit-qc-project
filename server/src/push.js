@@ -1,5 +1,5 @@
 // Web push: system notifications (messages, assignments, mentions, incoming calls) for people who don't have
-// X-factor open. Standard VAPID web push, so no outside notification service or account is needed.
+// Agram open. Standard VAPID web push, so no outside notification service or account is needed.
 import webpush from 'web-push';
 import { appendFileSync } from 'node:fs';
 import { accounts, accountSetting, setAccountSetting } from './db.js';
@@ -41,7 +41,7 @@ export const removeSubscription = (userId, endpoint) => accounts.prepare('DELETE
 export const hasPush = (userId) => !!accounts.prepare('SELECT 1 FROM push_subscriptions WHERE user_id = ?').get(userId);
 
 /**
- * Send a push to every device a person registered. By default only when they have no X-factor window
+ * Send a push to every device a person registered. By default only when they have no Agram window
  * connected to that team (an open app shows its own notification and rings by itself).
  */
 export function pushToUser(userId, payload, { always = false, ttl = 86400, urgency = 'normal', teamId = null } = {}) {

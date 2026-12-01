@@ -1,4 +1,4 @@
-// "Host the team on this computer": runs the X-factor team server inside the desktop app,
+// "Host the team on this computer": runs the Agram team server inside the desktop app,
 // and answers discovery requests so colleagues' apps find it on the office network.
 const { app, powerSaveBlocker } = require('electron');
 const fs = require('node:fs');
@@ -39,7 +39,7 @@ function lanAddresses() {
   return out;
 }
 
-/** Resolves true once nothing is listening on the port (waits for a previous X-factor to finish closing). */
+/** Resolves true once nothing is listening on the port (waits for a previous Agram to finish closing). */
 function portFree(port) {
   return new Promise((resolve) => {
     const t = net.createServer();
@@ -66,14 +66,14 @@ async function whoIsOnPort(port) {
 async function startHost() {
   if (server) return status();
   if (stoppedThisSession) {
-    lastError = 'Hosting was turned off. Restart X-factor to start hosting again.';
+    lastError = 'Hosting was turned off. Restart Agram to start hosting again.';
     throw new Error(lastError);
   }
-  // After a restart or an update the previous X-factor may still be closing; give it time to let go.
+  // After a restart or an update the previous Agram may still be closing; give it time to let go.
   if (!(await waitForPort(HTTP_PORT))) {
     lastError = (await whoIsOnPort(HTTP_PORT)) === 'x-factor'
-      ? 'Another copy of X-factor is still running the team server on this computer. Quit it (right-click the X-factor icon by the clock → Quit, or end “X-factor” in Task Manager), then click Restart X-factor.'
-      : `Another program on this computer is using port ${HTTP_PORT}, which X-factor needs. Close that program, then click Restart X-factor.`;
+      ? 'Another copy of Agram is still running the team server on this computer. Quit it (right-click the Agram icon by the clock → Quit, or end “Agram” in Task Manager), then click Restart Agram.'
+      : `Another program on this computer is using port ${HTTP_PORT}, which Agram needs. Close that program, then click Restart Agram.`;
     throw new Error(lastError);
   }
   const dataDir = path.join(app.getPath('userData'), 'team-server');
@@ -85,7 +85,7 @@ async function startHost() {
     await server.ready;
     lastError = null;
   } catch (e) {
-    lastError = e.code === 'EADDRINUSE' ? `Port ${HTTP_PORT} is already in use on this computer. Close the other program using it and restart X-factor.` : String(e.message || e);
+    lastError = e.code === 'EADDRINUSE' ? `Port ${HTTP_PORT} is already in use on this computer. Close the other program using it and restart Agram.` : String(e.message || e);
     server = null;
     throw new Error(lastError);
   }
@@ -109,7 +109,7 @@ function startResponder() {
   responder.bind(DISCOVERY_PORT);
 }
 
-/** Broadcast a probe on every network and collect the X-factor servers that answer. */
+/** Broadcast a probe on every network and collect the Agram servers that answer. */
 function discover(timeoutMs = 1500) {
   return new Promise((resolve) => {
     const found = new Map();

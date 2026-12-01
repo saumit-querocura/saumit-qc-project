@@ -428,7 +428,7 @@ function PageView({ id, nb, canEdit, reloadNb, onDeleted }) {
     a.download = `${(title || 'page').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 80)}.md`;
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
-  const copyLink = () => { navigator.clipboard?.writeText(`${nb.title} › ${title || 'Untitled'} (in X-factor: Notebooks)`); toast('Page name copied. Teammates with access find it with Ctrl K'); };
+  const copyLink = () => { navigator.clipboard?.writeText(`${nb.title} › ${title || 'Untitled'} (in Agram: Notebooks)`); toast('Page name copied. Teammates with access find it with Ctrl K'); };
   const del = async () => {
     const kids = nb.pages.filter((p) => p.parent_id === id).length;
     if (!(await confirmDelete({ title: 'Delete this page?', what: `“${title || 'Untitled'}”`, removes: [kids && `${kids} page${kids === 1 ? '' : 's'} inside it`, 'its history and images'].filter(Boolean) }))) return;
@@ -583,7 +583,7 @@ function LockModal({ onClose, onLock }) {
       <label className="field">Type it again<input className="input" type="password" value={b} onChange={(e) => setB(e.target.value)} autoComplete="new-password" /></label>
       <label className="field">Hint <span className="hint" style={{ fontWeight: 500 }}>(optional, everyone with access can see it)</span><input className="input" value={hint} maxLength={100} onChange={(e) => setHint(e.target.value)} /></label>
       {a && problem && <div className="error-text">{problem}</div>}
-      <label className="check-line warn-line"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /><span><b>If the passphrase is forgotten, this page can never be opened again.</b><small className="hint">X-factor cannot recover it. Share the passphrase in person with anyone who needs it. The title stays visible; images are encrypted on the server but not with the passphrase.</small></span></label>
+      <label className="check-line warn-line"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /><span><b>If the passphrase is forgotten, this page can never be opened again.</b><small className="hint">Agram cannot recover it. Share the passphrase in person with anyone who needs it. The title stays visible; images are encrypted on the server but not with the passphrase.</small></span></label>
       {err && <div className="error-text">{err}</div>}
     </Modal>
   );
@@ -634,7 +634,7 @@ function HistoryModal({ id, onClose, onRestored, canEdit }) {
       <button className="btn ghost" onClick={onClose}>Close</button>
       {canEdit && <button className="btn primary" disabled={!preview} onClick={() => api(`/pages/${id}/versions/${sel}/restore`, { method: 'POST' }).then(onRestored).catch((e) => toast(e.message, 'error'))}>Restore this version</button>}
     </>}>
-      {!list ? <div className="hint">Loading…</div> : !list.length ? <div className="hint">No earlier versions yet. X-factor keeps a version whenever someone else edits, and every 10 minutes while you write.</div> : (
+      {!list ? <div className="hint">Loading…</div> : !list.length ? <div className="hint">No earlier versions yet. Agram keeps a version whenever someone else edits, and every 10 minutes while you write.</div> : (
         <div className="nb-history">
           <div className="nb-history-list">
             {list.map((v) => (

@@ -1,38 +1,38 @@
-X-factor by QueroCura: how to install
+Agram by QueroCura: how to install
 =====================================
 
 FOR EVERYONE
-1. Double-click "X-factor-Setup.exe".
+1. Double-click "Agram-Setup.exe".
 2. Windows may show "Windows protected your PC". Click "More info", then "Run anyway".
-   (This appears because X-factor is an internal app, not from the Microsoft Store.)
-3. X-factor opens and finds the team on the office network by itself.
+   (This appears because Agram is an internal app, not from the Microsoft Store.)
+3. Agram opens and finds the team on the office network by itself.
 4. Click "Create an account", fill in your name, email and a password,
    and type the team invite code you got from your admin. That's it.
 
-5. X-factor then shows "Turn on automatic updates". Click "Turn on", and when Windows asks
+5. Agram then shows "Turn on automatic updates". Click "Turn on", and when Windows asks
    "Do you want to install this certificate?" (from QueroCura), click "Yes".
    You only do this once; new versions then install by themselves.
 
-   X-factor starts with Windows and stays in the system tray (bottom-right, next to the clock),
+   Agram starts with Windows and stays in the system tray (bottom-right, next to the clock),
    so you get a notification when someone assigns you a task.
 
 If it says "No team found yet":
 - Make sure you are on the office Wi-Fi/network.
-- Make sure the host computer is switched on and X-factor is running on it.
+- Make sure the host computer is switched on and Agram is running on it.
 - Click "Search again".
 
 FOR THE HOST COMPUTER (do this once, before anyone else installs)
-1. Install X-factor as above.
+1. Install Agram as above.
 2. On "No team found yet", choose "Host the team on this computer".
 3. If Windows Firewall asks, tick "Private networks" and click "Allow access".
    Without this, colleagues can't connect.
 4. Create the admin account. Then open Settings > Team administration
    to see the invite code and share it with the team.
 
-Keep the host computer switched on, with X-factor running, during work hours.
-X-factor stops it from going to sleep while idle, but closing the lid will still put it to sleep.
+Keep the host computer switched on, with Agram running, during work hours.
+Agram stops it from going to sleep while idle, but closing the lid will still put it to sleep.
 If the office Wi-Fi is marked as a "Public" network in Windows, change it to "Private"
 (Settings > Network & internet > Wi-Fi > your network > Private) so colleagues can reach it.
 
 The team's data and its daily backups are stored on the host computer, in:
-  %APPDATA%\X-factor\team-server
+  %APPDATA%\Agram\team-server

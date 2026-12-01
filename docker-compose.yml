@@ -1,4 +1,4 @@
-# X-factor team server. Start with: docker compose up -d
+# Agram team server. Start with: docker compose up -d
 services:
   x-factor:
     build: .

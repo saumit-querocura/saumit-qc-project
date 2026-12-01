@@ -109,7 +109,7 @@ const STARTED = Date.now();
 function productionChecks() {
   const out = [];
   const warn = (ok, what, fix) => out.push({ ok: !!ok, what, fix: ok ? undefined : fix });
-  warn(process.env.QC_PUBLIC_URL, 'Public address set', 'Set QC_PUBLIC_URL to the address people open X-factor at (needed for reset links).');
+  warn(process.env.QC_PUBLIC_URL, 'Public address set', 'Set QC_PUBLIC_URL to the address people open Agram at (needed for reset links).');
   warn(resetAvailable(), 'Password-reset email', 'Set QC_SMTP_HOST/PORT/USER/PASS (see store/SETUP.md).');
   warn(relayConfigured(), 'Call relay (TURN)', 'Set QC_METERED_DOMAIN and QC_METERED_KEY so calls connect on strict networks.');
   warn(offsiteConfigured() && !offsiteProblems().length, 'Off-site backups', offsiteProblems()[0] || 'Set QC_S3_* and QC_BACKUP_KEY so backups survive the loss of this server (see store/PRODUCTION.md).');
@@ -365,7 +365,7 @@ app.patch('/api/me', async (req, res) => {
   res.json(new_password ? { ...updated, token: signToken(fresh, req) } : updated);
 });
 
-// ---- push notifications (browser / installed web app, even when X-factor is closed) ----
+// ---- push notifications (browser / installed web app, even when Agram is closed) ----
 app.get('/api/push/key', (_req, res) => res.json({ key: vapidPublicKey() }));
 app.post('/api/push/subscribe', (req, res) => (saveSubscription(req.account.id, req.body?.subscription) ? res.json({ ok: true }) : bad(res, 'Invalid push subscription')));
 app.post('/api/push/unsubscribe', (req, res) => { removeSubscription(req.account.id, req.body?.endpoint); res.json({ ok: true }); });
@@ -408,7 +408,7 @@ app.delete('/api/me', async (req, res) => {
 });
 
 /**
- * "Download my data" (LGPD / GDPR right of access): everything X-factor holds about this person,
+ * "Download my data" (LGPD / GDPR right of access): everything Agram holds about this person,
  * in every team, as one JSON file. Other people's private chats and notebooks are not included.
  */
 const lastExport = new Map();
@@ -442,7 +442,7 @@ app.get('/api/me/export', (req, res) => {
     };
   }));
   const devices = accounts.prepare('SELECT COUNT(*) c FROM push_subscriptions WHERE user_id = ?').get(a.id)?.c || 0;
-  const out = { exported_at: new Date().toISOString(), app: 'X-factor', version: VERSION, account, notification_devices: devices, teams,
+  const out = { exported_at: new Date().toISOString(), app: 'Agram', version: VERSION, account, notification_devices: devices, teams,
     note: 'Files themselves can be downloaded from the Files page. Messages from other people and notebooks owned by others are not included.' };
   res.setHeader('Content-Disposition', `attachment; filename="x-factor-my-data-${new Date().toISOString().slice(0, 10)}.json"`);
   res.json(out);
@@ -493,7 +493,7 @@ app.post('/api/me/2fa/enable', (req, res) => {
 });
 // Two-step sign-in by email: no app needed. A code goes to the person's own address to prove it works.
 app.post('/api/me/2fa/email/start', async (req, res) => {
-  if (!resetAvailable()) return bad(res, "Email isn't set up on this server yet, so codes can't be sent. Use an authenticator app, or ask whoever runs X-factor to set up email.", 501);
+  if (!resetAvailable()) return bad(res, "Email isn't set up on this server yet, so codes can't be sent. Use an authenticator app, or ask whoever runs Agram to set up email.", 501);
   if (req.account.mfa_email) return bad(res, 'Codes by email are already on');
   if (!(await needPassword(req, res))) return;
   const r = newEmailCode(req.account.id);
@@ -900,9 +900,9 @@ app.get('/api/admin/status', requireRole('admin'), (_req, res) => {
   res.json({ ...(CLOUD ? {} : { database: teamDbPath(currentTeam().id), backup_dir: backupDir() }), cloud: CLOUD, storage_used: storageUsed(), storage_quota: Number(process.env.QC_TEAM_STORAGE_MB || 2048) * 1024 * 1024, integrity_ok: integrityOk(), backup_copy: copyStatus(), backups: listBackups().slice(0, 20), uptime_s: Math.round(process.uptime()), version: VERSION });
 });
 app.patch('/api/admin/backup-copy', requireRole('admin'), (req, res) => {
-  if (CLOUD) return bad(res, 'Backups are handled for you on X-factor cloud', 403);
+  if (CLOUD) return bad(res, 'Backups are handled for you on Agram cloud', 403);
   const dir = String(req.body?.dir || '').trim();
-  if (dir && !path.isAbsolute(dir)) return bad(res, 'Choose a full folder path, for example C:\\Users\\you\\OneDrive\\X-factor backups');
+  if (dir && !path.isAbsolute(dir)) return bad(res, 'Choose a full folder path, for example C:\\Users\\you\\OneDrive\\Agram backups');
   setCopyDir(dir);
   if (dir) { try { createBackup('auto'); } catch (e) { return bad(res, e.message); } }
   res.json(copyStatus());
@@ -1108,7 +1108,7 @@ export const ready = new Promise((resolve, reject) => {
   server.once('error', reject);
 });
 server.listen(PORT, () => {
-  console.log(`X-factor server running on http://localhost:${PORT}`);
+  console.log(`Agram server running on http://localhost:${PORT}`);
   console.log(`${allTeamIds().length} team(s), ${accounts.prepare('SELECT COUNT(*) c FROM users').get().c} account(s)${CLOUD ? ' · cloud mode' : ''}`);
   // A public server should have these; say so plainly in the log
   if (CLOUD || process.env.NODE_ENV === 'production') for (const c of productionChecks()) if (!c.ok) console.warn(`[setup] ${c.what}: not ready. ${c.fix}`);

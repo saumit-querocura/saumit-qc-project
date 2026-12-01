@@ -63,7 +63,7 @@ const PT = {
   'Double-click to make bigger': 'Clique duas vezes para aumentar', 'Double-click to show everyone': 'Clique duas vezes para mostrar todos', "That device is being used by another app": 'Esse dispositivo está sendo usado por outro app', "Couldn't switch to that device": 'Não foi possível trocar para esse dispositivo',
   'Shown in the sidebar, on Home and on your invite page': 'Aparece na barra lateral, no Início e na página de convite', 'Choose an app name first.': 'Escolha primeiro um nome para o app.',
   'Your data': 'Seus dados', 'Download my data': 'Baixar meus dados', 'Preparing…': 'Preparando…', 'Your data was downloaded': 'Seus dados foram baixados', 'Please wait a minute before downloading your data again': 'Aguarde um minuto antes de baixar seus dados de novo',
-  'Download a copy of everything X-factor keeps about you in all your teams: your profile, tasks, comments, messages you sent, time logged, notebooks you own and more.': 'Baixe uma cópia de tudo o que o X-factor guarda sobre você em todas as suas equipes: perfil, tarefas, comentários, mensagens enviadas, tempo registrado, cadernos seus e mais.',
+  'Download a copy of everything Agram keeps about you in all your teams: your profile, tasks, comments, messages you sent, time logged, notebooks you own and more.': 'Baixe uma cópia de tudo o que o Agram guarda sobre você em todas as suas equipes: perfil, tarefas, comentários, mensagens enviadas, tempo registrado, cadernos seus e mais.',
   // notebooks
   'Notes that look great': 'Notas bonitas e organizadas', 'Make a notebook just for you, for a few people, or for the whole team. In a page, type / for headings, checklists, callouts, tables and images, and @ to mention someone.': 'Crie um caderno só para você, para algumas pessoas ou para toda a equipe. Numa página, digite / para títulos, listas, destaques, tabelas e imagens, e @ para mencionar alguém.',
   'Edited by you': 'Editado por você', 'Hide the page list': 'Ocultar a lista de páginas', 'Show the page list': 'Mostrar a lista de páginas',
@@ -185,10 +185,10 @@ const SKIP = '.title, .bubble, .msg-main b, .focus-title, .plan-title, .cl-row b
 const original = new WeakMap();
 const attrOriginal = new WeakMap();
 
-// A team can hide the product name ("Hide X-factor" in Branding): every mention becomes its own app name.
+// A team can hide the product name ("Hide Agram" in Branding): every mention becomes its own app name.
 let alias = null;
 let rewalk = null;
-const PRODUCT_RE = /X-factor/g;
+const PRODUCT_RE = /Agram/g;
 export function setProductAlias(name) {
   const next = name && name.trim() ? name.trim() : null;
   if (next === alias) return;
@@ -201,7 +201,7 @@ function translate(text, dict, rules) {
   const t = text.trim();
   if (!t || t.length > 400) return null;
   let hit = t.length > 200 || !dict ? null : dict[t] ?? rules.reduce((out, [re, rep]) => out ?? (re.test(t) ? t.replace(re, rep) : null), null);
-  if (alias && (hit ?? t).includes('X-factor')) hit = (hit ?? t).replace(PRODUCT_RE, alias);
+  if (alias && (hit ?? t).includes('Agram')) hit = (hit ?? t).replace(PRODUCT_RE, alias);
   return hit == null ? null : text.replace(t, hit);
 }
 

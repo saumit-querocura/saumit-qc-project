@@ -1,5 +1,5 @@
 // Email (optional): password reset links. Set QC_SMTP_URL (any SMTP provider, e.g. smtps://user:pass@smtp.example.com)
-// and QC_PUBLIC_URL (the address people open X-factor at). Links are only ever built from QC_PUBLIC_URL,
+// and QC_PUBLIC_URL (the address people open Agram at). Links are only ever built from QC_PUBLIC_URL,
 // never from the request, so nobody can make the server email a link to their own site.
 import crypto from 'node:crypto';
 import { appendFileSync } from 'node:fs';
@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS password_resets (
 `);
 
 const PUBLIC_URL = (process.env.QC_PUBLIC_URL || '').replace(/\/+$/, '');
-const FROM = process.env.QC_MAIL_FROM || 'X-factor <no-reply@localhost>';
+const FROM = process.env.QC_MAIL_FROM || 'Agram <no-reply@localhost>';
 // Either one URL (QC_SMTP_URL) or separate parts (no special-character encoding needed):
 //   QC_SMTP_HOST=smtp-relay.brevo.com  QC_SMTP_PORT=587  QC_SMTP_USER=…@smtp-brevo.com  QC_SMTP_PASS=<SMTP key>
 let transport = null;
@@ -40,8 +40,8 @@ export async function sendTestEmail(to) {
   if (Date.now() - lastTest < 30e3) throw new Error('Please wait 30 seconds between test emails.');
   lastTest = Date.now();
   if (transport && !process.env.QC_MAIL_TEST_LOG) await transport.verify();
-  await send(to, 'X-factor test email', `It works! X-factor can send email from ${FROM}. Password reset links will point to ${PUBLIC_URL}.\n`,
-    `<p><b>It works!</b> X-factor can send email from ${FROM.replace(/[<>&]/g, '')}.</p><p style="color:#666">Password reset links will point to ${PUBLIC_URL}.</p>`);
+  await send(to, 'Agram test email', `It works! Agram can send email from ${FROM}. Password reset links will point to ${PUBLIC_URL}.\n`,
+    `<p><b>It works!</b> Agram can send email from ${FROM.replace(/[<>&]/g, '')}.</p><p style="color:#666">Password reset links will point to ${PUBLIC_URL}.</p>`);
 }
 export const resetAvailable = () => !!PUBLIC_URL && (!!transport || !!process.env.QC_MAIL_TEST_LOG);
 
@@ -58,18 +58,18 @@ export async function sendLoginAlert(account, req) {
   const device = describeDevice(req?.headers?.['user-agent']);
   const first = account.name.split(' ')[0];
   const esc = (x) => String(x).replace(/[<>&]/g, '');
-  await send(account.email, 'New sign-in to your X-factor account',
-    `Hi ${first},\n\nYour X-factor account was just signed in to from ${device} (network ${maskIp(req?.ip)}) on ${when} IST.\n\nIf this was you, there is nothing to do. If it wasn't, open X-factor → Settings → Security, sign that device out, change your password and turn on two-step sign-in.\n`,
-    `<p>Hi ${esc(first)},</p><p>Your X-factor account was just signed in to from <b>${esc(device)}</b> (network ${esc(maskIp(req?.ip))}) on ${esc(when)} IST.</p><p>If this was you, there is nothing to do. If it wasn't, open X-factor → <b>Settings → Security</b>, sign that device out, change your password and turn on two-step sign-in.</p>`);
+  await send(account.email, 'New sign-in to your Agram account',
+    `Hi ${first},\n\nYour Agram account was just signed in to from ${device} (network ${maskIp(req?.ip)}) on ${when} IST.\n\nIf this was you, there is nothing to do. If it wasn't, open Agram → Settings → Security, sign that device out, change your password and turn on two-step sign-in.\n`,
+    `<p>Hi ${esc(first)},</p><p>Your Agram account was just signed in to from <b>${esc(device)}</b> (network ${esc(maskIp(req?.ip))}) on ${esc(when)} IST.</p><p>If this was you, there is nothing to do. If it wasn't, open Agram → <b>Settings → Security</b>, sign that device out, change your password and turn on two-step sign-in.</p>`);
 }
 
 /** A one-time sign-in code by email. */
 export async function sendSignInCode(account, code, purpose = 'sign-in') {
   const first = account.name.split(' ')[0].replace(/[<>&]/g, '');
-  const what = purpose === 'verify' ? 'confirm your email address and start using X-factor' : purpose === 'setup' ? 'turn on two-step sign-in' : purpose === 'change' ? 'change your security settings' : 'finish signing in';
-  await send(account.email, `${code} is your X-factor code`,
-    `Hi ${first},\n\nYour X-factor code is: ${code}\n\nEnter it to ${what}. It works once, for 10 minutes.\n\nDidn't try to sign in? Someone may know your password: change it in Settings → Security. Never share this code with anyone, including people who say they are from X-factor.\n`,
-    `<p>Hi ${first},</p><p>Your X-factor code is:</p><p style="font-size:30px;font-weight:700;letter-spacing:6px;margin:8px 0">${code}</p><p>Enter it to ${what}. It works once, for 10 minutes.</p><p style="color:#666">Didn't try to sign in? Someone may know your password: change it in Settings → Security. Never share this code with anyone, including people who say they are from X-factor.</p>`);
+  const what = purpose === 'verify' ? 'confirm your email address and start using Agram' : purpose === 'setup' ? 'turn on two-step sign-in' : purpose === 'change' ? 'change your security settings' : 'finish signing in';
+  await send(account.email, `${code} is your Agram code`,
+    `Hi ${first},\n\nYour Agram code is: ${code}\n\nEnter it to ${what}. It works once, for 10 minutes.\n\nDidn't try to sign in? Someone may know your password: change it in Settings → Security. Never share this code with anyone, including people who say they are from Agram.\n`,
+    `<p>Hi ${first},</p><p>Your Agram code is:</p><p style="font-size:30px;font-weight:700;letter-spacing:6px;margin:8px 0">${code}</p><p>Enter it to ${what}. It works once, for 10 minutes.</p><p style="color:#666">Didn't try to sign in? Someone may know your password: change it in Settings → Security. Never share this code with anyone, including people who say they are from Agram.</p>`);
 }
 
 const hash = (t) => crypto.createHash('sha256').update(t).digest('hex');
@@ -86,9 +86,9 @@ export async function requestReset(email) {
   accounts.prepare('INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)').run(hash(token), u.id, new Date(Date.now() + 3600e3).toISOString());
   const link = `${PUBLIC_URL}/?reset=${token}`;
   const first = u.name.split(' ')[0];
-  await send(u.email, 'Reset your X-factor password',
-    `Hi ${first},\n\nSomeone asked to reset the password for your X-factor account. If it was you, open this link within the next hour:\n\n${link}\n\nIf it wasn't you, you can ignore this email; your password stays the same.\n`,
-    `<p>Hi ${first.replace(/[<>&]/g, '')},</p><p>Someone asked to reset the password for your X-factor account. If it was you, open this link within the next hour:</p><p><a href="${link}">Choose a new password</a></p><p style="color:#666">If it wasn't you, you can ignore this email; your password stays the same.</p>`);
+  await send(u.email, 'Reset your Agram password',
+    `Hi ${first},\n\nSomeone asked to reset the password for your Agram account. If it was you, open this link within the next hour:\n\n${link}\n\nIf it wasn't you, you can ignore this email; your password stays the same.\n`,
+    `<p>Hi ${first.replace(/[<>&]/g, '')},</p><p>Someone asked to reset the password for your Agram account. If it was you, open this link within the next hour:</p><p><a href="${link}">Choose a new password</a></p><p style="color:#666">If it wasn't you, you can ignore this email; your password stays the same.</p>`);
 }
 
 /** Set a new password with a reset link. Signs the account out everywhere. Returns the account or an error. */

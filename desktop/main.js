@@ -5,15 +5,23 @@ const updater = require('./updater.js');
 const trust = require('./trust.js');
 
 const APP_ID = 'com.querocura.xfactor';
-const NAME = 'X-factor';
+const NAME = 'Agram';
 let win = null;
 let tray = null;
 let quitting = false;
 
+// Renamed from X-factor to Agram: keep using the existing data folder (it holds the sign-in, settings and,
+// on the host computer, the team's database), so nothing seems to disappear after the update.
+{
+  const fs = require('node:fs');
+  const old = path.join(app.getPath('appData'), 'X-factor');
+  if (fs.existsSync(old)) app.setPath('userData', old);
+}
+
 // Calls: the other person's voice plays as soon as it arrives (no extra click needed)
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
-// Only one X-factor may run. A second launch (e.g. clicking the Start menu icon while X-factor is in
+// Only one Agram may run. A second launch (e.g. clicking the Start menu icon while Agram is in
 // the tray) just brings the running window forward and exits without starting anything.
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -86,7 +94,7 @@ function createWindow() {
     if (quitting) return;
     e.preventDefault();
     win.hide();
-    // First time only: explain that X-factor keeps running so messages and calls still reach you
+    // First time only: explain that Agram keeps running so messages and calls still reach you
     const flag = path.join(app.getPath('userData'), '.tray-hint-shown');
     const fs = require('node:fs');
     if (!fs.existsSync(flag) && Notification.isSupported()) {
@@ -138,7 +146,7 @@ ipcMain.handle('autostart:set', (_e, enabled) => {
 });
 ipcMain.handle('autostart:windows-settings', () => shell.openExternal('ms-settings:startupapps'));
 ipcMain.handle('notify:supported', () => Notification.isSupported());
-// Microsoft Store installs connect to X-factor cloud; hosting a team server on the PC is for the direct-download app.
+// Microsoft Store installs connect to Agram cloud; hosting a team server on the PC is for the direct-download app.
 const STORE = process.windowsStore === true;
 ipcMain.handle('host:status', () => (STORE ? { enabled: false, running: false, store: true } : host.status()));
 ipcMain.handle('host:enable', async () => { if (STORE) throw new Error('Hosting is not available in the Microsoft Store app'); host.writeConfig({ host: true }); return host.startHost(); });

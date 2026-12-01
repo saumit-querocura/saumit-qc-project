@@ -1,11 +1,11 @@
 // One-time, user-approved step that lets automatic updates pass Windows' signature check:
-// X-factor is signed with QueroCura's own certificate, which Windows does not know yet.
-// Trusting it makes X-factor's signature "Valid", so electron-updater's normal, strict check
+// Agram is signed with QueroCura's own certificate, which Windows does not know yet.
+// Trusting it makes Agram's signature "Valid", so electron-updater's normal, strict check
 // accepts updates.
 //
 // Two ways, both confirmed by the person in a Windows dialog:
 //   - "user":    current user's Trusted Root + Trusted Publisher. Windows shows a
-//                "Security Warning: install this certificate?" box; X-factor gets out of the way first.
+//                "Security Warning: install this certificate?" box; Agram gets out of the way first.
 //   - "machine": all users on this PC via the standard administrator (UAC) prompt.
 const { app, BrowserWindow } = require('electron');
 const { execFile } = require('node:child_process');
@@ -28,7 +28,7 @@ function applicable() {
   return process.platform === 'win32' && app.isPackaged && !process.windowsStore && fs.existsSync(certPath());
 }
 
-/** Is X-factor's own signature trusted on this PC (i.e. will updates verify)? */
+/** Is Agram's own signature trusted on this PC (i.e. will updates verify)? */
 async function status() {
   if (!applicable()) return { applicable: false, trusted: true };
   const r = await ps(`(Get-AuthenticodeSignature -LiteralPath ${quote(process.execPath)}).Status.ToString()`);
@@ -50,7 +50,7 @@ async function install(mode = 'user') {
   if (!applicable()) return status();
   const cer = certPath();
   const win = BrowserWindow.getAllWindows()[0];
-  // The Windows confirmation box can open behind X-factor; minimise so it is visible.
+  // The Windows confirmation box can open behind Agram; minimise so it is visible.
   try { win?.minimize(); } catch { /* ignore */ }
   let r;
   if (mode === 'machine') {

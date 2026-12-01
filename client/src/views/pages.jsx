@@ -7,7 +7,7 @@ import { BackupSettings, HostingSettings, NotificationSettings, UpdateSettings }
 import ImportCsv from '../components/ImportCsv.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { InviteModal } from '../components/Launch.jsx';
-import { BrandingSettings, inviteFromUrl, inviteLink, parseInviteCode, TeamMark, TeamSettings } from '../components/Teams.jsx';
+import { BrandingSettings, inviteFromUrl, inviteLink, parseInviteCode, TeamMark, TeamSettings, Wordmark } from '../components/Teams.jsx';
 import { appName, PRODUCT } from '../brand.js';
 import { startCall } from '../components/Calls.jsx';
 import { SecuritySettings, TeamSecurity } from '../components/Security.jsx';
@@ -329,7 +329,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button className="btn" disabled={!pw.current_password || pw.new_password.length < 8} onClick={() => updateMe(pw).then(() => { setPw({ current_password: '', new_password: '' }); toast('Password changed', 'success'); }).catch(() => {})}>Update password</button>
-              <button className="btn ghost" title="For example if a laptop or phone was lost" onClick={() => { if (confirm('Sign out of X-factor on every other computer and phone? This one stays signed in.')) api('/me/sign-out-everywhere', { method: 'POST' }).then((r) => { setToken(r.token); toast('Signed out everywhere else', 'success'); }).catch((e) => toast(e.message, 'error')); }}>Sign out of all other devices</button>
+              <button className="btn ghost" title="For example if a laptop or phone was lost" onClick={() => { if (confirm('Sign out of Agram on every other computer and phone? This one stays signed in.')) api('/me/sign-out-everywhere', { method: 'POST' }).then((r) => { setToken(r.token); toast('Signed out everywhere else', 'success'); }).catch((e) => toast(e.message, 'error')); }}>Sign out of all other devices</button>
             </div>
           </div>
         </section>
@@ -390,10 +390,10 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
                 <div className="invite">
                   <code>{team.invite_code}</code>
                   <button className="btn sm" onClick={() => { navigator.clipboard?.writeText(inviteLink(team.invite_code)); toast('Invite link copied'); }}><Icon name="link" size={13} /> Copy invite link</button>
-                  <a className="btn sm wa" href={`https://wa.me/?text=${encodeURIComponent(`Join ${team.name} on X-factor: ${inviteLink(team.invite_code)}`)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a>
+                  <a className="btn sm wa" href={`https://wa.me/?text=${encodeURIComponent(`Join ${team.name} on Agram: ${inviteLink(team.invite_code)}`)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a>
                   <button className="btn sm ghost" onClick={() => confirm('Generate a new code? The old link and code will stop working.') && updateTeam({ regenerate_invite: true })}>Regenerate</button>
                 </div>
-                <span className="hint">Anyone with the link or code can join {team.name}. People who already use X-factor for another team just add this one.</span>
+                <span className="hint">Anyone with the link or code can join {team.name}. People who already use Agram for another team just add this one.</span>
                 <div><button className="btn sm primary" onClick={() => setInviting(true)}><Icon name="copy" size={13} /> Copy an invite message</button></div>
                 {inviting && <InviteModal onClose={() => setInviting(false)} />}
               </div>
@@ -585,7 +585,7 @@ export function Login() {
   if (conn.state === 'checking' || conn.state === 'starting') {
     body = (
       <div className="auth-card">
-        <div className="finding"><span className="radar" /><b>{conn.state === 'starting' ? 'Starting the team server on this computer…' : 'Looking for your team…'}</b><span className="hint">{conn.state === 'starting' ? 'If Windows asks, choose “Allow” so colleagues can connect.' : 'Checking the office network for X-factor.'}</span></div>
+        <div className="finding"><span className="radar" /><b>{conn.state === 'starting' ? 'Starting the team server on this computer…' : 'Looking for your team…'}</b><span className="hint">{conn.state === 'starting' ? 'If Windows asks, choose “Allow” so colleagues can connect.' : 'Checking the office network for Agram.'}</span></div>
       </div>
     );
   } else if (conn.state === 'hostError') {
@@ -593,7 +593,7 @@ export function Login() {
       <div className="auth-card">
         <h2>The team server didn't start</h2>
         <p className="error-text" style={{ margin: 0 }}>{conn.error || 'Something stopped the team server on this computer from starting.'}</p>
-        <button className="btn primary" style={{ justifyContent: 'center', padding: 11 }} onClick={() => desktop.relaunch()}>Restart X-factor</button>
+        <button className="btn primary" style={{ justifyContent: 'center', padding: 11 }} onClick={() => desktop.relaunch()}>Restart Agram</button>
         <p className="hint" style={{ margin: 0 }}>Your team's data is safe; it's stored on this computer and nothing was lost.</p>
       </div>
     );
@@ -601,7 +601,7 @@ export function Login() {
     body = (
       <div className="auth-card">
         <h2>Choose your team</h2>
-        <p className="hint" style={{ margin: 0 }}>More than one X-factor team was found on this network.</p>
+        <p className="hint" style={{ margin: 0 }}>More than one Agram team was found on this network.</p>
         {conn.servers.map((sv) => (
           <button key={sv.team_id} className="server-choice" onClick={() => { setServerUrl(sv.url); check(); }}>
             <b>{sv.team}</b><span className="hint">hosted on {sv.host} · {sv.address}</span><Icon name="chevron" size={14} />
@@ -615,9 +615,9 @@ export function Login() {
         <h2>{canHost ? 'No team found yet' : `Can't reach ${PRODUCT}`}</h2>
         {canHost ? (
           <>
-            <p className="hint" style={{ margin: 0 }}>If your team already uses X-factor, make sure you're on the office network and the host computer is switched on with X-factor open, then search again.</p>
+            <p className="hint" style={{ margin: 0 }}>If your team already uses Agram, make sure you're on the office network and the host computer is switched on with Agram open, then search again.</p>
             <button className="btn primary" style={{ justifyContent: 'center', padding: 11 }} onClick={check}><Icon name="search" size={14} /> Search again</button>
-            <div className="or"><span>or, if you're setting X-factor up for the team</span></div>
+            <div className="or"><span>or, if you're setting Agram up for the team</span></div>
             <button className="host-choice" onClick={host}>
               <Icon name="home" size={20} />
               <div><b>Host the team on this computer</b><span>This computer keeps the team's data and colleagues connect to it automatically. Keep it switched on during work hours.</span></div>
@@ -639,7 +639,7 @@ export function Login() {
           <p className="hint" style={{ margin: 0 }}>
             {ticket?.email_hint
               ? (ticket.emailed ? <>We emailed a 6-digit code to <b>{ticket.email_hint}</b>. It works for 10 minutes; check spam if you don't see it.</> : <>We couldn't send the email just now. Try “Send a new code”, or use a recovery code.</>)
-              : 'Open your authenticator app and enter the 6-digit code for X-factor.'}
+              : 'Open your authenticator app and enter the 6-digit code for Agram.'}
             {ticket?.methods?.includes('app') && ticket?.email_hint ? ' You can also use your authenticator app.' : ''}
             {' '}Lost access? Enter a recovery code, or ask a team admin to reset your password.
           </p>
@@ -699,8 +699,8 @@ export function Login() {
     <main className="auth">
       <div className="auth-art">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          {invite ? <TeamMark team={invite} size={46} /> : <img src="./logo.png" alt="" style={{ width: 46, height: 42, objectFit: 'contain' }} />}
-          <div>{invite ? <><div className="brand-name" style={{ fontSize: 24 }}>{invite.name}</div><small style={{ color: '#8f8cab' }}>{brand?.tagline ? `${brand.tagline} · ` : ''}on {appName(brand)}</small></> : <div className="brand-name" style={{ fontSize: 24 }}>X-<span>factor</span></div>}</div>
+          {invite ? <TeamMark team={invite} size={46} /> : <img src="./logo.png" alt="" className="auth-logo" />}
+          <div>{invite ? <><div className="brand-name" style={{ fontSize: 24 }}>{invite.name}</div><small style={{ color: '#8f8cab' }}>{brand?.tagline ? `${brand.tagline} · ` : ''}on {appName(brand)}</small></> : <div><div className="brand-name" style={{ fontSize: 30 }}><Wordmark /></div><div className="auth-tagline"><i /> Bring everything into focus <i /></div></div>}</div>
         </div>
         <div>
           <h1>Teamwork, <span>beautifully organised.</span></h1>

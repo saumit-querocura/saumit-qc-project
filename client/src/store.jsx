@@ -591,7 +591,7 @@ export function StoreProvider({ children }) {
 }
 
 function showSystemNotification(n, onClick) {
-  const title = { reminder: 'Reminder', digest: 'Your morning brief', assigned: 'New task for you', mention: 'You were mentioned', nudge: 'Friendly nudge', declined: 'Task declined', accepted: 'Task accepted', test: `${document.title.split(' · ')[0] || 'X-factor'} notifications`, message: 'New message', deadline: 'Deadline changed', call: 'Incoming call' }[n.type] || document.title.split(' · ')[0] || 'X-factor';
+  const title = { reminder: 'Reminder', digest: 'Your morning brief', assigned: 'New task for you', mention: 'You were mentioned', nudge: 'Friendly nudge', declined: 'Task declined', accepted: 'Task accepted', test: `${document.title.split(' · ')[0] || 'Agram'} notifications`, message: 'New message', deadline: 'Deadline changed', call: 'Incoming call' }[n.type] || document.title.split(' · ')[0] || 'Agram';
   if (desktop?.notify) return desktop.notify({ title, body: n.message, taskId: n.task_id, view: n.type === 'digest' ? 'digest' : n.type === 'summary' ? 'inbox' : n.type === 'message' ? 'messages' : null });
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   if (document.hasFocus() && n.type !== 'test') return; // the in-app toast already shows it

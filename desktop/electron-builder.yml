@@ -1,5 +1,8 @@
 appId: com.querocura.xfactor
-productName: X-factor
+productName: Agram
+# The program file keeps its old name, so Windows' start-with-Windows entry, firewall permission (for hosting)
+# and pinned taskbar icons from before the rename keep working.
+executableName: X-factor
 copyright: Copyright © QueroCura
 directories:
   output: release
@@ -31,13 +34,13 @@ appx:
   # The MSIX package identity. "publisher" MUST match the subject of the signing certificate.
   identityName: QueroCura.XFactor
   applicationId: XFactor
-  displayName: X-factor
+  displayName: Agram
   publisher: CN=QueroCura
   publisherDisplayName: QueroCura
-  backgroundColor: "#100e2a"
+  backgroundColor: "#0b1437"
   showNameOnTiles: true
-  languages: [en-US, pt-BR]
-  artifactName: X-factor-${version}-${arch}.msix
+  languages: [en-US, hi-IN, pt-BR]
+  artifactName: Agram-${version}-${arch}.msix
   # Start with Windows (people can switch it off in Settings > Apps > Startup)
   addAutoLaunchExtension: true
 # Auto-update feed: installed apps check this repository's GitHub Releases.
@@ -49,4 +52,4 @@ publish:
 nsis:
   oneClick: true
   # Same file name every release, so the "latest release" download link never changes
-  artifactName: X-factor-Setup.exe
+  artifactName: Agram-Setup.exe

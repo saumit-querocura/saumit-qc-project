@@ -1,10 +1,10 @@
-# Installs X-factor from the .msix in this folder.
+# Installs Agram from the .msix in this folder.
 # Right-click this file > "Run with PowerShell" (it asks for administrator rights once,
-# to trust the X-factor signing certificate on this PC).
+# to trust the Agram signing certificate on this PC).
 
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$cer  = Join-Path $here 'X-factor-certificate.cer'
+$cer  = Join-Path $here 'Agram-certificate.cer'
 $msix = Get-ChildItem -Path $here -Filter '*.msix' | Select-Object -First 1
 
 if (-not $msix) { throw 'No .msix file found next to this script.' }
@@ -22,5 +22,5 @@ if (Test-Path $cer) {
 
 Write-Host "Installing $($msix.Name)..."
 Add-AppxPackage -Path $msix.FullName
-Write-Host 'Done! Open "X-factor" from the Start menu.'
+Write-Host 'Done! Open "Agram" from the Start menu.'
 Read-Host 'Press Enter to close'

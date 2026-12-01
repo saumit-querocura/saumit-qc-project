@@ -96,7 +96,7 @@ export function passwordProblem(pw, { email = '', name = '' } = {}) {
 // ---- sessions (signed-in devices) ---------------------------------------------------------------------------
 export function describeDevice(ua = '') {
   const s = String(ua);
-  const app = /XFactorDesktop|Electron/i.test(s) ? 'X-factor app' : /Edg\//.test(s) ? 'Edge' : /OPR\//.test(s) ? 'Opera' : /Chrome\//.test(s) ? 'Chrome' : /Firefox\//.test(s) ? 'Firefox' : /Safari\//.test(s) ? 'Safari' : 'Browser';
+  const app = /XFactorDesktop|Electron/i.test(s) ? 'Agram app' : /Edg\//.test(s) ? 'Edge' : /OPR\//.test(s) ? 'Opera' : /Chrome\//.test(s) ? 'Chrome' : /Firefox\//.test(s) ? 'Firefox' : /Safari\//.test(s) ? 'Safari' : 'Browser';
   const os = /Windows/i.test(s) ? 'Windows' : /Android/i.test(s) ? 'Android' : /iPhone|iPad|iOS/i.test(s) ? 'iPhone/iPad' : /Mac OS X|Macintosh/i.test(s) ? 'Mac' : /Linux/i.test(s) ? 'Linux' : 'device';
   return `${app} on ${os}`;
 }
@@ -212,8 +212,8 @@ export function enableEmailTwoFactor(userId, code) {
 export function beginTotp(account) {
   const secret = base32(crypto.randomBytes(20));
   accounts.prepare('UPDATE users SET totp_pending = ? WHERE id = ?').run(sealText(secret), account.id);
-  const label = encodeURIComponent(`X-factor:${account.email}`);
-  return { secret, otpauth: `otpauth://totp/${label}?secret=${secret}&issuer=X-factor&algorithm=SHA1&digits=6&period=30` };
+  const label = encodeURIComponent(`Agram:${account.email}`);
+  return { secret, otpauth: `otpauth://totp/${label}?secret=${secret}&issuer=Agram&algorithm=SHA1&digits=6&period=30` };
 }
 const hashCode = (c) => crypto.createHash('sha256').update(String(c).toUpperCase().replace(/[^A-Z0-9]/g, '')).digest('hex');
 function newRecoveryCodes() {

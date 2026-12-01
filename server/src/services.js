@@ -122,9 +122,9 @@ export function notify(userIds, { actorId, taskId, type, message, link = null })
       id: Number(info.lastInsertRowid), user_id: uid, actor_id: actorId, task_id: taskId, type, message, link, read: 0, created_at: now(),
       team_id: team?.id, team_name: team?.name,
     });
-    // Not in X-factor right now? A system notification on their phone or computer instead.
-    const title = { assigned: 'New task for you', mention: 'You were mentioned', nudge: 'Friendly nudge', deadline: 'Deadline changed', reminder: 'Reminder', digest: 'Your morning brief', declined: 'Task declined', accepted: 'Task accepted', status: 'Task update', notebook: 'Shared with you' }[type] || 'X-factor';
-    pushToUser(uid, { kind: 'notification', title: `${title} · ${team?.name || 'X-factor'}`, body: message, team_id: team?.id, task_id: taskId, link, tag: `n-${team?.id}-${Number(info.lastInsertRowid)}` });
+    // Not in Agram right now? A system notification on their phone or computer instead.
+    const title = { assigned: 'New task for you', mention: 'You were mentioned', nudge: 'Friendly nudge', deadline: 'Deadline changed', reminder: 'Reminder', digest: 'Your morning brief', declined: 'Task declined', accepted: 'Task accepted', status: 'Task update', notebook: 'Shared with you' }[type] || 'Agram';
+    pushToUser(uid, { kind: 'notification', title: `${title} · ${team?.name || 'Agram'}`, body: message, team_id: team?.id, task_id: taskId, link, tag: `n-${team?.id}-${Number(info.lastInsertRowid)}` });
   }
 }
 
