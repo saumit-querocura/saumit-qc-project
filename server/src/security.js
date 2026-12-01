@@ -17,9 +17,17 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 `);
-for (const [col, ddl] of [['totp_secret', 'TEXT'], ['totp_enabled', 'INTEGER NOT NULL DEFAULT 0'], ['totp_last_step', 'INTEGER NOT NULL DEFAULT 0'], ['recovery_codes', 'TEXT'], ['totp_pending', 'TEXT']]) {
+for (const [col, ddl] of [['totp_secret', 'TEXT'], ['totp_enabled', 'INTEGER NOT NULL DEFAULT 0'], ['totp_last_step', 'INTEGER NOT NULL DEFAULT 0'], ['recovery_codes', 'TEXT'], ['totp_pending', 'TEXT'], ['mfa_email', 'INTEGER NOT NULL DEFAULT 0']]) {
   if (!accounts.prepare('PRAGMA table_info(users)').all().some((c) => c.name === col)) accounts.exec(`ALTER TABLE users ADD COLUMN ${col} ${ddl}`);
 }
+// One-time sign-in codes sent by email (only a hash is stored)
+accounts.exec(`CREATE TABLE IF NOT EXISTS email_codes (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  code_hash TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  sent_at INTEGER NOT NULL
+)`);
 if (!accounts.prepare('PRAGMA table_info(teams)').all().some((c) => c.name === 'require_2fa')) accounts.exec('ALTER TABLE teams ADD COLUMN require_2fa INTEGER NOT NULL DEFAULT 0');
 
 // ---- the data key: encrypts secrets in the database and uploaded files on disk ------------------------------
@@ -152,7 +160,40 @@ function matchStep(secretB32, code) {
   }
   return 0;
 }
-export const twoFactorOn = (account) => !!account?.totp_enabled;
+/** Two-step sign-in is on with an email code, an authenticator app, or both. */
+export const twoFactorOn = (account) => !!(account?.totp_enabled || account?.mfa_email);
+export const twoFactorMethods = (account) => [account?.mfa_email && 'email', account?.totp_enabled && 'app'].filter(Boolean);
+
+// ---- codes by email: no extra app needed ----------------------------------------------------------------
+const codeHash = (userId, code) => crypto.createHash('sha256').update(`${userId}:${code}`).digest('hex');
+/** Make a new 6-digit code for this person (10 minutes, 5 tries). Returns it, or { wait } seconds if asked too soon. */
+export function newEmailCode(userId) {
+  const row = accounts.prepare('SELECT sent_at FROM email_codes WHERE user_id = ?').get(userId);
+  if (row && Date.now() - row.sent_at < 30e3) return { wait: Math.ceil((30e3 - (Date.now() - row.sent_at)) / 1000) };
+  const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
+  accounts.prepare('INSERT INTO email_codes (user_id, code_hash, expires_at, attempts, sent_at) VALUES (?, ?, ?, 0, ?) ON CONFLICT(user_id) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at, attempts = 0, sent_at = excluded.sent_at')
+    .run(userId, codeHash(userId, code), Date.now() + 10 * 60e3, Date.now());
+  return { code };
+}
+/** Check (and use up) an emailed code. */
+function useEmailCode(userId, code) {
+  const c = String(code || '').replace(/\s/g, '');
+  if (!/^\d{6}$/.test(c)) return false;
+  const row = accounts.prepare('SELECT * FROM email_codes WHERE user_id = ?').get(userId);
+  if (!row || row.expires_at < Date.now() || row.attempts >= 5) return false;
+  if (!crypto.timingSafeEqual(Buffer.from(row.code_hash), Buffer.from(codeHash(userId, c)))) {
+    accounts.prepare('UPDATE email_codes SET attempts = attempts + 1 WHERE user_id = ?').run(userId);
+    return false;
+  }
+  accounts.prepare('DELETE FROM email_codes WHERE user_id = ?').run(userId);
+  return true;
+}
+/** Turn on two-step sign-in by email, after a code sent to the person's own address was entered. */
+export function enableEmailTwoFactor(userId, code) {
+  if (!useEmailCode(userId, code)) return false;
+  accounts.prepare('UPDATE users SET mfa_email = 1 WHERE id = ?').run(userId);
+  return true;
+}
 
 /** Start setting up: a new secret (kept pending until a code proves the app has it). */
 export function beginTotp(account) {
@@ -182,7 +223,9 @@ export function confirmTotp(account, code) {
  */
 export function checkSecondFactor(accountId, code) {
   const a = accounts.prepare('SELECT * FROM users WHERE id = ?').get(accountId);
-  if (!a?.totp_enabled) return null;
+  if (!twoFactorOn(a)) return null;
+  if (a.mfa_email && useEmailCode(a.id, code)) return 'email';
+  if (!a.totp_enabled) return null;
   const secret = unsealText(a.totp_secret);
   const step = matchStep(secret, code);
   if (step) {
@@ -204,6 +247,9 @@ export function regenerateRecovery(accountId) {
   accounts.prepare('UPDATE users SET recovery_codes = ? WHERE id = ?').run(rc.stored, accountId);
   return rc.codes;
 }
-export function disableTotp(accountId) {
-  accounts.prepare('UPDATE users SET totp_secret = NULL, totp_pending = NULL, totp_enabled = 0, totp_last_step = 0, recovery_codes = NULL WHERE id = ?').run(accountId);
+/** Turn two-step sign-in off (`which`: 'app', 'email' or both when omitted). */
+export function disableTotp(accountId, which = null) {
+  if (which !== 'email') accounts.prepare('UPDATE users SET totp_secret = NULL, totp_pending = NULL, totp_enabled = 0, totp_last_step = 0, recovery_codes = NULL WHERE id = ?').run(accountId);
+  if (which !== 'app') accounts.prepare('UPDATE users SET mfa_email = 0 WHERE id = ?').run(accountId);
+  accounts.prepare('DELETE FROM email_codes WHERE user_id = ?').run(accountId);
 }

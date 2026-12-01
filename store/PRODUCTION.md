@@ -70,7 +70,7 @@ The server lists anything missing in its log at start-up (`[setup] … not ready
 
 | | Item | Status |
 |---|---|---|
-| Done | Two-step sign-in (authenticator apps), recovery codes, signed-in devices you can sign out, an email on sign-in from a new device. | ✅ new |
+| Done | Two-step sign-in with a **6-digit code by email** (no app needed; needs email set up, see SETUP.md §1). An authenticator app is optional, with recovery codes. Signed-in devices you can sign out; an email on sign-in from a new device. | ✅ new |
 | Done | Team admins can require two-step sign-in; an audit log records roles, removals, invites, branding, calendar and backup actions. | ✅ new |
 | Done | Common and guessable passwords are refused (including common Indian ones, like `india@123`). | ✅ new |
 | Done | Uploaded files are encrypted on disk (AES-256-GCM); two-step secrets are encrypted in the database. | ✅ new |
@@ -92,7 +92,7 @@ The server lists anything missing in its log at start-up (`[setup] … not ready
 
 | | Item | Status |
 |---|---|---|
-| Done | 61 automated tests run on every push. | ✅ |
+| Done | 62 automated tests run on every push. | ✅ |
 | Done | Every push checks dependencies for known security problems (`npm audit`). | ✅ new |
 | Done | Dependabot opens weekly pull requests for updates. | ✅ new |
 | Done | Signed desktop updates (signature checked before installing). | ✅ |

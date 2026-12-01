@@ -31,6 +31,44 @@ function RecoveryCodes({ codes, onDone }) {
   );
 }
 
+/** Turn on two-step sign-in by email: password → a code arrives by email → enter it. No app needed. */
+export function EmailTwoFactorSetup({ onDone, onCancel, onUseApp }) {
+  const [step, setStep] = useState('password');
+  const [pw, setPw] = useState('');
+  const [code, setCode] = useState('');
+  const [hint, setHint] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const run = async (fn) => { setBusy(true); setErr(''); try { await fn(); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  const send = () => run(async () => { const r = await api('/me/2fa/email/start', { method: 'POST', body: { password: pw } }); setHint(r.email_hint); setStep('code'); });
+  return (
+    <div className="sec-setup">
+      {step === 'password' ? (
+        <form onSubmit={(e) => { e.preventDefault(); send(); }} style={{ display: 'grid', gap: 10 }}>
+          <p className="hint" style={{ margin: 0 }}>Each time you sign in, X-factor emails you a 6-digit code. Even if someone learns your password, they can't get in without your email.</p>
+          <label className="field">Your password<input className="input" type="password" autoFocus required value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" /></label>
+          {err && <div className="error-text">{err}</div>}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn primary" disabled={busy || !pw}>{busy ? 'Sending…' : 'Email me a code'}</button>
+            {onCancel && <button type="button" className="btn ghost" onClick={onCancel}>Cancel</button>}
+          </div>
+          {onUseApp && <button type="button" className="link-btn" style={{ justifySelf: 'start' }} onClick={onUseApp}>Prefer an authenticator app? Use that instead</button>}
+        </form>
+      ) : (
+        <form onSubmit={(e) => { e.preventDefault(); run(async () => { await api('/me/2fa/email/enable', { method: 'POST', body: { code } }); onDone(); }); }} style={{ display: 'grid', gap: 10 }}>
+          <p className="hint" style={{ margin: 0 }}>We emailed a 6-digit code to <b>{hint}</b>. It works for 10 minutes. Check your spam folder if it hasn't arrived.</p>
+          <label className="field">Code from the email<input className="input otp-input" autoFocus required inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, ''))} placeholder="123 456" /></label>
+          {err && <div className="error-text">{err}</div>}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn primary" disabled={busy || code.replace(/\s/g, '').length !== 6}>Turn on</button>
+            <button type="button" className="btn ghost" disabled={busy} onClick={send}>Send a new code</button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
 /** Turn on two-step sign-in: password → scan QR → code → recovery codes. */
 export function TwoFactorSetup({ onDone, onCancel }) {
   const [step, setStep] = useState('password');
@@ -77,7 +115,8 @@ export function TwoFactorSetup({ onDone, onCancel }) {
   );
 }
 
-function CodeAndPassword({ title, action, danger, onSubmit, onClose }) {
+function CodeAndPassword({ title, action, danger, onSubmit, onClose, email }) {
+  const { toast } = useStore();
   const [pw, setPw] = useState('');
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');
@@ -88,7 +127,8 @@ function CodeAndPassword({ title, action, danger, onSubmit, onClose }) {
       <button className={`btn ${danger ? 'danger solid' : 'primary'}`} disabled={busy || !pw || !code} onClick={async () => { setBusy(true); setErr(''); try { await onSubmit(pw, code); } catch (e) { setErr(e.message); } finally { setBusy(false); } }}>{action}</button>
     </>}>
       <label className="field">Your password<input className="input" type="password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" /></label>
-      <label className="field">Code from your authenticator app (or a recovery code)<input className="input otp-input" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" /></label>
+      <label className="field">{email ? 'Code from the email we send you' : 'Code from your authenticator app (or a recovery code)'}<input className="input otp-input" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" /></label>
+      {email && <button type="button" className="btn sm" style={{ justifySelf: 'start' }} onClick={() => api('/me/2fa/code', { method: 'POST' }).then((r) => toast(`Code sent to ${r.email_hint}`)).catch((e) => setErr(e.message))}>📧 Email me a code</button>}
       {err && <div className="error-text">{err}</div>}
     </Modal>
   );
@@ -105,6 +145,7 @@ export function SecuritySettings() {
   }, []);
   useEffect(() => { load(); }, [load]);
   const on = account?.two_factor;
+  const methods = account?.two_factor_methods || [];
   return (
     <section className="panel sec-panel" id="security">
       <div className="panel-h"><h3>Security</h3>{account && <span className={`tag ${on ? 'accent' : 'plain'}`}>{on ? '🔐 Two-step on' : 'Two-step off'}</span>}</div>
@@ -113,14 +154,17 @@ export function SecuritySettings() {
           <span className="sec-ico">{on ? '🔐' : '🔓'}</span>
           <div>
             <b>Two-step sign-in</b>
-            <span className="hint">{on ? `On. Signing in needs your password and a code from your phone. ${account.recovery_left} recovery ${account.recovery_left === 1 ? 'code' : 'codes'} left.` : 'Protect your account with a code from your phone as well as your password. Strongly recommended for admins.'}</span>
+            <span className="hint">{on
+              ? `On. ${methods.includes('email') ? 'A 6-digit code is emailed to you each time you sign in' : 'Signing in needs a code from your authenticator app'}${methods.length === 2 ? ' (or use your authenticator app)' : ''}.${methods.includes('app') ? ` ${account.recovery_left} recovery ${account.recovery_left === 1 ? 'code' : 'codes'} left.` : ''}`
+              : 'After your password, X-factor emails you a 6-digit code. No extra app needed. Strongly recommended for admins.'}</span>
           </div>
           {account && (on ? (
             <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <button className="btn sm" onClick={() => setModal('codes')}>New recovery codes</button>
+              {methods.includes('app') && <button className="btn sm" onClick={() => setModal('codes')}>New recovery codes</button>}
+              {!methods.includes('app') && <button className="btn sm ghost" onClick={() => setModal('setup')}>Also use an app</button>}
               <button className="btn sm danger" onClick={() => setModal('disable')}>Turn off</button>
             </span>
-          ) : <button className="btn sm primary" onClick={() => setModal('setup')}>Turn on</button>)}
+          ) : <button className="btn sm primary" onClick={() => setModal('email')}>📧 Turn on</button>)}
         </div>
         {account && on && account.recovery_left <= 2 && <div className="error-text">You are running out of recovery codes. Make new ones and keep them safe.</div>}
         <div>
@@ -140,14 +184,19 @@ export function SecuritySettings() {
           <p className="hint" style={{ margin: '8px 0 0' }}>Don't recognise a device? Sign it out, then change your password. You also get an email when someone signs in from a new device.</p>
         </div>
       </div>
+      {modal === 'email' && (
+        <Modal title="Turn on two-step sign-in" onClose={() => setModal(null)}>
+          <EmailTwoFactorSetup onCancel={() => setModal(null)} onUseApp={() => setModal('setup')} onDone={() => { setModal(null); toast('Two-step sign-in is on. You will get a code by email each time you sign in.', 'success'); load(); }} />
+        </Modal>
+      )}
       {modal === 'setup' && (
         <Modal title="Turn on two-step sign-in" onClose={() => setModal(null)}>
           <TwoFactorSetup onCancel={() => setModal(null)} onDone={() => { setModal(null); toast('Two-step sign-in is on. Other devices will ask for a code next time.', 'success'); load(); }} />
         </Modal>
       )}
-      {modal === 'disable' && <CodeAndPassword title="Turn off two-step sign-in?" action="Turn off" danger onClose={() => setModal(null)}
+      {modal === 'disable' && <CodeAndPassword email={methods.includes('email')} title="Turn off two-step sign-in?" action="Turn off" danger onClose={() => setModal(null)}
         onSubmit={async (password, code) => { const r = await api('/me/2fa/disable', { method: 'POST', body: { password, code } }); setModal(null); toast(r.teams_requiring?.length ? `Turned off. ${r.teams_requiring.join(', ')} require it, so you won't be able to open ${r.teams_requiring.length === 1 ? 'that team' : 'those teams'} until you turn it on again.` : 'Two-step sign-in is off'); load(); }} />}
-      {modal === 'codes' && <CodeAndPassword title="Make new recovery codes" action="Make new codes" onClose={() => setModal(null)}
+      {modal === 'codes' && <CodeAndPassword email={methods.includes('email')} title="Make new recovery codes" action="Make new codes" onClose={() => setModal(null)}
         onSubmit={async (password, code) => { const r = await api('/me/2fa/recovery-codes', { method: 'POST', body: { password, code } }); setModal({ codes: r.recovery_codes }); }} />}
       {modal?.codes && <Modal title="Your new recovery codes" onClose={() => setModal(null)}><RecoveryCodes codes={modal.codes} onDone={() => { setModal(null); load(); }} /></Modal>}
     </section>
@@ -227,8 +276,10 @@ export function NeedsTwoFactor() {
     <div className="auth"><div className="auth-art"><div /><div><h1>Your team, <span>protected.</span></h1><p>Two-step sign-in means a stolen password alone can't open your account.</p></div><div /></div>
       <div className="auth-form"><div className="auth-card">
         <h2>🔐 {name} needs two-step sign-in</h2>
-        <p className="hint" style={{ margin: 0 }}>The team's admins ask everyone to protect their account with a code from their phone. It takes about a minute.</p>
-        {started ? <TwoFactorSetup onCancel={() => setStarted(false)} onDone={() => location.reload()} /> : <button className="btn primary" onClick={() => setStarted(true)}>Set it up now</button>}
+        <p className="hint" style={{ margin: 0 }}>The team's admins ask everyone to protect their account with a sign-in code sent to their email. No extra app needed.</p>
+        {started === 'app' ? <TwoFactorSetup onCancel={() => setStarted(false)} onDone={() => location.reload()} />
+          : started ? <EmailTwoFactorSetup onCancel={() => setStarted(false)} onUseApp={() => setStarted('app')} onDone={() => location.reload()} />
+          : <button className="btn primary" onClick={() => setStarted(true)}>Set it up now (takes a minute)</button>}
         <div className="auth-switch">
           {teams?.length > 1 && <button type="button" onClick={() => chooseTeam(null)}>Open another team</button>}
           <button type="button" onClick={signOut}>Sign out</button>

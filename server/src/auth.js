@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import crypto from 'node:crypto';
 import { accounts, accountSetting, db, inTeam } from './db.js';
-import { createSession, sessionAlive, recoveryLeft } from './security.js';
+import { createSession, sessionAlive, recoveryLeft, twoFactorMethods } from './security.js';
 
 // The signing key is prepared once (turning the text secret into a key on every request is wasted work)
 let keyFor = null, key = null;
@@ -41,8 +41,8 @@ export function verifyToken(token) {
 
 export function publicUser(u) {
   if (!u) return null;
-  const { password_hash, token_version, totp_secret, totp_pending, totp_last_step, recovery_codes, totp_enabled, session_id, ...rest } = u;
-  return { ...rest, active: rest.active === undefined ? true : !!rest.active, ...(totp_enabled !== undefined ? { two_factor: !!totp_enabled, recovery_left: recoveryLeft(u) } : {}) };
+  const { password_hash, token_version, totp_secret, totp_pending, totp_last_step, recovery_codes, totp_enabled, mfa_email, session_id, ...rest } = u;
+  return { ...rest, active: rest.active === undefined ? true : !!rest.active, ...(totp_enabled !== undefined ? { two_factor: !!(totp_enabled || mfa_email), two_factor_methods: twoFactorMethods(u), recovery_left: recoveryLeft(u) } : {}) };
 }
 
 export function requireAuth(req, res, next) {
@@ -75,8 +75,8 @@ export function teamAccess(accountId, teamId) {
   if (!user) return { error: 'You are not a member of this team', code: 403, reason: 'not_member' };
   if (!user.active) return { error: 'Your access to this team has been paused. Contact a team admin.', code: 403, reason: 'deactivated' };
   // The team's admins require two-step sign-in
-  const policy = accounts.prepare('SELECT t.require_2fa, u.totp_enabled FROM teams t, users u WHERE t.id = ? AND u.id = ?').get(teamId, accountId);
-  if (policy?.require_2fa && !policy.totp_enabled) return { error: 'This team requires two-step sign-in. Turn it on in Settings → Security to continue.', code: 403, reason: 'needs_2fa' };
+  const policy = accounts.prepare('SELECT t.require_2fa, u.totp_enabled, u.mfa_email FROM teams t, users u WHERE t.id = ? AND u.id = ?').get(teamId, accountId);
+  if (policy?.require_2fa && !policy.totp_enabled && !policy.mfa_email) return { error: 'This team requires two-step sign-in. Turn it on in Settings → Security to continue.', code: 403, reason: 'needs_2fa' };
   return { user };
 }
 

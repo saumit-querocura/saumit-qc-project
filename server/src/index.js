@@ -10,7 +10,7 @@ import bcrypt from 'bcryptjs';
 import { openTeamCount, currentTeamId, DATA_DIR, getSetting, setSetting } from './db.js';
 import { db, accounts, now, localDay, tx, purgeWal, sqlLocal, inTeam, currentTeam, refreshCurrentTeam, newInviteCode, isValidTimeZone, serverTimeZone, teamDb, teamDbPath, closeTeamDb, closeAll, forEachTeam, allTeamIds } from './db.js';
 import { signToken, publicUser, requireAuth, requireRole, teamScope, teamAccess, signTicket, verifyTicket } from './auth.js';
-import { passwordProblem, isNewDevice, listSessions, endSession, endAllSessions, pruneSessions, beginTotp, confirmTotp, checkSecondFactor, disableTotp, regenerateRecovery, twoFactorOn } from './security.js';
+import { passwordProblem, isNewDevice, listSessions, endSession, endAllSessions, pruneSessions, beginTotp, confirmTotp, checkSecondFactor, disableTotp, regenerateRecovery, twoFactorOn, twoFactorMethods, newEmailCode, enableEmailTwoFactor } from './security.js';
 import { audit } from './services.js';
 import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dropFromTeam } from './realtime.js';
 import { hydrate, broadcastTask } from './services.js';
@@ -23,7 +23,7 @@ import { listAccountBackups } from './backup.js';
 import { createBackup, listBackups, startBackupSchedule, integrityOk, backupDir, copyStatus, setCopyDir, purgeBackups, removeTeamBackups, CLOUD } from './backup.js';
 import { cleanBrand, teamPublic } from './brand.js';
 import { STARTERS, starterFor, starterListFor, EXAMPLE_NOTE } from './starters.js';
-import { requestReset, completeReset, resetAvailable, emailStatus, sendTestEmail, sendLoginAlert } from './mail.js';
+import { requestReset, completeReset, resetAvailable, emailStatus, sendTestEmail, sendLoginAlert, sendSignInCode } from './mail.js';
 import { hashPassword, verifyPassword, DUMMY_HASH, stopHashing } from './hashing.js';
 import { vapidPublicKey, saveSubscription, removeSubscription } from './push.js';
 import { notify } from './services.js';
@@ -245,7 +245,7 @@ app.post('/api/auth/reset', rateLimit, async (req, res) => {
   if (r.error) return bad(res, r.error);
   endAllSessions(r.account.id);
   // An email link alone is not enough when two-step sign-in is on
-  if (twoFactorOn(r.account)) return res.json({ two_factor: true, ticket: signTicket(r.account.id) });
+  if (twoFactorOn(r.account)) return res.json(await secondStep(r.account));
   res.json({ token: signToken(r.account, req), user: publicUser(r.account), teams: teamList(r.account.id) });
 });
 
@@ -254,8 +254,30 @@ app.post('/api/auth/login', rateLimit, async (req, res) => {
   const account = accounts.prepare('SELECT * FROM users WHERE email = ?').get(String(email || '').trim());
   const ok = await verifyPassword(password, account?.password_hash || DUMMY_HASH);
   if (!account || !ok) return bad(res, 'Wrong email or password', 401);
-  if (twoFactorOn(account)) return res.json({ two_factor: true, ticket: signTicket(account.id) });
+  if (twoFactorOn(account)) return res.json(await secondStep(account));
   res.json(finishSignIn(account, req));
+});
+
+/** Password OK and two-step sign-in is on: a ticket for the next step, and a code by email if that's how they sign in. */
+const maskEmail = (e) => String(e).replace(/^(.{1,2})[^@]*(@.*)$/, (_, a, b) => `${a}•••${b}`);
+async function secondStep(account) {
+  const methods = twoFactorMethods(account);
+  let emailed = false;
+  if (methods.includes('email') && resetAvailable()) {
+    const r = newEmailCode(account.id);
+    if (r.code) { await sendSignInCode(account, r.code).then(() => { emailed = true; }).catch((e) => console.error('Sign-in code email failed:', e.message)); } else emailed = true; // one was sent moments ago
+  }
+  return { two_factor: true, ticket: signTicket(account.id), methods, emailed, email_hint: methods.includes('email') ? maskEmail(account.email) : null };
+}
+app.post('/api/auth/2fa/resend', rateLimit, async (req, res) => {
+  const id = verifyTicket(req.body?.ticket);
+  if (!id) return bad(res, 'That sign-in took too long. Please enter your password again.', 401);
+  const account = accounts.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  if (!account?.mfa_email) return bad(res, 'Use your authenticator app or a recovery code');
+  const r = newEmailCode(id);
+  if (r.wait) return bad(res, `Please wait ${r.wait} seconds before asking for another code`, 429);
+  try { await sendSignInCode(account, r.code); } catch (e) { return bad(res, `The email could not be sent: ${e.message}`, 502); }
+  res.json({ ok: true, email_hint: maskEmail(account.email) });
 });
 
 /** Password (and code, if needed) checked: open a session, and email the person about a sign-in from a new device. */
@@ -278,7 +300,7 @@ app.post('/api/auth/2fa', rateLimit, (req, res) => {
   if (ticketTries.size > 5000) ticketTries.clear();
   if (tries > 5) return bad(res, 'Too many wrong codes. Please enter your password again.', 429);
   const how = checkSecondFactor(id, req.body?.code);
-  if (!how) return bad(res, 'That code is not right. Check the time on your phone, or use a recovery code.', 401);
+  if (!how) return bad(res, 'That code is not right, or it has expired. Ask for a new one, or use a recovery code.', 401);
   ticketTries.delete(ticket);
   const out = finishSignIn(accounts.prepare('SELECT * FROM users WHERE id = ?').get(id), req);
   res.json({ ...out, used_recovery_code: how === 'recovery' });
@@ -436,7 +458,7 @@ const needPassword = async (req, res) => {
   return true;
 };
 app.post('/api/me/2fa/setup', async (req, res) => {
-  if (twoFactorOn(req.account)) return bad(res, 'Two-step sign-in is already on');
+  if (req.account.totp_enabled) return bad(res, 'The authenticator app is already set up');
   if (!(await needPassword(req, res))) return;
   res.json(beginTotp(req.account));
 });
@@ -446,18 +468,44 @@ app.post('/api/me/2fa/enable', (req, res) => {
   endAllSessions(req.account.id, req.account.session_id); // other devices sign in again, with a code
   res.json({ ok: true, recovery_codes: codes });
 });
+// Two-step sign-in by email: no app needed. A code goes to the person's own address to prove it works.
+app.post('/api/me/2fa/email/start', async (req, res) => {
+  if (!resetAvailable()) return bad(res, "Email isn't set up on this server yet, so codes can't be sent. Use an authenticator app, or ask whoever runs X-factor to set up email.", 501);
+  if (req.account.mfa_email) return bad(res, 'Codes by email are already on');
+  if (!(await needPassword(req, res))) return;
+  const r = newEmailCode(req.account.id);
+  if (r.wait) return bad(res, `Please wait ${r.wait} seconds before asking for another code`, 429);
+  try { await sendSignInCode(req.account, r.code, 'setup'); } catch (e) { return bad(res, `The email could not be sent: ${e.message}`, 502); }
+  res.json({ ok: true, email_hint: maskEmail(req.account.email) });
+});
+app.post('/api/me/2fa/email/enable', (req, res) => {
+  if (!enableEmailTwoFactor(req.account.id, req.body?.code)) return bad(res, 'That code is not right, or it has expired. Ask for a new one.');
+  endAllSessions(req.account.id, req.account.session_id); // other devices sign in again, with a code
+  res.json({ ok: true });
+});
+/** Email a code to yourself, to confirm turning two-step off or making new recovery codes. */
+app.post('/api/me/2fa/code', async (req, res) => {
+  if (!req.account.mfa_email || !resetAvailable()) return bad(res, 'Use your authenticator app or a recovery code');
+  const r = newEmailCode(req.account.id);
+  if (r.wait) return bad(res, `Please wait ${r.wait} seconds before asking for another code`, 429);
+  try { await sendSignInCode(req.account, r.code, 'change'); } catch (e) { return bad(res, `The email could not be sent: ${e.message}`, 502); }
+  res.json({ ok: true, email_hint: maskEmail(req.account.email) });
+});
 app.post('/api/me/2fa/disable', async (req, res) => {
   if (!twoFactorOn(req.account)) return res.json({ ok: true });
   if (!(await needPassword(req, res))) return;
-  if (!checkSecondFactor(req.account.id, req.body?.code)) return bad(res, 'Enter a current code from your authenticator app (or a recovery code)', 403);
+  if (!checkSecondFactor(req.account.id, req.body?.code)) return bad(res, 'Enter the code we emailed you, a code from your authenticator app, or a recovery code', 403);
   const requiring = accounts.prepare('SELECT t.name FROM teams t JOIN memberships m ON m.team_id = t.id WHERE m.user_id = ? AND t.require_2fa = 1').all(req.account.id);
-  disableTotp(req.account.id);
+  const which = ['app', 'email'].includes(req.body?.method) ? req.body.method : null;
+  disableTotp(req.account.id, which);
+  const still = twoFactorOn(accounts.prepare('SELECT * FROM users WHERE id = ?').get(req.account.id));
+  if (still) return res.json({ ok: true, teams_requiring: [] });
   res.json({ ok: true, teams_requiring: requiring.map((t) => t.name) });
 });
 app.post('/api/me/2fa/recovery-codes', async (req, res) => {
   if (!twoFactorOn(req.account)) return bad(res, 'Turn on two-step sign-in first');
   if (!(await needPassword(req, res))) return;
-  if (!checkSecondFactor(req.account.id, req.body?.code)) return bad(res, 'Enter a current code from your authenticator app', 403);
+  if (!checkSecondFactor(req.account.id, req.body?.code)) return bad(res, 'Enter the code we emailed you or a code from your authenticator app', 403);
   res.json({ recovery_codes: regenerateRecovery(req.account.id) });
 });
 app.get('/api/teams', (req, res) => res.json(teamList(req.account.id)));
@@ -690,7 +738,7 @@ app.post('/api/users/:id/reset-password', requireRole('admin'), async (req, res)
   if (teams > 1) return bad(res, 'This person is also in other teams, so only they can change their password (Settings → Password).', 403);
   const temp = crypto.randomBytes(6).toString('base64url');
   // Locked-out people have usually lost their phone too: two-step sign-in is reset, and they turn it on again
-  const had2fa = twoFactorOn(accounts.prepare('SELECT totp_enabled FROM users WHERE id = ?').get(id));
+  const had2fa = twoFactorOn(accounts.prepare('SELECT totp_enabled, mfa_email FROM users WHERE id = ?').get(id));
   accounts.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(await hashPassword(temp), id);
   disableTotp(id);
   endAllSessions(id);

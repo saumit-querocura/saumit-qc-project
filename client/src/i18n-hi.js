@@ -78,6 +78,10 @@ export const HI = {
   'Keep a second copy of backups': 'बैकअप की दूसरी कॉपी रखें', 'Copy daily backups to OneDrive or a USB drive': 'रोज़ के बैकअप OneDrive या USB ड्राइव में कॉपी करें', 'Set up': 'सेट करें',
   'Use + next to Projects': 'प्रोजेक्ट के पास + दबाएँ',
   'GST, TDS & tax calendar': 'GST, TDS और टैक्स कैलेंडर',
+  'Email me a code': 'मुझे कोड ईमेल करें', 'Send a new code': 'नया कोड भेजें', 'Code from the email': 'ईमेल में आया कोड', '📧 Turn on': '📧 चालू करें', 'Also use an app': 'ऐप भी इस्तेमाल करें',
+  'Prefer an authenticator app? Use that instead': 'ऑथेंटिकेटर ऐप पसंद है? उसे इस्तेमाल करें', 'Two-step sign-in': 'दो-चरण साइन-इन', 'Turn on two-step sign-in': 'दो-चरण साइन-इन चालू करें',
+  'After your password, X-factor emails you a 6-digit code. No extra app needed. Strongly recommended for admins.': 'पासवर्ड के बाद X-factor आपको 6 अंकों का कोड ईमेल करता है। कोई अलग ऐप नहीं चाहिए। एडमिन के लिए ज़रूर चालू करें।',
+  'Each time you sign in, X-factor emails you a 6-digit code. Even if someone learns your password, they can\'t get in without your email.': 'जब भी आप साइन इन करेंगे, X-factor आपको 6 अंकों का कोड ईमेल करेगा। कोई आपका पासवर्ड जान भी ले, तो भी आपके ईमेल के बिना अंदर नहीं आ सकता।',
   // general
   'Loading…': 'लोड हो रहा है…', 'Nothing found': 'कुछ नहीं मिला', Yes: 'हाँ', No: 'नहीं', 'Live': 'लाइव', Reconnecting: 'फिर से जुड़ रहा है',
 };

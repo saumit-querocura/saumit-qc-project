@@ -17,7 +17,7 @@ const cmp = (a, b) => {
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
   '2.8.0': [
-    ['lock', 'Security: two-step sign-in, your signed-in devices, an email when someone signs in from a new device, and an audit log for admins'],
+    ['lock', 'Security: two-step sign-in with a code by email (no app needed), your signed-in devices, an email when someone signs in from a new device, and an audit log for admins'],
     ['lock', 'Encryption: lock a notebook page with a passphrase (only people who know it can read it); files are encrypted on the server'],
     ['flag', 'India: हिन्दी, Monday-to-Saturday weeks, holidays on the calendar, GST/TDS/tax dates that repeat, WhatsApp invites, data saver for calls'],
     ['book', 'New: Notebooks. Notes just for you, shared with chosen people, or for the whole team, with beautiful covers, icons and 8 templates'],

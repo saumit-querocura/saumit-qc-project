@@ -1066,3 +1066,41 @@ test('India: compliance starter with GST/TDS dates that repeat, and the team cal
   await call('ada', 'PATCH', `/tasks/${q.id}`, { status: 'done' });
   assert.ok((await call('ada', 'GET', '/tasks')).data.some((t) => t.title === 'Board meeting' && t.due_date === '2027-03-15' && t.status !== 'done'));
 });
+
+test('two-step sign-in by email: no app needed', async () => {
+  const lastCode = (to) => {
+    const m = fs.readFileSync(path.join(dataDir, 'mail.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((x) => x.to === to && /is your X-factor code$/.test(x.subject)).at(-1);
+    return m?.subject.slice(0, 6);
+  };
+  const reg = await call(null, 'POST', '/auth/register', { name: 'Esha Email', email: 'esha@x.com', password: 'green paper window' }, null);
+  tokens.esha = reg.data.token;
+  assert.equal((await call('esha', 'POST', '/me/2fa/email/start', { password: 'nope' }, null)).status, 403);
+  const start = await call('esha', 'POST', '/me/2fa/email/start', { password: 'green paper window' }, null);
+  assert.equal(start.status, 200);
+  assert.equal(start.data.email_hint, 'es•••@x.com');
+  assert.equal((await call('esha', 'POST', '/me/2fa/email/enable', { code: '000000' }, null)).status, 400);
+  assert.equal((await call('esha', 'POST', '/me/2fa/email/enable', { code: lastCode('esha@x.com') }, null)).status, 200);
+  const me = (await call('esha', 'GET', '/me', undefined, null)).data;
+  assert.equal(me.two_factor, true);
+  assert.deepEqual(me.two_factor_methods, ['email']);
+  // Signing in: the password alone sends a code by email
+  const step1 = (await call(null, 'POST', '/auth/login', { email: 'esha@x.com', password: 'green paper window' }, null)).data;
+  assert.equal(step1.two_factor, true);
+  assert.equal(step1.emailed, true);
+  assert.deepEqual(step1.methods, ['email']);
+  const code = lastCode('esha@x.com');
+  assert.match(code, /^\d{6}$/);
+  assert.equal((await call(null, 'POST', '/auth/2fa/resend', { ticket: step1.ticket }, null)).status, 429, 'not too often');
+  const ok = await call(null, 'POST', '/auth/2fa', { ticket: step1.ticket, code }, null);
+  assert.equal(ok.status, 200);
+  assert.ok(ok.data.token);
+  tokens.esha = ok.data.token;
+  const again = (await call(null, 'POST', '/auth/login', { email: 'esha@x.com', password: 'green paper window' }, null)).data;
+  assert.equal(again.emailed, true, 'a code from moments ago still counts as sent');
+  assert.equal((await call(null, 'POST', '/auth/2fa', { ticket: again.ticket, code }, null)).status, 401, 'a code works once');
+  // Turning it off needs the password and a fresh emailed code
+  await new Promise((r) => setTimeout(r, 30_100));
+  assert.equal((await call('esha', 'POST', '/me/2fa/code', undefined, null)).status, 200);
+  assert.equal((await call('esha', 'POST', '/me/2fa/disable', { password: 'green paper window', code: lastCode('esha@x.com') }, null)).status, 200);
+  assert.equal((await call('esha', 'GET', '/me', undefined, null)).data.two_factor, false);
+});

@@ -540,19 +540,19 @@ export function Login() {
       if (mode === 'reset') {
         const r = await api('/auth/reset', { method: 'POST', body: { token: resetToken, password: f.password } });
         try { history.replaceState(null, '', location.pathname); } catch { /* ignore */ }
-        if (r.two_factor) { setTicket(r.ticket); setMode('code'); return; }
+        if (r.two_factor) { setTicket(r); setMode('code'); return; }
         signedIn(r.token, r.teams);
         return;
       }
       let r;
       if (mode === 'code') {
-        r = await api('/auth/2fa', { method: 'POST', body: { ticket, code: f.code } });
+        r = await api('/auth/2fa', { method: 'POST', body: { ticket: ticket.ticket, code: f.code } });
         if (r.used_recovery_code) setTimeout(() => window.dispatchEvent(new CustomEvent('qc:toast', { detail: 'You used a recovery code. Each one works once: make new ones in Settings → Security if you are running low.' })), 1500);
       } else {
         const body = mode === 'login' ? { email: f.email, password: f.password } : { ...f, invite_code: parseInviteCode(f.invite_code) || undefined };
         r = await api(mode === 'login' ? '/auth/login' : '/auth/register', { method: 'POST', body });
         // Two-step sign-in is on: ask for the code from the authenticator app
-        if (r.two_factor) { setTicket(r.ticket); setF((x) => ({ ...x, code: '' })); setMode('code'); return; }
+        if (r.two_factor) { setTicket(r); setF((x) => ({ ...x, code: '' })); setMode('code'); return; }
       }
       // Signing in from an invite link: join that team too
       const code = parseInviteCode(f.invite_code);
@@ -633,10 +633,17 @@ export function Login() {
       mode === 'code' ? (
         <form className="auth-card" onSubmit={submit}>
           <h2>Two-step sign-in</h2>
-          <p className="hint" style={{ margin: 0 }}>Open your authenticator app (Google Authenticator, Microsoft Authenticator or similar) and enter the 6-digit code for X-factor. Lost your phone? Enter one of your recovery codes.</p>
+          <p className="hint" style={{ margin: 0 }}>
+            {ticket?.email_hint
+              ? (ticket.emailed ? <>We emailed a 6-digit code to <b>{ticket.email_hint}</b>. It works for 10 minutes; check spam if you don't see it.</> : <>We couldn't send the email just now. Try “Send a new code”, or use a recovery code.</>)
+              : 'Open your authenticator app and enter the 6-digit code for X-factor.'}
+            {ticket?.methods?.includes('app') && ticket?.email_hint ? ' You can also use your authenticator app.' : ''}
+            {' '}Lost access? Enter a recovery code, or ask a team admin to reset your password.
+          </p>
           <label className="field">Code<input className="input otp-input" required autoFocus inputMode="text" autoComplete="one-time-code" maxLength={12} value={f.code || ''} onChange={set('code')} placeholder="123 456" /></label>
           {err && <div className="error-text">{err}</div>}
           <button className="btn primary" style={{ justifyContent: 'center', padding: '11px' }} disabled={busy || !(f.code || '').trim()}>{busy ? 'Checking…' : 'Verify and sign in'}</button>
+          {ticket?.email_hint && <button type="button" className="link-btn" style={{ justifySelf: 'center' }} onClick={async () => { setErr(''); try { await api('/auth/2fa/resend', { method: 'POST', body: { ticket: ticket.ticket } }); setTicket({ ...ticket, emailed: true }); setErr(''); window.dispatchEvent(new CustomEvent('qc:toast', { detail: `New code sent to ${ticket.email_hint}` })); } catch (e3) { setErr(e3.message); } }}>Send a new code</button>}
           <div className="auth-switch"><button type="button" onClick={() => { setMode('login'); setErr(''); setTicket(null); }}>Back to sign in</button></div>
         </form>
       ) : mode === 'forgot' || mode === 'reset' ? (
