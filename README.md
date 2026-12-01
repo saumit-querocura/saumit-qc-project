@@ -367,3 +367,7 @@ Backups are per team, in `data/backups/team-<id>/`.
 1. Stop the server.
 2. Copy the backup you want, for example `data/backups/team-1/xfactor-t1-auto-….db`, over `data/teams/1.db`. Delete `1.db-wal` and `1.db-shm` if they exist.
 3. Start the server again. Accounts and memberships are in `data/accounts.db`, which is not affected.
+
+## Going to production
+
+See [`store/PRODUCTION.md`](store/PRODUCTION.md): hosting, settings, encrypted off-site backups and restores, the private status page, privacy (LGPD/GDPR) and what is still to do.

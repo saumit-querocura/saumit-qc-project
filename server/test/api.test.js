@@ -26,7 +26,7 @@ async function call(who, method, url, body, team = ids.team) {
 
 before(async () => {
   server = spawn(process.execPath, ['--no-warnings', 'src/index.js'], {
-    env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: dataDir, QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_REMINDER_INTERVAL_MS: '300', QC_PUSH_TEST_LOG: path.join(dataDir, 'push.log'), QC_MAIL_TEST_LOG: path.join(dataDir, 'mail.log'), QC_PUBLIC_URL: 'https://xf.example.com' },
+    env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: dataDir, QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_REMINDER_INTERVAL_MS: '300', QC_PUSH_TEST_LOG: path.join(dataDir, 'push.log'), QC_MAIL_TEST_LOG: path.join(dataDir, 'mail.log'), QC_PUBLIC_URL: 'https://xf.example.com', QC_OPS_TOKEN: 'ops-token-for-tests-0123456789' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';
@@ -886,4 +886,29 @@ test('notebooks: private, shared with chosen people, or whole team; pages, confl
   assert.equal((await call('ben', 'DELETE', `/notebooks/${shared.id}`)).status, 403);
   assert.equal((await call('ada', 'DELETE', `/notebooks/${shared.id}`)).status, 200);
   assert.equal((await call('ben', 'GET', `/pages/${pg.id}`)).status, 404);
+});
+
+test('download my data: everything about me in every team, nothing secret, and not too often', async () => {
+  const r = await call('ada', 'GET', '/me/export', undefined, null);
+  assert.equal(r.status, 200);
+  assert.match(r.data.account.email, /@/);
+  assert.equal(r.data.account.password_hash, undefined);
+  assert.equal(r.data.account.token_version, undefined);
+  assert.ok(r.data.teams.length >= 1);
+  for (const t of r.data.teams) for (const k of ['tasks', 'comments', 'messages_sent', 'notifications', 'files_uploaded', 'notebooks_owned']) assert.ok(Array.isArray(t[k]), k);
+  assert.ok(r.data.teams.some((t) => t.tasks.length > 0 && t.comments.length > 0 && t.messages_sent.length > 0));
+  assert.equal((await call('ada', 'GET', '/me/export', undefined, null)).status, 429);
+});
+
+test('operator status: hidden without the token, counts only with it', async () => {
+  const get = (auth) => fetch(`${BASE}/ops/status`, { headers: auth ? { Authorization: `Bearer ${auth}` } : {} });
+  assert.equal((await get()).status, 404);
+  assert.equal((await get('wrong-token-wrong-token-wrong')).status, 404);
+  assert.equal((await get(tokens.ada)).status, 404, 'a normal sign-in is not enough');
+  const r = await get('ops-token-for-tests-0123456789');
+  assert.equal(r.status, 200);
+  const s = await r.json();
+  assert.ok(s.accounts > 0 && s.teams > 0 && s.version);
+  assert.ok(Array.isArray(s.checks) && s.checks.some((c) => c.what === 'Off-site backups' && !c.ok));
+  assert.ok(!JSON.stringify(s).includes('@example'), 'no email addresses or names');
 });

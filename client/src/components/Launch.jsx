@@ -20,6 +20,7 @@ const CHANGES = {
     ['book', 'New: Notebooks. Notes just for you, shared with chosen people, or for the whole team, with beautiful covers, icons and 8 templates'],
     ['edit', 'Rich pages: type / for headings, checklists, callouts, tables, images and more; @ to mention someone; colours, highlights and links'],
     ['clock', 'Pages save by themselves, update live for everyone, and keep a history you can restore'],
+    ['download', 'Settings → Your data: download a copy of everything X-factor keeps about you'],
     ['comment', 'Reply to comments on a task, and react to them with emoji'],
     ['checklist', 'Turn the points in a description into a checklist: edit them first, then add them in one click'],
     ['activity', 'Catch-up summary shows what the task is about and offers a tidier description you can fine-tune'],

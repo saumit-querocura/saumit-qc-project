@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
-import { openTeamCount } from './db.js';
+import { openTeamCount, currentTeamId, DATA_DIR } from './db.js';
 import { db, accounts, now, localDay, tx, purgeWal, sqlLocal, inTeam, currentTeam, refreshCurrentTeam, newInviteCode, isValidTimeZone, serverTimeZone, teamDb, teamDbPath, closeTeamDb, closeAll, forEachTeam, allTeamIds } from './db.js';
 import { signToken, publicUser, requireAuth, requireRole, teamScope, teamAccess } from './auth.js';
 import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dropFromTeam } from './realtime.js';
@@ -15,7 +15,9 @@ import { hydrate, broadcastTask } from './services.js';
 import tasksRouter from './routes/tasks.js';
 import organizeRouter, { deliverAllReminders } from './routes/organize.js';
 import notebooksRouter from './routes/notebooks.js';
-import collabRouter, { sweepFiles, removeTeamFiles, storageUsed } from './routes/collab.js';
+import collabRouter, { sweepFiles, removeTeamFiles, storageUsed, relayConfigured } from './routes/collab.js';
+import { removeTeamCopies, offsiteStatus, offsiteProblems, offsiteConfigured } from './offsite.js';
+import { listAccountBackups } from './backup.js';
 import { createBackup, listBackups, startBackupSchedule, integrityOk, backupDir, copyStatus, setCopyDir, purgeBackups, removeTeamBackups, CLOUD } from './backup.js';
 import { cleanBrand, teamPublic } from './brand.js';
 import { STARTERS, starterFor, starterListFor, EXAMPLE_NOTE } from './starters.js';
@@ -42,12 +44,19 @@ for (const m of ['get', 'post', 'patch', 'put', 'delete']) {
 const TRUST = process.env.QC_TRUST_PROXY;
 app.set('trust proxy', TRUST ? (/^\d+$/.test(TRUST) ? Number(TRUST) : TRUST === 'true' ? true : TRUST) : 'loopback');
 app.disable('x-powered-by');
+const CSP = [
+  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:",
+  "media-src 'self' blob: data:", "connect-src 'self' https: wss: ws:", "worker-src 'self'", "manifest-src 'self'",
+  "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+].join('; ');
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), display-capture=(self), geolocation=()');
   if (req.secure || req.headers['x-forwarded-proto'] === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  // The web app only runs its own scripts; a stray script in someone's text can't run or send data away
+  if (!req.path.startsWith('/api')) res.setHeader('Content-Security-Policy', CSP);
   next();
 });
 app.use(compression({ threshold: 1024 }));
@@ -81,6 +90,65 @@ app.get('/api/health', (_req, res) => {
   const only = teams === 1 ? accounts.prepare('SELECT * FROM teams LIMIT 1').get() : null;
   res.json({ ok: true, app: 'x-factor', version: VERSION, multi_team: true, cloud: CLOUD, password_reset: resetAvailable(), teams,
     ...(process.env.QC_DEBUG_STATS === '1' ? { open_teams: openTeamCount(), rss_mb: Math.round(process.memoryUsage().rss / 1e6) } : {}), team: only?.name || null, team_id: only?.uid || null, needs_setup: false });
+});
+
+// ---- for whoever runs the server ---------------------------------------------------------------------------
+// The last server errors (message and time only: no request bodies, so no personal data), for the status page.
+const recentErrors = [];
+const origError = console.error.bind(console);
+console.error = (...args) => {
+  const msg = args.map((a) => (a instanceof Error ? a.message : typeof a === 'string' ? a : (() => { try { return JSON.stringify(a); } catch { return String(a); } })())).join(' ').split('\n')[0].slice(0, 300);
+  recentErrors.unshift({ at: new Date().toISOString(), message: msg });
+  recentErrors.length = Math.min(recentErrors.length, 50);
+  origError(...args);
+};
+const STARTED = Date.now();
+/** Settings a public server should have. Shown at startup and on the status page. */
+function productionChecks() {
+  const out = [];
+  const warn = (ok, what, fix) => out.push({ ok: !!ok, what, fix: ok ? undefined : fix });
+  warn(process.env.QC_PUBLIC_URL, 'Public address set', 'Set QC_PUBLIC_URL to the address people open X-factor at (needed for reset links).');
+  warn(resetAvailable(), 'Password-reset email', 'Set QC_SMTP_HOST/PORT/USER/PASS (see store/SETUP.md).');
+  warn(relayConfigured(), 'Call relay (TURN)', 'Set QC_METERED_DOMAIN and QC_METERED_KEY so calls connect on strict networks.');
+  warn(offsiteConfigured() && !offsiteProblems().length, 'Off-site backups', offsiteProblems()[0] || 'Set QC_S3_* and QC_BACKUP_KEY so backups survive the loss of this server (see store/PRODUCTION.md).');
+  warn(process.env.QC_BACKUPS !== 'off', 'Daily backups on', 'Remove QC_BACKUPS=off.');
+  warn(!CLOUD || process.env.QC_TRUST_PROXY, 'Proxy setting', 'Set QC_TRUST_PROXY=1 behind a load balancer so sign-in limits are per visitor.');
+  warn(process.env.QC_OPS_TOKEN && process.env.QC_OPS_TOKEN.length >= 24, 'Status page protected', 'Set QC_OPS_TOKEN (24+ random characters) to use /api/ops/status.');
+  return out;
+}
+function diskInfo() {
+  try { const s = fs.statfsSync(DATA_DIR); return { free_mb: Math.round((s.bavail * s.bsize) / 1048576), total_mb: Math.round((s.blocks * s.bsize) / 1048576) }; } catch { return null; }
+}
+function backupHealth() {
+  const root = process.env.QC_BACKUP_DIR || path.join(DATA_DIR, 'backups');
+  let stale = 0;
+  for (const id of allTeamIds()) {
+    let newest = 0;
+    try { for (const f of fs.readdirSync(path.join(root, `team-${id}`))) if (f.includes('-auto-')) newest = Math.max(newest, fs.statSync(path.join(root, `team-${id}`, f)).mtimeMs); } catch { /* none yet */ }
+    if (Date.now() - newest > 48 * 3600e3) stale++;
+  }
+  return { accounts_last: listAccountBackups()[0]?.created_at || null, teams_without_recent_backup: stale, offsite: offsiteStatus() };
+}
+/**
+ * Private status for the person running the server (not team admins): GET /api/ops/status with
+ * "Authorization: Bearer <QC_OPS_TOKEN>". Counts only, no names or content. Off unless QC_OPS_TOKEN is set.
+ */
+app.get('/api/ops/status', (req, res) => {
+  const token = process.env.QC_OPS_TOKEN || '';
+  const given = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  const ok = token.length >= 24 && given.length === token.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(token));
+  if (!ok) return bad(res, 'Not found', 404);
+  const day = new Date(Date.now() - 86400e3).toISOString();
+  const mem = process.memoryUsage();
+  res.json({
+    version: VERSION, node: process.version, uptime_hours: Math.round((Date.now() - STARTED) / 36e5 * 10) / 10,
+    memory_mb: { rss: Math.round(mem.rss / 1048576), heap: Math.round(mem.heapUsed / 1048576) }, disk: diskInfo(),
+    accounts: accounts.prepare('SELECT COUNT(*) c FROM users').get().c,
+    active_24h: accounts.prepare('SELECT COUNT(*) c FROM users WHERE last_seen > ?').get(day).c,
+    teams: allTeamIds().length, open_team_databases: openTeamCount(),
+    backups: backupHealth(), email: emailStatus(), call_relay: relayConfigured(),
+    checks: productionChecks(), recent_errors: recentErrors.slice(0, 20),
+  });
 });
 
 const MAX_TEAMS_PER_PERSON = Number(process.env.QC_MAX_TEAMS || 25);
@@ -270,6 +338,47 @@ app.delete('/api/me', async (req, res) => {
   accounts.prepare('DELETE FROM users WHERE id = ?').run(a.id); // push devices and reset links go with it
   accounts.exec('PRAGMA wal_checkpoint(TRUNCATE)');
   res.json({ ok: true });
+});
+
+/**
+ * "Download my data" (LGPD / GDPR right of access): everything X-factor holds about this person,
+ * in every team, as one JSON file. Other people's private chats and notebooks are not included.
+ */
+const lastExport = new Map();
+app.get('/api/me/export', (req, res) => {
+  const a = req.account;
+  if (Date.now() - (lastExport.get(a.id) || 0) < 60e3) return bad(res, 'Please wait a minute before downloading your data again', 429);
+  lastExport.set(a.id, Date.now());
+  const { password_hash, token_version, ...account } = a; // eslint-disable-line no-unused-vars
+  const all = (sql, ...p) => { try { return db.prepare(sql).all(...p); } catch { return []; } };
+  const teams = teamsOf(a.id).map((t) => inTeam(t.id, () => {
+    const me = db.prepare('SELECT id, name, email, title, role, active, created_at FROM users WHERE id = ?').get(a.id);
+    const myTasks = all(`SELECT t.id, t.title, t.description, t.status, t.priority, t.start_date, t.due_date, t.created_at, t.completed_at,
+      (t.creator_id = ?) created_by_me, EXISTS (SELECT 1 FROM task_assignees x WHERE x.task_id = t.id AND x.user_id = ?) assigned_to_me
+      FROM tasks t WHERE t.creator_id = ? OR EXISTS (SELECT 1 FROM task_assignees x WHERE x.task_id = t.id AND x.user_id = ?) ORDER BY t.id`, a.id, a.id, a.id, a.id);
+    const notebooks = all('SELECT id, title, visibility, created_at FROM notebooks WHERE owner_id = ?', a.id).map((n) => ({
+      ...n, pages: all('SELECT id, title, text, created_at, updated_at FROM notebook_pages WHERE notebook_id = ? ORDER BY position, id', n.id),
+    }));
+    return {
+      team: t.name, joined_as: me,
+      tasks: myTasks,
+      comments: all('SELECT c.id, c.task_id, t.title task_title, c.body, c.created_at FROM comments c LEFT JOIN tasks t ON t.id = c.task_id WHERE c.user_id = ? ORDER BY c.id', a.id),
+      messages_sent: all('SELECT id, conversation_id, kind, body, created_at, edited_at FROM messages WHERE user_id = ? ORDER BY id', a.id),
+      time_logged: all('SELECT task_id, started_at, ended_at, note FROM time_entries WHERE user_id = ? ORDER BY id', a.id),
+      reminders: all('SELECT task_id, remind_at, note, sent_at FROM reminders WHERE user_id = ?', a.id),
+      my_day: all('SELECT task_id, day FROM my_day WHERE user_id = ? ORDER BY day', a.id),
+      saved_views: all('SELECT name, config, shared, created_at FROM saved_views WHERE user_id = ?', a.id),
+      notifications: all('SELECT type, message, read, created_at FROM notifications WHERE user_id = ? ORDER BY id', a.id),
+      files_uploaded: all('SELECT id, name, mime, size, created_at, task_id, message_id, page_id FROM attachments WHERE user_id = ?', a.id),
+      notebooks_owned: notebooks,
+      notebook_pages_written: all('SELECT id, notebook_id, title, created_at FROM notebook_pages WHERE created_by = ?', a.id),
+    };
+  }));
+  const devices = accounts.prepare('SELECT COUNT(*) c FROM push_subscriptions WHERE user_id = ?').get(a.id)?.c || 0;
+  const out = { exported_at: new Date().toISOString(), app: 'X-factor', version: VERSION, account, notification_devices: devices, teams,
+    note: 'Files themselves can be downloaded from the Files page. Messages from other people and notebooks owned by others are not included.' };
+  res.setHeader('Content-Disposition', `attachment; filename="x-factor-my-data-${new Date().toISOString().slice(0, 10)}.json"`);
+  res.json(out);
 });
 
 /** Sign out every other device (e.g. a lost laptop). This device gets a fresh session. */
@@ -661,8 +770,9 @@ app.post('/api/admin/backup', requireRole('admin'), (_req, res) => {
   res.json({ ok: true, file: path.basename(file), backups: listBackups().slice(0, 20) });
 });
 /** Old backups still hold deleted items. This replaces every backup (and the offsite copies) with one fresh one. */
-app.post('/api/admin/backups/purge', requireRole('admin'), (_req, res) => {
+app.post('/api/admin/backups/purge', requireRole('admin'), async (_req, res) => {
   const removed = purgeBackups();
+  await removeTeamCopies(currentTeamId()); // off-site copies too, before the fresh one goes up
   const file = createBackup('auto');
   res.json({ ok: true, removed, file: path.basename(file), backups: listBackups().slice(0, 20) });
 });
@@ -786,4 +896,6 @@ export const ready = new Promise((resolve, reject) => {
 server.listen(PORT, () => {
   console.log(`X-factor server running on http://localhost:${PORT}`);
   console.log(`${allTeamIds().length} team(s), ${accounts.prepare('SELECT COUNT(*) c FROM users').get().c} account(s)${CLOUD ? ' · cloud mode' : ''}`);
+  // A public server should have these; say so plainly in the log
+  if (CLOUD || process.env.NODE_ENV === 'production') for (const c of productionChecks()) if (!c.ok) console.warn(`[setup] ${c.what}: not ready. ${c.fix}`);
 });

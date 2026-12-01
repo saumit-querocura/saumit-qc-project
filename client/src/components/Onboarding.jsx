@@ -172,6 +172,33 @@ export function StarterSettings() {
 }
 
 /** Settings → Delete my account: shows exactly what happens in each team first. */
+/** "Download my data": a copy of everything X-factor keeps about you (LGPD / GDPR). */
+export function MyData() {
+  const { toast } = useStore();
+  const [busy, setBusy] = useState(false);
+  const get = async () => {
+    setBusy(true);
+    try {
+      const res = await api('/me/export', { raw: true });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Could not prepare your data');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(await res.blob());
+      a.download = `x-factor-my-data-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      toast('Your data was downloaded', 'success');
+    } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
+  };
+  return (
+    <section className="panel">
+      <div className="panel-h"><h3>Your data</h3></div>
+      <div className="panel-b" style={{ display: 'grid', gap: 10 }}>
+        <span className="hint">Download a copy of everything X-factor keeps about you in all your teams: your profile, tasks, comments, messages you sent, time logged, notebooks you own and more.</span>
+        <div><button className="btn sm" disabled={busy} onClick={get}><Icon name="download" size={13} /> {busy ? 'Preparing…' : 'Download my data'}</button></div>
+      </div>
+    </section>
+  );
+}
+
 export function DeleteAccount() {
   const { signOut, toast } = useStore();
   const [open, setOpen] = useState(false);
