@@ -6,6 +6,7 @@ What X-factor needs before many teams rely on it. **Done** items are built into 
 
 | | Item | Status |
 |---|---|---|
+| Done | `fly.toml` now uses the **Mumbai** region (`bom`), so Indian teams' data stays in India and pages load fast. | ✅ new |
 | You | **Where the server runs.** Today it runs on the laptop (Tailscale address). For the public Store app it should run in the cloud (`fly.toml` is ready; about US$2–5 a month, the same for 1 or 1,000 teams). Cloud hosts, Fly.io included, normally ask for a payment card, so someone with a company card has to create the account. Until then, keep the laptop on and X-factor running. | Waiting |
 | You | **A domain**, for example `app.querocura.com`, pointed at the server (`fly certs add app.querocura.com`). | Waiting |
 | Done | Health check (`/api/health`), automatic restart, safe shutdown, gzip, caching, HTTPS-only cookies and headers. | ✅ |
@@ -23,6 +24,7 @@ The server lists anything missing in its log at start-up (`[setup] … not ready
 | `QC_METERED_DOMAIN`, `QC_METERED_KEY` | Calls on strict networks | `store/SETUP.md` §2 |
 | `QC_S3_ENDPOINT`, `QC_S3_BUCKET`, `QC_S3_REGION`, `QC_S3_KEY_ID`, `QC_S3_SECRET`, `QC_BACKUP_KEY` | Encrypted off-site backups | §3 below |
 | `QC_OPS_TOKEN` | Your private status page | §4 below |
+| `QC_DATA_KEY` | The key that encrypts uploaded files and two-step secrets. **Set it as a secret and keep a copy in your password manager**: without it, uploaded files can't be opened. If it isn't set, the server makes one in `<data>/.data-key`. | §5 below |
 | `QC_TRUST_PROXY=1` | Already set in `fly.toml` | – |
 
 ## 3. Backups
@@ -64,26 +66,38 @@ The server lists anything missing in its log at start-up (`[setup] … not ready
 | You | Set `QC_OPS_TOKEN` to 24+ random characters, e.g. from `node -e "console.log(crypto.randomBytes(24).toString('base64url'))"`. | Waiting |
 | You | A free uptime monitor (e.g. UptimeRobot) on `https://<your address>/api/health`, emailing you if it stops answering. | Waiting |
 
-## 5. Privacy and legal (LGPD / GDPR)
+## 5. Security and encryption
+
+| | Item | Status |
+|---|---|---|
+| Done | Two-step sign-in (authenticator apps), recovery codes, signed-in devices you can sign out, an email on sign-in from a new device. | ✅ new |
+| Done | Team admins can require two-step sign-in; an audit log records roles, removals, invites, branding, calendar and backup actions. | ✅ new |
+| Done | Common and guessable passwords are refused (including common Indian ones, like `india@123`). | ✅ new |
+| Done | Uploaded files are encrypted on disk (AES-256-GCM); two-step secrets are encrypted in the database. | ✅ new |
+| Done | Locked notebook pages: end-to-end encrypted in the browser (PBKDF2 + AES-256-GCM); the server never sees the text. | ✅ new |
+| You | Set `QC_DATA_KEY` (e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) and keep a copy safe. Set it **before** the first upload: files from before it was set stay encrypted with the old key in `.data-key`. | Waiting |
+
+## 6. Privacy and legal (LGPD / GDPR / India's DPDP Act)
 
 | | Item | Status |
 |---|---|---|
 | Done | Privacy policy and terms pages; sign-up says people agree to them. | ✅ |
 | Done | Delete my account (Settings), permanent delete of anything, backups replaced within 14 days. | ✅ |
 | Done | **Download my data** (Settings → Your data): everything about the person in every team, as one file. | ✅ new |
-| You | **Replace `privacy@querocura.com`** in `client/public/privacy.html` and `terms.html` with a real mailbox someone reads. | Waiting |
+| Done | Privacy policy has a section for India's DPDP Act 2023: rights, Grievance Officer, Data Protection Board. | ✅ new |
+| You | **Name a Grievance Officer** (required in India) and **replace `privacy@querocura.com`** in `client/public/privacy.html` and `terms.html` with a real mailbox someone reads. | Waiting |
 | You | Have someone at QueroCura read the privacy policy and terms (they are a good start, not legal advice). | Waiting |
 
-## 6. Code health
+## 7. Code health
 
 | | Item | Status |
 |---|---|---|
-| Done | 54 automated tests run on every push. | ✅ |
+| Done | 61 automated tests run on every push. | ✅ |
 | Done | Every push checks dependencies for known security problems (`npm audit`). | ✅ new |
 | Done | Dependabot opens weekly pull requests for updates. | ✅ new |
 | Done | Signed desktop updates (signature checked before installing). | ✅ |
 
-## 7. Microsoft Store
+## 8. Microsoft Store
 
 See `store/listing.md`. Still to do by you: reserve the name (the "X-factor" name may clash with the TV show's trademark), keep the signing certificate (`.pfx`) somewhere private and out of shared folders, and add the `STORE_*` repository variables so the Store package builds.
 

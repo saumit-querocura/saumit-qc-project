@@ -61,8 +61,8 @@ function nbOut(nb, userId, user) {
   const recent = db.prepare('SELECT id, title, icon FROM notebook_pages WHERE notebook_id = ? ORDER BY updated_at DESC LIMIT 3').all(nb.id);
   return { ...nb, members: membersOf(nb.id), access: notebookAccess(nb, userId, user), page_count: stats.n, last_edit: stats.last || nb.updated_at, recent };
 }
-const pageMeta = (p) => ({ id: p.id, notebook_id: p.notebook_id, parent_id: p.parent_id, title: p.title, icon: p.icon, position: p.position, updated_at: p.updated_at, updated_by: p.updated_by, created_by: p.created_by, words: p.text ? p.text.split(/\s+/).filter(Boolean).length : 0 });
-const pageOut = (p, userId) => ({ ...pageMeta(p), cover: p.cover, content: JSON.parse(p.content), version: p.version, created_at: p.created_at, favourite: !!db.prepare('SELECT 1 FROM notebook_favourites WHERE user_id = ? AND page_id = ?').get(userId, p.id) });
+const pageMeta = (p) => ({ id: p.id, notebook_id: p.notebook_id, parent_id: p.parent_id, title: p.title, icon: p.icon, position: p.position, updated_at: p.updated_at, updated_by: p.updated_by, created_by: p.created_by, words: p.text ? p.text.split(/\s+/).filter(Boolean).length : 0, locked: !!p.locked });
+const pageOut = (p, userId) => ({ ...pageMeta(p), cover: p.cover, content: JSON.parse(p.content), lock: p.locked ? JSON.parse(p.locked) : null, version: p.version, created_at: p.created_at, favourite: !!db.prepare('SELECT 1 FROM notebook_favourites WHERE user_id = ? AND page_id = ?').get(userId, p.id) });
 
 function setMembers(nbId, list, ownerId) {
   db.prepare('DELETE FROM notebook_members WHERE notebook_id = ?').run(nbId);
@@ -249,26 +249,42 @@ r.patch('/pages/:id', (req, res) => {
   if (!x) return;
   const { p, nb } = x;
   const b = req.body || {};
-  if ('content' in b && b.base_version != null && Number(b.base_version) !== p.version && p.updated_by !== req.user.id) {
+  // Locked pages: the browser encrypts the page with a passphrase; the server only ever stores the sealed copy
+  let lock = p.locked;
+  if ('locked' in b) {
+    if (b.locked === null) {
+      if (!('content' in b)) return bad(res, 'Send the unlocked page to remove the lock');
+      lock = null;
+    } else {
+      const L = b.locked || {};
+      const b64 = (v, max) => typeof v === 'string' && v.length <= max && /^[A-Za-z0-9+/=]+$/.test(v);
+      if (L.v !== 1 || !b64(L.salt, 64) || !b64(L.iv, 32) || !b64(L.data, 2_800_000) || !Number.isInteger(L.iter) || L.iter < 100_000 || L.iter > 5_000_000 || (L.hint && String(L.hint).length > 100)) return bad(res, 'That locked page is not valid');
+      lock = JSON.stringify({ v: 1, salt: L.salt, iv: L.iv, data: L.data, iter: L.iter, hint: L.hint ? String(L.hint).slice(0, 100) : '' });
+      b.content = { type: 'doc', content: [] };
+    }
+  }
+  if (('content' in b || 'locked' in b) && b.base_version != null && Number(b.base_version) !== p.version && p.updated_by !== req.user.id) {
     return res.status(409).json({ error: 'Someone else changed this page while you were editing', page: pageOut(p, req.user.id) });
   }
   let doc = p.content;
   if ('content' in b) { doc = validDoc(b.content); if (!doc) return bad(res, 'That page is too large to save'); }
   const title = 'title' in b ? cleanTitle(b.title) : p.title;
-  const changed = doc !== p.content || title !== p.title;
+  const changed = doc !== p.content || title !== p.title || lock !== p.locked;
+  // Locking a page removes its readable history too
+  if (lock && !p.locked) db.prepare('DELETE FROM notebook_page_versions WHERE page_id = ?').run(p.id);
   // Keep a version for history: when someone else edits, or every 10 minutes of editing
   const lastV = db.prepare('SELECT * FROM notebook_page_versions WHERE page_id = ? ORDER BY id DESC LIMIT 1').get(p.id);
-  if (changed && p.text.trim() && (!lastV || lastV.user_id !== p.updated_by || Date.now() - Date.parse(lastV.created_at) > VERSION_EVERY_MS)) {
+  if (changed && !lock && p.text.trim() && (!lastV || lastV.user_id !== p.updated_by || Date.now() - Date.parse(lastV.created_at) > VERSION_EVERY_MS)) {
     db.prepare('INSERT INTO notebook_page_versions (page_id, title, content, user_id) VALUES (?, ?, ?, ?)').run(p.id, p.title, p.content, p.updated_by);
     db.prepare('DELETE FROM notebook_page_versions WHERE page_id = ? AND id NOT IN (SELECT id FROM notebook_page_versions WHERE page_id = ? ORDER BY id DESC LIMIT ?)').run(p.id, p.id, KEEP_VERSIONS);
   }
-  db.prepare('UPDATE notebook_pages SET title = ?, icon = ?, cover = ?, content = ?, text = ?, version = version + ?, updated_by = ?, updated_at = ? WHERE id = ?').run(
+  db.prepare('UPDATE notebook_pages SET title = ?, icon = ?, cover = ?, content = ?, text = ?, locked = ?, version = version + ?, updated_by = ?, updated_at = ? WHERE id = ?').run(
     title, 'icon' in b ? (b.icon ? cleanIcon(b.icon, p.icon) : null) : p.icon, 'cover' in b ? (COVERS.includes(b.cover) ? b.cover : null) : p.cover,
-    doc, doc === p.content ? p.text : plain(JSON.parse(doc)), changed ? 1 : 0, req.user.id, now(), p.id);
+    doc, lock ? '' : doc === p.content ? p.text : plain(JSON.parse(doc)), lock, changed ? 1 : 0, req.user.id, now(), p.id);
   touch(nb.id);
   const next = db.prepare('SELECT * FROM notebook_pages WHERE id = ?').get(p.id);
   // New @mentions get a notification (only people who can open the notebook)
-  if (doc !== p.content) {
+  if (doc !== p.content && !lock && !p.locked) {
     const before = mentionsIn(JSON.parse(p.content));
     const fresh = [...mentionsIn(JSON.parse(doc))].filter((u) => !before.has(u) && u !== req.user.id && pageAccess(p.id, u));
     if (fresh.length) notify(fresh, { actorId: req.user.id, taskId: null, type: 'mention', message: `${req.user.name} mentioned you in “${next.title || 'Untitled'}” (${nb.title})`, link: `page:${p.id}` });
@@ -315,8 +331,8 @@ r.post('/pages/:id/duplicate', (req, res) => {
   const x = loadPage(req, res, true);
   if (!x) return;
   const { p, nb } = x;
-  const info = db.prepare('INSERT INTO notebook_pages (notebook_id, parent_id, title, icon, cover, content, text, position, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
-    nb.id, p.parent_id, `${p.title || 'Untitled'} (copy)`.slice(0, 140), p.icon, p.cover, p.content, p.text, p.position + 0.5, req.user.id, req.user.id);
+  const info = db.prepare('INSERT INTO notebook_pages (notebook_id, parent_id, title, icon, cover, content, text, locked, position, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+    nb.id, p.parent_id, `${p.title || 'Untitled'} (copy)`.slice(0, 140), p.icon, p.cover, p.content, p.text, p.locked, p.position + 0.5, req.user.id, req.user.id);
   touch(nb.id);
   tell(nb, 'notebook:changed', { id: nb.id }, req.user.id);
   res.status(201).json(pageOut(db.prepare('SELECT * FROM notebook_pages WHERE id = ?').get(Number(info.lastInsertRowid)), req.user.id));

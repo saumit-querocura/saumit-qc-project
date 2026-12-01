@@ -50,6 +50,19 @@ async function send(to, subject, text, html) {
   await transport.sendMail({ from: FROM, to, subject, text, html });
 }
 
+/** "New sign-in to your account": sent when someone signs in from a device or network not used before. */
+export async function sendLoginAlert(account, req) {
+  if (!resetAvailable()) return;
+  const { describeDevice, maskIp } = await import('./security.js');
+  const when = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+  const device = describeDevice(req?.headers?.['user-agent']);
+  const first = account.name.split(' ')[0];
+  const esc = (x) => String(x).replace(/[<>&]/g, '');
+  await send(account.email, 'New sign-in to your X-factor account',
+    `Hi ${first},\n\nYour X-factor account was just signed in to from ${device} (network ${maskIp(req?.ip)}) on ${when} IST.\n\nIf this was you, there is nothing to do. If it wasn't, open X-factor → Settings → Security, sign that device out, change your password and turn on two-step sign-in.\n`,
+    `<p>Hi ${esc(first)},</p><p>Your X-factor account was just signed in to from <b>${esc(device)}</b> (network ${esc(maskIp(req?.ip))}) on ${esc(when)} IST.</p><p>If this was you, there is nothing to do. If it wasn't, open X-factor → <b>Settings → Security</b>, sign that device out, change your password and turn on two-step sign-in.</p>`);
+}
+
 const hash = (t) => crypto.createHash('sha256').update(t).digest('hex');
 
 /** Email a one-hour reset link. Says nothing about whether the address has an account. */

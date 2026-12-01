@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import crypto from 'node:crypto';
 import { accounts, accountSetting, db, inTeam } from './db.js';
+import { createSession, sessionAlive, recoveryLeft } from './security.js';
 
 // The signing key is prepared once (turning the text secret into a key on every request is wasted work)
 let keyFor = null, key = null;
@@ -11,8 +12,17 @@ const secret = () => {
 };
 
 /** Sessions belong to a person (not a team): one sign-in works for every team they are in. */
-export function signToken(account) {
-  return jwt.sign({ sub: account.id, tv: account.token_version || 0 }, secret(), { expiresIn: '30d' });
+// Each sign-in is a session (a device): it can be seen and signed out from Settings → Security.
+export function signToken(account, req = null) {
+  const sid = createSession(account.id, req);
+  return jwt.sign({ sub: account.id, tv: account.token_version || 0, sid }, secret(), { expiresIn: '30d' });
+}
+/** The session id inside a token (for "this device"). */
+export function sessionOf(token) { try { return jwt.verify(token, secret()).sid || null; } catch { return null; } }
+/** A short-lived ticket between "password OK" and "authenticator code OK". */
+export const signTicket = (accountId) => jwt.sign({ sub: accountId, p: '2fa' }, secret(), { expiresIn: '5m' });
+export function verifyTicket(ticket) {
+  try { const p = jwt.verify(String(ticket || ''), secret()); return p.p === '2fa' ? p.sub : null; } catch { return null; }
 }
 
 /** The signed-in person's account (accounts.db), or null. */
@@ -20,8 +30,10 @@ export function verifyToken(token) {
   try {
     const payload = jwt.verify(token, secret());
     const account = accounts.prepare('SELECT * FROM users WHERE id = ?').get(payload.sub);
-    if (!account || (payload.tv || 0) !== (account.token_version || 0)) return null;
-    return account;
+    if (!account || (payload.tv || 0) !== (account.token_version || 0) || payload.p) return null;
+    // Signed out from Settings → Security (tokens from before sessions existed have no sid)
+    if (payload.sid && !sessionAlive(payload.sid, account.id)) return null;
+    return payload.sid ? Object.assign(account, { session_id: payload.sid }) : account;
   } catch {
     return null;
   }
@@ -29,8 +41,8 @@ export function verifyToken(token) {
 
 export function publicUser(u) {
   if (!u) return null;
-  const { password_hash, token_version, ...rest } = u;
-  return { ...rest, active: rest.active === undefined ? true : !!rest.active };
+  const { password_hash, token_version, totp_secret, totp_pending, totp_last_step, recovery_codes, totp_enabled, session_id, ...rest } = u;
+  return { ...rest, active: rest.active === undefined ? true : !!rest.active, ...(totp_enabled !== undefined ? { two_factor: !!totp_enabled, recovery_left: recoveryLeft(u) } : {}) };
 }
 
 export function requireAuth(req, res, next) {
@@ -62,6 +74,9 @@ export function teamAccess(accountId, teamId) {
   const user = inTeam(teamId, () => db.prepare('SELECT * FROM users WHERE id = ?').get(accountId));
   if (!user) return { error: 'You are not a member of this team', code: 403, reason: 'not_member' };
   if (!user.active) return { error: 'Your access to this team has been paused. Contact a team admin.', code: 403, reason: 'deactivated' };
+  // The team's admins require two-step sign-in
+  const policy = accounts.prepare('SELECT t.require_2fa, u.totp_enabled FROM teams t, users u WHERE t.id = ? AND u.id = ?').get(teamId, accountId);
+  if (policy?.require_2fa && !policy.totp_enabled) return { error: 'This team requires two-step sign-in. Turn it on in Settings → Security to continue.', code: 403, reason: 'needs_2fa' };
   return { user };
 }
 

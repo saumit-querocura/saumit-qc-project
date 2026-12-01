@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { nextHoliday, offDay } from '../holidays.js';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { logoOf, useDark } from '../brand.js';
@@ -32,7 +33,7 @@ export function useDailyProgress() {
 
 /** The personal home: today's progress, what to do next, and the team's wins. */
 export default function Home({ onQuickAdd }) {
-  const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team } = useStore();
+  const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team, calendar } = useStore();
   const [declining, setDeclining] = useState(null);
   const today = todayStr();
   const progress = useDailyProgress();
@@ -104,6 +105,15 @@ export default function Home({ onQuickAdd }) {
           <h1>{greet}, <span>{me.name.split(' ')[0]}</span>.</h1>
           <p className="lede">{mood}{overdue ? ` ${overdue} ${overdue === 1 ? 'thing is' : 'things are'} overdue; start there.` : atRisk ? ` ${atRisk} ${atRisk === 1 ? 'task is' : 'tasks are'} due soon but less than half done.` : ''}</p>
           <p className="tip"><Icon name="bolt" size={13} /> {tipOfTheDay()}</p>
+          {(() => {
+            const today = todayStr();
+            const off = offDay(calendar, today);
+            const next = nextHoliday(calendar, today);
+            const inDays = next ? Math.round((new Date(`${next.date}T00:00:00`) - new Date(`${today}T00:00:00`)) / 86400e3) : null;
+            if (off) return <p className="tip holiday-tip">🎉 Today is {off}: a day off for the team. Enjoy it!</p>;
+            if (next && inDays <= 21) return <p className="tip holiday-tip">🪔 {`Next holiday: ${next.name}, ${new Date(`${next.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} (${inDays === 1 ? 'tomorrow' : `in ${inDays} days`})`}</p>;
+            return null;
+          })()}
           <div className="home-actions">
             <button className="btn primary lg" onClick={() => setRoute({ view: 'myday' })}><Icon name="sun" size={16} /> Plan my day</button>
             <button className="btn lg glass" onClick={() => onQuickAdd({ assignee_ids: [me.id] })}><Icon name="plus" size={16} /> Add a task</button>

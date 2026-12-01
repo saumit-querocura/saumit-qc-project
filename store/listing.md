@@ -32,6 +32,8 @@ Start fast. Pick a ready-made starter project (marketing, events, software, offi
 
 Your data is yours. Each team's data is stored separately, backed up daily, and you can permanently delete anything, including your account.
 
+**Markets:** India first (also all others). **Languages:** English, हिन्दी, Português.
+
 **Features (one per line, up to 20)**
 Assign tasks to anyone, and see who accepted them
 Due-by dates, or from → to periods with times
@@ -48,9 +50,9 @@ Many teams, one account
 Board, list, calendar and timeline views
 My Day planning and a daily goal
 At-risk and overdue warnings
-Search everything with Ctrl K
 Starter projects and a guided tour
-Light and dark mode
+Two-step sign-in, device list and audit log
+Indian holidays, GST/TDS calendar and Hindi
 English and Portuguese
 Daily backups, and permanent delete
 
@@ -92,3 +94,26 @@ tarefas, equipe, gestão de projetos, lista de tarefas, chat, videochamada, plan
 - **Device capabilities:** microphone and webcam, used only for voice and video calls the user starts or answers.
 - **Pricing:** Free. Markets: all (or choose).
 - **Notes for certification (testing account):** create a test account on your cloud and give the reviewers its email and password, plus an invite link to a demo team. Example: "Sign in with reviewer@yourdomain.com / <password>. The team 'Demo' has sample tasks; open Messages to try chat; calls need a second account (reviewer2@…)."
+
+---
+
+## हिन्दी (hi-in)
+
+**छोटा विवरण**
+आपकी टीम के लिए टास्क, चैट, कॉल और नोटबुक: आपके लोगो और रंगों के साथ।
+
+**विवरण**
+X-factor वह जगह है जहाँ आपकी टीम काम की योजना बनाती है, काम सौंपती है और उसे पूरा करती है: सब कुछ एक ही जगह।
+
+किसी को भी सेकंडों में टास्क सौंपें। प्राथमिकता चुनें और तय करें कि वह किसी तारीख़ तक पूरा होना है या किसी समय से किसी समय तक चलेगा। चेकलिस्ट या प्रगति बार से काम की प्रगति देखें। डेडलाइन बदलनी हो तो X-factor कारण पूछता है और काम सौंपने वाले को बताता है।
+
+भारत के लिए बना: हिन्दी में पूरा इंटरफ़ेस, सोमवार से शनिवार के कामकाजी दिन, दिवाली-होली जैसी छुट्टियाँ कैलेंडर पर, और GST, TDS, PF/ESI और इनकम टैक्स की तारीख़ें जो हर महीने ख़ुद दोहराई जाती हैं। WhatsApp से टीम को बुलाएँ। मोबाइल डेटा पर कॉल के लिए डेटा सेवर।
+
+बिना ऐप बदले बात करें: सीधी और ग्रुप चैट, फ़ाइलें, रिएक्शन, @मेंशन, वॉइस और वीडियो कॉल, स्क्रीन शेयरिंग।
+
+नोटबुक: मीटिंग नोट्स, योजनाएँ, गाइड और डायरी। सिर्फ़ अपने लिए, चुने हुए लोगों के लिए या पूरी टीम के लिए। ज़रूरी पेज को पासवर्ड से लॉक करें: वह आपके ही डिवाइस पर एन्क्रिप्ट होता है।
+
+सुरक्षा सबसे पहले: दो-चरण साइन-इन, साइन-इन डिवाइस की सूची, नए डिवाइस पर ईमेल अलर्ट, एडमिन के लिए ऑडिट लॉग, फ़ाइलें सर्वर पर एन्क्रिप्टेड, और रोज़ का बैकअप।
+
+**कीवर्ड**
+टास्क, टीम, प्रोजेक्ट मैनेजमेंट, GST, कामकाज, चैट, वीडियो कॉल

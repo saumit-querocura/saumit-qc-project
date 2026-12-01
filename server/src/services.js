@@ -183,6 +183,8 @@ export function addPeriod(dateStr, recurrence) {
   if (recurrence === 'daily') d.setUTCDate(d.getUTCDate() + 1);
   if (recurrence === 'weekly') d.setUTCDate(d.getUTCDate() + 7);
   if (recurrence === 'monthly') d.setUTCMonth(d.getUTCMonth() + 1);
+  if (recurrence === 'quarterly') d.setUTCMonth(d.getUTCMonth() + 3);
+  if (recurrence === 'yearly') d.setUTCFullYear(d.getUTCFullYear() + 1);
   return d.toISOString().slice(0, 10);
 }
 
@@ -190,4 +192,16 @@ export function broadcastTask(id) {
   const t = getTask(id);
   if (t) broadcast('task:updated', t);
   return t;
+}
+
+/**
+ * Record a security event for the team's admins (Settings → Audit log). Kept for a year.
+ * `req` gives who and from where (the end of the address is hidden).
+ */
+export function audit(req, action, detail = {}) {
+  try {
+    const ip = String(req?.ip || '').replace(/^::ffff:/, '').replace(/^(\d+\.\d+\.\d+)\.\d+$/, '$1.x');
+    db.prepare('INSERT INTO audit_log (actor_id, actor_name, action, detail, ip) VALUES (?, ?, ?, ?, ?)').run(req?.user?.id ?? req?.account?.id ?? null, req?.user?.name ?? req?.account?.name ?? null, action, JSON.stringify(detail).slice(0, 2000), ip);
+    if (Math.random() < 0.02) db.prepare("DELETE FROM audit_log WHERE at < strftime('%Y-%m-%dT%H:%M:%fZ','now','-365 days')").run();
+  } catch (e) { console.error('audit', e.message); }
 }

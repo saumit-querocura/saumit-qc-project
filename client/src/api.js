@@ -62,6 +62,7 @@ export async function api(path, { method = 'GET', body, raw, retries } = {}) {
     // Removed from this team (or it was deleted): go back to choosing a team
     if (res.status === 403 && ['not_member', 'deactivated'].includes(data.reason)) window.dispatchEvent(new CustomEvent('qc:team-lost', { detail: data }));
     if (data.reason === 'no_team') window.dispatchEvent(new CustomEvent('qc:team-lost', { detail: data }));
+    if (data.reason === 'needs_2fa') window.dispatchEvent(new CustomEvent('qc:needs-2fa', { detail: data }));
     const err = new ApiError(data.error || `Request failed (${res.status})`, res.status);
     err.reason = data.reason;
     err.data = data;

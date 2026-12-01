@@ -17,6 +17,9 @@ const cmp = (a, b) => {
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
   '2.8.0': [
+    ['lock', 'Security: two-step sign-in, your signed-in devices, an email when someone signs in from a new device, and an audit log for admins'],
+    ['lock', 'Encryption: lock a notebook page with a passphrase (only people who know it can read it); files are encrypted on the server'],
+    ['flag', 'India: हिन्दी, Monday-to-Saturday weeks, holidays on the calendar, GST/TDS/tax dates that repeat, WhatsApp invites, data saver for calls'],
     ['book', 'New: Notebooks. Notes just for you, shared with chosen people, or for the whole team, with beautiful covers, icons and 8 templates'],
     ['edit', 'Rich pages: type / for headings, checklists, callouts, tables, images and more; @ to mention someone; colours, highlights and links'],
     ['clock', 'Pages save by themselves, update live for everyone, and keep a history you can restore'],
@@ -200,7 +203,7 @@ export function InviteModal({ onClose }) {
   const text = inviteText(team);
   const copy = () => navigator.clipboard?.writeText(text).then(() => { try { localStorage.setItem('qc.invited', '1'); } catch { /* ignore */ } toast('Invite message copied: paste it into email, WhatsApp or Teams', 'success'); onClose(); });
   return (
-    <Modal title="Invite your team" onClose={onClose} wide footer={<><button className="btn" onClick={onClose}>Close</button><button className="btn primary" onClick={copy}><Icon name="copy" size={14} /> Copy invite message</button></>}>
+    <Modal title="Invite your team" onClose={onClose} wide footer={<><button className="btn" onClick={onClose}>Close</button><a className="btn wa" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer"><span aria-hidden="true">🟢</span> Share on WhatsApp</a><button className="btn primary" onClick={copy}><Icon name="copy" size={14} /> Copy invite message</button></>}>
       <p className="muted" style={{ margin: 0 }}>Send this to colleagues by email, WhatsApp or Teams. It contains the download link and your team's invite code.</p>
       <pre className="invite-text">{text}</pre>
     </Modal>

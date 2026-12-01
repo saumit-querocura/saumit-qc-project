@@ -1,11 +1,14 @@
 // Interface languages. The app is written in English; this swaps the interface's fixed text for the chosen
 // language as it appears on screen (never what people type: task titles, messages, names and so on).
-const LANGS = { en: 'English', pt: 'Português (Brasil)' };
+import { HI, HI_RULES } from './i18n-hi.js';
+
+const LANGS = { en: 'English', hi: 'हिन्दी (Hindi)', pt: 'Português (Brasil)' };
 export const languages = LANGS;
 
 export function getLang() {
   try { const v = localStorage.getItem('qc.lang'); if (v && LANGS[v]) return v; } catch { /* ignore */ }
-  return (navigator.language || 'en').toLowerCase().startsWith('pt') ? 'pt' : 'en';
+  const nav = (navigator.language || 'en').toLowerCase();
+  return nav.startsWith('pt') ? 'pt' : nav.startsWith('hi') ? 'hi' : 'en';
 }
 export function setLang(l) { try { localStorage.setItem('qc.lang', l); } catch { /* ignore */ } location.reload(); }
 
@@ -206,10 +209,17 @@ let started = false;
 /** Start translating the interface (call once at startup). */
 export function startI18n(forAlias = false) {
   const lang = getLang();
-  if (!forAlias) document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
+  if (!forAlias) document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang === 'hi' ? 'hi-IN' : 'en';
   if (started || (lang === 'en' && !forAlias)) return;
   started = true;
-  const dict = lang === 'pt' ? PT : null, rules = lang === 'pt' ? PT_RULES : [];
+  // Hindi: dates and times in Hindi too (where the app doesn't name a language itself)
+  if (lang === 'hi' && !forAlias) {
+    for (const fn of ['toLocaleDateString', 'toLocaleTimeString', 'toLocaleString']) {
+      const orig = Date.prototype[fn];
+      Date.prototype[fn] = function localised(locales, opts) { return orig.call(this, locales ?? 'hi-IN', opts); }; // eslint-disable-line no-extend-native
+    }
+  }
+  const dict = lang === 'pt' ? PT : lang === 'hi' ? HI : null, rules = lang === 'pt' ? PT_RULES : lang === 'hi' ? HI_RULES : [];
   const doText = (n) => {
     if (!n.parentElement || n.parentElement.closest(SKIP)) return;
     const cur = n.data;

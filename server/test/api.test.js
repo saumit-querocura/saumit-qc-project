@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 // End-to-end API tests: starts a real server on a temporary database.
 //   npm test
 import { test, before, after } from 'node:test';
@@ -44,7 +45,7 @@ after(() => {
 });
 
 test('anyone can sign up and create a team (becoming its admin); others join with the invite code', async () => {
-  const a = await call(null, 'POST', '/auth/register', { name: 'Ada Admin', email: 'ada@x.com', password: 'password1' });
+  const a = await call(null, 'POST', '/auth/register', { name: 'Ada Admin', email: 'ada@x.com', password: 'mango river lantern' });
   assert.equal(a.status, 201);
   assert.deepEqual(a.data.teams, [], 'a new account starts without a team');
   tokens.ada = a.data.token;
@@ -63,18 +64,18 @@ test('anyone can sign up and create a team (becoming its admin); others join wit
   const code = boot.data.team.invite_code;
   assert.ok(code);
 
-  const wrong = await call(null, 'POST', '/auth/register', { name: 'Ben', email: 'ben@x.com', password: 'password1', invite_code: 'NOPE' });
+  const wrong = await call(null, 'POST', '/auth/register', { name: 'Ben', email: 'ben@x.com', password: 'mango river lantern', invite_code: 'NOPE' });
   assert.equal(wrong.status, 403);
 
   for (const [key, name] of [['ben', 'Ben Builder'], ['cy', 'Cy Carer']]) {
-    const r = await call(null, 'POST', '/auth/register', { name, email: `${key}@x.com`, password: 'password1', invite_code: code });
+    const r = await call(null, 'POST', '/auth/register', { name, email: `${key}@x.com`, password: 'mango river lantern', invite_code: code });
     assert.equal(r.status, 201);
     assert.equal(r.data.joined, ids.team);
     assert.equal(r.data.teams[0].role, 'member');
     tokens[key] = r.data.token;
     ids[key] = r.data.user.id;
   }
-  const dup = await call(null, 'POST', '/auth/register', { name: 'Ben again', email: 'BEN@x.com', password: 'password1', invite_code: code });
+  const dup = await call(null, 'POST', '/auth/register', { name: 'Ben again', email: 'BEN@x.com', password: 'mango river lantern', invite_code: code });
   assert.equal(dup.status, 409);
 });
 
@@ -303,7 +304,7 @@ test('health reports the server version', async () => {
 
 test('resetting or changing a password signs out existing sessions', async () => {
   const code = (await call('ada', 'GET', '/bootstrap')).data.team.invite_code;
-  const r = await call(null, 'POST', '/auth/register', { name: 'Dee Device', email: 'dee@x.com', password: 'password1', invite_code: code });
+  const r = await call(null, 'POST', '/auth/register', { name: 'Dee Device', email: 'dee@x.com', password: 'mango river lantern', invite_code: code });
   tokens.dee = r.data.token;
   assert.equal((await call('dee', 'GET', '/me')).status, 200);
   const reset = await call('ada', 'POST', `/users/${r.data.user.id}/reset-password`);
@@ -386,7 +387,7 @@ test('time entries, notifications and projects can be deleted permanently', asyn
 
 test('admins can remove a person from the team, optionally with their comments', async () => {
   const boot = await call('ada', 'GET', '/bootstrap');
-  const reg = await call(null, 'POST', '/auth/register', { name: 'Eve Exit', email: 'eve@x.com', password: 'password1', invite_code: boot.data.team.invite_code });
+  const reg = await call(null, 'POST', '/auth/register', { name: 'Eve Exit', email: 'eve@x.com', password: 'mango river lantern', invite_code: boot.data.team.invite_code });
   tokens.eve = reg.data.token;
   const eve = reg.data.user.id;
   const t = await call('ada', 'POST', '/tasks', { title: 'Shared work', assignee_ids: [eve, ids.ben] });
@@ -415,7 +416,7 @@ test('admins can replace all backups with one fresh backup', async () => {
 });
 
 test('teams are completely separate, and one person can be in several', async () => {
-  const z = await call(null, 'POST', '/auth/register', { name: 'Zed Other', email: 'zed@x.com', password: 'password1' });
+  const z = await call(null, 'POST', '/auth/register', { name: 'Zed Other', email: 'zed@x.com', password: 'mango river lantern' });
   tokens.zed = z.data.token;
   const other = (await call('zed', 'POST', '/teams', { name: 'Other Co' }, null)).data.team.id;
   const secret = await call('zed', 'POST', '/tasks', { title: 'Other Co secret' }, other);
@@ -755,7 +756,7 @@ test('forgotten password: emailed one-hour link, works once, signs out other dev
 
 test('people can delete their own account (and teams only they belong to)', async () => {
   const boot = await call('ada', 'GET', '/bootstrap');
-  const reg = await call(null, 'POST', '/auth/register', { name: 'Gina Gone', email: 'gina@x.com', password: 'password1', invite_code: boot.data.team.invite_code });
+  const reg = await call(null, 'POST', '/auth/register', { name: 'Gina Gone', email: 'gina@x.com', password: 'mango river lantern', invite_code: boot.data.team.invite_code });
   tokens.gina = reg.data.token;
   const solo = (await call('gina', 'POST', '/teams', { name: 'Gina Solo' }, null)).data.team.id;
   await call('gina', 'POST', '/tasks', { title: 'Gina secret plan' }, solo);
@@ -764,19 +765,19 @@ test('people can delete their own account (and teams only they belong to)', asyn
   const plan = (await call('gina', 'GET', '/me/deletion', undefined, null)).data.teams;
   assert.deepEqual(plan.map((t) => [t.name, t.action]).sort(), [['Clinic Crew', 'leave'], ['Gina Solo', 'delete_team']]);
   assert.equal((await call('gina', 'DELETE', '/me', { password: 'wrong' }, null)).status, 403);
-  assert.equal((await call('gina', 'DELETE', '/me', { password: 'password1', erase_content: true }, null)).status, 200);
+  assert.equal((await call('gina', 'DELETE', '/me', { password: 'mango river lantern', erase_content: true }, null)).status, 200);
   assert.equal((await call('gina', 'GET', '/me', undefined, null)).status, 401, 'signed out');
-  assert.equal((await call(null, 'POST', '/auth/login', { email: 'gina@x.com', password: 'password1' }, null)).status, 401, 'account gone');
+  assert.equal((await call(null, 'POST', '/auth/login', { email: 'gina@x.com', password: 'mango river lantern' }, null)).status, 401, 'account gone');
   assert.ok(!fs.existsSync(path.join(dataDir, 'teams', `${solo}.db`)), 'her solo team is erased');
   assert.equal((await call('ada', 'GET', `/conversations/${dm.id}/messages`)).data.length, 0, 'her messages are erased');
   assert.ok(!(await call('ada', 'GET', '/bootstrap')).data.users.some((u) => u.name === 'Gina Gone'));
   // The only admin of a team with other people must hand over first
-  const z = await call(null, 'POST', '/auth/register', { name: 'Zoe Boss', email: 'zoe@x.com', password: 'password1' });
+  const z = await call(null, 'POST', '/auth/register', { name: 'Zoe Boss', email: 'zoe@x.com', password: 'mango river lantern' });
   tokens.zoe = z.data.token;
   const zt = (await call('zoe', 'POST', '/teams', { name: 'Zoe Inc' }, null)).data.team.id;
   const zc = (await call('zoe', 'GET', '/bootstrap', undefined, zt)).data.team.invite_code;
   await call('ben', 'POST', '/teams/join', { code: zc }, null);
-  const r = await call('zoe', 'DELETE', '/me', { password: 'password1' }, null);
+  const r = await call('zoe', 'DELETE', '/me', { password: 'mango river lantern' }, null);
   assert.equal(r.status, 409);
   assert.match(r.data.error, /Zoe Inc/);
 });
@@ -911,4 +912,157 @@ test('operator status: hidden without the token, counts only with it', async () 
   assert.ok(s.accounts > 0 && s.teams > 0 && s.version);
   assert.ok(Array.isArray(s.checks) && s.checks.some((c) => c.what === 'Off-site backups' && !c.ok));
   assert.ok(!JSON.stringify(s).includes('@example'), 'no email addresses or names');
+});
+
+// RFC 6238 code from a base32 secret (what an authenticator app shows)
+function totp(secret, offset = 0) {
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = 0, value = 0; const bytes = [];
+  for (const ch of secret.replace(/=+$/, '')) { value = (value << 5) | A.indexOf(ch); bits += 5; if (bits >= 8) { bytes.push((value >>> (bits - 8)) & 255); bits -= 8; } }
+  const msg = Buffer.alloc(8); msg.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000) + offset));
+  const h = crypto.createHmac('sha1', Buffer.from(bytes)).update(msg).digest();
+  const o = h[h.length - 1] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0');
+}
+
+test('passwords: the most common ones and your own name or email are refused', async () => {
+  for (const pw of ['password123', 'Password@123', '12345678', 'india@123', 'qqqqqqqq', 'hari.k-2026']) {
+    const r = await call(null, 'POST', '/auth/register', { name: 'Hari K', email: 'hari.k-2026@x.com', password: pw });
+    assert.equal(r.status, 400, pw);
+  }
+});
+
+test('devices: each sign-in is listed, can be signed out on its own, and sign-out ends it', async () => {
+  const s1 = await call(null, 'POST', '/auth/login', { email: 'ada@x.com', password: 'mango river lantern' }, null);
+  const other = s1.data.token;
+  const list = (await call('ada', 'GET', '/me/sessions', undefined, null)).data;
+  assert.ok(list.length >= 2 && list.some((s) => s.current));
+  assert.ok(list.every((s) => !/\d+\.\d+\.\d+\.\d+$/.test(s.ip)), 'addresses are shortened');
+  const otherSid = list.find((s) => !s.current && s.created_at === list.filter((x) => !x.current).map((x) => x.created_at).sort().at(-1)).id;
+  assert.equal((await call('ada', 'DELETE', `/me/sessions/${otherSid}`, undefined, null)).status, 200);
+  const after = await fetch(`${BASE}/me`, { headers: { Authorization: `Bearer ${other}` } });
+  assert.equal(after.status, 401, 'that device is signed out');
+  assert.equal((await call('ada', 'GET', '/me', undefined, null)).status, 200, 'this one is not');
+});
+
+test('two-step sign-in: set up with an authenticator, sign in with a code once, recovery codes, team policy', async () => {
+  const reg = await call(null, 'POST', '/auth/register', { name: 'Tara Two', email: 'tara@x.com', password: 'blue kite morning', invite_code: (await call('ada', 'GET', '/bootstrap')).data.team.invite_code });
+  tokens.tara = reg.data.token;
+  assert.equal((await call('tara', 'POST', '/me/2fa/setup', { password: 'nope' }, null)).status, 403);
+  const setup = (await call('tara', 'POST', '/me/2fa/setup', { password: 'blue kite morning' }, null)).data;
+  assert.match(setup.otpauth, /^otpauth:\/\/totp\/X-factor(:|%3A)tara%40x\.com\?secret=[A-Z2-7]+&issuer=X-factor/);
+  assert.equal((await call('tara', 'POST', '/me/2fa/enable', { code: '000000' }, null)).status, 400);
+  const on = (await call('tara', 'POST', '/me/2fa/enable', { code: totp(setup.secret) }, null)).data;
+  assert.equal(on.recovery_codes.length, 10);
+  assert.equal((await call('tara', 'GET', '/me', undefined, null)).data.two_factor, true);
+  // Password alone is not enough any more
+  const step1 = (await call(null, 'POST', '/auth/login', { email: 'tara@x.com', password: 'blue kite morning' }, null)).data;
+  assert.equal(step1.two_factor, true);
+  assert.equal(step1.token, undefined);
+  assert.equal((await call(null, 'POST', '/auth/2fa', { ticket: step1.ticket, code: '123456' }, null)).status, 401);
+  // The current code was already used to turn it on, so use the next one (allowed: one step of drift)
+  const ok = await call(null, 'POST', '/auth/2fa', { ticket: step1.ticket, code: totp(setup.secret, 1) }, null);
+  assert.equal(ok.status, 200);
+  assert.ok(ok.data.token);
+  tokens.tara = ok.data.token;
+  const again = (await call(null, 'POST', '/auth/login', { email: 'tara@x.com', password: 'blue kite morning' }, null)).data;
+  assert.equal((await call(null, 'POST', '/auth/2fa', { ticket: again.ticket, code: totp(setup.secret, 1) }, null)).status, 401, 'a code works once');
+  const rec = await call(null, 'POST', '/auth/2fa', { ticket: again.ticket, code: on.recovery_codes[0].toLowerCase() }, null);
+  assert.equal(rec.status, 200);
+  assert.equal(rec.data.used_recovery_code, true);
+  const third = (await call(null, 'POST', '/auth/login', { email: 'tara@x.com', password: 'blue kite morning' }, null)).data;
+  assert.equal((await call(null, 'POST', '/auth/2fa', { ticket: third.ticket, code: on.recovery_codes[0] }, null)).status, 401, 'a recovery code works once');
+  assert.equal((await call(null, 'POST', '/auth/2fa', { ticket: 'forged.ticket.value', code: '123456' }, null)).status, 401);
+  // Team policy: an admin without two-step can't require it; with it, members without it are stopped
+  assert.equal((await call('ada', 'PATCH', '/team', { require_2fa: true })).status, 400);
+  const adaSetup = (await call('ada', 'POST', '/me/2fa/setup', { password: 'mango river lantern' }, null)).data;
+  const adaCodes = (await call('ada', 'POST', '/me/2fa/enable', { code: totp(adaSetup.secret) }, null)).data.recovery_codes;
+  tokens.ada = (await call(null, 'POST', '/auth/2fa', { ticket: (await call(null, 'POST', '/auth/login', { email: 'ada@x.com', password: 'mango river lantern' }, null)).data.ticket, code: totp(adaSetup.secret, 1) }, null)).data.token;
+  assert.equal((await call('ada', 'PATCH', '/team', { require_2fa: true })).status, 200);
+  const blocked = await call('ben', 'GET', '/bootstrap');
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.data.reason, 'needs_2fa');
+  assert.equal((await call('tara', 'GET', '/bootstrap')).status, 200);
+  // The audit log saw it
+  const log = (await call('ada', 'GET', '/admin/audit')).data;
+  assert.ok(log.some((e) => e.action === 'policy.2fa_required' && e.actor_name === 'Ada Admin'));
+  assert.ok(log.some((e) => e.action === 'member.joined' && e.detail.user === 'Tara Two'));
+  assert.equal((await call('tara', 'GET', '/admin/audit')).status, 403);
+  // Back to normal for the other tests; Ada turns two-step off with a code
+  await call('ada', 'PATCH', '/team', { require_2fa: false });
+  assert.equal((await call('ada', 'POST', '/me/2fa/disable', { password: 'mango river lantern', code: '000000' }, null)).status, 403);
+  assert.equal((await call('ada', 'POST', '/me/2fa/disable', { password: 'mango river lantern', code: adaCodes[3] }, null)).status, 200);
+  assert.equal((await call('ben', 'GET', '/bootstrap')).status, 200);
+});
+
+test('a sign-in from a new kind of device emails the person', async () => {
+  await call(null, 'POST', '/auth/register', { name: 'Lila Login', email: 'lila@x.com', password: 'quiet orange harbour' }, null);
+  const before = fs.existsSync(path.join(dataDir, 'mail.log')) ? fs.readFileSync(path.join(dataDir, 'mail.log'), 'utf8').split('\n').length : 0;
+  await fetch(`${BASE}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '10.20.30.40', 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) Chrome/130.0 Mobile Safari/537.36' }, body: JSON.stringify({ email: 'lila@x.com', password: 'quiet orange harbour' }) });
+  await new Promise((r) => setTimeout(r, 300));
+  const lines = fs.readFileSync(path.join(dataDir, 'mail.log'), 'utf8').trim().split('\n').slice(before - 1).map((l) => JSON.parse(l));
+  const alert = lines.find((m) => m.subject === 'New sign-in to your X-factor account' && m.to === 'lila@x.com');
+  assert.ok(alert, 'alert sent');
+  assert.match(alert.text, /Chrome on Android/);
+  assert.match(alert.text, /IST/);
+  assert.match(alert.text, /10\.20\.30\.x/, 'the address is shortened');
+});
+
+test('files are encrypted on the server disk and come back unchanged', async () => {
+  const t = await call('ada', 'POST', '/tasks', { title: 'Secret file task' });
+  const secret = Buffer.from('PAN ABCDE1234F · Aadhaar 1234 5678 9012 · confidential salary sheet');
+  const up = await fetch(`${BASE}/tasks/${t.data.id}/attachments`, { method: 'POST', headers: { Authorization: `Bearer ${tokens.ada}`, 'X-Team': String(ids.team), 'Content-Type': 'application/octet-stream', 'X-File-Name': 'salaries.txt', 'X-File-Type': 'text/plain' }, body: secret }).then((r) => r.json());
+  const dir = path.join(dataDir, 'files', `team-${ids.team}`);
+  const onDisk = fs.readdirSync(dir).map((f) => fs.readFileSync(path.join(dir, f)));
+  assert.ok(onDisk.length > 0);
+  assert.ok(onDisk.every((b) => !b.includes(Buffer.from('ABCDE1234F'))), 'no plain text on disk');
+  assert.ok(onDisk.some((b) => b.subarray(0, 4).toString() === 'XFS1'));
+  const back = Buffer.from(await (await fetch(`${BASE}/attachments/${up.id}`, { headers: { Authorization: `Bearer ${tokens.ada}`, 'X-Team': String(ids.team) } })).arrayBuffer());
+  assert.ok(back.equals(secret));
+  assert.ok(fs.existsSync(path.join(dataDir, '.data-key')), 'the key lives outside the databases');
+});
+
+test('locked notebook pages: the server keeps only the sealed copy, and history of the readable text is removed', async () => {
+  const nb = (await call('ada', 'POST', '/notebooks', { title: 'HR', visibility: 'private', first_page: { title: 'Salaries', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Ravi 12 lakh' }] }] } } })).data;
+  const pg = (await call('ada', 'GET', `/pages/${nb.first_page_id}`)).data;
+  await call('ada', 'PATCH', `/pages/${pg.id}`, { content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Ravi 13 lakh' }] }] }, base_version: pg.version });
+  const sealed = { v: 1, salt: crypto.randomBytes(16).toString('base64'), iv: crypto.randomBytes(12).toString('base64'), data: crypto.randomBytes(64).toString('base64'), iter: 310000, hint: 'the usual' };
+  assert.equal((await call('ada', 'PATCH', `/pages/${pg.id}`, { locked: { ...sealed, iter: 10 } })).status, 400);
+  const locked = (await call('ada', 'PATCH', `/pages/${pg.id}`, { locked: sealed })).data;
+  assert.equal(locked.locked, true);
+  assert.deepEqual(locked.content, { type: 'doc', content: [] });
+  assert.equal(locked.lock.hint, 'the usual');
+  assert.equal((await call('ada', 'GET', `/pages/${pg.id}/versions`)).data.length, 0, 'no readable history left');
+  assert.equal((await call('ada', 'GET', '/search?q=lakh')).data.pages.length, 0, 'not searchable');
+  const exp = (await call('ada', 'GET', '/me/export', undefined, null)).data;
+  assert.ok(!JSON.stringify(exp).includes('lakh'));
+  const open = (await call('ada', 'PATCH', `/pages/${pg.id}`, { locked: null, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'unlocked again' }] }] } })).data;
+  assert.equal(open.locked, false);
+  assert.equal(open.lock, null);
+});
+
+test('India: compliance starter with GST/TDS dates that repeat, and the team calendar of working days and holidays', async () => {
+  const r = await call('ada', 'POST', '/team/starter', { key: 'india_compliance' });
+  assert.equal(r.status, 201);
+  const tasks = (await call('ada', 'GET', '/tasks')).data.filter((t) => t.project_id === r.data.project_id);
+  const g = tasks.find((t) => t.title.startsWith('File GSTR-3B'));
+  assert.ok(g, 'GSTR-3B task');
+  assert.equal(g.due_date.slice(8), '20');
+  assert.equal(g.recurrence, 'monthly');
+  const adv = tasks.find((t) => t.title.startsWith('Pay advance tax'));
+  assert.match(adv.due_date, /-(06|09|12|03)-15$/);
+  assert.equal(adv.recurrence, 'quarterly');
+  assert.equal(tasks.find((t) => t.title.startsWith('File income-tax')).recurrence, 'yearly');
+  // Calendar
+  assert.deepEqual((await call('ada', 'GET', '/team/calendar')).data.work_days, [1, 2, 3, 4, 5]);
+  assert.equal((await call('ben', 'PUT', '/team/calendar', { work_days: [1], holidays: [] })).status, 403);
+  assert.equal((await call('ada', 'PUT', '/team/calendar', { work_days: [], holidays: [] })).status, 400);
+  const cal = (await call('ada', 'PUT', '/team/calendar', { work_days: [1, 2, 3, 4, 5, 6], holidays: [{ date: '2027-01-26', name: 'Republic Day' }, { date: '2026-08-15', name: 'Independence Day' }] })).data;
+  assert.deepEqual(cal.work_days, [1, 2, 3, 4, 5, 6]);
+  assert.equal(cal.holidays[0].name, 'Independence Day', 'sorted by date');
+  assert.deepEqual((await call('ben', 'GET', '/bootstrap')).data.calendar, cal);
+  // Repeating every quarter / year works for any task
+  const q = (await call('ada', 'POST', '/tasks', { title: 'Board meeting', due_date: '2026-12-15', recurrence: 'quarterly' })).data;
+  await call('ada', 'PATCH', `/tasks/${q.id}`, { status: 'done' });
+  assert.ok((await call('ada', 'GET', '/tasks')).data.some((t) => t.title === 'Board meeting' && t.due_date === '2027-03-15' && t.status !== 'done'));
 });

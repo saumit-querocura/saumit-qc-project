@@ -37,9 +37,12 @@ const RINGBACK = [[440, 0, 1.0]];
 // The microphone, camera and speakers someone picked (remembered on this device)
 const DEV_KEY = 'qc.callDevices';
 export const savedDevices = () => { try { return JSON.parse(localStorage.getItem(DEV_KEY)) || {}; } catch { return {}; } };
+export const dataSaver = () => !!savedDevices().saver;
 const saveDevice = (kind, id) => { try { localStorage.setItem(DEV_KEY, JSON.stringify({ ...savedDevices(), [kind]: id })); } catch { /* ignore */ } };
 const AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
 const VIDEO = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } };
+// Data saver (mobile data / slow connections): small, slower video and lean audio, roughly 6x less data
+const SAVER_VIDEO = { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 15 } };
 const pick = (id) => (id ? { deviceId: { ideal: id } } : {});
 
 async function getMedia(video) {
@@ -47,7 +50,7 @@ async function getMedia(video) {
   try {
     return await navigator.mediaDevices.getUserMedia({
       audio: { ...AUDIO, ...pick(d.mic) },
-      video: video ? { ...VIDEO, ...pick(d.cam) } : false,
+      video: video ? { ...(d.saver ? SAVER_VIDEO : VIDEO), ...pick(d.cam) } : false,
     });
   } catch (e) {
     if (video) { try { return await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { /* fall through */ } }
@@ -243,7 +246,8 @@ export function CallLayer() {
   /** Sharper video: bitrate by number of people, smooth motion for cameras and crisp text for screens. */
   const tuneSenders = () => {
     const n = Math.max(1, pcs.current.size);
-    const camKbps = n === 1 ? 2500 : n === 2 ? 1500 : n <= 4 ? 900 : 600;
+    const saver = dataSaver();
+    const camKbps = saver ? (n <= 2 ? 350 : 220) : n === 1 ? 2500 : n === 2 ? 1500 : n <= 4 ? 900 : 600;
     pcs.current.forEach((pc) => {
       for (const sender of pc.getSenders()) {
         const kind = sender.track?.kind;
@@ -252,8 +256,8 @@ export function CallLayer() {
           const p = sender.getParameters();
           if (!p.encodings?.length) p.encodings = [{}];
           const screen = kind === 'video' && sender.track === screenTrack.current;
-          p.encodings[0].maxBitrate = kind === 'audio' ? 64000 : (screen ? 2500 : camKbps) * 1000;
-          if (kind === 'video') { p.encodings[0].maxFramerate = screen ? 15 : 30; p.degradationPreference = screen ? 'maintain-resolution' : 'balanced'; }
+          p.encodings[0].maxBitrate = kind === 'audio' ? (saver ? 24000 : 64000) : (screen ? (saver ? 600 : 2500) : camKbps) * 1000;
+          if (kind === 'video') { p.encodings[0].maxFramerate = screen ? (saver ? 5 : 15) : saver ? 15 : 30; p.degradationPreference = screen ? 'maintain-resolution' : 'balanced'; }
           if (kind === 'audio') p.encodings[0].priority = 'high';
           sender.setParameters(p).catch(() => {});
         } catch { /* older browsers */ }
@@ -394,6 +398,7 @@ export function CallLayer() {
   /** Switch to another microphone or camera mid-call, without anyone noticing a drop. */
   const switchDevice = async (kind, deviceId) => {
     try {
+      if (kind === 'saver') { saveDevice('saver', deviceId); tuneSenders(); toast(deviceId ? 'Data saver on: calls use much less data' : 'Data saver off'); return; }
       if (kind === 'speaker') {
         saveDevice('speaker', deviceId);
         await Promise.all([...document.querySelectorAll('.call-panel audio, .call-mini audio')].map((a) => a.setSinkId?.(deviceId).catch(() => {})));
@@ -642,6 +647,7 @@ function DevicePicker({ current, onPick }) {
       {group('audioinput', 'mic', 'Microphone', 'mic')}
       {group('videoinput', 'cam', 'Camera', 'video')}
       {canSpeaker && group('audiooutput', 'speaker', 'Speakers', 'bell')}
+      <label className="cp-saver"><input type="checkbox" defaultChecked={dataSaver()} onChange={(e) => onPick('saver', e.target.checked)} /><span><b>Data saver</b> · for mobile data or a slow connection (smaller video, much less data)</span></label>
       <div className="hint" style={{ color: 'rgba(255,255,255,0.55)', fontSize: 11.5 }}>Your choice is remembered for next time.</div>
     </>
   );

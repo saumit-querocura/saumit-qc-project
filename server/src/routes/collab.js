@@ -8,6 +8,7 @@ import { sendToUserInTeam } from '../realtime.js';
 import { pushToUser } from '../push.js';
 import { currentTeam } from '../db.js';
 import { pageAccess, searchPages } from './notebooks.js';
+import { seal, unseal } from '../security.js';
 import { getTask, logActivity, broadcastTask, notify, extractMentions, hydrate } from '../services.js';
 
 const r = Router();
@@ -48,7 +49,7 @@ export function saveUpload(req) {
   const mime = /^[\w.+-]+\/[\w.+-]+$/.test(String(req.headers['x-file-type'] || '')) ? String(req.headers['x-file-type']).toLowerCase() : 'application/octet-stream';
   const stored = `${Date.now().toString(36)}-${crypto.randomBytes(12).toString('hex')}`;
   fs.mkdirSync(filesDir(), { recursive: true });
-  fs.writeFileSync(filePath(stored), buf);
+  fs.writeFileSync(filePath(stored), seal(buf)); // encrypted at rest (AES-256-GCM with the server's data key)
   return { name: cleanName(name), mime, size: buf.length, stored };
 }
 export const upload = raw({ type: () => true, limit: MAX_FILE + 1024 });
@@ -85,7 +86,10 @@ r.get('/attachments/:id', (req, res) => {
   res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(a.name)}`);
   res.setHeader('Cache-Control', 'private, max-age=3600');
-  fs.createReadStream(p).pipe(res);
+  let body;
+  try { body = unseal(fs.readFileSync(p)); } catch { return bad(res, 'That file could not be decrypted on this server', 500); }
+  res.setHeader('Content-Length', String(body.length));
+  res.end(body);
 });
 
 r.delete('/attachments/:id', (req, res) => {

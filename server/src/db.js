@@ -376,6 +376,19 @@ function initTeamSchema(d) {
   `);
 
   addColumn('attachments', 'page_id', 'page_id INTEGER REFERENCES notebook_pages(id) ON DELETE CASCADE');
+  // Security events admins can review (who changed what, when)
+  d.exec(`CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    actor_id INTEGER,
+    actor_name TEXT,
+    action TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '{}',
+    ip TEXT NOT NULL DEFAULT ''
+  );
+  CREATE INDEX IF NOT EXISTS idx_audit_at ON audit_log(at)`);
+  // Locked (end-to-end encrypted) notebook pages; India: work week and holidays per team
+  addColumn('notebook_pages', 'locked', 'locked TEXT');
 }
 
 // ---- one open database per team, and the "current team" for this request ---
@@ -385,7 +398,7 @@ export const teamDbPath = (teamId) => path.join(TEAMS_DIR, `${Number(teamId)}.db
 // With thousands of teams, keep only the most recently used databases open; the rest reopen on demand.
 const MAX_OPEN = Number(process.env.QC_OPEN_TEAMS || 500);
 // Bump whenever initTeamSchema changes (new tables or columns)
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 export function teamDb(teamId) {
   const id = Number(teamId);
   let d = pool.get(id);

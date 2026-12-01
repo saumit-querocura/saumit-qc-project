@@ -24,7 +24,7 @@ One server hosts every team. **The cost does not depend on the number of compani
 
 1. Install the Fly command line tool and sign in: `fly auth login`.
 2. In this folder, run `fly launch --no-deploy --copy-config`, then choose an app name and update `app =` in `fly.toml`.
-3. Create the data disk: `fly volumes create xfactor_data --size 1 --region gru` (use the region from `fly.toml`).
+3. Create the data disk: `fly volumes create xfactor_data --size 1 --region bom` (use the region from `fly.toml`).
 4. Deploy: `fly deploy`. Your address will be `https://<app-name>.fly.dev`. You can add your own domain later with `fly certs add app.yourdomain.com`.
 5. In GitHub, go to **Settings → Secrets and variables → Actions → Variables** and add `XFACTOR_CLOUD_URL` with that address. The Store app connects to it.
 

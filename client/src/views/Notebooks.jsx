@@ -7,6 +7,7 @@ import { Avatar, AvatarStack, Icon, Modal } from '../components/ui.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { COVERS, EMOJI, TEMPLATES } from '../components/noteTemplates.js';
 import { celebrate } from '../celebrate.js';
+import { newLock, open as openSealed, seal as sealPage, deriveKey, unlocked } from '../components/pageLock.js';
 
 // The editor is large, so it loads the first time a page is opened
 const NoteEditor = lazy(() => import('../components/NoteEditor.jsx'));
@@ -294,7 +295,7 @@ function TreeItem({ p, depth, current, open, canEdit, onAdd, onMove }) {
         }}
         onClick={() => open(p.id)}>
         <button className={`nb-caret ${p.children.length ? '' : 'none'}`} onClick={(e) => { e.stopPropagation(); setExpanded(!expanded); }} aria-label={expanded ? 'Collapse' : 'Expand'}><Icon name={expanded ? 'down' : 'chevron'} size={10} /></button>
-        <span className="nb-page-icon">{p.icon || '📄'}</span>
+        <span className="nb-page-icon">{p.icon || '📄'}</span>{p.locked && <span className="nb-lock-mini" title="Locked">🔒</span>}
         <span className="nb-page-title">{p.title || 'Untitled'}</span>
         {canEdit && <button className="nb-page-add" title="Add a page inside" aria-label="Add a page inside" onClick={(e) => { e.stopPropagation(); onAdd(p.id); }}><Icon name="plus" size={11} /></button>}
       </div>
@@ -325,9 +326,16 @@ function PageView({ id, nb, canEdit, reloadNb, onDeleted }) {
   const lastLocal = useRef(0);
   const checkAll = useRef(null);
 
+  const [lockModal, setLockModal] = useState(false);
+  // A locked page is opened here with the key unlocked in this window, or waits for the passphrase
   const load = useCallback(async () => {
     const p = await api(`/pages/${id}`);
     version.current = p.version;
+    if (p.lock) {
+      const k = unlocked.get(id);
+      p.needsUnlock = true;
+      if (k) { try { p.content = await openSealed(k.key, p.lock); p.needsUnlock = false; } catch { unlocked.delete(id); } }
+    }
     setPage(p); setTitle(p.title);
     return p;
   }, [id]);
@@ -340,9 +348,13 @@ function PageView({ id, nb, canEdit, reloadNb, onDeleted }) {
     pending.current = null;
     setStatus('saving');
     try {
-      const out = await api(`/pages/${id}`, { method: 'PATCH', body: { ...body, ...(force ? {} : { base_version: version.current }) } });
+      // Locked page: seal it in the browser; the readable text never leaves this device
+      let send = body;
+      const k = unlocked.get(id);
+      if (body.content && k) { const { content, ...rest } = body; send = { ...rest, locked: await sealPage(k, content) }; }
+      const out = await api(`/pages/${id}`, { method: 'PATCH', body: { ...send, ...(force ? {} : { base_version: version.current }) } });
       version.current = out.version;
-      setPage((p) => ({ ...p, ...out, content: p?.content }));
+      setPage((p) => ({ ...p, ...out, content: p?.content, needsUnlock: false }));
       setStatus(pending.current ? 'saving' : 'saved');
       if (body.title !== undefined) reloadNb();
     } catch (e) {
@@ -397,6 +409,16 @@ function PageView({ id, nb, canEdit, reloadNb, onDeleted }) {
   useEffect(() => { if (page) { setToc(headingsOf(page.content)); const b = countChecks(page.content); checkAll.current = b.total > 0 && b.done === b.total; } }, [page?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!page) return <div className="hint" style={{ padding: 30 }}>Loading page…</div>;
+  if (page.needsUnlock) return <UnlockPage page={page} onUnlocked={(k, doc) => { unlocked.set(id, k); setPage({ ...page, content: doc, needsUnlock: false }); }} />;
+  const lockNow = async () => { await flush(); unlocked.delete(id); setPage(null); load().catch(() => {}); };
+  const removeLock = async () => {
+    try {
+      await flush();
+      const out = await api(`/pages/${id}`, { method: 'PATCH', body: { locked: null, content: ed.current?.editor?.getJSON() || page.content, base_version: version.current } });
+      unlocked.delete(id); version.current = out.version; setPage({ ...page, ...out, content: page.content }); reloadNb();
+      toast('The lock was removed. The page is readable by everyone who can open this notebook.');
+    } catch (e) { toast(e.message, 'error'); }
+  };
   const setIcon = (icon) => { setPage({ ...page, icon }); setIconOpen(false); api(`/pages/${id}`, { method: 'PATCH', body: { icon } }).then(reloadNb).catch((e) => toast(e.message, 'error')); };
   const setCover = (cover) => { setPage({ ...page, cover }); api(`/pages/${id}`, { method: 'PATCH', body: { cover } }).catch((e) => toast(e.message, 'error')); };
   const exportMd = async () => {
@@ -436,11 +458,12 @@ function PageView({ id, nb, canEdit, reloadNb, onDeleted }) {
           <span className="spacer" />
           {toc.length >= 2 && <Contents toc={toc} />}
           <button className={`icon-btn ${page.favourite ? 'fav-on' : ''}`} title={page.favourite ? 'Remove from favourites' : 'Add to favourites'} onClick={fav}>{page.favourite ? '★' : '☆'}</button>
-          <button className="icon-btn" title="Page history" onClick={() => setHistory(true)}><Icon name="clock" size={15} /></button>
+          {page.lock ? <span className="nb-locked-tag" title="End-to-end encrypted with a passphrase">🔒 Locked</span> : <button className="icon-btn" title="Page history" onClick={() => setHistory(true)}><Icon name="clock" size={15} /></button>}
           <PageMenu canEdit={canEdit} style={pageStyle} setStyle={(s) => { setPageStyle(s); try { localStorage.setItem(`qc.nbstyle.${id}`, s); } catch { /* ignore */ } }}
             wide={wide} setWide={(w) => { setWide(w); try { localStorage.setItem('qc.nbwide', w ? '1' : '0'); } catch { /* ignore */ } }}
             hasCover={coverKey && coverKey !== 'none'} addCover={() => setCover(Object.keys(COVERS)[(Math.random() * 10) | 0])}
-            onExport={exportMd} onPrint={() => window.print()} onDuplicate={duplicate} onDelete={del} onCopy={copyLink} />
+            onExport={exportMd} onPrint={() => window.print()} onDuplicate={duplicate} onDelete={del} onCopy={copyLink}
+            locked={!!page.lock} onLock={() => setLockModal(true)} onLockNow={lockNow} onUnlockForGood={removeLock} />
         </div>
         {conflict && (
           <div className="nb-banner warn">
@@ -477,6 +500,15 @@ function PageView({ id, nb, canEdit, reloadNb, onDeleted }) {
             onUpload={async (file) => { try { const r = await uploadFile(`/pages/${id}/images`, file); return r.id; } catch (e) { toast(e.message, 'error'); return null; } }} />
         </Suspense>
       </div>
+      {lockModal && <LockModal onClose={() => setLockModal(false)} onLock={async (pass, hint) => {
+        await flush();
+        const k = await newLock(pass, hint);
+        const sealed = await sealPage(k, ed.current?.editor?.getJSON() || page.content);
+        const out = await api(`/pages/${id}`, { method: 'PATCH', body: { locked: sealed, base_version: version.current } });
+        unlocked.set(id, k); version.current = out.version;
+        setPage({ ...page, ...out, content: page.content, needsUnlock: false }); setLockModal(false); reloadNb();
+        toast('🔒 Page locked. Only people who know the passphrase can read it.', 'success');
+      }} />}
       {history && <HistoryModal id={id} onClose={() => setHistory(false)} canEdit={canEdit} onRestored={(p) => { version.current = p.version; setPage(p); setTitle(p.title); ed.current?.setContent(p.content); setHistory(false); toast('Earlier version restored. You can undo this in history too', 'success'); }} />}
     </article>
   );
@@ -504,7 +536,59 @@ function Contents({ toc }) {
   );
 }
 
-function PageMenu({ canEdit, style, setStyle, wide, setWide, hasCover, addCover, onExport, onPrint, onDuplicate, onDelete, onCopy }) {
+/** Ask for the passphrase of a locked page and open it here in the browser. */
+function UnlockPage({ page, onUnlocked }) {
+  const [pass, setPass] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const go = async (e) => {
+    e.preventDefault(); setBusy(true); setErr('');
+    try {
+      const key = await deriveKey(pass, page.lock.salt, page.lock.iter);
+      const doc = await openSealed(key, page.lock);
+      onUnlocked({ key, salt: page.lock.salt, iter: page.lock.iter, hint: page.lock.hint }, doc);
+    } catch { setErr('That passphrase is not right.'); } finally { setBusy(false); }
+  };
+  return (
+    <div className="nb-unlock">
+      <form className="nb-unlock-card" onSubmit={go}>
+        <div className="nb-unlock-ico">🔒</div>
+        <h2>{page.icon ? `${page.icon} ` : ''}{page.title || 'Untitled'}</h2>
+        <p className="hint">This page is end-to-end encrypted. Enter its passphrase to read it. It is opened here on your device; the server can't read it.</p>
+        {page.lock.hint && <p className="hint">Hint: <i>{page.lock.hint}</i></p>}
+        <input className="input" type="password" autoFocus value={pass} onChange={(e) => setPass(e.target.value)} placeholder="Passphrase" aria-label="Passphrase" autoComplete="off" />
+        {err && <div className="error-text">{err}</div>}
+        <button className="btn primary" disabled={busy || !pass}>{busy ? 'Opening…' : 'Unlock'}</button>
+      </form>
+    </div>
+  );
+}
+
+function LockModal({ onClose, onLock }) {
+  const [a, setA] = useState('');
+  const [b, setB] = useState('');
+  const [hint, setHint] = useState('');
+  const [ok, setOk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const problem = a.length < 8 ? 'Use at least 8 characters (a few words is best)' : a !== b ? 'The two passphrases are different' : hint && a.toLowerCase().includes(hint.toLowerCase()) ? "The hint can't contain the passphrase" : null;
+  return (
+    <Modal title="🔒 Lock this page" onClose={onClose} footer={<>
+      <button className="btn ghost" onClick={onClose}>Cancel</button>
+      <button className="btn primary" disabled={!!problem || !ok || busy} onClick={async () => { setBusy(true); setErr(''); try { await onLock(a, hint); } catch (e) { setErr(e.message); setBusy(false); } }}>{busy ? 'Locking…' : 'Lock page'}</button>
+    </>}>
+      <p className="hint" style={{ margin: 0 }}>The page will be encrypted on this device with your passphrase before it is saved. Nobody without the passphrase can read it: not teammates, not admins, not the server.</p>
+      <label className="field">Passphrase<input className="input" type="password" autoFocus value={a} onChange={(e) => setA(e.target.value)} autoComplete="new-password" placeholder="e.g. tiger mango rainbow" /></label>
+      <label className="field">Type it again<input className="input" type="password" value={b} onChange={(e) => setB(e.target.value)} autoComplete="new-password" /></label>
+      <label className="field">Hint <span className="hint" style={{ fontWeight: 500 }}>(optional, everyone with access can see it)</span><input className="input" value={hint} maxLength={100} onChange={(e) => setHint(e.target.value)} /></label>
+      {a && problem && <div className="error-text">{problem}</div>}
+      <label className="check-line warn-line"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /><span><b>If the passphrase is forgotten, this page can never be opened again.</b><small className="hint">X-factor cannot recover it. Share the passphrase in person with anyone who needs it. The title stays visible; images are encrypted on the server but not with the passphrase.</small></span></label>
+      {err && <div className="error-text">{err}</div>}
+    </Modal>
+  );
+}
+
+function PageMenu({ canEdit, style, setStyle, wide, setWide, hasCover, addCover, onExport, onPrint, onDuplicate, onDelete, onCopy, locked, onLock, onLockNow, onUnlockForGood }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -528,6 +612,8 @@ function PageMenu({ canEdit, style, setStyle, wide, setWide, hasCover, addCover,
           {item('🖨️ Print or save as PDF', onPrint)}
           {item('🔗 Copy page name', onCopy)}
           {canEdit && item('📑 Duplicate', onDuplicate)}
+          <hr />
+          {locked ? <>{item('🔒 Lock now (ask for the passphrase again)', onLockNow)}{canEdit && item('🔓 Remove the lock', onUnlockForGood)}</> : canEdit && item('🔒 Lock with a passphrase…', onLock)}
           {canEdit && <><hr />{item('🗑️ Delete page', onDelete, 'danger')}</>}
         </div>
       )}

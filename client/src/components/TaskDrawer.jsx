@@ -9,6 +9,7 @@ import { todayStr } from '../lib.js';
 import { confirmDelete } from './ConfirmDelete.jsx';
 import { DeadlineModal, Documents, DeadlineHistory, ProgressBlock, TransferModal } from './TaskExtras.jsx';
 import { ScheduleEditor } from './Schedule.jsx';
+import { offDay } from '../holidays.js';
 
 const FIELD_LABEL = { title: 'title', status: 'status', priority: 'priority', due_date: 'due date', project_id: 'project', estimate_hours: 'estimate', recurrence: 'repeat', description: 'description' };
 
@@ -134,6 +135,7 @@ export default function TaskDrawer({ id, onClose }) {
               {!t.assignee_ids.includes(me.id) && <button className="btn ghost sm" onClick={() => set({ assignee_ids: [...t.assignee_ids, me.id] })}>Assign to me</button>}
               {canTransfer && <button className="btn ghost sm" onClick={() => setTransfer(true)} title="Hand this task to someone else"><Icon name="transfer" size={13} /> Transfer</button>}
             </div>
+            {t.due_date && t.status !== 'done' && offDay(store.calendar, t.due_date) && <div className="offday-note">🪔 Due on {offDay(store.calendar, t.due_date)}, a day off for the team. Move it to the working day before?</div>}
             {showWhen && <ScheduleEditor compact value={{ start_date: t.start_date, start_time: t.start_time, due_date: t.due_date, due_time: t.due_time }} onChange={changeWhen} />}
             <ProgressBlock task={t} onSet={(progress) => set({ progress })} />
             <DeadlineHistory detail={detail} users={users} />
@@ -236,7 +238,7 @@ export default function TaskDrawer({ id, onClose }) {
             <div className="prow">
               <span>Repeat</span>
               <select className="bare-input" value={t.recurrence || ''} onChange={(e) => set({ recurrence: e.target.value || null })}>
-                <option value="">Never</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
+                <option value="">Never</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Every 3 months</option><option value="yearly">Yearly</option>
               </select>
             </div>
             {t.recurrence && <span className="hint">The next copy is created when this one is completed.</span>}

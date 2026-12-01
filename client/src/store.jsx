@@ -17,8 +17,9 @@ const initial = {
 
 function reducer(s, a) {
   switch (a.type) {
+    case 'calendar': return { ...s, calendar: a.calendar };
     case 'boot':
-      return { ...s, loaded: true, me: a.data.me, team: a.data.team, users: byId(a.data.users), projects: byId(a.data.projects),
+      return { ...s, loaded: true, calendar: a.data.calendar || { work_days: [1, 2, 3, 4, 5], holidays: [] }, me: a.data.me, team: a.data.team, users: byId(a.data.users), projects: byId(a.data.projects),
         labels: byId(a.data.labels), tasks: byId(a.tasks), online: a.data.online, timer: a.data.timer, unread: a.data.unread, templates: byId(a.data.templates || []), views: byId(a.data.views || []) };
     case 'reset': return initial;
     case 'conversations': return { ...s, conversations: byId(a.list) };
@@ -120,12 +121,24 @@ export function StoreProvider({ children }) {
   }, []);
 
   const signOut = useCallback(() => {
+    api('/auth/logout', { method: 'POST', retries: 0 }).catch(() => {}); // ends this device's session on the server
     disablePush();
     setToken(null);
     setAuthed(false);
     setTeams(null);
     dispatch({ type: 'reset' });
   }, []);
+
+  // The open team requires two-step sign-in and this person hasn't turned it on
+  const [needs2fa, setNeeds2fa] = useState(null);
+  useEffect(() => { setNeeds2fa(null); }, [teamId]);
+  useEffect(() => {
+    const h = (e) => setNeeds2fa(e.detail || {});
+    const t = (e) => toast(e.detail);
+    window.addEventListener('qc:needs-2fa', h);
+    window.addEventListener('qc:toast', t);
+    return () => { window.removeEventListener('qc:needs-2fa', h); window.removeEventListener('qc:toast', t); };
+  }, [toast]);
 
   // Removed from the open team, or it was deleted: go back to the team picker
   useEffect(() => {
@@ -266,6 +279,7 @@ export function StoreProvider({ children }) {
       else if (type === 'view:updated') dispatch({ type: 'view', view: payload });
       else if (type === 'view:deleted') dispatch({ type: 'view:deleted', id: payload.id });
       else if (type === 'team:updated') dispatch({ type: 'team', team: payload });
+      else if (type === 'team:calendar') dispatch({ type: 'calendar', calendar: payload });
       else if (type === 'activity') dispatch({ type: 'activity', entry: payload });
       else if (type === 'notification') {
         dispatch({ type: 'notification', n: payload });
@@ -481,7 +495,7 @@ export function StoreProvider({ children }) {
   }, [chooseTeam]);
 
   const value = {
-    ...s, authed, signedIn, signOut, teamId, teams, chooseTeam, loadTeams, setTeams, teamNotice, announceAchievements, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, ...actions,
+    ...s, authed, signedIn, signOut, needs2fa, teamId, teams, chooseTeam, loadTeams, setTeams, teamNotice, announceAchievements, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, ...actions,
     taskList: useMemo(() => Object.values(s.tasks), [s.tasks]),
     userList: useMemo(() => Object.values(s.users).sort((a, b) => a.name.localeCompare(b.name)), [s.users]),
     projectList: useMemo(() => Object.values(s.projects).sort((a, b) => a.name.localeCompare(b.name)), [s.projects]),

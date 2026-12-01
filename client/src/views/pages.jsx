@@ -10,6 +10,8 @@ import { InviteModal } from '../components/Launch.jsx';
 import { BrandingSettings, inviteFromUrl, inviteLink, parseInviteCode, TeamMark, TeamSettings } from '../components/Teams.jsx';
 import { appName, PRODUCT } from '../brand.js';
 import { startCall } from '../components/Calls.jsx';
+import { SecuritySettings, TeamSecurity } from '../components/Security.jsx';
+import { CalendarSettings } from '../components/CalendarSettings.jsx';
 import { CallSettings, DeleteAccount, EmailSettings, MyData, StarterSettings } from '../components/Onboarding.jsx';
 import { getLang, languages, setLang } from '../i18n.js';
 import { ACHIEVEMENTS, personalStats, setSound, soundOn, unlockedIds, chime } from '../achievements.js';
@@ -386,6 +388,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
                 <div className="invite">
                   <code>{team.invite_code}</code>
                   <button className="btn sm" onClick={() => { navigator.clipboard?.writeText(inviteLink(team.invite_code)); toast('Invite link copied'); }}><Icon name="link" size={13} /> Copy invite link</button>
+                  <a className="btn sm wa" href={`https://wa.me/?text=${encodeURIComponent(`Join ${team.name} on X-factor: ${inviteLink(team.invite_code)}`)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a>
                   <button className="btn sm ghost" onClick={() => confirm('Generate a new code? The old link and code will stop working.') && updateTeam({ regenerate_invite: true })}>Regenerate</button>
                 </div>
                 <span className="hint">Anyone with the link or code can join {team.name}. People who already use X-factor for another team just add this one.</span>
@@ -398,6 +401,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
 
         <UpdateSettings />
         <HostingSettings />
+        {isAdmin && <CalendarSettings />}
         {isAdmin && <BackupSettings />}
         {canManage && <ImportCsv />}
 
@@ -412,6 +416,8 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
             </div>
           </div>
         </section>
+        <SecuritySettings />
+        {isAdmin && <TeamSecurity />}
         <MyData />
         <DeleteAccount />
       </div>
@@ -479,6 +485,7 @@ export function Login() {
   const resetToken = (() => { try { return new URLSearchParams(location.search).get('reset'); } catch { return null; } })();
   const [mode, setMode] = useState(resetToken ? 'reset' : urlInvite ? 'register' : 'login');
   const [forgotSent, setForgotSent] = useState(false);
+  const [ticket, setTicket] = useState(null); // between the password and the two-step code
   const [f, setF] = useState({ name: '', email: '', password: '', invite_code: urlInvite || '' });
   const [invite, setInvite] = useState(null);
   useEffect(() => {
@@ -533,14 +540,23 @@ export function Login() {
       if (mode === 'reset') {
         const r = await api('/auth/reset', { method: 'POST', body: { token: resetToken, password: f.password } });
         try { history.replaceState(null, '', location.pathname); } catch { /* ignore */ }
+        if (r.two_factor) { setTicket(r.ticket); setMode('code'); return; }
         signedIn(r.token, r.teams);
         return;
       }
-      const body = mode === 'login' ? { email: f.email, password: f.password } : { ...f, invite_code: parseInviteCode(f.invite_code) || undefined };
-      const r = await api(mode === 'login' ? '/auth/login' : '/auth/register', { method: 'POST', body });
+      let r;
+      if (mode === 'code') {
+        r = await api('/auth/2fa', { method: 'POST', body: { ticket, code: f.code } });
+        if (r.used_recovery_code) setTimeout(() => window.dispatchEvent(new CustomEvent('qc:toast', { detail: 'You used a recovery code. Each one works once: make new ones in Settings → Security if you are running low.' })), 1500);
+      } else {
+        const body = mode === 'login' ? { email: f.email, password: f.password } : { ...f, invite_code: parseInviteCode(f.invite_code) || undefined };
+        r = await api(mode === 'login' ? '/auth/login' : '/auth/register', { method: 'POST', body });
+        // Two-step sign-in is on: ask for the code from the authenticator app
+        if (r.two_factor) { setTicket(r.ticket); setF((x) => ({ ...x, code: '' })); setMode('code'); return; }
+      }
       // Signing in from an invite link: join that team too
       const code = parseInviteCode(f.invite_code);
-      if (mode === 'login' && code.length >= 8) {
+      if ((mode === 'login' || mode === 'code') && code.length >= 8) {
         try {
           setToken(r.token);
           const j = await api('/teams/join', { method: 'POST', body: { code } });
@@ -614,7 +630,16 @@ export function Login() {
     );
   } else {
     body = (
-      mode === 'forgot' || mode === 'reset' ? (
+      mode === 'code' ? (
+        <form className="auth-card" onSubmit={submit}>
+          <h2>Two-step sign-in</h2>
+          <p className="hint" style={{ margin: 0 }}>Open your authenticator app (Google Authenticator, Microsoft Authenticator or similar) and enter the 6-digit code for X-factor. Lost your phone? Enter one of your recovery codes.</p>
+          <label className="field">Code<input className="input otp-input" required autoFocus inputMode="text" autoComplete="one-time-code" maxLength={12} value={f.code || ''} onChange={set('code')} placeholder="123 456" /></label>
+          {err && <div className="error-text">{err}</div>}
+          <button className="btn primary" style={{ justifyContent: 'center', padding: '11px' }} disabled={busy || !(f.code || '').trim()}>{busy ? 'Checking…' : 'Verify and sign in'}</button>
+          <div className="auth-switch"><button type="button" onClick={() => { setMode('login'); setErr(''); setTicket(null); }}>Back to sign in</button></div>
+        </form>
+      ) : mode === 'forgot' || mode === 'reset' ? (
         <form className="auth-card" onSubmit={submit}>
           <h2>{mode === 'reset' ? 'Choose a new password' : 'Forgot your password?'}</h2>
           {mode === 'forgot' && !forgotSent && <p className="hint" style={{ margin: 0 }}>{health?.password_reset ? "Enter your email and we'll send you a link to choose a new one." : "Password reset by email isn't set up on this server. Ask your team admin to set a temporary password for you (People → ⋯ → Reset password)."}</p>}

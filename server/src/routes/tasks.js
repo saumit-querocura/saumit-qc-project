@@ -25,7 +25,7 @@ function validate(body, partial) {
   }
   if ('status' in body && !STATUSES.includes(body.status)) return 'Unknown status';
   if ('priority' in body && !PRIORITIES.includes(body.priority)) return 'Unknown priority';
-  if ('recurrence' in body && body.recurrence && !['daily', 'weekly', 'monthly'].includes(body.recurrence)) return 'Unknown repeat option';
+  if ('recurrence' in body && body.recurrence && !['daily', 'weekly', 'monthly', 'quarterly', 'yearly'].includes(body.recurrence)) return 'Unknown repeat option';
   for (const k of ['due_date', 'start_date']) {
     if (body[k] && !/^\d{4}-\d{2}-\d{2}$/.test(body[k])) return `Invalid ${k.replace('_', ' ')}`;
   }
