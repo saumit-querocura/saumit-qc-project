@@ -7,18 +7,23 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
-import { openTeamCount } from './db.js';
+import { openTeamCount, currentTeamId, DATA_DIR, getSetting, setSetting } from './db.js';
 import { db, accounts, now, localDay, tx, purgeWal, sqlLocal, inTeam, currentTeam, refreshCurrentTeam, newInviteCode, isValidTimeZone, serverTimeZone, teamDb, teamDbPath, closeTeamDb, closeAll, forEachTeam, allTeamIds } from './db.js';
-import { signToken, publicUser, requireAuth, requireRole, teamScope, teamAccess } from './auth.js';
+import { signToken, publicUser, requireAuth, requireRole, teamScope, teamAccess, signTicket, verifyTicket, emailCheckRequired, emailUnverified, VERIFY_ERROR } from './auth.js';
+import { passwordProblem, isNewDevice, listSessions, endSession, endAllSessions, pruneSessions, beginTotp, confirmTotp, checkSecondFactor, disableTotp, regenerateRecovery, twoFactorOn, twoFactorMethods, newEmailCode, enableEmailTwoFactor, verifyEmailCode, markEmailVerified } from './security.js';
+import { audit } from './services.js';
 import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dropFromTeam } from './realtime.js';
 import { hydrate, broadcastTask } from './services.js';
 import tasksRouter from './routes/tasks.js';
 import organizeRouter, { deliverAllReminders } from './routes/organize.js';
-import collabRouter, { sweepFiles, removeTeamFiles, storageUsed } from './routes/collab.js';
+import notebooksRouter from './routes/notebooks.js';
+import collabRouter, { sweepFiles, removeTeamFiles, storageUsed, relayConfigured } from './routes/collab.js';
+import { removeTeamCopies, offsiteStatus, offsiteProblems, offsiteConfigured } from './offsite.js';
+import { listAccountBackups } from './backup.js';
 import { createBackup, listBackups, startBackupSchedule, integrityOk, backupDir, copyStatus, setCopyDir, purgeBackups, removeTeamBackups, CLOUD } from './backup.js';
 import { cleanBrand, teamPublic } from './brand.js';
 import { STARTERS, starterFor, starterListFor, EXAMPLE_NOTE } from './starters.js';
-import { requestReset, completeReset, resetAvailable, emailStatus, sendTestEmail } from './mail.js';
+import { requestReset, completeReset, resetAvailable, emailStatus, sendTestEmail, sendLoginAlert, sendSignInCode } from './mail.js';
 import { hashPassword, verifyPassword, DUMMY_HASH, stopHashing } from './hashing.js';
 import { vapidPublicKey, saveSubscription, removeSubscription } from './push.js';
 import { notify } from './services.js';
@@ -41,12 +46,19 @@ for (const m of ['get', 'post', 'patch', 'put', 'delete']) {
 const TRUST = process.env.QC_TRUST_PROXY;
 app.set('trust proxy', TRUST ? (/^\d+$/.test(TRUST) ? Number(TRUST) : TRUST === 'true' ? true : TRUST) : 'loopback');
 app.disable('x-powered-by');
+const CSP = [
+  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:",
+  "media-src 'self' blob: data:", "connect-src 'self' https: wss: ws:", "worker-src 'self'", "manifest-src 'self'",
+  "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+].join('; ');
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), display-capture=(self), geolocation=()');
   if (req.secure || req.headers['x-forwarded-proto'] === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  // The web app only runs its own scripts; a stray script in someone's text can't run or send data away
+  if (!req.path.startsWith('/api')) res.setHeader('Content-Security-Policy', CSP);
   next();
 });
 app.use(compression({ threshold: 1024 }));
@@ -80,6 +92,65 @@ app.get('/api/health', (_req, res) => {
   const only = teams === 1 ? accounts.prepare('SELECT * FROM teams LIMIT 1').get() : null;
   res.json({ ok: true, app: 'x-factor', version: VERSION, multi_team: true, cloud: CLOUD, password_reset: resetAvailable(), teams,
     ...(process.env.QC_DEBUG_STATS === '1' ? { open_teams: openTeamCount(), rss_mb: Math.round(process.memoryUsage().rss / 1e6) } : {}), team: only?.name || null, team_id: only?.uid || null, needs_setup: false });
+});
+
+// ---- for whoever runs the server ---------------------------------------------------------------------------
+// The last server errors (message and time only: no request bodies, so no personal data), for the status page.
+const recentErrors = [];
+const origError = console.error.bind(console);
+console.error = (...args) => {
+  const msg = args.map((a) => (a instanceof Error ? a.message : typeof a === 'string' ? a : (() => { try { return JSON.stringify(a); } catch { return String(a); } })())).join(' ').split('\n')[0].slice(0, 300);
+  recentErrors.unshift({ at: new Date().toISOString(), message: msg });
+  recentErrors.length = Math.min(recentErrors.length, 50);
+  origError(...args);
+};
+const STARTED = Date.now();
+/** Settings a public server should have. Shown at startup and on the status page. */
+function productionChecks() {
+  const out = [];
+  const warn = (ok, what, fix) => out.push({ ok: !!ok, what, fix: ok ? undefined : fix });
+  warn(process.env.QC_PUBLIC_URL, 'Public address set', 'Set QC_PUBLIC_URL to the address people open X-factor at (needed for reset links).');
+  warn(resetAvailable(), 'Password-reset email', 'Set QC_SMTP_HOST/PORT/USER/PASS (see store/SETUP.md).');
+  warn(relayConfigured(), 'Call relay (TURN)', 'Set QC_METERED_DOMAIN and QC_METERED_KEY so calls connect on strict networks.');
+  warn(offsiteConfigured() && !offsiteProblems().length, 'Off-site backups', offsiteProblems()[0] || 'Set QC_S3_* and QC_BACKUP_KEY so backups survive the loss of this server (see store/PRODUCTION.md).');
+  warn(process.env.QC_BACKUPS !== 'off', 'Daily backups on', 'Remove QC_BACKUPS=off.');
+  warn(!CLOUD || process.env.QC_TRUST_PROXY, 'Proxy setting', 'Set QC_TRUST_PROXY=1 behind a load balancer so sign-in limits are per visitor.');
+  warn(process.env.QC_OPS_TOKEN && process.env.QC_OPS_TOKEN.length >= 24, 'Status page protected', 'Set QC_OPS_TOKEN (24+ random characters) to use /api/ops/status.');
+  return out;
+}
+function diskInfo() {
+  try { const s = fs.statfsSync(DATA_DIR); return { free_mb: Math.round((s.bavail * s.bsize) / 1048576), total_mb: Math.round((s.blocks * s.bsize) / 1048576) }; } catch { return null; }
+}
+function backupHealth() {
+  const root = process.env.QC_BACKUP_DIR || path.join(DATA_DIR, 'backups');
+  let stale = 0;
+  for (const id of allTeamIds()) {
+    let newest = 0;
+    try { for (const f of fs.readdirSync(path.join(root, `team-${id}`))) if (f.includes('-auto-')) newest = Math.max(newest, fs.statSync(path.join(root, `team-${id}`, f)).mtimeMs); } catch { /* none yet */ }
+    if (Date.now() - newest > 48 * 3600e3) stale++;
+  }
+  return { accounts_last: listAccountBackups()[0]?.created_at || null, teams_without_recent_backup: stale, offsite: offsiteStatus() };
+}
+/**
+ * Private status for the person running the server (not team admins): GET /api/ops/status with
+ * "Authorization: Bearer <QC_OPS_TOKEN>". Counts only, no names or content. Off unless QC_OPS_TOKEN is set.
+ */
+app.get('/api/ops/status', (req, res) => {
+  const token = process.env.QC_OPS_TOKEN || '';
+  const given = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  const ok = token.length >= 24 && given.length === token.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(token));
+  if (!ok) return bad(res, 'Not found', 404);
+  const day = new Date(Date.now() - 86400e3).toISOString();
+  const mem = process.memoryUsage();
+  res.json({
+    version: VERSION, node: process.version, uptime_hours: Math.round((Date.now() - STARTED) / 36e5 * 10) / 10,
+    memory_mb: { rss: Math.round(mem.rss / 1048576), heap: Math.round(mem.heapUsed / 1048576) }, disk: diskInfo(),
+    accounts: accounts.prepare('SELECT COUNT(*) c FROM users').get().c,
+    active_24h: accounts.prepare('SELECT COUNT(*) c FROM users WHERE last_seen > ?').get(day).c,
+    teams: allTeamIds().length, open_team_databases: openTeamCount(),
+    backups: backupHealth(), email: emailStatus(), call_relay: relayConfigured(),
+    checks: productionChecks(), recent_errors: recentErrors.slice(0, 20),
+  });
 });
 
 const MAX_TEAMS_PER_PERSON = Number(process.env.QC_MAX_TEAMS || 25);
@@ -146,7 +217,8 @@ app.post('/api/auth/register', rateLimit, signupLimit, async (req, res) => {
   const { name, email, password, invite_code } = req.body || {};
   if (!name?.trim() || !email?.trim() || !password) return bad(res, 'Name, email and password are required');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad(res, 'Enter a valid email');
-  if (password.length < 8) return bad(res, 'Password must be at least 8 characters');
+  const weak = passwordProblem(password, { email, name });
+  if (weak) return bad(res, weak);
   const invite = invite_code ? findTeamByCode(invite_code) : null;
   if (invite_code && !invite) return bad(res, 'That team invite code is not valid. Ask the team for a new link.', 403);
   if (accounts.prepare('SELECT 1 FROM users WHERE email = ?').get(email.trim())) return bad(res, 'An account with that email already exists. Sign in instead.', 409);
@@ -156,8 +228,16 @@ app.post('/api/auth/register', rateLimit, signupLimit, async (req, res) => {
   const info = accounts.prepare('INSERT INTO users (email, name, password_hash, color) VALUES (?, ?, ?, ?)').run(
     email.trim(), name.trim().slice(0, 80), hashed, PALETTE[count % PALETTE.length]);
   const account = accounts.prepare('SELECT * FROM users WHERE id = ?').get(Number(info.lastInsertRowid));
-  if (invite) addMember(invite.id, account);
-  res.status(201).json({ token: signToken(account), user: publicUser(account), teams: teamList(account.id), joined: invite ? invite.id : null });
+  if (invite) { addMember(invite.id, account); inTeam(invite.id, () => audit({ ip: req.ip, account }, 'member.joined', { user: account.name, via: 'invite' })); }
+  // Check the email address is really theirs: a code goes to it (the account works once it is entered)
+  let verify = null;
+  if (emailCheckRequired()) {
+    const r = newEmailCode(account.id);
+    if (r.code) await sendSignInCode(account, r.code, 'verify').catch((e) => console.error('Verification email failed:', e.message));
+    verify = { verify_email: true, email_hint: maskEmail(account.email) };
+  } else markEmailVerified(account.id); // this server can't send email, so there is nothing to check
+  const fresh = accounts.prepare('SELECT * FROM users WHERE id = ?').get(account.id);
+  res.status(201).json({ ...verify, token: signToken(fresh, req), user: publicUser(fresh), teams: teamList(account.id), joined: invite ? invite.id : null });
 });
 
 // Forgotten password: always the same answer, so nobody can find out which emails have accounts
@@ -167,9 +247,15 @@ app.post('/api/auth/forgot', rateLimit, (req, res) => {
   res.json({ ok: true });
 });
 app.post('/api/auth/reset', rateLimit, async (req, res) => {
+  const weak = req.body?.password && passwordProblem(req.body.password);
+  if (weak) return bad(res, weak);
   const r = await completeReset(req.body?.token, req.body?.password);
   if (r.error) return bad(res, r.error);
-  res.json({ token: signToken(r.account), user: publicUser(r.account), teams: teamList(r.account.id) });
+  endAllSessions(r.account.id);
+  markEmailVerified(r.account.id); // the reset link reached their inbox
+  // An email link alone is not enough when two-step sign-in is on
+  if (twoFactorOn(r.account)) return res.json(await secondStep(r.account));
+  res.json({ token: signToken(r.account, req), user: publicUser(r.account), teams: teamList(r.account.id) });
 });
 
 app.post('/api/auth/login', rateLimit, async (req, res) => {
@@ -177,8 +263,56 @@ app.post('/api/auth/login', rateLimit, async (req, res) => {
   const account = accounts.prepare('SELECT * FROM users WHERE email = ?').get(String(email || '').trim());
   const ok = await verifyPassword(password, account?.password_hash || DUMMY_HASH);
   if (!account || !ok) return bad(res, 'Wrong email or password', 401);
+  if (twoFactorOn(account)) return res.json(await secondStep(account));
+  res.json(finishSignIn(account, req));
+});
+
+/** Password OK and two-step sign-in is on: a ticket for the next step, and a code by email if that's how they sign in. */
+const maskEmail = (e) => String(e).replace(/^(.{1,2})[^@]*(@.*)$/, (_, a, b) => `${a}•••${b}`);
+async function secondStep(account) {
+  const methods = twoFactorMethods(account);
+  let emailed = false;
+  if (methods.includes('email') && resetAvailable()) {
+    const r = newEmailCode(account.id);
+    if (r.code) { await sendSignInCode(account, r.code).then(() => { emailed = true; }).catch((e) => console.error('Sign-in code email failed:', e.message)); } else emailed = true; // one was sent moments ago
+  }
+  return { two_factor: true, ticket: signTicket(account.id), methods, emailed, email_hint: methods.includes('email') ? maskEmail(account.email) : null };
+}
+app.post('/api/auth/2fa/resend', rateLimit, async (req, res) => {
+  const id = verifyTicket(req.body?.ticket);
+  if (!id) return bad(res, 'That sign-in took too long. Please enter your password again.', 401);
+  const account = accounts.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  if (!account?.mfa_email) return bad(res, 'Use your authenticator app or a recovery code');
+  const r = newEmailCode(id);
+  if (r.wait) return bad(res, `Please wait ${r.wait} seconds before asking for another code`, 429);
+  try { await sendSignInCode(account, r.code); } catch (e) { return bad(res, `The email could not be sent: ${e.message}`, 502); }
+  res.json({ ok: true, email_hint: maskEmail(account.email) });
+});
+
+/** Password (and code, if needed) checked: open a session, and email the person about a sign-in from a new device. */
+function finishSignIn(account, req) {
   accounts.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), account.id);
-  res.json({ token: signToken(account), user: publicUser(account), teams: teamList(account.id) });
+  if (isNewDevice(account.id, req)) sendLoginAlert(account, req).catch((e) => console.error('Sign-in alert email failed:', e.message));
+  const token = signToken(account, req);
+  const fresh = accounts.prepare('SELECT * FROM users WHERE id = ?').get(account.id);
+  return { token, user: publicUser(fresh), teams: teamList(account.id) };
+}
+
+// Second step: a code from the authenticator app, or a recovery code. Five tries per ticket.
+const ticketTries = new Map();
+app.post('/api/auth/2fa', rateLimit, (req, res) => {
+  const ticket = String(req.body?.ticket || '');
+  const id = verifyTicket(ticket);
+  if (!id) return bad(res, 'That sign-in took too long. Please enter your password again.', 401);
+  const tries = (ticketTries.get(ticket) || 0) + 1;
+  ticketTries.set(ticket, tries);
+  if (ticketTries.size > 5000) ticketTries.clear();
+  if (tries > 5) return bad(res, 'Too many wrong codes. Please enter your password again.', 429);
+  const how = checkSecondFactor(id, req.body?.code);
+  if (!how) return bad(res, 'That code is not right, or it has expired. Ask for a new one, or use a recovery code.', 401);
+  ticketTries.delete(ticket);
+  const out = finishSignIn(accounts.prepare('SELECT * FROM users WHERE id = ?').get(id), req);
+  res.json({ ...out, used_recovery_code: how === 'recovery' });
 });
 
 // ---- signed in: the person's own account and their teams ---------------------
@@ -208,7 +342,8 @@ app.patch('/api/me', async (req, res) => {
   if (color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(String(color))) return bad(res, 'Pick a colour');
   if (new_password) {
     if (!(await verifyPassword(current_password, a.password_hash))) return bad(res, 'Current password is incorrect', 403);
-    if (new_password.length < 8) return bad(res, 'New password must be at least 8 characters');
+    const weak = passwordProblem(new_password, { email: a.email, name: a.name });
+    if (weak) return bad(res, weak);
     accounts.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(await hashPassword(new_password), a.id);
   }
   accounts.prepare('UPDATE users SET name = ?, color = ?, avatar = ? WHERE id = ?').run(name?.trim()?.slice(0, 80) || a.name, color || a.color, avatar === undefined ? a.avatar : avatar, a.id);
@@ -226,7 +361,8 @@ app.patch('/api/me', async (req, res) => {
   const here = current && !teamAccess(a.id, current).error ? inTeam(current, () => db.prepare('SELECT * FROM users WHERE id = ?').get(a.id)) : fresh;
   const updated = publicUser({ ...here, ...fresh, title: here.title });
   // A new password signs out other devices; give this device a fresh session.
-  res.json(new_password ? { ...updated, token: signToken(fresh) } : updated);
+  if (new_password) endAllSessions(a.id);
+  res.json(new_password ? { ...updated, token: signToken(fresh, req) } : updated);
 });
 
 // ---- push notifications (browser / installed web app, even when X-factor is closed) ----
@@ -271,14 +407,134 @@ app.delete('/api/me', async (req, res) => {
   res.json({ ok: true });
 });
 
+/**
+ * "Download my data" (LGPD / GDPR right of access): everything X-factor holds about this person,
+ * in every team, as one JSON file. Other people's private chats and notebooks are not included.
+ */
+const lastExport = new Map();
+app.get('/api/me/export', (req, res) => {
+  const a = req.account;
+  if (Date.now() - (lastExport.get(a.id) || 0) < 60e3) return bad(res, 'Please wait a minute before downloading your data again', 429);
+  lastExport.set(a.id, Date.now());
+  const account = publicUser(a);
+  const all = (sql, ...p) => { try { return db.prepare(sql).all(...p); } catch { return []; } };
+  const teams = teamsOf(a.id).map((t) => inTeam(t.id, () => {
+    const me = db.prepare('SELECT id, name, email, title, role, active, created_at FROM users WHERE id = ?').get(a.id);
+    const myTasks = all(`SELECT t.id, t.title, t.description, t.status, t.priority, t.start_date, t.due_date, t.created_at, t.completed_at,
+      (t.creator_id = ?) created_by_me, EXISTS (SELECT 1 FROM task_assignees x WHERE x.task_id = t.id AND x.user_id = ?) assigned_to_me
+      FROM tasks t WHERE t.creator_id = ? OR EXISTS (SELECT 1 FROM task_assignees x WHERE x.task_id = t.id AND x.user_id = ?) ORDER BY t.id`, a.id, a.id, a.id, a.id);
+    const notebooks = all('SELECT id, title, visibility, created_at FROM notebooks WHERE owner_id = ?', a.id).map((n) => ({
+      ...n, pages: all('SELECT id, title, text, created_at, updated_at FROM notebook_pages WHERE notebook_id = ? ORDER BY position, id', n.id),
+    }));
+    return {
+      team: t.name, joined_as: me,
+      tasks: myTasks,
+      comments: all('SELECT c.id, c.task_id, t.title task_title, c.body, c.created_at FROM comments c LEFT JOIN tasks t ON t.id = c.task_id WHERE c.user_id = ? ORDER BY c.id', a.id),
+      messages_sent: all('SELECT id, conversation_id, kind, body, created_at, edited_at FROM messages WHERE user_id = ? ORDER BY id', a.id),
+      time_logged: all('SELECT task_id, started_at, ended_at, note FROM time_entries WHERE user_id = ? ORDER BY id', a.id),
+      reminders: all('SELECT task_id, remind_at, note, sent_at FROM reminders WHERE user_id = ?', a.id),
+      my_day: all('SELECT task_id, day FROM my_day WHERE user_id = ? ORDER BY day', a.id),
+      saved_views: all('SELECT name, config, shared, created_at FROM saved_views WHERE user_id = ?', a.id),
+      notifications: all('SELECT type, message, read, created_at FROM notifications WHERE user_id = ? ORDER BY id', a.id),
+      files_uploaded: all('SELECT id, name, mime, size, created_at, task_id, message_id, page_id FROM attachments WHERE user_id = ?', a.id),
+      notebooks_owned: notebooks,
+      notebook_pages_written: all('SELECT id, notebook_id, title, created_at FROM notebook_pages WHERE created_by = ?', a.id),
+    };
+  }));
+  const devices = accounts.prepare('SELECT COUNT(*) c FROM push_subscriptions WHERE user_id = ?').get(a.id)?.c || 0;
+  const out = { exported_at: new Date().toISOString(), app: 'X-factor', version: VERSION, account, notification_devices: devices, teams,
+    note: 'Files themselves can be downloaded from the Files page. Messages from other people and notebooks owned by others are not included.' };
+  res.setHeader('Content-Disposition', `attachment; filename="x-factor-my-data-${new Date().toISOString().slice(0, 10)}.json"`);
+  res.json(out);
+});
+
 /** Sign out every other device (e.g. a lost laptop). This device gets a fresh session. */
 app.post('/api/me/sign-out-everywhere', (req, res) => {
   accounts.prepare('UPDATE users SET token_version = token_version + 1 WHERE id = ?').run(req.account.id);
-  res.json({ token: signToken(accounts.prepare('SELECT * FROM users WHERE id = ?').get(req.account.id)) });
+  endAllSessions(req.account.id);
+  res.json({ token: signToken(accounts.prepare('SELECT * FROM users WHERE id = ?').get(req.account.id), req) });
+});
+
+// ---- confirming the email address -------------------------------------------------------------------------
+app.post('/api/me/verify-email/send', async (req, res) => {
+  if (!emailUnverified(req.account.id)) return res.json({ ok: true, verified: true });
+  const r = newEmailCode(req.account.id);
+  if (r.wait) return bad(res, `Please wait ${r.wait} seconds before asking for another code`, 429);
+  try { await sendSignInCode(req.account, r.code, 'verify'); } catch (e) { return bad(res, `The email could not be sent: ${e.message}`, 502); }
+  res.json({ ok: true, email_hint: maskEmail(req.account.email) });
+});
+app.post('/api/me/verify-email', (req, res) => {
+  if (!emailUnverified(req.account.id)) return res.json({ ok: true, verified: true });
+  if (!verifyEmailCode(req.account.id, req.body?.code)) return bad(res, 'That code is not right, or it has expired. Ask for a new one.');
+  res.json({ ok: true, verified: true, teams: teamList(req.account.id) });
+});
+
+// ---- security: devices and two-step sign-in -------------------------------------------------------------
+app.post('/api/auth/logout', (req, res) => { if (req.account.session_id) endSession(req.account.id, req.account.session_id); res.json({ ok: true }); });
+app.get('/api/me/sessions', (req, res) => res.json(listSessions(req.account.id).map((s) => ({ ...s, current: s.id === req.account.session_id }))));
+app.delete('/api/me/sessions/:id', (req, res) => {
+  if (!endSession(req.account.id, req.params.id)) return bad(res, 'That device is already signed out', 404);
+  res.json({ ok: true });
+});
+const needPassword = async (req, res) => {
+  if (!(await verifyPassword(req.body?.password, req.account.password_hash))) { bad(res, 'Your password is not correct', 403); return false; }
+  return true;
+};
+app.post('/api/me/2fa/setup', async (req, res) => {
+  if (req.account.totp_enabled) return bad(res, 'The authenticator app is already set up');
+  if (!(await needPassword(req, res))) return;
+  res.json(beginTotp(req.account));
+});
+app.post('/api/me/2fa/enable', (req, res) => {
+  const codes = confirmTotp(req.account, req.body?.code);
+  if (!codes) return bad(res, 'That code is not right. Make sure the time on your phone is correct, and try the newest code.');
+  endAllSessions(req.account.id, req.account.session_id); // other devices sign in again, with a code
+  res.json({ ok: true, recovery_codes: codes });
+});
+// Two-step sign-in by email: no app needed. A code goes to the person's own address to prove it works.
+app.post('/api/me/2fa/email/start', async (req, res) => {
+  if (!resetAvailable()) return bad(res, "Email isn't set up on this server yet, so codes can't be sent. Use an authenticator app, or ask whoever runs X-factor to set up email.", 501);
+  if (req.account.mfa_email) return bad(res, 'Codes by email are already on');
+  if (!(await needPassword(req, res))) return;
+  const r = newEmailCode(req.account.id);
+  if (r.wait) return bad(res, `Please wait ${r.wait} seconds before asking for another code`, 429);
+  try { await sendSignInCode(req.account, r.code, 'setup'); } catch (e) { return bad(res, `The email could not be sent: ${e.message}`, 502); }
+  res.json({ ok: true, email_hint: maskEmail(req.account.email) });
+});
+app.post('/api/me/2fa/email/enable', (req, res) => {
+  if (!enableEmailTwoFactor(req.account.id, req.body?.code)) return bad(res, 'That code is not right, or it has expired. Ask for a new one.');
+  endAllSessions(req.account.id, req.account.session_id); // other devices sign in again, with a code
+  res.json({ ok: true });
+});
+/** Email a code to yourself, to confirm turning two-step off or making new recovery codes. */
+app.post('/api/me/2fa/code', async (req, res) => {
+  if (!req.account.mfa_email || !resetAvailable()) return bad(res, 'Use your authenticator app or a recovery code');
+  const r = newEmailCode(req.account.id);
+  if (r.wait) return bad(res, `Please wait ${r.wait} seconds before asking for another code`, 429);
+  try { await sendSignInCode(req.account, r.code, 'change'); } catch (e) { return bad(res, `The email could not be sent: ${e.message}`, 502); }
+  res.json({ ok: true, email_hint: maskEmail(req.account.email) });
+});
+app.post('/api/me/2fa/disable', async (req, res) => {
+  if (!twoFactorOn(req.account)) return res.json({ ok: true });
+  if (!(await needPassword(req, res))) return;
+  if (!checkSecondFactor(req.account.id, req.body?.code)) return bad(res, 'Enter the code we emailed you, a code from your authenticator app, or a recovery code', 403);
+  const requiring = accounts.prepare('SELECT t.name FROM teams t JOIN memberships m ON m.team_id = t.id WHERE m.user_id = ? AND t.require_2fa = 1').all(req.account.id);
+  const which = ['app', 'email'].includes(req.body?.method) ? req.body.method : null;
+  disableTotp(req.account.id, which);
+  const still = twoFactorOn(accounts.prepare('SELECT * FROM users WHERE id = ?').get(req.account.id));
+  if (still) return res.json({ ok: true, teams_requiring: [] });
+  res.json({ ok: true, teams_requiring: requiring.map((t) => t.name) });
+});
+app.post('/api/me/2fa/recovery-codes', async (req, res) => {
+  if (!twoFactorOn(req.account)) return bad(res, 'Turn on two-step sign-in first');
+  if (!(await needPassword(req, res))) return;
+  if (!checkSecondFactor(req.account.id, req.body?.code)) return bad(res, 'Enter the code we emailed you or a code from your authenticator app', 403);
+  res.json({ recovery_codes: regenerateRecovery(req.account.id) });
 });
 app.get('/api/teams', (req, res) => res.json(teamList(req.account.id)));
 
 app.post('/api/teams', (req, res) => {
+  if (emailUnverified(req.account.id)) return res.status(VERIFY_ERROR.code).json({ error: VERIFY_ERROR.error, reason: VERIFY_ERROR.reason });
   const { name, timezone, brand } = req.body || {};
   if (!String(name || '').trim()) return bad(res, 'Give your team a name');
   if (teamsOf(req.account.id).length >= MAX_TEAMS_PER_PERSON) return bad(res, `You can be in up to ${MAX_TEAMS_PER_PERSON} teams`);
@@ -288,11 +544,12 @@ app.post('/api/teams', (req, res) => {
 });
 
 app.post('/api/teams/join', rateLimit, (req, res) => {
+  if (emailUnverified(req.account.id)) return res.status(VERIFY_ERROR.code).json({ error: VERIFY_ERROR.error, reason: VERIFY_ERROR.reason });
   const t = findTeamByCode(req.body?.code);
   if (!t) return bad(res, 'That invite code is not valid. Ask the team for a new link.', 404);
   if (teamsOf(req.account.id).length >= MAX_TEAMS_PER_PERSON) return bad(res, `You can be in up to ${MAX_TEAMS_PER_PERSON} teams`);
   const already = accounts.prepare('SELECT 1 FROM memberships WHERE team_id = ? AND user_id = ?').get(t.id, req.account.id);
-  if (!already) addMember(t.id, req.account);
+  if (!already) { addMember(t.id, req.account); inTeam(t.id, () => audit(req, 'member.joined', { user: req.account.name, via: 'invite' })); }
   else {
     const paused = inTeam(t.id, () => db.prepare('SELECT active FROM users WHERE id = ?').get(req.account.id));
     if (paused && !paused.active) return bad(res, 'Your access to this team has been paused. Contact a team admin.', 403);
@@ -319,6 +576,7 @@ app.get('/api/bootstrap', (req, res) => {
     projects: db.prepare('SELECT * FROM projects ORDER BY archived, name').all(),
     labels: db.prepare('SELECT * FROM labels ORDER BY name').all(),
     online: onlineUserIds(),
+    calendar: teamCalendar(),
     timer: db.prepare('SELECT * FROM time_entries WHERE user_id = ? AND ended_at IS NULL').get(req.user.id) || null,
     unread: db.prepare('SELECT COUNT(*) c FROM notifications WHERE user_id = ? AND read = 0').get(req.user.id).c,
     templates: db.prepare('SELECT * FROM templates ORDER BY name').all().map((t) => ({ ...t, data: JSON.parse(t.data) })),
@@ -329,8 +587,9 @@ app.get('/api/bootstrap', (req, res) => {
 // ---- the team itself: name, look, time zone, invite (admins) -------------------
 app.patch('/api/team', requireRole('admin'), (req, res) => {
   const t = currentTeam();
-  const { name, brand, timezone, regenerate_invite } = req.body || {};
+  const { name, brand, timezone, regenerate_invite, require_2fa } = req.body || {};
   if (name !== undefined && !String(name).trim()) return bad(res, 'The team needs a name');
+  if (require_2fa && !twoFactorOn(req.account)) return bad(res, 'Turn on two-step sign-in for yourself first (Settings → Security), so you are not locked out.');
   if (timezone !== undefined && !isValidTimeZone(timezone)) return bad(res, 'Unknown time zone');
   let nextBrand = JSON.parse(t.brand || '{}');
   if (brand !== undefined) {
@@ -339,22 +598,69 @@ app.patch('/api/team', requireRole('admin'), (req, res) => {
   accounts.prepare('UPDATE teams SET name = ?, brand = ?, timezone = ?, invite_code = ? WHERE id = ?').run(
     name !== undefined ? String(name).trim().slice(0, 60) : t.name, JSON.stringify(nextBrand), timezone || t.timezone,
     regenerate_invite ? newInviteCode() : t.invite_code, t.id);
+  if (require_2fa !== undefined && !!require_2fa !== !!t.require_2fa) {
+    accounts.prepare('UPDATE teams SET require_2fa = ? WHERE id = ?').run(require_2fa ? 1 : 0, t.id);
+    audit(req, require_2fa ? 'policy.2fa_required' : 'policy.2fa_optional');
+  }
+  if (regenerate_invite) audit(req, 'invite.regenerated');
+  if (brand !== undefined) audit(req, 'team.branding_changed');
+  if (name !== undefined && String(name).trim() !== t.name) audit(req, 'team.renamed', { from: t.name, to: String(name).trim().slice(0, 60) });
+  if (timezone && timezone !== t.timezone) audit(req, 'team.timezone_changed', { to: timezone });
   const fresh = refreshCurrentTeam();
   if (timezone) digestChanged(t.id);
   broadcast('team:updated', teamPublic(fresh));
   res.json({ ...teamPublic(fresh), invite_code: fresh.invite_code });
 });
 
+// ---- the team's working days and holidays (India: many teams work Monday to Saturday) -----------------------
+function teamCalendar() {
+  let work = [1, 2, 3, 4, 5], holidays = [];
+  try { work = JSON.parse(getSetting('work_days', '[1,2,3,4,5]')); } catch { /* default */ }
+  try { holidays = JSON.parse(getSetting('holidays', '[]')); } catch { /* none */ }
+  return { work_days: work, holidays };
+}
+app.get('/api/team/calendar', (_req, res) => res.json(teamCalendar()));
+app.put('/api/team/calendar', requireRole('admin'), (req, res) => {
+  const { work_days, holidays } = req.body || {};
+  const days = [...new Set((Array.isArray(work_days) ? work_days : []).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
+  if (!days.length) return bad(res, 'Choose at least one working day');
+  if (!Array.isArray(holidays) || holidays.length > 120) return bad(res, 'Up to 120 holidays');
+  const list = [];
+  for (const h of holidays) {
+    const date = String(h?.date || ''), name = String(h?.name || '').trim().slice(0, 60);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || !name) return bad(res, 'Each holiday needs a date and a name');
+    if (!list.some((x) => x.date === date)) list.push({ date, name });
+  }
+  list.sort((a, b) => a.date.localeCompare(b.date));
+  setSetting('work_days', JSON.stringify(days));
+  setSetting('holidays', JSON.stringify(list));
+  audit(req, 'team.calendar_changed', { work_days: days.length, holidays: list.length });
+  broadcast('team:calendar', teamCalendar());
+  res.json(teamCalendar());
+});
+
 // ---- starter packs: a ready-made first project --------------------------------
+/** The next due date for { day: N } (that day of the month) or { dates: ['MM-DD', …] }, from today in the team's time zone. */
+function nextDue(when) {
+  const today = localDay(0);
+  const [y, m] = today.split('-').map(Number);
+  const pad = (n) => String(n).padStart(2, '0');
+  const candidates = [];
+  if (when.day) for (let k = 0; k < 2; k++) { const mm = ((m - 1 + k) % 12) + 1, yy = y + Math.floor((m - 1 + k) / 12); candidates.push(`${yy}-${pad(mm)}-${pad(when.day)}`); }
+  for (const md of when.dates || []) for (const yy of [y, y + 1]) candidates.push(`${yy}-${md}`);
+  return candidates.filter((d) => d >= today).sort()[0];
+}
+
 /** Create a starter project (in the current team) assigned to this person. */
 function addStarter(key, user, lang) {
   const st = starterFor(key, lang);
   let projectId;
   tx(() => {
     projectId = Number(db.prepare('INSERT INTO projects (name, description, color, owner_id) VALUES (?, ?, ?, ?)').run(st.project, st.description, st.color, user.id).lastInsertRowid);
-    st.tasks.forEach(([title, priority, dueIn, checklist, status = 'todo'], i) => {
-      const id = Number(db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, creator_id, due_date, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(title, EXAMPLE_NOTE[lang] || EXAMPLE_NOTE.en, status, priority, projectId, user.id, dueIn === null ? null : localDay(dueIn), (i + 1) * 1024).lastInsertRowid);
+    st.tasks.forEach(([title, priority, dueIn, checklist, status = 'todo', when = null], i) => {
+      const due = when ? nextDue(when) : dueIn === null ? null : localDay(dueIn);
+      const id = Number(db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, creator_id, due_date, recurrence, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(title, st.note || EXAMPLE_NOTE[lang] || EXAMPLE_NOTE.en, status, priority, projectId, user.id, due, when?.recurrence || null, (i + 1) * 1024).lastInsertRowid);
       db.prepare("INSERT INTO task_assignees (task_id, user_id, assigned_by, state, responded_at) VALUES (?, ?, ?, 'accepted', ?)").run(id, user.id, user.id, now());
       checklist.forEach((text, j) => db.prepare('INSERT INTO checklist_items (task_id, text, position) VALUES (?, ?, ?)').run(id, text, j));
       db.prepare('INSERT INTO activity (task_id, user_id, type, data) VALUES (?, ?, ?, ?)').run(id, user.id, 'created', JSON.stringify({ title, starter: key }));
@@ -426,6 +732,8 @@ app.patch('/api/users/:id', requireRole('admin'), (req, res) => {
   if (role && !['admin', 'manager', 'member'].includes(role)) return bad(res, 'Unknown role');
   db.prepare('UPDATE users SET role = ?, active = ?, title = ? WHERE id = ?').run(role || u.role, active === undefined ? u.active : active ? 1 : 0, title ?? u.title, id);
   if (active === false) dropFromTeam(id, currentTeam().id);
+  if (role && role !== u.role) audit(req, 'member.role_changed', { user: u.name, from: u.role, to: role });
+  if (active !== undefined && !!active !== !!u.active) audit(req, active ? 'member.reactivated' : 'member.deactivated', { user: u.name });
   const updated = publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(id));
   broadcast('user:updated', updated);
   res.json(updated);
@@ -438,7 +746,9 @@ app.delete('/api/users/:id', requireRole('admin'), (req, res) => {
   const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
   if (!u) return bad(res, 'User not found', 404);
   if (u.role === 'admin' && db.prepare("SELECT COUNT(*) c FROM users WHERE role = 'admin' AND active = 1").get().c <= 1) return bad(res, 'The team needs at least one admin');
-  removeMember(currentTeam().id, id, ['1', 'true'].includes(String(req.query.delete_comments)));
+  const withComments = ['1', 'true'].includes(String(req.query.delete_comments));
+  removeMember(currentTeam().id, id, withComments);
+  audit(req, 'member.removed', { user: u.name, comments_deleted: withComments });
   res.json({ ok: true });
 });
 
@@ -452,8 +762,13 @@ app.post('/api/users/:id/reset-password', requireRole('admin'), async (req, res)
   const teams = accounts.prepare('SELECT COUNT(*) c FROM memberships WHERE user_id = ?').get(id).c;
   if (teams > 1) return bad(res, 'This person is also in other teams, so only they can change their password (Settings → Password).', 403);
   const temp = crypto.randomBytes(6).toString('base64url');
+  // Locked-out people have usually lost their phone too: two-step sign-in is reset, and they turn it on again
+  const had2fa = twoFactorOn(accounts.prepare('SELECT totp_enabled, mfa_email FROM users WHERE id = ?').get(id));
   accounts.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(await hashPassword(temp), id);
-  res.json({ temporary_password: temp });
+  disableTotp(id);
+  endAllSessions(id);
+  audit(req, 'member.password_reset', { user: db.prepare('SELECT name FROM users WHERE id = ?').get(id)?.name, two_factor_cleared: had2fa });
+  res.json({ temporary_password: temp, two_factor_cleared: had2fa });
 });
 
 // ---- projects -------------------------------------------------------------
@@ -535,6 +850,7 @@ app.get('/api/tasks/:id/summary', (req, res) => {
 app.use('/api/tasks', tasksRouter);
 app.use('/api', organizeRouter);
 app.use('/api', collabRouter);
+app.use('/api', notebooksRouter);
 
 app.get('/api/timer', (req, res) => {
   res.json(db.prepare('SELECT * FROM time_entries WHERE user_id = ? AND ended_at IS NULL').get(req.user.id) || null);
@@ -659,8 +975,10 @@ app.post('/api/admin/backup', requireRole('admin'), (_req, res) => {
   res.json({ ok: true, file: path.basename(file), backups: listBackups().slice(0, 20) });
 });
 /** Old backups still hold deleted items. This replaces every backup (and the offsite copies) with one fresh one. */
-app.post('/api/admin/backups/purge', requireRole('admin'), (_req, res) => {
+app.post('/api/admin/backups/purge', requireRole('admin'), async (req, res) => {
+  audit(req, 'backup.purged');
   const removed = purgeBackups();
+  await removeTeamCopies(currentTeamId()); // off-site copies too, before the fresh one goes up
   const file = createBackup('auto');
   res.json({ ok: true, removed, file: path.basename(file), backups: listBackups().slice(0, 20) });
 });
@@ -669,7 +987,13 @@ app.post('/api/admin/email/test', requireRole('admin'), async (req, res) => {
   try { await sendTestEmail(req.user.email); res.json({ ok: true, to: req.user.email }); }
   catch (e) { bad(res, `The test email could not be sent: ${e.message}`, 502); }
 });
-app.get('/api/admin/backup/download', requireRole('admin'), (_req, res) => {
+/** Security events in this team (newest first). */
+app.get('/api/admin/audit', requireRole('admin'), (req, res) => {
+  const before = Number(req.query.before) || 1e15;
+  res.json(db.prepare('SELECT * FROM audit_log WHERE id < ? ORDER BY id DESC LIMIT 100').all(before).map((r) => ({ ...r, detail: JSON.parse(r.detail || '{}') })));
+});
+app.get('/api/admin/backup/download', requireRole('admin'), (req, res) => {
+  audit(req, 'backup.downloaded');
   const file = createBackup('download');
   res.download(file, path.basename(file), (err) => { if (!err) fs.rmSync(file, { force: true }); });
 });
@@ -754,6 +1078,8 @@ attachRealtime(server);
 const timers = [];
 if (process.env.QC_DIGEST !== 'off') timers.push(startDigestScheduler());
 if (process.env.QC_BACKUPS !== 'off') timers.push(startBackupSchedule());
+pruneSessions();
+timers.push(setInterval(pruneSessions, 6 * 3600e3));
 timers.push(setInterval(() => forEachTeam(sweepFiles), 3600e3));
 timers.push(setInterval(deliverAllReminders, Number(process.env.QC_REMINDER_INTERVAL_MS) || 30e3));
 
@@ -784,4 +1110,6 @@ export const ready = new Promise((resolve, reject) => {
 server.listen(PORT, () => {
   console.log(`X-factor server running on http://localhost:${PORT}`);
   console.log(`${allTeamIds().length} team(s), ${accounts.prepare('SELECT COUNT(*) c FROM users').get().c} account(s)${CLOUD ? ' · cloud mode' : ''}`);
+  // A public server should have these; say so plainly in the log
+  if (CLOUD || process.env.NODE_ENV === 'production') for (const c of productionChecks()) if (!c.ok) console.warn(`[setup] ${c.what}: not ready. ${c.fix}`);
 });

@@ -40,6 +40,8 @@ export async function api(path, { method = 'GET', body, raw, retries } = {}) {
   const safe = method === 'GET' || method === 'PATCH' || method === 'PUT' || method === 'DELETE' || !!body?.client_key;
   const attempts = 1 + (retries ?? (safe ? 3 : 0));
   let res;
+  // The device knows it has no internet: don't wait for retries (offline changes go to the outbox at once)
+  if (typeof navigator !== 'undefined' && navigator.onLine === false && !raw) throw new ApiError("You're offline", 0);
   for (let i = 0; i < attempts; i++) {
     try {
       res = await fetch(getServerUrl() + '/api' + path, {
@@ -62,8 +64,11 @@ export async function api(path, { method = 'GET', body, raw, retries } = {}) {
     // Removed from this team (or it was deleted): go back to choosing a team
     if (res.status === 403 && ['not_member', 'deactivated'].includes(data.reason)) window.dispatchEvent(new CustomEvent('qc:team-lost', { detail: data }));
     if (data.reason === 'no_team') window.dispatchEvent(new CustomEvent('qc:team-lost', { detail: data }));
+    if (data.reason === 'verify_email') window.dispatchEvent(new CustomEvent('qc:verify-email', { detail: data }));
+    if (data.reason === 'needs_2fa') window.dispatchEvent(new CustomEvent('qc:needs-2fa', { detail: data }));
     const err = new ApiError(data.error || `Request failed (${res.status})`, res.status);
     err.reason = data.reason;
+    err.data = data;
     throw err;
   }
   return data;

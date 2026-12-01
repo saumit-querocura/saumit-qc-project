@@ -65,7 +65,37 @@ export const STARTERS = {
   },
 };
 
+// India: statutory deadlines that come round every month, quarter or year. Each task's last item says when
+// it is due: { day } = that day every month, { dates: ['MM-DD', …] } = the next of those dates, plus how it repeats.
+STARTERS.india_compliance = {
+  name: 'Accounts & compliance (India)', project: 'GST, TDS & tax calendar', color: '#f07b1d',
+  description: 'GST returns, TDS, PF/ESI and income-tax dates, repeating by themselves',
+  note: 'Due date as usually set by the government. Dates are sometimes extended, so confirm on the GST / income-tax portal.',
+  tasks: [
+    ['Deposit TDS deducted last month', 'high', null, ['Calculate TDS for the month', 'Pay through challan ITNS 281', 'Save the challan receipt'], 'todo', { day: 7, recurrence: 'monthly' }],
+    ['File GSTR-1 (sales / outward supplies)', 'high', null, ['Collect all sales invoices', 'Match with the books', 'File on the GST portal'], 'todo', { day: 11, recurrence: 'monthly' }],
+    ['Pay PF and ESI contributions', 'high', null, ['Prepare the ECR / contribution file', 'Pay PF', 'Pay ESI'], 'todo', { day: 15, recurrence: 'monthly' }],
+    ['File GSTR-3B and pay GST', 'urgent', null, ['Check input tax credit in GSTR-2B', 'Work out the tax due', 'Pay and file'], 'todo', { day: 20, recurrence: 'monthly' }],
+    ['Pay advance tax instalment', 'high', null, ['Estimate this year’s income', 'Work out the instalment', 'Pay through challan 280'], 'todo', { dates: ['06-15', '09-15', '12-15', '03-15'], recurrence: 'quarterly' }],
+    ['File quarterly TDS returns (24Q / 26Q)', 'medium', null, ['Collect PAN details of deductees', 'Prepare the return', 'File and issue Form 16A'], 'todo', { dates: ['07-31', '10-31', '01-31', '05-31'] }],
+    ['File income-tax return (ITR)', 'urgent', null, ['Download Form 26AS / AIS', 'Collect investment proofs', 'File and e-verify'], 'todo', { dates: ['07-31'], recurrence: 'yearly' }],
+    ['File GST annual return (GSTR-9)', 'medium', null, ['Reconcile the year’s returns with the books', 'File GSTR-9'], 'todo', { dates: ['12-31'], recurrence: 'yearly' }],
+  ],
+};
+
 export const starterList = () => Object.entries(STARTERS).map(([key, s]) => ({ key, name: s.name, project: s.project, color: s.color, description: s.description, tasks: s.tasks.length }));
+
+// Hindi versions of the everyday packs (the compliance pack keeps the official English names)
+const HI = {
+  operations: { name: 'ऑफ़िस और प्रशासन', project: 'ऑफ़िस का कामकाज', description: 'रोज़ का प्रशासन, सप्लायर और काग़ज़ी काम', tasks: [
+    ['इस महीने के सप्लायर बिल चुकाएँ', ['रकम जाँचें', 'मंज़ूरी दें', 'भुगतान करें']], ['ऑफ़िस का सामान मँगवाएँ', []], ['बीमा पॉलिसी रिन्यू करें', ['दो कोटेशन लें', 'चुनें', 'हस्ताक्षर करें']],
+    ['मासिक टीम मीटिंग', ['एजेंडा', 'कमरा बुक करें', 'नोट्स साझा करें']], ['संपर्क सूची अपडेट करें', []]] },
+  event: { name: 'इवेंट', project: 'टीम इवेंट', description: 'आइडिया से लेकर इवेंट के दिन तक', tasks: [
+    ['तारीख़, बजट और मेहमानों की सूची तय करें', ['तारीख़', 'बजट', 'मेहमान']], ['जगह बुक करें', ['3 जगहें चुनें', 'देखने जाएँ', 'बुक करें']], ['निमंत्रण भेजें', []],
+    ['खाने-पीने का इंतज़ाम करें', ['खाने की पसंद/परहेज़', 'ऑर्डर करें']], ['कार्यक्रम की रूपरेखा बनाएँ', []], ['बाद में धन्यवाद संदेश भेजें', []]] },
+  personal: { name: 'छोटी टीम / निजी', project: 'ज़िंदगी को व्यवस्थित करना', description: 'आपकी सूची की हर चीज़ के लिए एक आसान जगह', tasks: [
+    ['जो कुछ भी दिमाग़ में है, लिख डालें', []], ['इस हफ़्ते की 3 सबसे ज़रूरी चीज़ें चुनें', []], ['जिनके साथ काम करते हैं, उन्हें आमंत्रित करें', []], ['मेरा दिन में कल की योजना बनाएँ', []]] },
+};
 
 // Portuguese (Brazil) versions: same packs, same timing, translated text.
 const PT = {
@@ -87,12 +117,12 @@ const PT = {
   personal: { name: 'Pequena equipe / pessoal', project: 'Organizando a vida', description: 'Um lugar simples para tudo o que está na sua lista', tasks: [
     ['Anotar tudo o que está na minha cabeça', []], ['Escolher as 3 coisas mais importantes da semana', []], ['Convidar as pessoas com quem trabalho', []], ['Planejar amanhã em Meu Dia', []]] },
 };
-export const EXAMPLE_NOTE = { en: 'Example task from the starter pack: edit it, assign it to someone, or delete it.', pt: 'Tarefa de exemplo do pacote inicial: edite, atribua a alguém ou exclua.' };
+export const EXAMPLE_NOTE = { hi: 'स्टार्टर पैक का उदाहरण कार्य: इसे बदलें, किसी को सौंपें या हटा दें।', en: 'Example task from the starter pack: edit it, assign it to someone, or delete it.', pt: 'Tarefa de exemplo do pacote inicial: edite, atribua a alguém ou exclua.' };
 
 /** A starter pack in the requested language (falls back to English). */
 export function starterFor(key, lang) {
   const st = STARTERS[key];
-  const tr = lang === 'pt' ? PT[key] : null;
+  const tr = lang === 'pt' ? PT[key] : lang === 'hi' ? HI[key] : null;
   if (!tr) return st;
   return { ...st, name: tr.name, project: tr.project, description: tr.description, tasks: st.tasks.map((t, i) => [tr.tasks[i]?.[0] || t[0], t[1], t[2], tr.tasks[i]?.[1] || t[3], t[4]]) };
 }

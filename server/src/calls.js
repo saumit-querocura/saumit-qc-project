@@ -111,6 +111,13 @@ export function handleCallMessage(client, msg) {
         call.invited.add(u);
         call.rang.add(u);
         ring(call, u, userId);
+        // Stop ringing someone added mid-call who doesn't answer
+        setTimeout(() => {
+          if (calls.get(call.id) !== call || !call.invited.has(u)) return;
+          call.invited.delete(u);
+          sendToUserInTeam(u, 'call:ended', { call_id: call.id, reason: 'cancelled' }, call.teamId);
+          toCall(call, 'call:declined', { call_id: call.id, user_id: u, no_answer: true });
+        }, RING_MS);
       }
       toCall(call, 'call:invited', { call_id: call.id, invited: [...call.invited] });
       return;

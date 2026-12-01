@@ -16,6 +16,25 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.8.0': [
+    ['star', 'Easier for everyone: bigger text, high contrast, a very readable font, bigger buttons, less motion, and Simple mode (Settings → Easier to use)'],
+    ['mic', 'Speak instead of typing: the 🎤 button in New task, chat and comments understands Hindi and English'],
+    ['check', 'Works better with screen readers and the keyboard, with clearer text contrast everywhere'],
+    ['bolt', 'Works offline: X-factor opens without internet, and tasks, checklist ticks, comments and messages you add are sent when you are back'],
+    ['inbox', 'New accounts confirm their email with a code, which keeps fake accounts out'],
+    ['lock', 'Security: two-step sign-in with a code by email (no app needed), your signed-in devices, an email when someone signs in from a new device, and an audit log for admins'],
+    ['lock', 'Encryption: lock a notebook page with a passphrase (only people who know it can read it); files are encrypted on the server'],
+    ['flag', 'India: हिन्दी, Monday-to-Saturday weeks, holidays on the calendar, GST/TDS/tax dates that repeat, WhatsApp invites, data saver for calls'],
+    ['book', 'New: Notebooks. Notes just for you, shared with chosen people, or for the whole team, with beautiful covers, icons and 8 templates'],
+    ['edit', 'Rich pages: type / for headings, checklists, callouts, tables, images and more; @ to mention someone; colours, highlights and links'],
+    ['clock', 'Pages save by themselves, update live for everyone, and keep a history you can restore'],
+    ['download', 'Settings → Your data: download a copy of everything X-factor keeps about you'],
+    ['comment', 'Reply to comments on a task, and react to them with emoji'],
+    ['checklist', 'Turn the points in a description into a checklist: edit them first, then add them in one click'],
+    ['activity', 'Catch-up summary shows what the task is about and offers a tidier description you can fine-tune'],
+    ['phone', 'Calls: add people mid-call, choose your microphone, camera and speakers, see who is talking, and go full window'],
+    ['star', 'Branding: your tagline now shows in the sidebar, on Home and on invites; dark-mode logo used everywhere; option to hide the X-factor name'],
+  ],
   '2.7.0': [
     ['phone', 'Calls: fixed sound not playing, so you now hear the other person straight away'],
     ['video', 'Sharper video from the first second (HD), and clear text when sharing your screen'],
@@ -189,7 +208,7 @@ export function InviteModal({ onClose }) {
   const text = inviteText(team);
   const copy = () => navigator.clipboard?.writeText(text).then(() => { try { localStorage.setItem('qc.invited', '1'); } catch { /* ignore */ } toast('Invite message copied: paste it into email, WhatsApp or Teams', 'success'); onClose(); });
   return (
-    <Modal title="Invite your team" onClose={onClose} wide footer={<><button className="btn" onClick={onClose}>Close</button><button className="btn primary" onClick={copy}><Icon name="copy" size={14} /> Copy invite message</button></>}>
+    <Modal title="Invite your team" onClose={onClose} wide footer={<><button className="btn" onClick={onClose}>Close</button><a className="btn wa" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer"><span aria-hidden="true">🟢</span> Share on WhatsApp</a><button className="btn primary" onClick={copy}><Icon name="copy" size={14} /> Copy invite message</button></>}>
       <p className="muted" style={{ margin: 0 }}>Send this to colleagues by email, WhatsApp or Teams. It contains the download link and your team's invite code.</p>
       <pre className="invite-text">{text}</pre>
     </Modal>

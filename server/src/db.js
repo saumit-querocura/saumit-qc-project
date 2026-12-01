@@ -267,6 +267,64 @@ function initTeamSchema(d) {
   // Optional times of day: "due by 17:00", or a session that runs 14:00 → 16:30
   addColumn('tasks', 'start_time', 'start_time TEXT');
   addColumn('tasks', 'due_time', 'due_time TEXT');
+  // Replies and reactions on task comments
+  addColumn('comments', 'parent_id', 'parent_id INTEGER REFERENCES comments(id) ON DELETE CASCADE');
+  // Notebooks: private, shared with chosen people, or for the whole team
+  d.exec(`CREATE TABLE IF NOT EXISTS notebooks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    icon TEXT NOT NULL DEFAULT '📓',
+    cover TEXT NOT NULL DEFAULT 'aurora',
+    visibility TEXT NOT NULL DEFAULT 'private' CHECK (visibility IN ('private', 'people', 'team')),
+    team_role TEXT NOT NULL DEFAULT 'edit' CHECK (team_role IN ('edit', 'view')),
+    owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE TABLE IF NOT EXISTS notebook_members (
+    notebook_id INTEGER NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role TEXT NOT NULL DEFAULT 'edit' CHECK (role IN ('edit', 'view')),
+    PRIMARY KEY (notebook_id, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_nb_members_user ON notebook_members(user_id);
+  CREATE TABLE IF NOT EXISTS notebook_pages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    notebook_id INTEGER NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+    parent_id INTEGER REFERENCES notebook_pages(id) ON DELETE CASCADE,
+    title TEXT NOT NULL DEFAULT '',
+    icon TEXT,
+    cover TEXT,
+    content TEXT NOT NULL DEFAULT '{"type":"doc","content":[]}',
+    text TEXT NOT NULL DEFAULT '',
+    position REAL NOT NULL DEFAULT 0,
+    version INTEGER NOT NULL DEFAULT 1,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_nb_pages ON notebook_pages(notebook_id, parent_id, position);
+  CREATE TABLE IF NOT EXISTS notebook_page_versions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    page_id INTEGER NOT NULL REFERENCES notebook_pages(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_nb_versions ON notebook_page_versions(page_id, id);
+  CREATE TABLE IF NOT EXISTS notebook_favourites (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    page_id INTEGER NOT NULL REFERENCES notebook_pages(id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, page_id)
+  )`);
+  d.exec(`CREATE TABLE IF NOT EXISTS comment_reactions (
+    comment_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    emoji TEXT NOT NULL,
+    PRIMARY KEY (comment_id, user_id, emoji)
+  )`);
   d.exec(`
   CREATE TABLE IF NOT EXISTS conversations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -317,6 +375,20 @@ function initTeamSchema(d) {
   );
   `);
 
+  addColumn('attachments', 'page_id', 'page_id INTEGER REFERENCES notebook_pages(id) ON DELETE CASCADE');
+  // Security events admins can review (who changed what, when)
+  d.exec(`CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    actor_id INTEGER,
+    actor_name TEXT,
+    action TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '{}',
+    ip TEXT NOT NULL DEFAULT ''
+  );
+  CREATE INDEX IF NOT EXISTS idx_audit_at ON audit_log(at)`);
+  // Locked (end-to-end encrypted) notebook pages; India: work week and holidays per team
+  addColumn('notebook_pages', 'locked', 'locked TEXT');
 }
 
 // ---- one open database per team, and the "current team" for this request ---
@@ -326,7 +398,7 @@ export const teamDbPath = (teamId) => path.join(TEAMS_DIR, `${Number(teamId)}.db
 // With thousands of teams, keep only the most recently used databases open; the rest reopen on demand.
 const MAX_OPEN = Number(process.env.QC_OPEN_TEAMS || 500);
 // Bump whenever initTeamSchema changes (new tables or columns)
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 10;
 export function teamDb(teamId) {
   const id = Number(teamId);
   let d = pool.get(id);

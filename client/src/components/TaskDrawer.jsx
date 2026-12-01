@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { VoiceButton, addSpoken } from './Voice.jsx';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
+import { isNetworkError, kvGet, kvSet, queue } from '../offline.js';
 import { dueInfo, fmtMinutes, renderMentions, STATUS, PRIORITY, timeAgo } from '../lib.js';
 import { Avatar, Check, Icon, LabelChip, Picker, PriorityBadge, StatusPill, priorityOptions, statusOptions, MoreMenu, useUserOptions } from './ui.jsx';
 import { NudgeButton, PendingBanner } from './assign.jsx';
@@ -9,6 +11,7 @@ import { todayStr } from '../lib.js';
 import { confirmDelete } from './ConfirmDelete.jsx';
 import { DeadlineModal, Documents, DeadlineHistory, ProgressBlock, TransferModal } from './TaskExtras.jsx';
 import { ScheduleEditor } from './Schedule.jsx';
+import { offDay } from '../holidays.js';
 
 const FIELD_LABEL = { title: 'title', status: 'status', priority: 'priority', due_date: 'due date', project_id: 'project', estimate_hours: 'estimate', recurrence: 'repeat', description: 'description' };
 
@@ -23,10 +26,30 @@ export default function TaskDrawer({ id, onClose }) {
   const [deadline, setDeadline] = useState(null);
   const [transfer, setTransfer] = useState(false);
   const [showWhen, setShowWhen] = useState(false);
+  const [summary, setSummary] = useState(null);
+  const [pointsOpen, setPointsOpen] = useState(false);
   const userOptions = useUserOptions();
 
-  const load = useCallback(() => api(`/tasks/${id}`).then(setDetail).catch((e) => { toast(e.message, 'error'); onClose(); }), [id, onClose, toast]);
-  useEffect(() => { setDetail(null); load(); }, [id, load]);
+  const [offline, setOffline] = useState(false);
+  // Offline: show the copy of this task kept on the device (or an empty one for a task created offline)
+  const load = useCallback(() => {
+    if (id < 0) { setDetail({ checklist: [], comments: [], subtasks: [], attachments: [], activity: [], blocked_by_tasks: [], blocking: [] }); setOffline(true); return Promise.resolve(); }
+    return api(`/tasks/${id}`).then((d) => { setDetail(d); setOffline(false); kvSet(`task:${id}`, d).catch(() => {}); }).catch(async (e) => {
+      if (isNetworkError(e)) { const cached = await kvGet(`task:${id}`); setDetail(cached || { checklist: [], comments: [], subtasks: [], attachments: [], activity: [], blocked_by_tasks: [], blocking: [] }); setOffline(true); return; }
+      toast(e.message, 'error'); onClose();
+    });
+  }, [id, onClose, toast]);
+  /** Do something to this task; offline, show it straight away and send it when the connection is back. */
+  const act = async (path, opts, optimistic, label) => {
+    try { await api(path, { ...opts, retries: 0 }); await load(); } catch (e) {
+      if (!isNetworkError(e)) { toast(e.message, 'error'); return; }
+      if (optimistic) setDetail((d) => { const n = optimistic(d || {}); kvSet(`task:${id}`, n).catch(() => {}); return n; });
+      if (id > 0) await queue({ team: store.teamId, method: opts.method, path, body: opts.body, kind: 'drawer', ref: id, label });
+      store.savedOffline();
+    }
+  };
+  useEffect(() => { setDetail(null); setSummary(null); setPointsOpen(false); load(); }, [id, load]);
+  useEffect(() => { if (detail) api(`/tasks/${id}/summary`).then(setSummary).catch(() => {}); }, [id, detail]);
   // Refresh details when anything about this task changes on the server
   useEffect(() => subscribe((m) => {
     const p = m.payload || {};
@@ -59,7 +82,7 @@ export default function TaskDrawer({ id, onClose }) {
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <aside className="drawer" role="dialog" aria-label={`Task ${t.title}`}>
+      <div className="drawer" role="dialog" aria-label={`Task ${t.title}`}>
         <div className="drawer-h">
           <div className="crumbs">
             {projects[t.project_id] && <><i className="dot" style={{ background: projects[t.project_id].color }} />{projects[t.project_id].name}<Icon name="chevron" size={12} /></>}
@@ -96,6 +119,7 @@ export default function TaskDrawer({ id, onClose }) {
           <div className="drawer-main">
             <div className="title-row">
               <Check round size={26} on={t.status === 'done'} title={t.status === 'done' ? 'Reopen' : 'Mark complete'} onClick={() => set({ status: t.status === 'done' ? 'todo' : 'done' })} />
+              <h2 className="sr-only">{t.title}</h2>
               <TitleEditor value={t.title} onSave={(title) => title !== t.title && set({ title })} />
             </div>
 
@@ -131,6 +155,7 @@ export default function TaskDrawer({ id, onClose }) {
               {!t.assignee_ids.includes(me.id) && <button className="btn ghost sm" onClick={() => set({ assignee_ids: [...t.assignee_ids, me.id] })}>Assign to me</button>}
               {canTransfer && <button className="btn ghost sm" onClick={() => setTransfer(true)} title="Hand this task to someone else"><Icon name="transfer" size={13} /> Transfer</button>}
             </div>
+            {t.due_date && t.status !== 'done' && offDay(store.calendar, t.due_date) && <div className="offday-note">🪔 Due on {offDay(store.calendar, t.due_date)}, a day off for the team. Move it to the working day before?</div>}
             {showWhen && <ScheduleEditor compact value={{ start_date: t.start_date, start_time: t.start_time, due_date: t.due_date, due_time: t.due_time }} onChange={changeWhen} />}
             <ProgressBlock task={t} onSet={(progress) => set({ progress })} />
             <DeadlineHistory detail={detail} users={users} />
@@ -139,12 +164,22 @@ export default function TaskDrawer({ id, onClose }) {
             {t.is_blocked && (
               <div className="blocked-note"><Icon name="lock" size={13} /> Blocked by {t.blocked_by.filter((b) => !b.done).map((b) => `#${b.id}`).join(', ')}. It can be completed once those are done.</div>
             )}
-            <CatchUp id={id} version={detail} />
+            {offline && <div className="offline-note">📴 You're offline. Showing what was saved on this device; changes you make here are sent when you're back online.</div>}
+            <CatchUp s={summary} onTidy={(description) => set({ description })} onPoints={() => setPointsOpen(true)} />
             <Description value={t.description || ''} onSave={(description) => set({ description })} />
+            {summary?.description?.points?.some((p) => !p.on_checklist) && !pointsOpen && (
+              <button className="add-chip desc-points-chip" onClick={() => setPointsOpen(true)}>
+                <Icon name="checklist" size={12} /> {(() => { const n = summary.description.points.filter((p) => !p.on_checklist).length; return n === 1 ? 'Add the remaining point to the checklist' : `Turn the ${n} points into a checklist`; })()}
+              </button>
+            )}
+            {pointsOpen && summary?.description && (
+              <PointsToChecklist points={summary.description.points.filter((p) => !p.on_checklist)} onCancel={() => setPointsOpen(false)}
+                onAdd={(items) => api(`/tasks/${id}/checklist`, { method: 'POST', body: { items } }).then(() => { setPointsOpen(false); toast(`Added ${items.length} checklist ${items.length === 1 ? 'item' : 'items'}`); load(); }).catch((e) => toast(e.message, 'error'))} />
+            )}
 
             {(t.subtask_total > 0 || show.sub) && (
               <div className="section">
-                <div className="section-h"><Icon name="sub" size={15} /><h4>Subtasks</h4><span className="n">{t.subtask_done}/{t.subtask_total}</span></div>
+                <div className="section-h"><Icon name="sub" size={15} /><h3 className="h4">Subtasks</h3><span className="n">{t.subtask_done}/{t.subtask_total}</span></div>
                 {(detail?.subtasks || []).map((s) => (
                   <div key={s.id} className={`sub-row ${s.status === 'done' ? 'done' : ''}`} onClick={() => setOpenTaskId(s.id)}>
                     <Check round on={s.status === 'done'} onClick={() => updateTask(s.id, { status: s.status === 'done' ? 'todo' : 'done' }).catch(() => {})} />
@@ -159,16 +194,16 @@ export default function TaskDrawer({ id, onClose }) {
 
             {(t.checklist_total > 0 || show.check) && (
               <div className="section">
-                <div className="section-h"><Icon name="checklist" size={15} /><h4>Checklist</h4><span className="n">{t.checklist_done}/{t.checklist_total}</span></div>
+                <div className="section-h"><Icon name="checklist" size={15} /><h3 className="h4">Checklist</h3><span className="n">{t.checklist_done}/{t.checklist_total}</span></div>
                 {t.checklist_total > 0 && <div className="progress" style={{ marginBottom: 8 }}><i style={{ width: `${(t.checklist_done / t.checklist_total) * 100}%` }} /></div>}
                 {(detail?.checklist || []).map((c) => (
                   <div key={c.id} className={`check-row ${c.done ? 'done' : ''}`}>
-                    <Check on={c.done} onClick={() => api(`/tasks/${id}/checklist/${c.id}`, { method: 'PATCH', body: { done: !c.done } }).then(load)} />
-                    <span className="txt">{c.text}</span>
+                    <Check on={c.done} onClick={() => act(`/tasks/${id}/checklist/${c.id}`, { method: 'PATCH', body: { done: !c.done } }, (d) => ({ ...d, checklist: d.checklist.map((x) => (x.id === c.id ? { ...x, done: c.done ? 0 : 1 } : x)) }), `ticked “${c.text}”`)} />
+                    <EditableText value={c.text} onSave={(text) => act(`/tasks/${id}/checklist/${c.id}`, { method: 'PATCH', body: { text } }, (d) => ({ ...d, checklist: d.checklist.map((x) => (x.id === c.id ? { ...x, text } : x)) }), 'checklist item')} />
                     <button className="icon-btn" title="Remove" onClick={() => api(`/tasks/${id}/checklist/${c.id}`, { method: 'DELETE' }).then(load)}><Icon name="close" size={13} /></button>
                   </div>
                 ))}
-                <InlineAdd autoFocus={show.check && !t.checklist_total} placeholder="Add a checklist item" onAdd={(text) => api(`/tasks/${id}/checklist`, { method: 'POST', body: { text } }).then(load)} />
+                <InlineAdd autoFocus={show.check && !t.checklist_total} placeholder="Add a checklist item" onAdd={(text) => act(`/tasks/${id}/checklist`, { method: 'POST', body: { text } }, (d) => ({ ...d, checklist: [...(d.checklist || []), { id: -Date.now(), text, done: 0 }] }), `checklist item “${text}”`)} />
               </div>
             )}
 
@@ -179,7 +214,7 @@ export default function TaskDrawer({ id, onClose }) {
               <div className="add-sections">
                 {!t.subtask_total && !show.sub && <button className="add-chip" onClick={() => setShow({ ...show, sub: true })}><Icon name="plus" size={12} /> Subtasks</button>}
                 {!t.checklist_total && !show.check && <button className="add-chip" onClick={() => setShow({ ...show, check: true })}><Icon name="plus" size={12} /> Checklist</button>}
-                {!t.blocked_by.length && !(detail?.blocking || []).length && !show.dep && <button className="add-chip" onClick={() => setShow({ ...show, dep: true })}><Icon name="plus" size={12} /> Blocked by…</button>}
+                {!t.blocked_by.length && !(detail?.blocking || []).length && !show.dep && <button className="add-chip adv" onClick={() => setShow({ ...show, dep: true })}><Icon name="plus" size={12} /> Blocked by…</button>}
               </div>
             ) : null}
 
@@ -187,16 +222,16 @@ export default function TaskDrawer({ id, onClose }) {
               <div className="tabs">
                 <button className={tab === 'comments' ? 'on' : ''} onClick={() => setTab('comments')}>Comments {detail?.comments.length ? `· ${detail.comments.length}` : ''}</button>
                 <button className={tab === 'activity' ? 'on' : ''} onClick={() => setTab('activity')}>Activity</button>
-                <button className={tab === 'time' ? 'on' : ''} onClick={() => setTab('time')}>Time {t.tracked_minutes ? `· ${fmtMinutes(t.tracked_minutes)}` : ''}</button>
+                <button className={`${tab === 'time' ? 'on' : ''} adv`} onClick={() => setTab('time')}>Time {t.tracked_minutes ? `· ${fmtMinutes(t.tracked_minutes)}` : ''}</button>
               </div>
-              {tab === 'comments' && <Comments id={id} detail={detail} reload={load} />}
+              {tab === 'comments' && <Comments id={id} detail={detail} reload={load} onOffline={(body, parent_id) => act(`/tasks/${id}/comments`, { method: 'POST', body: { body, parent_id } }, (d) => ({ ...d, comments: [...(d.comments || []), { id: -Date.now(), user_id: me.id, body, parent_id: parent_id || null, created_at: new Date().toISOString(), reactions: {}, pending: true }] }), 'comment')} />}
               {tab === 'activity' && <Activity detail={detail} />}
               {tab === 'time' && <TimeLog id={id} detail={detail} task={t} reload={load} />}
             </div>
           </div>
 
           <div className="drawer-side">
-            <h5 className="side-title">Details</h5>
+            <h3 className="side-title">Details</h3>
             <div className="prow">
               <span>When</span>
               <button className="bare-input" style={{ textAlign: 'left', cursor: 'pointer' }} onClick={() => setShowWhen(true)}>{t.due_date ? (t.start_date ? dueInfo(t).text : `Due by ${dueInfo(t).text}`) : 'No date'}</button>
@@ -208,7 +243,7 @@ export default function TaskDrawer({ id, onClose }) {
                 onCreate={(name) => createLabel(name).then((l) => set({ label_ids: [...t.label_ids, l.id] }))} createLabel="Create label"
                 renderButton={() => <button className="picker-btn">{t.label_ids.length ? t.label_ids.map((l) => <LabelChip key={l} label={labels[l]} />) : <span className="ph">Add</span>}</button>} />
             </div>
-            <div className="prow">
+            <div className="prow adv">
               <span>Estimate</span>
               <span className="est">
                 <input type="number" min="0" step="0.5" className="bare-input" placeholder="–" defaultValue={t.estimate_hours ?? ''} key={`est-${t.estimate_hours}`}
@@ -223,8 +258,8 @@ export default function TaskDrawer({ id, onClose }) {
             )}
             <div className="prow">
               <span>Repeat</span>
-              <select className="bare-input" value={t.recurrence || ''} onChange={(e) => set({ recurrence: e.target.value || null })}>
-                <option value="">Never</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
+              <select className="bare-input" aria-label="Repeat" value={t.recurrence || ''} onChange={(e) => set({ recurrence: e.target.value || null })}>
+                <option value="">Never</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Every 3 months</option><option value="yearly">Yearly</option>
               </select>
             </div>
             {t.recurrence && <span className="hint">The next copy is created when this one is completed.</span>}
@@ -234,7 +269,7 @@ export default function TaskDrawer({ id, onClose }) {
             </div>
           </div>
         </div>
-      </aside>
+      </div>
       {deadline && <DeadlineModal task={t} change={deadline} needReason={!!delegatedByOther && deadline.to > deadline.from} onClose={() => setDeadline(null)} onSave={(reason) => { updateTask(id, { ...(deadline.patch || {}), due_date: deadline.to, due_reason: reason }).then(() => setDeadline(null)).catch(() => {}); }} />}
       {transfer && <TransferModal task={t} onClose={() => setTransfer(false)} />}
       {savingTpl && <SaveTemplateModal task={t} onClose={() => setSavingTpl(false)} />}
@@ -243,13 +278,15 @@ export default function TaskDrawer({ id, onClose }) {
 }
 
 /** Rule-based catch-up summary generated by the team server (no outside services). */
-function CatchUp({ id, version }) {
+function CatchUp({ s, onTidy, onPoints }) {
   const { users } = useStore();
-  const [s, setS] = useState(null);
   const [open, setOpen] = useState(() => { try { return localStorage.getItem('qc.catchup') !== '0'; } catch { return true; } });
-  useEffect(() => { api(`/tasks/${id}/summary`).then(setS).catch(() => {}); }, [id, version]);
+  const [tidy, setTidy] = useState(null); // the suggested description, being fine-tuned before it is saved
+  useEffect(() => setTidy(null), [s?.task_id]);
   const toggle = () => { setOpen(!open); try { localStorage.setItem('qc.catchup', open ? '0' : '1'); } catch { /* ignore */ } };
   if (!s) return null;
+  const d = s.description;
+  const left = d?.points?.filter((p) => !p.on_checklist) || [];
   return (
     <div className="catchup">
       <button className="catchup-h" onClick={toggle} aria-expanded={open}>
@@ -259,6 +296,31 @@ function CatchUp({ id, version }) {
       </button>
       {open && (
         <div className="catchup-b">
+          {d && (
+            <div className="catchup-desc">
+              <b>What it's about:</b> {d.gist}
+              {d.points.length > 0 && (
+                <ul className="catchup-points">
+                  {d.points.slice(0, 5).map((p, i) => <li key={i} className={p.on_checklist ? 'on' : ''}>{p.on_checklist && <Icon name="check" size={11} />}{p.text}</li>)}
+                  {d.points.length > 5 && <li className="hint">and {d.points.length - 5} more</li>}
+                </ul>
+              )}
+              <div className="catchup-tools">
+                {left.length > 0 && <button className="btn sm" onClick={onPoints}><Icon name="checklist" size={13} /> Make {left.length === 1 ? 'it a checklist item' : `${left.length} checklist items`}</button>}
+                {d.tidy && tidy == null && <button className="btn sm" onClick={() => setTidy(d.tidy)}><Icon name="sparkle" size={13} /> Tidy up the description</button>}
+              </div>
+              {tidy != null && (
+                <div className="tidy-box">
+                  <div className="hint">Suggested tidy-up: capitals, full stops, spacing, list markers and common typos. Change anything you like, then save it.</div>
+                  <textarea className="textarea" rows={Math.min(12, Math.max(4, tidy.split('\n').length + 1))} value={tidy} onChange={(e) => setTidy(e.target.value)} aria-label="Tidied description" />
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button className="btn primary sm" onClick={() => { onTidy(tidy); setTidy(null); }}>Use this description</button>
+                    <button className="btn sm" onClick={() => setTidy(null)}>Keep mine</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           <ul>{s.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
           {s.open_questions.length > 0 && (
             <div className="catchup-q">
@@ -273,6 +335,42 @@ function CatchUp({ id, version }) {
       )}
     </div>
   );
+}
+
+/** Points found in the description, as an editable list to add to the checklist. */
+function PointsToChecklist({ points, onAdd, onCancel }) {
+  const [items, setItems] = useState(() => points.map((p) => ({ text: p.text, done: !!p.done, keep: true })));
+  const [busy, setBusy] = useState(false);
+  const up = (i, ch) => setItems((l) => l.map((x, j) => (j === i ? { ...x, ...ch } : x)));
+  const chosen = items.filter((x) => x.keep && x.text.trim());
+  return (
+    <div className="section points-box">
+      <div className="section-h"><Icon name="checklist" size={15} /><h3 className="h4">New checklist items</h3><span className="hint" style={{ marginLeft: 8 }}>from the description; edit, untick or add before saving</span></div>
+      {items.map((x, i) => (
+        <div key={i} className={`check-row ${x.keep ? '' : 'skipped'}`}>
+          <input type="checkbox" checked={x.keep} onChange={(e) => up(i, { keep: e.target.checked })} aria-label={`Include item ${i + 1}`} />
+          <input className="input sm" style={{ flex: 1 }} value={x.text} onChange={(e) => up(i, { text: e.target.value })} aria-label={`Checklist item ${i + 1}`} />
+          <button className="icon-btn" title="Remove" onClick={() => setItems((l) => l.filter((_, j) => j !== i))}><Icon name="close" size={13} /></button>
+        </div>
+      ))}
+      <button className="add-chip" onClick={() => setItems((l) => [...l, { text: '', done: false, keep: true }])}><Icon name="plus" size={12} /> Another item</button>
+      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+        <button className="btn primary sm" disabled={!chosen.length || busy} onClick={() => { setBusy(true); Promise.resolve(onAdd(chosen.map(({ text, done }) => ({ text: text.trim(), done })))).finally(() => setBusy(false)); }}>
+          Add {chosen.length} to the checklist
+        </button>
+        <button className="btn sm" onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+/** Text that turns into an input when clicked (Enter saves, Escape cancels). */
+function EditableText({ value, onSave }) {
+  const [v, setV] = useState(null);
+  if (v == null) return <span className="txt editable" title="Click to edit" onClick={() => setV(value)}>{value}</span>;
+  const done = () => { const x = v.trim(); setV(null); if (x && x !== value) onSave(x); };
+  return <input autoFocus className="input sm" style={{ flex: 1 }} value={v} onChange={(e) => setV(e.target.value)} onBlur={done}
+    onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setV(null); }} aria-label="Edit checklist item" />;
 }
 
 function TitleEditor({ value, onSave }) {
@@ -326,7 +424,7 @@ function Dependencies({ task, detail, reload }) {
   return (
     <div className="section">
       <div className="section-h">
-        <Icon name="link" size={15} /><h4>Dependencies</h4><span className="spacer" />
+        <Icon name="link" size={15} /><h3 className="h4">Dependencies</h3><span className="spacer" />
         <Picker options={options} value={null} onChange={add} placeholder="Search tasks…" align="right" renderButton={() => <button className="btn ghost sm"><Icon name="plus" size={13} /> Blocked by…</button>} />
       </div>
       {!blockedBy.length && !blocking.length && <div className="hint">No dependencies. Add tasks that must be finished before this one.</div>}
@@ -346,8 +444,71 @@ function Dependencies({ task, detail, reload }) {
   );
 }
 
-function Comments({ id, detail, reload }) {
-  const { users, me, userList, isAdmin } = useStore();
+const COMMENT_EMOJI = ['👍', '❤️', '😂', '🎉', '👀', '✅', '🙏', '😮'];
+
+function Comments({ id, detail, reload, onOffline }) {
+  const { users, me, isAdmin, toast } = useStore();
+  const [replyTo, setReplyTo] = useState(null); // top-level comment id
+  const send = (body, parent_id) => api(`/tasks/${id}/comments`, { method: 'POST', body: { body, parent_id } }).then(() => { setReplyTo(null); reload(); }).catch(async (e) => {
+    // Offline: the comment shows as "waiting to send" and goes when the connection is back
+    if (isNetworkError(e) && id > 0 && onOffline) { await onOffline(body, parent_id); setReplyTo(null); return; }
+    toast(e.message, 'error'); throw e;
+  });
+  const react = (c, emoji) => api(`/tasks/${id}/comments/${c.id}/reactions`, { method: 'POST', body: { emoji } }).then(reload).catch((e) => toast(e.message, 'error'));
+  const all = detail?.comments || [];
+  const top = all.filter((c) => !c.parent_id);
+  const repliesOf = (cid) => all.filter((c) => c.parent_id === cid);
+  const one = (c, isReply) => (
+    <div key={c.id} className={`comment ${isReply ? 'reply' : ''}`}>
+      <Avatar user={users[c.user_id]} size={isReply ? 24 : 30} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="bubble">
+          <header>
+            <b>{users[c.user_id]?.name || 'Former member'}</b><span>{c.pending ? '⏳ waiting to send' : timeAgo(c.created_at)}</span>
+            {(c.user_id === me.id || isAdmin) && <button onClick={async () => { if (await confirmDelete({ title: isReply ? 'Delete this reply?' : 'Delete this comment?', what: `${c.body.length > 120 ? `${c.body.slice(0, 120)}…` : c.body}${!isReply && repliesOf(c.id).length ? ` (and its ${repliesOf(c.id).length} ${repliesOf(c.id).length === 1 ? 'reply' : 'replies'})` : ''}` })) api(`/tasks/${id}/comments/${c.id}`, { method: 'DELETE' }).then(reload); }}>Delete</button>}
+          </header>
+          <p>{renderMentions(c.body, users).map((p, i) => (typeof p === 'string' ? p : <span key={i} className="mention">@{p.mention}</span>))}</p>
+        </div>
+        <div className="comment-actions">
+          {Object.entries(c.reactions || {}).map(([e, who]) => (
+            <button key={e} className={`react-chip ${who.includes(me.id) ? 'mine' : ''}`} onClick={() => react(c, e)} title={who.map((u) => users[u]?.name || 'Someone').join(', ')}>{e} {who.length}</button>
+          ))}
+          <ReactPicker onPick={(e) => react(c, e)} />
+          <button className="link-btn" onClick={() => setReplyTo(isReply ? c.parent_id : c.id)}><Icon name="reply" size={12} /> Reply</button>
+        </div>
+      </div>
+    </div>
+  );
+  return (
+    <div>
+      {!detail ? <div className="hint">Loading…</div> : top.map((c) => (
+        <div key={c.id} className="thread">
+          {one(c, false)}
+          {(repliesOf(c.id).length > 0 || replyTo === c.id) && (
+            <div className="replies">
+              {repliesOf(c.id).map((r) => one(r, true))}
+              {replyTo === c.id && <CommentBox small autoFocus placeholder={`Reply to ${users[c.user_id]?.name.split(' ')[0] || 'this'}…`} button="Reply" onSend={(b) => send(b, c.id)} onCancel={() => setReplyTo(null)} />}
+            </div>
+          )}
+        </div>
+      ))}
+      <CommentBox placeholder="Write a comment… type @ to mention a teammate" button="Comment" onSend={(b) => send(b)} />
+    </div>
+  );
+}
+
+function ReactPicker({ onPick }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="react-wrap">
+      <button className="link-btn" title="React" aria-label="Add a reaction" onClick={() => setOpen(!open)}>😊+</button>
+      {open && <span className="react-pick" onMouseLeave={() => setOpen(false)}>{COMMENT_EMOJI.map((e) => <button key={e} onClick={() => { onPick(e); setOpen(false); }}>{e}</button>)}</span>}
+    </span>
+  );
+}
+
+function CommentBox({ placeholder, button, onSend, onCancel, small, autoFocus }) {
+  const { me, userList } = useStore();
   const [v, setV] = useState('');
   const [mention, setMention] = useState(null); // { q, start }
   const ref = useRef(null);
@@ -361,46 +522,31 @@ function Comments({ id, detail, reload }) {
   };
   const pick = (u) => {
     const caret = ref.current.selectionStart;
-    const next = v.slice(0, mention.start) + `@[${u.name}](${u.id}) ` + v.slice(caret);
-    setV(next);
+    setV(v.slice(0, mention.start) + `@[${u.name}](${u.id}) ` + v.slice(caret));
     setMention(null);
     setTimeout(() => ref.current?.focus(), 0);
   };
-  const send = () => {
-    if (!v.trim()) return;
-    api(`/tasks/${id}/comments`, { method: 'POST', body: { body: v } }).then(() => { setV(''); reload(); });
-  };
+  const send = () => { if (v.trim()) onSend(v).then(() => setV('')).catch(() => {}); };
   return (
-    <div>
-      {!detail ? <div className="hint">Loading…</div> : detail.comments.map((c) => (
-        <div key={c.id} className="comment">
-          <Avatar user={users[c.user_id]} size={30} />
-          <div className="bubble">
-            <header>
-              <b>{users[c.user_id]?.name || 'Former member'}</b><span>{timeAgo(c.created_at)}</span>
-              {(c.user_id === me.id || isAdmin) && <button onClick={async () => { if (await confirmDelete({ title: 'Delete this comment?', what: c.body.length > 120 ? `${c.body.slice(0, 120)}…` : c.body })) api(`/tasks/${id}/comments/${c.id}`, { method: 'DELETE' }).then(reload); }}>Delete</button>}
-            </header>
-            <p>{renderMentions(c.body, users).map((p, i) => (typeof p === 'string' ? p : <span key={i} className="mention">@{p.mention}</span>))}</p>
+    <div className={`comment ${small ? 'reply' : ''}`}>
+      <Avatar user={me} size={small ? 24 : 30} />
+      <div style={{ flex: 1, position: 'relative' }}>
+        <textarea ref={ref} autoFocus={autoFocus} className="textarea" rows={small ? 2 : 3} placeholder={placeholder} value={v} onChange={onChange}
+          onKeyDown={(e) => {
+            if (mention && matches.length && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); pick(matches[0]); return; }
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send();
+            if (e.key === 'Escape' && onCancel) { e.stopPropagation(); onCancel(); }
+          }} />
+        {mention && matches.length > 0 && (
+          <div className="popover" style={{ top: 'auto', bottom: 'calc(100% + 4px)' }}>
+            {matches.map((u) => <button key={u.id} className="opt" onClick={() => pick(u)}><Avatar user={u} size={20} />{u.name}</button>)}
           </div>
-        </div>
-      ))}
-      <div className="comment">
-        <Avatar user={me} size={30} />
-        <div style={{ flex: 1, position: 'relative' }}>
-          <textarea ref={ref} className="textarea" rows={3} placeholder="Write a comment… type @ to mention a teammate" value={v} onChange={onChange}
-            onKeyDown={(e) => {
-              if (mention && matches.length && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); pick(matches[0]); return; }
-              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send();
-            }} />
-          {mention && matches.length > 0 && (
-            <div className="popover" style={{ top: 'auto', bottom: 'calc(100% + 4px)' }}>
-              {matches.map((u) => <button key={u.id} className="opt" onClick={() => pick(u)}><Avatar user={u} size={20} />{u.name}</button>)}
-            </div>
-          )}
-          <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
-            <button className="btn primary sm" onClick={send} disabled={!v.trim()}>Comment</button>
-            <span className="hint">Ctrl+Enter to send</span>
-          </div>
+        )}
+        <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
+          <button className="btn primary sm" onClick={send} disabled={!v.trim()}>{button}</button>
+          <VoiceButton label="Say your comment" onText={(t) => setV((x) => addSpoken(x, t))} />
+          {onCancel && <button className="btn sm" onClick={onCancel}>Cancel</button>}
+          <span className="hint">Ctrl+Enter to send</span>
         </div>
       </div>
     </div>

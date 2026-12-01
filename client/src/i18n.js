@@ -1,11 +1,14 @@
 // Interface languages. The app is written in English; this swaps the interface's fixed text for the chosen
 // language as it appears on screen (never what people type: task titles, messages, names and so on).
-const LANGS = { en: 'English', pt: 'Português (Brasil)' };
+import { HI, HI_RULES } from './i18n-hi.js';
+
+const LANGS = { en: 'English', hi: 'हिन्दी (Hindi)', pt: 'Português (Brasil)' };
 export const languages = LANGS;
 
 export function getLang() {
   try { const v = localStorage.getItem('qc.lang'); if (v && LANGS[v]) return v; } catch { /* ignore */ }
-  return (navigator.language || 'en').toLowerCase().startsWith('pt') ? 'pt' : 'en';
+  const nav = (navigator.language || 'en').toLowerCase();
+  return nav.startsWith('pt') ? 'pt' : nav.startsWith('hi') ? 'hi' : 'en';
 }
 export function setLang(l) { try { localStorage.setItem('qc.lang', l); } catch { /* ignore */ } location.reload(); }
 
@@ -47,6 +50,41 @@ const PT = {
   'Direct message': 'Mensagem direta', 'No messages yet': 'Nenhuma mensagem ainda', Seen: 'Visto', Sent: 'Enviado', 'Make this a task': 'Transformar em tarefa', React: 'Reagir', Edit: 'Editar', Delete: 'Excluir',
   'Incoming call…': 'Chamada recebida…', 'Incoming video call…': 'Videochamada recebida…', 'Ringing…': 'Chamando…', 'Connecting…': 'Conectando…', Mute: 'Silenciar', Unmute: 'Ativar som', 'Hang up': 'Desligar',
   'Share your screen': 'Compartilhar tela', 'Stop sharing': 'Parar de compartilhar', Answer: 'Atender',
+  // v2.8: description tools, comment threads, calls
+  'Catch-up summary': 'Resumo rápido', "What it's about:": 'Do que se trata:', 'Tidy up the description': 'Arrumar a descrição', 'Use this description': 'Usar esta descrição', 'Keep mine': 'Manter a minha',
+  'Suggested tidy-up: capitals, full stops, spacing, list markers and common typos. Change anything you like, then save it.': 'Sugestão de ajustes: maiúsculas, pontuação, espaços, marcadores de lista e erros comuns. Altere o que quiser e salve.',
+  'Add the remaining point to the checklist': 'Adicionar o ponto restante à lista de verificação', 'Make it a checklist item': 'Transformar em item da lista', 'New checklist items': 'Novos itens da lista de verificação',
+  'from the description; edit, untick or add before saving': 'da descrição; edite, desmarque ou adicione antes de salvar', 'Another item': 'Outro item', 'Click to edit': 'Clique para editar',
+  Reply: 'Responder', 'Add a reaction': 'Adicionar reação', 'Delete this reply?': 'Excluir esta resposta?',
+  'Add people to the call': 'Adicionar pessoas à chamada', 'Add someone to this call': 'Adicionar alguém a esta chamada', 'Search people…': 'Pesquisar pessoas…', 'Nobody matches': 'Ninguém encontrado',
+  'Everyone in the team is already here': 'Toda a equipe já está aqui', 'Calls can have up to 8 people.': 'As chamadas podem ter até 8 pessoas.', 'Microphone, camera and speakers': 'Microfone, câmera e alto-falantes',
+  Devices: 'Dispositivos', Microphone: 'Microfone', Camera: 'Câmera', Speakers: 'Alto-falantes', 'Your choice is remembered for next time.': 'Sua escolha fica salva para a próxima vez.', 'Looking for devices…': 'Procurando dispositivos…',
+  Bigger: 'Maior', Smaller: 'Menor', 'Make the call bigger': 'Aumentar a chamada', 'Make the call smaller': 'Diminuir a chamada', 'Make bigger': 'Aumentar', 'Show everyone': 'Mostrar todos', Minimise: 'Minimizar',
+  'Double-click to make bigger': 'Clique duas vezes para aumentar', 'Double-click to show everyone': 'Clique duas vezes para mostrar todos', "That device is being used by another app": 'Esse dispositivo está sendo usado por outro app', "Couldn't switch to that device": 'Não foi possível trocar para esse dispositivo',
+  'Shown in the sidebar, on Home and on your invite page': 'Aparece na barra lateral, no Início e na página de convite', 'Choose an app name first.': 'Escolha primeiro um nome para o app.',
+  'Your data': 'Seus dados', 'Download my data': 'Baixar meus dados', 'Preparing…': 'Preparando…', 'Your data was downloaded': 'Seus dados foram baixados', 'Please wait a minute before downloading your data again': 'Aguarde um minuto antes de baixar seus dados de novo',
+  'Download a copy of everything X-factor keeps about you in all your teams: your profile, tasks, comments, messages you sent, time logged, notebooks you own and more.': 'Baixe uma cópia de tudo o que o X-factor guarda sobre você em todas as suas equipes: perfil, tarefas, comentários, mensagens enviadas, tempo registrado, cadernos seus e mais.',
+  // notebooks
+  'Notes that look great': 'Notas bonitas e organizadas', 'Make a notebook just for you, for a few people, or for the whole team. In a page, type / for headings, checklists, callouts, tables and images, and @ to mention someone.': 'Crie um caderno só para você, para algumas pessoas ou para toda a equipe. Numa página, digite / para títulos, listas, destaques, tabelas e imagens, e @ para mencionar alguém.',
+  'Edited by you': 'Editado por você', 'Hide the page list': 'Ocultar a lista de páginas', 'Show the page list': 'Mostrar a lista de páginas',
+  Notebooks: 'Cadernos', 'Notes for you, for a few people, or for the whole team': 'Notas para você, para algumas pessoas ou para toda a equipe', 'New notebook': 'Novo caderno', 'Start blank or from a template': 'Comece em branco ou com um modelo',
+  'Just me': 'Só eu', 'Chosen people': 'Pessoas escolhidas', 'Whole team': 'Toda a equipe', 'Only you can see it': 'Só você vê', 'You pick who can see or edit': 'Você escolhe quem pode ver ou editar', 'Everyone in the team': 'Todos da equipe',
+  'Who can see it': 'Quem pode ver', Cover: 'Capa', 'First page': 'Primeira página', 'Create notebook': 'Criar caderno', 'Notebook settings': 'Configurações do caderno', 'Sharing updated': 'Compartilhamento atualizado',
+  'Team members can': 'Membros da equipe podem', 'Edit pages': 'Editar páginas', 'Only read (people you add below can edit)': 'Só ler (quem você adicionar abaixo pode editar)', 'People who can edit': 'Quem pode editar',
+  'Can edit': 'Pode editar', 'Can view': 'Pode ver', 'All notebooks': 'Todos os cadernos', Page: 'Página', Share: 'Compartilhar', 'Find a notebook…': 'Encontrar um caderno…', 'Shared': 'Compartilhados', '⭐ Favourites': '⭐ Favoritos',
+  'Blank page': 'Página em branco', 'Start from nothing': 'Comece do zero', 'Meeting notes': 'Ata de reunião', 'Agenda, notes, decisions, actions': 'Pauta, notas, decisões, ações', 'Project brief': 'Resumo do projeto', 'Goal, scope, timeline, risks': 'Objetivo, escopo, prazos, riscos',
+  'Weekly plan': 'Plano semanal', 'Priorities and a day-by-day list': 'Prioridades e lista por dia', Brainstorm: 'Brainstorm', 'Wild ideas first, then pick': 'Ideias livres primeiro, depois escolha', Journal: 'Diário', 'Daily reflection, just for you': 'Reflexão diária, só para você',
+  'How-to guide': 'Guia passo a passo', 'Step-by-step instructions (SOP)': 'Instruções passo a passo', Retrospective: 'Retrospectiva', 'What went well, what to change': 'O que deu certo, o que mudar', 'New page': 'Nova página', 'New page inside this page': 'Nova página dentro desta',
+  'Saving…': 'Salvando…', '✓ Saved': '✓ Salvo', 'View only': 'Somente leitura', 'Offline: will save when back': 'Sem conexão: salva quando voltar', 'Not saved: see above': 'Não salvo: veja acima', Contents: 'Sumário', 'On this page': 'Nesta página',
+  'Page history': 'Histórico da página', 'Restore this version': 'Restaurar esta versão', 'Page options': 'Opções da página', 'Page style': 'Estilo da página', 'Full width': 'Largura total', '🎨 Add a cover': '🎨 Adicionar capa', '⬇️ Download as Markdown': '⬇️ Baixar como Markdown',
+  '🖨️ Print or save as PDF': '🖨️ Imprimir ou salvar em PDF', '🔗 Copy page name': '🔗 Copiar nome da página', '📑 Duplicate': '📑 Duplicar', '🗑️ Delete page': '🗑️ Excluir página', 'Remove cover': 'Remover capa', 'Delete this page?': 'Excluir esta página?',
+  'Load their version': 'Carregar a versão da outra pessoa', 'Show the latest': 'Mostrar a mais recente', 'Add to favourites': 'Adicionar aos favoritos', 'Remove from favourites': 'Remover dos favoritos', 'Add a caption': 'Adicionar legenda',
+  Blocks: 'Blocos', 'Mention a teammate': 'Mencionar alguém', Text: 'Texto', 'Heading 1': 'Título 1', 'Heading 2': 'Título 2', 'Heading 3': 'Título 3', 'Bullet list': 'Lista com marcadores', 'Numbered list': 'Lista numerada', Callout: 'Destaque',
+  Warning: 'Aviso', Success: 'Sucesso', Quote: 'Citação', Table: 'Tabela', Image: 'Imagem', Divider: 'Divisória', Code: 'Código', "Today's date": 'Data de hoje', 'Mention someone': 'Mencionar alguém', 'Make task': 'Criar tarefa', 'Text colour': 'Cor do texto', Highlight: 'Destaque de cor',
+  'Just start writing': 'Comece a escrever', 'Big section title': 'Título grande', 'Medium section title': 'Título médio', 'Small section title': 'Título pequeno', 'Track things to do': 'Acompanhe o que fazer', 'A simple list': 'Uma lista simples', 'Steps in order': 'Passos em ordem',
+  'Make something stand out': 'Destaque algo', 'A red callout': 'Um destaque vermelho', 'A green callout': 'Um destaque verde', 'Someone said…': 'Alguém disse…', 'Rows and columns': 'Linhas e colunas', 'Upload a picture': 'Envie uma imagem', 'A line between sections': 'Uma linha entre seções',
+  'Code or plain text block': 'Bloco de código ou texto', 'Insert the date': 'Inserir a data', 'Let a teammate know': 'Avise alguém', 'Opening notebook…': 'Abrindo caderno…', 'Loading page…': 'Carregando página…', 'Loading the editor…': 'Carregando o editor…',
+  'Add a page inside': 'Adicionar página dentro', 'Hide pages': 'Ocultar páginas', 'Show pages': 'Mostrar páginas', 'Choose an icon': 'Escolher ícone', 'Surprise me': 'Surpreenda-me', 'Untitled': 'Sem título', 'Write it down, together': 'Anote tudo, juntos',
   // inbox, files, people
   'Mark all read': 'Marcar tudo como lido', 'Clear all': 'Limpar tudo', All: 'Todas', Unread: 'Não lidas', Assignments: 'Atribuições', Mentions: 'Menções', Briefs: 'Resumos', 'Earlier this week': 'No início da semana', Older: 'Mais antigas',
   Everywhere: 'Em todo lugar', 'On tasks': 'Em tarefas', 'In chats': 'Em conversas', 'Added by me': 'Adicionados por mim', Spreadsheets: 'Planilhas', Images: 'Imagens', Other: 'Outros', 'No files yet': 'Nenhum arquivo ainda',
@@ -114,6 +152,24 @@ const PT = {
 
 // Sentences with numbers or names in them
 const PT_RULES = [
+  [/^(\d+) pages? · edited (.+)$/, '$1 página(s) · editado $2'],
+  [/^Edited by (.+)$/, 'Editado por $1'],
+  [/^(.+) · (\d+) pages?$/, '$1 · $2 página(s)'],
+  [/^· (\d+) words · (\d+) min read$/, '· $1 palavras · $2 min de leitura'],
+  [/^(\d+) chosen · (.*)$/, '$1 escolhida(s) · $2'],
+  [/^(.+) just edited this page\.$/, '$1 acabou de editar esta página.'],
+  [/^(.+) updated this page$/, '$1 atualizou esta página'],
+  [/^(.+) changed this page while you were editing\.$/, '$1 alterou esta página enquanto você editava.'],
+  [/^Make (\d+) checklist items$/, 'Criar $1 itens na lista de verificação'],
+  [/^Turn the (\d+) points into a checklist$/, 'Transformar os $1 pontos em lista de verificação'],
+  [/^Add (\d+) to the checklist$/, 'Adicionar $1 à lista de verificação'],
+  [/^Added (\d+) checklist items?$/, '$1 item(ns) adicionado(s) à lista'],
+  [/^Reply to (.+)…$/, 'Responder a $1…'],
+  [/^Calling (.+)…$/, 'Chamando $1…'],
+  [/^(.+) didn't answer$/, '$1 não atendeu'],
+  [/^ · (\d+) people$/, ' · $1 pessoas'],
+  [/^The description lists (\d+) points?(.*)\.$/, 'A descrição tem $1 ponto(s)$2.'],
+  [/^Hide the (.+) name$/, 'Ocultar o nome $1'],
   [/^(\d+) tasks? (?:is|are) due soon but less than half done\.$/, '$1 tarefa(s) vencem em breve com menos da metade feita.'],
   [/^(\d+) (?:thing is|things are) overdue; start there\.$/, '$1 item(ns) atrasado(s); comece por aí.'],
   [/^Focus on “(.+)”$/, 'Focar em “$1”'],
@@ -129,19 +185,41 @@ const SKIP = '.title, .bubble, .msg-main b, .focus-title, .plan-title, .cl-row b
 const original = new WeakMap();
 const attrOriginal = new WeakMap();
 
+// A team can hide the product name ("Hide X-factor" in Branding): every mention becomes its own app name.
+let alias = null;
+let rewalk = null;
+const PRODUCT_RE = /X-factor/g;
+export function setProductAlias(name) {
+  const next = name && name.trim() ? name.trim() : null;
+  if (next === alias) return;
+  alias = next;
+  if (alias && !rewalk) startI18n(true);
+  rewalk?.();
+}
+
 function translate(text, dict, rules) {
   const t = text.trim();
-  if (!t || t.length > 200) return null;
-  const hit = dict[t] ?? rules.reduce((out, [re, rep]) => out ?? (re.test(t) ? t.replace(re, rep) : null), null);
+  if (!t || t.length > 400) return null;
+  let hit = t.length > 200 || !dict ? null : dict[t] ?? rules.reduce((out, [re, rep]) => out ?? (re.test(t) ? t.replace(re, rep) : null), null);
+  if (alias && (hit ?? t).includes('X-factor')) hit = (hit ?? t).replace(PRODUCT_RE, alias);
   return hit == null ? null : text.replace(t, hit);
 }
 
+let started = false;
 /** Start translating the interface (call once at startup). */
-export function startI18n() {
+export function startI18n(forAlias = false) {
   const lang = getLang();
-  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
-  if (lang === 'en') return;
-  const dict = PT, rules = PT_RULES;
+  if (!forAlias) document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang === 'hi' ? 'hi-IN' : 'en';
+  if (started || (lang === 'en' && !forAlias)) return;
+  started = true;
+  // Hindi: dates and times in Hindi too (where the app doesn't name a language itself)
+  if (lang === 'hi' && !forAlias) {
+    for (const fn of ['toLocaleDateString', 'toLocaleTimeString', 'toLocaleString']) {
+      const orig = Date.prototype[fn];
+      Date.prototype[fn] = function localised(locales, opts) { return orig.call(this, locales ?? 'hi-IN', opts); }; // eslint-disable-line no-extend-native
+    }
+  }
+  const dict = lang === 'pt' ? PT : lang === 'hi' ? HI : null, rules = lang === 'pt' ? PT_RULES : lang === 'hi' ? HI_RULES : [];
   const doText = (n) => {
     if (!n.parentElement || n.parentElement.closest(SKIP)) return;
     const cur = n.data;
@@ -149,6 +227,7 @@ export function startI18n() {
     const src = orig && cur === orig.out ? orig.in : cur; // React may have changed the English text since
     const out = translate(src, dict, rules);
     if (out != null && out !== cur) { original.set(n, { in: src, out }); n.data = out; }
+    else if (out == null && orig && cur === orig.out) { original.delete(n); n.data = src; } // the alias was switched off
   };
   const doAttrs = (el) => {
     if (el.closest?.('[data-no-tr]')) return;
@@ -166,6 +245,7 @@ export function startI18n() {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     for (let n = w.nextNode(); n; n = w.nextNode()) (n.nodeType === 3 ? doText(n) : doAttrs(n));
   };
+  rewalk = () => walk(document.body);
   let queued = new Set(), scheduled = false;
   const flush = () => { scheduled = false; const q = queued; queued = new Set(); q.forEach((n) => n.isConnected && walk(n)); };
   new MutationObserver((list) => {

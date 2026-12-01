@@ -34,11 +34,23 @@ function tone(pattern) {
 const RINGTONE = [[880, 0, 0.35], [1175, 0.4, 0.35], [880, 0.95, 0.35], [1175, 1.35, 0.35]];
 const RINGBACK = [[440, 0, 1.0]];
 
+// The microphone, camera and speakers someone picked (remembered on this device)
+const DEV_KEY = 'qc.callDevices';
+export const savedDevices = () => { try { return JSON.parse(localStorage.getItem(DEV_KEY)) || {}; } catch { return {}; } };
+export const dataSaver = () => !!savedDevices().saver;
+const saveDevice = (kind, id) => { try { localStorage.setItem(DEV_KEY, JSON.stringify({ ...savedDevices(), [kind]: id })); } catch { /* ignore */ } };
+const AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
+const VIDEO = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } };
+// Data saver (mobile data / slow connections): small, slower video and lean audio, roughly 6x less data
+const SAVER_VIDEO = { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 15 } };
+const pick = (id) => (id ? { deviceId: { ideal: id } } : {});
+
 async function getMedia(video) {
+  const d = savedDevices();
   try {
     return await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
-      video: video ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } } : false,
+      audio: { ...AUDIO, ...pick(d.mic) },
+      video: video ? { ...(d.saver ? SAVER_VIDEO : VIDEO), ...pick(d.cam) } : false,
     });
   } catch (e) {
     if (video) { try { return await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { /* fall through */ } }
@@ -79,12 +91,17 @@ function sharpen(desc) {
 const fmtDur = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 export function CallLayer() {
-  const { subscribe, users, me, toast, setRoute } = useStore();
+  const { subscribe, users, me, toast, setRoute, userList } = useStore();
   const [call, setCall] = useState(null); // { id, status, video, from, conversation_id, startedAt }
   const [peers, setPeers] = useState({}); // userId -> { stream, audio, video, screen, state }
   const [local, setLocal] = useState({ muted: false, camOff: false, sharing: false });
   const [mini, setMini] = useState(false);
   const [soundBlocked, setSoundBlocked] = useState(false);
+  const [big, setBig] = useState(false); // fills the window
+  const [pinned, setPinned] = useState(null); // person shown large
+  const [speaking, setSpeaking] = useState({}); // userId (or 'me') -> true while talking
+  const [panel, setPanel] = useState(null); // 'add' | 'devices'
+  const panelRef = useRef(null);
   useEffect(() => { const h = () => setSoundBlocked(true); window.addEventListener('qc:sound-blocked', h); return () => window.removeEventListener('qc:sound-blocked', h); }, []);
   // Connection quality for each person: round-trip time and packet loss, checked every 2 seconds
   useEffect(() => {
@@ -115,6 +132,46 @@ export function CallLayer() {
     }, 2000);
     return () => clearInterval(iv);
   }, [call?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Who is talking: the level of each person's sound, checked a few times a second (cheap: no full stats)
+  useEffect(() => {
+    if (!call || call.status !== 'live') return undefined;
+    let ctx = null, analyser = null, buf = null;
+    try {
+      const track = localStream.current?.getAudioTracks()[0];
+      if (track && window.AudioContext) {
+        ctx = new AudioContext();
+        analyser = ctx.createAnalyser(); analyser.fftSize = 512;
+        ctx.createMediaStreamSource(new MediaStream([track])).connect(analyser);
+        buf = new Uint8Array(analyser.fftSize);
+      }
+    } catch { /* no level for yourself */ }
+    const hold = new Map();
+    const iv = setInterval(() => {
+      const now = Date.now();
+      const next = {};
+      pcs.current.forEach((pc, uid) => {
+        const r = pc.getReceivers().find((x) => x.track?.kind === 'audio');
+        const lvl = r?.getSynchronizationSources?.()[0]?.audioLevel || 0;
+        if (lvl > 0.03) hold.set(uid, now);
+        if (now - (hold.get(uid) || 0) < 700) next[uid] = true;
+      });
+      if (analyser && localStream.current?.getAudioTracks()[0]?.enabled) {
+        analyser.getByteTimeDomainData(buf);
+        let peak = 0; for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+        if (peak > 10) hold.set('me', now);
+        if (now - (hold.get('me') || 0) < 700) next.me = true;
+      }
+      setSpeaking((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    }, 250);
+    return () => { clearInterval(iv); try { ctx?.close(); } catch { /* closed */ } };
+  }, [call?.status, local.muted]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Close the small add/devices panels when clicking elsewhere
+  useEffect(() => {
+    if (!panel) return undefined;
+    const h = (e) => { if (!panelRef.current?.contains(e.target) && !e.target.closest?.('[data-panel-btn]')) setPanel(null); };
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
+  }, [panel]);
   const [, tick] = useState(0);
   const callRef = useRef(null);
   callRef.current = call;
@@ -139,6 +196,8 @@ export function CallLayer() {
     screenTrack.current?.stop();
     localStream.current = null; screenTrack.current = null;
     setPeers({}); setCall(null); setLocal({ muted: false, camOff: false, sharing: false }); setMini(false); setSoundBlocked(false);
+    setBig(false); setPinned(null); setSpeaking({}); setPanel(null);
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   }, []);
 
   // Connection settings are fetched ahead of time (and refreshed), so pressing Call starts straight away
@@ -187,7 +246,8 @@ export function CallLayer() {
   /** Sharper video: bitrate by number of people, smooth motion for cameras and crisp text for screens. */
   const tuneSenders = () => {
     const n = Math.max(1, pcs.current.size);
-    const camKbps = n === 1 ? 2500 : n === 2 ? 1500 : n <= 4 ? 900 : 600;
+    const saver = dataSaver();
+    const camKbps = saver ? (n <= 2 ? 350 : 220) : n === 1 ? 2500 : n === 2 ? 1500 : n <= 4 ? 900 : 600;
     pcs.current.forEach((pc) => {
       for (const sender of pc.getSenders()) {
         const kind = sender.track?.kind;
@@ -196,8 +256,8 @@ export function CallLayer() {
           const p = sender.getParameters();
           if (!p.encodings?.length) p.encodings = [{}];
           const screen = kind === 'video' && sender.track === screenTrack.current;
-          p.encodings[0].maxBitrate = kind === 'audio' ? 64000 : (screen ? 2500 : camKbps) * 1000;
-          if (kind === 'video') { p.encodings[0].maxFramerate = screen ? 15 : 30; p.degradationPreference = screen ? 'maintain-resolution' : 'balanced'; }
+          p.encodings[0].maxBitrate = kind === 'audio' ? (saver ? 24000 : 64000) : (screen ? (saver ? 600 : 2500) : camKbps) * 1000;
+          if (kind === 'video') { p.encodings[0].maxFramerate = screen ? (saver ? 5 : 15) : saver ? 15 : 30; p.degradationPreference = screen ? 'maintain-resolution' : 'balanced'; }
           if (kind === 'audio') p.encodings[0].priority = 'high';
           sender.setParameters(p).catch(() => {});
         } catch { /* older browsers */ }
@@ -306,7 +366,7 @@ export function CallLayer() {
     const camOff = !local.camOff;
     if (!camOff && !track) {
       try {
-        const v = await navigator.mediaDevices.getUserMedia({ video: true });
+        const v = await navigator.mediaDevices.getUserMedia({ video: { ...VIDEO, ...pick(savedDevices().cam) } });
         track = v.getVideoTracks()[0];
         localStream.current.addTrack(track);
       } catch { toast('No camera available', 'error'); return; }
@@ -333,6 +393,44 @@ export function CallLayer() {
       setTimeout(tuneSenders, 300);
       const next = { ...local, sharing: true }; setLocal(next); mediaState(next);
     } catch { /* cancelled */ }
+  };
+
+  /** Switch to another microphone or camera mid-call, without anyone noticing a drop. */
+  const switchDevice = async (kind, deviceId) => {
+    try {
+      if (kind === 'saver') { saveDevice('saver', deviceId); tuneSenders(); toast(deviceId ? 'Data saver on: calls use much less data' : 'Data saver off'); return; }
+      if (kind === 'speaker') {
+        saveDevice('speaker', deviceId);
+        await Promise.all([...document.querySelectorAll('.call-panel audio, .call-mini audio')].map((a) => a.setSinkId?.(deviceId).catch(() => {})));
+        return;
+      }
+      const audio = kind === 'mic';
+      const s = await navigator.mediaDevices.getUserMedia(audio ? { audio: { ...AUDIO, deviceId: { exact: deviceId } } } : { video: { ...VIDEO, deviceId: { exact: deviceId } } });
+      const track = audio ? s.getAudioTracks()[0] : s.getVideoTracks()[0];
+      const ls = localStream.current;
+      const old = audio ? ls.getAudioTracks()[0] : ls.getVideoTracks()[0];
+      if (old) { ls.removeTrack(old); old.stop(); }
+      ls.addTrack(track);
+      if (audio) track.enabled = !local.muted;
+      else { track.enabled = !local.camOff; track.contentHint = 'motion'; }
+      if (audio || (!screenTrack.current && !local.camOff)) {
+        pcs.current.forEach((pc) => pc.getTransceivers().find((t) => t.receiver.track?.kind === track.kind)?.sender.replaceTrack(track));
+      }
+      saveDevice(kind, deviceId);
+      setTimeout(tuneSenders, 300);
+      tick((n) => n + 1);
+    } catch (e) { toast(e?.name === 'NotReadableError' ? 'That device is being used by another app' : "Couldn't switch to that device", 'error'); }
+  };
+  const invite = (uid) => {
+    send('call:invite', { to: [uid] });
+    setCall((x) => x && { ...x, invited: [...new Set([...(x.invited || []), uid])] });
+    toast(`Calling ${users[uid]?.name?.split(' ')[0] || 'them'}…`);
+  };
+  const toggleBig = () => {
+    const el = document.querySelector('.call-panel');
+    if (!big && document.fullscreenEnabled && !desktop) el?.requestFullscreen?.().catch(() => {});
+    if (big && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    setBig(!big);
   };
 
   controller = { start, busy: () => !!callRef.current };
@@ -371,20 +469,24 @@ export function CallLayer() {
       return;
     }
     if (!c || p.call_id !== c.id) return;
-    if (type === 'call:started') setCall((x) => x && { ...x, id: p.call_id, invited: p.invited });
+    if (type === 'call:started' || type === 'call:invited') setCall((x) => x && { ...x, id: p.call_id, invited: p.invited });
     if (type === 'call:joined') {
       setCall((x) => x && { ...x, status: 'live', startedAt: Date.now() });
       for (const uid of p.peers) await offerTo(uid).catch((e) => console.warn(e));
     }
     if (type === 'call:peer-joined') {
       quiet();
+      setCall((x) => x && { ...x, invited: (x.invited || []).filter((u) => u !== p.user_id) });
       setCall((x) => x && { ...x, status: 'live', startedAt: x.startedAt || Date.now() });
       patchPeer(p.user_id, { state: 'connecting', audio: true });
     }
     if (type === 'call:signal') await onSignal(p.from, p.data);
     if (type === 'call:media') patchPeer(p.user_id, { audio: p.audio, video: p.video, screen: p.screen });
-    if (type === 'call:peer-left') { closePeer(p.user_id); toast(`${users[p.user_id]?.name || 'Someone'} left the call`); }
-    if (type === 'call:declined' && !Object.keys(pcs.current).length) toast(`${users[p.user_id]?.name || 'They'} ${p.busy ? 'is on another call' : 'declined'}`);
+    if (type === 'call:peer-left') { closePeer(p.user_id); setPinned((x) => (x === String(p.user_id) ? null : x)); toast(`${users[p.user_id]?.name || 'Someone'} left the call`); }
+    if (type === 'call:declined') {
+      setCall((x) => x && { ...x, invited: (x.invited || []).filter((u) => u !== p.user_id) });
+      toast(`${users[p.user_id]?.name || 'They'} ${p.no_answer ? "didn't answer" : p.busy ? 'is on another call' : 'declined'}`);
+    }
     if (type === 'call:error') { toast(p.error, 'error'); cleanup(); }
     if (type === 'call:ended') {
       const msg = { no_answer: 'No answer', declined: 'Call declined', busy: 'They are on another call', cancelled: c.status === 'incoming' ? 'Missed call' : 'Call cancelled' }[p.reason] || 'Call ended';
@@ -432,22 +534,39 @@ export function CallLayer() {
       document.body,
     );
   }
+  const ringing = call.status === 'live' ? (call.invited || []).filter((u) => !peers[u] && u !== me.id) : [];
+  const inCall = new Set([me.id, ...list.map(([u]) => Number(u)), ...(call.invited || [])]);
+  const addable = (userList || []).filter((u) => u.active && !inCall.has(u.id));
+  const full = list.length + 1 + ringing.length >= 8;
+  const pin = pinned && peers[pinned] ? pinned : null;
   return createPortal(
-    <div className={`call-panel ${list.length > 1 ? 'grid' : ''}`} role="dialog" aria-label="Call">
+    <div className={`call-panel ${list.length + ringing.length > 1 ? 'grid' : ''} ${big ? 'big' : ''} ${pin ? 'spotlight' : ''}`} role="dialog" aria-label="Call">
       <div className="cp-top">
-        <span className="cp-status"><span className="cm-dot" /> {status}</span>
-        <button className="icon-btn" title="Minimise" onClick={() => setMini(true)}><Icon name="close" size={14} /></button>
+        <span className="cp-status"><span className="cm-dot" /> {status}{list.length > 0 && <span className="cp-count"> · {list.length + 1} people</span>}</span>
+        <span style={{ display: 'flex', gap: 2 }}>
+          <button className="icon-btn" title={big ? 'Smaller' : 'Bigger'} aria-label={big ? 'Make the call smaller' : 'Make the call bigger'} onClick={toggleBig}><Icon name={big ? 'shrink' : 'expand'} size={14} /></button>
+          <button className="icon-btn" title="Minimise" onClick={() => { setMini(true); if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); }}><Icon name="down" size={14} /></button>
+        </span>
       </div>
       <div className="cp-tiles">
-        {list.length === 0 && (
+        {list.length === 0 && ringing.length <= 1 && (
           <div className="cp-tile waiting">
             <Avatar user={other} size={84} />
             <b>{other?.name || 'Calling…'}</b>
             <span>{call.status === 'calling' ? 'Ringing…' : 'Connecting…'}</span>
           </div>
         )}
-        {list.map(([uid, p]) => <PeerTile key={uid} user={users[uid]} peer={p} />)}
-        <div className="cp-self">
+        {list.map(([uid, p]) => (
+          <PeerTile key={uid} user={users[uid]} peer={p} speaking={!!speaking[uid]} pinned={pin === uid}
+            onPin={list.length > 1 || pin ? () => setPinned(pin === uid ? null : uid) : null} />
+        ))}
+        {(list.length > 0 || ringing.length > 1) && ringing.map((u) => (
+          <div key={`r${u}`} className="cp-tile waiting ringing">
+            <Avatar user={users[u]} size={56} />
+            <b>{users[u]?.name || 'Someone'}</b><span>Ringing…</span>
+          </div>
+        ))}
+        <div className={`cp-self ${speaking.me && !local.muted ? 'speaking' : ''}`}>
           {(!local.camOff || local.sharing) && localStream.current?.getVideoTracks().length ? <video ref={localVideoRef} autoPlay playsInline muted /> : <Avatar user={me} size={40} />}
           {local.muted && <i className="muted-badge"><Icon name="micoff" size={11} /></i>}
         </div>
@@ -457,15 +576,80 @@ export function CallLayer() {
           <Icon name="mic" size={15} /> Click to hear the call
         </button>
       )}
+      {panel && (
+        <div className="cp-pop" ref={panelRef}>
+          {panel === 'add' ? (
+            <AddPeople people={addable} full={full} onPick={(u) => { invite(u); setPanel(null); }} />
+          ) : (
+            <DevicePicker onPick={switchDevice} current={{
+              mic: localStream.current?.getAudioTracks()[0]?.getSettings?.().deviceId,
+              cam: localStream.current?.getVideoTracks()[0]?.getSettings?.().deviceId,
+              speaker: savedDevices().speaker || 'default',
+            }} />
+          )}
+        </div>
+      )}
       <div className="cp-controls">
         <button className={`call-btn ${local.muted ? 'off' : ''}`} onClick={toggleMute} title={local.muted ? 'Unmute' : 'Mute'}><Icon name={local.muted ? 'micoff' : 'mic'} size={18} /></button>
         <button className={`call-btn ${local.camOff ? 'off' : ''}`} onClick={toggleCam} title={local.camOff ? 'Turn camera on' : 'Turn camera off'}><Icon name={local.camOff ? 'videooff' : 'video'} size={18} /></button>
         {navigator.mediaDevices?.getDisplayMedia && <button className={`call-btn ${local.sharing ? 'on' : ''}`} onClick={toggleShare} title={local.sharing ? 'Stop sharing' : 'Share your screen'}><Icon name="screen" size={18} /></button>}
+        {call.status !== 'incoming' && <button data-panel-btn className={`call-btn ${panel === 'add' ? 'on' : ''}`} onClick={() => setPanel(panel === 'add' ? null : 'add')} title="Add people to the call"><Icon name="adduser" size={18} /></button>}
+        <button data-panel-btn className={`call-btn ${panel === 'devices' ? 'on' : ''}`} onClick={() => setPanel(panel === 'devices' ? null : 'devices')} title="Microphone, camera and speakers"><Icon name="settings" size={18} /></button>
         {call.conversation_id && <button className="call-btn" onClick={() => { setMini(true); setRoute({ view: 'messages', id: call.conversation_id }); }} title="Open the chat"><Icon name="chat" size={18} /></button>}
         <button className="call-btn end" onClick={hangUp} title="Hang up"><Icon name="phone" size={18} /></button>
       </div>
     </div>,
     document.body,
+  );
+}
+
+function AddPeople({ people, full, onPick }) {
+  const [q, setQ] = useState('');
+  const shown = people.filter((u) => u.name.toLowerCase().includes(q.toLowerCase())).slice(0, 8);
+  if (full) return <div className="cp-pop-empty">Calls can have up to 8 people.</div>;
+  return (
+    <>
+      <div className="cp-pop-h">Add someone to this call</div>
+      <input autoFocus className="input sm" placeholder="Search people…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="cp-pop-list">
+        {shown.map((u) => <button key={u.id} onClick={() => onPick(u.id)}><Avatar user={u} size={24} showPresence /><span>{u.name}</span><Icon name="phone" size={13} /></button>)}
+        {!shown.length && <div className="cp-pop-empty">{people.length ? 'Nobody matches' : 'Everyone in the team is already here'}</div>}
+      </div>
+    </>
+  );
+}
+
+function DevicePicker({ current, onPick }) {
+  const [devs, setDevs] = useState(null);
+  useEffect(() => {
+    const load = () => navigator.mediaDevices?.enumerateDevices?.().then(setDevs).catch(() => setDevs([]));
+    load();
+    navigator.mediaDevices?.addEventListener?.('devicechange', load);
+    return () => navigator.mediaDevices?.removeEventListener?.('devicechange', load);
+  }, []);
+  if (!devs) return <div className="cp-pop-empty">Looking for devices…</div>;
+  const canSpeaker = typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype;
+  const group = (kind, key, label, icon) => {
+    const list = devs.filter((d) => d.kind === kind && d.deviceId !== 'communications');
+    if (!list.length) return null;
+    return (
+      <label className="cp-dev">
+        <span><Icon name={icon} size={13} /> {label}</span>
+        <select className="select sm" value={list.some((d) => d.deviceId === current[key]) ? current[key] : list[0].deviceId} onChange={(e) => onPick(key, e.target.value)}>
+          {list.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || `${label} ${i + 1}`}</option>)}
+        </select>
+      </label>
+    );
+  };
+  return (
+    <>
+      <div className="cp-pop-h">Devices</div>
+      {group('audioinput', 'mic', 'Microphone', 'mic')}
+      {group('videoinput', 'cam', 'Camera', 'video')}
+      {canSpeaker && group('audiooutput', 'speaker', 'Speakers', 'bell')}
+      <label className="cp-saver"><input type="checkbox" defaultChecked={dataSaver()} onChange={(e) => onPick('saver', e.target.checked)} /><span><b>Data saver</b> · for mobile data or a slow connection (smaller video, much less data)</span></label>
+      <div className="hint" style={{ color: 'rgba(255,255,255,0.55)', fontSize: 11.5 }}>Your choice is remembered for next time.</div>
+    </>
   );
 }
 
@@ -476,6 +660,8 @@ function PeerAudio({ stream }) {
     const el = ref.current;
     if (!el || !stream) return undefined;
     if (el.srcObject !== stream) el.srcObject = stream;
+    const sink = savedDevices().speaker;
+    if (sink && el.setSinkId && el.sinkId !== sink) el.setSinkId(sink).catch(() => {});
     const play = () => { if (stream.getAudioTracks().length && el.paused) el.play().catch((e) => { if (e?.name === 'NotAllowedError') window.dispatchEvent(new Event('qc:sound-blocked')); }); };
     play();
     stream.addEventListener('addtrack', play);
@@ -495,7 +681,7 @@ function Quality({ q, relay, rtt }) {
   );
 }
 
-function PeerTile({ user, peer }) {
+function PeerTile({ user, peer, speaking, pinned, onPin }) {
   const ref = useRef(null);
   const hasVideo = peer.video !== false && peer.stream?.getVideoTracks().some((t) => t.readyState === 'live' && !t.muted);
   useEffect(() => { const el = ref.current; if (el && el.srcObject !== peer.stream) { el.srcObject = peer.stream; el.play?.().catch(() => {}); } });
@@ -505,11 +691,13 @@ function PeerTile({ user, peer }) {
   useEffect(() => { if (!connecting) return undefined; const t = setTimeout(() => tick((n) => n + 1), 8000); return () => clearTimeout(t); }, [connecting]);
   const slow = connecting && peer.since && Date.now() - peer.since > 8000;
   return (
-    <div className={`cp-tile ${hasVideo ? 'has-video' : ''} ${peer.screen ? 'screen' : ''}`}>
+    <div className={`cp-tile ${hasVideo ? 'has-video' : ''} ${peer.screen ? 'screen' : ''} ${speaking && peer.audio !== false ? 'speaking' : ''} ${pinned ? 'pinned' : ''}`}
+      onDoubleClick={onPin || undefined} title={onPin ? (pinned ? 'Double-click to show everyone' : 'Double-click to make bigger') : undefined}>
       <PeerAudio stream={peer.stream} />
       {hasVideo ? <video ref={ref} autoPlay playsInline muted /> : <Avatar user={user} size={84} />}
       <span className="cp-name">{peer.audio === false && <Icon name="micoff" size={11} />} {user?.name || 'Guest'}{peer.screen ? ' · sharing screen' : ''} <Quality q={peer.quality} relay={peer.relay} rtt={peer.rtt} /></span>
       {(bad || connecting) && <span className="cp-state">{bad ? 'Reconnecting…' : 'Connecting…'}</span>}
+      {onPin && <button className="cp-pin" onClick={onPin} title={pinned ? 'Show everyone' : 'Make bigger'} aria-label={pinned ? 'Show everyone' : `Make ${user?.name || 'this person'} bigger`}><Icon name={pinned ? 'shrink' : 'expand'} size={12} /></button>}
       {slow && <span className="cp-slow">Still connecting. One of your networks may be blocking direct calls; a team admin can turn on the call relay (Settings → Calls).</span>}
     </div>
   );

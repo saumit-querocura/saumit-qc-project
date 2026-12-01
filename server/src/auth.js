@@ -1,6 +1,8 @@
 import jwt from 'jsonwebtoken';
 import crypto from 'node:crypto';
 import { accounts, accountSetting, db, inTeam } from './db.js';
+import { createSession, sessionAlive, recoveryLeft, twoFactorMethods } from './security.js';
+import { resetAvailable } from './mail.js';
 
 // The signing key is prepared once (turning the text secret into a key on every request is wasted work)
 let keyFor = null, key = null;
@@ -11,8 +13,17 @@ const secret = () => {
 };
 
 /** Sessions belong to a person (not a team): one sign-in works for every team they are in. */
-export function signToken(account) {
-  return jwt.sign({ sub: account.id, tv: account.token_version || 0 }, secret(), { expiresIn: '30d' });
+// Each sign-in is a session (a device): it can be seen and signed out from Settings → Security.
+export function signToken(account, req = null) {
+  const sid = createSession(account.id, req);
+  return jwt.sign({ sub: account.id, tv: account.token_version || 0, sid }, secret(), { expiresIn: '30d' });
+}
+/** The session id inside a token (for "this device"). */
+export function sessionOf(token) { try { return jwt.verify(token, secret()).sid || null; } catch { return null; } }
+/** A short-lived ticket between "password OK" and "authenticator code OK". */
+export const signTicket = (accountId) => jwt.sign({ sub: accountId, p: '2fa' }, secret(), { expiresIn: '5m' });
+export function verifyTicket(ticket) {
+  try { const p = jwt.verify(String(ticket || ''), secret()); return p.p === '2fa' ? p.sub : null; } catch { return null; }
 }
 
 /** The signed-in person's account (accounts.db), or null. */
@@ -20,8 +31,10 @@ export function verifyToken(token) {
   try {
     const payload = jwt.verify(token, secret());
     const account = accounts.prepare('SELECT * FROM users WHERE id = ?').get(payload.sub);
-    if (!account || (payload.tv || 0) !== (account.token_version || 0)) return null;
-    return account;
+    if (!account || (payload.tv || 0) !== (account.token_version || 0) || payload.p) return null;
+    // Signed out from Settings → Security (tokens from before sessions existed have no sid)
+    if (payload.sid && !sessionAlive(payload.sid, account.id)) return null;
+    return payload.sid ? Object.assign(account, { session_id: payload.sid }) : account;
   } catch {
     return null;
   }
@@ -29,8 +42,8 @@ export function verifyToken(token) {
 
 export function publicUser(u) {
   if (!u) return null;
-  const { password_hash, token_version, ...rest } = u;
-  return { ...rest, active: rest.active === undefined ? true : !!rest.active };
+  const { password_hash, token_version, totp_secret, totp_pending, totp_last_step, recovery_codes, totp_enabled, mfa_email, email_verified, session_id, ...rest } = u;
+  return { ...rest, active: rest.active === undefined ? true : !!rest.active, ...(email_verified !== undefined ? { email_verified: !!email_verified } : {}), ...(totp_enabled !== undefined ? { two_factor: !!(totp_enabled || mfa_email), two_factor_methods: twoFactorMethods(u), recovery_left: recoveryLeft(u) } : {}) };
 }
 
 export function requireAuth(req, res, next) {
@@ -55,13 +68,25 @@ export function resolveTeamId(accountId, requested) {
 export const requestedTeamId = (req) => resolveTeamId(req.account.id, req.headers['x-team'] || req.query.team);
 
 /** Checks the person belongs to a team and is active in it; returns the team-side user row or an error. */
+/** New accounts confirm their email before using teams (when this server can send email). */
+export const emailCheckRequired = () => process.env.QC_VERIFY_EMAIL !== 'off' && resetAvailable();
+export function emailUnverified(accountId) {
+  if (!emailCheckRequired()) return false;
+  return !accounts.prepare('SELECT email_verified FROM users WHERE id = ?').get(accountId)?.email_verified;
+}
+export const VERIFY_ERROR = { error: 'Please confirm your email address first: enter the code we sent you.', code: 403, reason: 'verify_email' };
+
 export function teamAccess(accountId, teamId) {
   if (!teamId) return { error: 'Choose a team first', code: 400, reason: 'no_team' };
+  if (emailUnverified(accountId)) return VERIFY_ERROR;
   const member = accounts.prepare('SELECT 1 FROM memberships WHERE team_id = ? AND user_id = ?').get(teamId, accountId);
   if (!member) return { error: 'You are not a member of this team', code: 403, reason: 'not_member' };
   const user = inTeam(teamId, () => db.prepare('SELECT * FROM users WHERE id = ?').get(accountId));
   if (!user) return { error: 'You are not a member of this team', code: 403, reason: 'not_member' };
   if (!user.active) return { error: 'Your access to this team has been paused. Contact a team admin.', code: 403, reason: 'deactivated' };
+  // The team's admins require two-step sign-in
+  const policy = accounts.prepare('SELECT t.require_2fa, u.totp_enabled, u.mfa_email FROM teams t, users u WHERE t.id = ? AND u.id = ?').get(teamId, accountId);
+  if (policy?.require_2fa && !policy.totp_enabled && !policy.mfa_email) return { error: 'This team requires two-step sign-in. Turn it on in Settings → Security to continue.', code: 403, reason: 'needs_2fa' };
   return { user };
 }
 

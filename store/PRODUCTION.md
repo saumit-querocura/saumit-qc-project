@@ -1,0 +1,108 @@
+# Production checklist
+
+What X-factor needs before many teams rely on it. **Done** items are built into the app; **You** items need someone at QueroCura (an account, a decision, or a secret only you should hold).
+
+## 1. Hosting
+
+| | Item | Status |
+|---|---|---|
+| Done | `fly.toml` now uses the **Mumbai** region (`bom`), so Indian teams' data stays in India and pages load fast. | ✅ new |
+| You | **Where the server runs.** Today it runs on the laptop (Tailscale address). For the public Store app it should run in the cloud (`fly.toml` is ready; about US$2–5 a month, the same for 1 or 1,000 teams). Cloud hosts, Fly.io included, normally ask for a payment card, so someone with a company card has to create the account. Until then, keep the laptop on and X-factor running. | Waiting |
+| You | **A domain**, for example `app.querocura.com`, pointed at the server (`fly certs add app.querocura.com`). | Waiting |
+| Done | Health check (`/api/health`), automatic restart, safe shutdown, gzip, caching, HTTPS-only cookies and headers. | ✅ |
+| Done | Security headers: Content Security Policy (only X-factor's own scripts can run), no framing, HSTS, nosniff. | ✅ |
+| Done | Rate limits on sign-in, sign-up, password reset and invites; fair-use limit on the API; file-storage quota per team. | ✅ |
+
+## 2. Settings to fill in (secrets: set them on the server, never in chat or in the code)
+
+The server lists anything missing in its log at start-up (`[setup] … not ready`) and on the status page.
+
+| Setting | What for | Guide |
+|---|---|---|
+| `QC_PUBLIC_URL` | Password-reset links | `store/SETUP.md` |
+| `QC_SMTP_HOST`, `QC_SMTP_PORT`, `QC_SMTP_USER`, `QC_SMTP_PASS`, `QC_MAIL_FROM` | Password-reset email (Brevo, free) | `store/SETUP.md` §1 |
+| `QC_METERED_DOMAIN`, `QC_METERED_KEY` | Calls on strict networks | `store/SETUP.md` §2 |
+| `QC_S3_ENDPOINT`, `QC_S3_BUCKET`, `QC_S3_REGION`, `QC_S3_KEY_ID`, `QC_S3_SECRET`, `QC_BACKUP_KEY` | Encrypted off-site backups | §3 below |
+| `QC_OPS_TOKEN` | Your private status page | §4 below |
+| `QC_DATA_KEY` | The key that encrypts uploaded files and two-step secrets. **Set it as a secret and keep a copy in your password manager**: without it, uploaded files can't be opened. If it isn't set, the server makes one in `<data>/.data-key`. | §5 below |
+| `QC_TRUST_PROXY=1` | Already set in `fly.toml` | – |
+
+## 3. Backups
+
+| | Item | Status |
+|---|---|---|
+| Done | Every team backed up daily, last 14 kept (consistent SQLite snapshots). | ✅ |
+| Done | **The accounts database** (logins, teams, who is in which team) is now backed up daily too. Before this, only the teams were. | ✅ new |
+| Done | **Encrypted off-site copies** to any S3-compatible storage. Encrypted on the server (AES-256-GCM), so the storage company can't read them. | ✅ new |
+| You | Create the storage bucket and set the settings below. | Waiting |
+| You | Once a month, practise a restore (below). A backup you have never restored is only a hope. | – |
+
+**Set up off-site backups (Backblaze B2 example; Cloudflare R2, Wasabi or AWS S3 work the same):**
+1. Create an account at backblaze.com and choose B2 Cloud Storage. It has a free allowance (check the current amount at sign-up). Create a **private** bucket, e.g. `xfactor-backups`.
+2. Under **Application Keys**, add a key limited to that bucket with read and write access. Note the *keyID*, *applicationKey* and the bucket's *Endpoint* (like `s3.us-west-004.backblazeb2.com`).
+3. Make a long passphrase (6+ random words) and **save it in a password manager**. Without it, nobody (including us) can open the copies.
+4. Set the settings (cloud: `fly secrets set …`; laptop: `setx …`, then fully quit and reopen X-factor):
+   ```
+   QC_S3_ENDPOINT=https://s3.us-west-004.backblazeb2.com
+   QC_S3_REGION=us-west-004
+   QC_S3_BUCKET=xfactor-backups
+   QC_S3_KEY_ID=<keyID>
+   QC_S3_SECRET=<applicationKey>
+   QC_BACKUP_KEY=<your passphrase>
+   ```
+5. The next daily backup uploads `accounts/day-NN.db.xfb` and `teams/team-<id>/day-NN.db.xfb`. The status page shows `uploads` and any `last_error`.
+
+**Restore (practise this):**
+1. Download a `.db.xfb` file from the bucket.
+2. `QC_BACKUP_KEY="<passphrase>" node scripts/decrypt-backup.mjs day-03.db.xfb restored.db` (run from the `server` folder).
+3. `node scripts/decrypt-backup.mjs --check restored.db` should say `integrity: ok`.
+4. To really restore: stop the server, put `accounts.db` in the data folder and each team's file in `teams/<id>.db`, then start it again.
+
+## 4. Watching the server
+
+| | Item | Status |
+|---|---|---|
+| Done | `GET /api/ops/status` with `Authorization: Bearer <QC_OPS_TOKEN>`: version, uptime, memory, free disk, counts (no names or content), backup health, email, call relay, setup checks and the last server errors. It stays hidden (404) unless the token is set and correct. | ✅ new |
+| You | Set `QC_OPS_TOKEN` to 24+ random characters, e.g. from `node -e "console.log(crypto.randomBytes(24).toString('base64url'))"`. | Waiting |
+| You | A free uptime monitor (e.g. UptimeRobot) on `https://<your address>/api/health`, emailing you if it stops answering. | Waiting |
+
+## 5. Security and encryption
+
+| | Item | Status |
+|---|---|---|
+| Done | Two-step sign-in with a **6-digit code by email** (no app needed; needs email set up, see SETUP.md §1). An authenticator app is optional, with recovery codes. Signed-in devices you can sign out; an email on sign-in from a new device. | ✅ new |
+| Done | Team admins can require two-step sign-in; an audit log records roles, removals, invites, branding, calendar and backup actions. | ✅ new |
+| Done | New accounts confirm their email address with a 6-digit code (when email is set up). Accounts from before count as confirmed. | ✅ new |
+| Done | Common and guessable passwords are refused (including common Indian ones, like `india@123`). | ✅ new |
+| Done | Uploaded files are encrypted on disk (AES-256-GCM); two-step secrets are encrypted in the database. | ✅ new |
+| Done | Locked notebook pages: end-to-end encrypted in the browser (PBKDF2 + AES-256-GCM); the server never sees the text. | ✅ new |
+| You | Set `QC_DATA_KEY` (e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) and keep a copy safe. Set it **before** the first upload: files from before it was set stay encrypted with the old key in `.data-key`. | Waiting |
+
+## 6. Privacy and legal (LGPD / GDPR / India's DPDP Act)
+
+| | Item | Status |
+|---|---|---|
+| Done | Privacy policy and terms pages; sign-up says people agree to them. | ✅ |
+| Done | Delete my account (Settings), permanent delete of anything, backups replaced within 14 days. | ✅ |
+| Done | **Download my data** (Settings → Your data): everything about the person in every team, as one file. | ✅ new |
+| Done | Privacy policy has a section for India's DPDP Act 2023: rights, Grievance Officer, Data Protection Board. | ✅ new |
+| You | **Name a Grievance Officer** (required in India) and **replace `privacy@querocura.com`** in `client/public/privacy.html` and `terms.html` with a real mailbox someone reads. | Waiting |
+| You | Have someone at QueroCura read the privacy policy and terms (they are a good start, not legal advice). | Waiting |
+
+## 7. Code health
+
+| | Item | Status |
+|---|---|---|
+| Done | 64 automated tests run on every push. | ✅ |
+| Done | Every push checks dependencies for known security problems (`npm audit`). | ✅ new |
+| Done | Dependabot opens weekly pull requests for updates. | ✅ new |
+| Done | Signed desktop updates (signature checked before installing). | ✅ |
+
+## 8. Microsoft Store
+
+See `store/listing.md`. Still to do by you: reserve the name (the "X-factor" name may clash with the TV show's trademark), keep the signing certificate (`.pfx`) somewhere private and out of shared folders, and add the `STORE_*` repository variables so the Store package builds.
+
+## Later (worth doing as X-factor grows)
+
+- Two-step sign-in for admins.
+- A second server region, or a managed database, once one server is no longer enough. The load test handled 3,000 teams on one small machine.

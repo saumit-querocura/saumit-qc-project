@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { setEase } from '../ease.js';
+import { useEase } from '../components/Ease.jsx';
+import { nextHoliday, offDay } from '../holidays.js';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
-import { logoOf } from '../brand.js';
+import { logoOf, useDark } from '../brand.js';
 import { addDays, dueInfo, PRIORITY, sortTasks, timeAgo, toDateStr, todayStr } from '../lib.js';
 import { Avatar, Check, CountUp, Icon } from '../components/ui.jsx';
 import { DeclineModal } from '../components/assign.jsx';
@@ -32,7 +35,7 @@ export function useDailyProgress() {
 
 /** The personal home: today's progress, what to do next, and the team's wins. */
 export default function Home({ onQuickAdd }) {
-  const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team } = useStore();
+  const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team, calendar } = useStore();
   const [declining, setDeclining] = useState(null);
   const today = todayStr();
   const progress = useDailyProgress();
@@ -94,15 +97,28 @@ export default function Home({ onQuickAdd }) {
     : n ? `You've moved ${n} ${n === 1 ? 'task' : 'tasks'} forward. ${DAILY_GOAL - n} more for your daily goal.`
     : upNext.length ? 'Move 3 tasks forward today: tick a step, update progress or finish one.' : 'Your plate is clear.';
 
+  const dark = useDark();
+  const ease = useEase();
+  const [easeAsked, setEaseAsked] = useState(() => { try { return localStorage.getItem(`qc.easeAsked.${me.id}`) === '1'; } catch { return true; } });
+  const doneAsking = () => { setEaseAsked(true); try { localStorage.setItem(`qc.easeAsked.${me.id}`, '1'); } catch { /* ignore */ } };
   return (
     <div className="content home">
       <section className="home-hero">
-        <img className="hero-mark" src={logoOf(team?.brand)} alt="" />
+        <img className="hero-mark" src={logoOf(team?.brand, dark)} alt="" />
         <div className="home-hero-copy">
-          <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}{team?.brand?.tagline && <span className="hero-tagline"> · {team.brand.tagline}</span>}</p>
           <h1>{greet}, <span>{me.name.split(' ')[0]}</span>.</h1>
           <p className="lede">{mood}{overdue ? ` ${overdue} ${overdue === 1 ? 'thing is' : 'things are'} overdue; start there.` : atRisk ? ` ${atRisk} ${atRisk === 1 ? 'task is' : 'tasks are'} due soon but less than half done.` : ''}</p>
           <p className="tip"><Icon name="bolt" size={13} /> {tipOfTheDay()}</p>
+          {(() => {
+            const today = todayStr();
+            const off = offDay(calendar, today);
+            const next = nextHoliday(calendar, today);
+            const inDays = next ? Math.round((new Date(`${next.date}T00:00:00`) - new Date(`${today}T00:00:00`)) / 86400e3) : null;
+            if (off) return <p className="tip holiday-tip">🎉 Today is {off}: a day off for the team. Enjoy it!</p>;
+            if (next && inDays <= 21) return <p className="tip holiday-tip">🪔 {`Next holiday: ${next.name}, ${new Date(`${next.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} (${inDays === 1 ? 'tomorrow' : `in ${inDays} days`})`}</p>;
+            return null;
+          })()}
           <div className="home-actions">
             <button className="btn primary lg" onClick={() => setRoute({ view: 'myday' })}><Icon name="sun" size={16} /> Plan my day</button>
             <button className="btn lg glass" onClick={() => onQuickAdd({ assignee_ids: [me.id] })}><Icon name="plus" size={16} /> Add a task</button>
@@ -115,6 +131,17 @@ export default function Home({ onQuickAdd }) {
           <div className="home-stat"><b><CountUp value={weekDone} /></b><span>this week</span></div>
         </div>
       </section>
+      {!easeAsked && !ease.simple && ease.size === 'normal' && (
+        <section className="ease-offer" aria-label="Make X-factor easier to use">
+          <span className="ease-offer-ico" aria-hidden="true">🌱</span>
+          <div><b>Want it simpler or bigger?</b><span className="hint">Simple mode shows only the essentials. You can also make the text bigger. Change it any time in Settings → Easier to use.</span></div>
+          <div className="ease-offer-actions">
+            <button className="btn sm primary" onClick={() => { setEase({ simple: true }); doneAsking(); }}>Simple mode</button>
+            <button className="btn sm" onClick={() => { setEase({ size: 'large' }); doneAsking(); }}>Bigger text</button>
+            <button className="btn sm ghost" onClick={doneAsking}>No thanks</button>
+          </div>
+        </section>
+      )}
 
       <LaunchChecklist />
       <GettingStarted onQuickAdd={onQuickAdd} />

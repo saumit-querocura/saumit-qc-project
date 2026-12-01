@@ -70,7 +70,7 @@ export default function ImportCsv() {
 
   return (
     <section className="panel">
-      <div className="panel-h"><h3>Import tasks from a spreadsheet</h3></div>
+      <div className="panel-h"><h2 className="h3">Import tasks from a spreadsheet</h2></div>
       <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
         <span className="hint">Export your sheet as <b>CSV</b> (Excel or Google Sheets: File → Download → CSV). Columns are matched automatically: Title, Description, Assignee (name or email), Due date (DD/MM/YYYY or YYYY-MM-DD), Priority, Status, Project, Labels. New projects and labels are created as needed.</span>
         <div><label className="btn sm"><Icon name="download" size={13} /> Choose CSV file<input type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) load(f); }} /></label></div>

@@ -5,7 +5,7 @@ import { Icon, Modal } from './ui.jsx';
 import { confirmDelete } from './ConfirmDelete.jsx';
 import { StarterPicker } from './Onboarding.jsx';
 import { getLang } from '../i18n.js';
-import { appName, brandCss, CORNERS, DEFAULT_LOGO, FONTS, logoOf, PRESETS, PRODUCT, resizeLogo, resolveBrand } from '../brand.js';
+import { appName, brandCss, CORNERS, DEFAULT_LOGO, FONTS, logoOf, PRESETS, PRODUCT, resizeLogo, resolveBrand, useDark } from '../brand.js';
 
 /** Pull an invite code out of whatever was pasted: a full link, "?join=CODE", or the code itself. */
 export function parseInviteCode(text) {
@@ -23,9 +23,10 @@ export function inviteLink(code) {
 }
 
 /** A team's logo, or its initials on its colour. */
-export function TeamMark({ team, size = 34 }) {
+export function TeamMark({ team, size = 34, dark: forceDark }) {
   const b = resolveBrand(team?.brand);
-  if (team?.brand?.logo) return <img className="team-mark" src={team.brand.logo} alt="" style={{ width: size, height: size }} />;
+  const dark = useDark();
+  if (team?.brand?.logo) return <img className="team-mark" src={logoOf(team.brand, forceDark ?? dark)} alt="" style={{ width: size, height: size }} />;
   if (!team?.brand?.primary && (!team?.brand || team.brand.preset === 'querocura' || !Object.keys(team.brand).length)) return <img className="team-mark" src={DEFAULT_LOGO} alt="" style={{ width: size, height: size }} />;
   const initials = (team?.name || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   return <span className="team-mark initials" style={{ width: size, height: size, background: b.primary, fontSize: size * 0.4 }}>{initials}</span>;
@@ -188,7 +189,7 @@ export function TeamSwitcher() {
         <TeamMark team={team} size={36} />
         <div className="brand-text">
           <div className="brand-name">{brand.app_name || (brand.logo ? team.name : <>X-<span>factor</span></>)}</div>
-          <div className="brand-team">{brand.app_name || brand.logo ? (brand.app_name ? team.name : brand.tagline || 'Workspace') : team.name}</div>
+          <div className="brand-team" title={brand.tagline || undefined}>{brand.tagline || (brand.app_name || !brand.logo ? team.name : 'Workspace')}</div>
         </div>
         {otherUnread > 0 && <i className="ts-dot" title={`${otherUnread} unread in your other teams`} />}
         <Icon name="chevron" size={12} className="ts-chev" />
@@ -224,7 +225,7 @@ export function TeamSettings() {
   };
   return (
     <section className="panel">
-      <div className="panel-h"><h3>Team</h3><span className="hint">{userList.filter((u) => u.active).length} people</span></div>
+      <div className="panel-h"><h2 className="h3">Team</h2><span className="hint">{userList.filter((u) => u.active).length} people</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
         {isAdmin ? (
           <>
@@ -299,7 +300,7 @@ export function BrandingSettings() {
   );
   return (
     <section className="panel brand-panel">
-      <div className="panel-h"><h3>Branding</h3><span className="tag accent">Admins</span></div>
+      <div className="panel-h"><h2 className="h3">Branding</h2><span className="tag accent">Admins</span></div>
       <div className="panel-b brand-grid">
         <div className="brand-controls">
           <span className="hint">Make {PRODUCT} look like your own app. Everyone in {team.name} sees your logo, colours and name, on Windows and in the browser.</span>
@@ -316,8 +317,12 @@ export function BrandingSettings() {
           </div>
           <div className="field-row">
             <label className="field">App name <span className="hint" style={{ fontWeight: 500 }}>(instead of “{PRODUCT}”)</span><input className="input" maxLength={40} placeholder={`e.g. ${team.name.split(' ')[0]} Tasks`} value={b.app_name || ''} onChange={(e) => set({ app_name: e.target.value })} /></label>
-            <label className="field">Tagline<input className="input" maxLength={80} placeholder="Shown under the name" value={b.tagline || ''} onChange={(e) => set({ tagline: e.target.value })} /></label>
+            <label className="field">Tagline<input className="input" maxLength={80} placeholder="e.g. Care that moves fast" value={b.tagline || ''} onChange={(e) => set({ tagline: e.target.value })} /><small className="hint" style={{ fontWeight: 500 }}>Shown in the sidebar, on Home and on your invite page</small></label>
           </div>
+          <label className={`check-line ${b.app_name ? '' : 'disabled'}`}>
+            <input type="checkbox" checked={!!b.hide_xfactor && !!b.app_name} disabled={!b.app_name} onChange={(e) => set({ hide_xfactor: e.target.checked })} />
+            <span><b>Hide the {PRODUCT} name</b><small className="hint">{b.app_name ? `Everywhere inside the app, “${PRODUCT}” becomes “${b.app_name}”. The Windows app itself (Start menu, tray) keeps its name.` : 'Choose an app name first.'}</small></span>
+          </label>
           <div className="field-row">
             <div className="field">Font<div className="seg">{Object.entries(FONTS).map(([k, f]) => <button type="button" key={k} className={r.font === k ? 'on' : ''} style={{ fontFamily: f.display }} onClick={() => set({ font: k })}>{f.label}</button>)}</div></div>
             <div className="field">Corners<div className="seg">{Object.entries(CORNERS).map(([k, c]) => <button type="button" key={k} className={r.corners === k ? 'on' : ''} onClick={() => set({ corners: k })}>{c.label}</button>)}</div></div>
@@ -339,7 +344,7 @@ function BrandPreview({ brand, team }) {
   return (
     <div className="brand-preview" aria-hidden="true" style={{ fontFamily: FONTS[r.font].font, '--pr': r.primary, '--sb': r.sidebar, '--sc': r.secondary, borderRadius: CORNERS[r.corners].r }}>
       <div className="bp-side">
-        <div className="bp-brand"><TeamMark team={{ ...team, brand }} size={26} /><b style={{ fontFamily: FONTS[r.font].display }}>{brand.app_name || team.name}</b></div>
+        <div className="bp-brand"><TeamMark team={{ ...team, brand }} size={26} /><span><b style={{ fontFamily: FONTS[r.font].display }}>{brand.app_name || team.name}</b>{brand.tagline && <small className="bp-tag">{brand.tagline}</small>}</span></div>
         <i className="bp-new">+ New task</i>
         {['Home', 'My Day', 'My work', 'Inbox'].map((x, i) => <i key={x} className={`bp-nav ${i === 0 ? 'on' : ''}`}>{x}</i>)}
       </div>

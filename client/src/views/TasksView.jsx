@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { holidayOn, offDay } from '../holidays.js';
 import { useStore } from '../store.jsx';
 import { addDays, applyFilters, parseDate, PRIORITIES, PRIORITY, sortTasks, STATUS, STATUSES, toDateStr, todayStr } from '../lib.js';
 
@@ -35,10 +36,10 @@ export default function TasksView({ scope, defaultView = 'board', defaultGroup =
   return (
     <div className="content flush">
       <FilterBar filters={filters} setFilters={setFilters} hide={scope.hide || []}>
-        {!scope.initial && <button className="btn ghost sm" onClick={() => setSaving(true)} title="Save these filters as a view in the sidebar"><Icon name="star" size={13} /> Save view</button>}
-        <div className="seg view-seg" role="tablist">
+        {!scope.initial && <button className="btn ghost sm adv" onClick={() => setSaving(true)} title="Save these filters as a view in the sidebar"><Icon name="star" size={13} /> Save view</button>}
+        <div className="seg view-seg" role="tablist" aria-label="View">
           {[['board', 'Board'], ['list', 'List'], ['calendar', 'Calendar'], ['timeline', 'Timeline']].map(([v, l]) => (
-            <button key={v} className={view === v ? 'on' : ''} onClick={() => setFilters({ ...filters, view: v })} title={`${l} view`}><Icon name={v} size={14} /><span>{l}</span></button>
+            <button key={v} role="tab" aria-selected={view === v} className={`${view === v ? 'on' : ''} ${v === 'timeline' ? 'adv' : ''}`} onClick={() => setFilters({ ...filters, view: v })} title={`${l} view`}><Icon name={v} size={14} /><span>{l}</span></button>
           ))}
         </div>
       </FilterBar>
@@ -249,7 +250,7 @@ function Group({ g, children }) {
 
 // ---------------------------------------------------------------------------
 function CalendarView({ tasks, onQuickAdd }) {
-  const { setOpenTaskId, updateTask, projects } = useStore();
+  const { setOpenTaskId, updateTask, projects, calendar } = useStore();
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [dropDay, setDropDay] = useState(null);
   const today = todayStr();
@@ -283,13 +284,14 @@ function CalendarView({ tasks, onQuickAdd }) {
           return (
             <div
               key={d}
-              className={`day ${other ? 'other' : ''} ${d === today ? 'today' : ''} ${dropDay === d ? 'drop' : ''}`}
+              className={`day ${other ? 'other' : ''} ${d === today ? 'today' : ''} ${dropDay === d ? 'drop' : ''} ${offDay(calendar, d) ? 'off' : ''} ${holidayOn(calendar, d) ? 'holiday' : ''}`}
               onDragOver={(e) => { e.preventDefault(); setDropDay(d); }}
               onDragLeave={() => setDropDay(null)}
               onDrop={(e) => { e.preventDefault(); setDropDay(null); const id = Number(e.dataTransfer.getData('text/plain')); if (id) updateTask(id, { due_date: d }).catch(() => {}); }}
               onDoubleClick={() => onQuickAdd({ due_date: d })}
             >
               <span className="num">{parseDate(d).getDate()}</span>
+              {holidayOn(calendar, d) && <span className="hol-tag" title={holidayOn(calendar, d).name}>🎉 {holidayOn(calendar, d).name}</span>}
               {items.slice(0, 4).map((t) => (
                 <div
                   key={t.id} className={`ev ${t.status === 'done' ? 'done' : ''}`} draggable

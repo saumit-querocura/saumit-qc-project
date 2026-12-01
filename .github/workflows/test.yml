@@ -26,3 +26,7 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: Check dependencies for known security problems
+        run: |
+          (cd server && npm audit --omit=dev --audit-level=high)
+          (cd client && npm audit --omit=dev --audit-level=high)

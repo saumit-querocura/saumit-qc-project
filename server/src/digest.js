@@ -1,5 +1,6 @@
 // Summaries & digests: everything here is computed on this server from the
 // team's own data with rules and templates. Nothing is sent to outside services.
+import { descriptionPoints, tidyDescription } from './describe.js';
 import { db, getSetting, setSetting, forEachTeam, teamTimeZone, tzOffsetMinutes, currentTeamId, teamsDue, setTeamNext } from './db.js';
 import { hydrate, notify, riskOf } from './services.js';
 
@@ -288,8 +289,29 @@ export function taskSummary(taskId, now = new Date()) {
     else if (inStatus >= STALE_DAYS && t.status === 'in_progress') next = `No status change for ${inStatus} days: check in with ${first(name(t.assignee_ids[0]))}.`;
   }
 
+  // the description: its points (and which are already on the checklist), plus a tidier version to offer
+  const points = descriptionPoints(t.description);
+  // A point counts as on the checklist even after it was reworded a little there ("Call the caterer" → "Call the caterer today")
+  const norm = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const items = db.prepare('SELECT text FROM checklist_items WHERE task_id = ?').all(t.id).map((c) => norm(c.text));
+  const onList = { has: (k) => { const n = norm(k); return !!n && items.some((i) => i === n || (n.length >= 6 && i.includes(n)) || (i.length >= 6 && n.includes(i))); } };
+  const description = t.description?.trim() ? {
+    points: points.map((p) => ({ ...p, on_checklist: onList.has(p.text.toLowerCase()) })),
+    tidy: tidyDescription(t.description),
+    gist: (() => {
+      // The opening line or sentence, not the list under it
+      const first = t.description.split('\n').map((l) => l.trim()).find((l) => l && !/^([-*•·–]|\d{1,3}[.)]|\[[ xX]?\])\s/.test(l)) || points[0]?.text || '';
+      const g = first.replace(/\s+/g, ' ').replace(/\s+([,.;:!?])/g, '$1').split(/(?<=[.!?])\s/)[0].replace(/:$/, '');
+      return g.length > 160 ? `${g.slice(0, 159)}…` : g;
+    })(),
+  } : null;
+  if (points.length) {
+    const left = points.filter((p) => !onList.has(p.text.toLowerCase())).length;
+    lines.splice(1, 0, `The description lists ${plural(points.length, 'point')}${left === 0 ? ', all on the checklist' : left < points.length ? `; ${left} not on the checklist yet` : ''}.`);
+  }
+
   return {
-    task_id: t.id, lines, next,
+    task_id: t.id, lines, next, description,
     open_questions: openQuestions,
     pending_replies: pend,
     last_comment: last ? { user_id: last.user_id, text: excerpt(last.body, 220), created_at: last.created_at } : null,

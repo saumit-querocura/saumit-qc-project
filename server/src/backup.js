@@ -1,7 +1,8 @@
 // Automatic, consistent SQLite snapshots (VACUUM INTO), one folder per team, so no team ever loses its data.
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, DATA_DIR, getSetting, setSetting, purgeWal, currentTeamId, forEachTeam, teamDbPath } from './db.js';
+import { db, accounts, DATA_DIR, getSetting, setSetting, purgeWal, currentTeamId, forEachTeam, teamDbPath } from './db.js';
+import { uploadBackup, teamKey, accountsKey, removeTeamCopies } from './offsite.js';
 
 const BACKUP_ROOT = process.env.QC_BACKUP_DIR || path.join(DATA_DIR, 'backups');
 const KEEP = Number(process.env.QC_BACKUP_KEEP || 14);
@@ -20,6 +21,7 @@ export function createBackup(label = 'auto') {
   db.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
   prune();
   copyOffsite(file);
+  if (label === 'auto') uploadBackup(teamKey(currentTeamId()), file);
   return file;
 }
 
@@ -48,9 +50,30 @@ export function startBackupSchedule() {
     const changed = Math.max(...[teamDbPath(id), `${teamDbPath(id)}-wal`].map((f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } }));
     return !newest || changed > newest;
   };
-  const run = () => forEachTeam(() => createBackup('auto'), needs);
+  const run = () => { backupAccounts(); forEachTeam(() => createBackup('auto'), needs); };
   run();
   return setInterval(run, 3600e3);
+}
+
+// ---- the accounts database: logins, the list of teams and who is in which team --------------------------------
+// Without it no team could be opened again, so it is backed up daily like the teams.
+const accountsDir = () => path.join(BACKUP_ROOT, 'accounts');
+export function listAccountBackups() {
+  try {
+    return fs.readdirSync(accountsDir()).filter((f) => f.endsWith('.db')).map((f) => ({ name: f, created_at: fs.statSync(path.join(accountsDir(), f)).mtime.toISOString() }))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  } catch { return []; }
+}
+export function backupAccounts(force = false) {
+  const last = listAccountBackups()[0];
+  if (!force && last && Date.now() - Date.parse(last.created_at) < 23 * 3600e3) return null;
+  fs.mkdirSync(accountsDir(), { recursive: true });
+  const file = path.join(accountsDir(), `xfactor-accounts-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.db`);
+  try { accounts.exec('PRAGMA wal_checkpoint(PASSIVE)'); } catch { /* busy: the snapshot is still consistent */ }
+  accounts.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
+  for (const b of listAccountBackups().slice(KEEP)) fs.rmSync(path.join(accountsDir(), b.name), { force: true });
+  uploadBackup(accountsKey(), file);
+  return file;
 }
 
 export function integrityOk() {
@@ -102,5 +125,6 @@ export function purgeBackups() {
 /** Remove a whole team's backup folder (the team was deleted). */
 export function removeTeamBackups() {
   purgeBackups();
+  removeTeamCopies(currentTeamId());
   fs.rmSync(backupDir(), { recursive: true, force: true });
 }

@@ -90,7 +90,9 @@ export function getTaskDetail(id) {
   if (!task) return null;
   task.checklist = db.prepare('SELECT * FROM checklist_items WHERE task_id = ? ORDER BY position, id').all(id).map((c) => ({ ...c, done: !!c.done }));
   task.subtasks = hydrate(db.prepare('SELECT * FROM tasks WHERE parent_id = ? ORDER BY position, id').all(id));
-  task.comments = db.prepare('SELECT * FROM comments WHERE task_id = ? ORDER BY created_at').all(id);
+  const reacts = {};
+  for (const r of db.prepare('SELECT r.comment_id, r.emoji, r.user_id FROM comment_reactions r JOIN comments c ON c.id = r.comment_id WHERE c.task_id = ? ORDER BY r.rowid').all(id)) ((reacts[r.comment_id] ||= {})[r.emoji] ||= []).push(r.user_id);
+  task.comments = db.prepare('SELECT * FROM comments WHERE task_id = ? ORDER BY created_at, id').all(id).map((c) => ({ ...c, reactions: reacts[c.id] || {} }));
   task.activity = db.prepare('SELECT * FROM activity WHERE task_id = ? ORDER BY created_at DESC, id DESC LIMIT 100').all(id).map((a) => ({ ...a, data: JSON.parse(a.data) }));
   task.blocking = db.prepare('SELECT t.id, t.title, t.status FROM task_dependencies d JOIN tasks t ON t.id = d.task_id WHERE d.blocked_by_id = ?').all(id);
   task.blocked_by_tasks = db.prepare('SELECT t.id, t.title, t.status FROM task_dependencies d JOIN tasks t ON t.id = d.blocked_by_id WHERE d.task_id = ?').all(id);
@@ -121,7 +123,7 @@ export function notify(userIds, { actorId, taskId, type, message, link = null })
       team_id: team?.id, team_name: team?.name,
     });
     // Not in X-factor right now? A system notification on their phone or computer instead.
-    const title = { assigned: 'New task for you', mention: 'You were mentioned', nudge: 'Friendly nudge', deadline: 'Deadline changed', reminder: 'Reminder', digest: 'Your morning brief', declined: 'Task declined', accepted: 'Task accepted', status: 'Task update' }[type] || 'X-factor';
+    const title = { assigned: 'New task for you', mention: 'You were mentioned', nudge: 'Friendly nudge', deadline: 'Deadline changed', reminder: 'Reminder', digest: 'Your morning brief', declined: 'Task declined', accepted: 'Task accepted', status: 'Task update', notebook: 'Shared with you' }[type] || 'X-factor';
     pushToUser(uid, { kind: 'notification', title: `${title} · ${team?.name || 'X-factor'}`, body: message, team_id: team?.id, task_id: taskId, link, tag: `n-${team?.id}-${Number(info.lastInsertRowid)}` });
   }
 }
@@ -181,6 +183,8 @@ export function addPeriod(dateStr, recurrence) {
   if (recurrence === 'daily') d.setUTCDate(d.getUTCDate() + 1);
   if (recurrence === 'weekly') d.setUTCDate(d.getUTCDate() + 7);
   if (recurrence === 'monthly') d.setUTCMonth(d.getUTCMonth() + 1);
+  if (recurrence === 'quarterly') d.setUTCMonth(d.getUTCMonth() + 3);
+  if (recurrence === 'yearly') d.setUTCFullYear(d.getUTCFullYear() + 1);
   return d.toISOString().slice(0, 10);
 }
 
@@ -188,4 +192,16 @@ export function broadcastTask(id) {
   const t = getTask(id);
   if (t) broadcast('task:updated', t);
   return t;
+}
+
+/**
+ * Record a security event for the team's admins (Settings → Audit log). Kept for a year.
+ * `req` gives who and from where (the end of the address is hidden).
+ */
+export function audit(req, action, detail = {}) {
+  try {
+    const ip = String(req?.ip || '').replace(/^::ffff:/, '').replace(/^(\d+\.\d+\.\d+)\.\d+$/, '$1.x');
+    db.prepare('INSERT INTO audit_log (actor_id, actor_name, action, detail, ip) VALUES (?, ?, ?, ?, ?)').run(req?.user?.id ?? req?.account?.id ?? null, req?.user?.name ?? req?.account?.name ?? null, action, JSON.stringify(detail).slice(0, 2000), ip);
+    if (Math.random() < 0.02) db.prepare("DELETE FROM audit_log WHERE at < strftime('%Y-%m-%dT%H:%M:%fZ','now','-365 days')").run();
+  } catch (e) { console.error('audit', e.message); }
 }

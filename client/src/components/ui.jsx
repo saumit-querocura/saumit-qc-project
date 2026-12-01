@@ -49,7 +49,13 @@ const paths = {
   flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
   download: 'M12 4v12M7 11l5 5 5-5M5 20h14',
   sub: 'M6 4v10a3 3 0 0 0 3 3h9M14 13l4 4-4 4',
+  adduser: 'M15 19a6 6 0 0 0-12 0M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M16 11h6',
+  expand: 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7',
+  shrink: 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7',
   bolt: 'M13 2 4 14h7l-1 8 9-12h-7z',
+  book: 'M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5zM4 21.5A2.5 2.5 0 0 1 6.5 19H20v3H6.5M8 7h8M8 11h6',
+  sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',
+  reply: 'M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   archive: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4',
   edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
@@ -69,11 +75,19 @@ export function Icon({ name, size = 16, stroke = 2, style, className }) {
   );
 }
 
+/** White or dark initials, whichever reads better on the person's colour. */
+function initialsColor(bg) {
+  if (!/^#[0-9a-f]{6}$/i.test(bg || '')) return undefined;
+  const ch = [1, 3, 5].map((i) => parseInt(bg.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  const L = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  return 1.05 / (L + 0.05) >= 4.5 ? '#ffffff' : '#14121f';
+}
+
 export function Avatar({ user, size = 26, showPresence }) {
   const { online } = useStore();
   if (!user) return <span className="avatar" style={{ width: size, height: size, background: 'var(--line-strong)', fontSize: size * 0.4 }}>?</span>;
   return (
-    <span className={`avatar ${user.avatar ? 'photo' : ''}`} title={user.name} style={{ width: size, height: size, background: user.color, fontSize: size * 0.4, opacity: user.active === false ? 0.45 : 1 }}>
+    <span className={`avatar ${user.avatar ? 'photo' : ''}`} title={user.name} role="img" aria-label={user.name} style={{ width: size, height: size, background: user.color, color: initialsColor(user.color), fontSize: size * 0.4, opacity: user.active === false ? 0.45 : 1 }}>
       {user.avatar ? <img src={user.avatar} alt="" /> : initials(user.name)}
       {showPresence && online.includes(user.id) && <i className="presence" />}
     </span>
@@ -231,7 +245,7 @@ export function Modal({ title, onClose, children, footer, wide }) {
     <div className="modal-wrap">
       <div className="scrim" onClick={onClose} />
       <div className="modal" style={wide ? { width: 'min(720px, calc(100vw - 32px))' } : null} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="modal-h"><h3>{title}</h3><button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
+        <div className="modal-h"><h2 className="h3">{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
         <div className="modal-b">{children}</div>
         {footer && <div className="modal-f">{footer}</div>}
       </div>
@@ -254,9 +268,9 @@ export function CountUp({ value, ms = 700 }) {
   return <>{n}</>;
 }
 
-export function Check({ on, onClick, round, size = 17, title }) {
+export function Check({ on, onClick, round, size = 17, title, label }) {
   return (
-    <button type="button" title={title} className={`check ${on ? 'on' : ''} ${round ? 'round' : ''}`} style={{ width: size, height: size }} onClick={(e) => { e.stopPropagation(); onClick?.(e); }} aria-pressed={!!on}>
+    <button type="button" title={title} aria-label={label || title || (round ? (on ? 'Mark as not done' : 'Mark as done') : on ? 'Untick' : 'Tick')} className={`check ${on ? 'on' : ''} ${round ? 'round' : ''}`} style={{ width: size, height: size }} onClick={(e) => { e.stopPropagation(); onClick?.(e); }} aria-pressed={!!on}>
       {on && <svg className="tick" width={size - 5} height={size - 5} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
     </button>
   );

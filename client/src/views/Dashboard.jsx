@@ -38,7 +38,7 @@ export default function Dashboard({ onQuickAdd }) {
 
       <div className="grid-2">
         <div className="panel">
-          <div className="panel-h"><h3>My focus</h3><button className="btn ghost sm" onClick={() => setRoute({ view: 'my' })}>View all <Icon name="chevron" size={13} /></button></div>
+          <div className="panel-h"><h2 className="h3">My focus</h2><button className="btn ghost sm" onClick={() => setRoute({ view: 'my' })}>View all <Icon name="chevron" size={13} /></button></div>
           <div className="panel-b" style={{ paddingTop: 4, paddingBottom: 4 }}>
             {myTasks.length ? myTasks.map((t) => (
               <div key={t.id} className="mini-task" onClick={() => setOpenTaskId(t.id)}>
@@ -51,7 +51,7 @@ export default function Dashboard({ onQuickAdd }) {
           </div>
         </div>
         <div className="panel">
-          <div className="panel-h"><h3>Status breakdown</h3><span className="hint">{total} tasks</span></div>
+          <div className="panel-h"><h2 className="h3">Status breakdown</h2><span className="hint">{total} tasks</span></div>
           <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
             <div className="bar" style={{ height: 14 }}>
               {STATUSES.map((s) => <i key={s.id} title={`${s.label}: ${d.byStatus[s.id] || 0}`} style={{ width: `${((d.byStatus[s.id] || 0) / Math.max(total, 1)) * 100}%`, background: s.color }} />)}
@@ -66,7 +66,7 @@ export default function Dashboard({ onQuickAdd }) {
 
       <div className="grid-2">
         <div className="panel">
-          <div className="panel-h"><h3>Team workload</h3><span className="hint">open tasks per person</span></div>
+          <div className="panel-h"><h2 className="h3">Team workload</h2><span className="hint">open tasks per person</span></div>
           <div className="panel-b">
             {d.workload.sort((a, b) => b.open - a.open).map((w) => users[w.user_id] && (
               <div key={w.user_id} className="workload-row" onClick={() => setRoute({ view: 'person', id: w.user_id })}>
@@ -83,7 +83,7 @@ export default function Dashboard({ onQuickAdd }) {
           </div>
         </div>
         <div className="panel">
-          <div className="panel-h"><h3>Team activity</h3></div>
+          <div className="panel-h"><h2 className="h3">Team activity</h2></div>
           <div className="panel-b" style={{ maxHeight: 360, overflowY: 'auto' }}>
             {activity.slice(0, 30).map((a) => (
               <div key={a.id} className="activity-row" style={{ cursor: a.task_id ? 'pointer' : 'default' }} onClick={() => a.task_id && tasks[a.task_id] && setOpenTaskId(a.task_id)}>
@@ -98,7 +98,7 @@ export default function Dashboard({ onQuickAdd }) {
 
       {d.projects.length > 0 && (
         <div className="panel">
-          <div className="panel-h"><h3>Projects</h3></div>
+          <div className="panel-h"><h2 className="h3">Projects</h2></div>
           <div className="panel-b" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
             {d.projects.map((p) => projects[p.id] && (
               <button key={p.id} className="panel" style={{ padding: 14, textAlign: 'left', display: 'grid', gap: 8 }} onClick={() => setRoute({ view: 'project', id: p.id })}>

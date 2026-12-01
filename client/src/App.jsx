@@ -20,11 +20,13 @@ import { Inbox, Login, Settings, Team } from './views/pages.jsx';
 import Digest from './views/Digest.jsx';
 import Messages from './views/Messages.jsx';
 import Files from './views/Files.jsx';
+import Notebooks from './views/Notebooks.jsx';
+import { NeedsTwoFactor, VerifyEmail } from './components/Security.jsx';
 import { CallLayer } from './components/Calls.jsx';
 import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx';
 import { inviteFromUrl, TeamGate, TeamSwitcher } from './components/Teams.jsx';
 import { HelpCentre, PageTip } from './components/Onboarding.jsx';
-import { logoOf, useTeamBrand } from './brand.js';
+import { logoOf, useDark, useTeamBrand } from './brand.js';
 
 function useAccent(branded) {
   const read = () => { try { return localStorage.getItem('qc.accent') || 'teal'; } catch { return 'teal'; } };
@@ -59,7 +61,9 @@ export default function App() {
   // (only when already signed in at load; sign-up and sign-in from an invite link join the team themselves)
   const [joining, setJoining] = useState(() => !!store.authed && !!inviteFromUrl());
   if (!store.authed) return <><Login /><Toasts /><ConfirmDeleteHost /></>;
+  if (store.needsVerify) return <><VerifyEmail /><Toasts /></>;
   if (!store.teamId || joining) return <><TeamGate onExit={store.teamId ? () => setJoining(false) : null} /><Toasts /><ConfirmDeleteHost /></>;
+  if (store.needs2fa) return <><NeedsTwoFactor /><Toasts /></>;
   if (!store.loaded) return <><Connecting /><Toasts /></>;
   return <Shell theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />;
 }
@@ -134,6 +138,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
     inbox: ['Inbox', 'Assignments, mentions and updates'],
     messages: ['Messages', 'Chats and calls with your team'],
     files: ['Files', 'Every document shared on tasks and in chats'],
+    notebooks: route.id ? ['', ''] : ['Notebooks', 'Notes for you, for a few people, or for the whole team'],
     digest: ['Digest', 'Summaries, standups and what needs attention'],
     team: ['People', 'Everyone in this team'],
     settings: ['Settings', ''],
@@ -148,6 +153,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   else if (route.view === 'inbox') body = <Inbox />;
   else if (route.view === 'messages') body = <Messages />;
   else if (route.view === 'files') body = <Files />;
+  else if (route.view === 'notebooks') body = <Notebooks />;
   else if (route.view === 'team') body = <Team onQuickAdd={openQuickAdd} />;
   else if (route.view === 'digest') body = <Digest />;
   else if (route.view === 'settings') body = <Settings theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />;
@@ -158,11 +164,12 @@ function Shell({ theme, setTheme, accent, setAccent }) {
 
   return (
     <div className="app">
+      <a className="skip-link" href="#main-content" onClick={(e) => { e.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to content</a>
       <Sidebar onNewProject={() => setProjectModal({})} onEditProject={(p) => setProjectModal(p)} toggleTheme={toggleTheme} onNewTask={() => openQuickAdd(scopePreset(route, me))} />
-      <main className="main">
-        <header className={`topbar ${route.view === 'home' ? 'bare' : ''}`}>
+      <main className="main" id="main-content" tabIndex={-1}>
+        <header className={`topbar ${route.view === 'home' || (route.view === 'notebooks' && route.id) ? 'bare' : ''} ${route.view === 'notebooks' && route.id ? 'nb-topbar' : ''}`}>
           <div style={{ minWidth: 0 }}>
-            <h1>
+            {(header[0] || route.view === 'project' || route.view === 'person') && <h1>
               {route.view === 'project' && projects[route.id] && <i className="dot" style={{ background: projects[route.id].color, width: 12, height: 12 }} />}
               {route.view === 'person' && users[route.id] && <Avatar user={users[route.id]} size={28} showPresence />}
               {header[0]}
@@ -170,7 +177,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
                 <button className="icon-btn" title="Edit project" onClick={() => setProjectModal(projects[route.id])}><Icon name="edit" size={14} /></button>
               )}
               {route.view === 'saved' && views[route.id] && <SavedViewMenu view={views[route.id]} />}
-            </h1>
+            </h1>}
             {header[1] && <div className="sub">{header[1]}</div>}
           </div>
           {route.view === 'project' && projects[route.id] && (
@@ -191,7 +198,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
         <VersionBanner />
         <NotifyPrompt />
         <PageTip view={route.view} />
-        <ErrorBoundary key={route.view + (route.id || '')}><div className="view-enter">{body}</div></ErrorBoundary>
+        <ErrorBoundary key={route.view + (route.view === 'notebooks' ? '' : route.id || '')}><div className="view-enter">{body}</div></ErrorBoundary>
       </main>
       {openTaskId && !focusTaskId && <TaskDrawer key={openTaskId} id={openTaskId} onClose={() => setOpenTaskId(null)} />}
       {focusTaskId && <FocusMode key={focusTaskId} id={focusTaskId} onClose={() => setFocusTaskId(null)} />}
@@ -220,7 +227,7 @@ function TabBar({ onNewTask }) {
       <Icon name={icon} size={19} />{label}{badge > 0 && <span className="badge">{badge}</span>}
     </button>
   );
-  const others = [['inbox', 'inbox', 'Inbox', unread], ['myday', 'sun', 'My Day'], ['all', 'board', 'Team board'], ['delegated', 'sub', 'Delegated'], ['files', 'paperclip', 'Files'], ['digest', 'activity', 'Digest'], ['dashboard', 'flag', 'Insights'], ['team', 'team', 'People'], ['settings', 'settings', 'Settings']];
+  const others = [['inbox', 'inbox', 'Inbox', unread], ['myday', 'sun', 'My Day'], ['all', 'board', 'Team board'], ['delegated', 'sub', 'Delegated'], ['notebooks', 'book', 'Notebooks'], ['files', 'paperclip', 'Files'], ['digest', 'activity', 'Digest'], ['dashboard', 'flag', 'Insights'], ['team', 'team', 'People'], ['settings', 'settings', 'Settings']];
   const inMore = others.some(([v]) => v === route.view);
   return (
     <>
@@ -236,7 +243,7 @@ function TabBar({ onNewTask }) {
           <div className="scrim sheet-scrim" onClick={() => setMore(false)} />
           <div className="more-sheet" role="menu">
             {others.map(([v, i, l, b]) => (
-              <button key={v} className={route.view === v ? 'on' : ''} onClick={() => go(v)}><Icon name={i} size={18} /><span>{l}</span>{b > 0 && <span className="badge">{b}</span>}</button>
+              <button key={v} className={`${route.view === v ? 'on' : ''} ${['delegated', 'digest', 'dashboard'].includes(v) ? 'adv' : ''}`} onClick={() => go(v)}><Icon name={i} size={18} /><span>{l}</span>{b > 0 && <span className="badge">{b}</span>}</button>
             ))}
             <button onClick={() => { setMore(false); window.dispatchEvent(new Event('qc:help')); }}><Icon name="help" size={18} /><span>Help</span></button>
             {teams?.length > 0 && <button onClick={() => { setMore(false); chooseTeam(null); }}><Icon name="team" size={18} /><span>Switch team</span></button>}
@@ -251,6 +258,7 @@ function TabBar({ onNewTask }) {
 function Connecting() {
   const { signOut, teams, teamId, chooseTeam } = useStore();
   const opening = teams?.find((t) => t.id === teamId);
+  const dark = useDark();
   const [slow, setSlow] = useState(false);
   const [host, setHost] = useState(null);
   useEffect(() => {
@@ -262,7 +270,7 @@ function Connecting() {
   return (
     <div className="connecting">
       <div className="connecting-card">
-        <img src={logoOf(opening?.brand)} alt="" className={hostFailed ? '' : 'breathing'} />
+        <img src={logoOf(opening?.brand, dark)} alt="" className={hostFailed ? '' : 'breathing'} />
         <h2>{hostFailed ? "The team server didn't start" : opening ? `Opening ${opening.name}…` : 'Connecting to your team…'}</h2>
         {hostFailed ? (
           <>
@@ -293,6 +301,8 @@ function scopePreset(route, me) {
   if (route.view === 'project') return { project_id: route.id };
   if (route.view === 'person') return { assignee_ids: [route.id] };
   if (route.view === 'my') return { assignee_ids: [me.id] };
+  // Simple mode: new tasks are yours unless you pick someone, so they show up in My work
+  if (document.documentElement.hasAttribute('data-simple') && ['home', 'myday'].includes(route.view)) return { assignee_ids: [me.id] };
   return {};
 }
 
@@ -306,8 +316,9 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
     return m;
   }, [taskList]);
   const [showArchived, setShowArchived] = useState(false);
+  const ADV = ['delegated', 'digest', 'dashboard'];
   const item = (view, icon, label, count, hot) => (
-    <button className={`nav-item ${route.view === view ? 'active' : ''}`} data-tour={`nav-${view}`} onClick={() => setRoute({ view })}>
+    <button className={`nav-item ${route.view === view ? 'active' : ''} ${ADV.includes(view) ? 'adv' : ''}`} data-tour={`nav-${view}`} onClick={() => setRoute({ view })}>
       <Icon name={icon} size={16} /> {label}
       {count > 0 && <span className={`count ${hot ? 'hot' : ''}`}>{count}</span>}
     </button>
@@ -327,20 +338,21 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
 
       <div className="nav-section">Team</div>
       {item('all', 'board', 'Team board')}
+      {item('notebooks', 'book', 'Notebooks')}
       {item('files', 'paperclip', 'Files')}
       {item('digest', 'activity', 'Digest')}
       {item('dashboard', 'flag', 'Insights')}
       {item('team', 'team', 'People')}
 
       {viewList.length > 0 && (
-        <>
+        <div className="adv">
           <div className="nav-section">Views</div>
           {viewList.map((v) => (
             <button key={v.id} className={`nav-item ${route.view === 'saved' && route.id === v.id ? 'active' : ''}`} onClick={() => setRoute({ view: 'saved', id: v.id })}>
               <Icon name={v.shared ? 'team' : 'star'} size={15} /> <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.name}</span>
             </button>
           ))}
-        </>
+        </div>
       )}
 
       <div className="nav-section">

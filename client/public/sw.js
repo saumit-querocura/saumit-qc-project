@@ -1,7 +1,40 @@
 // X-factor service worker: shows notifications (messages, tasks, incoming calls) when X-factor isn't open,
 // and opens the right place when one is clicked.
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+// It also keeps the app itself on this device, so X-factor opens without internet (your work comes from
+// the copy the app saves; changes wait in its outbox). The team's data (/api) is never cached here.
+const SHELL = 'xf-shell-v1';
+self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(SHELL).then((c) => c.addAll(['./', './manifest.webmanifest', './logo.png'])).catch(() => {})); });
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k.startsWith('xf-shell-') && k !== SHELL) await caches.delete(k);
+  await self.clients.claim();
+})()));
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.endsWith('/sw.js')) return;
+  // Pages: the newest from the server, or the saved copy when offline (or the server is slow to answer)
+  if (req.mode === 'navigate') {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL);
+      try {
+        const res = await Promise.race([fetch(req), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 6000))]);
+        if (res.ok && (!/\.html$/.test(url.pathname) || url.pathname.endsWith('/index.html'))) cache.put('./', res.clone());
+        return res;
+      } catch {
+        return (await cache.match(req)) || (await cache.match('./')) || Response.error();
+      }
+    })());
+    return;
+  }
+  // App files (named by their content, so a saved copy is always right): saved copy first, refreshed in the background
+  event.respondWith((async () => {
+    const cache = await caches.open(SHELL);
+    const hit = await cache.match(req);
+    const fresh = fetch(req).then((res) => { if (res.ok && res.type === 'basic') cache.put(req, res.clone()); return res; }).catch(() => null);
+    return hit || (await fresh) || Response.error();
+  })());
+});
 
 self.addEventListener('push', (event) => {
   let p = {};
@@ -33,12 +66,13 @@ self.addEventListener('notificationclick', (event) => {
   if (p.kind === 'call') params.set('call', p.call_id);
   else if (p.conversation_id) params.set('chat', p.conversation_id);
   else if (p.link?.startsWith('chat:')) params.set('chat', p.link.slice(5));
+  else if (p.link?.startsWith('page:')) params.set('page', p.link.slice(5));
   else if (p.task_id) params.set('task', p.task_id);
   const url = new URL(`./?${params}`, self.registration.scope).href;
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const win = wins.find((w) => new URL(w.url).origin === self.location.origin);
-    if (win) { await win.focus(); win.postMessage({ type: 'open', team: p.team_id, call: p.call_id, chat: p.conversation_id || (p.link?.startsWith('chat:') ? Number(p.link.slice(5)) : null), task: p.task_id }); return; }
+    if (win) { await win.focus(); win.postMessage({ type: 'open', team: p.team_id, call: p.call_id, chat: p.conversation_id || (p.link?.startsWith('chat:') ? Number(p.link.slice(5)) : null), page: p.link?.startsWith('page:') ? Number(p.link.slice(5)) : null, task: p.task_id }); return; }
     await self.clients.openWindow(url);
   })());
 });

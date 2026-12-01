@@ -55,6 +55,7 @@ const TIPS = {
   all: ['board', 'The team board', 'Every task, in columns by status. Drag cards between columns, switch to List, Calendar or Timeline at the top right, and use Filter to narrow it down.'],
   myday: ['sun', 'Plan your day', 'Add the few tasks you want to move forward today. Your daily goal is to move 3 tasks forward; finishing is great, but any real step counts.'],
   delegated: ['sub', 'Work you handed out', 'Everything you assigned to others: who has accepted, what is waiting, what is at risk, and deadlines that moved (open a task to see why).'],
+  notebooks: ['book', 'Notes that look great', 'Make a notebook just for you, for a few people, or for the whole team. In a page, type / for headings, checklists, callouts, tables and images, and @ to mention someone.'],
   files: ['paperclip', 'Every document in one place', 'Files from tasks and chats collect here. Click where a file was shared to jump to its task or conversation.'],
   inbox: ['inbox', 'Your inbox', 'Assignments, mentions, deadline changes and reminders land here. Click one to open it; clear old ones whenever you like.'],
   digest: ['activity', 'Summaries for you', 'A daily overview of what the team did, what is overdue and what is at risk. Copy it into email or chat in one click.'],
@@ -80,6 +81,9 @@ export function PageTip({ view }) {
 }
 
 const FAQ = [
+  ['Notebooks', 'Who can see my notebook?', 'You choose when you create it (and later under Share): Just me, Chosen people (each can edit or only view), or Whole team. Private notebooks are never shown to anyone else, admins included.'],
+  ['Notebooks', 'How do I format a page?', 'Type / anywhere for blocks: headings, checklists, callouts, tables, images, dividers and code. Select text for bold, colours, highlights and links, or to turn it into a task. Paste or drop images straight in.'],
+  ['Notebooks', 'What if two people edit the same page?', 'Changes save by themselves and appear for others live. If you both change it at the same moment, X-factor asks whose version to keep. Every page has a history (clock icon) you can restore from.'],
   ['Getting started', 'How do I create a task and assign it?', 'Press N (or New task in the sidebar). Type a title, choose who it is for, pick an urgency, and either a “Due by” date or a “From → to” period. The person you assign gets a notification and accepts it.'],
   ['Getting started', 'How do I invite people?', 'Admins: People → Invite people, or Settings → Invites. Send the link; people who already use X-factor for another team simply add yours to their account.'],
   ['Getting started', 'Can I be in more than one team?', 'Yes. Click your team’s name at the top of the sidebar to switch, or to create or join another team. One account works for all of them.'],
@@ -157,7 +161,7 @@ export function StarterSettings() {
   const add = () => { setBusy(true); callApi('/team/starter', { method: 'POST', body: { key, lang: getLang() } }).then((r) => { toast('Starter project added', 'success'); setRoute({ view: 'project', id: r.project_id }); }).catch(() => {}).finally(() => setBusy(false)); };
   return (
     <section className="panel">
-      <div className="panel-h"><h3>Starter packs</h3></div>
+      <div className="panel-h"><h2 className="h3">Starter packs</h2></div>
       <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
         <span className="hint">Add a ready-made project with example tasks, checklists and dates. Edit it to fit, or delete the whole project later.</span>
         <StarterPicker value={key} onChange={setKey} includeBlank={false} />
@@ -168,6 +172,33 @@ export function StarterSettings() {
 }
 
 /** Settings → Delete my account: shows exactly what happens in each team first. */
+/** "Download my data": a copy of everything X-factor keeps about you (LGPD / GDPR). */
+export function MyData() {
+  const { toast } = useStore();
+  const [busy, setBusy] = useState(false);
+  const get = async () => {
+    setBusy(true);
+    try {
+      const res = await api('/me/export', { raw: true });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Could not prepare your data');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(await res.blob());
+      a.download = `x-factor-my-data-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      toast('Your data was downloaded', 'success');
+    } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
+  };
+  return (
+    <section className="panel">
+      <div className="panel-h"><h2 className="h3">Your data</h2></div>
+      <div className="panel-b" style={{ display: 'grid', gap: 10 }}>
+        <span className="hint">Download a copy of everything X-factor keeps about you in all your teams: your profile, tasks, comments, messages you sent, time logged, notebooks you own and more.</span>
+        <div><button className="btn sm" disabled={busy} onClick={get}><Icon name="download" size={13} /> {busy ? 'Preparing…' : 'Download my data'}</button></div>
+      </div>
+    </section>
+  );
+}
+
 export function DeleteAccount() {
   const { signOut, toast } = useStore();
   const [open, setOpen] = useState(false);
@@ -185,7 +216,7 @@ export function DeleteAccount() {
   const what = { leave: 'You leave this team', delete_team: 'You are the only member, so the whole team and everything in it is deleted', needs_admin: 'You are the only admin: make someone else an admin first' };
   return (
     <section className="panel danger-zone">
-      <div className="panel-h"><h3>Delete my account</h3></div>
+      <div className="panel-h"><h2 className="h3">Delete my account</h2></div>
       <div className="panel-b" style={{ display: 'grid', gap: 10 }}>
         <span className="hint">Permanently delete your account and sign out everywhere. You will be removed from all your teams.</span>
         <div><button className="btn sm danger" onClick={start}><Icon name="trash" size={13} /> Delete my account…</button></div>
@@ -220,7 +251,7 @@ export function EmailSettings() {
   const test = () => { setBusy(true); callApi('/admin/email/test', { method: 'POST' }).then((r) => toast(`Test email sent to ${r.to}. Check your inbox (and spam).`, 'success')).catch(() => {}).finally(() => setBusy(false)); };
   return (
     <section className="panel">
-      <div className="panel-h"><h3>Email</h3><span className={`tag ${st.enabled ? 'accent' : 'warn'}`}>{st.enabled ? 'On' : 'Off'}</span></div>
+      <div className="panel-h"><h2 className="h3">Email</h2><span className={`tag ${st.enabled ? 'accent' : 'warn'}`}>{st.enabled ? 'On' : 'Off'}</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 10 }}>
         {st.enabled ? (
           <span className="hint">“Forgot password?” emails are sent from <b>{st.from}</b>, with links to <b>{st.public_url}</b>.</span>
@@ -241,7 +272,7 @@ export function CallSettings() {
   if (!isAdmin || !cfg) return null;
   return (
     <section className="panel">
-      <div className="panel-h"><h3>Calls</h3><span className={`tag ${cfg.relay ? 'accent' : 'warn'}`}>{cfg.relay ? 'Relay on' : 'Relay off'}</span></div>
+      <div className="panel-h"><h2 className="h3">Calls</h2><span className={`tag ${cfg.relay ? 'accent' : 'warn'}`}>{cfg.relay ? 'Relay on' : 'Relay off'}</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 8 }}>
         {cfg.relay
           ? <span className="hint">Calls connect directly when they can, and through the relay when a network blocks direct calls, so they connect from anywhere.</span>

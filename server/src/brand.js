@@ -40,5 +40,5 @@ export function teamPublic(t) {
   if (!t) return null;
   let brand = {};
   try { brand = JSON.parse(t.brand || '{}'); } catch { /* keep default */ }
-  return { id: t.id, uid: t.uid, name: t.name, brand, timezone: t.timezone, created_at: t.created_at };
+  return { id: t.id, uid: t.uid, name: t.name, brand, timezone: t.timezone, created_at: t.created_at, require_2fa: !!t.require_2fa };
 }

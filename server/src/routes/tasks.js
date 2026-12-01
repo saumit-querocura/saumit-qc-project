@@ -25,7 +25,7 @@ function validate(body, partial) {
   }
   if ('status' in body && !STATUSES.includes(body.status)) return 'Unknown status';
   if ('priority' in body && !PRIORITIES.includes(body.priority)) return 'Unknown priority';
-  if ('recurrence' in body && body.recurrence && !['daily', 'weekly', 'monthly'].includes(body.recurrence)) return 'Unknown repeat option';
+  if ('recurrence' in body && body.recurrence && !['daily', 'weekly', 'monthly', 'quarterly', 'yearly'].includes(body.recurrence)) return 'Unknown repeat option';
   for (const k of ['due_date', 'start_date']) {
     if (body[k] && !/^\d{4}-\d{2}-\d{2}$/.test(body[k])) return `Invalid ${k.replace('_', ' ')}`;
   }
@@ -342,6 +342,18 @@ r.post('/:id/nudge', (req, res) => {
 // ---- checklist ------------------------------------------------------------
 r.post('/:id/checklist', (req, res) => {
   const id = Number(req.params.id);
+  // Several at once (e.g. points taken from the description): { items: [{ text, done }] }
+  if (Array.isArray(req.body?.items)) {
+    const items = req.body.items.map((x) => ({ text: String(x?.text ?? x ?? '').trim().slice(0, 500), done: x?.done ? 1 : 0 })).filter((x) => x.text).slice(0, 50);
+    if (!items.length) return bad(res, 'Add at least one checklist item');
+    if (!db.prepare('SELECT 1 FROM tasks WHERE id = ?').get(id)) return bad(res, 'Task not found', 404);
+    let p = db.prepare('SELECT COALESCE(MAX(position), 0) p FROM checklist_items WHERE task_id = ?').get(id).p;
+    const ins = db.prepare('INSERT INTO checklist_items (task_id, text, done, position) VALUES (?, ?, ?, ?)');
+    db.exec('BEGIN');
+    try { for (const x of items) ins.run(id, x.text, x.done, ++p); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+    broadcastTask(id);
+    return res.status(201).json(db.prepare('SELECT * FROM checklist_items WHERE task_id = ? ORDER BY position').all(id));
+  }
   const text = String(req.body?.text || '').trim();
   if (!text) return bad(res, 'Checklist item needs text');
   const pos = db.prepare('SELECT COALESCE(MAX(position), 0) + 1 p FROM checklist_items WHERE task_id = ?').get(id).p;
@@ -371,16 +383,43 @@ r.post('/:id/comments', (req, res) => {
   const id = Number(req.params.id);
   const body = String(req.body?.body || '').trim();
   if (!body) return bad(res, 'Comment is empty');
+  if (body.length > 10000) return bad(res, 'That comment is too long');
   const task = db.prepare('SELECT title FROM tasks WHERE id = ?').get(id);
   if (!task) return bad(res, 'Task not found', 404);
-  const info = db.prepare('INSERT INTO comments (task_id, user_id, body) VALUES (?, ?, ?)').run(id, req.user.id, body);
-  const comment = db.prepare('SELECT * FROM comments WHERE id = ?').get(Number(info.lastInsertRowid));
+  // A reply goes under a top-level comment on the same task (replies to replies join the same thread)
+  let parent = null;
+  if (req.body?.parent_id) {
+    parent = db.prepare('SELECT * FROM comments WHERE id = ? AND task_id = ?').get(Number(req.body.parent_id), id);
+    if (!parent) return bad(res, 'The comment you are replying to was deleted');
+    if (parent.parent_id) parent = db.prepare('SELECT * FROM comments WHERE id = ?').get(parent.parent_id);
+  }
+  const info = db.prepare('INSERT INTO comments (task_id, user_id, body, parent_id) VALUES (?, ?, ?, ?)').run(id, req.user.id, body, parent?.id || null);
+  const comment = { ...db.prepare('SELECT * FROM comments WHERE id = ?').get(Number(info.lastInsertRowid)), reactions: {} };
   const mentioned = extractMentions(body);
   notify(mentioned, { actorId: req.user.id, taskId: id, type: 'mention', message: `${req.user.name} mentioned you on “${task.title}”` });
-  notify(taskAudience(id).filter((u) => !mentioned.includes(u)), { actorId: req.user.id, taskId: id, type: 'comment', message: `${req.user.name} commented on “${task.title}”` });
+  // People in the thread hear about the reply; everyone else on the task gets the usual "commented"
+  const thread = parent ? [parent.user_id, ...db.prepare('SELECT DISTINCT user_id FROM comments WHERE parent_id = ?').all(parent.id).map((r) => r.user_id)].filter((u) => u && !mentioned.includes(u)) : [];
+  if (thread.length) notify(thread, { actorId: req.user.id, taskId: id, type: 'comment', message: `${req.user.name} replied on “${task.title}”: “${body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1').slice(0, 80)}”` });
+  notify(taskAudience(id).filter((u) => !mentioned.includes(u) && !thread.includes(u)), { actorId: req.user.id, taskId: id, type: 'comment', message: `${req.user.name} commented on “${task.title}”` });
   broadcast('comment:created', comment);
   broadcastTask(id);
   res.status(201).json(comment);
+});
+
+const COMMENT_EMOJI = ['👍', '❤️', '😂', '🎉', '👀', '✅', '🙏', '😮'];
+/** Toggle an emoji reaction on a comment. */
+r.post('/:id/comments/:cid/reactions', (req, res) => {
+  const c = db.prepare('SELECT * FROM comments WHERE id = ? AND task_id = ?').get(Number(req.params.cid), Number(req.params.id));
+  if (!c) return bad(res, 'Comment not found', 404);
+  const emoji = String(req.body?.emoji || '');
+  if (!COMMENT_EMOJI.includes(emoji)) return bad(res, 'Unknown reaction');
+  const had = db.prepare('SELECT 1 FROM comment_reactions WHERE comment_id = ? AND user_id = ? AND emoji = ?').get(c.id, req.user.id, emoji);
+  if (had) db.prepare('DELETE FROM comment_reactions WHERE comment_id = ? AND user_id = ? AND emoji = ?').run(c.id, req.user.id, emoji);
+  else db.prepare('INSERT INTO comment_reactions (comment_id, user_id, emoji) VALUES (?, ?, ?)').run(c.id, req.user.id, emoji);
+  const reactions = {};
+  for (const r2 of db.prepare('SELECT emoji, user_id FROM comment_reactions WHERE comment_id = ? ORDER BY rowid').all(c.id)) (reactions[r2.emoji] ||= []).push(r2.user_id);
+  broadcast('comment:created', { id: c.id, task_id: c.task_id });
+  res.json({ id: c.id, reactions });
 });
 
 r.delete('/:id/comments/:cid', (req, res) => {

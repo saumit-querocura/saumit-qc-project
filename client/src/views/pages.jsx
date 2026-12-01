@@ -10,7 +10,10 @@ import { InviteModal } from '../components/Launch.jsx';
 import { BrandingSettings, inviteFromUrl, inviteLink, parseInviteCode, TeamMark, TeamSettings } from '../components/Teams.jsx';
 import { appName, PRODUCT } from '../brand.js';
 import { startCall } from '../components/Calls.jsx';
-import { CallSettings, DeleteAccount, EmailSettings, StarterSettings } from '../components/Onboarding.jsx';
+import { SecuritySettings, TeamSecurity } from '../components/Security.jsx';
+import { EaseSettings } from '../components/Ease.jsx';
+import { CalendarSettings } from '../components/CalendarSettings.jsx';
+import { CallSettings, DeleteAccount, EmailSettings, MyData, StarterSettings } from '../components/Onboarding.jsx';
 import { getLang, languages, setLang } from '../i18n.js';
 import { ACHIEVEMENTS, personalStats, setSound, soundOn, unlockedIds, chime } from '../achievements.js';
 
@@ -42,6 +45,7 @@ export function Inbox() {
   const open = (n) => {
     if (!n.read) markRead([n.id]);
     if (n.link?.startsWith('chat:')) setRoute({ view: 'messages', id: Number(n.link.slice(5)) });
+    else if (n.link?.startsWith('page:')) setRoute({ view: 'notebooks', page: Number(n.link.slice(5)) });
     else if (n.task_id && tasks[n.task_id]) setOpenTaskId(n.task_id);
     else if (n.type === 'digest') setRoute({ view: 'digest' });
   };
@@ -228,7 +232,7 @@ function Achievements() {
   const n = ACHIEVEMENTS.filter((a) => have[a.id]).length;
   return (
     <section className="panel">
-      <div className="panel-h"><h3>Your achievements</h3><span className="muted small">{n} of {ACHIEVEMENTS.length} · {st.total} tasks done in total</span></div>
+      <div className="panel-h"><h2 className="h3">Your achievements</h2><span className="muted small">{n} of {ACHIEVEMENTS.length} · {st.total} tasks done in total</span></div>
       <div className="panel-b badges">
         {ACHIEVEMENTS.map((a) => (
           <div key={a.id} className={`badge-tile ${have[a.id] ? 'on' : ''}`} title={have[a.id] ? `Unlocked ${new Date(have[a.id]).toLocaleDateString()}` : 'Not unlocked yet'}>
@@ -262,7 +266,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
     <div className="content">
       <div className="settings-grid">
         <section className="panel">
-          <div className="panel-h"><h3>Your profile</h3></div>
+          <div className="panel-h"><h2 className="h3">Your profile</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
             <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
               <Avatar user={{ ...me, ...profile }} size={64} />
@@ -290,8 +294,9 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
           </div>
         </section>
 
+        <EaseSettings />
         <section className="panel">
-          <div className="panel-h"><h3>Appearance</h3></div>
+          <div className="panel-h"><h2 className="h3">Appearance</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
             <div className="seg" style={{ justifySelf: 'start' }}>
               {[['light', 'Light', 'sun'], ['dark', 'Dark', 'moon'], ['system', 'System', 'settings']].map(([k, l, i]) => (
@@ -316,7 +321,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         <NotificationSettings />
 
         <section className="panel">
-          <div className="panel-h"><h3>Change password</h3></div>
+          <div className="panel-h"><h2 className="h3">Change password</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
             <div className="field-row">
               <label className="field">Current password<input type="password" className="input" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></label>
@@ -330,7 +335,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         </section>
 
         <section className="panel">
-          <div className="panel-h"><h3>Labels</h3></div>
+          <div className="panel-h"><h2 className="h3">Labels</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {labelList.map((l) => (
@@ -350,7 +355,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
 
         {templateList.length > 0 && (
           <section className="panel">
-            <div className="panel-h"><h3>Templates</h3><span className="hint">{templateList.length} saved</span></div>
+            <div className="panel-h"><h2 className="h3">Templates</h2><span className="hint">{templateList.length} saved</span></div>
             <div className="panel-b tpl-list">
               {templateList.map((t) => (
                 <div key={t.id} className="tpl-row">
@@ -377,7 +382,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
 
         {isAdmin && (
           <section className="panel">
-            <div className="panel-h"><h3>Invites & morning brief</h3><span className="role-badge admin">admin</span></div>
+            <div className="panel-h"><h2 className="h3">Invites & morning brief</h2><span className="role-badge admin">admin</span></div>
             <div className="panel-b" style={{ display: 'grid', gap: 16 }}>
               <DigestSettings />
               <div className="field">
@@ -385,6 +390,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
                 <div className="invite">
                   <code>{team.invite_code}</code>
                   <button className="btn sm" onClick={() => { navigator.clipboard?.writeText(inviteLink(team.invite_code)); toast('Invite link copied'); }}><Icon name="link" size={13} /> Copy invite link</button>
+                  <a className="btn sm wa" href={`https://wa.me/?text=${encodeURIComponent(`Join ${team.name} on X-factor: ${inviteLink(team.invite_code)}`)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a>
                   <button className="btn sm ghost" onClick={() => confirm('Generate a new code? The old link and code will stop working.') && updateTeam({ regenerate_invite: true })}>Regenerate</button>
                 </div>
                 <span className="hint">Anyone with the link or code can join {team.name}. People who already use X-factor for another team just add this one.</span>
@@ -397,11 +403,12 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
 
         <UpdateSettings />
         <HostingSettings />
+        {isAdmin && <CalendarSettings />}
         {isAdmin && <BackupSettings />}
         {canManage && <ImportCsv />}
 
         <section className="panel">
-          <div className="panel-h"><h3>Data & connection</h3></div>
+          <div className="panel-h"><h2 className="h3">Data & connection</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
             <div className="server-line"><Icon name="link" size={14} /> Team server <code>{getServerUrl()}</code></div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -411,6 +418,9 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
             </div>
           </div>
         </section>
+        <SecuritySettings />
+        {isAdmin && <TeamSecurity />}
+        <MyData />
         <DeleteAccount />
       </div>
     </div>
@@ -477,6 +487,7 @@ export function Login() {
   const resetToken = (() => { try { return new URLSearchParams(location.search).get('reset'); } catch { return null; } })();
   const [mode, setMode] = useState(resetToken ? 'reset' : urlInvite ? 'register' : 'login');
   const [forgotSent, setForgotSent] = useState(false);
+  const [ticket, setTicket] = useState(null); // between the password and the two-step code
   const [f, setF] = useState({ name: '', email: '', password: '', invite_code: urlInvite || '' });
   const [invite, setInvite] = useState(null);
   useEffect(() => {
@@ -531,14 +542,23 @@ export function Login() {
       if (mode === 'reset') {
         const r = await api('/auth/reset', { method: 'POST', body: { token: resetToken, password: f.password } });
         try { history.replaceState(null, '', location.pathname); } catch { /* ignore */ }
+        if (r.two_factor) { setTicket(r); setMode('code'); return; }
         signedIn(r.token, r.teams);
         return;
       }
-      const body = mode === 'login' ? { email: f.email, password: f.password } : { ...f, invite_code: parseInviteCode(f.invite_code) || undefined };
-      const r = await api(mode === 'login' ? '/auth/login' : '/auth/register', { method: 'POST', body });
+      let r;
+      if (mode === 'code') {
+        r = await api('/auth/2fa', { method: 'POST', body: { ticket: ticket.ticket, code: f.code } });
+        if (r.used_recovery_code) setTimeout(() => window.dispatchEvent(new CustomEvent('qc:toast', { detail: 'You used a recovery code. Each one works once: make new ones in Settings → Security if you are running low.' })), 1500);
+      } else {
+        const body = mode === 'login' ? { email: f.email, password: f.password } : { ...f, invite_code: parseInviteCode(f.invite_code) || undefined };
+        r = await api(mode === 'login' ? '/auth/login' : '/auth/register', { method: 'POST', body });
+        // Two-step sign-in is on: ask for the code from the authenticator app
+        if (r.two_factor) { setTicket(r); setF((x) => ({ ...x, code: '' })); setMode('code'); return; }
+      }
       // Signing in from an invite link: join that team too
       const code = parseInviteCode(f.invite_code);
-      if (mode === 'login' && code.length >= 8) {
+      if ((mode === 'login' || mode === 'code') && code.length >= 8) {
         try {
           setToken(r.token);
           const j = await api('/teams/join', { method: 'POST', body: { code } });
@@ -547,6 +567,7 @@ export function Login() {
       }
       if (r.joined) { try { history.replaceState(null, '', location.pathname.replace(/\/join\/[0-9a-f]+/i, '/')); } catch { /* ignore */ } }
       signedIn(r.token, r.teams, r.joined);
+      if (r.verify_email) window.dispatchEvent(new CustomEvent('qc:verify-email', { detail: { email_hint: r.email_hint, fresh: true } }));
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
   };
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -612,7 +633,23 @@ export function Login() {
     );
   } else {
     body = (
-      mode === 'forgot' || mode === 'reset' ? (
+      mode === 'code' ? (
+        <form className="auth-card" onSubmit={submit}>
+          <h2>Two-step sign-in</h2>
+          <p className="hint" style={{ margin: 0 }}>
+            {ticket?.email_hint
+              ? (ticket.emailed ? <>We emailed a 6-digit code to <b>{ticket.email_hint}</b>. It works for 10 minutes; check spam if you don't see it.</> : <>We couldn't send the email just now. Try “Send a new code”, or use a recovery code.</>)
+              : 'Open your authenticator app and enter the 6-digit code for X-factor.'}
+            {ticket?.methods?.includes('app') && ticket?.email_hint ? ' You can also use your authenticator app.' : ''}
+            {' '}Lost access? Enter a recovery code, or ask a team admin to reset your password.
+          </p>
+          <label className="field">Code<input className="input otp-input" required autoFocus inputMode="text" autoComplete="one-time-code" maxLength={12} value={f.code || ''} onChange={set('code')} placeholder="123 456" /></label>
+          {err && <div className="error-text">{err}</div>}
+          <button className="btn primary" style={{ justifyContent: 'center', padding: '11px' }} disabled={busy || !(f.code || '').trim()}>{busy ? 'Checking…' : 'Verify and sign in'}</button>
+          {ticket?.email_hint && <button type="button" className="link-btn" style={{ justifySelf: 'center' }} onClick={async () => { setErr(''); try { await api('/auth/2fa/resend', { method: 'POST', body: { ticket: ticket.ticket } }); setTicket({ ...ticket, emailed: true }); setErr(''); window.dispatchEvent(new CustomEvent('qc:toast', { detail: `New code sent to ${ticket.email_hint}` })); } catch (e3) { setErr(e3.message); } }}>Send a new code</button>}
+          <div className="auth-switch"><button type="button" onClick={() => { setMode('login'); setErr(''); setTicket(null); }}>Back to sign in</button></div>
+        </form>
+      ) : mode === 'forgot' || mode === 'reset' ? (
         <form className="auth-card" onSubmit={submit}>
           <h2>{mode === 'reset' ? 'Choose a new password' : 'Forgot your password?'}</h2>
           {mode === 'forgot' && !forgotSent && <p className="hint" style={{ margin: 0 }}>{health?.password_reset ? "Enter your email and we'll send you a link to choose a new one." : "Password reset by email isn't set up on this server. Ask your team admin to set a temporary password for you (People → ⋯ → Reset password)."}</p>}
@@ -659,11 +696,11 @@ export function Login() {
 
   const brand = invite?.brand;
   return (
-    <div className="auth">
+    <main className="auth">
       <div className="auth-art">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           {invite ? <TeamMark team={invite} size={46} /> : <img src="./logo.png" alt="" style={{ width: 46, height: 42, objectFit: 'contain' }} />}
-          <div>{invite ? <><div className="brand-name" style={{ fontSize: 24 }}>{invite.name}</div><small style={{ color: '#8f8cab' }}>on {appName(brand)}</small></> : <div className="brand-name" style={{ fontSize: 24 }}>X-<span>factor</span></div>}</div>
+          <div>{invite ? <><div className="brand-name" style={{ fontSize: 24 }}>{invite.name}</div><small style={{ color: '#8f8cab' }}>{brand?.tagline ? `${brand.tagline} · ` : ''}on {appName(brand)}</small></> : <div className="brand-name" style={{ fontSize: 24 }}>X-<span>factor</span></div>}</div>
         </div>
         <div>
           <h1>Teamwork, <span>beautifully organised.</span></h1>
@@ -679,6 +716,6 @@ export function Login() {
         <small style={{ color: '#8f8cab' }}>{PRODUCT} · Windows, web and phone browsers · <a href={`${getServerUrl()}/privacy.html`} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Privacy</a> · <a href={`${getServerUrl()}/terms.html`} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Terms</a></small>
       </div>
       <div className="auth-form">{body}</div>
-    </div>
+    </main>
   );
 }

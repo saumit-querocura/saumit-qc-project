@@ -31,7 +31,7 @@ export class ErrorBoundary extends Component {
 
 /** Shown when the live connection has been down for a few seconds. */
 export function OfflineBanner() {
-  const { connected } = useStore();
+  const { connected, outboxCount, offlineCopy } = useStore();
   const [show, setShow] = useState(false);
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
   useEffect(() => {
@@ -44,14 +44,18 @@ export function OfflineBanner() {
     window.addEventListener('online', up); window.addEventListener('offline', down);
     return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
   }, []);
-  if (!show) return null;
+  if (!show && !(outboxCount > 0 && !connected)) return null;
+  const waiting = outboxCount > 0 ? ` ${outboxCount} ${outboxCount === 1 ? 'change is' : 'changes are'} saved on this device and will sync automatically.` : ' You can keep working: changes are saved on this device and sync when you are back.';
   return (
     <div className="offline-banner" role="status">
       <span className="pulse" />
-      {online ? 'Reconnecting to the team server… Recent changes will sync once the connection is back.' : 'You are offline. X-factor will reconnect automatically when your internet is back.'}
+      <span>
+        <b>{online ? 'Reconnecting to the team server…' : "You're offline."}</b>
+        {waiting}
+        {offlineCopy && <span className="hint"> {`Showing your work as of ${new Date(offlineCopy).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.`}</span>}
+      </span>
     </div>
-  );
-}
+  );}
 
 /** Browser only: ask once (politely) to turn on desktop notifications. The desktop app has them built in. */
 export function NotifyPrompt() {
@@ -81,7 +85,7 @@ export function NotificationSettings() {
   const status = desktop ? 'On: Windows notifications' : perm === 'granted' ? 'On' : perm === 'denied' ? 'Blocked by the browser' : perm === 'unsupported' ? 'Not supported in this browser' : 'Off';
   return (
     <section className="panel">
-      <div className="panel-h"><h3>Desktop notifications</h3><span className={`tag ${desktop || perm === 'granted' ? 'accent' : 'warn'}`}>{status}</span></div>
+      <div className="panel-h"><h2 className="h3">Desktop notifications</h2><span className={`tag ${desktop || perm === 'granted' ? 'accent' : 'warn'}`}>{status}</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
         <span className="hint">You're notified when someone assigns you a task, accepts or declines one you assigned, mentions you, nudges you, or comments on your work, and with your morning brief.</span>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -140,7 +144,7 @@ export function BackupSettings() {
   const fmt = (b) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.ceil(b / 1e3)} KB`);
   return (
     <section className="panel">
-      <div className="panel-h"><h3>Data safety</h3><span className={`tag ${st.integrity_ok ? 'accent' : 'danger'}`}>{st.integrity_ok ? 'Database healthy' : 'Integrity check failed'}</span></div>
+      <div className="panel-h"><h2 className="h3">Data safety</h2><span className={`tag ${st.integrity_ok ? 'accent' : 'danger'}`}>{st.integrity_ok ? 'Database healthy' : 'Integrity check failed'}</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
         <span className="hint">{st.cloud ? 'Your team is backed up automatically every day; the last 14 copies are kept. You can also download a copy any time.' : <>The server backs up automatically every day and keeps the last 14 copies in <code>{st.backup_dir}</code>.</>}</span>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -182,7 +186,7 @@ export function HostingSettings() {
   if (st.enabled && !st.running) {
     return (
       <section className="panel">
-        <div className="panel-h"><h3>Team server</h3><span className="tag danger">Not running</span></div>
+        <div className="panel-h"><h2 className="h3">Team server</h2><span className="tag danger">Not running</span></div>
         <div className="panel-b" style={{ display: 'grid', gap: 10 }}>
           <span className="error-text">{st.error || 'The team server on this computer could not start.'}</span>
           <div><button className="btn sm primary" onClick={() => desktop.relaunch()}>Restart X-factor</button></div>
@@ -193,14 +197,14 @@ export function HostingSettings() {
   if (!st.running) {
     return (
       <section className="panel">
-        <div className="panel-h"><h3>Team server</h3><span className="tag plain">Connected as a member</span></div>
+        <div className="panel-h"><h2 className="h3">Team server</h2><span className="tag plain">Connected as a member</span></div>
         <div className="panel-b"><span className="hint">This computer connects to the team server hosted on another computer. It finds the server on the office network automatically, even if the server's address changes.</span></div>
       </section>
     );
   }
   return (
     <section className="panel">
-      <div className="panel-h"><h3>Team server</h3><span className="tag accent">Hosted on this computer</span></div>
+      <div className="panel-h"><h2 className="h3">Team server</h2><span className="tag accent">Hosted on this computer</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
         <span className="hint">The team's data lives on this computer ({st.hostname}). <b>Keep it switched on and X-factor running</b> (it stays in the system tray) during work hours. Colleagues on the same network are connected automatically when they open X-factor.</span>
         {st.addresses.length > 0 && (
@@ -281,7 +285,7 @@ export function UpdateSettings() {
   }[st.state] || st.state;
   return (
     <section className="panel">
-      <div className="panel-h"><h3>App version</h3><span className="tag plain">X-factor {st.version}</span></div>
+      <div className="panel-h"><h2 className="h3">App version</h2><span className="tag plain">X-factor {st.version}</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
         <span className="hint">{label}.{st.state !== 'store' && " X-factor checks for new versions every few hours, downloads them in the background and installs them when you restart, or by itself when you're away."}</span>
         {st.state === 'downloading' && <div className="progress"><i style={{ width: `${st.percent || 0}%` }} /></div>}

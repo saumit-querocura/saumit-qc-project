@@ -50,6 +50,28 @@ async function send(to, subject, text, html) {
   await transport.sendMail({ from: FROM, to, subject, text, html });
 }
 
+/** "New sign-in to your account": sent when someone signs in from a device or network not used before. */
+export async function sendLoginAlert(account, req) {
+  if (!resetAvailable()) return;
+  const { describeDevice, maskIp } = await import('./security.js');
+  const when = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+  const device = describeDevice(req?.headers?.['user-agent']);
+  const first = account.name.split(' ')[0];
+  const esc = (x) => String(x).replace(/[<>&]/g, '');
+  await send(account.email, 'New sign-in to your X-factor account',
+    `Hi ${first},\n\nYour X-factor account was just signed in to from ${device} (network ${maskIp(req?.ip)}) on ${when} IST.\n\nIf this was you, there is nothing to do. If it wasn't, open X-factor → Settings → Security, sign that device out, change your password and turn on two-step sign-in.\n`,
+    `<p>Hi ${esc(first)},</p><p>Your X-factor account was just signed in to from <b>${esc(device)}</b> (network ${esc(maskIp(req?.ip))}) on ${esc(when)} IST.</p><p>If this was you, there is nothing to do. If it wasn't, open X-factor → <b>Settings → Security</b>, sign that device out, change your password and turn on two-step sign-in.</p>`);
+}
+
+/** A one-time sign-in code by email. */
+export async function sendSignInCode(account, code, purpose = 'sign-in') {
+  const first = account.name.split(' ')[0].replace(/[<>&]/g, '');
+  const what = purpose === 'verify' ? 'confirm your email address and start using X-factor' : purpose === 'setup' ? 'turn on two-step sign-in' : purpose === 'change' ? 'change your security settings' : 'finish signing in';
+  await send(account.email, `${code} is your X-factor code`,
+    `Hi ${first},\n\nYour X-factor code is: ${code}\n\nEnter it to ${what}. It works once, for 10 minutes.\n\nDidn't try to sign in? Someone may know your password: change it in Settings → Security. Never share this code with anyone, including people who say they are from X-factor.\n`,
+    `<p>Hi ${first},</p><p>Your X-factor code is:</p><p style="font-size:30px;font-weight:700;letter-spacing:6px;margin:8px 0">${code}</p><p>Enter it to ${what}. It works once, for 10 minutes.</p><p style="color:#666">Didn't try to sign in? Someone may know your password: change it in Settings → Security. Never share this code with anyone, including people who say they are from X-factor.</p>`);
+}
+
 const hash = (t) => crypto.createHash('sha256').update(t).digest('hex');
 
 /** Email a one-hour reset link. Says nothing about whether the address has an account. */
