@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { kvSet, isNetworkError, loadSnapshot, saveSnapshot, queue, flushOutbox, onOutbox, outboxItems, clearOfflineData } from './offline.js';
 import { api, connectRealtime, desktop, getServerUrl, getTeamId, getToken, newKey, setServerUrl, setTeamId, setToken } from './api.js';
 import { celebrate, cheer, lastPointer } from './celebrate.js';
 import { checkAchievements, chime, personalStats } from './achievements.js';
@@ -72,6 +73,7 @@ function reducer(s, a) {
     case 'timer': return { ...s, timer: a.timer };
     case 'team': return { ...s, team: { ...s.team, ...a.team } };
     case 'connected': return { ...s, connected: a.value };
+    case 'offline-copy': return { ...s, offlineCopy: a.value };
     case 'notifications': return { ...s, notifications: a.list, unread: a.list.filter((n) => !n.read).length };
     case 'notification': return { ...s, notifications: s.notifications ? [a.n, ...s.notifications] : null, unread: s.unread + 1 };
     case 'unread': return { ...s, unread: a.value, notifications: s.notifications?.map((n) => (a.ids ? (a.ids.includes(n.id) ? { ...n, read: 1 } : n) : { ...n, read: 1 })) };
@@ -115,6 +117,8 @@ export function StoreProvider({ children }) {
   stateRef.current = s;
 
   const toast = useCallback((message, kind = 'info', action) => {
+    // Offline is shown once, in the banner at the top, not as a pop-up for every request
+    if (kind === 'error' && /^You're offline$|^Can't reach the team server/.test(String(message)) && typeof navigator !== 'undefined' && !navigator.onLine) return;
     const id = Math.random().toString(36).slice(2);
     setToasts((t) => [...t, { id, message, kind, action }].slice(-3)); // at most three at a time, newest last
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'error' ? 6000 : 4000);
@@ -122,6 +126,7 @@ export function StoreProvider({ children }) {
 
   const signOut = useCallback(() => {
     api('/auth/logout', { method: 'POST', retries: 0 }).catch(() => {}); // ends this device's session on the server
+    clearOfflineData().catch(() => {}); // nothing of this person's work stays on the device
     disablePush();
     setToken(null);
     setAuthed(false);
@@ -131,13 +136,16 @@ export function StoreProvider({ children }) {
 
   // The open team requires two-step sign-in and this person hasn't turned it on
   const [needs2fa, setNeeds2fa] = useState(null);
+  const [needsVerify, setNeedsVerify] = useState(null); // new account: confirm the email address first
   useEffect(() => { setNeeds2fa(null); }, [teamId]);
   useEffect(() => {
     const h = (e) => setNeeds2fa(e.detail || {});
     const t = (e) => toast(e.detail);
     window.addEventListener('qc:needs-2fa', h);
+    const v = (e) => setNeedsVerify(e.detail || {});
+    window.addEventListener('qc:verify-email', v);
     window.addEventListener('qc:toast', t);
-    return () => { window.removeEventListener('qc:needs-2fa', h); window.removeEventListener('qc:toast', t); };
+    return () => { window.removeEventListener('qc:verify-email', v); window.removeEventListener('qc:needs-2fa', h); window.removeEventListener('qc:toast', t); };
   }, [toast]);
 
   // Removed from the open team, or it was deleted: go back to the team picker
@@ -200,10 +208,35 @@ export function StoreProvider({ children }) {
     return () => window.removeEventListener('qc:signed-out', h);
   }, [signOut]);
 
+  const bootData = useRef(null);
   const boot = useCallback(async () => {
-    const [data, tasks, convs] = await Promise.all([api('/bootstrap'), api('/tasks?parent=any'), api('/conversations').catch(() => [])]);
+    let data, tasks, convs;
+    try {
+      [data, tasks, convs] = await Promise.all([api('/bootstrap', { retries: 1 }), api('/tasks?parent=any', { retries: 1 }), api('/conversations').catch(() => [])]);
+    } catch (e) {
+      // No connection: open the copy kept on this device, and keep trying in the background
+      if (!isNetworkError(e)) throw e;
+      const snap = await loadSnapshot(teamIdRef.current);
+      if (!snap) throw e;
+      bootData.current = snap.data;
+      dispatch({ type: 'boot', data: snap.data, tasks: snap.tasks });
+      dispatch({ type: 'conversations', list: snap.convs || [] });
+      dispatch({ type: 'offline-copy', value: snap.saved_at });
+      return;
+    }
+    bootData.current = data;
     dispatch({ type: 'boot', data, tasks });
     dispatch({ type: 'conversations', list: convs });
+    dispatch({ type: 'offline-copy', value: null });
+    saveSnapshot(teamIdRef.current, { data, tasks, convs }).catch(() => {});
+    // Quietly keep the details (checklists, comments) of my open tasks on the device too, for offline use
+    setTimeout(async () => {
+      const mine = tasks.filter((t) => t.assignee_ids?.includes(data.me.id) && t.status !== 'done').sort((x, y) => (y.updated_at || '').localeCompare(x.updated_at || '')).slice(0, 30);
+      for (const t of mine) {
+        try { kvSet(`task:${t.id}`, await api(`/tasks/${t.id}`, { retries: 0 })); } catch { break; }
+        await new Promise((r) => setTimeout(r, 150));
+      }
+    }, 4000);
     enablePush();
     if (data.teams) setTeams(data.teams);
     desktop?.setBadge?.(data.unread);
@@ -291,12 +324,40 @@ export function StoreProvider({ children }) {
       listeners.current.forEach((fn) => fn(msg));
     }, (value) => {
       dispatch({ type: 'connected', value });
-      if (value) boot().catch(() => {}); // first load once the server is reachable, or resync after reconnect
+      // Back online: send what was done offline first, then load the latest
+      if (value) flushOutbox(teamIdRef.current).catch(() => {}).finally(() => boot().catch(() => {}));
     });
     return stop;
   }, [authed, teamId, boot, toast, chooseTeam, loadTeams]);
 
   useEffect(() => { desktop?.setBadge?.(s.unread); }, [s.unread]);
+
+  // ---- offline: keep a fresh copy of the team's work on this device, and sync the outbox -----------------
+  useEffect(() => {
+    if (!s.loaded || !teamId || !bootData.current || s.offlineCopy) return undefined;
+    const t = setTimeout(() => saveSnapshot(teamId, { data: { ...bootData.current, me: s.me, users: Object.values(s.users), projects: Object.values(s.projects) }, tasks: Object.values(s.tasks), convs: Object.values(s.conversations || {}) }).catch(() => {}), 3000);
+    return () => clearTimeout(t);
+  }, [s.tasks, s.loaded, teamId, s.offlineCopy]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [outboxCount, setOutboxCount] = useState(0);
+  useEffect(() => {
+    if (!teamId) return undefined;
+    outboxItems(teamId).then((l) => setOutboxCount(l.length)).catch(() => {});
+    const off = onOutbox((ev) => {
+      outboxItems(teamIdRef.current).then((l) => setOutboxCount(l.length)).catch(() => {});
+      if (ev.type === 'sent' && ev.item.kind === 'task-create') { dispatch({ type: 'task:deleted', id: ev.item.ref }); if (ev.result?.id) dispatch({ type: 'task', task: ev.result }); }
+      if (ev.type === 'sent' && ev.item.kind === 'task' && ev.result?.id) dispatch({ type: 'task', task: ev.result });
+      if (ev.type === 'failed') toast(`A change made offline couldn't be saved (${ev.item.label || 'change'}): ${ev.error}`, 'error');
+      if (ev.type === 'flushed' && ev.sent) toast(`✓ Back online: ${ev.sent} ${ev.sent === 1 ? 'change' : 'changes'} made offline ${ev.sent === 1 ? 'is' : 'are'} saved`, 'success');
+    });
+    const online = () => flushOutbox(teamIdRef.current).catch(() => {});
+    window.addEventListener('online', online);
+    const iv = setInterval(() => { if (navigator.onLine) online(); }, 20000);
+    return () => { off(); window.removeEventListener('online', online); clearInterval(iv); };
+  }, [teamId, toast]);
+  const offlineToastAt = useRef(0);
+  const savedOffline = useCallback(() => {
+    if (Date.now() - offlineToastAt.current > 60e3) { offlineToastAt.current = Date.now(); toast("You're offline. Saved on this device: it will sync when you're back online."); }
+  }, [toast]);
 
   // Desktop: if the host computer's network address changed, find the same team again automatically.
   useEffect(() => {
@@ -339,9 +400,23 @@ export function StoreProvider({ children }) {
           labelIds.push(l.id);
         }
         const { label_names, ...rest } = data;
-        const t = await run(api('/tasks', { method: 'POST', body: { ...rest, label_ids: labelIds, client_key: newKey() } }));
-        dispatch({ type: 'task', task: t });
-        return t;
+        const body = { ...rest, label_ids: labelIds, client_key: newKey() };
+        try {
+          const t = await api('/tasks', { method: 'POST', body });
+          dispatch({ type: 'task', task: t });
+          return t;
+        } catch (e) {
+          if (!isNetworkError(e)) { toast(e.message, 'error'); throw e; }
+          // Offline: show it straight away and create it on the server when the connection is back
+          const st = stateRef.current;
+          const temp = { id: -Date.now(), title: body.title, description: body.description || '', status: body.status || 'todo', priority: body.priority || 'medium', project_id: body.project_id || null, parent_id: body.parent_id || null,
+            due_date: body.due_date || null, start_date: body.start_date || null, due_time: body.due_time || null, start_time: body.start_time || null, assignee_ids: body.assignee_ids || [], label_ids: labelIds, assignments: [], blocked_by: [],
+            creator_id: st.me.id, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), subtask_total: 0, subtask_done: 0, checklist_total: 0, checklist_done: 0, comment_count: 0, offline: true };
+          dispatch({ type: 'task', task: temp });
+          await queue({ team: teamIdRef.current, method: 'POST', path: '/tasks', body, kind: 'task-create', ref: temp.id, label: `new task “${body.title}”` });
+          savedOffline();
+          return temp;
+        }
       },
       async updateTask(id, changes) {
         const prev = stateRef.current.tasks[id];
@@ -360,6 +435,11 @@ export function StoreProvider({ children }) {
           }
           return t;
         } catch (e) {
+          if (isNetworkError(e) && id > 0) {
+            await queue({ team: teamIdRef.current, method: 'PATCH', path: `/tasks/${id}`, body: changes, kind: 'task', ref: id, label: `“${prev?.title || 'task'}”` });
+            savedOffline();
+            return { ...prev, ...changes, id };
+          }
           if (prev) dispatch({ type: 'task', task: prev });
           toast(e.message, 'error');
           throw e;
@@ -483,7 +563,7 @@ export function StoreProvider({ children }) {
       async updateTeam(body) { const t = await run(api('/team', { method: 'PATCH', body })); dispatch({ type: 'team', team: t }); return t; },
       api: (path, opts) => run(api(path, opts)),
     };
-  }, [toast]);
+  }, [toast, savedOffline]);
 
   /** After sign-in or sign-up: open the team they just joined, the one they used last, or their only team. */
   const signedIn = useCallback((token, list, openTeam) => {
@@ -495,7 +575,7 @@ export function StoreProvider({ children }) {
   }, [chooseTeam]);
 
   const value = {
-    ...s, authed, signedIn, signOut, needs2fa, teamId, teams, chooseTeam, loadTeams, setTeams, teamNotice, announceAchievements, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, ...actions,
+    ...s, authed, signedIn, signOut, needs2fa, needsVerify, setNeedsVerify, outboxCount, savedOffline, teamId, teams, chooseTeam, loadTeams, setTeams, teamNotice, announceAchievements, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, ...actions,
     taskList: useMemo(() => Object.values(s.tasks), [s.tasks]),
     userList: useMemo(() => Object.values(s.users).sort((a, b) => a.name.localeCompare(b.name)), [s.users]),
     projectList: useMemo(() => Object.values(s.projects).sort((a, b) => a.name.localeCompare(b.name)), [s.projects]),

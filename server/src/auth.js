@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import crypto from 'node:crypto';
 import { accounts, accountSetting, db, inTeam } from './db.js';
 import { createSession, sessionAlive, recoveryLeft, twoFactorMethods } from './security.js';
+import { resetAvailable } from './mail.js';
 
 // The signing key is prepared once (turning the text secret into a key on every request is wasted work)
 let keyFor = null, key = null;
@@ -41,8 +42,8 @@ export function verifyToken(token) {
 
 export function publicUser(u) {
   if (!u) return null;
-  const { password_hash, token_version, totp_secret, totp_pending, totp_last_step, recovery_codes, totp_enabled, mfa_email, session_id, ...rest } = u;
-  return { ...rest, active: rest.active === undefined ? true : !!rest.active, ...(totp_enabled !== undefined ? { two_factor: !!(totp_enabled || mfa_email), two_factor_methods: twoFactorMethods(u), recovery_left: recoveryLeft(u) } : {}) };
+  const { password_hash, token_version, totp_secret, totp_pending, totp_last_step, recovery_codes, totp_enabled, mfa_email, email_verified, session_id, ...rest } = u;
+  return { ...rest, active: rest.active === undefined ? true : !!rest.active, ...(email_verified !== undefined ? { email_verified: !!email_verified } : {}), ...(totp_enabled !== undefined ? { two_factor: !!(totp_enabled || mfa_email), two_factor_methods: twoFactorMethods(u), recovery_left: recoveryLeft(u) } : {}) };
 }
 
 export function requireAuth(req, res, next) {
@@ -67,8 +68,17 @@ export function resolveTeamId(accountId, requested) {
 export const requestedTeamId = (req) => resolveTeamId(req.account.id, req.headers['x-team'] || req.query.team);
 
 /** Checks the person belongs to a team and is active in it; returns the team-side user row or an error. */
+/** New accounts confirm their email before using teams (when this server can send email). */
+export const emailCheckRequired = () => process.env.QC_VERIFY_EMAIL !== 'off' && resetAvailable();
+export function emailUnverified(accountId) {
+  if (!emailCheckRequired()) return false;
+  return !accounts.prepare('SELECT email_verified FROM users WHERE id = ?').get(accountId)?.email_verified;
+}
+export const VERIFY_ERROR = { error: 'Please confirm your email address first: enter the code we sent you.', code: 403, reason: 'verify_email' };
+
 export function teamAccess(accountId, teamId) {
   if (!teamId) return { error: 'Choose a team first', code: 400, reason: 'no_team' };
+  if (emailUnverified(accountId)) return VERIFY_ERROR;
   const member = accounts.prepare('SELECT 1 FROM memberships WHERE team_id = ? AND user_id = ?').get(teamId, accountId);
   if (!member) return { error: 'You are not a member of this team', code: 403, reason: 'not_member' };
   const user = inTeam(teamId, () => db.prepare('SELECT * FROM users WHERE id = ?').get(accountId));

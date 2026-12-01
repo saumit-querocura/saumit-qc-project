@@ -565,6 +565,7 @@ export function Login() {
       }
       if (r.joined) { try { history.replaceState(null, '', location.pathname.replace(/\/join\/[0-9a-f]+/i, '/')); } catch { /* ignore */ } }
       signedIn(r.token, r.teams, r.joined);
+      if (r.verify_email) window.dispatchEvent(new CustomEvent('qc:verify-email', { detail: { email_hint: r.email_hint, fresh: true } }));
     } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
   };
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });

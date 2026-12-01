@@ -23,3 +23,8 @@ createRoot(document.getElementById('root')).render(
   </StoreProvider>
 );
 startI18n();
+
+// Keep the app itself on this device so it opens without internet (web and installed app)
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !window.qcDesktop) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}

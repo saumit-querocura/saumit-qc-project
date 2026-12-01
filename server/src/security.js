@@ -28,6 +28,11 @@ accounts.exec(`CREATE TABLE IF NOT EXISTS email_codes (
   attempts INTEGER NOT NULL DEFAULT 0,
   sent_at INTEGER NOT NULL
 )`);
+// Email check at sign-up. Accounts that existed before this count as checked, so nobody is locked out.
+if (!accounts.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'email_verified')) {
+  accounts.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
+  accounts.exec('UPDATE users SET email_verified = 1');
+}
 if (!accounts.prepare('PRAGMA table_info(teams)').all().some((c) => c.name === 'require_2fa')) accounts.exec('ALTER TABLE teams ADD COLUMN require_2fa INTEGER NOT NULL DEFAULT 0');
 
 // ---- the data key: encrypts secrets in the database and uploaded files on disk ------------------------------
@@ -188,10 +193,18 @@ function useEmailCode(userId, code) {
   accounts.prepare('DELETE FROM email_codes WHERE user_id = ?').run(userId);
   return true;
 }
+/** Confirm the person's email address with the code sent to it. */
+export function verifyEmailCode(userId, code) {
+  if (!useEmailCode(userId, code)) return false;
+  accounts.prepare('UPDATE users SET email_verified = 1 WHERE id = ?').run(userId);
+  return true;
+}
+export const markEmailVerified = (userId) => accounts.prepare('UPDATE users SET email_verified = 1 WHERE id = ?').run(userId);
+
 /** Turn on two-step sign-in by email, after a code sent to the person's own address was entered. */
 export function enableEmailTwoFactor(userId, code) {
   if (!useEmailCode(userId, code)) return false;
-  accounts.prepare('UPDATE users SET mfa_email = 1 WHERE id = ?').run(userId);
+  accounts.prepare('UPDATE users SET mfa_email = 1, email_verified = 1 WHERE id = ?').run(userId);
   return true;
 }
 

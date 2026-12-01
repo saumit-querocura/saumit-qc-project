@@ -31,7 +31,7 @@ export class ErrorBoundary extends Component {
 
 /** Shown when the live connection has been down for a few seconds. */
 export function OfflineBanner() {
-  const { connected } = useStore();
+  const { connected, outboxCount, offlineCopy } = useStore();
   const [show, setShow] = useState(false);
   const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
   useEffect(() => {
@@ -44,14 +44,18 @@ export function OfflineBanner() {
     window.addEventListener('online', up); window.addEventListener('offline', down);
     return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
   }, []);
-  if (!show) return null;
+  if (!show && !(outboxCount > 0 && !connected)) return null;
+  const waiting = outboxCount > 0 ? ` ${outboxCount} ${outboxCount === 1 ? 'change is' : 'changes are'} saved on this device and will sync automatically.` : ' You can keep working: changes are saved on this device and sync when you are back.';
   return (
     <div className="offline-banner" role="status">
       <span className="pulse" />
-      {online ? 'Reconnecting to the team server… Recent changes will sync once the connection is back.' : 'You are offline. X-factor will reconnect automatically when your internet is back.'}
+      <span>
+        <b>{online ? 'Reconnecting to the team server…' : "You're offline."}</b>
+        {waiting}
+        {offlineCopy && <span className="hint"> {`Showing your work as of ${new Date(offlineCopy).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.`}</span>}
+      </span>
     </div>
-  );
-}
+  );}
 
 /** Browser only: ask once (politely) to turn on desktop notifications. The desktop app has them built in. */
 export function NotifyPrompt() {

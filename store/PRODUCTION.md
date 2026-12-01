@@ -72,6 +72,7 @@ The server lists anything missing in its log at start-up (`[setup] … not ready
 |---|---|---|
 | Done | Two-step sign-in with a **6-digit code by email** (no app needed; needs email set up, see SETUP.md §1). An authenticator app is optional, with recovery codes. Signed-in devices you can sign out; an email on sign-in from a new device. | ✅ new |
 | Done | Team admins can require two-step sign-in; an audit log records roles, removals, invites, branding, calendar and backup actions. | ✅ new |
+| Done | New accounts confirm their email address with a 6-digit code (when email is set up). Accounts from before count as confirmed. | ✅ new |
 | Done | Common and guessable passwords are refused (including common Indian ones, like `india@123`). | ✅ new |
 | Done | Uploaded files are encrypted on disk (AES-256-GCM); two-step secrets are encrypted in the database. | ✅ new |
 | Done | Locked notebook pages: end-to-end encrypted in the browser (PBKDF2 + AES-256-GCM); the server never sees the text. | ✅ new |
@@ -92,7 +93,7 @@ The server lists anything missing in its log at start-up (`[setup] … not ready
 
 | | Item | Status |
 |---|---|---|
-| Done | 62 automated tests run on every push. | ✅ |
+| Done | 64 automated tests run on every push. | ✅ |
 | Done | Every push checks dependencies for known security problems (`npm audit`). | ✅ new |
 | Done | Dependabot opens weekly pull requests for updates. | ✅ new |
 | Done | Signed desktop updates (signature checked before installing). | ✅ |
@@ -103,6 +104,5 @@ See `store/listing.md`. Still to do by you: reserve the name (the "X-factor" nam
 
 ## Later (worth doing as X-factor grows)
 
-- Email address check at sign-up (stops fake accounts using someone else's address).
 - Two-step sign-in for admins.
 - A second server region, or a managed database, once one server is no longer enough. The load test handled 3,000 teams on one small machine.

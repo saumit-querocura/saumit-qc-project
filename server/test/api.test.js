@@ -27,7 +27,7 @@ async function call(who, method, url, body, team = ids.team) {
 
 before(async () => {
   server = spawn(process.execPath, ['--no-warnings', 'src/index.js'], {
-    env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: dataDir, QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_REMINDER_INTERVAL_MS: '300', QC_PUSH_TEST_LOG: path.join(dataDir, 'push.log'), QC_MAIL_TEST_LOG: path.join(dataDir, 'mail.log'), QC_PUBLIC_URL: 'https://xf.example.com', QC_OPS_TOKEN: 'ops-token-for-tests-0123456789' },
+    env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: dataDir, QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_REMINDER_INTERVAL_MS: '300', QC_PUSH_TEST_LOG: path.join(dataDir, 'push.log'), QC_MAIL_TEST_LOG: path.join(dataDir, 'mail.log'), QC_PUBLIC_URL: 'https://xf.example.com', QC_OPS_TOKEN: 'ops-token-for-tests-0123456789', QC_VERIFY_EMAIL: 'off' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
+import { isNetworkError, kvGet, kvSet, queue } from '../offline.js';
 import { dueInfo, fmtMinutes, renderMentions, STATUS, PRIORITY, timeAgo } from '../lib.js';
 import { Avatar, Check, Icon, LabelChip, Picker, PriorityBadge, StatusPill, priorityOptions, statusOptions, MoreMenu, useUserOptions } from './ui.jsx';
 import { NudgeButton, PendingBanner } from './assign.jsx';
@@ -28,7 +29,24 @@ export default function TaskDrawer({ id, onClose }) {
   const [pointsOpen, setPointsOpen] = useState(false);
   const userOptions = useUserOptions();
 
-  const load = useCallback(() => api(`/tasks/${id}`).then(setDetail).catch((e) => { toast(e.message, 'error'); onClose(); }), [id, onClose, toast]);
+  const [offline, setOffline] = useState(false);
+  // Offline: show the copy of this task kept on the device (or an empty one for a task created offline)
+  const load = useCallback(() => {
+    if (id < 0) { setDetail({ checklist: [], comments: [], subtasks: [], attachments: [], activity: [], blocked_by_tasks: [], blocking: [] }); setOffline(true); return Promise.resolve(); }
+    return api(`/tasks/${id}`).then((d) => { setDetail(d); setOffline(false); kvSet(`task:${id}`, d).catch(() => {}); }).catch(async (e) => {
+      if (isNetworkError(e)) { const cached = await kvGet(`task:${id}`); setDetail(cached || { checklist: [], comments: [], subtasks: [], attachments: [], activity: [], blocked_by_tasks: [], blocking: [] }); setOffline(true); return; }
+      toast(e.message, 'error'); onClose();
+    });
+  }, [id, onClose, toast]);
+  /** Do something to this task; offline, show it straight away and send it when the connection is back. */
+  const act = async (path, opts, optimistic, label) => {
+    try { await api(path, { ...opts, retries: 0 }); await load(); } catch (e) {
+      if (!isNetworkError(e)) { toast(e.message, 'error'); return; }
+      if (optimistic) setDetail((d) => { const n = optimistic(d || {}); kvSet(`task:${id}`, n).catch(() => {}); return n; });
+      if (id > 0) await queue({ team: store.teamId, method: opts.method, path, body: opts.body, kind: 'drawer', ref: id, label });
+      store.savedOffline();
+    }
+  };
   useEffect(() => { setDetail(null); setSummary(null); setPointsOpen(false); load(); }, [id, load]);
   useEffect(() => { if (detail) api(`/tasks/${id}/summary`).then(setSummary).catch(() => {}); }, [id, detail]);
   // Refresh details when anything about this task changes on the server
@@ -144,6 +162,7 @@ export default function TaskDrawer({ id, onClose }) {
             {t.is_blocked && (
               <div className="blocked-note"><Icon name="lock" size={13} /> Blocked by {t.blocked_by.filter((b) => !b.done).map((b) => `#${b.id}`).join(', ')}. It can be completed once those are done.</div>
             )}
+            {offline && <div className="offline-note">📴 You're offline. Showing what was saved on this device; changes you make here are sent when you're back online.</div>}
             <CatchUp s={summary} onTidy={(description) => set({ description })} onPoints={() => setPointsOpen(true)} />
             <Description value={t.description || ''} onSave={(description) => set({ description })} />
             {summary?.description?.points?.some((p) => !p.on_checklist) && !pointsOpen && (
@@ -177,12 +196,12 @@ export default function TaskDrawer({ id, onClose }) {
                 {t.checklist_total > 0 && <div className="progress" style={{ marginBottom: 8 }}><i style={{ width: `${(t.checklist_done / t.checklist_total) * 100}%` }} /></div>}
                 {(detail?.checklist || []).map((c) => (
                   <div key={c.id} className={`check-row ${c.done ? 'done' : ''}`}>
-                    <Check on={c.done} onClick={() => api(`/tasks/${id}/checklist/${c.id}`, { method: 'PATCH', body: { done: !c.done } }).then(load)} />
-                    <EditableText value={c.text} onSave={(text) => api(`/tasks/${id}/checklist/${c.id}`, { method: 'PATCH', body: { text } }).then(load)} />
+                    <Check on={c.done} onClick={() => act(`/tasks/${id}/checklist/${c.id}`, { method: 'PATCH', body: { done: !c.done } }, (d) => ({ ...d, checklist: d.checklist.map((x) => (x.id === c.id ? { ...x, done: c.done ? 0 : 1 } : x)) }), `ticked “${c.text}”`)} />
+                    <EditableText value={c.text} onSave={(text) => act(`/tasks/${id}/checklist/${c.id}`, { method: 'PATCH', body: { text } }, (d) => ({ ...d, checklist: d.checklist.map((x) => (x.id === c.id ? { ...x, text } : x)) }), 'checklist item')} />
                     <button className="icon-btn" title="Remove" onClick={() => api(`/tasks/${id}/checklist/${c.id}`, { method: 'DELETE' }).then(load)}><Icon name="close" size={13} /></button>
                   </div>
                 ))}
-                <InlineAdd autoFocus={show.check && !t.checklist_total} placeholder="Add a checklist item" onAdd={(text) => api(`/tasks/${id}/checklist`, { method: 'POST', body: { text } }).then(load)} />
+                <InlineAdd autoFocus={show.check && !t.checklist_total} placeholder="Add a checklist item" onAdd={(text) => act(`/tasks/${id}/checklist`, { method: 'POST', body: { text } }, (d) => ({ ...d, checklist: [...(d.checklist || []), { id: -Date.now(), text, done: 0 }] }), `checklist item “${text}”`)} />
               </div>
             )}
 
@@ -203,7 +222,7 @@ export default function TaskDrawer({ id, onClose }) {
                 <button className={tab === 'activity' ? 'on' : ''} onClick={() => setTab('activity')}>Activity</button>
                 <button className={tab === 'time' ? 'on' : ''} onClick={() => setTab('time')}>Time {t.tracked_minutes ? `· ${fmtMinutes(t.tracked_minutes)}` : ''}</button>
               </div>
-              {tab === 'comments' && <Comments id={id} detail={detail} reload={load} />}
+              {tab === 'comments' && <Comments id={id} detail={detail} reload={load} onOffline={(body, parent_id) => act(`/tasks/${id}/comments`, { method: 'POST', body: { body, parent_id } }, (d) => ({ ...d, comments: [...(d.comments || []), { id: -Date.now(), user_id: me.id, body, parent_id: parent_id || null, created_at: new Date().toISOString(), reactions: {}, pending: true }] }), 'comment')} />}
               {tab === 'activity' && <Activity detail={detail} />}
               {tab === 'time' && <TimeLog id={id} detail={detail} task={t} reload={load} />}
             </div>
@@ -425,10 +444,14 @@ function Dependencies({ task, detail, reload }) {
 
 const COMMENT_EMOJI = ['👍', '❤️', '😂', '🎉', '👀', '✅', '🙏', '😮'];
 
-function Comments({ id, detail, reload }) {
+function Comments({ id, detail, reload, onOffline }) {
   const { users, me, isAdmin, toast } = useStore();
   const [replyTo, setReplyTo] = useState(null); // top-level comment id
-  const send = (body, parent_id) => api(`/tasks/${id}/comments`, { method: 'POST', body: { body, parent_id } }).then(() => { setReplyTo(null); reload(); }).catch((e) => { toast(e.message, 'error'); throw e; });
+  const send = (body, parent_id) => api(`/tasks/${id}/comments`, { method: 'POST', body: { body, parent_id } }).then(() => { setReplyTo(null); reload(); }).catch(async (e) => {
+    // Offline: the comment shows as "waiting to send" and goes when the connection is back
+    if (isNetworkError(e) && id > 0 && onOffline) { await onOffline(body, parent_id); setReplyTo(null); return; }
+    toast(e.message, 'error'); throw e;
+  });
   const react = (c, emoji) => api(`/tasks/${id}/comments/${c.id}/reactions`, { method: 'POST', body: { emoji } }).then(reload).catch((e) => toast(e.message, 'error'));
   const all = detail?.comments || [];
   const top = all.filter((c) => !c.parent_id);
@@ -439,7 +462,7 @@ function Comments({ id, detail, reload }) {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="bubble">
           <header>
-            <b>{users[c.user_id]?.name || 'Former member'}</b><span>{timeAgo(c.created_at)}</span>
+            <b>{users[c.user_id]?.name || 'Former member'}</b><span>{c.pending ? '⏳ waiting to send' : timeAgo(c.created_at)}</span>
             {(c.user_id === me.id || isAdmin) && <button onClick={async () => { if (await confirmDelete({ title: isReply ? 'Delete this reply?' : 'Delete this comment?', what: `${c.body.length > 120 ? `${c.body.slice(0, 120)}…` : c.body}${!isReply && repliesOf(c.id).length ? ` (and its ${repliesOf(c.id).length} ${repliesOf(c.id).length === 1 ? 'reply' : 'replies'})` : ''}` })) api(`/tasks/${id}/comments/${c.id}`, { method: 'DELETE' }).then(reload); }}>Delete</button>}
           </header>
           <p>{renderMentions(c.body, users).map((p, i) => (typeof p === 'string' ? p : <span key={i} className="mention">@{p.mention}</span>))}</p>

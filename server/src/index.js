@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
 import { openTeamCount, currentTeamId, DATA_DIR, getSetting, setSetting } from './db.js';
 import { db, accounts, now, localDay, tx, purgeWal, sqlLocal, inTeam, currentTeam, refreshCurrentTeam, newInviteCode, isValidTimeZone, serverTimeZone, teamDb, teamDbPath, closeTeamDb, closeAll, forEachTeam, allTeamIds } from './db.js';
-import { signToken, publicUser, requireAuth, requireRole, teamScope, teamAccess, signTicket, verifyTicket } from './auth.js';
-import { passwordProblem, isNewDevice, listSessions, endSession, endAllSessions, pruneSessions, beginTotp, confirmTotp, checkSecondFactor, disableTotp, regenerateRecovery, twoFactorOn, twoFactorMethods, newEmailCode, enableEmailTwoFactor } from './security.js';
+import { signToken, publicUser, requireAuth, requireRole, teamScope, teamAccess, signTicket, verifyTicket, emailCheckRequired, emailUnverified, VERIFY_ERROR } from './auth.js';
+import { passwordProblem, isNewDevice, listSessions, endSession, endAllSessions, pruneSessions, beginTotp, confirmTotp, checkSecondFactor, disableTotp, regenerateRecovery, twoFactorOn, twoFactorMethods, newEmailCode, enableEmailTwoFactor, verifyEmailCode, markEmailVerified } from './security.js';
 import { audit } from './services.js';
 import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dropFromTeam } from './realtime.js';
 import { hydrate, broadcastTask } from './services.js';
@@ -229,7 +229,15 @@ app.post('/api/auth/register', rateLimit, signupLimit, async (req, res) => {
     email.trim(), name.trim().slice(0, 80), hashed, PALETTE[count % PALETTE.length]);
   const account = accounts.prepare('SELECT * FROM users WHERE id = ?').get(Number(info.lastInsertRowid));
   if (invite) { addMember(invite.id, account); inTeam(invite.id, () => audit({ ip: req.ip, account }, 'member.joined', { user: account.name, via: 'invite' })); }
-  res.status(201).json({ token: signToken(account, req), user: publicUser(account), teams: teamList(account.id), joined: invite ? invite.id : null });
+  // Check the email address is really theirs: a code goes to it (the account works once it is entered)
+  let verify = null;
+  if (emailCheckRequired()) {
+    const r = newEmailCode(account.id);
+    if (r.code) await sendSignInCode(account, r.code, 'verify').catch((e) => console.error('Verification email failed:', e.message));
+    verify = { verify_email: true, email_hint: maskEmail(account.email) };
+  } else markEmailVerified(account.id); // this server can't send email, so there is nothing to check
+  const fresh = accounts.prepare('SELECT * FROM users WHERE id = ?').get(account.id);
+  res.status(201).json({ ...verify, token: signToken(fresh, req), user: publicUser(fresh), teams: teamList(account.id), joined: invite ? invite.id : null });
 });
 
 // Forgotten password: always the same answer, so nobody can find out which emails have accounts
@@ -244,6 +252,7 @@ app.post('/api/auth/reset', rateLimit, async (req, res) => {
   const r = await completeReset(req.body?.token, req.body?.password);
   if (r.error) return bad(res, r.error);
   endAllSessions(r.account.id);
+  markEmailVerified(r.account.id); // the reset link reached their inbox
   // An email link alone is not enough when two-step sign-in is on
   if (twoFactorOn(r.account)) return res.json(await secondStep(r.account));
   res.json({ token: signToken(r.account, req), user: publicUser(r.account), teams: teamList(r.account.id) });
@@ -446,6 +455,20 @@ app.post('/api/me/sign-out-everywhere', (req, res) => {
   res.json({ token: signToken(accounts.prepare('SELECT * FROM users WHERE id = ?').get(req.account.id), req) });
 });
 
+// ---- confirming the email address -------------------------------------------------------------------------
+app.post('/api/me/verify-email/send', async (req, res) => {
+  if (!emailUnverified(req.account.id)) return res.json({ ok: true, verified: true });
+  const r = newEmailCode(req.account.id);
+  if (r.wait) return bad(res, `Please wait ${r.wait} seconds before asking for another code`, 429);
+  try { await sendSignInCode(req.account, r.code, 'verify'); } catch (e) { return bad(res, `The email could not be sent: ${e.message}`, 502); }
+  res.json({ ok: true, email_hint: maskEmail(req.account.email) });
+});
+app.post('/api/me/verify-email', (req, res) => {
+  if (!emailUnverified(req.account.id)) return res.json({ ok: true, verified: true });
+  if (!verifyEmailCode(req.account.id, req.body?.code)) return bad(res, 'That code is not right, or it has expired. Ask for a new one.');
+  res.json({ ok: true, verified: true, teams: teamList(req.account.id) });
+});
+
 // ---- security: devices and two-step sign-in -------------------------------------------------------------
 app.post('/api/auth/logout', (req, res) => { if (req.account.session_id) endSession(req.account.id, req.account.session_id); res.json({ ok: true }); });
 app.get('/api/me/sessions', (req, res) => res.json(listSessions(req.account.id).map((s) => ({ ...s, current: s.id === req.account.session_id }))));
@@ -511,6 +534,7 @@ app.post('/api/me/2fa/recovery-codes', async (req, res) => {
 app.get('/api/teams', (req, res) => res.json(teamList(req.account.id)));
 
 app.post('/api/teams', (req, res) => {
+  if (emailUnverified(req.account.id)) return res.status(VERIFY_ERROR.code).json({ error: VERIFY_ERROR.error, reason: VERIFY_ERROR.reason });
   const { name, timezone, brand } = req.body || {};
   if (!String(name || '').trim()) return bad(res, 'Give your team a name');
   if (teamsOf(req.account.id).length >= MAX_TEAMS_PER_PERSON) return bad(res, `You can be in up to ${MAX_TEAMS_PER_PERSON} teams`);
@@ -520,6 +544,7 @@ app.post('/api/teams', (req, res) => {
 });
 
 app.post('/api/teams/join', rateLimit, (req, res) => {
+  if (emailUnverified(req.account.id)) return res.status(VERIFY_ERROR.code).json({ error: VERIFY_ERROR.error, reason: VERIFY_ERROR.reason });
   const t = findTeamByCode(req.body?.code);
   if (!t) return bad(res, 'That invite code is not valid. Ask the team for a new link.', 404);
   if (teamsOf(req.account.id).length >= MAX_TEAMS_PER_PERSON) return bad(res, `You can be in up to ${MAX_TEAMS_PER_PERSON} teams`);

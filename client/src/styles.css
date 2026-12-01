@@ -1898,3 +1898,6 @@ code.addr { font-weight: 700; color: var(--ink); background: var(--surface-2); b
 .btn.wa:hover { background: #1fbf5b; }
 .cp-saver { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: rgba(255, 255, 255, 0.8); padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
 .cp-saver input { margin-top: 2px; }
+/* Offline */
+.offline-note { font-size: 12.5px; background: var(--surface-2); border: 1px dashed var(--line); padding: 8px 10px; border-radius: 10px; margin-bottom: 10px; }
+.msg-queued { display: block; font-size: 11px; opacity: 0.75; margin-top: 2px; }

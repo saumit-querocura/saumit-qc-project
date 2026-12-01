@@ -82,11 +82,17 @@ export const HI = {
   'Prefer an authenticator app? Use that instead': 'ऑथेंटिकेटर ऐप पसंद है? उसे इस्तेमाल करें', 'Two-step sign-in': 'दो-चरण साइन-इन', 'Turn on two-step sign-in': 'दो-चरण साइन-इन चालू करें',
   'After your password, X-factor emails you a 6-digit code. No extra app needed. Strongly recommended for admins.': 'पासवर्ड के बाद X-factor आपको 6 अंकों का कोड ईमेल करता है। कोई अलग ऐप नहीं चाहिए। एडमिन के लिए ज़रूर चालू करें।',
   'Each time you sign in, X-factor emails you a 6-digit code. Even if someone learns your password, they can\'t get in without your email.': 'जब भी आप साइन इन करेंगे, X-factor आपको 6 अंकों का कोड ईमेल करेगा। कोई आपका पासवर्ड जान भी ले, तो भी आपके ईमेल के बिना अंदर नहीं आ सकता।',
+  '📧 Check your email': '📧 अपना ईमेल देखें', 'Confirm email': 'ईमेल की पुष्टि करें', 'Wrong email address?': 'ग़लत ईमेल पता?', 'Sign out and start again': 'साइन आउट करें और फिर से शुरू करें',
+  'One last ': 'बस एक ', 'step.': 'आख़िरी कदम।',
+  "You're offline.": 'आप ऑफ़लाइन हैं।', 'Reconnecting to the team server…': 'टीम सर्वर से फिर जुड़ रहा है…',
+  "⏳ Will send when you're back online": '⏳ इंटरनेट आने पर भेजा जाएगा', '⏳ waiting to send': '⏳ भेजे जाने का इंतज़ार',
   // general
   'Loading…': 'लोड हो रहा है…', 'Nothing found': 'कुछ नहीं मिला', Yes: 'हाँ', No: 'नहीं', 'Live': 'लाइव', Reconnecting: 'फिर से जुड़ रहा है',
 };
 
 export const HI_RULES = [
+  [/^ (\d+) changes? (?:is|are) saved on this device and will sync automatically\.$/, ' $1 बदलाव इस डिवाइस पर सेव हैं और अपने-आप सिंक हो जाएँगे।'],
+  [/^✓ Back online: (\d+) changes? made offline (?:is|are) saved$/, '✓ इंटरनेट वापस: ऑफ़लाइन किए गए $1 बदलाव सेव हो गए'],
   [/^(\d+) of (\d+) done$/, '$2 में से $1 पूरे'],
   [/^(\d+) of (\d+)$/, '$2 में से $1'],
   [/^Daily goal reached: you moved (\d+) tasks forward\. Brilliant work!$/, 'आज का लक्ष्य पूरा: आपने $1 टास्क आगे बढ़ाए। शाबाश!'],

@@ -21,7 +21,7 @@ import Digest from './views/Digest.jsx';
 import Messages from './views/Messages.jsx';
 import Files from './views/Files.jsx';
 import Notebooks from './views/Notebooks.jsx';
-import { NeedsTwoFactor } from './components/Security.jsx';
+import { NeedsTwoFactor, VerifyEmail } from './components/Security.jsx';
 import { CallLayer } from './components/Calls.jsx';
 import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx';
 import { inviteFromUrl, TeamGate, TeamSwitcher } from './components/Teams.jsx';
@@ -61,6 +61,7 @@ export default function App() {
   // (only when already signed in at load; sign-up and sign-in from an invite link join the team themselves)
   const [joining, setJoining] = useState(() => !!store.authed && !!inviteFromUrl());
   if (!store.authed) return <><Login /><Toasts /><ConfirmDeleteHost /></>;
+  if (store.needsVerify) return <><VerifyEmail /><Toasts /></>;
   if (!store.teamId || joining) return <><TeamGate onExit={store.teamId ? () => setJoining(false) : null} /><Toasts /><ConfirmDeleteHost /></>;
   if (store.needs2fa) return <><NeedsTwoFactor /><Toasts /></>;
   if (!store.loaded) return <><Connecting /><Toasts /></>;

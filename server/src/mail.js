@@ -66,7 +66,7 @@ export async function sendLoginAlert(account, req) {
 /** A one-time sign-in code by email. */
 export async function sendSignInCode(account, code, purpose = 'sign-in') {
   const first = account.name.split(' ')[0].replace(/[<>&]/g, '');
-  const what = purpose === 'setup' ? 'turn on two-step sign-in' : purpose === 'change' ? 'change your security settings' : 'finish signing in';
+  const what = purpose === 'verify' ? 'confirm your email address and start using X-factor' : purpose === 'setup' ? 'turn on two-step sign-in' : purpose === 'change' ? 'change your security settings' : 'finish signing in';
   await send(account.email, `${code} is your X-factor code`,
     `Hi ${first},\n\nYour X-factor code is: ${code}\n\nEnter it to ${what}. It works once, for 10 minutes.\n\nDidn't try to sign in? Someone may know your password: change it in Settings → Security. Never share this code with anyone, including people who say they are from X-factor.\n`,
     `<p>Hi ${first},</p><p>Your X-factor code is:</p><p style="font-size:30px;font-weight:700;letter-spacing:6px;margin:8px 0">${code}</p><p>Enter it to ${what}. It works once, for 10 minutes.</p><p style="color:#666">Didn't try to sign in? Someone may know your password: change it in Settings → Security. Never share this code with anyone, including people who say they are from X-factor.</p>`);

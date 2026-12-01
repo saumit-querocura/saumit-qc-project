@@ -288,3 +288,37 @@ export function NeedsTwoFactor() {
     </div>
   );
 }
+
+/** New account: enter the code we emailed to confirm the address is really yours. */
+export function VerifyEmail() {
+  const { needsVerify, setNeedsVerify, signOut, setTeams, toast } = useStore();
+  const [code, setCode] = useState('');
+  const [hint, setHint] = useState(needsVerify?.email_hint || null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  // Opened later (not right after sign-up): send a fresh code
+  useEffect(() => { if (!needsVerify?.fresh) api('/me/verify-email/send', { method: 'POST' }).then((r) => { if (r.verified) location.reload(); else setHint(r.email_hint); }).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const verify = async (e) => {
+    e.preventDefault(); setBusy(true); setErr('');
+    try {
+      const r = await api('/me/verify-email', { method: 'POST', body: { code } });
+      if (r.teams) setTeams(r.teams);
+      toast('✓ Email confirmed. Welcome to X-factor!', 'success');
+      // Start fresh so the team (and anything that waited for the check) loads properly
+      setTimeout(() => location.reload(), 700);
+    } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="auth"><div className="auth-art"><div /><div><h1>One last <span>step.</span></h1><p>Confirming your email keeps fake accounts out, and makes sure password resets and sign-in codes reach you.</p></div><div /></div>
+      <div className="auth-form"><form className="auth-card" onSubmit={verify}>
+        <h2>📧 Check your email</h2>
+        <p className="hint" style={{ margin: 0 }}>We sent a 6-digit code to <b>{hint || 'your email'}</b>. Enter it to confirm your address. It works for 10 minutes; check spam if you don't see it.</p>
+        <label className="field">Code<input className="input otp-input" autoFocus required inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, ''))} placeholder="123 456" /></label>
+        {err && <div className="error-text">{err}</div>}
+        <button className="btn primary" style={{ justifyContent: 'center', padding: 11 }} disabled={busy || code.replace(/\s/g, '').length !== 6}>{busy ? 'Checking…' : 'Confirm email'}</button>
+        <button type="button" className="link-btn" style={{ justifySelf: 'center' }} onClick={() => api('/me/verify-email/send', { method: 'POST' }).then((r) => { setHint(r.email_hint || hint); toast(`New code sent to ${r.email_hint || 'your email'}`); }).catch((e2) => setErr(e2.message))}>Send a new code</button>
+        <div className="auth-switch">Wrong email address? <button type="button" onClick={signOut}>Sign out and start again</button></div>
+      </form></div>
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
+import { isNetworkError, kvGet, kvSet, onOutbox, outboxItems, queue } from '../offline.js';
 import { api, downloadFile, fileUrl, newKey, sendRealtime, uploadFile } from '../api.js';
 import { timeAgo, renderMentions } from '../lib.js';
 import { Avatar, AvatarStack, Icon, Modal } from '../components/ui.jsx';
@@ -109,7 +110,7 @@ function NewChatModal({ onClose }) {
 }
 
 function Thread({ c }) {
-  const { users, me, subscribe, markChatRead, setRoute, toast, isAdmin, userList, createTask, setOpenTaskId, conversations } = useStore();
+  const { users, me, subscribe, markChatRead, setRoute, toast, isAdmin, userList, createTask, setOpenTaskId, conversations, teamId, savedOffline } = useStore();
   const [typing, setTyping] = useState({}); // userId -> until
   const [mention, setMention] = useState(null); // { q, start }
   const composer = useRef(null);
@@ -117,7 +118,16 @@ function Thread({ c }) {
   const reads = conversations[c.id]?.reads || c.reads || {};
   const [msgs, setMsgs] = useState(null);
   const [more, setMore] = useState(true);
-  const [pending, setPending] = useState([]); // { key, body, file, progress, error }
+  const [pending, setPending] = useState([]); // { key, body, file, progress, error, queued }
+  // Messages written offline: shown as waiting, sent when the connection is back
+  useEffect(() => {
+    outboxItems(teamId).then((l) => setPending((p) => [...p, ...l.filter((x) => x.kind === 'message' && x.ref === c.id && !p.some((y) => y.key === x.key)).map((x) => ({ key: x.key, body: x.body.body, queued: true }))])).catch(() => {});
+    return onOutbox((ev) => {
+      if (ev.item?.kind !== 'message' || ev.item.ref !== c.id) return;
+      if (ev.type === 'sent') { setPending((p) => p.filter((x) => x.key !== ev.item.key)); if (ev.result?.id) setMsgs((list) => (list && !list.some((x) => x.id === ev.result.id) ? [...list, ev.result] : list)); }
+      if (ev.type === 'failed') setPending((p) => p.map((x) => (x.key === ev.item.key ? { ...x, queued: false, error: ev.error } : x)));
+    });
+  }, [c.id, teamId]);
   const [text, setText] = useState('');
   const [editing, setEditing] = useState(null);
   const [drag, setDrag] = useState(false);
@@ -129,12 +139,22 @@ function Thread({ c }) {
   const canCall = c.member_ids.length >= 2 && c.member_ids.length <= MAX_CALL;
 
   const load = useCallback(async (before) => {
-    const list = await api(`/conversations/${c.id}/messages${before ? `?before=${before}` : ''}`);
+    let list;
+    try {
+      list = await api(`/conversations/${c.id}/messages${before ? `?before=${before}` : ''}`);
+      if (!before) kvSet(`chat:${teamId}:${c.id}`, list).catch(() => {});
+    } catch (e) {
+      // Offline: the latest messages saved on this device
+      const cached = !before && isNetworkError(e) ? await kvGet(`chat:${teamId}:${c.id}`) : null;
+      if (!cached) throw e;
+      setMsgs(cached); setMore(false);
+      return cached;
+    }
     setMore(list.length === 50);
     setMsgs((m) => (before ? [...list, ...(m || [])] : list));
     if (!before && list.length) markChatRead(c.id, list.at(-1).id);
     return list;
-  }, [c.id, markChatRead]);
+  }, [c.id, markChatRead, teamId]);
   useEffect(() => { load().catch((e) => toast(e.message, 'error')); }, [load, toast]);
 
   useEffect(() => subscribe(({ type, payload }) => {
@@ -212,6 +232,12 @@ function Thread({ c }) {
       setPending((p) => p.filter((x) => x.key !== key));
       setFlag(me.id, 'sentMessage');
     } catch (e) {
+      if (isNetworkError(e)) {
+        await queue({ key, team: teamId, method: 'POST', path: `/conversations/${c.id}/messages`, body: { body, client_key: key }, kind: 'message', ref: c.id, label: 'message' });
+        setPending((p) => p.map((x) => (x.key === key ? { ...x, queued: true, error: null } : x)));
+        savedOffline();
+        return;
+      }
       setPending((p) => p.map((x) => (x.key === key ? { ...x, error: e.message } : x)));
     }
   };
@@ -285,6 +311,7 @@ function Thread({ c }) {
           <div key={p.key} className="msg mine pending">
             <div className="bubble">
               {p.file ? <span className="file-chip"><Icon name="file" size={14} /> {p.file.name} · {p.error ? '' : `${Math.round((p.progress || 0) * 100)}%`}</span> : p.body}
+              {p.queued && <span className="msg-queued">⏳ Will send when you're back online</span>}
               {p.error && <span className="msg-err">{p.error} {p.body && <button onClick={() => sendText(p.body, p.key)}>Retry</button>} <button onClick={() => setPending((x) => x.filter((y) => y.key !== p.key))}>Dismiss</button></span>}
             </div>
           </div>
