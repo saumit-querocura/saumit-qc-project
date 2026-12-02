@@ -1536,6 +1536,13 @@ code.addr { font-weight: 700; color: var(--ink); background: var(--surface-2); b
 .check-line { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .check-line input { margin-top: 3px; accent-color: var(--accent); }
 .check-line span { display: grid; gap: 2px; }
+/* Settings → Calls: relay providers and the "Test the relay" result */
+.relay-prov { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.relay-test { border: 1px solid var(--line); border-left-width: 4px; border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; background: var(--surface-2); }
+.relay-test.good { border-left-color: #16a34a; }
+.relay-test.ok { border-left-color: #d97706; }
+.relay-test.bad, .relay-test.warn { border-left-color: #dc2626; }
+.relay-test ul { margin: 0; padding-left: 4px; list-style: none; display: grid; gap: 2px; font-size: .92em; color: var(--ink); }
 .check-line.disabled { opacity: 0.6; cursor: default; }
 
 /* Calls: bigger view, spotlight, who's talking, add people, devices */
