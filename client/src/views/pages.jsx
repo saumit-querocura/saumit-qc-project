@@ -681,7 +681,8 @@ export function Login() {
         <div className="auth-switch">
           {mode === 'login' ? <>New here? <button type="button" onClick={() => setMode('register')}>Create an account</button></> : <>Already have an account? <button type="button" onClick={() => setMode('login')}>Sign in</button></>}
         </div>
-        {manual || (!health?.cloud && (
+        {/* Which server this is: only useful in the Windows app (on the website, the server is the page itself) */}
+        {manual || (!health?.cloud && desktop && (
           <div className="server-line">
             <i className="dot" style={{ borderRadius: '50%', background: 'var(--teal)' }} />
             <span>{health.team || 'Server'}</span>
@@ -689,7 +690,7 @@ export function Login() {
             <button type="button" className="btn ghost sm" onClick={() => setEditServer(true)}>Change</button>
           </div>
         ))}
-        {health?.cloud && !manual && <button type="button" className="btn ghost sm" style={{ justifySelf: 'center', opacity: 0.7 }} onClick={() => setEditServer(true)}>Use a self-hosted server</button>}
+        {health?.cloud && desktop && !manual && <button type="button" className="btn ghost sm" style={{ justifySelf: 'center', opacity: 0.7 }} onClick={() => setEditServer(true)}>Use a self-hosted server</button>}
       </form>
       )
     );
