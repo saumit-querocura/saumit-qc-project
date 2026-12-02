@@ -156,9 +156,9 @@ function ListView({ tasks, filters, setFilters, defaultGroup }) {
 
   return (
     <div style={{ flex: 1, overflow: 'auto', padding: '0 0 90px' }}>
-      <div style={{ display: 'flex', gap: 10, padding: '12px 28px', alignItems: 'center' }}>
+      <div className="list-tools">
         <span className="hint">{tasks.length} task{tasks.length === 1 ? '' : 's'}</span>
-        <span style={{ flex: 1 }} />
+        <span className="list-tools-gap" />
         <label className="hint">Group&nbsp;
           <select className="select sm" value={group} onChange={(e) => setFilters({ ...filters, group: e.target.value })}>
             <option value="due">Due date</option><option value="status">Status</option><option value="priority">Priority</option><option value="project">Project</option><option value="assignee">Assignee</option><option value="none">No grouping</option>
@@ -170,7 +170,7 @@ function ListView({ tasks, filters, setFilters, defaultGroup }) {
           </select>
         </label>
       </div>
-      <div className="panel" style={{ margin: '0 28px', overflow: 'hidden' }}>
+      <div className="panel list-panel">
         <table className="table">
           <thead>
             <tr>
