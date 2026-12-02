@@ -2,8 +2,9 @@
 // and opens the right place when one is clicked.
 // It also keeps the app itself on this device, so Agram opens without internet (your work comes from
 // the copy the app saves; changes wait in its outbox). The team's data (/api) is never cached here.
-const SHELL = 'xf-shell-v1';
-self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(SHELL).then((c) => c.addAll(['./', './manifest.webmanifest', './logo.png'])).catch(() => {})); });
+const SHELL = 'xf-shell-v2';
+const APP = './app'; // the app's page (the address's front page can be the website, which is never kept)
+self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(SHELL).then((c) => c.addAll([APP, './manifest.webmanifest', './logo.png'])).catch(() => {})); });
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith('xf-shell-') && k !== SHELL) await caches.delete(k);
   await self.clients.claim();
@@ -19,10 +20,11 @@ self.addEventListener('fetch', (event) => {
       const cache = await caches.open(SHELL);
       try {
         const res = await Promise.race([fetch(req), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 6000))]);
-        if (res.ok && (!/\.html$/.test(url.pathname) || url.pathname.endsWith('/index.html'))) cache.put('./', res.clone());
+        if (res.ok && res.headers.get('X-Agram-Page') === 'app') cache.put(APP, res.clone());
         return res;
       } catch {
-        return (await cache.match(req)) || (await cache.match('./')) || Response.error();
+        // Offline: the app (it shows your saved work); the website pages need the internet
+        return (await cache.match(APP)) || Response.error();
       }
     })());
     return;
@@ -68,10 +70,11 @@ self.addEventListener('notificationclick', (event) => {
   else if (p.link?.startsWith('chat:')) params.set('chat', p.link.slice(5));
   else if (p.link?.startsWith('page:')) params.set('page', p.link.slice(5));
   else if (p.task_id) params.set('task', p.task_id);
-  const url = new URL(`./?${params}`, self.registration.scope).href;
+  const url = new URL(`./app?${params}`, self.registration.scope).href;
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const win = wins.find((w) => new URL(w.url).origin === self.location.origin);
+    // An open Agram window (not the website's front page, which can't open a chat)
+    const win = wins.find((w) => { const u = new URL(w.url); return u.origin === self.location.origin && !(['/', '/home.html'].includes(u.pathname) && !u.search); });
     if (win) { await win.focus(); win.postMessage({ type: 'open', team: p.team_id, call: p.call_id, chat: p.conversation_id || (p.link?.startsWith('chat:') ? Number(p.link.slice(5)) : null), page: p.link?.startsWith('page:') ? Number(p.link.slice(5)) : null, task: p.task_id }); return; }
     await self.clients.openWindow(url);
   })());

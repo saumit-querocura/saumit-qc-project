@@ -485,7 +485,8 @@ export function Login() {
   const { signedIn } = useStore();
   const urlInvite = inviteFromUrl();
   const resetToken = (() => { try { return new URLSearchParams(location.search).get('reset'); } catch { return null; } })();
-  const [mode, setMode] = useState(resetToken ? 'reset' : urlInvite ? 'register' : 'login');
+  const wantsSignup = (() => { try { return new URLSearchParams(location.search).has('signup'); } catch { return false; } })(); // from the website's "Start your team"
+  const [mode, setMode] = useState(resetToken ? 'reset' : urlInvite || wantsSignup ? 'register' : 'login');
   const [forgotSent, setForgotSent] = useState(false);
   const [ticket, setTicket] = useState(null); // between the password and the two-step code
   const [f, setF] = useState({ name: '', email: '', password: '', invite_code: urlInvite || '' });

@@ -1,0 +1,7 @@
+# Agram
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /app
+
+Sitemap: https://agram.querocura.com/sitemap.xml
