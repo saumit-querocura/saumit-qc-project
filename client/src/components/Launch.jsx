@@ -17,7 +17,7 @@ const cmp = (a, b) => {
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
   '2.11.1': [
-    ['lock', 'People who open Agram's website no longer see your team's name: the sign-in page is the same for everyone, and only invite links show a team'],
+    ['lock', 'People who open Agram’s website no longer see your team’s name: the sign-in page is the same for everyone, and only invite links show a team'],
     ['star', 'The website now appears on any public address of your server, so it works straight away on your own domain'],
   ],
   '2.11.0': [
