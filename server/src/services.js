@@ -32,6 +32,7 @@ export function hydrate(rows) {
   return rows.map((t) => withRisk({
     ...t,
     assignee_ids: (assignees[t.id] || []).map((a) => a.user_id),
+    due_reminders: (() => { try { return JSON.parse(t.due_reminders || '[]'); } catch { return []; } })(),
     assignments: (assignees[t.id] || []).map(({ task_id, ...a }) => a),
     label_ids: (labels[t.id] || []).map((l) => l.label_id),
     blocked_by: (blockers[t.id] || []).map((b) => ({ id: b.blocked_by_id, done: b.status === 'done' })),

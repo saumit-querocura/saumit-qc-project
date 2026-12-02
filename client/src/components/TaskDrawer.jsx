@@ -10,7 +10,7 @@ import { RemindButton, SaveTemplateModal } from './organize.jsx';
 import { todayStr } from '../lib.js';
 import { confirmDelete } from './ConfirmDelete.jsx';
 import { DeadlineModal, Documents, DeadlineHistory, ProgressBlock, TransferModal } from './TaskExtras.jsx';
-import { ScheduleEditor } from './Schedule.jsx';
+import { DueReminders, ScheduleEditor } from './Schedule.jsx';
 import { offDay } from '../holidays.js';
 
 const FIELD_LABEL = { title: 'title', status: 'status', priority: 'priority', due_date: 'due date', project_id: 'project', estimate_hours: 'estimate', recurrence: 'repeat', description: 'description' };
@@ -157,6 +157,7 @@ export default function TaskDrawer({ id, onClose }) {
             </div>
             {t.due_date && t.status !== 'done' && offDay(store.calendar, t.due_date) && <div className="offday-note">🪔 Due on {offDay(store.calendar, t.due_date)}, a day off for the team. Move it to the working day before?</div>}
             {showWhen && <ScheduleEditor compact value={{ start_date: t.start_date, start_time: t.start_time, due_date: t.due_date, due_time: t.due_time }} onChange={changeWhen} />}
+            {t.due_date && t.status !== 'done' && <DueReminders compact value={t.due_reminders || []} dueDate={t.due_date} dueTime={t.due_time} onChange={(due_reminders) => set({ due_reminders })} />}
             <ProgressBlock task={t} onSet={(progress) => set({ progress })} />
             <DeadlineHistory detail={detail} users={users} />
 

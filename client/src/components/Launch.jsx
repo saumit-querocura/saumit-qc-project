@@ -16,8 +16,12 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.12.0': [
+    ['bell', 'Reminders before a deadline: on any task with a due date, pick 4 hours, 1 hour, 30 minutes and/or 5 minutes before. Everyone assigned gets them, on their phone and computer too'],
+    ['clock', 'Move the deadline or add a time and the reminders move with it. A date without a time counts as due at 6:00 pm'],
+  ],
   '2.11.1': [
-    ['lock', 'People who open Agram's website no longer see your team's name: the sign-in page is the same for everyone, and only invite links show a team'],
+    ['lock', 'People who open Agram’s website no longer see your team’s name: the sign-in page is the same for everyone, and only invite links show a team'],
     ['star', 'The website now appears on any public address of your server, so it works straight away on your own domain'],
   ],
   '2.11.0': [

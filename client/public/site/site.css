@@ -99,6 +99,7 @@ kbd { font: 600 .85em var(--font); padding: 1px 7px; border: 1px solid var(--lin
 
 /* sections */
 .section { padding: 110px 0; position: relative; }
+section[id] { scroll-margin-top: 68px; } /* menu links land below the sticky header */
 .section.alt { background: var(--bg-alt); }
 .section.dark { background: var(--navy); color: #c9d3f5; overflow: hidden; }
 .section.dark h2, .section.dark h3 { color: #fff; }
@@ -128,6 +129,14 @@ kbd { font: 600 .85em var(--font); padding: 1px 7px; border: 1px solid var(--lin
 .ticks li::after { content: ''; position: absolute; left: 6px; top: 9px; width: 7px; height: 4px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg); }
 .ticks.big { gap: 14px; font-size: 17.5px; }
 .ticks b { color: var(--ink); }
+
+/* what's new */
+.news { padding-top: 40px; }
+.news .grid { margin-top: 32px; }
+.news-card { position: relative; overflow: hidden; }
+.news-card::after { content: ''; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--grad); }
+.tag-new { display: inline-block; font: 700 12px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--blue-ink); background: rgba(37, 99, 235, .1); padding: 4px 10px; border-radius: 999px; margin-bottom: 14px; }
+.news-card h3 { font-size: 20px; }
 
 /* cards */
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 40px; }

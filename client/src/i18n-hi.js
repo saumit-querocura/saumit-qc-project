@@ -9,6 +9,9 @@ export const HI = {
   'Every task across the team': 'पूरी टीम के सभी टास्क', 'Assignments, mentions and updates': 'असाइनमेंट, मेंशन और अपडेट', 'Chats and calls with your team': 'टीम के साथ चैट और कॉल',
   'Every document shared on tasks and in chats': 'टास्क और चैट में साझा हर दस्तावेज़', 'Summaries, standups and what needs attention': 'सारांश, स्टैंडअप और किस पर ध्यान देना है',
   'How the team is doing': 'टीम कैसा कर रही है', 'Everyone in this team': 'इस टीम के सभी लोग', 'Notes for you, for a few people, or for the whole team': 'आपके लिए, कुछ लोगों के लिए या पूरी टीम के लिए नोट्स',
+  // reminders before the deadline
+  Remind: 'याद दिलाएँ', '4 hours': '4 घंटे', '1 hour': '1 घंटा', '30 min': '30 मिनट', '5 min': '5 मिनट', "before it's due": 'तय समय से पहले',
+  '(6:00 pm, as no time is set)': '(शाम 6:00 बजे, क्योंकि समय तय नहीं है)',
   // home
   'Good morning': 'सुप्रभात', 'Good afternoon': 'नमस्ते', 'Good evening': 'शुभ संध्या', 'Plan my day': 'मेरा दिन प्लान करें', 'Add a task': 'टास्क जोड़ें',
   'moved forward': 'आगे बढ़े', 'day streak': 'दिन लगातार', 'this week': 'इस हफ़्ते', 'Up next': 'आगे क्या है', 'All my work': 'मेरा सारा काम', 'Your week': 'आपका हफ़्ता',
