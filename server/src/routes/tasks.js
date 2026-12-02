@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { db, now, tx, localDay, purgeWal } from '../db.js';
+import { db, now, tx, localDay, purgeWal, setTeamNext, currentTeamId } from '../db.js';
 import { broadcast } from '../realtime.js';
 import { sweepFiles } from './collab.js';
 import {
@@ -12,7 +12,12 @@ const r = Router();
 const STATUSES = ['backlog', 'todo', 'in_progress', 'review', 'done'];
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 const STATUS_LABEL = { backlog: 'Backlog', todo: 'To do', in_progress: 'In progress', review: 'In review', done: 'Done' };
-const EDITABLE = ['title', 'description', 'status', 'priority', 'project_id', 'parent_id', 'start_date', 'due_date', 'estimate_hours', 'recurrence', 'position', 'progress', 'start_time', 'due_time'];
+const EDITABLE = ['title', 'description', 'status', 'priority', 'project_id', 'parent_id', 'start_date', 'due_date', 'estimate_hours', 'recurrence', 'position', 'progress', 'start_time', 'due_time', 'due_reminders'];
+/** Reminders before the deadline that people can switch on, in minutes before it. */
+export const DUE_REMINDERS = [240, 60, 30, 5];
+const cleanReminders = (v) => JSON.stringify([...new Set(v.map(Number))].sort((a, b) => b - a));
+/** The reminder check runs again soon, so changes to deadlines and reminders take effect at once. */
+const remindersMayHaveChanged = (b) => { if (['due_date', 'due_time', 'due_reminders', 'status'].some((k) => k in b)) setTeamNext('reminder', currentTeamId(), 0); };
 
 function bad(res, msg, code = 400) {
   return res.status(code).json({ error: msg });
@@ -36,6 +41,7 @@ function validate(body, partial) {
   if (sd && dd && (sd > dd || (sd === dd && body.start_time && body.due_time && body.start_time >= body.due_time))) return 'The end has to be after the start';
   if ('progress' in body && body.progress !== null && !(Number.isInteger(body.progress) && body.progress >= 0 && body.progress <= 100)) return 'Progress must be a whole number from 0 to 100';
   if ('due_reason' in body && String(body.due_reason || '').length > 500) return 'Keep the reason under 500 characters';
+  if ('due_reminders' in body && !(Array.isArray(body.due_reminders) && body.due_reminders.length <= DUE_REMINDERS.length && body.due_reminders.every((m) => DUE_REMINDERS.includes(Number(m))))) return 'Choose reminders from 4 hours, 1 hour, 30 minutes or 5 minutes before the deadline';
   return null;
 }
 
@@ -91,6 +97,7 @@ r.post('/', (req, res) => {
     );
     const id = Number(info.lastInsertRowid);
     if (b.start_time || b.due_time) db.prepare('UPDATE tasks SET start_time = ?, due_time = ? WHERE id = ?').run(b.start_time || null, b.due_time || null, id);
+    if (b.due_reminders?.length) db.prepare('UPDATE tasks SET due_reminders = ? WHERE id = ?').run(cleanReminders(b.due_reminders), id);
     const { added } = setAssignees(id, b.assignee_ids || [], req.user.id);
     setLabels(id, b.label_ids || []);
     (b.checklist || []).forEach((text, i) => db.prepare('INSERT INTO checklist_items (task_id, text, position) VALUES (?, ?, ?)').run(id, text, i));
@@ -105,6 +112,7 @@ r.post('/', (req, res) => {
   const task = getTask(id);
   broadcast('task:created', task);
   if (task.parent_id) broadcastTask(task.parent_id);
+  remindersMayHaveChanged(b);
   res.status(201).json(task);
 });
 
@@ -122,7 +130,9 @@ r.post('/bulk', (req, res) => {
   }
   const err = validate(changes, true);
   if (err) return bad(res, err);
+  if ('due_reminders' in changes) changes.due_reminders = cleanReminders(changes.due_reminders);
   const results = ids.map((id) => applyPatch(Number(id), changes, req.user)).filter((x) => !x.error);
+  remindersMayHaveChanged(changes);
   res.json(results.map((x) => x.task));
 });
 
@@ -220,6 +230,8 @@ function applyPatch(id, b, user) {
             VALUES (?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?)`).run(cur.title, cur.description, cur.priority, cur.project_id, cur.creator_id,
             cur.start_date ? addPeriod(cur.start_date, cur.recurrence) : null, addPeriod(base, cur.recurrence), cur.estimate_hours, cur.recurrence, cur.position);
           spawned = Number(info.lastInsertRowid);
+          // The next one keeps its times of day and its reminders
+          db.prepare('UPDATE tasks SET start_time = ?, due_time = ?, due_reminders = ? WHERE id = ?').run(cur.start_time, cur.due_time, cur.due_reminders || '[]', spawned);
           const assignees = db.prepare('SELECT user_id FROM task_assignees WHERE task_id = ?').all(id).map((a) => a.user_id);
           setAssignees(spawned, assignees, user.id);
           setLabels(spawned, db.prepare('SELECT label_id FROM task_labels WHERE task_id = ?').all(id).map((l) => l.label_id));
@@ -240,8 +252,10 @@ r.patch('/:id', (req, res) => {
   const b = req.body || {};
   const err = validate(b, true);
   if (err) return bad(res, err);
+  if ('due_reminders' in b) b.due_reminders = cleanReminders(b.due_reminders);
   const out = applyPatch(Number(req.params.id), b, req.user);
   if (out.error) return bad(res, out.error, out.code || 400);
+  remindersMayHaveChanged(b);
   res.json(out.task);
 });
 

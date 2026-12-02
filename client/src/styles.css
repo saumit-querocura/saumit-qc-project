@@ -1999,3 +1999,12 @@ h3.h4 { font-size: calc(14px * var(--fs, 1)); }
   .list-panel { margin: 0 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
   .list-panel .table .t-title { min-width: 210px; }
 }
+
+/* Reminders before the deadline (task details and quick add) */
+.due-rem { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.due-rem.compact { margin: 2px 0 4px; }
+.due-rem-label { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; font-size: calc(12.5px * var(--fs, 1)); color: var(--ink); margin-right: 2px; }
+.due-rem-opt { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--muted); border-radius: 999px; padding: 4px 11px; font: 650 calc(12.5px * var(--fs, 1)) var(--font); cursor: pointer; }
+.due-rem-opt:hover { color: var(--ink); border-color: var(--accent); }
+.due-rem-opt.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.due-rem-hint { font-size: calc(12px * var(--fs, 1)); }

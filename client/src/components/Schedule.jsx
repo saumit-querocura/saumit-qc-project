@@ -50,3 +50,28 @@ export function ScheduleEditor({ value, onChange, compact }) {
     </div>
   );
 }
+
+/** Reminders before the deadline. Each is optional; everyone assigned gets them (or whoever made the task). */
+export const DUE_REMINDERS = [[240, '4 hours'], [60, '1 hour'], [30, '30 min'], [5, '5 min']];
+const END_OF_DAY = '18:00'; // a date without a time counts as due then (same as the server)
+export function DueReminders({ value = [], onChange, dueDate, dueTime, compact }) {
+  if (!dueDate) return null;
+  const due = new Date(`${dueDate}T${dueTime || END_OF_DAY}:00`).getTime();
+  const on = (m) => value.includes(m);
+  const toggle = (m) => onChange(on(m) ? value.filter((x) => x !== m) : [...value, m].sort((a, b) => b - a));
+  return (
+    <div className={`due-rem${compact ? ' compact' : ''}`} role="group" aria-label="Remind before it's due">
+      <span className="due-rem-label"><Icon name="bell" size={13} /> Remind</span>
+      {DUE_REMINDERS.map(([m, label]) => {
+        const passed = due - m * 60e3 < Date.now();
+        return (
+          <button key={m} type="button" className={`due-rem-opt${on(m) ? ' on' : ''}`} aria-pressed={on(m)} onClick={() => toggle(m)}
+            title={passed ? 'That time has already passed for this deadline' : `Send a reminder ${label} before it's due`}>
+            {on(m) && <Icon name="check" size={11} stroke={3} />}{label}{passed && on(m) ? ' ·passed' : ''}
+          </button>
+        );
+      })}
+      <span className="hint due-rem-hint">before it's due{!dueTime ? ' (6:00 pm, as no time is set)' : ''}</span>
+    </div>
+  );
+}

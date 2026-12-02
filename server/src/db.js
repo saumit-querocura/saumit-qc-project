@@ -389,6 +389,16 @@ function initTeamSchema(d) {
   CREATE INDEX IF NOT EXISTS idx_audit_at ON audit_log(at)`);
   // Locked (end-to-end encrypted) notebook pages; India: work week and holidays per team
   addColumn('notebook_pages', 'locked', 'locked TEXT');
+  // Reminders before a task's deadline: which ones are on (minutes before: 240, 60, 30, 5) and which were sent.
+  // Sent ones are kept per deadline, so moving the deadline brings its reminders back.
+  addColumn('tasks', 'due_reminders', "due_reminders TEXT NOT NULL DEFAULT '[]'");
+  d.exec(`CREATE TABLE IF NOT EXISTS due_reminders_sent (
+    task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    minutes INTEGER NOT NULL,
+    due_at TEXT NOT NULL,
+    sent_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    PRIMARY KEY (task_id, minutes, due_at)
+  )`);
 }
 
 // ---- one open database per team, and the "current team" for this request ---
@@ -398,7 +408,7 @@ export const teamDbPath = (teamId) => path.join(TEAMS_DIR, `${Number(teamId)}.db
 // With thousands of teams, keep only the most recently used databases open; the rest reopen on demand.
 const MAX_OPEN = Number(process.env.QC_OPEN_TEAMS || 500);
 // Bump whenever initTeamSchema changes (new tables or columns)
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 export function teamDb(teamId) {
   const id = Number(teamId);
   let d = pool.get(id);
@@ -532,6 +542,14 @@ export function tzOffsetMinutes(date = new Date(), tz = teamTimeZone()) {
     .formatToParts(date).filter((p) => p.type !== 'literal').map((p) => [p.type, Number(p.value)]));
   const asUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour % 24, parts.minute, parts.second);
   return Math.round((asUtc - Math.floor(date.getTime() / 1000) * 1000) / 60000);
+}
+/** The moment (ms since 1970) of a date and time of day on the team's clock, e.g. ('2026-12-05', '17:00'). */
+export function zonedTime(date, time = '00:00', tz = teamTimeZone()) {
+  const [y, m, d] = date.split('-').map(Number), [hh, mm] = time.split(':').map(Number);
+  const wall = Date.UTC(y, m - 1, d, hh, mm);
+  let t = wall - tzOffsetMinutes(new Date(wall), tz) * 60000;
+  t = wall - tzOffsetMinutes(new Date(t), tz) * 60000; // second pass settles daylight-saving changes
+  return t;
 }
 /** SQLite modifier that turns a stored UTC time into the team's local time, e.g. date(x, sqlLocal()). */
 export const sqlLocal = () => `${tzOffsetMinutes() >= 0 ? '+' : ''}${tzOffsetMinutes()} minutes`;

@@ -1,6 +1,6 @@
 // My Day planner, reminders, templates and saved views.
 import { Router } from 'express';
-import { db, now, tx, localDay, inTeam, currentTeamId, teamsDue, setTeamNext, NEVER } from '../db.js';
+import { db, now, tx, localDay, inTeam, currentTeamId, teamsDue, setTeamNext, NEVER, zonedTime } from '../db.js';
 import { broadcast } from '../realtime.js';
 import { hydrate, notify, getTask, setAssignees, setLabels, logActivity } from '../services.js';
 import { requireRole } from '../auth.js';
@@ -89,7 +89,7 @@ export function deliverAllReminders() {
       inTeam(id, () => {
         deliverDueReminders();
         const next = db.prepare('SELECT MIN(remind_at) m FROM reminders WHERE sent_at IS NULL').get().m;
-        setTeamNext('reminder', id, next ? new Date(next).getTime() : NEVER);
+        setTeamNext('reminder', id, Math.min(next ? new Date(next).getTime() : NEVER, deliverDeadlineReminders()));
       });
     } catch (e) { console.error(`Reminders for team ${id}:`, e); }
   }
@@ -102,6 +102,45 @@ export function deliverDueReminders() {
     notify([rem.user_id], { actorId: null, taskId: rem.task_id, type: 'reminder', message: `Reminder: “${rem.title}”${rem.note ? `: ${rem.note}` : ''}` });
   }
   return due.length;
+}
+
+// ---- Reminders before a deadline (4 hours, 1 hour, 30 minutes, 5 minutes) ---------------------------------
+// Worked out from the task as it is now, so moving the deadline, adding a time or changing who's assigned needs
+// nothing else. A task with a date but no time counts as due at the end of the working day.
+export const END_OF_DAY = '18:00';
+const LATE = 10 * 60e3; // a reminder more than 10 minutes late (e.g. the server was off) is skipped, not sent stale
+const inWords = (ms) => {
+  const m = Math.max(1, Math.round(ms / 60e3));
+  if (m < 60) return `${m} minute${m === 1 ? '' : 's'}`;
+  const h = Math.round(m / 6) / 10;
+  return `${String(h).replace(/\.0$/, '')} hour${h === 1 ? '' : 's'}`;
+};
+const clock = (hm) => { const [h, m] = hm.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
+export const deadlineOf = (t) => zonedTime(t.due_date, t.due_time || END_OF_DAY);
+/** Sends the ones that are due now; returns when the next one is due (or NEVER). */
+export function deliverDeadlineReminders(at = Date.now()) {
+  const tasks = db.prepare(`SELECT id, title, status, creator_id, due_date, due_time, due_reminders FROM tasks
+    WHERE due_date IS NOT NULL AND status != 'done' AND due_reminders != '[]' AND due_date >= ?`).all(localDay(-1));
+  const sent = db.prepare('INSERT OR IGNORE INTO due_reminders_sent (task_id, minutes, due_at) VALUES (?, ?, ?)');
+  let next = NEVER;
+  for (const t of tasks) {
+    let mins = [];
+    try { mins = JSON.parse(t.due_reminders); } catch { continue; }
+    const due = deadlineOf(t), dueIso = new Date(due).toISOString();
+    for (const m of mins) {
+      const fire = due - m * 60e3;
+      if (fire > at) { next = Math.min(next, fire); continue; }
+      if (at - fire > LATE || at >= due) continue;
+      if (!sent.run(t.id, m, dueIso).changes) continue; // already sent for this deadline
+      // Everyone it's assigned to (unless they declined); nobody assigned: whoever created it
+      let who = db.prepare("SELECT user_id FROM task_assignees WHERE task_id = ? AND state != 'declined'").all(t.id).map((r) => r.user_id);
+      if (!who.length && t.creator_id) who = [t.creator_id];
+      if (!who.length) continue;
+      const when = t.due_time ? `at ${clock(t.due_time)}` : 'by the end of the day';
+      notify(who, { actorId: null, taskId: t.id, type: 'reminder', message: `⏰ “${t.title}” is due in ${inWords(due - at)} (${when})` });
+    }
+  }
+  return next;
 }
 
 // ---- Templates --------------------------------------------------------------
