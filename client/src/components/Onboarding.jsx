@@ -310,7 +310,7 @@ export function CallSettings() {
                 <b>{sum.text}</b>
                 <ul>
                   {[...new Map(test.map((r) => [r.kind, r])).values()].map((r) => (
-                    <li key={r.kind}>{r.ok ? '✓' : '✕'} {KIND_LABEL[r.kind]}{r.ok ? ` · ${r.ms} ms` : ` · ${r.error === 'Login refused' ? 'login refused (check the server keys)' : 'blocked here'}`}</li>
+                    <li key={r.kind}>{r.ok ? '✓' : '✕'} {KIND_LABEL[r.kind]}{r.ok ? ` · ${r.ms} ms` : ` · ${r.error || 'blocked here'}`}</li>
                   ))}
                 </ul>
               </div>
