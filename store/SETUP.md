@@ -61,28 +61,17 @@ Cloudflare has relay locations in many Indian cities, including Mumbai, Delhi, C
 
 Cloudflare includes a free monthly allowance of relayed data, then charges per GB. Check the current figures on the TURN page in the dashboard. Only the calls that can't connect directly use it. If your account asks for a card before you can create a TURN key, use Option C instead.
 
-### Option B: your own relay server (coturn)
+### Option B: your own relay on Oracle Cloud "Always Free" (recommended for heavy use)
 
-On any Linux server you already run (a small VPS in India works well):
-```
-sudo apt install coturn
-```
-In `/etc/turnserver.conf`:
-```
-use-auth-secret
-static-auth-secret=A-LONG-RANDOM-SECRET
-realm=agram
-listening-port=3478
-tls-listening-port=5349
-cert=/etc/letsencrypt/live/relay.yourdomain.in/fullchain.pem
-pkey=/etc/letsencrypt/live/relay.yourdomain.in/privkey.pem
-no-cli
-```
-Then set on the Agram server:
-```
-fly secrets set QC_TURN_URL="turn:relay.yourdomain.in:3478,turn:relay.yourdomain.in:3478?transport=tcp,turns:relay.yourdomain.in:5349" QC_TURN_SECRET="A-LONG-RANDOM-SECRET"
-```
-Open UDP and TCP 3478, TCP 5349, and UDP 49152–65535 in the server's firewall. Agram makes coturn logins from the shared secret itself, so you don't create users.
+A permanently free server in Mumbai or Hyderabad with about 10 TB of outgoing traffic a month. Sign-up needs a card for identity checking only; Always Free resources are not charged. Full steps: [`scripts/relay/ORACLE.md`](../scripts/relay/ORACLE.md). Summary:
+
+1. Create the Oracle account (home region **India West (Mumbai)** or **India South (Hyderabad)**; this can't be changed later).
+2. Create an **Ampere (VM.Standard.A1.Flex)** Ubuntu server, 2 OCPU / 12 GB, and open TCP 80, 443, 3478 and UDP 3478, 49152–65535 in its security list.
+3. In Cloudflare DNS add `relay` → the server's public IP, **DNS only** (grey cloud).
+4. On the server: `sudo bash setup-relay.sh relay.querocura.com you@querocura.com`
+5. Set the two values it prints (`QC_TURN_URL`, `QC_TURN_SECRET`) on the Agram server and restart Agram.
+
+Any other Linux server works the same way with the same script.
 
 ### Option C: Metered (free plan)
 
