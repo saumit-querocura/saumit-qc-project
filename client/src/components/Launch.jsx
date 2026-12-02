@@ -16,6 +16,11 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.10.0': [
+    ['phone', 'Calls connect from more places: the call relay can use Cloudflare, your own relay server and Metered together, and switches if one stops answering'],
+    ['lock', 'Admins can send every call through the relay, so nobody in a call sees anyone else\'s internet address (Settings → Calls)'],
+    ['check', 'New “Test the relay” button in Settings → Calls shows whether calls can get through from the network you are on'],
+  ],
   '2.9.0': [
     ['star', 'X-factor is now Agram: bring everything into focus. New logo, new colours, same app'],
     ['check', 'Your teams, tasks, chats, notebooks and settings are all still here, and updates keep arriving as before'],

@@ -38,24 +38,71 @@ fly secrets set QC_SMTP_HOST=smtp-relay.brevo.com QC_SMTP_PORT=587 QC_SMTP_USER=
 
 Keep the SMTP key private, like a password. If it ever leaks, delete it in Brevo (SMTP & API → SMTP) and generate a new one.
 
-## 2. Call relay (TURN) with Metered (free plan)
+## 2. Call relay (TURN)
 
-Most calls connect directly. A relay lets the rest (strict office firewalls, some mobile networks) connect too.
+Most calls connect directly. A relay lets the rest connect too: strict office firewalls, some mobile networks, hotel Wi-Fi. You can set up **more than one relay**. Each person's app gets all of them and uses whichever answers, so if one provider has a bad day, calls still connect.
+
+Agram makes a **separate short-lived login for each person** (12 hours by default; change it with `QC_TURN_TTL` in seconds). A login copied out of the app stops working by itself. Your provider keys stay on the server and are never sent to the app.
+
+### Option A: Cloudflare (recommended)
+
+Cloudflare has relay locations in many Indian cities, including Mumbai, Delhi, Chennai, Bengaluru, Hyderabad and Kolkata, and it reaches people through UDP, TCP and TLS on port 443.
+
+1. Sign in at **dash.cloudflare.com**. You can use the same account as your domain.
+2. Open **Realtime → TURN Server** (in some accounts it's under **Calls**), then **Create**. Name it `Agram`.
+3. Cloudflare shows a **Turn Token ID** and an **API Token**. Copy both now: the API token is shown only once.
+4. Set them on the server, never in the app or in chat:
+   ```
+   setx QC_CF_TURN_KEY_ID "TURN-TOKEN-ID"
+   setx QC_CF_TURN_TOKEN "API-TOKEN"
+   ```
+   In the cloud: `fly secrets set QC_CF_TURN_KEY_ID=... QC_CF_TURN_TOKEN=...`. Fully quit and restart the server.
+5. Open **Settings → Calls**. You should see a **Cloudflare** tag. Press **Test the relay from this network**.
+
+Cloudflare includes a free monthly allowance of relayed data, then charges per GB. Check the current figures on the TURN page in the dashboard. Only the calls that can't connect directly use it. If your account asks for a card before you can create a TURN key, use Option C instead.
+
+### Option B: your own relay server (coturn)
+
+On any Linux server you already run (a small VPS in India works well):
+```
+sudo apt install coturn
+```
+In `/etc/turnserver.conf`:
+```
+use-auth-secret
+static-auth-secret=A-LONG-RANDOM-SECRET
+realm=agram
+listening-port=3478
+tls-listening-port=5349
+cert=/etc/letsencrypt/live/relay.yourdomain.in/fullchain.pem
+pkey=/etc/letsencrypt/live/relay.yourdomain.in/privkey.pem
+no-cli
+```
+Then set on the Agram server:
+```
+fly secrets set QC_TURN_URL="turn:relay.yourdomain.in:3478,turn:relay.yourdomain.in:3478?transport=tcp,turns:relay.yourdomain.in:5349" QC_TURN_SECRET="A-LONG-RANDOM-SECRET"
+```
+Open UDP and TCP 3478, TCP 5349, and UDP 49152–65535 in the server's firewall. Agram makes coturn logins from the shared secret itself, so you don't create users.
+
+### Option C: Metered (free plan)
 
 1. Go to **metered.ca → TURN Server → Sign up** and choose the free plan.
-2. In the dashboard, open **TURN Server → Credentials** (or "Add credential"). Metered shows a list of servers and a **username** and **password**.
-3. **Easiest:** in Metered, open **Developers → API key**, copy it, and set your app's address (shown at the top, like `yourapp.metered.live`). Agram then fetches fresh, short-lived relay logins by itself:
+2. Open **Developers → API key** and copy it. Also note your app's address, shown at the top (like `yourapp.metered.live`).
+3. Set:
    ```
-   setx QC_METERED_DOMAIN "yourapp.metered.live"
-   setx QC_METERED_KEY "YOUR-API-KEY"
+   fly secrets set QC_METERED_DOMAIN=yourapp.metered.live QC_METERED_KEY=YOUR-API-KEY
    ```
-   (In the cloud: `fly secrets set QC_METERED_DOMAIN=yourapp.metered.live QC_METERED_KEY=...`.) Fully quit and reopen Agram, then check **Settings → Calls → Relay on**.
 
-   **Or, with a fixed login** (use the addresses Metered shows; this is the usual set):
-   ```
-   fly secrets set QC_TURN_URL="turn:global.relay.metered.ca:80,turn:global.relay.metered.ca:80?transport=tcp,turn:global.relay.metered.ca:443,turns:global.relay.metered.ca:443?transport=tcp" \
-                   QC_TURN_USER="USERNAME" QC_TURN_PASS="PASSWORD"
-   ```
-4. Test it: call someone who is on a different network, such as a phone on mobile data. The call should connect within a few seconds.
+Any other TURN service with a fixed username and password also works: `QC_TURN_URL`, `QC_TURN_USER` and `QC_TURN_PASS`.
 
-You can watch relay usage in the Metered dashboard. Check its current free allowance there; only the few calls that can't connect directly use it.
+### Both together
+
+Set Cloudflare and Metered (or your own coturn). Agram then uses both. **Settings → Calls** shows each provider and warns if one stops answering, and so does `/api/ops/status` (`call_relays`). A provider that fails is left alone for a short time, then tried again.
+
+### Privacy option: always use the relay
+
+In **Settings → Calls**, an admin can turn on **Always send calls through the relay**. Nobody in a call can then see anyone else's internet address, which can reveal their area or office. Calls may take a moment longer to start, and all call traffic counts against the relay allowance.
+
+### Check it
+
+Press **Test the relay from this network** in Settings → Calls. It tries each way of reaching the relay (UDP, TCP, TLS on port 443) and shows which work from where you are. Then call someone on a different network, such as a phone on mobile data. The call should connect within a few seconds. In the call, the connection badge shows **via relay** when the relay is carrying it.

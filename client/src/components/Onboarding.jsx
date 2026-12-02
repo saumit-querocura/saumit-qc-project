@@ -6,6 +6,7 @@ import { flags } from '../achievements.js';
 import { Icon, Modal } from './ui.jsx';
 import { appName } from '../brand.js';
 import { getLang } from '../i18n.js';
+import { testRelays, summarise, KIND_LABEL } from '../relayTest.js';
 
 const seen = (k) => { try { return localStorage.getItem(k) === '1'; } catch { return true; } };
 const mark = (k) => { try { localStorage.setItem(k, '1'); } catch { /* ignore */ } };
@@ -264,19 +265,64 @@ export function EmailSettings() {
   );
 }
 
-/** Settings → Calls (admins): is the call relay on? Without it, some calls between strict networks can't connect. */
+/** Settings → Calls: is the relay on, does it work from this network, and (admins) send every call through it. */
 export function CallSettings() {
-  const { isAdmin } = useStore();
+  const { isAdmin, toast } = useStore();
   const [cfg, setCfg] = useState(null);
-  useEffect(() => { if (isAdmin) api('/calls/config').then(setCfg).catch(() => {}); }, [isAdmin]);
-  if (!isAdmin || !cfg) return null;
+  const [test, setTest] = useState(null);
+  const load = () => api('/calls/config').then(setCfg).catch(() => {});
+  useEffect(() => { load(); }, [isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!cfg) return null;
+  const runTest = async () => {
+    setTest('running');
+    try { setTest(await testRelays(cfg.iceServers)); } catch { setTest([]); }
+  };
+  const setRelayOnly = async (on) => {
+    try {
+      await api('/calls/policy', { method: 'PUT', body: { relay_only: on } });
+      window.dispatchEvent(new Event('agram:calls-config'));
+      toast(on ? 'Every call now goes through the relay' : 'Calls connect directly when they can', 'success');
+      load();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+  const sum = Array.isArray(test) ? summarise(test) : null;
+  const names = { cloudflare: 'Cloudflare', coturn: 'Own relay server', turn: 'Relay server', metered: 'Metered' };
   return (
     <section className="panel">
-      <div className="panel-h"><h2 className="h3">Calls</h2><span className={`tag ${cfg.relay ? 'accent' : 'warn'}`}>{cfg.relay ? 'Relay on' : 'Relay off'}</span></div>
-      <div className="panel-b" style={{ display: 'grid', gap: 8 }}>
+      <div className="panel-h"><h2 className="h3">Calls</h2><span className={`tag ${cfg.relay ? 'accent' : 'warn'}`}>{cfg.relay ? (cfg.relay_only ? 'Always via relay' : 'Relay on') : 'Relay off'}</span></div>
+      <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
         {cfg.relay
           ? <span className="hint">Calls connect directly when they can, and through the relay when a network blocks direct calls, so they connect from anywhere.</span>
-          : <span className="hint">Most calls connect directly. Without a relay, calls between some strict office or mobile networks take long to connect or don't connect at all. Whoever runs the server can turn one on for free (see store/SETUP.md, “Call relay”).</span>}
+          : <span className="hint">Most calls connect directly. Without a relay, calls between some strict office or mobile networks take long to connect or don't connect at all.{isAdmin && ' Whoever runs the server can turn one on for free (store/SETUP.md, “Call relay”).'}</span>}
+        {isAdmin && cfg.providers?.length > 0 && (
+          <div className="relay-prov">
+            {cfg.providers.map((p) => (
+              <span key={p.name} className={`tag ${p.ok === false ? 'warn' : 'accent'}`} title={p.error || ''}>{p.ok === false ? '⚠' : '●'} {names[p.name] || p.name}{p.ok === false ? ': not answering' : ''}</span>
+            ))}
+            {cfg.providers.length > 1 && <span className="hint">If one stops answering, calls use the other.</span>}
+          </div>
+        )}
+        {cfg.relay && (
+          <div style={{ display: 'grid', gap: 8 }}>
+            <div><button className="btn sm" onClick={runTest} disabled={test === 'running'}>{test === 'running' ? 'Testing…' : 'Test the relay from this network'}</button></div>
+            {sum && (
+              <div className={`relay-test ${sum.tone}`} role="status">
+                <b>{sum.text}</b>
+                <ul>
+                  {[...new Map(test.map((r) => [r.kind, r])).values()].map((r) => (
+                    <li key={r.kind}>{r.ok ? '✓' : '✕'} {KIND_LABEL[r.kind]}{r.ok ? ` · ${r.ms} ms` : ` · ${r.error === 'Login refused' ? 'login refused (check the server keys)' : 'blocked here'}`}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+        {isAdmin && (
+          <label className="check-line adv">
+            <input type="checkbox" checked={!!cfg.relay_only} disabled={!cfg.relay} onChange={(e) => setRelayOnly(e.target.checked)} />
+            <span><b>Always send calls through the relay</b><small className="hint">Nobody in a call can see anyone else's internet address (which can reveal their area). Calls may start a moment slower and use the relay's allowance.</small></span>
+          </label>
+        )}
       </div>
     </section>
   );

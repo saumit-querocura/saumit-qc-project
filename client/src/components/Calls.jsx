@@ -208,12 +208,21 @@ export function CallLayer() {
     }
     return ice.current;
   };
-  useEffect(() => { loadIce(); const iv = setInterval(loadIce, 25 * 60e3); return () => clearInterval(iv); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    loadIce();
+    const iv = setInterval(loadIce, 25 * 60e3);
+    // An admin changed the relay policy: fetch fresh settings before the next call
+    const reset = () => { ice.current = null; loadIce(); };
+    window.addEventListener('agram:calls-config', reset);
+    return () => { clearInterval(iv); window.removeEventListener('agram:calls-config', reset); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** One connection per other person. The newer participant makes the offer. */
   const peerConnection = (uid) => {
     if (pcs.current.has(uid)) return pcs.current.get(uid);
-    const pc = new RTCPeerConnection({ iceServers: ice.current.iceServers, iceCandidatePoolSize: 4, bundlePolicy: 'max-bundle', rtcpMuxPolicy: 'require' });
+    // Relay-only (team policy): no direct paths, so nobody learns anyone else's internet address
+    const relayOnly = !!(ice.current.relay_only && ice.current.relay);
+    const pc = new RTCPeerConnection({ iceServers: ice.current.iceServers, iceTransportPolicy: relayOnly ? 'relay' : 'all', iceCandidatePoolSize: 4, bundlePolicy: 'max-bundle', rtcpMuxPolicy: 'require' });
     pcs.current.set(uid, pc);
     const ms = new MediaStream();
     streams.current.set(uid, ms);
@@ -453,6 +462,7 @@ export function CallLayer() {
 
   // ---- server events ----
   useEffect(() => subscribe(async ({ type, payload: p }) => {
+    if (type === 'calls:policy') { window.dispatchEvent(new Event('agram:calls-config')); return; }
     if (!type.startsWith('call:')) return;
     const c = callRef.current;
     if (type === 'call:incoming') {

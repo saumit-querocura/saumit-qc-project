@@ -3,13 +3,15 @@ import { Router, raw } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { db, DATA_DIR, currentTeamId, now, tx, purgeWal, sqlLocal, localDay } from '../db.js';
-import { sendToUserInTeam } from '../realtime.js';
+import { db, DATA_DIR, currentTeamId, now, tx, purgeWal, sqlLocal, localDay, getSetting, setSetting } from '../db.js';
+import { requireRole } from '../auth.js';
+import { iceServersFor, relayHealth, relayConfigured } from '../relay.js';
+import { sendToUserInTeam, broadcast } from '../realtime.js';
 import { pushToUser } from '../push.js';
 import { currentTeam } from '../db.js';
 import { pageAccess, searchPages } from './notebooks.js';
 import { seal, unseal } from '../security.js';
-import { getTask, logActivity, broadcastTask, notify, extractMentions, hydrate } from '../services.js';
+import { getTask, logActivity, broadcastTask, notify, extractMentions, hydrate, audit } from '../services.js';
 
 const r = Router();
 const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
@@ -358,30 +360,24 @@ export function relayTyping(userId, convId) {
 }
 
 // ---- calls -----------------------------------------------------------------
-/** STUN/TURN servers for calls. A TURN relay (QC_TURN_URL…) lets calls connect through strict office firewalls. */
-// Relay credentials from Metered's API (short-lived, recommended): QC_METERED_DOMAIN=yourapp.metered.live, QC_METERED_KEY=<API key>
-let metered = { at: 0, servers: null };
-async function meteredServers() {
-  const domain = process.env.QC_METERED_DOMAIN, key = process.env.QC_METERED_KEY;
-  if (!domain || !key) return null;
-  if (metered.servers && Date.now() - metered.at < 30 * 60e3) return metered.servers;
-  try {
-    const r = await fetch(`https://${domain.replace(/^https?:\/\//, '').replace(/\/.*$/, '')}/api/v1/turn/credentials?apiKey=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(5000) });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const list = await r.json();
-    if (!Array.isArray(list) || !list.length) throw new Error('no servers');
-    metered = { at: Date.now(), servers: list };
-  } catch (e) { console.error('Could not get call relay credentials from Metered:', e.message); }
-  return metered.servers;
-}
-export const relayConfigured = () => !!(process.env.QC_TURN_URL || (process.env.QC_METERED_DOMAIN && process.env.QC_METERED_KEY));
-
-r.get('/calls/config', async (_req, res) => {
-  const ice = [{ urls: (process.env.QC_STUN_URLS || 'stun:stun.l.google.com:19302,stun:stun.cloudflare.com:3478').split(',') }];
-  if (process.env.QC_TURN_URL) ice.push({ urls: process.env.QC_TURN_URL.split(','), username: process.env.QC_TURN_USER || '', credential: process.env.QC_TURN_PASS || '' });
-  const m = await meteredServers();
-  if (m) ice.push(...m.filter((x) => String(x.urls || x.url || '').startsWith('turn')));
-  res.json({ iceServers: ice, relay: ice.some((x) => [].concat(x.urls || []).some((u) => /^turns?:/.test(u))) });
+/** STUN plus every working relay (see relay.js), with short-lived logins made for this person. */
+const relayOnly = () => getSetting('relay_only', '0') === '1';
+r.get('/calls/config', async (req, res) => {
+  const ice = (await iceServersFor(`t${currentTeamId()}-u${req.user.id}`)).map(({ provider, ...s }) => s);
+  const isAdmin = req.user.role === 'admin';
+  res.json({
+    iceServers: ice,
+    relay: ice.some((x) => [].concat(x.urls || []).some((u) => /^turns?:/.test(u))),
+    relay_only: relayOnly(),
+    ...(isAdmin ? { providers: relayHealth() } : {}),
+  });
+});
+/** Admins: send every call through the relay. Nobody in a call then sees anyone else's internet address. */
+r.put('/calls/policy', requireRole('admin'), (req, res) => {
+  const on = !!req.body?.relay_only;
+  if (on && !relayConfigured()) return bad(res, 'Set up a call relay on the server first (see the setup guide), or calls could not connect.');
+  if (on !== relayOnly()) { setSetting('relay_only', on ? '1' : '0'); audit(req, on ? 'policy.calls_relay_only' : 'policy.calls_direct_allowed'); broadcast('calls:policy', { relay_only: on }); }
+  res.json({ relay_only: on });
 });
 
 /** Record a call in its chat (called by the realtime layer). */
@@ -391,6 +387,7 @@ export function logCall(convId, userId, data) {
   const m = postMessage(c, userId, { kind: 'call', body: data.video ? 'Video call' : 'Voice call', data });
   announce(c, m);
 }
+export { relayConfigured };
 export { isMember as isConversationMember, memberIds as conversationMemberIds };
 export const conversationById = (id) => db.prepare('SELECT * FROM conversations WHERE id = ?').get(Number(id));
 export const directChatWith = (a, b) => {

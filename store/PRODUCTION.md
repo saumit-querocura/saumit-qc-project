@@ -21,7 +21,7 @@ The server lists anything missing in its log at start-up (`[setup] … not ready
 |---|---|---|
 | `QC_PUBLIC_URL` | Password-reset links | `store/SETUP.md` |
 | `QC_SMTP_HOST`, `QC_SMTP_PORT`, `QC_SMTP_USER`, `QC_SMTP_PASS`, `QC_MAIL_FROM` | Password-reset email (Brevo, free) | `store/SETUP.md` §1 |
-| `QC_METERED_DOMAIN`, `QC_METERED_KEY` | Calls on strict networks | `store/SETUP.md` §2 |
+| `QC_CF_TURN_KEY_ID`, `QC_CF_TURN_TOKEN` (Cloudflare), and/or `QC_TURN_URL` + `QC_TURN_SECRET` (coturn), `QC_METERED_DOMAIN` + `QC_METERED_KEY` | Calls on strict networks; several relays can run together | `store/SETUP.md` §2 |
 | `QC_S3_ENDPOINT`, `QC_S3_BUCKET`, `QC_S3_REGION`, `QC_S3_KEY_ID`, `QC_S3_SECRET`, `QC_BACKUP_KEY` | Encrypted off-site backups | §3 below |
 | `QC_OPS_TOKEN` | Your private status page | §4 below |
 | `QC_DATA_KEY` | The key that encrypts uploaded files and two-step secrets. **Set it as a secret and keep a copy in your password manager**: without it, uploaded files can't be opened. If it isn't set, the server makes one in `<data>/.data-key`. | §5 below |
@@ -86,14 +86,14 @@ The server lists anything missing in its log at start-up (`[setup] … not ready
 | Done | Delete my account (Settings), permanent delete of anything, backups replaced within 14 days. | ✅ |
 | Done | **Download my data** (Settings → Your data): everything about the person in every team, as one file. | ✅ new |
 | Done | Privacy policy has a section for India's DPDP Act 2023: rights, Grievance Officer, Data Protection Board. | ✅ new |
-| You | **Name a Grievance Officer** (required in India) and **replace `privacy@querocura.com`** in `client/public/privacy.html` and `terms.html` with a real mailbox someone reads. | Waiting |
+| Done | Grievance Officer named on the privacy page (Udantika Dhar, CEO): `grievance@querocura.com`, plus `privacy@querocura.com` for questions. Both are ImprovMX aliases; test them now and then. | ✅ new |
 | You | Have someone at QueroCura read the privacy policy and terms (they are a good start, not legal advice). | Waiting |
 
 ## 7. Code health
 
 | | Item | Status |
 |---|---|---|
-| Done | 64 automated tests run on every push. | ✅ |
+| Done | 67 automated tests run on every push. | ✅ |
 | Done | Every push checks dependencies for known security problems (`npm audit`). | ✅ new |
 | Done | Dependabot opens weekly pull requests for updates. | ✅ new |
 | Done | Signed desktop updates (signature checked before installing). | ✅ |
