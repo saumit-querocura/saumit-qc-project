@@ -22,7 +22,7 @@ before(async () => {
   fs.writeFileSync(path.join(client, 'index.html'), '<title>APP</title>');
   fs.writeFileSync(path.join(client, 'home.html'), '<title>SITE</title>');
   fs.writeFileSync(path.join(client, 'assets', 'a.js'), 'x');
-  server = spawn(process.execPath, ['--no-warnings', 'src/index.js'], { env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: path.join(dir, 'data'), QC_CLIENT_DIR: client, QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_PUBLIC_URL: 'https://agram.example.in' }, stdio: 'ignore' });
+  server = spawn(process.execPath, ['--no-warnings', 'src/index.js'], { env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: path.join(dir, 'data'), QC_CLIENT_DIR: client, QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_PUBLIC_URL: 'https://agram.example.in', QC_VERIFY_EMAIL: 'off' }, stdio: 'ignore' });
   for (let i = 0; i < 60; i++) { try { if ((await get('/api/health')).status === 200) return; } catch { /* starting */ } await new Promise((r) => setTimeout(r, 100)); }
   throw new Error('server did not start');
 });
@@ -49,8 +49,27 @@ test('links for the app still open the app', async () => {
   assert.equal(slash.headers.location, '/app?signup=1');
 });
 
-test('on the office network (other addresses) the front page is the app, as before', async () => {
-  for (const host of [`127.0.0.1:${PORT}`, `192.168.1.20:${PORT}`, 'localhost']) assert.match((await get('/', host)).body, /APP/, host);
+test('any public domain shows the website; the office network (IPs, computer names, .local) gets the app', async () => {
+  for (const host of ['laptop-n88.tail37cd2d.ts.net', 'www.agram.example.in']) assert.match((await get('/', host)).body, /SITE/, host);
+  for (const host of [`127.0.0.1:${PORT}`, `192.168.1.20:${PORT}`, 'localhost', 'desktop-abc:4300', 'office-pc.local', '[::1]']) assert.match((await get('/', host)).body, /APP/, host);
+});
+
+test("strangers on the public address never learn a team's name; the office network still can", async () => {
+  const post = (p, body, token) => new Promise((resolve, reject) => {
+    const data = JSON.stringify(body);
+    const r = http.request({ host: '127.0.0.1', port: PORT, path: p, method: 'POST', headers: { Host: `127.0.0.1:${PORT}`, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), ...(token ? { Authorization: `Bearer ${token}` } : {}) } }, (res) => {
+      let b = ''; res.on('data', (d) => { b += d; }); res.on('end', () => resolve(JSON.parse(b || '{}')));
+    });
+    r.on('error', reject); r.end(data);
+  });
+  const reg = await post('/api/auth/register', { name: 'Founder', email: 'f@x.in', password: 'silver kite orange' });
+  await post('/api/teams', { name: 'Secret Founding Team' }, reg.token);
+  const pub = JSON.parse((await get('/api/health', 'agram.example.in')).body);
+  assert.equal(pub.team, null);
+  assert.equal(pub.team_id, null);
+  assert.ok(!JSON.stringify(pub).includes('Secret'));
+  const lan = JSON.parse((await get('/api/health', `192.168.1.20:${PORT}`)).body);
+  assert.equal(lan.team, 'Secret Founding Team', 'older desktop apps on the office network still find their team');
 });
 
 test('built files keep long caching; the API is untouched', async () => {
