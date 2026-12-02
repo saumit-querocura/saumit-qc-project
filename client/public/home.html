@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agram: tasks, chat, calls and notebooks for teams in India</title>
+<meta name="description" content="Agram brings your team's tasks, chat, video calls and notebooks into one fast, private app. Works in Hindi and English, offline, on Windows and in any browser.">
+<link rel="canonical" href="https://agram.querocura.com/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#0b1437">
+<meta name="application-name" content="Agram">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/site/img/mark.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Agram">
+<meta property="og:locale" content="en_IN">
+<meta property="og:url" content="https://agram.querocura.com/">
+<meta property="og:title" content="Agram: bring everything into focus">
+<meta property="og:description" content="Tasks, chat, video calls and notebooks for your team, in one fast and private app. Hindi and English, works offline.">
+<meta property="og:image" content="https://agram.querocura.com/site/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Agram team board with tasks for a festive campaign, next to a team chat on a phone">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Agram: bring everything into focus">
+<meta name="twitter:description" content="Tasks, chat, video calls and notebooks for your team, in one fast and private app.">
+<meta name="twitter:image" content="https://agram.querocura.com/site/img/og.jpg">
+
+<link rel="preload" href="/site/fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/site/fonts/manrope-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/site/img/board.webp" as="image" type="image/webp" fetchpriority="high">
+<link rel="stylesheet" href="/site/site.css">
+<script src="/site/site.js" defer></script>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://querocura.com/#org",
+      "name": "QueroCura",
+      "url": "https://querocura.com/",
+      "logo": "https://agram.querocura.com/icons/icon-512.png",
+      "contactPoint": [{ "@type": "ContactPoint", "contactType": "customer support", "email": "privacy@querocura.com", "areaServed": "IN", "availableLanguage": ["English", "Hindi"] }]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://agram.querocura.com/#website",
+      "url": "https://agram.querocura.com/",
+      "name": "Agram",
+      "inLanguage": "en-IN",
+      "publisher": { "@id": "https://querocura.com/#org" }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://agram.querocura.com/#app",
+      "name": "Agram",
+      "description": "Tasks, chat, video calls and notebooks for teams, in one app. Works in Hindi and English, offline, on Windows and in any browser.",
+      "url": "https://agram.querocura.com/",
+      "applicationCategory": "BusinessApplication",
+      "applicationSubCategory": "Team collaboration",
+      "operatingSystem": "Windows 10, Windows 11, Web browser",
+      "inLanguage": ["en-IN", "hi-IN"],
+      "downloadUrl": "https://github.com/saumit-querocura/saumit-qc-project/releases/latest/download/Agram-Setup.exe",
+      "screenshot": [
+        "https://agram.querocura.com/site/img/board.webp",
+        "https://agram.querocura.com/site/img/chat.webp",
+        "https://agram.querocura.com/site/img/notebook.webp",
+        "https://agram.querocura.com/site/img/insights.webp"
+      ],
+      "featureList": [
+        "Team board with list, calendar and timeline views",
+        "Team chat and direct messages",
+        "Voice and video calls with screen sharing",
+        "Notebooks with end-to-end encrypted locked pages",
+        "Hindi and English interface",
+        "Works offline",
+        "Two-step sign-in with an email code"
+      ],
+      "publisher": { "@id": "https://querocura.com/#org" }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://agram.querocura.com/#faq",
+      "mainEntity": [
+        { "@type": "Question", "name": "Does Agram work in Hindi?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Everyone can choose Hindi or English for the interface in Settings, and voice typing understands both Hindi and Indian English." } },
+        { "@type": "Question", "name": "Can my team use Agram on phones?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Agram works in any modern phone browser and can be added to the home screen like an app, with notifications for messages, tasks and calls." } },
+        { "@type": "Question", "name": "Does Agram work without internet?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Agram keeps a copy of your team's work on your device, so it opens offline. Changes you make offline are sent automatically when the connection is back." } },
+        { "@type": "Question", "name": "Will video calls work from an office network?", "acceptedAnswer": { "@type": "Answer", "text": "Calls connect directly when they can. When an office firewall or mobile network blocks that, Agram routes the call through a relay, including over port 443, which most firewalls allow." } },
+        { "@type": "Question", "name": "How is our data protected?", "acceptedAnswer": { "@type": "Answer", "text": "Two-step sign-in, a list of signed-in devices, an audit log for admins, uploaded files encrypted on the server with AES-256-GCM, and notebook pages you can lock with end-to-end encryption. People can download or delete their data at any time, in line with India's DPDP Act." } },
+        { "@type": "Question", "name": "How do I invite my team?", "acceptedAnswer": { "@type": "Answer", "text": "Create a team and share its invite link by email or WhatsApp. People join in a minute, and admins choose who can manage tasks and settings." } }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav" id="top">
+  <div class="wrap nav-in">
+    <a class="brand" href="/" aria-label="Agram home">
+      <img src="/site/img/mark.webp" width="32" height="32" alt="">
+      <span>Agram</span>
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#india">Made for India</a>
+      <a href="#security">Security</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="nav-cta">
+      <a class="btn ghost-light sm" href="/app">Sign in</a>
+      <a class="btn primary sm hide-sm" href="/app?signup=1">Get started</a>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Menu"><span></span><span></span></button>
+    </div>
+  </div>
+  <div class="mobile-menu" id="mobile-menu" hidden>
+    <a href="#features">Features</a><a href="#india">Made for India</a><a href="#security">Security</a><a href="#faq">FAQ</a>
+    <a class="btn primary" href="/app?signup=1">Get started</a>
+  </div>
+</header>
+
+<main id="main">
+  <!-- HERO -->
+  <section class="hero">
+    <div class="glow g1" aria-hidden="true"></div><div class="glow g2" aria-hidden="true"></div>
+    <div class="wrap hero-in">
+      <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Tasks · Chat · Calls · Notebooks</p>
+      <h1>Bring everything <span class="grad">into focus.</span></h1>
+      <p class="lead">Agram puts your team's tasks, conversations, video calls and notes in one calm, fast app. In Hindi or English, on Windows, in any browser, and even offline.</p>
+      <div class="hero-cta">
+        <a class="btn primary lg" href="/app?signup=1">Start your team <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <a class="btn ghost-light lg" href="https://github.com/saumit-querocura/saumit-qc-project/releases/latest/download/Agram-Setup.exe" rel="nofollow">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 5.5 10 4.5v7H3zM11 4.4 21 3v8.5H11zM3 12.5h7v7l-7-1zM11 12.5h10V21l-10-1.4z"/></svg>
+          Download for Windows</a>
+      </div>
+      <ul class="proof" aria-label="Highlights">
+        <li>🇮🇳 Hindi &amp; English</li><li>🔒 Encrypted files &amp; locked pages</li><li>📶 Works offline</li><li>🖥️ Windows app &amp; web</li>
+      </ul>
+
+      <div class="stage">
+        <div class="theme-switch" role="group" aria-label="Preview theme">
+          <button type="button" class="on" data-theme-img="/site/img/board.webp" aria-pressed="true">Light</button>
+          <button type="button" data-theme-img="/site/img/boarddark.webp" aria-pressed="false">Dark</button>
+        </div>
+        <figure class="window">
+          <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>agram.querocura.com</span></div>
+          <img id="hero-img" src="/site/img/board.webp" width="1600" height="1000" fetchpriority="high" decoding="async" alt="Agram team board: tasks for a Diwali campaign, website relaunch and client onboarding, arranged in Backlog, To do, In progress, In review and Done">
+        </figure>
+        <figure class="phone">
+          <img src="/site/img/phone.webp" width="520" height="1125" loading="lazy" decoding="async" alt="Agram on a phone: a team chat planning a festive launch">
+        </figure>
+        <div class="chip c1" aria-hidden="true">✅ Booking page is live</div>
+        <div class="chip c2" aria-hidden="true">📞 Call at 3 pm</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STRIP -->
+  <section class="strip" aria-label="Where Agram works">
+    <div class="wrap strip-in">
+      <span>Works on</span>
+      <b>Windows 10 &amp; 11</b><b>Chrome</b><b>Edge</b><b>Firefox</b><b>Safari</b><b>Android &amp; iPhone browsers</b>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="section" id="features">
+    <div class="wrap">
+      <p class="kicker">One app instead of five</p>
+      <h2>Everything your team does, in one place</h2>
+      <p class="sub">Stop jumping between a task tracker, WhatsApp groups, a meeting app and shared documents. In Agram they're connected: mention a task in chat, call from a conversation, link notes to work.</p>
+
+      <div class="tabs" data-tabs>
+        <div class="tablist" role="tablist" aria-label="Features">
+          <button role="tab" id="t-tasks" aria-controls="p-tasks" aria-selected="true">Tasks</button>
+          <button role="tab" id="t-chat" aria-controls="p-chat" aria-selected="false" tabindex="-1">Messages</button>
+          <button role="tab" id="t-notes" aria-controls="p-notes" aria-selected="false" tabindex="-1">Notebooks</button>
+          <button role="tab" id="t-insights" aria-controls="p-insights" aria-selected="false" tabindex="-1">Insights</button>
+        </div>
+
+        <div class="panel" role="tabpanel" id="p-tasks" aria-labelledby="t-tasks">
+          <div class="panel-text">
+            <h3>Tasks that actually move forward</h3>
+            <p>A team board with List, Calendar and Timeline views. Give every task an owner, a due date or a from–to period, a checklist and a progress bar.</p>
+            <ul class="ticks">
+              <li>My Day: pick the few things that matter today</li>
+              <li>Recurring tasks, subtasks and "blocked by" links</li>
+              <li>Accept or decline what's assigned to you</li>
+              <li>Time tracking and at-risk warnings before deadlines slip</li>
+            </ul>
+          </div>
+          <img src="/site/img/board.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram team board with urgent, at-risk and blocked tasks highlighted">
+        </div>
+
+        <div class="panel" role="tabpanel" id="p-chat" aria-labelledby="t-chat">
+          <div class="panel-text">
+            <h3>Chat and calls, right next to the work</h3>
+            <p>Group chats and direct messages with reactions, files and @mentions. Start a voice or video call from any chat, share your screen, and it connects even through strict office networks.</p>
+            <ul class="ticks">
+              <li>HD video, a data saver for mobile networks, screen sharing</li>
+              <li>Voice typing in Hindi and Indian English</li>
+              <li>Notifications for messages and calls, even when Agram is closed</li>
+              <li>Search across every chat, task and file</li>
+            </ul>
+          </div>
+          <img src="/site/img/chat.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram group chat for a Diwali launch with a call button at the top">
+        </div>
+
+        <div class="panel" role="tabpanel" id="p-notes" aria-labelledby="t-notes">
+          <div class="panel-text">
+            <h3>Notebooks your team will actually keep up to date</h3>
+            <p>Pages with headings, checklists, tables and images. Type <kbd>/</kbd> for anything. Share a notebook with the whole team or just a few people.</p>
+            <ul class="ticks">
+              <li>Templates for meeting notes, plans and playbooks</li>
+              <li>Full version history: see and restore any earlier version</li>
+              <li>Lock a page with a passphrase: end-to-end encrypted</li>
+              <li>Export to Markdown or PDF</li>
+            </ul>
+          </div>
+          <img src="/site/img/notebook.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram notebook page with a 30-day client onboarding checklist">
+        </div>
+
+        <div class="panel" role="tabpanel" id="p-insights" aria-labelledby="t-insights">
+          <div class="panel-text">
+            <h3>See how the team is doing, without asking</h3>
+            <p>Open, overdue and finished work at a glance, who's overloaded, and what changed. A daily digest by email keeps everyone in the loop.</p>
+            <ul class="ticks">
+              <li>Team workload and status breakdown</li>
+              <li>Activity feed and morning brief email</li>
+              <li>Delegated view: everything you've handed to others</li>
+              <li>Saved views and filters for every board</li>
+            </ul>
+          </div>
+          <img src="/site/img/insights.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram Insights: open, in-progress, overdue and completed tasks with team workload">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GRID -->
+  <section class="section alt" aria-labelledby="more-h">
+    <div class="wrap">
+      <h2 id="more-h">The little things that make a big difference</h2>
+      <div class="grid">
+        <article class="card"><div class="ic" aria-hidden="true">📶</div><h3>Works offline</h3><p>Agram opens without internet and shows your latest work. Changes wait in an outbox and go out the moment you're back online.</p></article>
+        <article class="card"><div class="ic" aria-hidden="true">🎨</div><h3>Your brand, your colours</h3><p>Each team can set its own name, logo and colours, so Agram feels like your company's own tool.</p></article>
+        <article class="card"><div class="ic" aria-hidden="true">🧭</div><h3>Simple mode</h3><p>One switch hides everything but the essentials. Perfect for colleagues who just need their tasks and chats.</p></article>
+        <article class="card"><div class="ic" aria-hidden="true">🔎</div><h3>Search everything</h3><p>Tasks, messages, files, notebook pages and people, from one search box. Press <kbd>Ctrl</kbd> + <kbd>K</kbd>.</p></article>
+        <article class="card"><div class="ic" aria-hidden="true">🚀</div><h3>Ready-made starters</h3><p>Start with a template for marketing, events, software, office admin, clinics, or GST and TDS deadlines.</p></article>
+        <article class="card"><div class="ic" aria-hidden="true">⌨️</div><h3>Fast for power users</h3><p>Keyboard shortcuts for everything, a command palette, focus sessions and saved views.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- INDIA -->
+  <section class="section" id="india">
+    <div class="wrap split">
+      <div>
+        <p class="kicker">Made for India</p>
+        <h2>Built around how Indian teams really work</h2>
+        <ul class="ticks big">
+          <li><b>हिन्दी या English:</b> everyone picks their own language</li>
+          <li><b>Monday-to-Saturday weeks</b> and your team's own holiday list, with warnings when a deadline lands on a day off</li>
+          <li><b>Festival calendar:</b> add national holidays and suggested festival dates in one click</li>
+          <li><b>GST &amp; TDS starter:</b> monthly and quarterly filing deadlines as ready-made tasks</li>
+          <li><b>Invite on WhatsApp:</b> share your team's invite link where your team already is</li>
+          <li><b>Dates, times and numbers</b> in Indian format</li>
+        </ul>
+      </div>
+      <figure class="shot tilt">
+        <img src="/site/img/hindi.webp" width="1400" height="542" loading="lazy" decoding="async" alt="Agram home screen in Hindi greeting the user with नमस्ते">
+      </figure>
+    </div>
+  </section>
+
+  <!-- SECURITY -->
+  <section class="section dark" id="security">
+    <div class="glow g3" aria-hidden="true"></div>
+    <div class="wrap">
+      <p class="kicker light">Security &amp; privacy</p>
+      <h2>Your team's work stays your team's</h2>
+      <p class="sub light">Protection is switched on from day one, not hidden in an expensive plan.</p>
+      <div class="grid sec">
+        <article class="card glass"><h3>Two-step sign-in</h3><p>A 6-digit code by email, no extra app needed. Or use an authenticator app with recovery codes. Admins can require it for everyone.</p></article>
+        <article class="card glass"><h3>Encrypted files</h3><p>Every uploaded file is encrypted on the server with AES-256-GCM, and backups are encrypted before they leave it.</p></article>
+        <article class="card glass"><h3>Locked pages</h3><p>Lock a notebook page with a passphrase. It's encrypted on your device, so not even the server can read it.</p></article>
+        <article class="card glass"><h3>Devices &amp; audit log</h3><p>See and sign out signed-in devices, get an email on a new sign-in, and let admins review every security change.</p></article>
+        <article class="card glass"><h3>DPDP Act ready</h3><p>Download all your data or delete your account at any time. A named Grievance Officer answers within 30 days.</p></article>
+        <article class="card glass"><h3>Signed updates</h3><p>The Windows app checks every update's digital signature before installing it.</p></article>
+      </div>
+      <p class="fine"><a href="/privacy.html">Read our privacy policy</a></p>
+    </div>
+  </section>
+
+  <!-- ACCESSIBILITY -->
+  <section class="section" aria-labelledby="ease-h">
+    <div class="wrap split rev">
+      <figure class="shot">
+        <img src="/site/img/home.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram home screen with a daily greeting, streaks and a getting-started checklist">
+      </figure>
+      <div>
+        <p class="kicker">Easy for everyone</p>
+        <h2 id="ease-h">Comfortable for every person on your team</h2>
+        <p class="sub">From interns to directors, from sharp eyes to tired ones.</p>
+        <ul class="ticks big">
+          <li>Bigger text, high contrast and a very readable font in one tap</li>
+          <li>Less motion for people who prefer it</li>
+          <li>Full keyboard use and screen reader support</li>
+          <li>Speak instead of type, in Hindi or English</li>
+          <li>Light and dark themes</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="section alt" id="faq">
+    <div class="wrap narrow">
+      <h2>Questions, answered</h2>
+      <details><summary>Does Agram work in Hindi?</summary><p>Yes. Everyone can choose Hindi or English for the interface in Settings, and voice typing understands both Hindi and Indian English.</p></details>
+      <details><summary>Can my team use Agram on phones?</summary><p>Yes. Agram works in any modern phone browser and can be added to the home screen like an app, with notifications for messages, tasks and calls.</p></details>
+      <details><summary>Does Agram work without internet?</summary><p>Yes. Agram keeps a copy of your team's work on your device, so it opens offline. Changes you make offline are sent automatically when the connection is back.</p></details>
+      <details><summary>Will video calls work from an office network?</summary><p>Calls connect directly when they can. When an office firewall or mobile network blocks that, Agram routes the call through a relay, including over port 443, which most firewalls allow.</p></details>
+      <details><summary>How is our data protected?</summary><p>Two-step sign-in, a list of signed-in devices, an audit log for admins, uploaded files encrypted on the server with AES-256-GCM, and notebook pages you can lock with end-to-end encryption. People can download or delete their data at any time, in line with India's DPDP Act.</p></details>
+      <details><summary>How do I invite my team?</summary><p>Create a team and share its invite link by email or WhatsApp. People join in a minute, and admins choose who can manage tasks and settings.</p></details>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="cta">
+    <div class="wrap cta-in">
+      <img src="/site/img/mark.webp" width="64" height="64" alt="" loading="lazy">
+      <h2>Bring your team into focus today</h2>
+      <p>Set up your team in two minutes. Invite people with a link.</p>
+      <div class="hero-cta center">
+        <a class="btn white lg" href="/app?signup=1">Start your team</a>
+        <a class="btn ghost-light lg" href="https://github.com/saumit-querocura/saumit-qc-project/releases/latest/download/Agram-Setup.exe" rel="nofollow">Download for Windows</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div>
+      <a class="brand dark-text" href="/"><img src="/site/img/mark.webp" width="28" height="28" alt="" loading="lazy"><span>Agram</span></a>
+      <p>Bring everything into focus.<br>A product of QueroCura.</p>
+    </div>
+    <nav aria-label="Footer">
+      <a href="/app">Sign in</a>
+      <a href="/privacy.html">Privacy policy</a>
+      <a href="/terms.html">Terms of service</a>
+      <a href="mailto:grievance@querocura.com">Grievance Officer</a>
+    </nav>
+    <p class="copy">© <span data-year>2026</span> QueroCura. All rights reserved.</p>
+  </div>
+</footer>
+</body>
+</html>

@@ -26,6 +26,7 @@ The server lists anything missing in its log at start-up (`[setup] … not ready
 | `QC_OPS_TOKEN` | Your private status page | §4 below |
 | `QC_DATA_KEY` | The key that encrypts uploaded files and two-step secrets. **Set it as a secret and keep a copy in your password manager**: without it, uploaded files can't be opened. If it isn't set, the server makes one in `<data>/.data-key`. | §5 below |
 | `QC_TRUST_PROXY=1` | Already set in `fly.toml` | – |
+| `QC_LANDING=off` | Optional. The website (`client/public/home.html`) shows at the front page of `QC_PUBLIC_URL`'s address; the app is at `/app`. Set this to show the app at `/` instead. | – |
 
 ## 3. Backups
 

@@ -1056,13 +1056,37 @@ const clientDist = process.env.QC_CLIENT_DIR || path.resolve(__dirname, '../../c
 if (fs.existsSync(clientDist)) {
   express.static.mime.define({ 'application/manifest+json': ['webmanifest'] });
   // Built files have content hashes in their names, so browsers can keep them for a year; the page itself is always fresh
+  // The website (home.html) greets visitors at the public address (QC_PUBLIC_URL, e.g. https://agram.querocura.com/);
+  // the app itself lives at /app. Links that carry something for the app (?reset=, ?join=, /join/…) still open the app,
+  // and on the office network (an IP address, localhost) "/" is the app as before. QC_LANDING=off turns the website off.
+  const LANDING = path.join(clientDist, 'home.html');
+  const APP_PAGE = path.join(clientDist, 'index.html');
+  const landingHost = (() => { try { return new URL(process.env.QC_PUBLIC_URL).hostname.toLowerCase(); } catch { return null; } })();
+  const showLanding = (req) => process.env.QC_LANDING !== 'off' && !!landingHost && String(req.hostname || '').toLowerCase() === landingHost
+    && !Object.keys(req.query || {}).length && fs.existsSync(LANDING);
+  const sendApp = (res) => { res.setHeader('X-Agram-Page', 'app'); res.setHeader('X-Robots-Tag', 'noindex'); res.setHeader('Cache-Control', 'no-cache'); res.sendFile(APP_PAGE); };
+  app.get(['/', '/index.html'], (req, res, next) => {
+    if (!showLanding(req)) return next();
+    res.setHeader('X-Agram-Page', 'site');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(LANDING);
+  });
+  app.get('/home.html', (req, res, next) => (showLanding(req) ? res.redirect(301, '/') : next()));
+  // /app/ would break the page's relative links, so it becomes /app (keeping anything after "?")
+  app.get('/app', (req, res) => {
+    const [p, q] = req.originalUrl.split(/\?(.*)/s);
+    if (p.endsWith('/')) return res.redirect(301, '/app' + (q !== undefined ? `?${q}` : '')); // express also routes /app/ here
+    sendApp(res);
+  });
   app.use(express.static(clientDist, {
+    index: false,
     setHeaders: (res, file) => {
       if (/[\\/]assets[\\/]/.test(file)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      else if (/[\\/]site[\\/](img|fonts)[\\/]/.test(file)) res.setHeader('Cache-Control', 'public, max-age=86400');
       else res.setHeader('Cache-Control', 'no-cache');
     },
   }));
-  app.get('*', (_req, res) => res.sendFile(path.join(clientDist, 'index.html')));
+  app.get('*', (_req, res) => sendApp(res));
 }
 
 app.use((err, _req, res, _next) => {

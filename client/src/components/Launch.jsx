@@ -16,6 +16,10 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.11.0': [
+    ['star', 'Agram has a website: your public address now greets visitors with a tour of Agram, and the app itself is at /app (sign-in, invite and reset links work as before)'],
+    ['check', '“Test the relay” in Settings → Calls now says why a relay refused, for example a disabled key, instead of just “blocked”'],
+  ],
   '2.10.0': [
     ['phone', 'Calls connect from more places: the call relay can use Cloudflare, your own relay server and Metered together, and switches if one stops answering'],
     ['lock', 'Admins can send every call through the relay, so nobody in a call sees anyone else\'s internet address (Settings → Calls)'],
