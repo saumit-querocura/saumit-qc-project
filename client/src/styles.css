@@ -2008,3 +2008,7 @@ h3.h4 { font-size: calc(14px * var(--fs, 1)); }
 .due-rem-opt:hover { color: var(--ink); border-color: var(--accent); }
 .due-rem-opt.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .due-rem-hint { font-size: calc(12px * var(--fs, 1)); }
+
+/* Sign-in: this computer is hosting its own team server */
+.host-here-note { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--line-strong); border-left: 4px solid var(--amber); border-radius: 10px; background: var(--surface-2); }
+.host-here-note .btn { justify-self: start; }
