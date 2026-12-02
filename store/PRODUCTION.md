@@ -86,14 +86,14 @@ The server lists anything missing in its log at start-up (`[setup] … not ready
 | Done | Delete my account (Settings), permanent delete of anything, backups replaced within 14 days. | ✅ |
 | Done | **Download my data** (Settings → Your data): everything about the person in every team, as one file. | ✅ new |
 | Done | Privacy policy has a section for India's DPDP Act 2023: rights, Grievance Officer, Data Protection Board. | ✅ new |
-| You | **Name a Grievance Officer** (required in India) and **replace `privacy@querocura.com`** in `client/public/privacy.html` and `terms.html` with a real mailbox someone reads. | Waiting |
+| Done | Grievance Officer named on the privacy page (Udantika Dhar, CEO): `grievance@querocura.com`, plus `privacy@querocura.com` for questions. Both are ImprovMX aliases; test them now and then. | ✅ new |
 | You | Have someone at QueroCura read the privacy policy and terms (they are a good start, not legal advice). | Waiting |
 
 ## 7. Code health
 
 | | Item | Status |
 |---|---|---|
-| Done | 64 automated tests run on every push. | ✅ |
+| Done | 67 automated tests run on every push. | ✅ |
 | Done | Every push checks dependencies for known security problems (`npm audit`). | ✅ new |
 | Done | Dependabot opens weekly pull requests for updates. | ✅ new |
 | Done | Signed desktop updates (signature checked before installing). | ✅ |
