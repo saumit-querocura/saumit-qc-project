@@ -553,7 +553,17 @@ export function Login() {
         if (r.used_recovery_code) setTimeout(() => window.dispatchEvent(new CustomEvent('qc:toast', { detail: 'You used a recovery code. Each one works once: make new ones in Settings → Security if you are running low.' })), 1500);
       } else {
         const body = mode === 'login' ? { email: f.email, password: f.password } : { ...f, invite_code: parseInviteCode(f.invite_code) || undefined };
-        r = await api(mode === 'login' ? '/auth/login' : '/auth/register', { method: 'POST', body });
+        try {
+          r = await api(mode === 'login' ? '/auth/login' : '/auth/register', { method: 'POST', body });
+        } catch (e1) {
+          // Windows app pointed at another server (an old address, or this computer hosting its own after a
+          // reinstall): if the account works on the team's main address, use that instead of "wrong password".
+          if (!(mode === 'login' && desktop && BUILT_IN_SERVER && getServerUrl() !== BUILT_IN_SERVER && e1.status === 401)) throw e1;
+          const before = getServerUrl();
+          setServerUrl(BUILT_IN_SERVER);
+          try { r = await api('/auth/login', { method: 'POST', body, retries: 0 }); } catch { setServerUrl(before); throw e1; }
+          window.dispatchEvent(new CustomEvent('qc:toast', { detail: `Found your account at ${BUILT_IN_SERVER.replace(/^https?:\/\//, '')}: this app now uses your team's main address.` }));
+        }
         // Two-step sign-in is on: ask for the code from the authenticator app
         if (r.two_factor) { setTicket(r); setF((x) => ({ ...x, code: '' })); setMode('code'); return; }
       }
@@ -666,6 +676,13 @@ export function Login() {
         <h2>{mode === 'login' ? 'Welcome back' : invite ? `Join ${invite.name}` : 'Create your account'}</h2>
         {invite && mode === 'register' && (
           <div className="invite-preview"><TeamMark team={invite} size={44} /><div><b>{invite.name}</b><span className="hint">invited you · {invite.members} {invite.members === 1 ? 'person' : 'people'}</span></div></div>
+        )}
+        {hostingHere && mode === 'login' && (
+          <div className="host-here-note" role="note">
+            <b>This computer is running its own {PRODUCT} team server</b>
+            <span className="hint">You're signing in to the team kept on this computer. If your account is on your team's usual address (the one you use on the web), stop hosting here and {PRODUCT} will find it.</span>
+            <button type="button" className="btn sm" onClick={leaveHosting}>Stop hosting on this computer</button>
+          </div>
         )}
         <p className="hint" style={{ margin: 0 }}>
           {mode === 'login' ? `Sign in with your ${PRODUCT} account. One account works for every team you're in.` : invite ? 'Create your account and you\'re straight in.' : 'Free to start. After this you can create a team for your company or group, or join one.'}

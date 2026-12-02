@@ -16,6 +16,10 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.12.1': [
+    ['check', 'Signing in after reinstalling: if the app was pointed at the wrong server, it now finds your account at your team’s main address by itself instead of saying “wrong password”'],
+    ['settings', 'If this computer is hosting its own team server, the sign-in screen says so and offers “Stop hosting on this computer”'],
+  ],
   '2.12.0': [
     ['bell', 'Reminders before a deadline: on any task with a due date, pick 4 hours, 1 hour, 30 minutes and/or 5 minutes before. Everyone assigned gets them, on their phone and computer too'],
     ['clock', 'Move the deadline or add a time and the reminders move with it. A date without a time counts as due at 6:00 pm'],
