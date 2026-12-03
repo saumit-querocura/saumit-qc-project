@@ -4,6 +4,7 @@ import { api, connectRealtime, desktop, getServerUrl, getTeamId, getToken, newKe
 import { celebrate, cheer, lastPointer } from './celebrate.js';
 import { checkAchievements, chime, personalStats } from './achievements.js';
 import { disablePush, enablePush } from './push.js';
+import { alarmKey, addAlarm, removeAlarm, snoozeAlarm as postponeAlarm, nextAlarm, recentReminder } from './alarm-state.js';
 
 const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
@@ -116,6 +117,59 @@ export function StoreProvider({ children }) {
   const stateRef = useRef(s);
   stateRef.current = s;
 
+  // Alarm state is independent of the active team. Do not persist message bodies on disk.
+  const [alarms, setAlarms] = useState([]);
+  const [alarmClock, setAlarmClock] = useState(Date.now);
+  const seenAlarms = useRef(new Set());
+  const queueReminder = useCallback((n, fallbackTeam, fallbackUser) => {
+    if (!getToken() || n.type !== 'reminder') return;
+    const team = Number(n.team_id || fallbackTeam || teamIdRef.current);
+    const user = Number(n.user_id || fallbackUser || stateRef.current.me?.id);
+    if (!user || !team || !n.id) return;
+    const key = alarmKey(getServerUrl(), user, team, n.id);
+    if (seenAlarms.current.has(key)) return;
+    // Keep a bounded record of delivered IDs, not private task text.
+    const storageKey = 'qc.alarmSeen.' + alarmKey(getServerUrl(), user, team, '');
+    try {
+      const prior = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      if (Array.isArray(prior) && prior.includes(String(n.id))) return;
+      localStorage.setItem(storageKey, JSON.stringify([...(Array.isArray(prior) ? prior : []), String(n.id)].slice(-100)));
+    } catch { /* private browsing: in-memory dedup still works */ }
+    seenAlarms.current.add(key);
+    if (seenAlarms.current.size > 500) seenAlarms.current.delete(seenAlarms.current.values().next().value);
+    const now = Date.now();
+    setAlarms(q => addAlarm(q, { ...n, key, team_id: team, user_id: user, wakeAt: now }));
+    setAlarmClock(now);
+  }, []);
+  const testAlarm = useCallback(() => {
+    const now = Date.now();
+    setAlarms(q => addAlarm(q, { key: 'preview-' + now, test: true, message: 'This is your Agram reminder alarm. Try snoozing or dismissing it.', wakeAt: now }));
+    setAlarmClock(now);
+  }, []);
+  const dismissAlarm = useCallback(key => setAlarms(q => removeAlarm(q, key)), []);
+  const snoozeAlarm = useCallback(key => {
+    const now = Date.now();
+    setAlarms(q => postponeAlarm(q, key, now));
+    setAlarmClock(now);
+  }, []);
+  useEffect(() => {
+    if (!alarms.length) return;
+    const id = setInterval(() => setAlarmClock(Date.now()), 1000);
+    const wake = () => setAlarmClock(Date.now());
+    window.addEventListener('focus', wake);
+    document.addEventListener('visibilitychange', wake);
+    return () => { clearInterval(id); window.removeEventListener('focus', wake); document.removeEventListener('visibilitychange', wake); };
+  }, [alarms.length]);
+  // A task completed while its alarm was queued or snoozed no longer needs to ring.
+  useEffect(() => {
+    if (!s.loaded) return;
+    setAlarms(q => {
+      const next = q.filter(n => n.test || n.team_id !== teamId || !n.task_id || s.tasks[n.task_id]?.status !== 'done');
+      return next.length === q.length ? q : next;
+    });
+  }, [s.tasks, s.loaded, teamId]);
+  const activeAlarm = nextAlarm(alarms, alarmClock);
+
   const toast = useCallback((message, kind = 'info', action) => {
     // Offline is shown once, in the banner at the top, not as a pop-up for every request
     if (kind === 'error' && /^You're offline$|^Can't reach the team server/.test(String(message)) && typeof navigator !== 'undefined' && !navigator.onLine) return;
@@ -128,6 +182,8 @@ export function StoreProvider({ children }) {
     api('/auth/logout', { method: 'POST', retries: 0 }).catch(() => {}); // ends this device's session on the server
     clearOfflineData().catch(() => {}); // nothing of this person's work stays on the device
     disablePush();
+    setAlarms([]);
+    seenAlarms.current.clear();
     setToken(null);
     setAuthed(false);
     setTeams(null);
@@ -210,6 +266,7 @@ export function StoreProvider({ children }) {
 
   const bootData = useRef(null);
   const boot = useCallback(async () => {
+    const bootTeam = teamIdRef.current, bootToken = getToken();
     let data, tasks, convs;
     try {
       [data, tasks, convs] = await Promise.all([api('/bootstrap', { retries: 1 }), api('/tasks?parent=any', { retries: 1 }), api('/conversations').catch(() => [])]);
@@ -244,10 +301,12 @@ export function StoreProvider({ children }) {
     if (data.unread > 0) {
       try {
         const list = await api('/notifications');
+        if (getToken() !== bootToken || teamIdRef.current !== bootTeam) return;
+        list.filter(n => recentReminder(n) && (!n.task_id || tasks.find(t => t.id === n.task_id)?.status !== 'done')).reverse().forEach(n => queueReminder(n, bootTeam, data.me.id));
         dispatch({ type: 'notifications', list });
         const key = `qc.lastNotified.${data.me.id}`;
         const last = Number(localStorage.getItem(key) || 0);
-        const fresh = list.filter((n) => !n.read && n.id > last).reverse();
+        const fresh = list.filter((n) => n.type !== 'reminder' && !n.read && n.id > last).reverse();
         if (last && fresh.length) {
           if (fresh.length <= 3) fresh.forEach((n) => showSystemNotification(n, () => n.task_id && setOpenTaskId(n.task_id)));
           else showSystemNotification({ type: 'summary', message: `You have ${fresh.length} new updates: assignments, mentions and more. Open your Inbox to catch up.` }, () => setRoute({ view: 'inbox' }));
@@ -255,7 +314,7 @@ export function StoreProvider({ children }) {
         if (list[0]) localStorage.setItem(key, String(Math.max(last, list[0].id)));
       } catch { /* non-fatal */ }
     }
-  }, []);
+  }, [queueReminder]);
 
   useEffect(() => {
     if (!authed || !teamId) return;
@@ -265,7 +324,8 @@ export function StoreProvider({ children }) {
       // Something happened in one of my other teams: tell me, and count it on that team
       if (type === 'notification' && payload.team_id && payload.team_id !== teamIdRef.current) {
         setTeams((list) => list?.map((t) => (t.id === payload.team_id ? { ...t, unread: t.unread + 1 } : t)));
-        showSystemNotification({ ...payload, message: `${payload.team_name}: ${payload.message}` }, () => chooseTeam(payload.team_id));
+        if (payload.type === 'reminder') queueReminder(payload);
+        else showSystemNotification({ ...payload, message: `${payload.team_name}: ${payload.message}` }, () => chooseTeam(payload.team_id));
         return;
       }
       // Someone is calling me in another of my teams: offer to switch (the call rings there on arrival)
@@ -318,8 +378,11 @@ export function StoreProvider({ children }) {
         dispatch({ type: 'notification', n: payload });
         try { localStorage.setItem(`qc.lastNotified.${payload.user_id}`, String(payload.id)); } catch { /* ignore */ }
         const open = payload.task_id ? () => setOpenTaskId(payload.task_id) : payload.type === 'digest' ? () => setRoute({ view: 'digest' }) : null;
-        showSystemNotification(payload, () => open?.());
-        toast(payload.message, 'notify', open ? { label: payload.task_id ? 'Open' : 'View digest', run: open } : null);
+        if (payload.type === 'reminder') queueReminder(payload, teamIdRef.current, stateRef.current.me?.id);
+        else {
+          showSystemNotification(payload, () => open?.());
+          toast(payload.message, 'notify', open ? { label: payload.task_id ? 'Open' : 'View digest', run: open } : null);
+        }
       }
       listeners.current.forEach((fn) => fn(msg));
     }, (value) => {
@@ -328,7 +391,7 @@ export function StoreProvider({ children }) {
       if (value) flushOutbox(teamIdRef.current).catch(() => {}).finally(() => boot().catch(() => {}));
     });
     return stop;
-  }, [authed, teamId, boot, toast, chooseTeam, loadTeams]);
+  }, [authed, teamId, boot, toast, chooseTeam, loadTeams, queueReminder]);
 
   useEffect(() => { desktop?.setBadge?.(s.unread); }, [s.unread]);
 
@@ -575,7 +638,7 @@ export function StoreProvider({ children }) {
   }, [chooseTeam]);
 
   const value = {
-    ...s, authed, signedIn, signOut, needs2fa, needsVerify, setNeedsVerify, outboxCount, savedOffline, teamId, teams, chooseTeam, loadTeams, setTeams, teamNotice, announceAchievements, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, ...actions,
+    ...s, activeAlarm: authed ? activeAlarm : null, alarmCount: alarms.length, testAlarm, dismissAlarm, snoozeAlarm, openAlarmTask: (n) => { dismissAlarm(n.key); setFocusTaskId(null); if (n.task_id) openTarget({ team: n.team_id, task: n.task_id }); }, authed, signedIn, signOut, needs2fa, needsVerify, setNeedsVerify, outboxCount, savedOffline, teamId, teams, chooseTeam, loadTeams, setTeams, teamNotice, announceAchievements, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, ...actions,
     taskList: useMemo(() => Object.values(s.tasks), [s.tasks]),
     userList: useMemo(() => Object.values(s.users).sort((a, b) => a.name.localeCompare(b.name)), [s.users]),
     projectList: useMemo(() => Object.values(s.projects).sort((a, b) => a.name.localeCompare(b.name)), [s.projects]),

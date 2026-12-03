@@ -21,6 +21,7 @@ jobs:
         run: |
           npm ci
           npm run build
+          node --test tests/alarm-state.test.mjs
       - name: Install browser test runner
         working-directory: client
         run: |

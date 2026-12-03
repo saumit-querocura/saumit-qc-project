@@ -21,10 +21,12 @@ import './styles.css';
 import { startI18n } from './i18n.js';
 import { StoreProvider } from './store.jsx';
 import App from './App.jsx';
+import ReminderAlarm from './components/ReminderAlarm.jsx';
 
 createRoot(document.getElementById('root')).render(
   <StoreProvider>
     <App />
+    <ReminderAlarm />
   </StoreProvider>
 );
 startI18n();

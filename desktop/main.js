@@ -179,6 +179,16 @@ ipcMain.handle('update:install', () => updater.install(false));
 ipcMain.handle('trust:status', () => trust.status());
 ipcMain.handle('trust:install', async (_e, mode) => { const r = await trust.install(mode === 'machine' ? 'machine' : 'user'); if (r.trusted) updater.check(); return r; });
 
+// Only the app's own trusted renderer may request the reminder surface.
+ipcMain.on('alarm:show', (e) => {
+  if (!win || e.sender !== win.webContents || win.isDestroyed()) return;
+  showWindow();
+  win.flashFrame(true);
+});
+ipcMain.on('alarm:quiet', (e) => {
+  if (win && !win.isDestroyed() && e.sender === win.webContents) win.flashFrame(false);
+});
+
 ipcMain.on('notify', (_e, { title, body, taskId, view, urgent }) => {
   // An incoming call brings the window up (without stealing the keyboard) so the answer buttons are visible
   if (urgent && win) { if (win.isMinimized()) win.restore(); if (!win.isVisible()) win.showInactive(); win.flashFrame(true); }

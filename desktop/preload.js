@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('qcDesktop', {
   setAutoStart: (enabled) => ipcRenderer.invoke('autostart:set', enabled),
   openStartupSettings: () => ipcRenderer.invoke('autostart:windows-settings'),
   notify: (payload) => ipcRenderer.send('notify', payload),
+  showAlarm: () => ipcRenderer.send('alarm:show'),
+  quietAlarm: () => ipcRenderer.send('alarm:quiet'),
   setBadge: (count) => ipcRenderer.send('badge', Number(count) || 0),
   onOpenTask: (cb) => {
     const h = (_e, id) => cb(id);
