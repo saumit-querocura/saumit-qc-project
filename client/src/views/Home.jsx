@@ -210,6 +210,12 @@ export default function Home({ onQuickAdd }) {
               <div><dt>day streak</dt><dd>{streak}</dd></div>
               <div><dt>this week</dt><dd>{weekDone}</dd></div>
             </dl>
+            <div className="day-goal" aria-label={`${Math.min(n, goal)} of ${goal} daily progress steps`}>
+              <span>Today's momentum</span><strong>{n >= goal ? 'Goal reached' : `${goal - n} to go`}</strong>
+              <div className="day-goal-track" role="progressbar" aria-label="Daily progress" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(n, goal)}>
+                <i style={{ width: `${Math.min(100, (n / goal) * 100)}%` }} />
+              </div>
+            </div>
           </section>
           <section className="soft-panel">
             <header className="soft-h"><h2>Progress today</h2><span className="muted">{n}</span></header>

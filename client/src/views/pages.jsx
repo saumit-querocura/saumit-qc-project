@@ -232,8 +232,12 @@ export function Achievements() {
   const have = unlockedIds(me.id);
   const n = ACHIEVEMENTS.filter((a) => have[a.id]).length;
   return (
-    <section className="panel">
-      <div className="panel-h"><h2 className="h3">Your achievements</h2><span className="muted small">{n} of {ACHIEVEMENTS.length} · {st.total} tasks done in total</span></div>
+    <section className="panel achievements-panel">
+      <div className="panel-h"><h2 className="h3">Your achievements</h2><span className="muted small">{st.total} tasks done in total</span></div>
+      <div className="achievement-intro">
+        <span className="achievement-count" aria-label={`${n} of ${ACHIEVEMENTS.length} achievements earned`}>{n}<small>/{ACHIEVEMENTS.length}</small></span>
+        <div><strong>{n ? 'Look what you made happen.' : 'Every step counts.'}</strong><p>{n ? 'Your milestones grow with the work you do.' : 'Your first milestone will appear here when you earn it.'}</p></div>
+      </div>
       <div className="panel-b badges">
         {ACHIEVEMENTS.map((a) => (
           <div key={a.id} className={`badge-tile ${have[a.id] ? 'on' : ''}`} title={have[a.id] ? `Unlocked ${new Date(have[a.id]).toLocaleDateString()}` : 'Not unlocked yet'}>
