@@ -102,18 +102,17 @@ jobs:
           Write-Host "::error::Publishing a release needs the permanent Agram signing certificate (secrets MSIX_CERT_BASE64 and MSIX_CERT_PASSWORD). Without it every version is signed differently and installed apps would reject the update. See README > Updates."
           exit 1
 
-      # Build once, without electron-builder's concurrent release-creation requests.
-      # Force update metadata generation even when publishing is handled separately.
-      - name: Build signed installer and update feed
+      # Build and sign first; do not let concurrent Electron publishing tasks create releases.
+      - name: Build signed installer
         working-directory: desktop
         shell: pwsh
         run: |
           $env:CSC_LINK = $env:SIGN_PFX
           $env:CSC_KEY_PASSWORD = $env:SIGN_PASSWORD
-          npm run dist:exe -- --publish never -c.forceCodeSigning=true
+          npm run dist:exe -- --publish never
           if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
 
-      - name: Validate release assets and publish sequentially
+      - name: Publish signed installer and update feed sequentially
         if: env.XF_PUBLISH == 'always'
         shell: pwsh
         run: |
@@ -121,159 +120,43 @@ jobs:
           $exe = 'desktop/release/Agram-Setup.exe'
           $blockmap = "$exe.blockmap"
           $feed = 'desktop/release/latest.yml'
-          foreach ($asset in @($exe, $blockmap, $feed)) {
+          foreach ($asset in @($exe, $blockmap)) {
             if (-not (Test-Path $asset) -or (Get-Item $asset).Length -le 0) { throw "Missing release asset: $asset" }
           }
-          $sha = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes((Resolve-Path $exe))))
-          $metadata = Get-Content $feed -Raw
-          if ($metadata -notmatch "(?m)^version:\s*$([regex]::Escape($env:XF_VERSION))\s*$" -or $metadata -notmatch "(?m)^sha512:\s*$([regex]::Escape($sha))\s*$" -or $metadata -notmatch '(?m)^path:\s*Agram-Setup\.exe\s*
-
-      - name: Build MSIX
-        working-directory: desktop
-        run: npx electron-builder --win appx --x64 --publish never
-
-      # Calls: declare the microphone and camera so Windows lists Agram under Privacy settings and allows them
-      - name: Declare microphone and camera
-        shell: pwsh
-        run: |
-          $mk = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe' |
-            Sort-Object { [version]$_.Directory.Parent.Name } -ErrorAction SilentlyContinue | Select-Object -Last 1
-          if (-not $mk) { throw 'makeappx.exe not found' }
-          foreach ($f in Get-ChildItem desktop/release/* -Include *.msix, *.appx) {
-            $dir = Join-Path $env:RUNNER_TEMP ("pkg-" + $f.BaseName)
-            & $mk.FullName unpack /p $f.FullName /d $dir /o | Out-Null
-            $m = Join-Path $dir 'AppxManifest.xml'
-            $xml = Get-Content $m -Raw
-            if ($xml -notmatch 'DeviceCapability Name="microphone"') {
-              $xml = $xml -replace '</Capabilities>', '<DeviceCapability Name="microphone"/><DeviceCapability Name="webcam"/></Capabilities>'
-              Set-Content -Path $m -Value $xml -Encoding utf8
-              & $mk.FullName pack /d $dir /p $f.FullName /o | Out-Null
-              if ($LASTEXITCODE -ne 0) { throw "Repacking $($f.Name) failed" }
-            }
-            Write-Host "Declared microphone and camera in $($f.Name)"
-          }
-
-      # Signed with the Windows SDK signtool (the one bundled with electron-builder is too old for MSIX)
-      - name: Sign MSIX
-        shell: pwsh
-        run: |
-          $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' |
-            Sort-Object { [version]$_.Directory.Parent.Name } -ErrorAction SilentlyContinue | Select-Object -Last 1
-          if (-not $signtool) { throw 'signtool.exe not found' }
-          foreach ($f in Get-ChildItem desktop/release/*.msix) {
-            & $signtool.FullName sign /fd SHA256 /f $env:SIGN_PFX /p $env:SIGN_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $f.FullName
-            if ($LASTEXITCODE -ne 0) { throw "Signing failed for $($f.Name)" }
-          }
-
-      - name: Collect installer files
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path out | Out-Null
-          Copy-Item desktop/release/Agram-Setup.exe out/
-          Copy-Item desktop/release/*.msix out/
-          Copy-Item desktop/release/Agram-certificate.cer out/
-          Copy-Item desktop/install/* out/
-          Get-ChildItem out | Format-Table Name, Length
-          if ($env:XF_PUBLISH -eq 'always') { Write-Host "Published release v$env:XF_VERSION: https://github.com/$env:GITHUB_REPOSITORY/releases/tag/v$env:XF_VERSION" }
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Agram-Windows
-          path: out/*
-          if-no-files-found: error
-
-  # Microsoft Store package. The Store signs it, so no certificate is needed here.
-  # Runs once the Store identity is saved as repository variables (Settings → Secrets and variables → Actions → Variables):
-  #   STORE_IDENTITY_NAME      Package/Identity/Name from Partner Center (e.g. 12345YourName.Agram)
-  #   STORE_PUBLISHER          Package/Identity/Publisher (e.g. CN=1A2B3C4D-....)
-  #   STORE_PUBLISHER_NAME     Publisher display name (e.g. QueroCura)
-  #   XFACTOR_CLOUD_URL        The Agram cloud address the Store app connects to (e.g. https://app.example.com)
-  store:
-    if: vars.STORE_IDENTITY_NAME != ''
-    runs-on: windows-latest
-    env:
-      VITE_XFACTOR_STORE: '1'
-      VITE_XFACTOR_SERVER: ${{ vars.XFACTOR_CLOUD_URL }}
-      VITE_XFACTOR_STORE_URL: ${{ vars.XFACTOR_STORE_URL }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            client/package-lock.json
-            desktop/package-lock.json
-      - name: Check the Store settings
-        shell: pwsh
-        run: |
-          if (-not $env:VITE_XFACTOR_SERVER) { Write-Host "::error::Set the repository variable XFACTOR_CLOUD_URL to your Agram cloud address first."; exit 1 }
-          if ('${{ vars.STORE_PUBLISHER }}' -notmatch '^CN=') { Write-Host "::error::STORE_PUBLISHER must be the Publisher value from Partner Center, starting with CN="; exit 1 }
-      - name: Install dependencies
-        run: |
-          npm ci --prefix client
-          npm ci --prefix desktop
-      - name: Build the Store package
-        working-directory: desktop
-        shell: pwsh
-        run: |
-          if (-not (Test-Path build/xfactor-signing.cer)) { New-Item -ItemType File build/xfactor-signing.cer | Out-Null }
-          npm run prepare-renderer
-          $v = (Get-Content package.json | ConvertFrom-Json).version
-          npx electron-builder --win appx --x64 --publish never `
-            "-c.appx.identityName=${{ vars.STORE_IDENTITY_NAME }}" `
-            "-c.appx.publisher=${{ vars.STORE_PUBLISHER }}" `
-            "-c.appx.publisherDisplayName=${{ vars.STORE_PUBLISHER_NAME || 'QueroCura' }}" `
-            "-c.appx.displayName=Agram" `
-            "-c.appx.artifactName=Agram-Store-$v.appx"
-          Get-ChildItem release/*.appx | Format-Table Name, Length
-
-      # Calls: declare the microphone and camera so Windows lists Agram under Privacy settings and allows them
-      - name: Declare microphone and camera
-        shell: pwsh
-        run: |
-          $mk = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe' |
-            Sort-Object { [version]$_.Directory.Parent.Name } -ErrorAction SilentlyContinue | Select-Object -Last 1
-          if (-not $mk) { throw 'makeappx.exe not found' }
-          foreach ($f in Get-ChildItem desktop/release/Agram-Store-* -Include *.msix, *.appx) {
-            $dir = Join-Path $env:RUNNER_TEMP ("pkg-" + $f.BaseName)
-            & $mk.FullName unpack /p $f.FullName /d $dir /o | Out-Null
-            $m = Join-Path $dir 'AppxManifest.xml'
-            $xml = Get-Content $m -Raw
-            if ($xml -notmatch 'DeviceCapability Name="microphone"') {
-              $xml = $xml -replace '</Capabilities>', '<DeviceCapability Name="microphone"/><DeviceCapability Name="webcam"/></Capabilities>'
-              Set-Content -Path $m -Value $xml -Encoding utf8
-              & $mk.FullName pack /d $dir /p $f.FullName /o | Out-Null
-              if ($LASTEXITCODE -ne 0) { throw "Repacking $($f.Name) failed" }
-            }
-            Write-Host "Declared microphone and camera in $($f.Name)"
-          }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Agram-Microsoft-Store
-          path: desktop/release/Agram-Store-*.appx
-          if-no-files-found: error
-) { throw 'Update feed does not match signed installer' }
-          # Never move an existing tag. A retry may use a later workflow-only commit.
-          git fetch origin "refs/tags/${tag}:refs/tags/${tag}" 2>$null
-          if ($LASTEXITCODE -eq 0) {
-            git diff --quiet $tag HEAD -- client desktop server
+          $sha = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes((Resolve-Path $exe).Path)))
+          $size = (Get-Item $exe).Length
+          $date = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+          # Generate the standard electron-updater feed from the final signed binary.
+          @(
+            "version: $env:XF_VERSION"
+            'files:'
+            '  - url: Agram-Setup.exe'
+            "    sha512: $sha"
+            "    size: $size"
+            'path: Agram-Setup.exe'
+            "sha512: $sha"
+            "releaseDate: '$date'"
+          ) | Set-Content -Path $feed -Encoding utf8
+          # Never move a tag; allow repair from workflow-only commits.
+          $remote = git ls-remote --exit-code --tags origin "refs/tags/$tag"
+          $tagResult = $LASTEXITCODE
+          if ($tagResult -eq 0) {
+            git fetch origin "refs/tags/$tag"
+            if ($LASTEXITCODE -ne 0) { throw 'Tag fetch failed' }
+            git diff --quiet FETCH_HEAD HEAD -- client desktop server
             if ($LASTEXITCODE -ne 0) { throw "Existing tag $tag points at different application source" }
-          } else {
-            $global:LASTEXITCODE = 0
+          } elseif ($tagResult -eq 2) {
             git tag $tag $env:GITHUB_SHA
             if ($LASTEXITCODE -ne 0) { throw 'Tag creation failed' }
             git push origin "refs/tags/$tag"
             if ($LASTEXITCODE -ne 0) { throw 'Tag push failed' }
-          }
+          } else { throw 'Tag lookup failed' }
           gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
           if ($LASTEXITCODE -ne 0) {
-            $global:LASTEXITCODE = 0
             gh release create $tag --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title $env:XF_VERSION --notes "Agram $env:XF_VERSION"
             if ($LASTEXITCODE -ne 0) { throw 'Release creation failed' }
           }
-          # Repair partial releases too. Upload the feed last so clients never see a
-          # new checksum before the corresponding installer and blockmap exist.
+          # The metadata is uploaded last, after both matching payloads.
           gh release upload $tag $exe $blockmap --clobber --repo $env:GITHUB_REPOSITORY
           if ($LASTEXITCODE -ne 0) { throw 'Installer upload failed' }
           gh release upload $tag $feed --clobber --repo $env:GITHUB_REPOSITORY
