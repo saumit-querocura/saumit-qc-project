@@ -255,6 +255,7 @@ function TabBar({ onNewTask }) {
             {others.map(([v, i, l, b]) => (
               <button key={v} className={`${route.view === v ? 'on' : ''} ${['delegated', 'digest', 'dashboard'].includes(v) ? 'adv' : ''}`} onClick={() => go(v)}><Icon name={i} size={18} /><span>{l}</span>{b > 0 && <span className="badge">{b}</span>}</button>
             ))}
+            <a href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Visit Agram website ↗</a>
             <button onClick={() => { setMore(false); window.dispatchEvent(new Event('qc:help')); }}><Icon name="help" size={18} /><span>Help</span></button>
             {teams?.length > 0 && <button onClick={() => { setMore(false); chooseTeam(null); }}><Icon name="team" size={18} /><span>Switch team</span></button>}
           </nav>
@@ -340,6 +341,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
       <TeamSwitcher />
       <button className="new-task-btn" data-tour="new-task" onClick={onNewTask}><Icon name="plus" size={16} stroke={2.4} /> New task <span className="kbd dark">N</span></button>
       {item('home', 'home', 'Home')}
+      <a className="nav-item website-link" href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Visit Agram website ↗</a>
       {item('myday', 'sun', 'My Day')}
       {item('my', 'user', 'My work', myOpen)}
       {item('delegated', 'sub', 'Delegated', delegatedWaiting)}
@@ -394,7 +396,6 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
         </>
       )}
 
-      <a className="nav-item website-link" href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Visit Agram website ↗</a>
       <div className="sidebar-foot">
         <button className="icon-btn-dark" style={{ padding: 0 }} onClick={() => setRoute({ view: 'settings' })} title="Settings"><Avatar user={me} size={32} /></button>
         <div className="who"><b>{me.name}</b><small>{me.role}</small></div>
@@ -436,16 +437,16 @@ function SavedViewMenu({ view }) {
 }
 
 function TaskCollection({ kind }) {
-  const { taskList, setOpenTaskId, toast } = useStore();
+  const { taskList, setOpenTaskId, updateTask, toast } = useStore();
   const [items, setItems] = useState([]);
   useEffect(() => {
     if (kind === 'archived') api('/tasks?parent=any&archived=1').then(setItems).catch(() => setItems([]));
-    else api('/notifications').then((list) => setItems(list.filter((n) => n.type === 'declined'))).catch(() => setItems([]));
+    else api('/tasks/declined').then(setItems).catch(() => setItems([]));
   }, [kind, taskList]);
   return <div className="content"><div className="soft-panel collection-list">
     {items.length ? items.map((item) => <div className="collection-row" key={item.id}>
-      <button onClick={() => kind === 'declined' && setOpenTaskId(item.task_id)}><b>{item.title || item.message}</b>{item.archived_at && <small>Archived {new Date(item.archived_at).toLocaleDateString()}</small>}</button>
-      {kind === 'archived' && <button className="btn sm" onClick={() => api(`/tasks/${item.id}`, { method: 'PATCH', body: { archived_at: false } }).then(() => setItems((list) => list.filter((x) => x.id !== item.id))).catch((e) => toast(e.message, 'error'))}>Restore</button>}
+      <button onClick={() => kind === 'declined' && setOpenTaskId(item.task_id)}><b>{item.title || item.message}</b>{kind === 'declined' && <small>{item.person || 'Someone'} declined{item.reason ? `: ${item.reason}` : ''} · {new Date(item.created_at).toLocaleDateString()}</small>}{item.archived_at && <small>Archived {new Date(item.archived_at).toLocaleDateString()}</small>}</button>
+      {kind === 'archived' && <button className="btn sm" onClick={() => updateTask(item.id, { archived_at: false }).then(() => setItems((list) => list.filter((x) => x.id !== item.id))).catch((e) => toast(e.message, 'error'))}>Restore</button>}
     </div>) : <p className="muted">{kind === 'archived' ? 'No archived tasks.' : 'No declined assignments.'}</p>}
   </div></div>;
 }

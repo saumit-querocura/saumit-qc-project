@@ -21,14 +21,22 @@ export default function FocusMode({ id, onClose }) {
   const focusRef = useRef(null);
   const audioRef = useRef(null);
   const [music, setMusic] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const entered = useRef(false);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const el = focusRef.current;
+    const change = () => {
+      const active = document.fullscreenElement === el;
+      setFullscreen(active);
+      if (active) entered.current = true;
+      else if (entered.current) closeRef.current();
+    };
+    document.addEventListener('fullscreenchange', change);
     el?.requestFullscreen?.().catch(() => {});
-    return () => { audioRef.current?.pause(); if (document.fullscreenElement === el) document.exitFullscreen?.().catch(() => {}); };
+    return () => { document.removeEventListener('fullscreenchange', change); audioRef.current?.pause(); if (document.fullscreenElement === el) document.exitFullscreen?.().catch(() => {}); };
   }, []);
-  useEffect(() => {
-    if (!document.fullscreenElement && music) audioRef.current?.pause();
-  }, [music]);
 
   const loadChecklist = () => api(`/tasks/${id}`).then((d) => setChecklist(d.checklist || [])).catch(() => {});
   useEffect(() => { loadChecklist(); }, [id]);
@@ -84,6 +92,7 @@ export default function FocusMode({ id, onClose }) {
     <div className="fm" role="dialog" aria-modal="true" aria-label="Focus mode" ref={focusRef}>
       <div className="fm-top">
         <span className="fm-brand"><img src={logoOf(team.brand, true)} alt="" /> Focus mode</span>
+        {!fullscreen && <button className="btn glass sm" onClick={() => focusRef.current?.requestFullscreen?.().catch(() => {})}><Icon name="expand" size={13} /> Enter full screen</button>}
         <button className="btn glass sm" onClick={exit}><Icon name="close" size={13} /> Exit <span className="kbd dark-on">Esc</span></button>
       </div>
 

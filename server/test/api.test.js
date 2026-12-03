@@ -90,6 +90,7 @@ test('team events can be scheduled, edited, filtered, and removed by their creat
   const made = await call('ada', 'POST', '/events', body);
   assert.equal(made.status, 201);
   assert.deepEqual(made.data.attendee_ids, [ids.ben]);
+  assert.ok((await call('ben', 'GET', '/notifications')).data.some((n) => n.type === 'event' && n.link === `event:${made.data.id}`));
   const id = made.data.id;
   assert.ok((await call('ben', 'GET', '/events?from=2027-01-12T00:00&to=2027-01-13T00:00')).data.some((e) => e.id === id));
   assert.equal((await call('ben', 'PATCH', `/events/${id}`, { title: 'Changed' })).status, 403);
@@ -137,6 +138,8 @@ test('declining needs a reason, removes the assignment and tells the assigner', 
   assert.deepEqual(r.data.assignee_ids, []);
   const notes = await call('ada', 'GET', '/notifications');
   assert.ok(notes.data.some((n) => n.type === 'declined' && n.message.includes('On leave')));
+  const declined = await call('ada', 'GET', '/tasks/declined');
+  assert.ok(declined.data.some((item) => item.task_id === t.data.id && item.reason === 'On leave that week'));
 });
 
 test('nudge notifies assignees and is limited to once an hour', async () => {
@@ -576,6 +579,7 @@ test('messages: team chat, direct chats, groups, unread counts and privacy', asy
   assert.equal((await call('ben', 'POST', '/conversations', { user_ids: [ids.ada] })).data.id, dm.id, 'a direct chat is reused');
   const sent = await call('ada', 'POST', `/conversations/${dm.id}/messages`, { body: 'Hi Ben, got a minute?', client_key: 'k-1' });
   assert.equal(sent.status, 201);
+  assert.ok((await call('ben', 'GET', '/teams', undefined, null)).data.find((t) => t.id === ids.team).chat_unread > 0, 'the team switcher counts unread chat in another team');
   assert.equal((await call('ada', 'POST', `/conversations/${dm.id}/messages`, { body: 'Hi Ben, got a minute?', client_key: 'k-1' })).data.id, sent.data.id, 'retries do not duplicate');
   let ben = (await call('ben', 'GET', '/conversations')).data.find((c) => c.id === dm.id);
   assert.equal(ben.unread, 1);

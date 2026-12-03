@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '../store.jsx';
 import { api, desktop, newKey, sendRealtime } from '../api.js';
+import { beginRecording, clearRecording, downloadRecording, draftRecordings, recordingChunks, saveRecordingChunk } from '../recordings.js';
 import { Avatar, Icon } from './ui.jsx';
 
 let controller = null;
@@ -104,6 +105,7 @@ export function CallLayer() {
   const [reactions, setReactions] = useState([]); // 'add' | 'devices'
   const [recording, setRecording] = useState(false);
   const [recordedBy, setRecordedBy] = useState({});
+  const [drafts, setDrafts] = useState(() => draftRecordings().filter((saved) => saved.userId === me.id));
   const recorder = useRef(null);
   const panelRef = useRef(null);
   useEffect(() => { const h = () => setSoundBlocked(true); window.addEventListener('qc:sound-blocked', h); return () => window.removeEventListener('qc:sound-blocked', h); }, []);
@@ -211,16 +213,20 @@ export function CallLayer() {
       const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((type) => MediaRecorder.isTypeSupported(type));
       const media = new MediaRecorder(output, mime ? { mimeType: mime } : undefined);
       const chunks = [];
-      media.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-      media.onstop = () => {
-        if (!chunks.length) return;
-        const blob = new Blob(chunks, { type: media.mimeType });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = `agram-call-${new Date().toISOString().replace(/[:.]/g, '-')}.${media.mimeType.includes('mp4') ? 'm4a' : 'webm'}`;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      const id = newKey();
+      const at = new Date().toISOString();
+      const pending = [];
+      media.ondataavailable = (e) => {
+        if (!e.data.size) return;
+        chunks.push(e.data);
+        pending.push(saveRecordingChunk(id, chunks.length, e.data).catch(() => { toast('Recording could not be saved on this device', 'error'); }));
       };
+      media.onstop = async () => {
+        await Promise.all(pending);
+        downloadRecording(chunks, media.mimeType, at);
+      };
+      beginRecording(id, media.mimeType, me.id, at);
+      setDrafts((current) => [...current, { id, mime: media.mimeType, userId: me.id, at }]);
       media.start(1000);
       recorder.current = { media, context, output, dest };
       setRecording(true);
@@ -560,14 +566,22 @@ export function CallLayer() {
 
   // Leave the call if the window closes; keep the timer ticking
   useEffect(() => {
-    const bye = () => { if (callRef.current) sendRealtime({ type: 'call:leave', call_id: callRef.current.id }); };
+    const bye = () => { if (recorder.current?.media.state === 'recording') recorder.current.media.requestData(); if (callRef.current) sendRealtime({ type: 'call:leave', call_id: callRef.current.id }); };
     window.addEventListener('beforeunload', bye);
     const iv = setInterval(() => callRef.current?.startedAt !== undefined && tick((n) => n + 1), 1000);
     return () => { window.removeEventListener('beforeunload', bye); clearInterval(iv); };
   }, []);
   useEffect(() => { if (localVideoRef.current) localVideoRef.current.srcObject = localStream.current; });
 
-  if (!call) return null;
+  if (!call) return drafts.length ? createPortal(<div className="call-recovery" role="status"><b>Saved call audio</b>{drafts.map((draft) => <div key={draft.id} className="call-recovery-row"><span>{new Date(draft.at).toLocaleString()}</span><button className="btn sm" onClick={async () => {
+    try {
+      const chunks = await recordingChunks(draft.id);
+      if (!downloadRecording(chunks, draft.mime, draft.at)) toast('No saved audio was found for this recording', 'error');
+    } catch (e) { toast(e.message || 'Could not recover recording', 'error'); }
+  }}>Download audio</button><button className="btn sm" onClick={async () => {
+    if (!confirm('Remove the saved copy of this recording from this device?')) return;
+    try { await clearRecording(draft.id); setDrafts((current) => current.filter((item) => item.id !== draft.id)); } catch (e) { toast(e.message || 'Could not remove recording', 'error'); }
+  }}>Remove saved copy</button></div>)}</div>, document.body) : null;
   const caller = users[call.from];
   const other = call.status === 'calling' ? users[call.invited?.[0]] : caller;
   if (call.status === 'incoming') {

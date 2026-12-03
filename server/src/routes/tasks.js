@@ -46,9 +46,14 @@ function validate(body, partial) {
 }
 
 // ---- list -----------------------------------------------------------------
+r.get('/declined', (_req, res) => {
+  const rows = db.prepare("SELECT a.id, a.task_id, a.user_id, a.data, a.created_at, t.title, u.name AS person FROM activity a JOIN tasks t ON t.id = a.task_id LEFT JOIN users u ON u.id = a.user_id WHERE a.type = 'declined' ORDER BY a.created_at DESC LIMIT 1000").all();
+  res.json(rows.map((row) => ({ ...row, reason: JSON.parse(row.data || '{}').reason || '' })));
+});
 r.get('/', (req, res) => {
   const { status, assignee, project, label, q, parent, mine, due_from, due_to, include_done, archived } = req.query;
   const where = [archived === '1' ? 't.archived_at IS NOT NULL' : 't.archived_at IS NULL'];
+  if (archived !== '1') where.push('(t.parent_id IS NULL OR EXISTS (SELECT 1 FROM tasks parent WHERE parent.id = t.parent_id AND parent.archived_at IS NULL))');
   const args = [];
   if (parent === 'any') { /* include subtasks */ } else if (parent) { where.push('t.parent_id = ?'); args.push(Number(parent)); } else where.push('t.parent_id IS NULL');
   if (status) { const s = String(status).split(','); where.push(`t.status IN (${s.map(() => '?').join(',')})`); args.push(...s); }

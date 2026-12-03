@@ -224,7 +224,7 @@ function resizePhoto(file) {
 }
 
 // ---------------------------------------------------------------------------
-const ACCENTS = [['teal', '#0e8f83', 'Teal'], ['violet', '#7c6fdb', 'Violet'], ['blue', '#2f8fd1', 'Blue'], ['coral', '#f0765a', 'Coral'], ['amber', '#d6951c', 'Amber']];
+const ACCENTS = [['teal', '#136963', 'Teal'], ['violet', '#6b8050', 'Moss'], ['blue', '#2f7392', 'Blue'], ['coral', '#c65e4a', 'Coral'], ['amber', '#a77c33', 'Amber']];
 
 export function Achievements() {
   const { taskList, me } = useStore();

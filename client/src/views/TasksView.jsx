@@ -291,7 +291,7 @@ function CalendarView({ tasks, onQuickAdd }) {
         {days.map((d) => {
           const items = byDay[d] || [];
           const dayEvents = events.filter((event) => event.starts_at.slice(0, 10) <= d && event.ends_at.slice(0, 10) >= d);
-          const ranges = [...items.filter((t) => t.status !== 'done').map((t) => ({ start: `${t.start_date || t.due_date}T${t.start_time || '00:00'}`, end: `${t.due_date}T${t.due_time || '23:59'}` })), ...dayEvents.map((event) => ({ start: event.starts_at, end: event.ends_at }))];
+          const ranges = [...items.filter((t) => t.status !== 'done' && (t.start_date || t.start_time)).map((t) => ({ start: `${t.start_date || t.due_date}T${t.start_time || '00:00'}`, end: `${t.due_date}T${t.due_time || '23:59'}` })), ...dayEvents.map((event) => ({ start: event.starts_at, end: event.ends_at }))];
           const clash = ranges.some((a, i) => ranges.some((b, j) => j > i && a.start < b.end && b.start < a.end));
           const other = parseDate(d).getMonth() !== month.getMonth();
           return (

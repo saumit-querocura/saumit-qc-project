@@ -27,13 +27,6 @@
     });
   });
 
-  var tryTask = document.querySelector('.try-task-button');
-  if (tryTask) tryTask.addEventListener('click', function () {
-    var done = tryTask.getAttribute('aria-pressed') !== 'true';
-    tryTask.setAttribute('aria-pressed', String(done));
-    tryTask.nextElementSibling.textContent = done ? 'A small win for today. Nice work.' : '';
-  });
-
   // Feature tabs (ARIA tabs pattern: click, arrow keys, Home/End)
   document.querySelectorAll('[data-tabs]').forEach(function (root) {
     var tabs = Array.prototype.slice.call(root.querySelectorAll('[role="tab"]'));

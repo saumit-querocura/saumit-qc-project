@@ -53,9 +53,11 @@ export default function TaskDrawer({ id, onClose }) {
   useEffect(() => { if (detail) api(`/tasks/${id}/summary`).then(setSummary).catch(() => {}); }, [id, detail]);
   useEffect(() => {
     if (!task?.due_date) { setNearbyEvents([]); return; }
-    const day = task.due_date;
-    api(`/events?from=${day}T00:00&to=${day}T23:59`).then(setNearbyEvents).catch(() => setNearbyEvents([]));
-  }, [task?.due_date]);
+    const from = task.start_date || task.due_date;
+    const next = new Date(`${task.due_date}T12:00:00Z`);
+    next.setUTCDate(next.getUTCDate() + 1);
+    api(`/events?from=${from}T00:00&to=${next.toISOString().slice(0, 10)}T00:00`).then(setNearbyEvents).catch(() => setNearbyEvents([]));
+  }, [task?.due_date, task?.start_date]);
   // Refresh details when anything about this task changes on the server
   useEffect(() => subscribe((m) => {
     const p = m.payload || {};
@@ -71,9 +73,9 @@ export default function TaskDrawer({ id, onClose }) {
 
   if (!task) return null;
   const t = { ...detail, ...task };
-  const range = t.due_date ? { start: `${t.start_date || t.due_date}T${t.start_time || '00:00'}`, end: `${t.due_date}T${t.due_time || '23:59'}` } : null;
+  const range = t.due_date && (t.start_date || t.start_time) ? { start: `${t.start_date || t.due_date}T${t.start_time || '00:00'}`, end: `${t.due_date}T${t.due_time || '23:59'}` } : null;
   const conflicts = range ? [
-    ...Object.values(tasks).filter((other) => other.id !== id && !other.archived_at && other.status !== 'done' && other.due_date && range.start < `${other.due_date}T${other.due_time || '23:59'}` && `${other.start_date || other.due_date}T${other.start_time || '00:00'}` < range.end).map((other) => other.title),
+    ...Object.values(tasks).filter((other) => other.id !== id && !other.archived_at && other.status !== 'done' && other.due_date && (other.start_date || other.start_time) && range.start < `${other.due_date}T${other.due_time || '23:59'}` && `${other.start_date || other.due_date}T${other.start_time || '00:00'}` < range.end).map((other) => other.title),
     ...nearbyEvents.filter((event) => range.start < event.ends_at && event.starts_at < range.end).map((event) => event.title),
   ] : [];
   const set = (changes) => updateTask(id, changes).catch(() => {});

@@ -7,15 +7,15 @@ export const PRODUCT = 'Agram';
 
 export const PRESETS = [
   // The default look ("querocura" is its saved name from before the rename, so existing teams get Agram's colours)
-  { key: 'querocura', name: 'Agram', primary: '#2563eb', secondary: '#22d3ee', sidebar: '#0b1437' },
-  { key: 'teal', name: 'Teal', primary: '#0e8f83', secondary: '#7ee0d4', sidebar: '#100e2a' },
+  { key: 'querocura', name: 'Agram', primary: '#136963', secondary: '#86c8b2', sidebar: '#122927' },
+  { key: 'teal', name: 'Teal', primary: '#0e8f83', secondary: '#7ee0d4', sidebar: '#173b38' },
   { key: 'ocean', name: 'Ocean', primary: '#1f6fd1', secondary: '#8cc4ff', sidebar: '#0d1b2e' },
   { key: 'forest', name: 'Forest', primary: '#2f7d4f', secondary: '#9ee0b2', sidebar: '#0f1f16' },
   { key: 'sunset', name: 'Sunset', primary: '#e0573a', secondary: '#ffc2a8', sidebar: '#2a1210' },
-  { key: 'royal', name: 'Royal', primary: '#6a4fd8', secondary: '#c9bcff', sidebar: '#17112f' },
+  { key: 'royal', name: 'Copper', primary: '#a45d3e', secondary: '#e7b89d', sidebar: '#32221b' },
   { key: 'rose', name: 'Rose', primary: '#c43d74', secondary: '#ffb3d0', sidebar: '#2a0f1c' },
   { key: 'graphite', name: 'Graphite', primary: '#3b4250', secondary: '#c7ccd6', sidebar: '#16181d' },
-  { key: 'light', name: 'Daylight', primary: '#2563eb', secondary: '#93c5fd', sidebar: '#f3f5f9' },
+  { key: 'light', name: 'Daylight', primary: '#136963', secondary: '#9bd9c9', sidebar: '#f3f5ef' },
 ];
 
 export const FONTS = {
