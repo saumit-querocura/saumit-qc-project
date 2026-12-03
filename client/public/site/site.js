@@ -51,8 +51,69 @@
         show(tabs[(j + tabs.length) % tabs.length], true);
       });
     });
-    show(tabs[0]);
+    document.querySelectorAll('[data-feature-link]').forEach(function (link) {
+      link.addEventListener('click', function () {
+        var tab = tabs.find(function (t) { return t.id === link.dataset.featureLink; });
+        if (tab) show(tab);
+      });
+    });
+    var initial = tabs.find(function (t) { return '#' + t.getAttribute('aria-controls') === location.hash; });
+    show(initial || tabs[0]);
   });
+
+  // The local-only playground is an illustration, never connected to a team or API.
+  var play = document.getElementById('playground');
+  if (play) {
+    var tasks = Array.prototype.slice.call(play.querySelectorAll('[data-task]'));
+    var stages = ['To do', 'In progress', 'Done'];
+    var stacks = Array.prototype.slice.call(play.querySelectorAll('.play-stack'));
+    var start = tasks.map(function (task) { return Number(task.dataset.stageValue); });
+    var meter = document.getElementById('play-progress');
+    var count = document.getElementById('play-count');
+    var status = document.getElementById('play-status');
+    function updatePlay(message) {
+      var done = 0;
+      stacks.forEach(function (stack, i) {
+        var n = stack.children.length;
+        play.querySelector('[data-count="' + i + '"]').textContent = String(n);
+        stack.parentElement.querySelector('.play-empty').hidden = n !== 0;
+        if (i === 2) done = n;
+      });
+      count.textContent = done + ' / ' + tasks.length + ' done';
+      meter.value = done;
+      meter.textContent = done + ' of ' + tasks.length;
+      play.classList.toggle('is-complete', done === tasks.length);
+      status.textContent = done === tasks.length ? 'Nice work. Everything is in focus! ✳' : message;
+    }
+    function move(task, stage, animate) {
+      task.dataset.stageValue = String(stage);
+      var button = task.querySelector('.play-move');
+      var title = task.querySelector('h4').textContent;
+      var next = (stage + 1) % 3;
+      button.textContent = ['Start →', 'Finish ✓', 'Reopen ↻'][stage];
+      button.setAttribute('aria-label', 'Move ' + title + ' to ' + stages[next]);
+      stacks[stage].appendChild(task);
+      if (animate) {
+        task.classList.remove('arrived');
+        void task.offsetWidth;
+        task.classList.add('arrived');
+        button.focus({ preventScroll: true });
+      }
+    }
+    tasks.forEach(function (task) {
+      task.querySelector('.play-move').addEventListener('click', function () {
+        var next = (Number(task.dataset.stageValue) + 1) % 3;
+        move(task, next, true);
+        updatePlay(task.querySelector('h4').textContent + ' → ' + stages[next] + '.');
+      });
+    });
+    play.querySelector('.play-reset').addEventListener('click', function () {
+      tasks.forEach(function (task, i) { task.classList.remove('arrived'); move(task, start[i], false); });
+      updatePlay('A fresh start. Make something happen.');
+    });
+    updatePlay('A small start makes a big difference.');
+    play.hidden = false;
+  }
 
   var y = document.querySelector('[data-year]');
   if (y) y.textContent = String(new Date().getFullYear());

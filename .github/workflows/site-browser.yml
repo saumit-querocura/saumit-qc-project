@@ -1,0 +1,44 @@
+name: Public website browser checks
+on:
+  push:
+    paths: ['client/**', '.github/workflows/site-browser.yml']
+  pull_request:
+    paths: ['client/**', '.github/workflows/site-browser.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Build site
+        working-directory: client
+        run: |
+          npm ci
+          npm run build
+      - name: Install browser test runner
+        working-directory: client
+        run: |
+          npm install --no-save --package-lock=false @playwright/test@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Check responsive site and interactive previews
+        working-directory: client
+        run: |
+          npm run preview -- --host 127.0.0.1 > /tmp/agram-preview.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/home.html > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/home.html > /dev/null
+          npx playwright test tests/site.spec.mjs --workers=2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Agram-site-browser-results
+          path: client/test-results/
+          if-no-files-found: ignore

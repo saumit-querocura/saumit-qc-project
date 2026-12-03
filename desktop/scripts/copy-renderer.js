@@ -16,5 +16,6 @@ console.log('Renderer copied to', out);
 const serverOut = path.resolve(__dirname, '../server-src');
 fs.rmSync(serverOut, { recursive: true, force: true });
 fs.cpSync(path.join(root, 'server', 'src'), serverOut, { recursive: true, filter: (src) => !src.endsWith('seed.js') });
-fs.writeFileSync(path.join(serverOut, 'package.json'), JSON.stringify({ type: 'module' }, null, 2));
+const serverPackage = JSON.parse(fs.readFileSync(path.join(root, 'server', 'package.json'), 'utf8'));
+fs.writeFileSync(path.join(serverOut, 'package.json'), JSON.stringify({ type: 'module', version: serverPackage.version }, null, 2));
 console.log('Team server copied to', serverOut);
