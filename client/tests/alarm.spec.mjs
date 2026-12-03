@@ -19,7 +19,7 @@ test('real scheduled reminder opens alarm, snooze re-rings, dismiss and open tas
     localStorage.setItem('qc.team',String(team));
   }, {token,team:team.id});
   await page.goto(base+'/app');
-  await expect(page.getByText('Live',{exact:true}).first()).toBeVisible({timeout:20000});
+  await expect(page.locator('.conn:not(.off)')).toBeVisible({timeout:20000});
   await page.clock.install();
   const schedule = async () => {
     const res = await request.post(base+'/api/reminders',{headers,data:{task_id:task.id,remind_at:new Date(Date.now()+1200).toISOString(),note:'A real scheduled alarm'}});
@@ -29,7 +29,16 @@ test('real scheduled reminder opens alarm, snooze re-rings, dismiss and open tas
   const alarm=page.getByRole('dialog',{name:'Review the launch brief'});
   await expect(alarm).toBeVisible({timeout:15000});
   await expect(alarm.getByText(/A real scheduled alarm/)).toBeVisible();
-  await page.screenshot({path:info.outputPath('agram-alarm.png')});
+  for (const viewport of [{width:1440,height:900},{width:390,height:844},{width:320,height:568}]) {
+    await page.setViewportSize(viewport);
+    const box = await alarm.boundingBox();
+    expect(Math.abs(box.width - viewport.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.height - viewport.height)).toBeLessThanOrEqual(1);
+    expect(await alarm.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await expect(alarm.getByRole('button',{name:/Dismiss/})).toBeEnabled();
+    await page.screenshot({path:info.outputPath('agram-alarm-'+viewport.width+'.png')});
+  }
+  await page.setViewportSize({width:1440,height:900});
   await alarm.getByRole('button',{name:/Snooze/}).click();
   await expect(alarm).toBeHidden();
   await page.clock.fastForward(5*60_000+1500);
@@ -40,5 +49,5 @@ test('real scheduled reminder opens alarm, snooze re-rings, dismiss and open tas
   await expect(alarm).toBeVisible({timeout:15000});
   await alarm.getByRole('button',{name:/Open task/}).click();
   await expect(alarm).toBeHidden();
-  await expect(page.locator('.drawer').getByText('Review the launch brief',{exact:true}).first()).toBeVisible();
+  await expect(page.getByRole('dialog',{name:'Task Review the launch brief'})).toBeVisible();
 });

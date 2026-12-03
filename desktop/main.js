@@ -3,6 +3,8 @@ const path = require('node:path');
 const host = require('./host.js');
 const updater = require('./updater.js');
 const trust = require('./trust.js');
+const { createAlarmWindowController } = require('./alarm-window.js');
+const alarmWindow = createAlarmWindowController();
 
 const APP_ID = 'com.querocura.xfactor';
 const NAME = 'Agram';
@@ -89,6 +91,8 @@ function createWindow() {
       backgroundThrottling: false,
     },
   });
+  win.webContents.on('render-process-gone', () => alarmWindow.exit(win));
+  win.webContents.on('did-start-navigation', (_e, _url, inPlace, mainFrame) => { if (mainFrame && !inPlace) alarmWindow.exit(win); });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.once('ready-to-show', () => { if (!startHidden) win.show(); });
 
@@ -105,6 +109,12 @@ function createWindow() {
   win.on('close', (e) => {
     if (quitting) return;
     e.preventDefault();
+    if (alarmWindow.active(win)) {
+      // Treat the normal window close shortcut like dismiss; never trap people in the alarm.
+      alarmWindow.exit(win);
+      win.webContents.send('alarm:dismiss');
+      return;
+    }
     win.hide();
     // First time only: explain that Agram keeps running so messages and calls still reach you
     const flag = path.join(app.getPath('userData'), '.tray-hint-shown');
@@ -181,12 +191,11 @@ ipcMain.handle('trust:install', async (_e, mode) => { const r = await trust.inst
 
 // Only the app's own trusted renderer may request the reminder surface.
 ipcMain.on('alarm:show', (e) => {
-  if (!win || e.sender !== win.webContents || win.isDestroyed()) return;
-  showWindow();
-  win.flashFrame(true);
+  if (!win || win.isDestroyed() || e.sender !== win.webContents) return;
+  alarmWindow.enter(win);
 });
 ipcMain.on('alarm:quiet', (e) => {
-  if (win && !win.isDestroyed() && e.sender === win.webContents) win.flashFrame(false);
+  if (win && !win.isDestroyed() && e.sender === win.webContents) alarmWindow.exit(win);
 });
 
 ipcMain.on('notify', (_e, { title, body, taskId, view, urgent }) => {

@@ -17,7 +17,7 @@ const cmp = (a, b) => {
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
   '2.15.0': [
-    ['clock', 'Task reminders now open a colourful Agram alarm with a repeating tone, five-minute snooze, dismiss and a direct link to the task'],
+    ['clock', 'Task reminders open a full-screen Agram clock on Windows and a full-window alarm on the web, with repeating sound, five-minute snooze, dismiss and a link to the task'],
     ['check', 'Try the new alarm in Settings → Notifications. Browser push notifications remain the fallback when Agram is closed'],
   ],
   '2.14.0': [
