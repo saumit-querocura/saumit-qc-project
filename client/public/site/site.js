@@ -11,6 +11,12 @@
   if (btn && menu) {
     var setOpen = function (open) { btn.setAttribute('aria-expanded', String(open)); menu.hidden = !open; };
     btn.addEventListener('click', function () { setOpen(menu.hidden); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !menu.hidden) { setOpen(false); btn.focus(); }
+    });
+    window.matchMedia('(min-width: 54rem)').addEventListener('change', function (e) {
+      if (e.matches) setOpen(false);
+    });
     menu.addEventListener('click', function (e) { if (e.target.closest('a')) setOpen(false); });
   }
 
@@ -19,10 +25,8 @@
   document.querySelectorAll('[data-theme-img]').forEach(function (b) {
     b.addEventListener('click', function () {
       document.querySelectorAll('[data-theme-img]').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
-      img.style.opacity = '0.2';
-      var next = new Image();
-      next.onload = function () { img.src = b.dataset.themeImg; img.style.opacity = '1'; };
-      next.src = b.dataset.themeImg;
+      img.src = b.dataset.themeImg;
+      img.parentElement.href = img.src;
     });
   });
 
@@ -49,14 +53,6 @@
     });
     show(tabs[0]);
   });
-
-  // Gentle reveal as sections scroll into view
-  if ('IntersectionObserver' in window) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
-    }, { rootMargin: '0px 0px -8% 0px' });
-    document.querySelectorAll('.section h2, .card, .panel, .shot, details').forEach(function (el) { el.classList.add('reveal'); io.observe(el); });
-  }
 
   var y = document.querySelector('[data-year]');
   if (y) y.textContent = String(new Date().getFullYear());

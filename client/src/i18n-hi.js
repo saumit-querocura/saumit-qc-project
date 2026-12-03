@@ -1,6 +1,12 @@
 // हिन्दी (Hindi) interface text. Everyday modern Hindi, keeping familiar English words (टास्क, टीम,
 // प्रोजेक्ट, चैट) the way Indian apps usually do. Names, task titles and messages people type are never changed.
 export const HI = {
+  'Focus on next task': 'अगले टास्क पर ध्यान दें', 'Clear search': 'खोज हटाएँ',
+  'A shared desk': 'एक साझा जगह', 'for your team.': 'आपकी टीम के लिए।',
+  'Plan tasks, talk with your team and keep decisions in one workspace.': 'टास्क प्लान करें, टीम से बात करें और फ़ैसले एक ही जगह रखें।',
+  'No notebooks yet': 'अभी कोई नोटबुक नहीं है',
+  'Daily summary': 'आज का सारांश', Preferences: 'पसंद', 'Team workspace': 'टीम का कार्यक्षेत्र',
+  'Settings sections': 'सेटिंग्स के अनुभाग', 'Clear filters': 'फ़िल्टर हटाएँ',
   // navigation
   Home: 'होम', 'My Day': 'मेरा दिन', 'My work': 'मेरा काम', Delegated: 'सौंपे गए काम', Messages: 'मैसेज', Inbox: 'इनबॉक्स', Team: 'टीम', 'Team board': 'टीम बोर्ड',
   Files: 'फ़ाइलें', Digest: 'सारांश', Insights: 'इनसाइट्स', People: 'लोग', Projects: 'प्रोजेक्ट', Views: 'व्यू', Settings: 'सेटिंग्स', Notebooks: 'नोटबुक',
