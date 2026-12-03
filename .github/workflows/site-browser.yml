@@ -1,9 +1,9 @@
 name: Public website browser checks
 on:
   push:
-    paths: ['client/**', '.github/workflows/site-browser.yml']
+    paths: ['client/**', 'server/**', 'desktop/**', '.github/workflows/site-browser.yml']
   pull_request:
-    paths: ['client/**', '.github/workflows/site-browser.yml']
+    paths: ['client/**', 'server/**', 'desktop/**', '.github/workflows/site-browser.yml']
 permissions:
   contents: read
 jobs:
@@ -37,6 +37,19 @@ jobs:
           done
           curl -fsS http://127.0.0.1:4173/home.html > /dev/null
           npx playwright test tests/site.spec.mjs --workers=2
+      - name: Run reminder alarm against an isolated team server
+        run: |
+          npm ci --prefix server
+          export QC_DATA_DIR="$(mktemp -d)"
+          export QC_VERIFY_EMAIL=off QC_DIGEST=off QC_BACKUPS=off QC_REMINDER_INTERVAL_MS=250 PORT=4174
+          npm start --prefix server > /tmp/agram-alarm-server.log 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:4174/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4174/api/health >/dev/null
+          cd client
+          npx playwright test tests/alarm.spec.mjs --workers=1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
