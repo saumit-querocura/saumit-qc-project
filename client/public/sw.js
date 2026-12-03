@@ -46,16 +46,17 @@ self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
     // If Agram is open and in front, it already shows this itself
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (p.kind !== 'call' && wins.some((w) => w.focused && w.visibilityState === 'visible')) return;
-    const call = p.kind === 'call';
+    const activeApp = wins.some(w => { const u = new URL(w.url); return w.focused && w.visibilityState === 'visible' && (u.pathname === '/app' || u.pathname === '/index.html'); });
+    if (p.kind !== 'call' && activeApp) return;
+    const call = p.kind === 'call', reminder = p.kind === 'reminder';
     await self.registration.showNotification(p.title || 'Agram', {
       body: p.body || '',
       tag: p.tag,
       renotify: true,
       icon: './icons/icon-192.png',
       badge: './icons/icon-192.png',
-      requireInteraction: call, // a call stays on screen until answered or dismissed
-      vibrate: call ? [400, 200, 400, 200, 400, 200, 400] : [120],
+      requireInteraction: call || reminder, // persistent fallback where the OS supports it
+      vibrate: call ? [400, 200, 400, 200, 400, 200, 400] : reminder ? [350, 180, 350] : [120],
       data: p,
       actions: call ? [{ action: 'answer', title: 'Answer' }] : p.kind === 'message' ? [{ action: 'reply', title: 'Open chat' }] : [],
     });

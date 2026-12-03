@@ -78,7 +78,7 @@ export function NotifyPrompt() {
 
 /** Settings card: notification status, test button, and (desktop) start with Windows. */
 export function NotificationSettings() {
-  const { testNotification, toast } = useStore();
+  const { testNotification, testAlarm, toast } = useStore();
   const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
   const [autoStart, setAutoStart] = useState(null);
   useEffect(() => { desktop?.getAutoStart?.().then(setAutoStart).catch(() => {}); }, []);
@@ -93,6 +93,7 @@ export function NotificationSettings() {
           {!desktop && perm === 'denied' && <span className="hint">Allow notifications for this site in your browser's address-bar settings, then reload.</span>}
           <button className="btn sm" onClick={() => testNotification().then(() => toast('Test sent. You should see a notification now.')).catch(() => {})}><Icon name="bolt" size={13} /> Send test notification</button>
         </div>
+        <div className="alarm-setting"><div><b>Reminder alarms</b><p className="hint">Task reminders open full screen in the installed app and fill the browser window on the web. Snooze for 5 minutes or dismiss. If the browser is closed, a system notification is used instead.</p></div><button className="btn sm" onClick={testAlarm}><Icon name="clock" size={15} /> Try alarm</button></div>
         {desktop && autoStart && !autoStart.managedByWindows && (
           <>
             <label className="toggle-row"><input type="checkbox" checked={autoStart.enabled && !autoStart.blockedByWindows} disabled={autoStart.saving}
