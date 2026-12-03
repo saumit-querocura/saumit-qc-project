@@ -16,7 +16,7 @@
   --teal-dark: #0d6758;
   --mint: #66c5b8;
   --mint-2: #45a999;
-  --coral: #ef6f53;
+  --coral: #c4472d;
   --violet: #2e766e;
   --blue: #1aa7f5;
   --amber: #e8aa26;
@@ -1270,24 +1270,24 @@ code.addr { font-weight: 700; color: var(--ink); background: var(--surface-2); b
 .call-btn.end svg { transform: rotate(135deg); }
 .call-btn.off { background: #fff; color: #16181d; }
 .call-btn.on { background: var(--mint); color: var(--on-mint); }
-.call-panel { position: fixed; z-index: 110; right: 20px; bottom: 20px; width: min(520px, calc(100vw - 32px)); height: min(420px, calc(100vh - 40px)); display: flex; flex-direction: column; border-radius: 22px; overflow: hidden; background: #0b0c12; color: #fff; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); animation: ring-in 0.2s ease-out; }
+.call-panel { position: fixed; z-index: 110; right: 20px; bottom: 20px; width: min(520px, calc(100vw - 32px)); height: min(420px, calc(100vh - 40px)); display: flex; flex-direction: column; border-radius: 22px; overflow: hidden; background: #0d382f; color: #fff; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); animation: ring-in 0.2s ease-out; }
 .call-panel.grid { width: min(860px, calc(100vw - 32px)); height: min(560px, calc(100vh - 40px)); }
 .cp-top { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 0 16px; }
 .cp-top .icon-btn { color: #fff; }
 .cp-status { display: flex; align-items: center; gap: 8px; font-size: calc(13px * var(--fs, 1)); font-weight: 600; color: rgba(255, 255, 255, 0.85); }
 .cm-dot { width: 8px; height: 8px; border-radius: 50%; background: #22b07d; box-shadow: 0 0 0 3px rgba(34, 176, 125, 0.25); }
 .cp-tiles { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; padding: 10px; position: relative; }
-.cp-tile { position: relative; border-radius: 16px; background: radial-gradient(circle at 50% 40%, #232535, #12131b); display: grid; place-items: center; align-content: center; gap: 8px; overflow: hidden; min-height: 140px; }
+.cp-tile { position: relative; border-radius: 16px; background: #16483d; display: grid; place-items: center; align-content: center; gap: 8px; overflow: hidden; min-height: 140px; }
 .cp-tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cp-tile.screen video { object-fit: contain; background: #000; }
 .cp-tile.waiting span { color: rgba(255, 255, 255, 0.6); font-size: calc(13px * var(--fs, 1)); }
 .cp-name { position: absolute; left: 10px; bottom: 10px; font-size: calc(12px * var(--fs, 1)); font-weight: 600; background: rgba(0, 0, 0, 0.45); padding: 3px 8px; border-radius: 8px; display: flex; gap: 5px; align-items: center; }
 .cp-state { position: absolute; top: 10px; left: 10px; font-size: calc(11.5px * var(--fs, 1)); background: rgba(0, 0, 0, 0.5); padding: 3px 8px; border-radius: 8px; }
-.cp-self { position: absolute; right: 18px; bottom: 18px; width: 132px; height: 92px; border-radius: 12px; overflow: hidden; background: #1b1d29; display: grid; place-items: center; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 255, 255, 0.1); }
+.cp-self { position: absolute; right: 18px; bottom: 18px; width: 132px; height: 92px; border-radius: 12px; overflow: hidden; background: #205646; display: grid; place-items: center; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 255, 255, 0.1); }
 .cp-self video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
 .muted-badge { position: absolute; top: 6px; right: 6px; background: #e5484d; border-radius: 50%; width: 18px; height: 18px; display: grid; place-items: center; }
 .cp-controls { display: flex; justify-content: center; gap: 12px; padding: 12px 12px 16px; }
-.call-mini { position: fixed; z-index: 110; right: 20px; bottom: 20px; display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; border: 0; background: #0b0c12; color: #fff; font: inherit; font-size: calc(13px * var(--fs, 1)); font-weight: 600; cursor: pointer; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4); }
+.call-mini { position: fixed; z-index: 110; right: 20px; bottom: 20px; display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; border: 0; background: #0d382f; color: #fff; font: inherit; font-size: calc(13px * var(--fs, 1)); font-weight: 600; cursor: pointer; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4); }
 .call-mini svg { transform: rotate(-90deg); }
 
 /* ---- task progress, deadlines, documents ---- */
@@ -1565,9 +1565,9 @@ code.addr { font-weight: 700; color: var(--ink); background: var(--surface-2); b
 .cp-pin { position: absolute; top: 8px; right: 8px; border: 0; border-radius: 8px; background: rgba(0, 0, 0, 0.45); color: #fff; padding: 5px; opacity: 0; transition: opacity 0.15s; cursor: pointer; display: grid; }
 .cp-tile:hover .cp-pin, .cp-pin:focus-visible { opacity: 1; }
 .cp-count { color: rgba(255, 255, 255, 0.6); font-weight: 500; }
-.cp-pop { position: absolute; bottom: 84px; left: 50%; transform: translateX(-50%); width: min(320px, calc(100% - 24px)); background: #1a1c26; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 14px; padding: 12px; display: grid; gap: 8px; z-index: 3; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5); }
+.cp-pop { position: absolute; bottom: 84px; left: 50%; transform: translateX(-50%); width: min(320px, calc(100% - 24px)); background: #17483b; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 14px; padding: 12px; display: grid; gap: 8px; z-index: 3; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5); }
 .cp-pop-h { font-weight: 700; font-size: calc(13px * var(--fs, 1)); }
-.cp-pop .input, .cp-pop .select { background: #0f1017; color: #fff; border-color: rgba(255, 255, 255, 0.15); width: 100%; }
+.cp-pop .input, .cp-pop .select { background: #0b3027; color: #fff; border-color: rgba(255, 255, 255, 0.3); width: 100%; }
 .cp-pop-list { display: grid; gap: 2px; max-height: 240px; overflow: auto; }
 .cp-pop-list button { display: flex; align-items: center; gap: 10px; border: 0; background: none; color: #fff; padding: 6px 8px; border-radius: 8px; text-align: left; cursor: pointer; }
 .cp-pop-list button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
