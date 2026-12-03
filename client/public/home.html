@@ -31,9 +31,9 @@
 
 <link rel="preload" href="/site/fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/site/fonts/manrope-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/site/img/board.webp?v=studio1" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="/site/site.css?v=studio1">
-<script src="/site/site.js?v=studio1" defer></script>
+<link rel="preload" href="/site/img/board.webp?v=studio2" as="image" type="image/webp" fetchpriority="high">
+<link rel="stylesheet" href="/site/site.css?v=studio2">
+<script src="/site/site.js?v=studio2" defer></script>
 
 <script type="application/ld+json">
 {
@@ -67,10 +67,10 @@
       "inLanguage": ["en-IN", "hi-IN"],
       "downloadUrl": "https://github.com/saumit-querocura/saumit-qc-project/releases/latest/download/Agram-Setup.exe",
       "screenshot": [
-        "https://agram.querocura.com/site/img/board.webp?v=studio1",
+        "https://agram.querocura.com/site/img/board.webp?v=studio2",
         "https://agram.querocura.com/site/img/chat.webp",
         "https://agram.querocura.com/site/img/notebook.webp",
-        "https://agram.querocura.com/site/img/insights.webp?v=studio1"
+        "https://agram.querocura.com/site/img/insights.webp?v=studio2"
       ],
       "featureList": [
         "Team board with list, calendar and timeline views",
@@ -135,7 +135,7 @@
       <p class="hero-index"><span class="brand-stroke" aria-hidden="true"></span> The team workspace by QueroCura</p>
       <h1 id="hero-title">Bring everything<br><em>into focus.</em></h1>
       <div class="hero-intro">
-        <p class="lead">A place for the work itself, the conversations around it, and the people making it happen.</p>
+        <p class="lead">Less chasing. More doing. One shared space for the tasks, conversations and ideas that move your team forward.</p>
         <div>
           <div class="hero-cta">
             <a class="btn primary" href="/app?signup=1">Start your team <span aria-hidden="true">↗</span></a>
@@ -145,20 +145,38 @@
         </div>
       </div>
     </div>
+    <section class="playground" id="playground" aria-labelledby="play-title" hidden>
+      <div class="play-top">
+        <div><p class="play-kicker"><span aria-hidden="true">✳</span> A little moment of focus</p><h2 id="play-title">Make work move.</h2><p class="play-intro">Try a tiny project. Move the tasks forward and see the whole team come together.</p></div>
+        <div class="play-meter"><div class="play-meter-label"><span>Project progress</span><strong id="play-count">0 / 3 done</strong></div><progress id="play-progress" value="0" max="3" aria-label="Sample project progress">0 of 3</progress></div>
+      </div>
+      <div class="play-board" aria-label="Interactive sample project">
+        <section class="play-column" aria-labelledby="play-todo"><h3 id="play-todo"><i aria-hidden="true"></i> To do <span data-count="0">2</span></h3><div class="play-stack" data-stage="0">
+          <article class="play-task" data-task="brief" data-stage-value="0"><span class="play-tag tag-blue">Planning</span><h4>Shape the launch brief</h4><p>Agree on the big idea.</p><div class="play-task-foot"><span class="play-person"><span class="play-avatar avatar-blue" aria-hidden="true">A</span> Anika</span><button type="button" class="play-move" aria-label="Move Shape the launch brief to In progress">Start <span aria-hidden="true">→</span></button></div></article>
+          <article class="play-task" data-task="design" data-stage-value="0"><span class="play-tag tag-violet">Design</span><h4>Sketch the landing page</h4><p>Make the first impression count.</p><div class="play-task-foot"><span class="play-person"><span class="play-avatar avatar-violet" aria-hidden="true">R</span> Ravi</span><button type="button" class="play-move" aria-label="Move Sketch the landing page to In progress">Start <span aria-hidden="true">→</span></button></div></article>
+        </div><p class="play-empty" hidden>Ready for the next idea.</p></section>
+        <section class="play-column" aria-labelledby="play-doing"><h3 id="play-doing"><i aria-hidden="true"></i> In progress <span data-count="1">1</span></h3><div class="play-stack" data-stage="1">
+          <article class="play-task" data-task="notes" data-stage-value="1"><span class="play-tag tag-cyan">Team</span><h4>Share the meeting notes</h4><p>Keep everyone in the loop.</p><div class="play-task-foot"><span class="play-person"><span class="play-avatar avatar-cyan" aria-hidden="true">M</span> Mira</span><button type="button" class="play-move" aria-label="Move Share the meeting notes to Done">Finish <span aria-hidden="true">✓</span></button></div></article>
+        </div><p class="play-empty" hidden>Room to focus.</p></section>
+        <section class="play-column" aria-labelledby="play-done"><h3 id="play-done"><i aria-hidden="true"></i> Done <span data-count="2">0</span></h3><div class="play-stack" data-stage="2"></div><p class="play-empty">The best part of the day is waiting.</p></section>
+      </div>
+      <div class="play-bottom"><p id="play-status" role="status" aria-live="polite">A small start makes a big difference.</p><button type="button" class="play-reset">Reset demo <span aria-hidden="true">↻</span></button></div>
+      <p class="play-disclaimer">A playful sample, not a live team. Nothing is saved or sent.</p>
+    </section>
     <figure class="board-preview">
       <div class="preview-mast">
         <div class="preview-caption"><span class="preview-dot" aria-hidden="true"></span><span>Agram / Team workspace</span></div>
         <div class="theme-switch" role="group" aria-label="Board preview theme">
-          <button type="button" data-theme-img="/site/img/board.webp?v=studio1" aria-pressed="true">Light</button>
-          <button type="button" data-theme-img="/site/img/boarddark.webp?v=studio1" aria-pressed="false">Dark</button>
+          <button type="button" data-theme-img="/site/img/board.webp?v=studio2" aria-pressed="true">Light</button>
+          <button type="button" data-theme-img="/site/img/boarddark.webp?v=studio2" aria-pressed="false">Dark</button>
         </div>
       </div>
-      <a class="board-crop" href="/site/img/board.webp?v=studio1" aria-label="Open the full team board preview">
-        <img id="hero-img" src="/site/img/board.webp?v=studio1" width="1600" height="1000" fetchpriority="high" alt="Example Agram team board with tasks arranged by status">
+      <a class="board-crop" href="/site/img/board.webp?v=studio2" aria-label="Open the full team board preview">
+        <img id="hero-img" src="/site/img/board.webp?v=studio2" width="1600" height="1000" fetchpriority="high" alt="Example Agram team board with tasks arranged by status">
       </a>
-      <figcaption><span>01 / The team board</span><span>Example workspace · Explore the full preview ↗</span></figcaption>
+      <figcaption><span>Inside the real workspace</span><span>Example workspace · Explore the full preview ↗</span></figcaption>
     </figure>
-    <div class="hero-foot"><span>Tasks</span><span>Conversations</span><span>Knowledge</span><span>Team visibility</span></div>
+    <div class="hero-foot"><a href="#p-tasks" data-feature-link="t-tasks">Tasks <span aria-hidden="true">↗</span></a><a href="#p-chat" data-feature-link="t-chat">Conversations <span aria-hidden="true">↗</span></a><a href="#p-notes" data-feature-link="t-notes">Knowledge <span aria-hidden="true">↗</span></a><a href="#p-insights" data-feature-link="t-insights">Team visibility <span aria-hidden="true">↗</span></a></div>
   </section>
 
   <section class="section day-section" id="day" aria-labelledby="day-title">
@@ -167,15 +185,15 @@
       <div class="day-story">
         <article class="day-step">
           <div class="day-copy"><p class="step-index">01 / Plan</p><h3>Begin with clarity.</h3><p>Review new assignments, choose what matters today and see what needs attention.</p><a href="#p-tasks" data-feature-link="t-tasks">Explore task management <span aria-hidden="true">↗</span></a></div>
-          <figure><img src="/site/img/home.webp?v=studio1" width="1600" height="1000" loading="lazy" decoding="async" alt="Example Agram Home screen showing daily tasks and upcoming work"></figure>
+          <figure><img src="/site/img/home.webp?v=studio2" width="1600" height="1000" loading="lazy" decoding="async" alt="Example Agram Home screen showing daily tasks and upcoming work"></figure>
         </article>
         <article class="day-step">
           <div class="day-copy"><p class="step-index">02 / Discuss</p><h3>Keep the conversation close.</h3><p>Share files, talk with the team or turn a message into a task when it becomes actionable.</p><a href="#p-chat" data-feature-link="t-chat">Explore messaging <span aria-hidden="true">↗</span></a></div>
-          <figure><img src="/site/img/chat.webp?v=studio1" width="1600" height="1000" loading="lazy" decoding="async" alt="Example team conversation in Agram"></figure>
+          <figure><img src="/site/img/chat.webp?v=studio2" width="1600" height="1000" loading="lazy" decoding="async" alt="Example team conversation in Agram"></figure>
         </article>
         <article class="day-step">
           <div class="day-copy"><p class="step-index">03 / Remember</p><h3>Leave a record worth keeping.</h3><p>Capture decisions in a shared notebook, with checklists and version history for the next person.</p><a href="#p-notes" data-feature-link="t-notes">Explore notebooks <span aria-hidden="true">↗</span></a></div>
-          <figure><img src="/site/img/notebook.webp?v=studio1" width="1600" height="1000" loading="lazy" decoding="async" alt="Example collaborative notebook in Agram"></figure>
+          <figure><img src="/site/img/notebook.webp?v=studio2" width="1600" height="1000" loading="lazy" decoding="async" alt="Example collaborative notebook in Agram"></figure>
         </article>
       </div>
     </div>
@@ -207,7 +225,7 @@
               <li>Time tracking and at-risk warnings before deadlines slip</li>
             </ul>
           </div>
-          <img src="/site/img/board.webp?v=studio1" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram team board showing owners, due dates and blocked tasks">
+          <img src="/site/img/board.webp?v=studio2" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram team board showing owners, due dates and blocked tasks">
         </div>
 
         <div class="panel" role="tabpanel" id="p-chat" aria-labelledby="t-chat">
@@ -249,7 +267,7 @@
               <li>Saved views and filters for every board</li>
             </ul>
           </div>
-          <img src="/site/img/insights.webp?v=studio1" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram Insights: open, in-progress, overdue and completed tasks with team workload">
+          <img src="/site/img/insights.webp?v=studio2" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram Insights: open, in-progress, overdue and completed tasks with team workload">
         </div>
       </div>
     </div>
@@ -299,7 +317,7 @@
         </ul>
       </div>
       <figure class="shot tilt">
-        <img src="/site/img/hindi.webp?v=studio1" width="1400" height="542" loading="lazy" decoding="async" alt="Agram Home with the task list and daily summary in Hindi">
+        <img src="/site/img/hindi.webp?v=studio2" width="1400" height="542" loading="lazy" decoding="async" alt="Agram Home with the task list and daily summary in Hindi">
       </figure>
     </div>
   </section>
@@ -327,7 +345,7 @@
   <section class="section" aria-labelledby="ease-h">
     <div class="wrap split rev">
       <figure class="shot">
-        <img src="/site/img/home.webp?v=studio1" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram Home showing upcoming tasks, a daily summary and setup steps">
+        <img src="/site/img/home.webp?v=studio2" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram Home showing upcoming tasks, a daily summary and setup steps">
       </figure>
       <div>
         <p class="kicker">Easy for everyone</p>

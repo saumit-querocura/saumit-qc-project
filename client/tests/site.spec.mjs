@@ -50,3 +50,27 @@ test('without JavaScript, content and navigation remain available', async ({ bro
   await expect(page.locator('#p-notes')).toBeVisible();
   await page.close();
 });
+
+test('interactive project moves, completes, reopens and resets without a backend', async ({ page }) => {
+  await page.goto(url);
+  await expect(page.locator('#playground')).toBeVisible();
+  await expect(page.locator('#play-count')).toHaveText('0 / 3 done');
+  for (const name of ['Shape the launch brief', 'Sketch the landing page']) {
+    await page.getByRole('button', { name: 'Move ' + name + ' to In progress' }).click();
+    await expect(page.locator('[data-stage="1"]').getByRole('heading', { name })).toBeVisible();
+    const finish = page.getByRole('button', { name: 'Move ' + name + ' to Done' });
+    await expect(finish).toBeFocused();
+    await page.keyboard.press('Enter');
+  }
+  await page.getByRole('button', { name: 'Move Share the meeting notes to Done' }).click();
+  await expect(page.locator('#play-count')).toHaveText('3 / 3 done');
+  await expect(page.locator('#play-status')).toContainText('Everything is in focus');
+  await expect(page.locator('#play-progress')).toHaveJSProperty('value', 3);
+  await page.getByRole('button', { name: 'Move Shape the launch brief to To do' }).click();
+  await expect(page.locator('#play-count')).toHaveText('2 / 3 done');
+  await page.getByRole('button', { name: /Reset demo/ }).click();
+  await expect(page.locator('#play-count')).toHaveText('0 / 3 done');
+  await expect(page.locator('[data-stage="0"] .play-task')).toHaveCount(2);
+  await expect(page.locator('[data-stage="1"] .play-task')).toHaveCount(1);
+  await expect(page.locator('[data-stage="2"] .play-task')).toHaveCount(0);
+});

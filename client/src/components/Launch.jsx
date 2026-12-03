@@ -17,7 +17,7 @@ const cmp = (a, b) => {
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
   '2.14.0': [
-    ['star', 'Agram’s new public website: larger workspace previews, a step-by-step product tour, and a more distinctive editorial design'],
+    ['star', 'Agram’s new public website: an interactive sample project, larger workspace previews, a step-by-step product tour, and a more expressive design'],
     ['check', 'The desktop host now reports its server version correctly, making website updates easier to verify'],
   ],
   '2.13.0': [
