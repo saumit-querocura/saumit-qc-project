@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { db, DATA_DIR, currentTeamId, now, tx, purgeWal, sqlLocal, localDay, getSetting, setSetting } from '../db.js';
 import { requireRole } from '../auth.js';
 import { iceServersFor, relayHealth, relayConfigured } from '../relay.js';
-import { sendToUserInTeam, broadcast } from '../realtime.js';
+import { sendToUserInTeam, sendToUser, broadcast } from '../realtime.js';
 import { pushToUser } from '../push.js';
 import { currentTeam } from '../db.js';
 import { pageAccess, searchPages } from './notebooks.js';
@@ -224,6 +224,7 @@ function postMessage(c, userId, { kind = 'text', body = '', data = {}, clientKey
 }
 function announce(c, m) {
   toMembers(c, 'message:new', messageOut(m));
+  for (const uid of memberIds(c)) if (uid !== m.user_id) sendToUser(uid, 'team:activity', { team_id: currentTeamId() });
   if (m.kind === 'call' || !m.user_id) return;
   // People who aren't in Agram get a system notification for the new message
   const team = currentTeam();

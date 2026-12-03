@@ -264,11 +264,12 @@ export function StoreProvider({ children }) {
       const { type, payload } = msg;
       // Something happened in one of my other teams: tell me, and count it on that team
       if (type === 'notification' && payload.team_id && payload.team_id !== teamIdRef.current) {
-        setTeams((list) => list?.map((t) => (t.id === payload.team_id ? { ...t, unread: t.unread + 1 } : t)));
+        loadTeams().catch(() => {});
         showSystemNotification({ ...payload, message: `${payload.team_name}: ${payload.message}` }, () => chooseTeam(payload.team_id));
         return;
       }
       // Someone is calling me in another of my teams: offer to switch (the call rings there on arrival)
+      if (type === 'team:activity') { loadTeams().catch(() => {}); return; }
       if (type === 'call:elsewhere') {
         if (payload.team_id === teamIdRef.current) return;
         const go = () => chooseTeam(payload.team_id);

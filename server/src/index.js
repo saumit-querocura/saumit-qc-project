@@ -15,6 +15,7 @@ import { audit } from './services.js';
 import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dropFromTeam } from './realtime.js';
 import { hydrate, broadcastTask } from './services.js';
 import tasksRouter from './routes/tasks.js';
+import eventsRouter from './routes/events.js';
 import organizeRouter, { deliverAllReminders } from './routes/organize.js';
 import notebooksRouter from './routes/notebooks.js';
 import { relayHealth } from './relay.js';
@@ -174,9 +175,10 @@ function teamList(userId) {
     const info = inTeam(t.id, () => ({
       role: db.prepare('SELECT role, active FROM users WHERE id = ?').get(userId),
       unread: db.prepare('SELECT COUNT(*) c FROM notifications WHERE user_id = ? AND read = 0').get(userId).c,
+      chat_unread: db.prepare("SELECT COUNT(*) c FROM messages msg JOIN conversation_members cm ON cm.conversation_id = msg.conversation_id WHERE cm.user_id = ? AND msg.id > cm.last_read_id AND msg.created_at >= cm.joined_at AND msg.user_id != ? AND msg.kind IN ('text','file')").get(userId, userId).c,
       members: db.prepare('SELECT COUNT(*) c FROM users WHERE active = 1').get().c,
     }));
-    return { ...teamPublic(t), role: info.role?.role || 'member', active: !!info.role?.active, unread: info.unread, members: info.members };
+    return { ...teamPublic(t), role: info.role?.role || 'member', active: !!info.role?.active, unread: info.unread, chat_unread: info.chat_unread, members: info.members };
   });
 }
 
@@ -861,6 +863,7 @@ app.get('/api/tasks/:id/summary', (req, res) => {
 
 // ---- tasks ----------------------------------------------------------------
 app.use('/api/tasks', tasksRouter);
+app.use('/api/events', eventsRouter);
 app.use('/api', organizeRouter);
 app.use('/api', collabRouter);
 app.use('/api', notebooksRouter);
