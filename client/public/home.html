@@ -31,9 +31,9 @@
 
 <link rel="preload" href="/site/fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/site/fonts/manrope-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/site/img/board.webp?v=2.13.0" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="/site/site.css?v=2.13.0">
-<script src="/site/site.js?v=2.13.0" defer></script>
+<link rel="preload" href="/site/img/board.webp?v=studio1" as="image" type="image/webp" fetchpriority="high">
+<link rel="stylesheet" href="/site/site.css?v=studio1">
+<script src="/site/site.js?v=studio1" defer></script>
 
 <script type="application/ld+json">
 {
@@ -67,10 +67,10 @@
       "inLanguage": ["en-IN", "hi-IN"],
       "downloadUrl": "https://github.com/saumit-querocura/saumit-qc-project/releases/latest/download/Agram-Setup.exe",
       "screenshot": [
-        "https://agram.querocura.com/site/img/board.webp?v=2.13.0",
+        "https://agram.querocura.com/site/img/board.webp?v=studio1",
         "https://agram.querocura.com/site/img/chat.webp",
         "https://agram.querocura.com/site/img/notebook.webp",
-        "https://agram.querocura.com/site/img/insights.webp?v=2.13.0"
+        "https://agram.querocura.com/site/img/insights.webp?v=studio1"
       ],
       "featureList": [
         "Team board with list, calendar and timeline views",
@@ -101,7 +101,7 @@
 }
 </script>
 </head>
-<body>
+<body class="landing">
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="nav" id="top">
@@ -112,7 +112,7 @@
     </a>
     <nav class="nav-links" aria-label="Main">
       <a href="#features">Features</a>
-      <a href="#new">What's new</a>
+      <a href="#day">How it works</a>
       <a href="#india">Made for India</a>
       <a href="#security">Security</a>
       <a href="#faq">FAQ</a>
@@ -124,7 +124,7 @@
     </div>
   </div>
   <div class="mobile-menu" id="mobile-menu" hidden>
-    <a href="#features">Features</a><a href="#new">What's new</a><a href="#india">Made for India</a><a href="#security">Security</a><a href="#faq">FAQ</a>
+    <a href="#features">Features</a><a href="#day">How it works</a><a href="#india">Made for India</a><a href="#security">Security</a><a href="#faq">FAQ</a>
     <a class="btn primary" href="/app?signup=1">Get started</a>
   </div>
 </header>
@@ -132,34 +132,60 @@
 <main id="main">
   <section class="hero wrap" aria-labelledby="hero-title">
     <div class="hero-copy">
-      <h1 id="hero-title">A shared desk<br><em>for your team.</em></h1>
-      <p class="lead">Plan the day, talk through a task, and keep the decisions in one place. Agram brings boards, chat, calls and notebooks together in Hindi and English.</p>
-      <div class="hero-cta">
-        <a class="btn primary" href="/app?signup=1">Start your team</a>
-        <a class="btn secondary" href="https://github.com/saumit-querocura/saumit-qc-project/releases/latest/download/Agram-Setup.exe" rel="nofollow">Download for Windows</a>
+      <p class="hero-index"><span class="brand-stroke" aria-hidden="true"></span> The team workspace by QueroCura</p>
+      <h1 id="hero-title">Bring everything<br><em>into focus.</em></h1>
+      <div class="hero-intro">
+        <p class="lead">A place for the work itself, the conversations around it, and the people making it happen.</p>
+        <div>
+          <div class="hero-cta">
+            <a class="btn primary" href="/app?signup=1">Start your team <span aria-hidden="true">↗</span></a>
+            <a class="btn secondary" href="/app">Open Agram</a>
+          </div>
+          <p class="platforms">Windows &amp; web · English &amp; हिन्दी · Works offline</p>
+        </div>
       </div>
-      <p class="platforms">Also available in desktop and mobile browsers.</p>
     </div>
     <figure class="board-preview">
-      <figcaption>
-        <span>Team board</span>
+      <div class="preview-mast">
+        <div class="preview-caption"><span class="preview-dot" aria-hidden="true"></span><span>Agram / Team workspace</span></div>
         <div class="theme-switch" role="group" aria-label="Board preview theme">
-          <button type="button" data-theme-img="/site/img/board.webp?v=2.13.0" aria-pressed="true">Light</button>
-          <button type="button" data-theme-img="/site/img/boarddark.webp?v=2.13.0" aria-pressed="false">Dark</button>
+          <button type="button" data-theme-img="/site/img/board.webp?v=studio1" aria-pressed="true">Light</button>
+          <button type="button" data-theme-img="/site/img/boarddark.webp?v=studio1" aria-pressed="false">Dark</button>
         </div>
-      </figcaption>
-      <a class="board-crop" href="/site/img/board.webp?v=2.13.0" aria-label="Open the full team board preview">
-        <img id="hero-img" src="/site/img/board.webp?v=2.13.0" width="1600" height="1000" fetchpriority="high" alt="Example Agram board with tasks grouped by status">
+      </div>
+      <a class="board-crop" href="/site/img/board.webp?v=studio1" aria-label="Open the full team board preview">
+        <img id="hero-img" src="/site/img/board.webp?v=studio1" width="1600" height="1000" fetchpriority="high" alt="Example Agram team board with tasks arranged by status">
       </a>
+      <figcaption><span>01 / The team board</span><span>Example workspace · Explore the full preview ↗</span></figcaption>
     </figure>
+    <div class="hero-foot"><span>Tasks</span><span>Conversations</span><span>Knowledge</span><span>Team visibility</span></div>
+  </section>
+
+  <section class="section day-section" id="day" aria-labelledby="day-title">
+    <div class="wrap">
+      <div class="section-intro"><p class="section-number">01 / A day in Agram</p><div><h2 id="day-title">From the first thought<br>to the final handoff.</h2><p class="sub">Follow an everyday piece of work through the workspace, without losing the context along the way.</p></div></div>
+      <div class="day-story">
+        <article class="day-step">
+          <div class="day-copy"><p class="step-index">01 / Plan</p><h3>Begin with clarity.</h3><p>Review new assignments, choose what matters today and see what needs attention.</p><a href="#p-tasks" data-feature-link="t-tasks">Explore task management <span aria-hidden="true">↗</span></a></div>
+          <figure><img src="/site/img/home.webp?v=studio1" width="1600" height="1000" loading="lazy" decoding="async" alt="Example Agram Home screen showing daily tasks and upcoming work"></figure>
+        </article>
+        <article class="day-step">
+          <div class="day-copy"><p class="step-index">02 / Discuss</p><h3>Keep the conversation close.</h3><p>Share files, talk with the team or turn a message into a task when it becomes actionable.</p><a href="#p-chat" data-feature-link="t-chat">Explore messaging <span aria-hidden="true">↗</span></a></div>
+          <figure><img src="/site/img/chat.webp?v=studio1" width="1600" height="1000" loading="lazy" decoding="async" alt="Example team conversation in Agram"></figure>
+        </article>
+        <article class="day-step">
+          <div class="day-copy"><p class="step-index">03 / Remember</p><h3>Leave a record worth keeping.</h3><p>Capture decisions in a shared notebook, with checklists and version history for the next person.</p><a href="#p-notes" data-feature-link="t-notes">Explore notebooks <span aria-hidden="true">↗</span></a></div>
+          <figure><img src="/site/img/notebook.webp?v=studio1" width="1600" height="1000" loading="lazy" decoding="async" alt="Example collaborative notebook in Agram"></figure>
+        </article>
+      </div>
+    </div>
   </section>
 
   <!-- FEATURES -->
   <section class="section" id="features">
     <div class="wrap">
 
-      <h2>Inside the workspace</h2>
-      <p class="sub">Follow a task from the first conversation to the final handoff.</p>
+      <div class="section-intro"><p class="section-number">02 / The toolkit</p><div><h2>One workspace.<br>Different ways to work.</h2><p class="sub">Explore the tools your team uses every day.</p></div></div>
 
       <div class="tabs" data-tabs>
         <div class="tablist" role="tablist" aria-label="Features">
@@ -181,7 +207,7 @@
               <li>Time tracking and at-risk warnings before deadlines slip</li>
             </ul>
           </div>
-          <img src="/site/img/board.webp?v=2.13.0" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram team board showing owners, due dates and blocked tasks">
+          <img src="/site/img/board.webp?v=studio1" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram team board showing owners, due dates and blocked tasks">
         </div>
 
         <div class="panel" role="tabpanel" id="p-chat" aria-labelledby="t-chat">
@@ -223,7 +249,7 @@
               <li>Saved views and filters for every board</li>
             </ul>
           </div>
-          <img src="/site/img/insights.webp?v=2.13.0" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram Insights: open, in-progress, overdue and completed tasks with team workload">
+          <img src="/site/img/insights.webp?v=studio1" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram Insights: open, in-progress, overdue and completed tasks with team workload">
         </div>
       </div>
     </div>
@@ -233,8 +259,7 @@
   <section class="section news" id="new" aria-labelledby="new-h">
     <div class="wrap">
 
-      <h2 id="new-h">December 2026 updates</h2>
-      <p class="sub">Agram updates itself on Windows and in the browser, so everyone gets these straight away.</p>
+      <div class="section-intro"><p class="section-number">03 / Product journal</p><div><h2 id="new-h">Always getting better.</h2><p class="sub">Recent improvements to the way Agram works. Updates are available through the Windows app and your team server.</p></div></div>
       <div class="grid news-grid">
         <article class="card news-card"><h3>Reminders before a deadline</h3><p>Pick 4 hours, 1 hour, 30 minutes or 5 minutes before, in any mix. Everyone assigned is reminded on their phone and computer, and the reminders follow the deadline if it moves.</p></article>
         <article class="card news-card"><h3>Calls that connect from anywhere</h3><p>Several call relays at once, with automatic switch-over, a privacy option that routes every call through the relay, and a one-click test that says exactly what's wrong.</p></article>
@@ -246,7 +271,7 @@
   <!-- GRID -->
   <section class="section alt" aria-labelledby="more-h">
     <div class="wrap">
-      <h2 id="more-h">Set up Agram for your team</h2>
+      <div class="section-intro"><p class="section-number">04 / Your workspace</p><div><h2 id="more-h">Make it feel like yours.</h2><p class="sub">A workspace that adapts to the way your team already works.</p></div></div>
       <div class="grid">
         <article class="card"><h3>Works offline</h3><p>Agram opens without internet and shows your latest work. Changes wait in an outbox and go out the moment you're back online.</p></article>
         <article class="card"><h3>Your brand, your colours</h3><p>Each team can set its own name, logo and colours, so Agram feels like your company's own tool.</p></article>
@@ -274,7 +299,7 @@
         </ul>
       </div>
       <figure class="shot tilt">
-        <img src="/site/img/hindi.webp?v=2.13.0" width="1400" height="542" loading="lazy" decoding="async" alt="Agram Home with the task list and daily summary in Hindi">
+        <img src="/site/img/hindi.webp?v=studio1" width="1400" height="542" loading="lazy" decoding="async" alt="Agram Home with the task list and daily summary in Hindi">
       </figure>
     </div>
   </section>
@@ -284,7 +309,7 @@
 
     <div class="wrap">
       <p class="kicker light">Security &amp; privacy</p>
-      <h2>Control who can see your work</h2>
+      <h2>Your work.<br>Your boundaries.</h2>
 
       <div class="grid sec">
         <article class="card glass"><h3>Two-step sign-in</h3><p>A 6-digit code by email, no extra app needed. Or use an authenticator app with recovery codes. Admins can require it for everyone.</p></article>
@@ -302,7 +327,7 @@
   <section class="section" aria-labelledby="ease-h">
     <div class="wrap split rev">
       <figure class="shot">
-        <img src="/site/img/home.webp?v=2.13.0" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram Home showing upcoming tasks, a daily summary and setup steps">
+        <img src="/site/img/home.webp?v=studio1" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram Home showing upcoming tasks, a daily summary and setup steps">
       </figure>
       <div>
         <p class="kicker">Easy for everyone</p>
@@ -336,8 +361,8 @@
   <!-- CTA -->
   <section class="cta">
     <div class="wrap cta-in">
-      <h2>Open a workspace for your team</h2>
-      <p>Create a team and invite colleagues with a link.</p>
+      <h2>Good work starts<br>with a little focus.</h2>
+      <p>Create your workspace. Invite your people. Make it yours.</p>
       <div class="hero-cta center">
         <a class="btn primary" href="/app?signup=1">Start your team</a>
         <a class="btn secondary" href="https://github.com/saumit-querocura/saumit-qc-project/releases/latest/download/Agram-Setup.exe" rel="nofollow">Download for Windows</a>

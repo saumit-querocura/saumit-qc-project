@@ -51,7 +51,14 @@
         show(tabs[(j + tabs.length) % tabs.length], true);
       });
     });
-    show(tabs[0]);
+    document.querySelectorAll('[data-feature-link]').forEach(function (link) {
+      link.addEventListener('click', function () {
+        var tab = tabs.find(function (t) { return t.id === link.dataset.featureLink; });
+        if (tab) show(tab);
+      });
+    });
+    var initial = tabs.find(function (t) { return '#' + t.getAttribute('aria-controls') === location.hash; });
+    show(initial || tabs[0]);
   });
 
   var y = document.querySelector('[data-year]');
