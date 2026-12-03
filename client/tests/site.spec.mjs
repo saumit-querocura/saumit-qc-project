@@ -1,0 +1,52 @@
+import { test, expect } from '@playwright/test';
+
+const url = 'http://127.0.0.1:4173/home.html';
+
+for (const colorScheme of ['light', 'dark']) {
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    test('landing ' + colorScheme + ' at ' + width, async ({ browser }, info) => {
+      const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme, reducedMotion: 'reduce' });
+      const errors = [];
+      page.on('pageerror', e => errors.push(e.message));
+      await page.goto(url);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Bring everything.*into focus/s);
+      await expect(page.locator('.day-step')).toHaveCount(3);
+      await page.evaluate(async () => { await document.fonts.ready; });
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+      expect(overflow).toBe(false);
+      await expect(page.locator('#hero-img')).toBeVisible();
+      await expect.poll(() => page.locator('#hero-img').evaluate(el => el.complete && el.naturalWidth > 0)).toBe(true);
+      await page.getByRole('button', { name: 'Dark', exact: true }).click();
+      await expect(page.locator('#hero-img')).toHaveAttribute('src', /boarddark/);
+      await expect.poll(() => page.locator('#hero-img').evaluate(el => el.complete && el.naturalWidth > 0)).toBe(true);
+      await page.getByRole('button', { name: 'Light', exact: true }).click();
+      await page.getByRole('link', { name: /Explore messaging/ }).click();
+      await expect(page.getByRole('tabpanel', { name: 'Messages' })).toBeVisible();
+      await page.getByRole('tab', { name: 'Messages' }).focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(page.getByRole('tabpanel', { name: 'Notebooks' })).toBeVisible();
+      if (width < 864) {
+        const menu = page.getByRole('button', { name: 'Menu', exact: true });
+        await menu.click();
+        await expect(menu).toHaveAttribute('aria-expanded', 'true');
+        await page.keyboard.press('Escape');
+        await expect(menu).toHaveAttribute('aria-expanded', 'false');
+      }
+      expect(errors).toEqual([]);
+      if (width === 390 || width === 1440) {
+        await page.goto(url);
+        await page.screenshot({ path: info.outputPath('landing-' + colorScheme + '-' + width + '.png'), fullPage: true, animations: 'disabled' });
+      }
+      await page.close();
+    });
+  }
+}
+
+test('without JavaScript, content and navigation remain available', async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+  await page.goto(url);
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  await expect(page.locator('#p-chat')).toBeVisible();
+  await expect(page.locator('#p-notes')).toBeVisible();
+  await page.close();
+});
