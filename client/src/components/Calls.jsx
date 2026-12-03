@@ -105,6 +105,7 @@ export function CallLayer() {
   const [reactions, setReactions] = useState([]); // 'add' | 'devices'
   const [recording, setRecording] = useState(false);
   const [recordedBy, setRecordedBy] = useState({});
+  const [hands, setHands] = useState({});
   const [drafts, setDrafts] = useState(() => draftRecordings().filter((saved) => saved.userId === me.id));
   const recorder = useRef(null);
   const panelRef = useRef(null);
@@ -245,7 +246,7 @@ export function CallLayer() {
     screenTrack.current?.stop();
     localStream.current = null; screenTrack.current = null;
     setPeers({}); setCall(null); setLocal({ muted: false, camOff: false, sharing: false }); setMini(false); setSoundBlocked(false);
-    setBig(false); setPinned(null); setSpeaking({}); setPanel(null); setReactions([]); setRecordedBy({});
+    setBig(false); setPinned(null); setSpeaking({}); setPanel(null); setReactions([]); setRecordedBy({}); setHands({});
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   }, []);
 
@@ -549,6 +550,7 @@ export function CallLayer() {
       setTimeout(() => setReactions((list) => list.filter((item) => item.id !== id)), 3500);
     }
     if (type === 'call:recording' && p.call_id === callRef.current?.id) setRecordedBy((old) => ({ ...old, [p.from]: p.active }));
+    if (type === 'call:hand' && p.call_id === callRef.current?.id) setHands((old) => ({ ...old, [p.from]: p.active }));
     if (type === 'call:signal') await onSignal(p.from, p.data);
     if (type === 'call:media') patchPeer(p.user_id, { audio: p.audio, video: p.video, screen: p.screen });
     if (type === 'call:peer-left') { closePeer(p.user_id); setPinned((x) => (x === String(p.user_id) ? null : x)); toast(`${users[p.user_id]?.name || 'Someone'} left the call`); }
@@ -605,7 +607,7 @@ export function CallLayer() {
   if (mini) {
     return createPortal(
       <button className="call-mini" onClick={() => setMini(false)}>
-        <span className="cm-dot" /> {status} · {list.length + 1} in call <Icon name="chevron" size={12} />
+        <span className="cm-dot" /> {status} · {list.length + 1} in call {Object.values(hands).some(Boolean) && '· ✋'} <Icon name="chevron" size={12} />
         {list.map(([uid, p]) => <PeerAudio key={uid} stream={p.stream} />)}
       </button>,
       document.body,
@@ -636,7 +638,7 @@ export function CallLayer() {
           </div>
         )}
         {list.map(([uid, p]) => (
-          <PeerTile key={uid} user={users[uid]} peer={p} speaking={!!speaking[uid]} pinned={pin === uid}
+          <PeerTile key={uid} user={users[uid]} peer={p} speaking={!!speaking[uid]} hand={!!hands[uid]} pinned={pin === uid}
             onPin={list.length > 1 || pin ? () => setPinned(pin === uid ? null : uid) : null} />
         ))}
         {(list.length > 0 || ringing.length > 1) && ringing.map((u) => (
@@ -648,6 +650,7 @@ export function CallLayer() {
         <div className={`cp-self ${speaking.me && !local.muted ? 'speaking' : ''}`}>
           {(!local.camOff || local.sharing) && localStream.current?.getVideoTracks().length ? <video ref={localVideoRef} autoPlay playsInline muted /> : <Avatar user={me} size={40} />}
           {local.muted && <i className="muted-badge"><Icon name="micoff" size={11} /></i>}
+          {hands[me.id] && <span className="cp-self-hand" title="Your hand is raised">✋</span>}
         </div>
       </div>
       {soundBlocked && (
@@ -668,7 +671,7 @@ export function CallLayer() {
           )}
         </div>
       )}
-      {call.status === 'live' && <div className="call-reaction-controls" role="group" aria-label="React in call">{['✋', '👍', '👏', '❤️', '🎉'].map((emoji) => <button key={emoji} onClick={() => send('call:reaction', { emoji })} aria-label={emoji === '✋' ? 'Raise hand' : `React ${emoji}`}>{emoji}</button>)}</div>}
+      {call.status === 'live' && <div className="call-reaction-controls" role="group" aria-label="React in call"><button className={hands[me.id] ? 'raised' : ''} aria-pressed={!!hands[me.id]} onClick={() => { const active = !hands[me.id]; setHands((old) => ({ ...old, [me.id]: active })); send('call:hand', { active }); }} aria-label={hands[me.id] ? 'Lower hand' : 'Raise hand'}>✋</button>{['👍', '👏', '❤️', '🎉'].map((emoji) => <button key={emoji} onClick={() => send('call:reaction', { emoji })} aria-label={`React ${emoji}`}>{emoji}</button>)}</div>}
       <div className="cp-controls">
         <button className={`call-btn ${local.muted ? 'off' : ''}`} onClick={toggleMute} title={local.muted ? 'Unmute' : 'Mute'}><Icon name={local.muted ? 'micoff' : 'mic'} size={18} /></button>
         <button className={`call-btn ${local.camOff ? 'off' : ''}`} onClick={toggleCam} title={local.camOff ? 'Turn camera on' : 'Turn camera off'}><Icon name={local.camOff ? 'videooff' : 'video'} size={18} /></button>
@@ -762,7 +765,7 @@ function Quality({ q, relay, rtt }) {
   );
 }
 
-function PeerTile({ user, peer, speaking, pinned, onPin }) {
+function PeerTile({ user, peer, speaking, hand, pinned, onPin }) {
   const ref = useRef(null);
   const hasVideo = peer.video !== false && peer.stream?.getVideoTracks().some((t) => t.readyState === 'live' && !t.muted);
   useEffect(() => { const el = ref.current; if (el && el.srcObject !== peer.stream) { el.srcObject = peer.stream; el.play?.().catch(() => {}); } });
@@ -776,7 +779,7 @@ function PeerTile({ user, peer, speaking, pinned, onPin }) {
       onDoubleClick={onPin || undefined} title={onPin ? (pinned ? 'Double-click to show everyone' : 'Double-click to make bigger') : undefined}>
       <PeerAudio stream={peer.stream} />
       {hasVideo ? <video ref={ref} autoPlay playsInline muted /> : <Avatar user={user} size={84} />}
-      <span className="cp-name">{peer.audio === false && <Icon name="micoff" size={11} />} {user?.name || 'Guest'}{peer.screen ? ' · sharing screen' : ''} <Quality q={peer.quality} relay={peer.relay} rtt={peer.rtt} /></span>
+      <span className="cp-name">{hand && <span title="Hand raised">✋ </span>}{peer.audio === false && <Icon name="micoff" size={11} />} {user?.name || 'Guest'}{peer.screen ? ' · sharing screen' : ''} <Quality q={peer.quality} relay={peer.relay} rtt={peer.rtt} /></span>
       {(bad || connecting) && <span className="cp-state">{bad ? 'Reconnecting…' : 'Connecting…'}</span>}
       {onPin && <button className="cp-pin" onClick={onPin} title={pinned ? 'Show everyone' : 'Make bigger'} aria-label={pinned ? 'Show everyone' : `Make ${user?.name || 'this person'} bigger`}><Icon name={pinned ? 'shrink' : 'expand'} size={12} /></button>}
       {slow && <span className="cp-slow">Still connecting. One of your networks may be blocking direct calls; a team admin can turn on the call relay (Settings → Calls).</span>}

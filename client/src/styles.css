@@ -2014,6 +2014,8 @@ h3.h4 { font-size: calc(14px * var(--fs, 1)); }
 .call-reaction-controls { display: flex; justify-content: center; gap: 5px; padding: 4px; }
 .call-reaction-controls button { background: #2b303c; border: 1px solid #555d6b; border-radius: 7px; font-size: 18px; min-width: 38px; min-height: 36px; }
 .call-reaction-controls button:hover { background: #475263; }
+.call-reaction-controls button.raised { background: #a77c33; border-color: #e7bd70; }
+.cp-self-hand { position: absolute; top: 3px; right: 5px; font-size: 18px; }
 .fm { z-index: 1000; background: #122927; }
 .fm:fullscreen { width: 100vw; height: 100vh; overflow-y: auto; }
 

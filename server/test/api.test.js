@@ -618,6 +618,11 @@ test('calls: ringing, joining and passing connection messages between the two pe
   await waitFor(a, 'call:peer-joined');
   b.send(JSON.stringify({ type: 'call:signal', call_id: 'test-call-0001', to: ids.ada, data: { sdp: 'offer' } }));
   assert.deepEqual((await waitFor(a, 'call:signal')).data, { sdp: 'offer' });
+  b.send(JSON.stringify({ type: 'call:hand', call_id: 'test-call-0001', active: true }));
+  assert.deepEqual(await waitFor(a, 'call:hand'), { call_id: 'test-call-0001', from: ids.ben, active: true });
+  assert.equal((await waitFor(b, 'call:hand')).active, true);
+  b.send(JSON.stringify({ type: 'call:hand', call_id: 'test-call-0001', active: false }));
+  assert.equal((await waitFor(a, 'call:hand')).active, false);
   // Someone not in the call cannot inject messages
   c.send(JSON.stringify({ type: 'call:signal', call_id: 'test-call-0001', to: ids.ada, data: { sdp: 'evil' } }));
   await new Promise((r) => setTimeout(r, 200));

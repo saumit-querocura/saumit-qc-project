@@ -77,7 +77,7 @@ export function handleCallMessage(client, msg) {
       });
       if (!ok) return sendToUserInTeam(userId, 'call:error', { call_id: msg.call_id, error: invited.length + 1 > MAX_PEOPLE ? `Calls can have up to ${MAX_PEOPLE} people` : 'Nobody to call' }, teamId);
       const id = /^[\w-]{8,64}$/.test(String(msg.call_id || '')) ? String(msg.call_id) : crypto.randomUUID();
-      const c = { id, teamId, convId, from: userId, video, invited: new Set(invited), joined: new Set([userId]), everyone: new Set([userId]), rang: new Set(invited), recording: new Set(), startedAt: Date.now(), answeredAt: null };
+      const c = { id, teamId, convId, from: userId, video, invited: new Set(invited), joined: new Set([userId]), everyone: new Set([userId]), rang: new Set(invited), recording: new Set(), hands: new Set(), startedAt: Date.now(), answeredAt: null };
       c.timer = setTimeout(() => { if (calls.get(id) && !c.answeredAt) end(c, 'no_answer'); }, RING_MS);
       calls.set(id, c);
       toUser(c, userId, 'call:started', { call_id: id, invited, video, conversation_id: convId });
@@ -94,6 +94,7 @@ export function handleCallMessage(client, msg) {
       if (!call.answeredAt) { call.answeredAt = Date.now(); clearTimeout(call.timer); }
       toUser(call, userId, 'call:joined', { call_id: call.id, peers, video: call.video, from: call.from });
       for (const from of call.recording) toUser(call, userId, 'call:recording', { call_id: call.id, from, active: true });
+      for (const from of call.hands) toUser(call, userId, 'call:hand', { call_id: call.id, from, active: true });
       toCall(call, 'call:peer-joined', { call_id: call.id, user_id: userId }, userId);
       return;
     }
@@ -129,6 +130,7 @@ export function handleCallMessage(client, msg) {
       if (!call.joined.has(userId)) return;
       call.joined.delete(userId);
       if (call.recording.delete(userId)) toCall(call, 'call:recording', { call_id: call.id, from: userId, active: false });
+      if (call.hands.delete(userId)) toCall(call, 'call:hand', { call_id: call.id, from: userId, active: false });
       toCall(call, 'call:peer-left', { call_id: call.id, user_id: userId }, userId);
       // Over when nobody is left, when an answered call is down to one person, or when the caller hangs up before anyone answers
       if (!call.joined.size || (call.joined.size === 1 && (call.answeredAt || userId === call.from))) end(call, call.answeredAt ? 'ended' : 'cancelled');
@@ -144,6 +146,13 @@ export function handleCallMessage(client, msg) {
       if (msg.active) call.recording.add(userId);
       else call.recording.delete(userId);
       toCall(call, 'call:recording', { call_id: call.id, from: userId, active: msg.active });
+      return;
+    }
+    case 'call:hand': {
+      if (!call || !call.joined.has(userId) || typeof msg.active !== 'boolean') return;
+      if (msg.active) call.hands.add(userId);
+      else call.hands.delete(userId);
+      toCall(call, 'call:hand', { call_id: call.id, from: userId, active: msg.active });
       return;
     }
     case 'call:signal': {
