@@ -61,7 +61,7 @@ export function TeamGate({ onExit }) {
               <button key={t.id} className="team-row" onClick={() => chooseTeam(t.id)} disabled={!t.active}>
                 <TeamMark team={t} size={40} />
                 <span className="tr-text"><b>{t.name}</b><small>{t.active ? `${t.role === 'admin' ? 'Admin' : t.role === 'manager' ? 'Manager' : 'Member'} · ${t.members} ${t.members === 1 ? 'person' : 'people'}` : 'Access paused by an admin'}</small></span>
-                {t.unread > 0 && <span className="count hot">{t.unread}</span>}
+                {t.unread + t.chat_unread > 0 && <span className="count hot">{t.unread + t.chat_unread}</span>}
                 <Icon name="chevron" size={14} />
               </button>
             ))}
@@ -180,34 +180,36 @@ export function TeamSwitcher() {
   useEffect(() => {
     if (!open) return undefined;
     const h = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const closeOnEscape = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('keydown', closeOnEscape);
     document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
+    return () => { document.removeEventListener('keydown', closeOnEscape); document.removeEventListener('mousedown', h); };
   }, [open]);
   const others = (teams || []).filter((t) => t.id !== teamId);
-  const otherUnread = others.reduce((n, t) => n + (t.unread || 0), 0);
+  const otherUnread = others.reduce((n, t) => n + (t.unread || 0) + (t.chat_unread || 0), 0);
   const brand = team.brand || {};
   return (
     <div className="team-switch" ref={ref}>
-      <button className="brand" onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} title="Switch team">
+      <button className="brand" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="team-list-menu" title="View all teams">
         <TeamMark team={team} size={36} />
         <div className="brand-text">
           <div className="brand-name">{brand.app_name || (brand.logo ? team.name : <Wordmark />)}</div>
           <div className="brand-team" title={brand.tagline || undefined}>{brand.tagline || (brand.app_name || !brand.logo ? team.name : 'Workspace')}</div>
         </div>
-        {otherUnread > 0 && <i className="ts-dot" title={`${otherUnread} unread in your other teams`} />}
+        {otherUnread > 0 && <span className="team-activity-alert" aria-label={`${otherUnread} unread updates in other teams`}>{otherUnread} new in other teams</span>}
         <Icon name="chevron" size={12} className="ts-chev" />
       </button>
       {open && (
-        <div className="ts-menu" role="menu">
+        <div className="ts-menu" id="team-list-menu">
           <div className="ts-label">Your teams</div>
           {(teams || []).map((t) => (
-            <button key={t.id} role="menuitem" className={`ts-item ${t.id === teamId ? 'on' : ''}`} disabled={!t.active} onClick={() => { setOpen(false); if (t.id !== teamId) chooseTeam(t.id); }}>
+            <button key={t.id} className={`ts-item ${t.id === teamId ? 'on' : ''}`} disabled={!t.active} onClick={() => { setOpen(false); if (t.id !== teamId) chooseTeam(t.id); }}>
               <TeamMark team={t} size={26} /><span>{t.name}</span>
-              {t.id === teamId ? <Icon name="check" size={13} /> : t.unread > 0 ? <span className="count hot">{t.unread}</span> : null}
+              {t.unread + t.chat_unread > 0 && <span className="team-unread" aria-label={`${t.unread + t.chat_unread} new updates`}>{t.unread + t.chat_unread} new</span>}{t.id === teamId && <Icon name="check" size={13} />}
             </button>
           ))}
           <div className="ts-sep" />
-          <button role="menuitem" className="ts-item" onClick={() => { setOpen(false); chooseTeam(null); }}><span className="ts-plus"><Icon name="plus" size={13} /></span><span>Create or join a team</span></button>
+          <button className="ts-item" onClick={() => { setOpen(false); chooseTeam(null); }}><span className="ts-plus"><Icon name="plus" size={13} /></span><span>Create or join a team</span></button>
         </div>
       )}
     </div>

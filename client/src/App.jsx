@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from './store.jsx';
-import { desktop } from './api.js';
+import { api, desktop, getServerUrl } from './api.js';
 import { fmtMinutes } from './lib.js';
 import { Avatar, Icon, Toasts } from './components/ui.jsx';
 import TaskDrawer from './components/TaskDrawer.jsx';
@@ -16,11 +16,12 @@ import Delegated from './views/Delegated.jsx';
 import MyDay from './views/MyDay.jsx';
 import ProjectOverview from './views/ProjectOverview.jsx';
 import { ErrorBoundary, HostErrorBanner, OfflineBanner, NotifyPrompt, UpdateBanner } from './components/reliability.jsx';
-import { Inbox, Login, Settings, Team } from './views/pages.jsx';
+import { Achievements, Inbox, Login, Settings, Team } from './views/pages.jsx';
 import Digest from './views/Digest.jsx';
 import Messages from './views/Messages.jsx';
 import Files from './views/Files.jsx';
 import Notebooks from './views/Notebooks.jsx';
+import Events from './views/Events.jsx';
 import { NeedsTwoFactor, VerifyEmail } from './components/Security.jsx';
 import { CallLayer } from './components/Calls.jsx';
 import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx';
@@ -112,11 +113,11 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   }, [setOpenTaskId, openQuickAdd, setRoute]);
 
   const scopes = useMemo(() => ({
-    all: { key: 'all', filter: () => true },
-    my: { key: 'my', filter: (t) => t.assignee_ids.includes(me.id), hide: ['assignee'] },
-    project: (id) => ({ key: `project-${id}`, filter: (t) => t.project_id === id, hide: ['project'] }),
-    person: (id) => ({ key: `person-${id}`, filter: (t) => t.assignee_ids.includes(id), hide: ['assignee'] }),
-    saved: (v) => ({ key: `saved-${v.id}`, filter: () => true, initial: v.config }),
+    all: { key: 'all', filter: (t) => !t.archived_at },
+    my: { key: 'my', filter: (t) => !t.archived_at && t.assignee_ids.includes(me.id), hide: ['assignee'] },
+    project: (id) => ({ key: `project-${id}`, filter: (t) => !t.archived_at && t.project_id === id, hide: ['project'] }),
+    person: (id) => ({ key: `person-${id}`, filter: (t) => !t.archived_at && t.assignee_ids.includes(id), hide: ['assignee'] }),
+    saved: (v) => ({ key: `saved-${v.id}`, filter: (t) => !t.archived_at, initial: v.config }),
   }), [me.id]);
 
   const scope = useMemo(() => {
@@ -136,7 +137,11 @@ function Shell({ theme, setTheme, accent, setAccent }) {
     saved: [views[route.id]?.name, views[route.id]?.shared ? 'Shared view' : 'Your saved view'],
     all: ['Team board', 'Every task across the team'],
     inbox: ['Inbox', 'Assignments, mentions and updates'],
+    achievements: ['Achievements', 'Your milestones and progress'],
+    declined: ['Declined tasks', 'Assignments your team could not take'],
+    archived: ['Archived tasks', 'Tasks kept for reference'],
     messages: ['Messages', 'Chats and calls with your team'],
+    events: ['Events', 'Plan time together'],
     files: ['Files', 'Every document shared on tasks and in chats'],
     notebooks: route.id ? ['', ''] : ['Notebooks', 'Notes for you, for a few people, or for the whole team'],
     digest: ['Digest', 'Summaries, standups and what needs attention'],
@@ -152,12 +157,16 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   else if (scope) body = <TasksView key={scope.key} scope={scope} defaultView={route.view === 'my' ? 'list' : 'board'} defaultGroup={route.view === 'my' || route.view === 'person' ? 'due' : 'status'} onQuickAdd={(p) => openQuickAdd({ ...scopePreset(route, me), ...p })} />;
   else if (route.view === 'inbox') body = <Inbox />;
   else if (route.view === 'messages') body = <Messages />;
+  else if (route.view === 'events') body = <Events />;
   else if (route.view === 'files') body = <Files />;
   else if (route.view === 'notebooks') body = <Notebooks />;
   else if (route.view === 'team') body = <Team onQuickAdd={openQuickAdd} />;
   else if (route.view === 'digest') body = <Digest />;
   else if (route.view === 'settings') body = <Settings theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />;
   else if (route.view === 'dashboard') body = <Dashboard onQuickAdd={openQuickAdd} />;
+  else if (route.view === 'achievements') body = <div className="content"><Achievements /></div>;
+  else if (route.view === 'declined') body = <TaskCollection kind="declined" />;
+  else if (route.view === 'archived') body = <TaskCollection kind="archived" />;
   else if (route.view === 'delegated') body = <Delegated onQuickAdd={openQuickAdd} />;
   else if (route.view === 'myday') body = <MyDay />;
   else body = <Home onQuickAdd={openQuickAdd} />;
@@ -228,7 +237,7 @@ function TabBar({ onNewTask }) {
       <Icon name={icon} size={19} />{label}{badge > 0 && <span className="badge">{badge}</span>}
     </button>
   );
-  const others = [['inbox', 'inbox', 'Inbox', unread], ['myday', 'sun', 'My Day'], ['all', 'board', 'Team board'], ['delegated', 'sub', 'Delegated'], ['notebooks', 'book', 'Notebooks'], ['files', 'paperclip', 'Files'], ['digest', 'activity', 'Digest'], ['dashboard', 'flag', 'Insights'], ['team', 'team', 'People'], ['settings', 'settings', 'Settings']];
+  const others = [['inbox', 'inbox', 'Inbox', unread], ['declined', 'inbox', 'Declined tasks'], ['archived', 'archive', 'Archived tasks'], ['achievements', 'star', 'Achievements'], ['events', 'calendar', 'Events'], ['myday', 'sun', 'My Day'], ['all', 'board', 'Team board'], ['delegated', 'sub', 'Delegated'], ['notebooks', 'book', 'Notebooks'], ['files', 'paperclip', 'Files'], ['digest', 'activity', 'Digest'], ['dashboard', 'flag', 'Insights'], ['team', 'team', 'People'], ['settings', 'settings', 'Settings']];
   const inMore = others.some(([v]) => v === route.view);
   return (
     <>
@@ -246,6 +255,7 @@ function TabBar({ onNewTask }) {
             {others.map(([v, i, l, b]) => (
               <button key={v} className={`${route.view === v ? 'on' : ''} ${['delegated', 'digest', 'dashboard'].includes(v) ? 'adv' : ''}`} onClick={() => go(v)}><Icon name={i} size={18} /><span>{l}</span>{b > 0 && <span className="badge">{b}</span>}</button>
             ))}
+            <a href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Visit Agram website ↗</a>
             <button onClick={() => { setMore(false); window.dispatchEvent(new Event('qc:help')); }}><Icon name="help" size={18} /><span>Help</span></button>
             {teams?.length > 0 && <button onClick={() => { setMore(false); chooseTeam(null); }}><Icon name="team" size={18} /><span>Switch team</span></button>}
           </nav>
@@ -331,16 +341,21 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
       <TeamSwitcher />
       <button className="new-task-btn" data-tour="new-task" onClick={onNewTask}><Icon name="plus" size={16} stroke={2.4} /> New task <span className="kbd dark">N</span></button>
       {item('home', 'home', 'Home')}
+      <a className="nav-item website-link" href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Visit Agram website ↗</a>
       {item('myday', 'sun', 'My Day')}
       {item('my', 'user', 'My work', myOpen)}
       {item('delegated', 'sub', 'Delegated', delegatedWaiting)}
       {item('inbox', 'inbox', 'Inbox', unread, true)}
+      {item('declined', 'inbox', 'Declined tasks')}
+      {item('achievements', 'star', 'Achievements')}
 
       <div className="nav-section">Team</div>
       {item('all', 'board', 'Team board')}
+      {item('events', 'calendar', 'Events')}
       {item('messages', 'chat', 'Messages', chatUnread, true)}
       {item('notebooks', 'book', 'Notebooks')}
       {item('files', 'paperclip', 'Files')}
+      {item('archived', 'archive', 'Archived tasks')}
       {item('digest', 'activity', 'Digest')}
       {item('dashboard', 'flag', 'Insights')}
       {item('team', 'team', 'People')}
@@ -419,4 +434,19 @@ function SavedViewMenu({ view }) {
   return (
     <button className="icon-btn" title="Delete this view" onClick={async () => { if (await confirmDelete({ title: 'Delete this saved view?', what: view.name, removes: ['Only the saved filter. The tasks themselves stay'], backupNote: false })) deleteView(view.id).then(() => setRoute({ view: 'all' })); }}><Icon name="trash" size={14} /></button>
   );
+}
+
+function TaskCollection({ kind }) {
+  const { taskList, setOpenTaskId, updateTask, toast } = useStore();
+  const [items, setItems] = useState([]);
+  useEffect(() => {
+    if (kind === 'archived') api('/tasks?parent=any&archived=1').then(setItems).catch(() => setItems([]));
+    else api('/tasks/declined').then(setItems).catch(() => setItems([]));
+  }, [kind, taskList]);
+  return <div className="content"><div className="soft-panel collection-list">
+    {items.length ? items.map((item) => <div className="collection-row" key={item.id}>
+      <button onClick={() => kind === 'declined' && setOpenTaskId(item.task_id)}><b>{item.title || item.message}</b>{kind === 'declined' && <small>{item.person || 'Someone'} declined{item.reason ? `: ${item.reason}` : ''} · {new Date(item.created_at).toLocaleDateString()}</small>}{item.archived_at && <small>Archived {new Date(item.archived_at).toLocaleDateString()}</small>}</button>
+      {kind === 'archived' && <button className="btn sm" onClick={() => updateTask(item.id, { archived_at: false }).then(() => setItems((list) => list.filter((x) => x.id !== item.id))).catch((e) => toast(e.message, 'error'))}>Restore</button>}
+    </div>) : <p className="muted">{kind === 'archived' ? 'No archived tasks.' : 'No declined assignments.'}</p>}
+  </div></div>;
 }

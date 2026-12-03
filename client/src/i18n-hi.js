@@ -4,6 +4,7 @@ export const HI = {
   'Focus on next task': 'अगले टास्क पर ध्यान दें', 'Clear search': 'खोज हटाएँ',
   'A shared desk': 'एक साझा जगह', 'for your team.': 'आपकी टीम के लिए।',
   'Plan tasks, talk with your team and keep decisions in one workspace.': 'टास्क प्लान करें, टीम से बात करें और फ़ैसले एक ही जगह रखें।',
+  'Declined tasks': 'मना किए गए टास्क', 'Archived tasks': 'संग्रहित टास्क', 'Achievements': 'उपलब्धियाँ',
   'No notebooks yet': 'अभी कोई नोटबुक नहीं है',
   'Daily summary': 'आज का सारांश', Preferences: 'पसंद', 'Team workspace': 'टीम का कार्यक्षेत्र',
   'Settings sections': 'सेटिंग्स के अनुभाग', 'Clear filters': 'फ़िल्टर हटाएँ',

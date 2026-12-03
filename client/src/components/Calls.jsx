@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '../store.jsx';
 import { api, desktop, newKey, sendRealtime } from '../api.js';
+import { beginRecording, clearRecording, downloadRecording, draftRecordings, recordingChunks, saveRecordingChunk } from '../recordings.js';
 import { Avatar, Icon } from './ui.jsx';
 
 let controller = null;
@@ -100,7 +101,13 @@ export function CallLayer() {
   const [big, setBig] = useState(false); // fills the window
   const [pinned, setPinned] = useState(null); // person shown large
   const [speaking, setSpeaking] = useState({}); // userId (or 'me') -> true while talking
-  const [panel, setPanel] = useState(null); // 'add' | 'devices'
+  const [panel, setPanel] = useState(null);
+  const [reactions, setReactions] = useState([]); // 'add' | 'devices'
+  const [recording, setRecording] = useState(false);
+  const [recordedBy, setRecordedBy] = useState({});
+  const [hands, setHands] = useState({});
+  const [drafts, setDrafts] = useState(() => draftRecordings().filter((saved) => saved.userId === me.id));
+  const recorder = useRef(null);
   const panelRef = useRef(null);
   useEffect(() => { const h = () => setSoundBlocked(true); window.addEventListener('qc:sound-blocked', h); return () => window.removeEventListener('qc:sound-blocked', h); }, []);
   // Connection quality for each person: round-trip time and packet loss, checked every 2 seconds
@@ -185,10 +192,53 @@ export function CallLayer() {
   const localVideoRef = useRef(null);
 
   const send = (type, extra) => sendRealtime({ type, call_id: callRef.current?.id, ...extra });
+  const stopRecording = () => {
+    if (!recorder.current) return;
+    const { media, context, output } = recorder.current;
+    recorder.current = null;
+    if (media.state !== 'inactive') media.stop();
+    output.getTracks().forEach((track) => track.stop());
+    context.close().catch(() => {});
+    setRecording(false);
+    send('call:recording', { active: false });
+  };
+  const startRecording = async () => {
+    if (!window.MediaRecorder || !window.AudioContext) { toast('Call recording is not supported in this browser', 'error'); return; }
+    if (recorder.current) return;
+    try {
+      const context = new AudioContext();
+      const dest = context.createMediaStreamDestination();
+      const audioStreams = [localStream.current, ...streams.current.values()].filter((s) => s?.getAudioTracks().length);
+      for (const stream of audioStreams) context.createMediaStreamSource(new MediaStream(stream.getAudioTracks())).connect(dest);
+      const output = dest.stream;
+      const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((type) => MediaRecorder.isTypeSupported(type));
+      const media = new MediaRecorder(output, mime ? { mimeType: mime } : undefined);
+      const chunks = [];
+      const id = newKey();
+      const at = new Date().toISOString();
+      const pending = [];
+      media.ondataavailable = (e) => {
+        if (!e.data.size) return;
+        chunks.push(e.data);
+        pending.push(saveRecordingChunk(id, chunks.length, e.data).catch(() => { toast('Recording could not be saved on this device', 'error'); }));
+      };
+      media.onstop = async () => {
+        await Promise.all(pending);
+        downloadRecording(chunks, media.mimeType, at);
+      };
+      beginRecording(id, media.mimeType, me.id, at);
+      setDrafts((current) => [...current, { id, mime: media.mimeType, userId: me.id, at }]);
+      media.start(1000);
+      recorder.current = { media, context, output, dest };
+      setRecording(true);
+      send('call:recording', { active: true });
+    } catch (e) { toast(e.message || 'Could not start recording', 'error'); }
+  };
   const patchPeer = (id, p) => setPeers((x) => ({ ...x, [id]: { ...x[id], ...p } }));
   const quiet = () => { stopTone.current?.(); stopTone.current = null; };
 
   const cleanup = useCallback(() => {
+    stopRecording();
     quiet();
     pcs.current.forEach((pc) => { try { pc.close(); } catch { /* closed */ } });
     pcs.current.clear(); streams.current.clear(); queued.current.clear();
@@ -196,7 +246,7 @@ export function CallLayer() {
     screenTrack.current?.stop();
     localStream.current = null; screenTrack.current = null;
     setPeers({}); setCall(null); setLocal({ muted: false, camOff: false, sharing: false }); setMini(false); setSoundBlocked(false);
-    setBig(false); setPinned(null); setSpeaking({}); setPanel(null);
+    setBig(false); setPinned(null); setSpeaking({}); setPanel(null); setReactions([]); setRecordedBy({}); setHands({});
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   }, []);
 
@@ -229,6 +279,10 @@ export function CallLayer() {
     patchPeer(uid, { stream: ms, state: 'connecting', audio: true, since: Date.now() });
     pc.onicecandidate = (e) => e.candidate && send('call:signal', { to: uid, data: { candidate: e.candidate } });
     pc.ontrack = (e) => {
+      if (e.track.kind === 'audio' && recorder.current) {
+        const { context, dest } = recorder.current;
+        context.createMediaStreamSource(new MediaStream([e.track])).connect(dest);
+      }
       // A new MediaStream object each time, so the audio/video players notice and start playing
       const prev = streams.current.get(uid);
       const next = new MediaStream([...(prev ? prev.getTracks().filter((t) => t.kind !== e.track.kind) : []), e.track]);
@@ -490,6 +544,13 @@ export function CallLayer() {
       setCall((x) => x && { ...x, status: 'live', startedAt: x.startedAt || Date.now() });
       patchPeer(p.user_id, { state: 'connecting', audio: true });
     }
+    if (type === 'call:reaction' && p.call_id === callRef.current?.id) {
+      const id = newKey();
+      setReactions((list) => [...list.slice(-4), { id, name: users[p.from]?.name || 'Someone', emoji: p.emoji }]);
+      setTimeout(() => setReactions((list) => list.filter((item) => item.id !== id)), 3500);
+    }
+    if (type === 'call:recording' && p.call_id === callRef.current?.id) setRecordedBy((old) => ({ ...old, [p.from]: p.active }));
+    if (type === 'call:hand' && p.call_id === callRef.current?.id) setHands((old) => ({ ...old, [p.from]: p.active }));
     if (type === 'call:signal') await onSignal(p.from, p.data);
     if (type === 'call:media') patchPeer(p.user_id, { audio: p.audio, video: p.video, screen: p.screen });
     if (type === 'call:peer-left') { closePeer(p.user_id); setPinned((x) => (x === String(p.user_id) ? null : x)); toast(`${users[p.user_id]?.name || 'Someone'} left the call`); }
@@ -507,14 +568,22 @@ export function CallLayer() {
 
   // Leave the call if the window closes; keep the timer ticking
   useEffect(() => {
-    const bye = () => { if (callRef.current) sendRealtime({ type: 'call:leave', call_id: callRef.current.id }); };
+    const bye = () => { if (recorder.current?.media.state === 'recording') recorder.current.media.requestData(); if (callRef.current) sendRealtime({ type: 'call:leave', call_id: callRef.current.id }); };
     window.addEventListener('beforeunload', bye);
     const iv = setInterval(() => callRef.current?.startedAt !== undefined && tick((n) => n + 1), 1000);
     return () => { window.removeEventListener('beforeunload', bye); clearInterval(iv); };
   }, []);
   useEffect(() => { if (localVideoRef.current) localVideoRef.current.srcObject = localStream.current; });
 
-  if (!call) return null;
+  if (!call) return drafts.length ? createPortal(<div className="call-recovery" role="status"><b>Saved call audio</b>{drafts.map((draft) => <div key={draft.id} className="call-recovery-row"><span>{new Date(draft.at).toLocaleString()}</span><button className="btn sm" onClick={async () => {
+    try {
+      const chunks = await recordingChunks(draft.id);
+      if (!downloadRecording(chunks, draft.mime, draft.at)) toast('No saved audio was found for this recording', 'error');
+    } catch (e) { toast(e.message || 'Could not recover recording', 'error'); }
+  }}>Download audio</button><button className="btn sm" onClick={async () => {
+    if (!confirm('Remove the saved copy of this recording from this device?')) return;
+    try { await clearRecording(draft.id); setDrafts((current) => current.filter((item) => item.id !== draft.id)); } catch (e) { toast(e.message || 'Could not remove recording', 'error'); }
+  }}>Remove saved copy</button></div>)}</div>, document.body) : null;
   const caller = users[call.from];
   const other = call.status === 'calling' ? users[call.invited?.[0]] : caller;
   if (call.status === 'incoming') {
@@ -538,7 +607,7 @@ export function CallLayer() {
   if (mini) {
     return createPortal(
       <button className="call-mini" onClick={() => setMini(false)}>
-        <span className="cm-dot" /> {status} · {list.length + 1} in call <Icon name="chevron" size={12} />
+        <span className="cm-dot" /> {status} · {list.length + 1} in call {Object.values(hands).some(Boolean) && '· ✋'} <Icon name="chevron" size={12} />
         {list.map(([uid, p]) => <PeerAudio key={uid} stream={p.stream} />)}
       </button>,
       document.body,
@@ -558,6 +627,8 @@ export function CallLayer() {
           <button className="icon-btn" title="Minimise" onClick={() => { setMini(true); if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); }}><Icon name="down" size={14} /></button>
         </span>
       </div>
+      {reactions.length > 0 && <div className="call-reactions" aria-live="polite">{reactions.map((r) => <span key={r.id}>{r.emoji} {r.name}</span>)}</div>}
+      {(recording || Object.values(recordedBy).some(Boolean)) && <div className="call-recording-notice" role="status">● Recording audio {recording ? 'on this device' : `by ${Object.entries(recordedBy).filter(([, active]) => active).map(([uid]) => users[uid]?.name || 'a participant').join(', ')}`}</div>}
       <div className="cp-tiles">
         {list.length === 0 && ringing.length <= 1 && (
           <div className="cp-tile waiting">
@@ -567,7 +638,7 @@ export function CallLayer() {
           </div>
         )}
         {list.map(([uid, p]) => (
-          <PeerTile key={uid} user={users[uid]} peer={p} speaking={!!speaking[uid]} pinned={pin === uid}
+          <PeerTile key={uid} user={users[uid]} peer={p} speaking={!!speaking[uid]} hand={!!hands[uid]} pinned={pin === uid}
             onPin={list.length > 1 || pin ? () => setPinned(pin === uid ? null : uid) : null} />
         ))}
         {(list.length > 0 || ringing.length > 1) && ringing.map((u) => (
@@ -579,6 +650,7 @@ export function CallLayer() {
         <div className={`cp-self ${speaking.me && !local.muted ? 'speaking' : ''}`}>
           {(!local.camOff || local.sharing) && localStream.current?.getVideoTracks().length ? <video ref={localVideoRef} autoPlay playsInline muted /> : <Avatar user={me} size={40} />}
           {local.muted && <i className="muted-badge"><Icon name="micoff" size={11} /></i>}
+          {hands[me.id] && <span className="cp-self-hand" title="Your hand is raised">✋</span>}
         </div>
       </div>
       {soundBlocked && (
@@ -599,6 +671,7 @@ export function CallLayer() {
           )}
         </div>
       )}
+      {call.status === 'live' && <div className="call-reaction-controls" role="group" aria-label="React in call"><button className={hands[me.id] ? 'raised' : ''} aria-pressed={!!hands[me.id]} onClick={() => { const active = !hands[me.id]; setHands((old) => ({ ...old, [me.id]: active })); send('call:hand', { active }); }} aria-label={hands[me.id] ? 'Lower hand' : 'Raise hand'}>✋</button>{['👍', '👏', '❤️', '🎉'].map((emoji) => <button key={emoji} onClick={() => send('call:reaction', { emoji })} aria-label={`React ${emoji}`}>{emoji}</button>)}</div>}
       <div className="cp-controls">
         <button className={`call-btn ${local.muted ? 'off' : ''}`} onClick={toggleMute} title={local.muted ? 'Unmute' : 'Mute'}><Icon name={local.muted ? 'micoff' : 'mic'} size={18} /></button>
         <button className={`call-btn ${local.camOff ? 'off' : ''}`} onClick={toggleCam} title={local.camOff ? 'Turn camera on' : 'Turn camera off'}><Icon name={local.camOff ? 'videooff' : 'video'} size={18} /></button>
@@ -606,6 +679,7 @@ export function CallLayer() {
         {call.status !== 'incoming' && <button data-panel-btn className={`call-btn ${panel === 'add' ? 'on' : ''}`} onClick={() => setPanel(panel === 'add' ? null : 'add')} title="Add people to the call"><Icon name="adduser" size={18} /></button>}
         <button data-panel-btn className={`call-btn ${panel === 'devices' ? 'on' : ''}`} onClick={() => setPanel(panel === 'devices' ? null : 'devices')} title="Microphone, camera and speakers"><Icon name="settings" size={18} /></button>
         {call.conversation_id && <button className="call-btn" onClick={() => { setMini(true); setRoute({ view: 'messages', id: call.conversation_id }); }} title="Open the chat"><Icon name="chat" size={18} /></button>}
+        {call.status === 'live' && <button className={`call-btn ${recording ? 'on' : ''}`} onClick={recording ? stopRecording : startRecording} title={recording ? 'Stop and download audio recording' : 'Record call audio and notify everyone'} aria-label={recording ? 'Stop recording' : 'Record call audio'}>●</button>}
         <button className="call-btn end" onClick={hangUp} title="Hang up"><Icon name="phone" size={18} /></button>
       </div>
     </div>,
@@ -691,7 +765,7 @@ function Quality({ q, relay, rtt }) {
   );
 }
 
-function PeerTile({ user, peer, speaking, pinned, onPin }) {
+function PeerTile({ user, peer, speaking, hand, pinned, onPin }) {
   const ref = useRef(null);
   const hasVideo = peer.video !== false && peer.stream?.getVideoTracks().some((t) => t.readyState === 'live' && !t.muted);
   useEffect(() => { const el = ref.current; if (el && el.srcObject !== peer.stream) { el.srcObject = peer.stream; el.play?.().catch(() => {}); } });
@@ -705,7 +779,7 @@ function PeerTile({ user, peer, speaking, pinned, onPin }) {
       onDoubleClick={onPin || undefined} title={onPin ? (pinned ? 'Double-click to show everyone' : 'Double-click to make bigger') : undefined}>
       <PeerAudio stream={peer.stream} />
       {hasVideo ? <video ref={ref} autoPlay playsInline muted /> : <Avatar user={user} size={84} />}
-      <span className="cp-name">{peer.audio === false && <Icon name="micoff" size={11} />} {user?.name || 'Guest'}{peer.screen ? ' · sharing screen' : ''} <Quality q={peer.quality} relay={peer.relay} rtt={peer.rtt} /></span>
+      <span className="cp-name">{hand && <span title="Hand raised">✋ </span>}{peer.audio === false && <Icon name="micoff" size={11} />} {user?.name || 'Guest'}{peer.screen ? ' · sharing screen' : ''} <Quality q={peer.quality} relay={peer.relay} rtt={peer.rtt} /></span>
       {(bad || connecting) && <span className="cp-state">{bad ? 'Reconnecting…' : 'Connecting…'}</span>}
       {onPin && <button className="cp-pin" onClick={onPin} title={pinned ? 'Show everyone' : 'Make bigger'} aria-label={pinned ? 'Show everyone' : `Make ${user?.name || 'this person'} bigger`}><Icon name={pinned ? 'shrink' : 'expand'} size={12} /></button>}
       {slow && <span className="cp-slow">Still connecting. One of your networks may be blocking direct calls; a team admin can turn on the call relay (Settings → Calls).</span>}

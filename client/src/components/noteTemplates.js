@@ -110,15 +110,15 @@ export const TEMPLATES = [
 ];
 
 export const COVERS = {
-  aurora: 'linear-gradient(120deg, #7f5af0 0%, #2cb1bc 55%, #a7f3d0 100%)',
+  aurora: 'linear-gradient(120deg, #126d66 0%, #48a796 55%, #ead5a0 100%)',
   sunset: 'linear-gradient(120deg, #ff7a59 0%, #ffb86b 50%, #ffd6a5 100%)',
   ocean: 'linear-gradient(120deg, #0f4c81 0%, #2f80ed 50%, #8ec5ff 100%)',
   forest: 'linear-gradient(120deg, #1d4d3a 0%, #2f855a 50%, #9ae6b4 100%)',
-  candy: 'linear-gradient(120deg, #ff8fab 0%, #c77dff 50%, #8ecae6 100%)',
+  candy: 'linear-gradient(120deg, #e9877b 0%, #efb778 50%, #f4d8a5 100%)',
   peach: 'linear-gradient(120deg, #ffcdb2 0%, #ffb4a2 50%, #e5989b 100%)',
-  midnight: 'linear-gradient(120deg, #0f0c29 0%, #302b63 55%, #24243e 100%)',
+  midnight: 'linear-gradient(120deg, #102e31 0%, #285553 55%, #173534 100%)',
   lemon: 'linear-gradient(120deg, #fff3b0 0%, #ffd166 60%, #f4a261 100%)',
-  grape: 'linear-gradient(120deg, #3a0ca3 0%, #7209b7 50%, #f72585 100%)',
+  grape: 'linear-gradient(120deg, #793f4a 0%, #b5695b 50%, #e0a27c 100%)',
   mint: 'linear-gradient(120deg, #d8f3dc 0%, #95d5b2 50%, #52b788 100%)',
   paper: 'repeating-linear-gradient(0deg, #fbf8f1 0 27px, #e9e2d0 27px 28px)',
   none: 'none',

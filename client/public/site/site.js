@@ -1,9 +1,6 @@
 // Agram website: small enhancements only. Every word on the page is in the HTML, so it reads (and ranks)
 // the same without this script.
 (function () {
-  // Already signed in on this device? Go straight to the app (add #home to the address to stay here).
-  try { if (localStorage.getItem('qc.token') && location.hash !== '#home') { location.replace('/app'); return; } } catch (e) { /* storage blocked */ }
-
   document.documentElement.classList.add('js');
 
   // Mobile menu

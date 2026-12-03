@@ -46,6 +46,7 @@ export function Inbox() {
     if (!n.read) markRead([n.id]);
     if (n.link?.startsWith('chat:')) setRoute({ view: 'messages', id: Number(n.link.slice(5)) });
     else if (n.link?.startsWith('page:')) setRoute({ view: 'notebooks', page: Number(n.link.slice(5)) });
+    else if (n.link?.startsWith('event:')) setRoute({ view: 'events' });
     else if (n.task_id && tasks[n.task_id]) setOpenTaskId(n.task_id);
     else if (n.type === 'digest') setRoute({ view: 'digest' });
   };
@@ -223,9 +224,9 @@ function resizePhoto(file) {
 }
 
 // ---------------------------------------------------------------------------
-const ACCENTS = [['teal', '#0e8f83', 'Teal'], ['violet', '#7c6fdb', 'Violet'], ['blue', '#2f8fd1', 'Blue'], ['coral', '#f0765a', 'Coral'], ['amber', '#d6951c', 'Amber']];
+const ACCENTS = [['teal', '#136963', 'Teal'], ['violet', '#6b8050', 'Moss'], ['blue', '#2f7392', 'Blue'], ['coral', '#c65e4a', 'Coral'], ['amber', '#a77c33', 'Amber']];
 
-function Achievements() {
+export function Achievements() {
   const { taskList, me } = useStore();
   const st = useMemo(() => personalStats(taskList, me.id), [taskList, me.id]);
   const have = unlockedIds(me.id);
@@ -324,7 +325,6 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
           </div>
         </section>
 
-        <Achievements />
         <NotificationSettings />
 
         <section className="panel">
