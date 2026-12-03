@@ -16,6 +16,12 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.13.0': [
+    ['star', 'Agram has a refreshed website and workspace, with the original logo colours, cleaner navigation and more readable task views'],
+    ['check', 'Home brings new assignments and upcoming work into focus; settings, notebooks and file search are easier to navigate'],
+    ['calendar', 'Open tasks in Calendar and Timeline using the keyboard; the calendar scrolls within its own area on smaller screens'],
+    ['chat', 'Message and notebook controls are easier to reach using touch or keyboard, with quieter styling across light and dark themes'],
+  ],
   '2.12.1': [
     ['check', 'Signing in after reinstalling: if the app was pointed at the wrong server, it now finds your account at your team’s main address by itself instead of saying “wrong password”'],
     ['settings', 'If this computer is hosting its own team server, the sign-in screen says so and offers “Stop hosting on this computer”'],

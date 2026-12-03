@@ -14,6 +14,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.endsWith('/sw.js')) return;
+  // The public site has unversioned paths; let HTTP caching revalidate them rather than serving stale app-shell entries.
+  if (url.pathname.startsWith('/site/')) return;
   // Pages: the newest from the server, or the saved copy when offline (or the server is slow to answer)
   if (req.mode === 'navigate') {
     event.respondWith((async () => {
