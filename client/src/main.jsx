@@ -18,6 +18,7 @@ import { applyEase } from './ease.js';
 
 applyEase(); // before anything is drawn
 import './styles.css';
+import './workspace-design.css';
 import { startI18n } from './i18n.js';
 import { StoreProvider } from './store.jsx';
 import App from './App.jsx';
