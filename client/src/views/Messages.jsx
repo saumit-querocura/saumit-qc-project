@@ -56,12 +56,12 @@ export default function Messages() {
     <div className={`chat ${open ? 'has-open' : ''}`}>
       <aside className="chat-list">
         <div className="cl-head">
-          <div className="search-box"><Icon name="search" size={14} /><input placeholder="Search chats" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <div className="search-box"><Icon name="search" size={14} /><input aria-label="Search chats" placeholder="Search chats" value={q} onChange={(e) => setQ(e.target.value)} /></div>
           <button className="btn sm primary" onClick={() => setNewChat(true)} title="New chat"><Icon name="plus" size={14} /> New</button>
         </div>
         <div className="cl-items">
           {list.map((c) => (
-            <button key={c.id} className={`cl-item ${c.id === openId ? 'on' : ''} ${c.unread ? 'unread' : ''}`} onClick={() => setRoute({ view: 'messages', id: c.id })}>
+            <button key={c.id} aria-current={c.id === openId ? 'page' : undefined} className={`cl-item ${c.id === openId ? 'on' : ''} ${c.unread ? 'unread' : ''}`} onClick={() => setRoute({ view: 'messages', id: c.id })}>
               <ChatAvatar c={c} />
               <span className="cl-text">
                 <span className="cl-row"><b>{chatTitle(c, users, me)}</b><small>{c.last_message ? timeAgo(c.last_message.created_at) : ''}</small></span>
@@ -69,7 +69,7 @@ export default function Messages() {
               </span>
             </button>
           ))}
-          {!list.length && <div className="hint" style={{ padding: 16 }}>No chats match.</div>}
+          {!list.length && <div className="chat-empty"><span className="hint">No chats match.</span>{q && <button className="btn sm" onClick={() => setQ('')}>Clear search</button>}</div>}
         </div>
       </aside>
       {open ? <Thread key={open.id} c={open} /> : (

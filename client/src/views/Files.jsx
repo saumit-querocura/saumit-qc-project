@@ -27,15 +27,15 @@ export default function Files() {
   const list = useMemo(() => (data?.files || []).filter((f) =>
     (!q || f.name.toLowerCase().includes(q.toLowerCase()) || (f.task_title || '').toLowerCase().includes(q.toLowerCase()))
     && (kind === 'all' || kindOf(f.name) === kind)
-    && (where === 'all' || (where === 'tasks' ? f.task_id : !f.task_id))
+    && (where !== 'tasks' || f.task_id) && (where !== 'chats' || !f.task_id)
     && (where !== 'mine' || f.user_id === me.id)), [data, q, kind, where, me.id]);
   const total = list.reduce((n, f) => n + f.size, 0);
   return (
     <div className="content files-page">
       <div className="files-bar">
-        <div className="search-box"><Icon name="search" size={14} /><input placeholder="Search files and tasks" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <div className="seg">{KINDS.map(([k, l]) => <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{l}</button>)}</div>
-        <div className="seg">{[['all', 'Everywhere'], ['tasks', 'On tasks'], ['chats', 'In chats'], ['mine', 'Added by me']].map(([k, l]) => <button key={k} className={where === k ? 'on' : ''} onClick={() => setWhere(k)}>{l}</button>)}</div>
+        <div className="search-box"><Icon name="search" size={14} /><input aria-label="Search files and tasks" placeholder="Search files and tasks" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="seg">{KINDS.map(([k, l]) => <button key={k} aria-pressed={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{l}</button>)}</div>
+        <div className="seg">{[['all', 'Everywhere'], ['tasks', 'On tasks'], ['chats', 'In chats'], ['mine', 'Added by me']].map(([k, l]) => <button key={k} aria-pressed={where === k} className={where === k ? 'on' : ''} onClick={() => setWhere(k)}>{l}</button>)}</div>
       </div>
       {isAdmin && data?.quota > 0 && (
         <div className="storage-line"><span>Team storage: {fmtSize(data.used)} of {fmtSize(data.quota)}</span><span className="pb-track"><i style={{ width: `${Math.min(100, (data.used / data.quota) * 100)}%` }} /></span></div>
@@ -64,7 +64,7 @@ export default function Files() {
         <div className="soft-panel empty-art">
           <span className="zero-art"><Icon name="paperclip" size={30} /></span>
           <b>{data.files.length ? 'No files match' : 'No files yet'}</b>
-          <span>Attach documents to tasks (open a task → Documents) or send them in Messages. They all collect here.</span>
+          {data.files.length ? <button className="btn sm" onClick={() => { setQ(''); setKind('all'); setWhere('all'); }}>Clear filters</button> : <span>Attach documents to tasks (open a task → Documents) or send them in Messages. They all collect here.</span>}
         </div>
       )}
     </div>

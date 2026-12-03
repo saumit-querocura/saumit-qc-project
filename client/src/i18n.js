@@ -13,6 +13,11 @@ export function getLang() {
 export function setLang(l) { try { localStorage.setItem('qc.lang', l); } catch { /* ignore */ } location.reload(); }
 
 const PT = {
+  'A shared desk': 'Um espaço compartilhado', 'for your team.': 'para sua equipe.',
+  'Plan tasks, talk with your team and keep decisions in one workspace.': 'Planeje tarefas, converse com a equipe e reúna as decisões em um só lugar.',
+  'Daily summary': 'Resumo do dia', 'Focus on next task': 'Focar na próxima tarefa',
+  Preferences: 'Preferências', 'Team workspace': 'Espaço da equipe', 'Settings sections': 'Seções das configurações',
+  'No notebooks yet': 'Nenhum caderno por enquanto', 'Clear filters': 'Limpar filtros', 'Clear search': 'Limpar busca',
   // navigation
   Home: 'Início', 'My Day': 'Meu Dia', 'My work': 'Meu trabalho', Delegated: 'Delegadas', Messages: 'Mensagens', Inbox: 'Caixa de entrada',
   Team: 'Equipe', 'Team board': 'Quadro da equipe', Files: 'Arquivos', Digest: 'Resumo', Insights: 'Indicadores', People: 'Pessoas', Projects: 'Projetos', Views: 'Visualizações',

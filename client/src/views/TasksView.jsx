@@ -37,9 +37,9 @@ export default function TasksView({ scope, defaultView = 'board', defaultGroup =
     <div className="content flush">
       <FilterBar filters={filters} setFilters={setFilters} hide={scope.hide || []}>
         {!scope.initial && <button className="btn ghost sm adv" onClick={() => setSaving(true)} title="Save these filters as a view in the sidebar"><Icon name="star" size={13} /> Save view</button>}
-        <div className="seg view-seg" role="tablist" aria-label="View">
+        <div className="seg view-seg" role="group" aria-label="View">
           {[['board', 'Board'], ['list', 'List'], ['calendar', 'Calendar'], ['timeline', 'Timeline']].map(([v, l]) => (
-            <button key={v} role="tab" aria-selected={view === v} className={`${view === v ? 'on' : ''} ${v === 'timeline' ? 'adv' : ''}`} onClick={() => setFilters({ ...filters, view: v })} title={`${l} view`}><Icon name={v} size={14} /><span>{l}</span></button>
+            <button key={v} aria-pressed={view === v} className={`${view === v ? 'on' : ''} ${v === 'timeline' ? 'adv' : ''}`} onClick={() => setFilters({ ...filters, view: v })} title={`${l} view`}><Icon name={v} size={14} /><span>{l}</span></button>
           ))}
         </div>
       </FilterBar>

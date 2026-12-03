@@ -115,12 +115,13 @@ export default function Dashboard({ onQuickAdd }) {
 }
 
 function Tile({ label, value, sub, color, onClick }) {
+  const Element = onClick ? 'button' : 'div';
   return (
-    <div className="panel stat-tile" onClick={onClick} style={onClick ? null : { cursor: 'default' }}>
+    <Element className="panel stat-tile" onClick={onClick} style={onClick ? null : { cursor: 'default' }}>
       <small>{label}</small>
       <b style={color ? { color } : null}>{value}</b>
       <span className="sub">{sub}</span>
-    </div>
+    </Element>
   );
 }
 

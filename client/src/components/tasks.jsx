@@ -38,7 +38,7 @@ export function TaskCard({ task, onOpen, draggable, onDragStart, onDragEnd, clas
       data-task={task.id}
     >
       {showProject && project && <span className="card-proj"><i className="dot" style={{ background: project.color }} />{project.name}</span>}
-      <div className="title">{task.title}</div>
+      <button type="button" className="title task-link" onClick={(e) => { e.stopPropagation(); onOpen(task.id); }}>{task.title}</button>
       {(task.label_ids.length > 0 || task.is_blocked || task.priority === 'urgent') && (
         <div className="meta">
           {task.priority === 'urgent' && !done && <span className="chip urgent"><Icon name="bolt" size={11} /> Urgent</span>}

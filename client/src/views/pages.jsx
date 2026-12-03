@@ -264,9 +264,16 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
 
   return (
     <div className="content">
-      <div className="settings-grid">
+      <div className="settings-layout">
+        <nav className="settings-index" aria-label="Settings sections">
+          {[
+            ['profile', 'Your profile'], ['preferences', 'Preferences'], ['password', 'Change password'],
+            ['workspace', 'Team workspace'], ['connection', 'Data & connection'], ['security', 'Security'],
+          ].map(([id, label]) => <button key={id} onClick={() => document.getElementById(`settings-${id}`)?.focus()}>{label}</button>)}
+        </nav>
+        <div className="settings-grid">
         <section className="panel">
-          <div className="panel-h"><h2 className="h3">Your profile</h2></div>
+          <div className="panel-h"><h2 className="h3" id="settings-profile" tabIndex={-1}>Your profile</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
             <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
               <Avatar user={{ ...me, ...profile }} size={64} />
@@ -294,7 +301,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
           </div>
         </section>
 
-        <EaseSettings />
+        <div id="settings-preferences" tabIndex={-1}><EaseSettings /></div>
         <section className="panel">
           <div className="panel-h"><h2 className="h3">Appearance</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
@@ -321,7 +328,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         <NotificationSettings />
 
         <section className="panel">
-          <div className="panel-h"><h2 className="h3">Change password</h2></div>
+          <div className="panel-h"><h2 className="h3" id="settings-password" tabIndex={-1}>Change password</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
             <div className="field-row">
               <label className="field">Current password<input type="password" className="input" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></label>
@@ -335,7 +342,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         </section>
 
         <section className="panel">
-          <div className="panel-h"><h2 className="h3">Labels</h2></div>
+          <div className="panel-h"><h2 className="h3" id="settings-workspace" tabIndex={-1}>Labels</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {labelList.map((l) => (
@@ -408,7 +415,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         {canManage && <ImportCsv />}
 
         <section className="panel">
-          <div className="panel-h"><h2 className="h3">Data & connection</h2></div>
+          <div className="panel-h"><h2 className="h3" id="settings-connection" tabIndex={-1}>Data & connection</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
             <div className="server-line"><Icon name="link" size={14} /> Team server <code>{getServerUrl()}</code></div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -418,10 +425,11 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
             </div>
           </div>
         </section>
-        <SecuritySettings />
+        <div id="settings-security" tabIndex={-1}><SecuritySettings /></div>
         {isAdmin && <TeamSecurity />}
         <MyData />
         <DeleteAccount />
+        </div>
       </div>
     </div>
   );
@@ -717,24 +725,27 @@ export function Login() {
   return (
     <main className="auth">
       <div className="auth-art">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          {invite ? <TeamMark team={invite} size={46} /> : <img src="./logo.png" alt="" className="auth-logo" />}
-          <div>{invite ? <><div className="brand-name" style={{ fontSize: 24 }}>{invite.name}</div><small style={{ color: '#8f8cab' }}>{brand?.tagline ? `${brand.tagline} · ` : ''}on {appName(brand)}</small></> : <div><div className="brand-name" style={{ fontSize: 30 }}><Wordmark /></div><div className="auth-tagline"><i /> Bring everything into focus <i /></div></div>}</div>
+        <div className="auth-brand">
+          {invite ? <TeamMark team={invite} size={40} /> : <img src="./logo.png" alt="" className="auth-logo" />}
+          <div>{invite ? <><b>{invite.name}</b><small>{brand?.tagline || appName(brand)}</small></> : <Wordmark />}</div>
         </div>
-        <div>
-          <h1>Teamwork, <span>beautifully organised.</span></h1>
-          <p>Plan, assign and track everything your team does, live for everyone. For companies, departments, clubs and groups of any size.</p>
-          <ul>
-            <li><i>✓</i> Assign work to anyone, and see who accepted it</li>
-            <li><i>✓</i> Be part of as many teams as you like, with one account</li>
-            <li><i>✓</i> Your own logo, colours and name: it looks like your app</li>
-            <li><i>✓</i> Board, list, calendar and timeline, with live updates</li>
-          </ul>
+        <div className="auth-intro">
+          <h1>A shared desk<br /><em>for your team.</em></h1>
+          <p>Plan tasks, talk with your team and keep decisions in one workspace.</p>
         </div>
-        <select className="lang-pick" value={getLang()} onChange={(e) => setLang(e.target.value)} aria-label="Language" data-no-tr>{Object.entries(languages).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        <small style={{ color: '#8f8cab' }}>{PRODUCT} · Windows, web and phone browsers · <a href={`${getServerUrl()}/privacy.html`} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Privacy</a> · <a href={`${getServerUrl()}/terms.html`} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Terms</a></small>
+        <img className="auth-board" src="./site/img/board.webp" alt="" />
       </div>
-      <div className="auth-form">{body}</div>
+      <div className="auth-form">
+        <div className="auth-tools">
+          <span className="auth-mobile-brand">{invite?.name || PRODUCT}</span>
+          <select className="input sm" value={getLang()} onChange={(e) => setLang(e.target.value)} aria-label="Language" data-no-tr>{Object.entries(languages).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        </div>
+        {body}
+        <footer className="auth-foot">
+          <a href={`${getServerUrl()}/privacy.html`} target="_blank" rel="noreferrer">Privacy</a>
+          <a href={`${getServerUrl()}/terms.html`} target="_blank" rel="noreferrer">Terms</a>
+        </footer>
+      </div>
     </main>
   );
 }

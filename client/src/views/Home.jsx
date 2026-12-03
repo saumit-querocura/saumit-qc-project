@@ -4,13 +4,12 @@ import { useEase } from '../components/Ease.jsx';
 import { nextHoliday, offDay } from '../holidays.js';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
-import { logoOf, useDark } from '../brand.js';
 import { addDays, dueInfo, PRIORITY, sortTasks, timeAgo, toDateStr, todayStr } from '../lib.js';
-import { Avatar, Check, CountUp, Icon } from '../components/ui.jsx';
+import { Avatar, Check, Icon } from '../components/ui.jsx';
 import { DeclineModal } from '../components/assign.jsx';
 import { LaunchChecklist } from '../components/Launch.jsx';
 import { GettingStarted } from '../components/Onboarding.jsx';
-import { chime, personalStats, tipOfTheDay } from '../achievements.js';
+import { chime, personalStats } from '../achievements.js';
 import { celebrate } from '../celebrate.js';
 
 const DAILY_GOAL = 3;
@@ -90,26 +89,22 @@ export default function Home({ onQuickAdd }) {
     say(`🎯 Daily goal reached: ${n} tasks moved forward today!`, 'success');
   }, [n, me.id, today, say]);
   const goal = Math.max(DAILY_GOAL, n);
-  const pct = Math.min(1, n / DAILY_GOAL);
   const overdue = upNext.filter((t) => dueInfo(t)?.overdue).length;
   const atRisk = [...upNext, ...later].filter((t) => t.risk === 'at_risk').length;
   const mood = n >= DAILY_GOAL ? `Daily goal reached: you moved ${n} tasks forward. Brilliant work!`
     : n ? `You've moved ${n} ${n === 1 ? 'task' : 'tasks'} forward. ${DAILY_GOAL - n} more for your daily goal.`
     : upNext.length ? 'Move 3 tasks forward today: tick a step, update progress or finish one.' : 'Your plate is clear.';
 
-  const dark = useDark();
   const ease = useEase();
   const [easeAsked, setEaseAsked] = useState(() => { try { return localStorage.getItem(`qc.easeAsked.${me.id}`) === '1'; } catch { return true; } });
   const doneAsking = () => { setEaseAsked(true); try { localStorage.setItem(`qc.easeAsked.${me.id}`, '1'); } catch { /* ignore */ } };
   return (
     <div className="content home">
       <section className="home-hero">
-        <img className="hero-mark" src={logoOf(team?.brand, dark)} alt="" />
         <div className="home-hero-copy">
           <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}{team?.brand?.tagline && <span className="hero-tagline"> · {team.brand.tagline}</span>}</p>
           <h1>{greet}, <span>{me.name.split(' ')[0]}</span>.</h1>
           <p className="lede">{mood}{overdue ? ` ${overdue} ${overdue === 1 ? 'thing is' : 'things are'} overdue; start there.` : atRisk ? ` ${atRisk} ${atRisk === 1 ? 'task is' : 'tasks are'} due soon but less than half done.` : ''}</p>
-          <p className="tip"><Icon name="bolt" size={13} /> {tipOfTheDay()}</p>
           {(() => {
             const today = todayStr();
             const off = offDay(calendar, today);
@@ -121,30 +116,11 @@ export default function Home({ onQuickAdd }) {
           })()}
           <div className="home-actions">
             <button className="btn primary lg" onClick={() => setRoute({ view: 'myday' })}><Icon name="sun" size={16} /> Plan my day</button>
-            <button className="btn lg glass" onClick={() => onQuickAdd({ assignee_ids: [me.id] })}><Icon name="plus" size={16} /> Add a task</button>
-            {upNext[0] && <button className="btn lg glass" onClick={() => setFocusTaskId(upNext[0].id)} title="Open in focus mode"><Icon name="bolt" size={14} /> <span>{`Focus on “${upNext[0].title.length > 32 ? upNext[0].title.slice(0, 31) + '…' : upNext[0].title}”`}</span></button>}
+            <button className="btn lg" onClick={() => onQuickAdd({ assignee_ids: [me.id] })}><Icon name="plus" size={16} /> Add a task</button>
+            {upNext[0] && <button className="btn lg" onClick={() => setFocusTaskId(upNext[0].id)} title={upNext[0].title}><Icon name="bolt" size={14} /> Focus on next task</button>}
           </div>
-        </div>
-        <div className="home-stats">
-          <Ring pct={pct} label={<><CountUp value={n} />/{goal}</>} sub="moved forward" done={n >= DAILY_GOAL} />
-          <div className="home-stat"><b><CountUp value={streak} /></b><span>{streak === 1 ? 'day streak' : 'day streak'}</span><i className="flame" aria-hidden="true">{streak >= 3 ? '🔥' : '✨'}</i></div>
-          <div className="home-stat"><b><CountUp value={weekDone} /></b><span>this week</span></div>
         </div>
       </section>
-      {!easeAsked && !ease.simple && ease.size === 'normal' && (
-        <section className="ease-offer" aria-label="Make Agram easier to use">
-          <span className="ease-offer-ico" aria-hidden="true">🌱</span>
-          <div><b>Want it simpler or bigger?</b><span className="hint">Simple mode shows only the essentials. You can also make the text bigger. Change it any time in Settings → Easier to use.</span></div>
-          <div className="ease-offer-actions">
-            <button className="btn sm primary" onClick={() => { setEase({ simple: true }); doneAsking(); }}>Simple mode</button>
-            <button className="btn sm" onClick={() => { setEase({ size: 'large' }); doneAsking(); }}>Bigger text</button>
-            <button className="btn sm ghost" onClick={doneAsking}>No thanks</button>
-          </div>
-        </section>
-      )}
-
-      <LaunchChecklist />
-      <GettingStarted onQuickAdd={onQuickAdd} />
       {pending.length > 0 && (
         <section className="soft-panel incoming">
           <header className="soft-h"><h2>New for you</h2><span className="muted">{pending.length} waiting for your answer</span></header>
@@ -154,10 +130,10 @@ export default function Home({ onQuickAdd }) {
               return (
                 <li key={t.id}>
                   <Avatar user={users[a.assigned_by]} size={32} />
-                  <div className="in-body" onClick={() => setOpenTaskId(t.id)}>
+                  <button className="in-body task-link" onClick={() => setOpenTaskId(t.id)}>
                     <span className="in-title">{t.title}</span>
                     <span className="muted small">from {users[a.assigned_by]?.name.split(' ')[0] || 'someone'} · {timeAgo(a.assigned_at)}{t.due_date ? ` · due ${dueInfo(t).text}` : ''}{t.priority === 'urgent' || t.priority === 'high' ? ` · ${PRIORITY[t.priority].label} priority` : ''}</span>
-                  </div>
+                  </button>
                   <button className="btn sm" onClick={() => setDeclining(t)}>Decline</button>
                   <button className="btn sm primary" onClick={() => acceptTask(t.id).catch(() => {})}><Icon name="check" size={13} /> Accept</button>
                 </li>
@@ -169,49 +145,72 @@ export default function Home({ onQuickAdd }) {
       {declining && <DeclineModal task={declining} onClose={() => setDeclining(null)} />}
 
       <div className="home-grid">
-        <section className="soft-panel">
-          <header className="soft-h">
-            <h2>Up next</h2>
-            <span className="muted">{mine.filter((t) => t.status !== 'done').length} open</span>
-            <button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => setRoute({ view: 'my' })}>All my work <Icon name="chevron" size={13} /></button>
-          </header>
-          {upNext.length ? (
-            <ul className="focus-list">
-              {upNext.map((t, i) => {
-                const d = dueInfo(t);
-                return (
-                  <li key={t.id} className={`focus-item ${i === 0 ? 'first' : ''}`} onClick={() => setOpenTaskId(t.id)} style={{ '--p': PRIORITY[t.priority].color }}>
-                    <Check round size={22} title="Mark done" on={false} onClick={() => updateTask(t.id, { status: 'done' }).catch(() => {})} />
-                    <div className="focus-body">
-                      <span className="focus-title">{t.title}</span>
-                      <span className="focus-meta">
-                        {t.is_blocked && <span className="tag danger"><Icon name="lock" size={11} /> Blocked</span>}
-                        {d && <span className={`tag ${d.overdue ? 'danger' : d.soon ? 'warn' : ''}`}>{d.overdue ? `Overdue · ${d.text}` : d.text}</span>}
-                        {t.risk === 'at_risk' && <span className="tag danger" title={`Only ${t.progress_pct}% done`}>At risk · {t.progress_pct}%</span>}
-                        {t.status === 'in_progress' && <span className="tag accent">In progress</span>}
-                        {t.status === 'review' && <span className="tag violet">In review</span>}
-                        {projects[t.project_id] && <span className="tag plain"><i className="dot" style={{ background: projects[t.project_id].color }} />{projects[t.project_id].name}</span>}
-                      </span>
-                    </div>
-                    {(t.priority === 'urgent' || t.priority === 'high') && <span className="prio-pill">{PRIORITY[t.priority].label}</span>}
-                    <button className="focus-mini" title="Focus on this" onClick={(e) => { e.stopPropagation(); setFocusTaskId(t.id); }}><Icon name="bolt" size={14} /></button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <div className="empty-art">
-              <Sunrise />
-              <b>Nothing waiting on you</b>
-              <span>Enjoy the calm, or grab something from the team board.</span>
-              <button className="btn sm" onClick={() => setRoute({ view: 'all' })}>Open team board</button>
-            </div>
+        <div className="home-work">
+          <section className="soft-panel">
+            <header className="soft-h">
+              <h2>Up next</h2>
+              <span className="muted">{mine.filter((t) => t.status !== 'done').length} open</span>
+              <button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => setRoute({ view: 'my' })}>All my work <Icon name="chevron" size={13} /></button>
+            </header>
+            {upNext.length ? (
+              <ul className="focus-list">
+                {upNext.map((t, i) => {
+                  const d = dueInfo(t);
+                  return (
+                    <li key={t.id} className={`focus-item ${i === 0 ? 'first' : ''}`} onClick={() => setOpenTaskId(t.id)} style={{ '--p': PRIORITY[t.priority].color }}>
+                      <Check round size={22} title="Mark done" on={false} onClick={() => updateTask(t.id, { status: 'done' }).catch(() => {})} />
+                      <div className="focus-body">
+                        <button className="focus-title task-link" onClick={(e) => { e.stopPropagation(); setOpenTaskId(t.id); }}>{t.title}</button>
+                        <span className="focus-meta">
+                          {t.is_blocked && <span className="tag danger"><Icon name="lock" size={11} /> Blocked</span>}
+                          {d && <span className={`tag ${d.overdue ? 'danger' : d.soon ? 'warn' : ''}`}>{d.overdue ? `Overdue · ${d.text}` : d.text}</span>}
+                          {t.risk === 'at_risk' && <span className="tag danger" title={`Only ${t.progress_pct}% done`}>At risk · {t.progress_pct}%</span>}
+                          {t.status === 'in_progress' && <span className="tag accent">In progress</span>}
+                          {t.status === 'review' && <span className="tag violet">In review</span>}
+                          {projects[t.project_id] && <span className="tag plain"><i className="dot" style={{ background: projects[t.project_id].color }} />{projects[t.project_id].name}</span>}
+                        </span>
+                      </div>
+                      {(t.priority === 'urgent' || t.priority === 'high') && <span className="prio-pill">{PRIORITY[t.priority].label}</span>}
+                      <button className="focus-mini" title="Focus on this" onClick={(e) => { e.stopPropagation(); setFocusTaskId(t.id); }}><Icon name="bolt" size={14} /></button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="empty-art">
+                <Sunrise />
+                <b>Nothing waiting on you</b>
+                <span>Enjoy the calm, or grab something from the team board.</span>
+                <button className="btn sm" onClick={() => setRoute({ view: 'all' })}>Open team board</button>
+              </div>
+            )}
+            {later.length > 0 && <p className="muted small" style={{ margin: '10px 4px 0' }}>+ {later.length} more after these</p>}
+          </section>
+          {!easeAsked && !ease.simple && ease.size === 'normal' && (
+            <section className="ease-offer" aria-label="Make Agram easier to use">
+              <span className="ease-offer-ico" aria-hidden="true">🌱</span>
+              <div><b>Want it simpler or bigger?</b><span className="hint">Simple mode shows only the essentials. You can also make the text bigger. Change it any time in Settings → Easier to use.</span></div>
+              <div className="ease-offer-actions">
+                <button className="btn sm primary" onClick={() => { setEase({ simple: true }); doneAsking(); }}>Simple mode</button>
+                <button className="btn sm" onClick={() => { setEase({ size: 'large' }); doneAsking(); }}>Bigger text</button>
+                <button className="btn sm ghost" onClick={doneAsking}>No thanks</button>
+              </div>
+            </section>
           )}
-          {later.length > 0 && <p className="muted small" style={{ margin: '10px 4px 0' }}>+ {later.length} more after these</p>}
-        </section>
+
+          <LaunchChecklist />
+          <GettingStarted onQuickAdd={onQuickAdd} />
+        </div>
 
         <aside className="home-side">
-          <YourWeek />
+          <section className="soft-panel">
+            <header className="soft-h"><h2>Daily summary</h2></header>
+            <dl className="day-totals">
+              <div><dt>moved forward</dt><dd>{n}<small>/{goal}</small></dd></div>
+              <div><dt>day streak</dt><dd>{streak}</dd></div>
+              <div><dt>this week</dt><dd>{weekDone}</dd></div>
+            </dl>
+          </section>
           <section className="soft-panel">
             <header className="soft-h"><h2>Progress today</h2><span className="muted">{n}</span></header>
             {n ? (
@@ -221,6 +220,7 @@ export default function Home({ onQuickAdd }) {
             ) : <p className="muted small" style={{ margin: 0 }}>Every task you move forward today shows up here: a ticked step, updated progress, time logged or a finished task.</p>}
           </section>
 
+          <YourWeek />
           <section className="soft-panel">
             <header className="soft-h"><h2>Team wins</h2><button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => setRoute({ view: 'digest' })}>Digest <Icon name="chevron" size={13} /></button></header>
             {teamWins.length ? (
@@ -236,24 +236,7 @@ export default function Home({ onQuickAdd }) {
           </section>
         </aside>
       </div>
-    </div>
-  );
-}
 
-function Ring({ pct, label, sub, done }) {
-  const r = 34, c = 2 * Math.PI * r;
-  // Draw from empty on first show, then follow progress
-  const [shown, setShown] = useState(0);
-  useEffect(() => { const target = pct; const t = setTimeout(() => setShown(target), 60); return () => clearTimeout(t); }, [pct]);
-  return (
-    <div className={`ring ${done ? 'goal-done' : ''}`}>
-      <svg viewBox="0 0 80 80" width="88" height="88" aria-hidden="true">
-        <circle cx="40" cy="40" r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="8" />
-        <circle cx="40" cy="40" r={r} fill="none" stroke="url(#ringGrad)" strokeWidth="8" strokeLinecap="round"
-          strokeDasharray={c} strokeDashoffset={c * (1 - shown)} transform="rotate(-90 40 40)" style={{ transition: 'stroke-dashoffset 0.8s cubic-bezier(.2,.8,.2,1)' }} />
-        <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style={{ stopColor: 'var(--mint)' }} /><stop offset="1" style={{ stopColor: 'var(--accent)' }} /></linearGradient></defs>
-      </svg>
-      <div className="ring-label"><b>{label}</b><span>{sub}</span></div>
     </div>
   );
 }

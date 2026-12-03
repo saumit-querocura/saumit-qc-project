@@ -69,7 +69,7 @@ export default function App() {
 }
 
 function Shell({ theme, setTheme, accent, setAccent }) {
-  const { route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, me, users, projects, views, connected } = useStore();
+  const { route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, me, team, users, projects, views, connected } = useStore();
   const [quickAdd, setQuickAdd] = useState(null);
   const [palette, setPalette] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
@@ -169,6 +169,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       <main className="main" id="main-content" tabIndex={-1}>
         <header className={`topbar ${route.view === 'home' || (route.view === 'notebooks' && route.id) ? 'bare' : ''} ${route.view === 'notebooks' && route.id ? 'nb-topbar' : ''}`}>
           <div style={{ minWidth: 0 }}>
+            {route.view === 'home' && <div className="workspace-location"><span>{team.name}</span><span aria-hidden="true">/</span><b>Home</b></div>}
             {(header[0] || route.view === 'project' || route.view === 'person') && <h1>
               {route.view === 'project' && projects[route.id] && <i className="dot" style={{ background: projects[route.id].color, width: 12, height: 12 }} />}
               {route.view === 'person' && users[route.id] && <Avatar user={users[route.id]} size={28} showPresence />}
@@ -188,7 +189,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
           )}
           <span className="spacer" />
           <TimerPill />
-          <button className="search-trigger" onClick={() => setPalette(true)}><Icon name="search" size={14} /> <span className="st-label">Search anything</span> <span className="kbd">Ctrl K</span></button>
+          <button className="search-trigger" aria-label="Search anything" onClick={() => setPalette(true)}><Icon name="search" size={14} /> <span className="st-label">Search anything</span> <span className="kbd">Ctrl K</span></button>
           <button className="icon-btn help-btn" onClick={() => setHelp(true)} title="Help and how-tos"><Icon name="help" size={17} /></button>
           <div className={`conn ${connected ? '' : 'off'}`} title={connected ? 'Live: everyone sees changes instantly' : 'Reconnecting to the team server…'}><i /><span>{connected ? 'Live' : 'Reconnecting'}</span></div>
         </header>
@@ -223,7 +224,7 @@ function TabBar({ onNewTask }) {
   const [more, setMore] = useState(false);
   const go = (view) => { setMore(false); setRoute({ view }); };
   const tab = (view, icon, label, badge) => (
-    <button className={route.view === view ? 'on' : ''} onClick={() => go(view)}>
+    <button className={route.view === view ? 'on' : ''} aria-current={route.view === view ? 'page' : undefined} onClick={() => go(view)}>
       <Icon name={icon} size={19} />{label}{badge > 0 && <span className="badge">{badge}</span>}
     </button>
   );
@@ -236,18 +237,18 @@ function TabBar({ onNewTask }) {
         {tab('messages', 'chat', 'Messages', chatUnread)}
         <button className="add" onClick={onNewTask} aria-label="New task"><span className="plus"><Icon name="plus" size={20} stroke={2.6} /></span></button>
         {tab('my', 'user', 'My work')}
-        <button className={inMore || more ? 'on' : ''} onClick={() => setMore(!more)}><Icon name="more" size={19} />More{unread > 0 && <span className="badge">{unread}</span>}</button>
+        <button aria-expanded={more} aria-controls={more ? 'more-navigation' : undefined} className={inMore || more ? 'on' : ''} onClick={() => setMore(!more)}><Icon name="more" size={19} />More{unread > 0 && <span className="badge">{unread}</span>}</button>
       </nav>
       {more && (
         <>
           <div className="scrim sheet-scrim" onClick={() => setMore(false)} />
-          <div className="more-sheet" role="menu">
+          <nav className="more-sheet" id="more-navigation" aria-label="More">
             {others.map(([v, i, l, b]) => (
               <button key={v} className={`${route.view === v ? 'on' : ''} ${['delegated', 'digest', 'dashboard'].includes(v) ? 'adv' : ''}`} onClick={() => go(v)}><Icon name={i} size={18} /><span>{l}</span>{b > 0 && <span className="badge">{b}</span>}</button>
             ))}
             <button onClick={() => { setMore(false); window.dispatchEvent(new Event('qc:help')); }}><Icon name="help" size={18} /><span>Help</span></button>
             {teams?.length > 0 && <button onClick={() => { setMore(false); chooseTeam(null); }}><Icon name="team" size={18} /><span>Switch team</span></button>}
-          </div>
+          </nav>
         </>
       )}
     </>
@@ -318,7 +319,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
   const [showArchived, setShowArchived] = useState(false);
   const ADV = ['delegated', 'digest', 'dashboard'];
   const item = (view, icon, label, count, hot) => (
-    <button className={`nav-item ${route.view === view ? 'active' : ''} ${ADV.includes(view) ? 'adv' : ''}`} data-tour={`nav-${view}`} onClick={() => setRoute({ view })}>
+    <button className={`nav-item ${route.view === view ? 'active' : ''} ${ADV.includes(view) ? 'adv' : ''}`} aria-current={route.view === view ? 'page' : undefined} data-tour={`nav-${view}`} onClick={() => setRoute({ view })}>
       <Icon name={icon} size={16} /> {label}
       {count > 0 && <span className={`count ${hot ? 'hot' : ''}`}>{count}</span>}
     </button>
@@ -333,11 +334,11 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
       {item('myday', 'sun', 'My Day')}
       {item('my', 'user', 'My work', myOpen)}
       {item('delegated', 'sub', 'Delegated', delegatedWaiting)}
-      {item('messages', 'chat', 'Messages', chatUnread, true)}
       {item('inbox', 'inbox', 'Inbox', unread, true)}
 
       <div className="nav-section">Team</div>
       {item('all', 'board', 'Team board')}
+      {item('messages', 'chat', 'Messages', chatUnread, true)}
       {item('notebooks', 'book', 'Notebooks')}
       {item('files', 'paperclip', 'Files')}
       {item('digest', 'activity', 'Digest')}

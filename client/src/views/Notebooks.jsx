@@ -46,13 +46,6 @@ function NotebookHome({ data, reload }) {
   for (const n of data?.notebooks || []) counts[n.visibility]++;
   return (
     <div className="content nb-home">
-      <section className="nb-hero">
-        <div>
-          <h2>Write it down, together <span className="wiggle">✍️</span></h2>
-          <p>Notes just for you, pages shared with a few people, or a handbook for the whole team. Type <kbd>/</kbd> for blocks and <kbd>@</kbd> to mention someone.</p>
-        </div>
-        <button className="btn primary lg" onClick={() => setCreating(true)}><Icon name="plus" size={16} /> New notebook</button>
-      </section>
       {data?.favourites?.length > 0 && (
         <div className="nb-favs">
           <span className="hint">⭐ Favourites</span>
@@ -61,16 +54,13 @@ function NotebookHome({ data, reload }) {
       )}
       <div className="nb-filters">
         <div className="seg">
-          {[['all', 'All'], ['private', '🔒 Just me'], ['people', '👥 Shared'], ['team', '🌍 Team']].map(([k, l]) => <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l} <span className="n">{counts[k]}</span></button>)}
+          {[['all', 'All'], ['private', '🔒 Just me'], ['people', '👥 Shared'], ['team', '🌍 Team']].map(([k, l]) => <button key={k} aria-pressed={filter === k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l} <span className="n">{counts[k]}</span></button>)}
         </div>
-        <input className="input sm" placeholder="Find a notebook…" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 240 }} />
+        <input className="input sm" aria-label="Find a notebook…" placeholder="Find a notebook…" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 240 }} />
+        <button className="btn primary" onClick={() => setCreating(true)}><Icon name="plus" size={16} /> New notebook</button>
       </div>
       {!data ? <div className="hint">Loading…</div> : (
         <div className="nb-grid">
-          <button className="nb-card new" onClick={() => setCreating(true)}>
-            <span className="nb-new-plus"><Icon name="plus" size={26} /></span>
-            <b>New notebook</b><small>Start blank or from a template</small>
-          </button>
           {list.map((n) => (
             <button key={n.id} className="nb-card" onClick={() => setRoute({ view: 'notebooks', id: n.id })}>
               <span className="nb-cover" style={coverStyle(n.cover)} />
@@ -86,7 +76,15 @@ function NotebookHome({ data, reload }) {
               </span>
             </button>
           ))}
-          {list.length === 0 && data.notebooks.length > 0 && <div className="hint" style={{ alignSelf: 'center' }}>No notebooks match.</div>}
+          {!list.length && (
+            <div className="empty-art nb-empty">
+              <Icon name="book" size={28} />
+              <b>{data.notebooks.length ? 'No notebooks match.' : 'No notebooks yet'}</b>
+              {data.notebooks.length
+                ? <button className="btn sm" onClick={() => { setQ(''); setFilter('all'); }}>Clear filters</button>
+                : <span>Start blank or from a template</span>}
+            </div>
+          )}
         </div>
       )}
       {creating && <ShareModal onClose={() => setCreating(false)} onSaved={(nb) => { setCreating(false); reload(); if (!data?.notebooks.length) celebrate(); setRoute({ view: 'notebooks', id: nb.id, page: nb.first_page_id }); }} />}
