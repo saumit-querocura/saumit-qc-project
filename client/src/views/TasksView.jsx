@@ -1,6 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { holidayOn, offDay } from '../holidays.js';
 import { useStore } from '../store.jsx';
+import { api } from '../api.js';
 import { addDays, applyFilters, parseDate, PRIORITIES, PRIORITY, sortTasks, STATUS, STATUSES, toDateStr, todayStr } from '../lib.js';
 
 const DUE_BUCKETS = [['overdue', 'Overdue'], ['today', 'Today'], ['week', 'This week'], ['later', 'Later'], ['none', 'No due date'], ['done', 'Done']];
@@ -67,7 +68,8 @@ function Board({ tasks, onQuickAdd }) {
   const drop = (status) => {
     if (!drag) return;
     const list = columns[status].filter((t) => t.id !== drag);
-    const idx = over?.before ? list.findIndex((t) => t.id === over.before) : list.length;
+    const found = over?.status === status && over?.before ? list.findIndex((t) => t.id === over.before) : -1;
+    const idx = found < 0 ? list.length : found;
     const prev = list[idx - 1]?.position;
     const next = list[idx]?.position;
     let position;
@@ -86,7 +88,7 @@ function Board({ tasks, onQuickAdd }) {
         <div
           key={s.id}
           className={`column ${over?.status === s.id ? 'drop' : ''}`}
-          onDragOver={(e) => { e.preventDefault(); if (over?.status !== s.id && !e.target.closest('.card')) setOver({ status: s.id, before: null }); }}
+          onDragOver={(e) => { e.preventDefault(); if (!e.target.closest('.card') && over?.status !== s.id) setOver({ status: s.id, before: null }); }}
           onDrop={(e) => { e.preventDefault(); drop(s.id); }}
         >
           <div className="column-h">
@@ -103,7 +105,7 @@ function Board({ tasks, onQuickAdd }) {
                 onDragEnd={() => { setDrag(null); setOver(null); }}
               />
             )).map((el, i) => (
-              <div key={el.key} onDragOver={(e) => { e.preventDefault(); const t = columns[s.id][i]; if (over?.before !== t.id) setOver({ status: s.id, before: t.id }); }}>
+              <div key={el.key} onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); const t = columns[s.id][i]; const after = e.clientY > e.currentTarget.getBoundingClientRect().top + e.currentTarget.offsetHeight / 2; const before = after ? columns[s.id][i + 1]?.id || null : t.id; if (over?.status !== s.id || over?.before !== before) setOver({ status: s.id, before }); }}>
                 {el}
               </div>
             ))}
@@ -253,6 +255,13 @@ function CalendarView({ tasks, onQuickAdd }) {
   const { setOpenTaskId, updateTask, projects, calendar } = useStore();
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [dropDay, setDropDay] = useState(null);
+  const [events, setEvents] = useState([]);
+  useEffect(() => {
+    const from = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}-01T00:00`;
+    const end = new Date(month.getFullYear(), month.getMonth() + 1, 1);
+    const to = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-01T00:00`;
+    api(`/events?from=${from}&to=${to}`).then(setEvents).catch(() => setEvents([]));
+  }, [month]);
   const today = todayStr();
   const start = new Date(month);
   start.setDate(1 - ((month.getDay() + 6) % 7)); // weeks start Monday
@@ -281,17 +290,21 @@ function CalendarView({ tasks, onQuickAdd }) {
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="dow">{d}</div>)}
         {days.map((d) => {
           const items = byDay[d] || [];
+          const dayEvents = events.filter((event) => event.starts_at.slice(0, 10) <= d && event.ends_at.slice(0, 10) >= d);
+          const ranges = [...items.filter((t) => t.status !== 'done').map((t) => ({ start: `${t.start_date || t.due_date}T${t.start_time || '00:00'}`, end: `${t.due_date}T${t.due_time || '23:59'}` })), ...dayEvents.map((event) => ({ start: event.starts_at, end: event.ends_at }))];
+          const clash = ranges.some((a, i) => ranges.some((b, j) => j > i && a.start < b.end && b.start < a.end));
           const other = parseDate(d).getMonth() !== month.getMonth();
           return (
             <div
               key={d}
-              className={`day ${other ? 'other' : ''} ${d === today ? 'today' : ''} ${dropDay === d ? 'drop' : ''} ${offDay(calendar, d) ? 'off' : ''} ${holidayOn(calendar, d) ? 'holiday' : ''}`}
+              className={`day ${other ? 'other' : ''} ${d === today ? 'today' : ''} ${dropDay === d ? 'drop' : ''} ${clash ? 'conflict' : ''} ${offDay(calendar, d) ? 'off' : ''} ${holidayOn(calendar, d) ? 'holiday' : ''}`}
               onDragOver={(e) => { e.preventDefault(); setDropDay(d); }}
               onDragLeave={() => setDropDay(null)}
               onDrop={(e) => { e.preventDefault(); setDropDay(null); const id = Number(e.dataTransfer.getData('text/plain')); if (id) updateTask(id, { due_date: d }).catch(() => {}); }}
               onDoubleClick={() => onQuickAdd({ due_date: d })}
             >
               <span className="num">{parseDate(d).getDate()}</span>
+              {clash && <span className="cal-clash" title="Tasks or events overlap in time">Time clash</span>}
               {holidayOn(calendar, d) && <span className="hol-tag" title={holidayOn(calendar, d).name}>🎉 {holidayOn(calendar, d).name}</span>}
               {items.slice(0, 4).map((t) => (
                 <button
@@ -301,6 +314,7 @@ function CalendarView({ tasks, onQuickAdd }) {
                   onClick={() => setOpenTaskId(t.id)} onDoubleClick={(e) => e.stopPropagation()} title={t.title}
                 >{t.title}</button>
               ))}
+              {dayEvents.slice(0, 2).map((event) => <div key={`event-${event.id}`} className="ev calendar-event" title={`${event.starts_at.slice(11, 16)} ${event.title}`}>{event.starts_at.slice(11, 16)} {event.title}</div>)}
               {items.length > 4 && <span className="more">+{items.length - 4} more</span>}
             </div>
           );

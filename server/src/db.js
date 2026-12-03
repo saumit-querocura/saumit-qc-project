@@ -216,6 +216,7 @@ function initTeamSchema(d) {
   addColumn('task_assignees', 'responded_at', 'responded_at TEXT');
   // Idempotency key so a retried "create task" request never makes a duplicate.
   addColumn('tasks', 'client_key', 'client_key TEXT');
+  addColumn('tasks', 'archived_at', 'archived_at TEXT');
   // Profile photo as a small data URL (resized in the app before upload).
   addColumn('users', 'avatar', 'avatar TEXT');
   // Bumped on password change/reset and deactivation: signs out every existing session.
@@ -399,6 +400,23 @@ function initTeamSchema(d) {
     sent_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
     PRIMARY KEY (task_id, minutes, due_at)
   )`);
+  d.exec(`CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL,
+    location TEXT NOT NULL DEFAULT '',
+    creator_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE TABLE IF NOT EXISTS event_attendees (
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (event_id, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_events_time ON events(starts_at, ends_at);`);
 }
 
 // ---- one open database per team, and the "current team" for this request ---
@@ -408,7 +426,7 @@ export const teamDbPath = (teamId) => path.join(TEAMS_DIR, `${Number(teamId)}.db
 // With thousands of teams, keep only the most recently used databases open; the rest reopen on demand.
 const MAX_OPEN = Number(process.env.QC_OPEN_TEAMS || 500);
 // Bump whenever initTeamSchema changes (new tables or columns)
-const SCHEMA_VERSION = 11;
+const SCHEMA_VERSION = 12;
 export function teamDb(teamId) {
   const id = Number(teamId);
   let d = pool.get(id);

@@ -28,6 +28,7 @@ export default function TaskDrawer({ id, onClose }) {
   const [showWhen, setShowWhen] = useState(false);
   const [summary, setSummary] = useState(null);
   const [pointsOpen, setPointsOpen] = useState(false);
+  const [nearbyEvents, setNearbyEvents] = useState([]);
   const userOptions = useUserOptions();
 
   const [offline, setOffline] = useState(false);
@@ -50,6 +51,11 @@ export default function TaskDrawer({ id, onClose }) {
   };
   useEffect(() => { setDetail(null); setSummary(null); setPointsOpen(false); load(); }, [id, load]);
   useEffect(() => { if (detail) api(`/tasks/${id}/summary`).then(setSummary).catch(() => {}); }, [id, detail]);
+  useEffect(() => {
+    if (!task?.due_date) { setNearbyEvents([]); return; }
+    const day = task.due_date;
+    api(`/events?from=${day}T00:00&to=${day}T23:59`).then(setNearbyEvents).catch(() => setNearbyEvents([]));
+  }, [task?.due_date]);
   // Refresh details when anything about this task changes on the server
   useEffect(() => subscribe((m) => {
     const p = m.payload || {};
@@ -65,6 +71,11 @@ export default function TaskDrawer({ id, onClose }) {
 
   if (!task) return null;
   const t = { ...detail, ...task };
+  const range = t.due_date ? { start: `${t.start_date || t.due_date}T${t.start_time || '00:00'}`, end: `${t.due_date}T${t.due_time || '23:59'}` } : null;
+  const conflicts = range ? [
+    ...Object.values(tasks).filter((other) => other.id !== id && !other.archived_at && other.status !== 'done' && other.due_date && range.start < `${other.due_date}T${other.due_time || '23:59'}` && `${other.start_date || other.due_date}T${other.start_time || '00:00'}` < range.end).map((other) => other.title),
+    ...nearbyEvents.filter((event) => range.start < event.ends_at && event.starts_at < range.end).map((event) => event.title),
+  ] : [];
   const set = (changes) => updateTask(id, changes).catch(() => {});
   const running = timer?.task_id === id;
   const canDelete = t.creator_id === me.id || canManage;
@@ -98,6 +109,7 @@ export default function TaskDrawer({ id, onClose }) {
           <NudgeButton task={t} className="btn ghost sm" />
           <MoreMenu items={[
             ...(canTransfer ? [{ label: 'Transfer to someone else…', icon: 'transfer', run: () => setTransfer(true) }] : []),
+            { label: t.archived_at ? 'Restore task' : 'Archive task', icon: 'archive', run: () => updateTask(id, { archived_at: !t.archived_at }).then(() => { if (!t.archived_at) onClose(); }).catch((e) => toast(e.message, 'error')) },
             { label: 'Save as template', icon: 'copy', run: () => setSavingTpl(true) },
             { label: 'Copy task number', icon: 'link', run: () => { navigator.clipboard?.writeText(`#${t.id} ${t.title}`); toast('Copied'); } },
             ...(canDelete ? [{ label: 'Delete task', icon: 'trash', danger: true, run: async () => {
@@ -156,6 +168,7 @@ export default function TaskDrawer({ id, onClose }) {
               {canTransfer && <button className="btn ghost sm" onClick={() => setTransfer(true)} title="Hand this task to someone else"><Icon name="transfer" size={13} /> Transfer</button>}
             </div>
             {t.due_date && t.status !== 'done' && offDay(store.calendar, t.due_date) && <div className="offday-note">🪔 Due on {offDay(store.calendar, t.due_date)}, a day off for the team. Move it to the working day before?</div>}
+            {t.due_date && t.status !== 'done' && conflicts.length > 0 && <div className="events-warning" role="status"><b>Time clash:</b> This task overlaps {conflicts.slice(0, 3).join(', ')}{conflicts.length > 3 ? ` and ${conflicts.length - 3} more` : ''}.</div>}
             {showWhen && <ScheduleEditor compact value={{ start_date: t.start_date, start_time: t.start_time, due_date: t.due_date, due_time: t.due_time }} onChange={changeWhen} />}
             {t.due_date && t.status !== 'done' && <DueReminders compact value={t.due_reminders || []} dueDate={t.due_date} dueTime={t.due_time} onChange={(due_reminders) => set({ due_reminders })} />}
             <ProgressBlock task={t} onSet={(progress) => set({ progress })} />

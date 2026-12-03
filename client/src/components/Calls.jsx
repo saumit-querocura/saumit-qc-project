@@ -100,7 +100,11 @@ export function CallLayer() {
   const [big, setBig] = useState(false); // fills the window
   const [pinned, setPinned] = useState(null); // person shown large
   const [speaking, setSpeaking] = useState({}); // userId (or 'me') -> true while talking
-  const [panel, setPanel] = useState(null); // 'add' | 'devices'
+  const [panel, setPanel] = useState(null);
+  const [reactions, setReactions] = useState([]); // 'add' | 'devices'
+  const [recording, setRecording] = useState(false);
+  const [recordedBy, setRecordedBy] = useState({});
+  const recorder = useRef(null);
   const panelRef = useRef(null);
   useEffect(() => { const h = () => setSoundBlocked(true); window.addEventListener('qc:sound-blocked', h); return () => window.removeEventListener('qc:sound-blocked', h); }, []);
   // Connection quality for each person: round-trip time and packet loss, checked every 2 seconds
@@ -185,10 +189,49 @@ export function CallLayer() {
   const localVideoRef = useRef(null);
 
   const send = (type, extra) => sendRealtime({ type, call_id: callRef.current?.id, ...extra });
+  const stopRecording = () => {
+    if (!recorder.current) return;
+    const { media, context, output } = recorder.current;
+    recorder.current = null;
+    if (media.state !== 'inactive') media.stop();
+    output.getTracks().forEach((track) => track.stop());
+    context.close().catch(() => {});
+    setRecording(false);
+    send('call:recording', { active: false });
+  };
+  const startRecording = async () => {
+    if (!window.MediaRecorder || !window.AudioContext) { toast('Call recording is not supported in this browser', 'error'); return; }
+    if (recorder.current) return;
+    try {
+      const context = new AudioContext();
+      const dest = context.createMediaStreamDestination();
+      const audioStreams = [localStream.current, ...streams.current.values()].filter((s) => s?.getAudioTracks().length);
+      for (const stream of audioStreams) context.createMediaStreamSource(new MediaStream(stream.getAudioTracks())).connect(dest);
+      const output = dest.stream;
+      const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((type) => MediaRecorder.isTypeSupported(type));
+      const media = new MediaRecorder(output, mime ? { mimeType: mime } : undefined);
+      const chunks = [];
+      media.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      media.onstop = () => {
+        if (!chunks.length) return;
+        const blob = new Blob(chunks, { type: media.mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `agram-call-${new Date().toISOString().replace(/[:.]/g, '-')}.${media.mimeType.includes('mp4') ? 'm4a' : 'webm'}`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      };
+      media.start(1000);
+      recorder.current = { media, context, output, dest };
+      setRecording(true);
+      send('call:recording', { active: true });
+    } catch (e) { toast(e.message || 'Could not start recording', 'error'); }
+  };
   const patchPeer = (id, p) => setPeers((x) => ({ ...x, [id]: { ...x[id], ...p } }));
   const quiet = () => { stopTone.current?.(); stopTone.current = null; };
 
   const cleanup = useCallback(() => {
+    stopRecording();
     quiet();
     pcs.current.forEach((pc) => { try { pc.close(); } catch { /* closed */ } });
     pcs.current.clear(); streams.current.clear(); queued.current.clear();
@@ -196,7 +239,7 @@ export function CallLayer() {
     screenTrack.current?.stop();
     localStream.current = null; screenTrack.current = null;
     setPeers({}); setCall(null); setLocal({ muted: false, camOff: false, sharing: false }); setMini(false); setSoundBlocked(false);
-    setBig(false); setPinned(null); setSpeaking({}); setPanel(null);
+    setBig(false); setPinned(null); setSpeaking({}); setPanel(null); setReactions([]); setRecordedBy({});
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   }, []);
 
@@ -229,6 +272,10 @@ export function CallLayer() {
     patchPeer(uid, { stream: ms, state: 'connecting', audio: true, since: Date.now() });
     pc.onicecandidate = (e) => e.candidate && send('call:signal', { to: uid, data: { candidate: e.candidate } });
     pc.ontrack = (e) => {
+      if (e.track.kind === 'audio' && recorder.current) {
+        const { context, dest } = recorder.current;
+        context.createMediaStreamSource(new MediaStream([e.track])).connect(dest);
+      }
       // A new MediaStream object each time, so the audio/video players notice and start playing
       const prev = streams.current.get(uid);
       const next = new MediaStream([...(prev ? prev.getTracks().filter((t) => t.kind !== e.track.kind) : []), e.track]);
@@ -490,6 +537,12 @@ export function CallLayer() {
       setCall((x) => x && { ...x, status: 'live', startedAt: x.startedAt || Date.now() });
       patchPeer(p.user_id, { state: 'connecting', audio: true });
     }
+    if (type === 'call:reaction' && p.call_id === callRef.current?.id) {
+      const id = newKey();
+      setReactions((list) => [...list.slice(-4), { id, name: users[p.from]?.name || 'Someone', emoji: p.emoji }]);
+      setTimeout(() => setReactions((list) => list.filter((item) => item.id !== id)), 3500);
+    }
+    if (type === 'call:recording' && p.call_id === callRef.current?.id) setRecordedBy((old) => ({ ...old, [p.from]: p.active }));
     if (type === 'call:signal') await onSignal(p.from, p.data);
     if (type === 'call:media') patchPeer(p.user_id, { audio: p.audio, video: p.video, screen: p.screen });
     if (type === 'call:peer-left') { closePeer(p.user_id); setPinned((x) => (x === String(p.user_id) ? null : x)); toast(`${users[p.user_id]?.name || 'Someone'} left the call`); }
@@ -558,6 +611,8 @@ export function CallLayer() {
           <button className="icon-btn" title="Minimise" onClick={() => { setMini(true); if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); }}><Icon name="down" size={14} /></button>
         </span>
       </div>
+      {reactions.length > 0 && <div className="call-reactions" aria-live="polite">{reactions.map((r) => <span key={r.id}>{r.emoji} {r.name}</span>)}</div>}
+      {(recording || Object.values(recordedBy).some(Boolean)) && <div className="call-recording-notice" role="status">● Recording audio {recording ? 'on this device' : `by ${Object.entries(recordedBy).filter(([, active]) => active).map(([uid]) => users[uid]?.name || 'a participant').join(', ')}`}</div>}
       <div className="cp-tiles">
         {list.length === 0 && ringing.length <= 1 && (
           <div className="cp-tile waiting">
@@ -599,6 +654,7 @@ export function CallLayer() {
           )}
         </div>
       )}
+      {call.status === 'live' && <div className="call-reaction-controls" role="group" aria-label="React in call">{['✋', '👍', '👏', '❤️', '🎉'].map((emoji) => <button key={emoji} onClick={() => send('call:reaction', { emoji })} aria-label={emoji === '✋' ? 'Raise hand' : `React ${emoji}`}>{emoji}</button>)}</div>}
       <div className="cp-controls">
         <button className={`call-btn ${local.muted ? 'off' : ''}`} onClick={toggleMute} title={local.muted ? 'Unmute' : 'Mute'}><Icon name={local.muted ? 'micoff' : 'mic'} size={18} /></button>
         <button className={`call-btn ${local.camOff ? 'off' : ''}`} onClick={toggleCam} title={local.camOff ? 'Turn camera on' : 'Turn camera off'}><Icon name={local.camOff ? 'videooff' : 'video'} size={18} /></button>
@@ -606,6 +662,7 @@ export function CallLayer() {
         {call.status !== 'incoming' && <button data-panel-btn className={`call-btn ${panel === 'add' ? 'on' : ''}`} onClick={() => setPanel(panel === 'add' ? null : 'add')} title="Add people to the call"><Icon name="adduser" size={18} /></button>}
         <button data-panel-btn className={`call-btn ${panel === 'devices' ? 'on' : ''}`} onClick={() => setPanel(panel === 'devices' ? null : 'devices')} title="Microphone, camera and speakers"><Icon name="settings" size={18} /></button>
         {call.conversation_id && <button className="call-btn" onClick={() => { setMini(true); setRoute({ view: 'messages', id: call.conversation_id }); }} title="Open the chat"><Icon name="chat" size={18} /></button>}
+        {call.status === 'live' && <button className={`call-btn ${recording ? 'on' : ''}`} onClick={recording ? stopRecording : startRecording} title={recording ? 'Stop and download audio recording' : 'Record call audio and notify everyone'} aria-label={recording ? 'Stop recording' : 'Record call audio'}>●</button>}
         <button className="call-btn end" onClick={hangUp} title="Hang up"><Icon name="phone" size={18} /></button>
       </div>
     </div>,

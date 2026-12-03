@@ -18,6 +18,17 @@ export default function FocusMode({ id, onClose }) {
   const [finished, setFinished] = useState(false);
   const [checklist, setChecklist] = useState([]);
   const started = useRef(false);
+  const focusRef = useRef(null);
+  const audioRef = useRef(null);
+  const [music, setMusic] = useState(false);
+  useEffect(() => {
+    const el = focusRef.current;
+    el?.requestFullscreen?.().catch(() => {});
+    return () => { audioRef.current?.pause(); if (document.fullscreenElement === el) document.exitFullscreen?.().catch(() => {}); };
+  }, []);
+  useEffect(() => {
+    if (!document.fullscreenElement && music) audioRef.current?.pause();
+  }, [music]);
 
   const loadChecklist = () => api(`/tasks/${id}`).then((d) => setChecklist(d.checklist || [])).catch(() => {});
   useEffect(() => { loadChecklist(); }, [id]);
@@ -70,7 +81,7 @@ export default function FocusMode({ id, onClose }) {
   const r = 120, circ = 2 * Math.PI * r;
 
   return (
-    <div className="fm" role="dialog" aria-label="Focus mode">
+    <div className="fm" role="dialog" aria-modal="true" aria-label="Focus mode" ref={focusRef}>
       <div className="fm-top">
         <span className="fm-brand"><img src={logoOf(team.brand, true)} alt="" /> Focus mode</span>
         <button className="btn glass sm" onClick={exit}><Icon name="close" size={13} /> Exit <span className="kbd dark-on">Esc</span></button>
@@ -85,7 +96,7 @@ export default function FocusMode({ id, onClose }) {
             <circle cx="140" cy="140" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="12" />
             <circle cx="140" cy="140" r={r} fill="none" stroke="url(#focusGrad)" strokeWidth="12" strokeLinecap="round"
               strokeDasharray={circ} strokeDashoffset={circ * (1 - pct)} transform="rotate(-90 140 140)" style={{ transition: 'stroke-dashoffset 0.5s linear' }} />
-            <defs><linearGradient id="focusGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7ee0d4" /><stop offset="1" stopColor="#7c6fdb" /></linearGradient></defs>
+            <defs><linearGradient id="focusGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#66c5b8" /><stop offset="1" stopColor="#c9d9b1" /></linearGradient></defs>
           </svg>
           <div className="fm-time">
             {finished ? <><b>Done!</b><span>Take a 5-minute break</span></> : <><b>{String(mm).padStart(2, '0')}:{String(ss).padStart(2, '0')}</b><span>{running ? 'Stay with it' : 'Ready when you are'}</span></>}
@@ -100,6 +111,8 @@ export default function FocusMode({ id, onClose }) {
             : <button className="btn lg primary" onClick={start}><Icon name="play" size={14} /> {finished ? 'Another session' : endsAt === null && started.current ? 'Resume' : 'Start focusing'}</button>}
           <button className="btn lg glass" onClick={done}><Icon name="check" size={15} /> Mark done</button>
         </div>
+        <audio ref={audioRef} src="/audio/focus-lofi.wav" loop preload="none" />
+        <button className="btn glass sm" onClick={() => { if (music) { audioRef.current.pause(); setMusic(false); } else audioRef.current.play().then(() => setMusic(true)).catch(() => {}); }}>{music ? 'Pause focus music' : 'Play focus music'}</button>
         <p className="fm-hint">{fmtMinutes(task.tracked_minutes)} tracked on this task so far. Time in focus mode is added automatically.</p>
 
         {checklist.length > 0 && (

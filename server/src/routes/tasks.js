@@ -12,7 +12,7 @@ const r = Router();
 const STATUSES = ['backlog', 'todo', 'in_progress', 'review', 'done'];
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 const STATUS_LABEL = { backlog: 'Backlog', todo: 'To do', in_progress: 'In progress', review: 'In review', done: 'Done' };
-const EDITABLE = ['title', 'description', 'status', 'priority', 'project_id', 'parent_id', 'start_date', 'due_date', 'estimate_hours', 'recurrence', 'position', 'progress', 'start_time', 'due_time', 'due_reminders'];
+const EDITABLE = ['archived_at', 'title', 'description', 'status', 'priority', 'project_id', 'parent_id', 'start_date', 'due_date', 'estimate_hours', 'recurrence', 'position', 'progress', 'start_time', 'due_time', 'due_reminders'];
 /** Reminders before the deadline that people can switch on, in minutes before it. */
 export const DUE_REMINDERS = [240, 60, 30, 5];
 const cleanReminders = (v) => JSON.stringify([...new Set(v.map(Number))].sort((a, b) => b - a));
@@ -47,8 +47,8 @@ function validate(body, partial) {
 
 // ---- list -----------------------------------------------------------------
 r.get('/', (req, res) => {
-  const { status, assignee, project, label, q, parent, mine, due_from, due_to, include_done } = req.query;
-  const where = [];
+  const { status, assignee, project, label, q, parent, mine, due_from, due_to, include_done, archived } = req.query;
+  const where = [archived === '1' ? 't.archived_at IS NOT NULL' : 't.archived_at IS NULL'];
   const args = [];
   if (parent === 'any') { /* include subtasks */ } else if (parent) { where.push('t.parent_id = ?'); args.push(Number(parent)); } else where.push('t.parent_id IS NULL');
   if (status) { const s = String(status).split(','); where.push(`t.status IN (${s.map(() => '?').join(',')})`); args.push(...s); }
@@ -128,6 +128,7 @@ r.post('/bulk', (req, res) => {
     ids.forEach((id) => broadcast('task:deleted', { id: Number(id) }));
     return res.json({ ok: true });
   }
+  if ('archived_at' in changes) changes.archived_at = changes.archived_at ? now() : null;
   const err = validate(changes, true);
   if (err) return bad(res, err);
   if ('due_reminders' in changes) changes.due_reminders = cleanReminders(changes.due_reminders);
@@ -250,6 +251,7 @@ function applyPatch(id, b, user) {
 
 r.patch('/:id', (req, res) => {
   const b = req.body || {};
+  if ('archived_at' in b) b.archived_at = b.archived_at ? now() : null;
   const err = validate(b, true);
   if (err) return bad(res, err);
   if ('due_reminders' in b) b.due_reminders = cleanReminders(b.due_reminders);

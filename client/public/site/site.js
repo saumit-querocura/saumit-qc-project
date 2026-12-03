@@ -1,9 +1,6 @@
 // Agram website: small enhancements only. Every word on the page is in the HTML, so it reads (and ranks)
 // the same without this script.
 (function () {
-  // Already signed in on this device? Go straight to the app (add #home to the address to stay here).
-  try { if (localStorage.getItem('qc.token') && location.hash !== '#home') { location.replace('/app'); return; } } catch (e) { /* storage blocked */ }
-
   document.documentElement.classList.add('js');
 
   // Mobile menu
@@ -28,6 +25,13 @@
       img.src = b.dataset.themeImg;
       img.parentElement.href = img.src;
     });
+  });
+
+  var tryTask = document.querySelector('.try-task-button');
+  if (tryTask) tryTask.addEventListener('click', function () {
+    var done = tryTask.getAttribute('aria-pressed') !== 'true';
+    tryTask.setAttribute('aria-pressed', String(done));
+    tryTask.nextElementSibling.textContent = done ? 'A small win for today. Nice work.' : '';
   });
 
   // Feature tabs (ARIA tabs pattern: click, arrow keys, Home/End)

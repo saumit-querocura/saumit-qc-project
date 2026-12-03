@@ -85,6 +85,22 @@ test('requests without a valid session are rejected', async () => {
   assert.equal(bad.status, 401);
 });
 
+test('team events can be scheduled, edited, filtered, and removed by their creator', async () => {
+  const body = { title: 'Planning session', starts_at: '2027-01-12T10:00', ends_at: '2027-01-12T11:00', location: 'Room 2', attendee_ids: [ids.ben] };
+  const made = await call('ada', 'POST', '/events', body);
+  assert.equal(made.status, 201);
+  assert.deepEqual(made.data.attendee_ids, [ids.ben]);
+  const id = made.data.id;
+  assert.ok((await call('ben', 'GET', '/events?from=2027-01-12T00:00&to=2027-01-13T00:00')).data.some((e) => e.id === id));
+  assert.equal((await call('ben', 'PATCH', `/events/${id}`, { title: 'Changed' })).status, 403);
+  assert.equal((await call('ada', 'PATCH', `/events/${id}`, { ends_at: '2027-01-12T09:00' })).status, 400);
+  const updated = await call('ada', 'PATCH', `/events/${id}`, { title: 'Planning and review', attendee_ids: [] });
+  assert.equal(updated.status, 200);
+  assert.deepEqual(updated.data.attendee_ids, []);
+  assert.equal((await call('ada', 'DELETE', `/events/${id}`)).status, 200);
+  assert.ok(!(await call('ada', 'GET', '/events?from=2027-01-12T00:00&to=2027-01-13T00:00')).data.some((e) => e.id === id));
+});
+
 test('assigning someone else creates a pending assignment and notifies them', async () => {
   const t = await call('ada', 'POST', '/tasks', { title: 'Prepare clinic report', assignee_ids: [ids.ben], assign_note: 'Use the Q4 numbers please' });
   assert.equal(t.status, 201);
