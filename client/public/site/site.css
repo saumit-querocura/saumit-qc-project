@@ -38,20 +38,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 [hidden] { display: none !important; }
 .wrap { width: min(90%, 82rem); margin-inline: auto; }
 h1, h2, h3, .brand { margin: 0; color: var(--ink); font-family: var(--display); line-height: 1.08; }
-h2 { font-size: clamp(2rem, 4vw, 3.65rem); letter-spacing: -.055em; text-wrap: balance; }
+h2 { font-size: clamp(2rem, 3.5vw, 3.25rem); letter-spacing: -.045em; text-wrap: balance; }
 h3 { font-size: clamp(1.25rem, 2vw, 1.6rem); letter-spacing: -.035em; }
 .skip { position: fixed; top: -5rem; left: 1rem; padding: .6rem; background: var(--surface); z-index: 10; }
 .skip:focus { top: .5rem; }
 .nav { border-bottom: 1px solid var(--line); background: var(--paper); position: sticky; top: 0; z-index: 5; }
 .nav-in, .nav-links, .nav-cta, .hero-cta, .brand { display: flex; align-items: center; }
-.nav-in { gap: 3.25rem; min-height: 4.5rem; }
+.nav-in { gap: clamp(1rem, 3vw, 3.25rem); min-height: 4.5rem; }
 .brand { gap: .55rem; text-decoration: none; font-size: 1.65rem; letter-spacing: -.06em; font-weight: 700; }
-.nav-links { gap: clamp(1rem, 2.3vw, 2.25rem); }
+.nav-links { gap: clamp(.7rem, 1.7vw, 2rem); }
 .nav-links a, .mobile-menu a, .foot nav a { color: var(--body); text-decoration: none; }
 .nav-links a:hover, .mobile-menu a:hover, .foot nav a:hover { color: var(--accent); text-decoration: underline; }
 .nav-links, .nav-cta { font-size: .94rem; font-weight: 600; }
 .nav-cta { margin-left: auto; gap: .8rem; }
-.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.8rem; padding: .55rem 1.1rem; border: 1px solid transparent; border-radius: .35rem; font-weight: 800; text-decoration: none; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.8rem; padding: .55rem 1.1rem; border: 1px solid transparent; border-radius: .45rem; font-weight: 600; text-decoration: none; transition: background-color .15s ease, border-color .15s ease; }
 .btn.primary { background: var(--button); color: white; }
 .btn.primary:hover { background: var(--button-hover); }
 .btn.secondary { border-color: var(--line); color: var(--ink); }
@@ -61,16 +61,16 @@ h3 { font-size: clamp(1.25rem, 2vw, 1.6rem); letter-spacing: -.035em; }
 .menu-btn { border: 1px solid var(--line); background: var(--surface); width: 2.75rem; height: 2.75rem; border-radius: .35rem; }
 .menu-btn span { height: 2px; width: 1.1rem; margin: 4px auto; display: block; background: var(--ink); }
 .hero { display: grid; grid-template-columns: minmax(0, .91fr) minmax(0, 1.09fr); gap: clamp(2rem, 5vw, 5rem); align-items: center; padding-block: clamp(3.5rem, 7vw, 7rem); }
-.hero h1 { font-size: clamp(3rem, 5.4vw, 5.8rem); letter-spacing: -.055em; line-height: 1.04; }
+.hero h1 { font-size: clamp(3rem, 5.4vw, 5.8rem); letter-spacing: -.055em; line-height: 1.06; text-wrap: balance; }
 .hero h1 em { color: var(--accent); font-style: normal; }
 .lead { max-width: 34rem; margin: 1.6rem 0 1.8rem; font-size: clamp(1.05rem, 1.35vw, 1.25rem); }
 .hero-cta { flex-wrap: wrap; gap: .65rem; }
 .platforms { font-size: .875rem; color: var(--muted); margin: 1rem 0 0; }
-.board-preview { margin: 0; border: 1px solid var(--line); border-radius: .65rem; overflow: hidden; background: var(--mount); }
+.board-preview { min-width: 0; margin: 0; border: 1px solid var(--line); border-radius: .75rem; overflow: hidden; background: var(--mount); box-shadow: 0 12px 36px -24px #17223455; }
 .board-preview::before { content: ''; display: block; height: 3px; background: var(--brand-gradient); }
 .board-preview figcaption { display: flex; justify-content: space-between; align-items: center; padding: .8rem 1.2rem; border-bottom: 1px solid var(--line); color: var(--ink); font-weight: 800; background: var(--surface); }
 .js .theme-switch { display: flex; border: 1px solid var(--line); border-radius: .3rem; padding: 2px; }
-.theme-switch button { border: 0; background: transparent; border-radius: .2rem; padding: .24rem .7rem; font-size: .875rem; }
+.theme-switch button { border: 0; background: transparent; border-radius: .2rem; padding: .4rem .7rem; min-height: 2.25rem; font-size: .875rem; }
 .theme-switch button[aria-pressed=true] { color: var(--surface); background: var(--ink); }
 .board-crop { display: block; position: relative; overflow: hidden; margin: 1rem; aspect-ratio: 1.6; border-radius: .4rem; background: var(--surface); box-shadow: 0 2px 18px #182f5824; }
 .board-crop img { width: 100%; height: 100%; object-fit: contain; }
@@ -79,7 +79,7 @@ h3 { font-size: clamp(1.25rem, 2vw, 1.6rem); letter-spacing: -.035em; }
 .sub { max-width: 44rem; font-size: 1.08rem; margin: .9rem 0 1.6rem; }
 .kicker { font-size: .94rem; font-weight: 800; color: var(--accent); margin: 0 0 .9rem; }
 .js .tablist { display: flex; gap: 1.4rem; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin: 2rem 0; }
-.tablist button { border: 0; border-bottom: 3px solid transparent; background: transparent; padding: .55rem .1rem; font-weight: 600; }
+.tablist button { border: 0; border-bottom: 3px solid transparent; background: transparent; padding: .65rem .15rem; min-height: 2.75rem; font-weight: 600; }
 .tablist button[aria-selected=true] { color: var(--accent); border-color: currentColor; }
 .panel, .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: clamp(2rem, 5vw, 5.5rem); align-items: center; }
 .panel { padding-block: 1rem; }
@@ -91,14 +91,14 @@ h3 { font-size: clamp(1.25rem, 2vw, 1.6rem); letter-spacing: -.035em; }
 .split.rev { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
 .shot { margin: 0; padding: clamp(1rem, 3vw, 2.5rem); background: var(--mount); border-radius: .45rem; }
 .grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .8rem 2.5rem; margin-top: 2rem; }
-.card { border-top: 1px solid var(--line); padding-block: 1.25rem; }
+.card { min-width: 0; border-top: 1px solid var(--line); padding-block: 1.5rem; }
 .card p { margin: .8rem 0 0; }
 .section.dark { background: #1b293d; color: #d4deeb; --ink: #fff; --line: #49576a; --accent: #b1c8ff; }
 .fine { margin: 1rem 0 0; }
 .wrap.narrow { max-width: 54rem; }
 details { border-bottom: 1px solid var(--line); padding-block: 1rem; }
 details:first-of-type { margin-top: 1.8rem; border-top: 1px solid var(--line); }
-summary { cursor: pointer; color: var(--ink); font-size: 1.12rem; font-weight: 600; }
+summary { cursor: pointer; color: var(--ink); font-size: 1.12rem; font-weight: 600; line-height: 1.5; }
 details p { margin: .65rem 0 0; max-width: 45rem; }
 .cta { padding-block: clamp(3rem, 5vw, 5rem); border-block: 1px solid var(--line); background: var(--mount); }
 .cta-in { display: grid; grid-template-columns: 1fr auto; column-gap: 2rem; align-items: center; }
@@ -115,7 +115,9 @@ details p { margin: .65rem 0 0; max-width: 45rem; }
 .legal a { overflow-wrap: anywhere; }
 @media (max-width: 53.99rem) {
   .nav-in { min-height: 3.8rem; gap: .5rem; }
-  .nav-links, .js .hide-sm { display: none; }
+  .js .nav-links, .js .hide-sm { display: none; }
+  html:not(.js) .nav-in { flex-wrap: wrap; padding-block: .5rem; }
+  html:not(.js) .nav-links { order: 3; flex-wrap: wrap; width: 100%; padding-bottom: .4rem; }
   .js .menu-btn { display: block; }
   .js .mobile-menu:not([hidden]) { display: grid; padding: .5rem 5% 1rem; border-top: 1px solid var(--line); }
   .mobile-menu a { padding: .55rem; }
@@ -137,3 +139,16 @@ details p { margin: .65rem 0 0; max-width: 45rem; }
   .nav-cta { gap: .25rem; }
   .foot-in { display: grid; }
 }
+
+/* Mid-size laptops retain every navigation link; the hero stacks at the existing mobile breakpoint. */
+@media (min-width: 54rem) and (max-width: 69rem) {
+  .nav-in { flex-wrap: wrap; column-gap: 1rem; row-gap: .25rem; padding-block: .65rem; }
+  .nav-links { order: 3; width: 100%; flex-wrap: wrap; padding-block: .25rem; }
+  .nav-cta { margin-left: auto; }
+  .hero { gap: 1.75rem; }
+}
+@media (max-width: 34rem) {
+  .board-preview figcaption { flex-wrap: wrap; gap: .5rem; }
+  .hero-cta .btn { max-width: 100%; text-align: center; }
+}
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
