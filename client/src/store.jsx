@@ -128,12 +128,11 @@ export function StoreProvider({ children }) {
     if (!user || !team || !n.id) return;
     const key = alarmKey(getServerUrl(), user, team, n.id);
     if (seenAlarms.current.has(key)) return;
-    // Keep a bounded record of delivered IDs, not private task text.
-    const storageKey = 'qc.alarmSeen.' + alarmKey(getServerUrl(), user, team, '');
+    // Only dismissed alarms are acknowledged. A reload can recover an unread queued alarm.
+    const storageKey = 'qc.alarmDismissed.' + alarmKey(getServerUrl(), user, team, '');
     try {
       const prior = JSON.parse(localStorage.getItem(storageKey) || '[]');
       if (Array.isArray(prior) && prior.includes(String(n.id))) return;
-      localStorage.setItem(storageKey, JSON.stringify([...(Array.isArray(prior) ? prior : []), String(n.id)].slice(-100)));
     } catch { /* private browsing: in-memory dedup still works */ }
     seenAlarms.current.add(key);
     if (seenAlarms.current.size > 500) seenAlarms.current.delete(seenAlarms.current.values().next().value);
@@ -146,7 +145,17 @@ export function StoreProvider({ children }) {
     setAlarms(q => addAlarm(q, { key: 'preview-' + now, test: true, message: 'This is your Agram reminder alarm. Try snoozing or dismissing it.', wakeAt: now }));
     setAlarmClock(now);
   }, []);
-  const dismissAlarm = useCallback(key => setAlarms(q => removeAlarm(q, key)), []);
+  const dismissAlarm = useCallback(key => {
+    const alarm = alarms.find(a => a.key === key);
+    if (alarm && !alarm.test) {
+      const storageKey = 'qc.alarmDismissed.' + alarmKey(getServerUrl(), alarm.user_id, alarm.team_id, '');
+      try {
+        const prior = JSON.parse(localStorage.getItem(storageKey) || '[]');
+        localStorage.setItem(storageKey, JSON.stringify([...(Array.isArray(prior) ? prior : []), String(alarm.id)].slice(-100)));
+      } catch { /* in-memory dedup still works */ }
+    }
+    setAlarms(q => removeAlarm(q, key));
+  }, [alarms]);
   const snoozeAlarm = useCallback(key => {
     const now = Date.now();
     setAlarms(q => postponeAlarm(q, key, now));
