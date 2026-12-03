@@ -267,15 +267,16 @@ function CalendarView({ tasks, onQuickAdd }) {
   const shift = (n) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
 
   return (
-    <div style={{ flex: 1, overflow: 'auto', padding: '16px 28px 28px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-        <h3 style={{ fontSize: 18, minWidth: 180 }}>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h3>
+    <div className="calendar-view">
+      <div className="calendar-toolbar">
+        <h3>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h3>
         <button className="icon-btn" onClick={() => shift(-1)} aria-label="Previous month"><Icon name="left" /></button>
         <button className="btn sm" onClick={() => { const d = new Date(); setMonth(new Date(d.getFullYear(), d.getMonth(), 1)); }}>Today</button>
         <button className="icon-btn" onClick={() => shift(1)} aria-label="Next month"><Icon name="chevron" /></button>
         <span style={{ flex: 1 }} />
         {undated > 0 && <span className="hint">{undated} open task{undated === 1 ? '' : 's'} without a due date</span>}
       </div>
+      <div className="calendar-scroll" role="region" aria-label="Monthly task calendar" tabIndex={0}>
       <div className="cal">
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="dow">{d}</div>)}
         {days.map((d) => {
@@ -293,19 +294,20 @@ function CalendarView({ tasks, onQuickAdd }) {
               <span className="num">{parseDate(d).getDate()}</span>
               {holidayOn(calendar, d) && <span className="hol-tag" title={holidayOn(calendar, d).name}>🎉 {holidayOn(calendar, d).name}</span>}
               {items.slice(0, 4).map((t) => (
-                <div
-                  key={t.id} className={`ev ${t.status === 'done' ? 'done' : ''}`} draggable
+                <button
+                  type="button" key={t.id} className={`ev ${t.status === 'done' ? 'done' : ''}`} draggable
                   style={{ '--c': projects[t.project_id]?.color || PRIORITY[t.priority].color }}
                   onDragStart={(e) => e.dataTransfer.setData('text/plain', String(t.id))}
-                  onClick={() => setOpenTaskId(t.id)} title={t.title}
-                >{t.title}</div>
+                  onClick={() => setOpenTaskId(t.id)} onDoubleClick={(e) => e.stopPropagation()} title={t.title}
+                >{t.title}</button>
               ))}
               {items.length > 4 && <span className="more">+{items.length - 4} more</span>}
             </div>
           );
         })}
       </div>
-      <p className="hint">Drag a task to another day to reschedule it. Double-click a day to add a task due then.</p>
+      </div>
+      <p className="hint">Open a task to edit its dates, or drag it to another day. Double-click a day to add a task due then.</p>
     </div>
   );
 }
@@ -407,11 +409,11 @@ function Timeline({ tasks }) {
               const late = t.status !== 'done' && t.due_date && t.due_date < today;
               return (
                 <div key={t.id} className="tl-row">
-                  <div className="tl-label-col" onClick={() => setOpenTaskId(t.id)}>
+                  <button type="button" className="tl-label-col" onClick={() => setOpenTaskId(t.id)} title={t.title}>
                     <StatusDot status={t.status} />
                     <span className={`tl-title ${t.status === 'done' ? 'done' : ''}`}>{t.title}</span>
                     {t.assignee_ids[0] && <Avatar user={users[t.assignee_ids[0]]} size={20} />}
-                  </div>
+                  </button>
                   <div className="tl-track">
                     {days.map((d, i) => <span key={d} className={`tl-cell ${d === today ? 'today' : ''} ${[0, 6].includes(parseDate(d).getDay()) ? 'we' : ''}`} style={{ left: i * DAY_W }} />)}
                     {visible && (
