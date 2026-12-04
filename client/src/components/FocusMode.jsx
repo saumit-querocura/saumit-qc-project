@@ -21,7 +21,10 @@ export default function FocusMode({ id, onClose }) {
   const focusRef = useRef(null);
   const audioRef = useRef(null);
   const [music, setMusic] = useState(false);
+  const [musicError, setMusicError] = useState(false);
+  const [volume, setVolume] = useState(35);
   const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => { if (audioRef.current) audioRef.current.volume = volume / 100; }, [volume]);
   const entered = useRef(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -86,10 +89,15 @@ export default function FocusMode({ id, onClose }) {
     onClose();
   };
   const toggleItem = (c) => api(`/tasks/${id}/checklist/${c.id}`, { method: 'PATCH', body: { done: !c.done } }).then(loadChecklist);
+  const toggleMusic = async () => {
+    if (music) { audioRef.current?.pause(); setMusic(false); return; }
+    try { setMusicError(false); await audioRef.current?.play(); setMusic(true); }
+    catch { setMusicError(true); setMusic(false); }
+  };
   const r = 120, circ = 2 * Math.PI * r;
 
   return (
-    <div className="fm" role="dialog" aria-modal="true" aria-label="Focus mode" ref={focusRef}>
+    <div className={`fm ${running ? 'is-running' : ''}`} role="dialog" aria-modal="true" aria-label="Focus mode" ref={focusRef}>
       <div className="fm-top">
         <span className="fm-brand"><img src={logoOf(team.brand, true)} alt="" /> Focus mode</span>
         {!fullscreen && <button className="btn glass sm" onClick={() => focusRef.current?.requestFullscreen?.().catch(() => {})}><Icon name="expand" size={13} /> Enter full screen</button>}
@@ -105,7 +113,7 @@ export default function FocusMode({ id, onClose }) {
             <circle cx="140" cy="140" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="12" />
             <circle cx="140" cy="140" r={r} fill="none" stroke="url(#focusGrad)" strokeWidth="12" strokeLinecap="round"
               strokeDasharray={circ} strokeDashoffset={circ * (1 - pct)} transform="rotate(-90 140 140)" style={{ transition: 'stroke-dashoffset 0.5s linear' }} />
-            <defs><linearGradient id="focusGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#66c5b8" /><stop offset="1" stopColor="#c9d9b1" /></linearGradient></defs>
+            <defs><linearGradient id="focusGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#83dec2" /><stop offset="1" stopColor="#e7bf54" /></linearGradient></defs>
           </svg>
           <div className="fm-time">
             {finished ? <><b>Done!</b><span>Take a 5-minute break</span></> : <><b>{String(mm).padStart(2, '0')}:{String(ss).padStart(2, '0')}</b><span>{running ? 'Stay with it' : 'Ready when you are'}</span></>}
@@ -120,14 +128,20 @@ export default function FocusMode({ id, onClose }) {
             : <button className="btn lg primary" onClick={start}><Icon name="play" size={14} /> {finished ? 'Another session' : endsAt === null && started.current ? 'Resume' : 'Start focusing'}</button>}
           <button className="btn lg glass" onClick={done}><Icon name="check" size={15} /> Mark done</button>
         </div>
-        <audio ref={audioRef} src="/audio/focus-lofi.wav" loop preload="none" />
-        <button className="btn glass sm" onClick={() => { if (music) { audioRef.current.pause(); setMusic(false); } else audioRef.current.play().then(() => setMusic(true)).catch(() => {}); }}>{music ? 'Pause focus music' : 'Play focus music'}</button>
+        <div className="fm-music" aria-label="Focus music">
+          <audio ref={audioRef} src="/audio/hot-chocolate.mp3" loop preload="none" onError={() => { setMusic(false); setMusicError(true); }} />
+          <div className="fm-music-copy"><b>Lo-fi for a clear head</b><span>Hot Chocolate · Purrple Cat</span></div>
+          <button className="btn glass sm" onClick={toggleMusic} aria-pressed={music}><Icon name={music ? 'stop' : 'play'} size={14} /> {music ? 'Pause' : 'Play'}</button>
+          <label className="fm-volume">Volume <input type="range" min="0" max="100" value={volume} onChange={(e) => { const next = Number(e.target.value); setVolume(next); if (audioRef.current) audioRef.current.volume = next / 100; }} aria-label="Focus music volume" /></label>
+          <a href="https://commons.wikimedia.org/wiki/File:Purrple_Cat_-_Hot_Chocolate.ogg" target="_blank" rel="noopener noreferrer">CC BY 4.0 ↗</a>
+          {musicError && <span className="fm-music-error" role="status">Music could not play. Check your audio output and try again.</span>}
+        </div>
         <p className="fm-hint">{fmtMinutes(task.tracked_minutes)} tracked on this task so far. Time in focus mode is added automatically.</p>
 
         {checklist.length > 0 && (
           <div className="fm-checklist">
             {checklist.map((c) => (
-              <label key={c.id} className={c.done ? 'done' : ''}><Check on={c.done} onClick={() => toggleItem(c)} /> {c.text}</label>
+              <label key={c.id} className={c.done ? 'done' : ''}><Check on={c.done} onClick={() => toggleItem(c)} /><span>{c.text}</span></label>
             ))}
           </div>
         )}
