@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { setEase } from '../ease.js';
 import { useEase } from '../components/Ease.jsx';
 import { nextHoliday, offDay } from '../holidays.js';
@@ -32,24 +32,50 @@ export function useDailyProgress() {
   return data;
 }
 
-function WelcomeOrbit() {
+const MOTION_SETTING = 'qc.welcomeMotionPaused';
+
+function WelcomeOrbit({ paused }) {
+  const scene = useRef(null);
+  useEffect(() => {
+    const el = scene.current;
+    let inView = typeof IntersectionObserver !== 'function';
+    const refresh = () => { el.dataset.active = String(inView && !document.hidden); };
+    const observer = typeof IntersectionObserver === 'function' && new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      refresh();
+    });
+    observer?.observe?.(el);
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      observer?.disconnect?.();
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+
   return (
-    <svg className="welcome-orbit" viewBox="0 0 660 450" fill="none" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id="welcome-orbit-colour" x1="157" y1="364" x2="609" y2="64" gradientUnits="userSpaceOnUse">
-          <stop stopColor="var(--welcome-hi)" stopOpacity=".01" />
-          <stop offset=".52" stopColor="var(--welcome-hi)" stopOpacity=".75" />
-          <stop offset="1" stopColor="var(--hero-petal)" stopOpacity=".88" />
-        </linearGradient>
-      </defs>
-      <g transform="rotate(-27 404 214)">
-        <ellipse cx="404" cy="214" rx="242" ry="131" stroke="url(#welcome-orbit-colour)" strokeWidth="25" />
-        <ellipse cx="404" cy="214" rx="275" ry="165" stroke="var(--welcome-hi)" strokeOpacity=".28" />
-        <ellipse cx="404" cy="214" rx="198" ry="96" stroke="var(--welcome-hi)" strokeOpacity=".30" strokeDasharray="3 7" />
-        <circle cx="644" cy="218" r="5" fill="var(--welcome-hi)" />
-        <circle cx="173" cy="121" r="4" fill="var(--welcome-hi)" fillOpacity=".7" />
-      </g>
-    </svg>
+    <div className="welcome-scene" ref={scene} data-paused={paused} aria-hidden="true">
+      <div className="welcome-haze welcome-haze-cyan" />
+      <div className="welcome-haze welcome-haze-violet" />
+      <svg className="welcome-orbit" viewBox="0 0 660 450" fill="none" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="welcome-orbit-colour" x1="157" y1="364" x2="609" y2="64" gradientUnits="userSpaceOnUse">
+            <stop stopColor="var(--welcome-hi)" stopOpacity=".01" />
+            <stop offset=".52" stopColor="var(--welcome-hi)" stopOpacity=".75" />
+            <stop offset="1" stopColor="var(--hero-petal)" stopOpacity=".88" />
+          </linearGradient>
+        </defs>
+        <g transform="rotate(-27 404 214)">
+          <ellipse cx="404" cy="214" rx="242" ry="131" stroke="url(#welcome-orbit-colour)" strokeWidth="25" />
+          <ellipse cx="404" cy="214" rx="275" ry="165" stroke="var(--welcome-hi)" strokeOpacity=".28" />
+          <ellipse cx="404" cy="214" rx="198" ry="96" stroke="var(--welcome-hi)" strokeOpacity=".30" strokeDasharray="3 7" />
+          <ellipse className="welcome-trail" cx="404" cy="214" rx="242" ry="131" pathLength="100" stroke="var(--welcome-hi)" strokeWidth="3" strokeLinecap="round" strokeDasharray="11 89" />
+          <ellipse className="welcome-trail welcome-trail-outer" cx="404" cy="214" rx="275" ry="165" pathLength="100" stroke="var(--welcome-hi)" strokeWidth="2" strokeLinecap="round" strokeDasharray="3 97" />
+          <circle cx="644" cy="218" r="5" fill="var(--welcome-hi)" />
+          <circle cx="173" cy="121" r="4" fill="var(--welcome-hi)" fillOpacity=".7" />
+        </g>
+      </svg>
+    </div>
   );
 }
 
@@ -58,6 +84,14 @@ export default function Home({ onQuickAdd }) {
   const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team, calendar } = useStore();
   const [declining, setDeclining] = useState(null);
   const [journey, setJourney] = useState(null);
+  const [motionPaused, setMotionPaused] = useState(() => {
+    try { return localStorage.getItem(MOTION_SETTING) === '1'; } catch { return false; }
+  });
+  const toggleMotion = () => {
+    const pause = !motionPaused;
+    setMotionPaused(pause);
+    try { localStorage.setItem(MOTION_SETTING, pause ? '1' : '0'); } catch { /* private browsing */ }
+  };
   useEffect(() => {
     let active = true;
     api('/journey/me').then((data) => { if (active) setJourney(data); }).catch(() => {});
@@ -128,9 +162,15 @@ export default function Home({ onQuickAdd }) {
   return (
     <div className="content home">
       <section className="home-hero" aria-labelledby="home-welcome-title">
-        <WelcomeOrbit />
+        <WelcomeOrbit paused={motionPaused} />
         <div className="home-hero-copy">
-          <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}{team?.brand?.tagline && <span className="hero-tagline"> · {team.brand.tagline}</span>}</p>
+          <div className="welcome-meta">
+            <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}{team?.brand?.tagline && <span className="hero-tagline"> · {team.brand.tagline}</span>}</p>
+            <button className="welcome-motion-toggle" type="button" onClick={toggleMotion}>
+              {motionPaused ? <Icon name="play" size={13} /> : <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4v8m4-8v8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>}
+              <span>{motionPaused ? 'Resume background motion' : 'Pause background motion'}</span>
+            </button>
+          </div>
           <h1 id="home-welcome-title"><span className="welcome-greeting">{greet}</span><span className="welcome-name">{me.name.split(' ')[0]}.</span></h1>
           <p className="lede">{mood}{overdue ? ` ${overdue} ${overdue === 1 ? 'thing is' : 'things are'} overdue; start there.` : atRisk ? ` ${atRisk} ${atRisk === 1 ? 'task is' : 'tasks are'} behind the planned pace.` : ''}</p>
           {(() => {

@@ -86,10 +86,39 @@
   border-radius: clamp(21px, 2.4vw, 34px);
   box-shadow: 0 20px 46px -25px color-mix(in srgb, var(--welcome-start) 70%, transparent);
 }
-.welcome-orbit { position: absolute; width: min(65%, 780px); height: auto; top: 50%; right: 0; transform: translateY(-50%); z-index: -1; pointer-events: none; opacity: .68; }
+/* A local, theme-aware ambient loop: no video downloads and nothing moves over the controls. */
+.welcome-scene { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.welcome-haze { position: absolute; width: 75%; height: 150%; right: -14%; top: -27%; border-radius: 50%; opacity: .47; }
+.welcome-haze-cyan { background: radial-gradient(ellipse closest-side, color-mix(in srgb, var(--welcome-hi) 32%, transparent), transparent); }
+.welcome-haze-violet { top: 12%; right: -20%; background: radial-gradient(ellipse closest-side, color-mix(in srgb, var(--hero-petal) 60%, transparent), transparent); }
+.welcome-orbit { position: absolute; width: min(65%, 780px); height: auto; top: 50%; right: 0; transform: translateY(-50%); opacity: .68; }
+.welcome-trail { --trail-start: 0; stroke-dashoffset: var(--trail-start); opacity: .45; }
+.welcome-trail-outer { --trail-start: -56; opacity: .35; }
+.welcome-meta { display: flex; align-items: start; gap: 4px 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.welcome-motion-toggle {
+  display: none; align-items: center; gap: 5px; min-height: 32px; padding: 3px 7px;
+  border: 1px solid transparent; border-radius: 7px; color: var(--hero-copy); background: transparent;
+  font-size: calc(11px * var(--fs, 1)); text-align: left;
+}
+.welcome-motion-toggle:hover { border-color: #ffffff55; background: #0002; color: #fff; }
+.welcome-motion-toggle:focus-visible { outline-color: #fff; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .welcome-motion-toggle { display: inline-flex; }
+  .welcome-haze-cyan { animation: welcome-light-drift 16s ease-in-out infinite alternate; }
+  .welcome-haze-violet { animation: welcome-light-drift 22s ease-in-out -9s infinite alternate-reverse; }
+  .welcome-orbit { animation: welcome-orbit-drift 19s ease-in-out infinite alternate; }
+  .welcome-trail { animation: welcome-light-trail 14s linear infinite; }
+  .welcome-trail-outer { animation-duration: 21s; animation-delay: -11s; }
+  .welcome-scene:not([data-active="true"]) :is(.welcome-haze, .welcome-orbit, .welcome-trail),
+  .welcome-scene[data-paused="true"] :is(.welcome-haze, .welcome-orbit, .welcome-trail) { animation-play-state: paused; }
+  @keyframes welcome-light-drift { to { transform: translate(-21%, -16%) scale(1.12); opacity: .66; } }
+  @keyframes welcome-orbit-drift { to { transform: translate(-5%, -53%) rotate(6deg) scale(1.07); opacity: .8; } }
+  @keyframes welcome-light-trail { to { stroke-dashoffset: calc(var(--trail-start) - 100); } }
+}
+@media (forced-colors: active) { .welcome-scene { display: none; } }
 .home-hero-copy { min-width: 0; }
 .home-hero .eyebrow {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: fit-content; max-width: 100%; margin: 0 0 18px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: fit-content; max-width: 100%; margin: 0;
   padding: 6px 12px; border: 1px solid #ffffff45; border-radius: 999px; background: #0002; color: #fff;
   font-size: calc(11px * var(--fs, 1)); font-weight: 800; letter-spacing: .085em; text-transform: uppercase; overflow-wrap: anywhere;
 }
@@ -133,7 +162,8 @@
 }
 @media (max-width: 480px) {
   .home-hero { padding: 22px 18px; margin-bottom: 20px; }
-  .home-hero .eyebrow { margin-bottom: 14px; }
+  .welcome-meta { margin-bottom: 12px; }
+  .welcome-motion-toggle { min-height: 36px; }
   .home-hero .lede { margin: 12px 0 16px; }
   .home-hero .home-actions .btn { flex: 0 1 auto; padding-inline: 10px; font-size: calc(12px * var(--fs, 1)); }
 }
