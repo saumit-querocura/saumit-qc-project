@@ -11,8 +11,14 @@ for (const colorScheme of ['light', 'dark']) {
       await page.goto(url);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Bring everything.*into focus/s);
       await expect(page.locator('.day-step')).toHaveCount(3);
-      await expect(page.locator('.pricing-card')).toHaveCount(3);
-      await expect(page.getByText('Plans coming soon')).toBeVisible();
+      const pricing = page.getByRole('region', { name: /Find the right fit/ });
+      await expect(pricing.locator('.pricing-card')).toHaveCount(3);
+      await expect(pricing.getByRole('heading', { name: 'Agram for Students' })).toBeVisible();
+      await expect(pricing.getByRole('heading', { name: 'Agram for Individual Teams' })).toBeVisible();
+      await expect(pricing.getByRole('heading', { name: 'Agram for Business' })).toBeVisible();
+      await expect(pricing.getByText('Plans coming soon')).toBeVisible();
+      await expect(pricing.getByRole('link', { name: 'Explore Agram' })).toHaveAttribute('href', '/app');
+      expect(await pricing.locator('.pricing-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(width <= 760 ? 1 : 3);
       await page.evaluate(async () => { await document.fonts.ready; });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
       expect(overflow).toBe(false);
@@ -38,6 +44,9 @@ for (const colorScheme of ['light', 'dark']) {
       if (width === 390 || width === 1440) {
         await page.goto(url);
         await page.screenshot({ path: info.outputPath('landing-' + colorScheme + '-' + width + '.png'), fullPage: true, animations: 'disabled' });
+        await page.goto(url + '#pricing');
+        await page.mouse.move(0, 0);
+        await pricing.screenshot({ path: info.outputPath('pricing-' + colorScheme + '-' + width + '.png'), animations: 'disabled' });
       }
       await page.close();
     });
@@ -50,6 +59,9 @@ test('without JavaScript, content and navigation remain available', async ({ bro
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   await expect(page.locator('#p-chat')).toBeVisible();
   await expect(page.locator('#p-notes')).toBeVisible();
+  await page.locator('.nav-links a[href="#pricing"]').click();
+  await expect(page).toHaveURL(/#pricing$/);
+  await expect(page.getByRole('region', { name: /Find the right fit/ }).getByRole('link', { name: 'Explore Agram' })).toBeVisible();
   await page.close();
 });
 
