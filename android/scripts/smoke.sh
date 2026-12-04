@@ -14,7 +14,7 @@ adb logcat -c
 adb shell am start -W -n "$app/com.querocura.agram.LaunchActivity"
 for i in {1..35}; do
   foreground=$(adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true)
-  launch=$(adb logcat -d -s ActivityTaskManager:I)
+  launch=$(adb logcat -d -s ActivityTaskManager:I AndroidRuntime:E)
   if grep -Fq "$browser/" <<<"$foreground" && grep -Fq 'https://agram.querocura.com' <<<"$launch"; then
     # The activity log redacts URL paths, so assert the exact path separately at the entry point.
     grep -Fq "\"$url\"" android/app/src/main/java/com/querocura/agram/LaunchActivity.java
