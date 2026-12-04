@@ -196,7 +196,7 @@ export function TeamSwitcher() {
           <div className="brand-name">{brand.app_name || (brand.logo ? team.name : <Wordmark />)}</div>
           <div className="brand-team" title={brand.tagline || undefined}>{brand.tagline || (brand.app_name || !brand.logo ? team.name : 'Workspace')}</div>
         </div>
-        {otherUnread > 0 && <span className="team-activity-alert" aria-label={`${otherUnread} unread updates in other teams`}>{otherUnread} new in other teams</span>}
+        {otherUnread > 0 && <span className="team-activity-alert" aria-label={`${otherUnread} unread updates in other teams`}><span className="team-activity-dot" aria-hidden="true" />{otherUnread} new across your other teams</span>}
         <Icon name="chevron" size={12} className="ts-chev" />
       </button>
       {open && (

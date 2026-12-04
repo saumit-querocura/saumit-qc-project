@@ -221,7 +221,7 @@ export default function Home({ onQuickAdd }) {
             <header className="soft-h"><h2>Progress today</h2><span className="muted">{n}</span></header>
             {n ? (
               <ul className="done-list">
-                {moved.map((t) => <li key={t.id} onClick={() => setOpenTaskId(t.id)} className={t.status === 'done' ? '' : 'moved'}><Icon name={t.status === 'done' ? 'check' : 'flag'} size={14} /> <span>{t.title}</span><small className="muted">{t.status === 'done' ? 'done' : `${t.progress_pct}%`}</small></li>)}
+                {moved.map((t) => <li key={t.id} onClick={() => setOpenTaskId(t.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenTaskId(t.id); } }} tabIndex={0} role="button" className={t.status === 'done' ? '' : 'moved'}><Icon name={t.status === 'done' ? 'check' : 'flag'} size={14} /> <span>{t.title}</span><small className="muted">{t.status === 'done' ? 'done' : `${t.progress_pct}%`}</small></li>)}
               </ul>
             ) : <p className="muted small" style={{ margin: 0 }}>Every task you move forward today shows up here: a ticked step, updated progress, time logged or a finished task.</p>}
           </section>
