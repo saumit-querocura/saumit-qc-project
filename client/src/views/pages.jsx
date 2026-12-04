@@ -325,11 +325,12 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         <section className="panel">
           <div className="panel-h"><h2 className="h3">Appearance</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
-            <div className="seg" style={{ justifySelf: 'start' }}>
+            <div className="seg" role="group" aria-label="Color mode" style={{ justifySelf: 'start' }}>
               {[['light', 'Light', 'sun'], ['dark', 'Dark', 'moon'], ['system', 'System', 'settings']].map(([k, l, i]) => (
                 <button key={k} className={theme === k ? 'on' : ''} aria-pressed={theme === k} onClick={() => setTheme(k)}><Icon name={i} size={13} />{l}</button>
               ))}
             </div>
+            <p className="hint" style={{ margin: 0 }}>Light is the default. Your choice is saved to your account.</p>
             <label className="field" style={{ justifySelf: 'start' }}>Language
               <select className="input sm" value={getLang()} onChange={(e) => setLang(e.target.value)} data-no-tr>{Object.entries(languages).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
             </label>

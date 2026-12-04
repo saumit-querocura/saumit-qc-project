@@ -15,8 +15,10 @@ import '@fontsource/lora/700.css';
 import '@fontsource/atkinson-hyperlegible/400.css';
 import '@fontsource/atkinson-hyperlegible/700.css';
 import { applyEase } from './ease.js';
+import { applyInitialAppearance } from './appearance.js';
 
 applyEase(); // before anything is drawn
+applyInitialAppearance();
 import './styles.css';
 import './workspace-design.css';
 import { startI18n } from './i18n.js';
