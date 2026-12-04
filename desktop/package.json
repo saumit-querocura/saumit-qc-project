@@ -11,7 +11,8 @@
     "start": "npm run prepare-renderer && electron .",
     "dist:msix": "npm run prepare-renderer && electron-builder --win appx --x64",
     "dist:win": "npm run prepare-renderer && electron-builder --win appx nsis --x64",
-    "dist:exe": "npm run prepare-renderer && electron-builder --win nsis --x64"
+    "dist:exe": "npm run prepare-renderer && electron-builder --win nsis --x64",
+    "dist:mac": "npm run prepare-renderer && electron-builder --mac dmg --publish never"
   },
   "devDependencies": {
     "electron": "45.6.1",

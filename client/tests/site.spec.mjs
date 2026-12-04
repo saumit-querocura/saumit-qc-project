@@ -76,3 +76,40 @@ test('interactive project moves, completes, reopens and resets without a backend
   await expect(page.locator('[data-stage="1"] .play-task')).toHaveCount(1);
   await expect(page.locator('[data-stage="2"] .play-task')).toHaveCount(0);
 });
+
+test('Mac page waits for a matching published installer for each architecture', async ({page}) => {
+  const endpoint = 'https://api.github.com/repos/saumit-querocura/saumit-qc-project/releases/tags/agram-macos';
+  const root = 'https://github.com/saumit-querocura/saumit-qc-project/releases/download/agram-macos/';
+  const asset = (arch) => {
+    const name = `Agram-mac-9.8.7-${arch}.dmg`;
+    return {name, state:'uploaded', size:100000, browser_download_url:root+name};
+  };
+  const valid = {name:'Agram for Mac v9.8.7', tag_name:'agram-macos', draft:false, assets:[asset('arm64'),asset('x64')]};
+  let mode = 'absent';
+  await page.route(endpoint, route => {
+    if (mode === 'absent') return route.fulfill({status:404, json:{}});
+    const assets = mode === 'partial' ? [asset('arm64')] : mode === 'untrusted' ? [asset('arm64'), {...asset('x64'),browser_download_url:'https://example.invalid/dmg'}] : valid.assets;
+    return route.fulfill({status:200,json:{...valid,assets}});
+  });
+  await page.goto(url);
+  await expect(page.getByRole('link',{name:'Download for Windows'})).toHaveAttribute('href', /releases\/latest\/download\/Agram-Setup\.exe$/);
+  const load = async (next) => {
+    mode = next;
+    const checked = page.waitForResponse(endpoint);
+    if (next === 'absent') await page.getByRole('link',{name:'macOS downloads'}).click();
+    else await page.reload();
+    await checked;
+  };
+  const downloads = page.locator('#mac-installers');
+  for (const state of ['absent','partial','untrusted']) {
+    await load(state);
+    await expect(downloads).toBeHidden();
+    await expect(page.getByRole('status')).toHaveText(/once published/);
+  }
+  await load('signed');
+  await expect(page.getByRole('status')).toContainText('Apple-notarized');
+  await expect(page.getByRole('link',{name:'Download for Apple silicon'})).toHaveAttribute('href',asset('arm64').browser_download_url);
+  await expect(page.getByRole('link',{name:'Download for Intel'})).toHaveAttribute('href',asset('x64').browser_download_url);
+  await page.setViewportSize({width:320,height:720});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+});

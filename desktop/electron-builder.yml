@@ -19,11 +19,11 @@ files:
   - renderer/**
   - assets/**
   - package.json
-# Public part of QueroCura's signing certificate, used by the one-time "Turn on automatic updates" step
-extraResources:
-  - from: build/xfactor-signing.cer
-    to: xfactor-signing.cer
 win:
+  # Only Windows uses QueroCura's public update certificate.
+  extraResources:
+    - from: build/xfactor-signing.cer
+      to: xfactor-signing.cer
   icon: build/icon.png
   signtoolOptions:
     signingHashAlgorithms: [sha256]
@@ -32,6 +32,20 @@ win:
       arch: [x64]
     - target: nsis
       arch: [x64]
+mac:
+  category: public.app-category.productivity
+  icon: build/icon.png
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    NSCameraUsageDescription: Agram uses your camera when you turn on video in a call.
+    NSMicrophoneUsageDescription: Agram uses your microphone for calls and voice messages.
+    NSLocalNetworkUsageDescription: Agram uses your local network to find a team server on your office network.
+  artifactName: Agram-mac-${version}-${arch}.${ext}
+  target: dmg
+dmg:
+  sign: true
 appx:
   # The MSIX package identity. "publisher" MUST match the subject of the signing certificate.
   identityName: QueroCura.XFactor

@@ -10,6 +10,8 @@ const alarmWindow = createAlarmWindowController();
 const { createChatNotifications } = require('./chat-notifications.js');
 
 const APP_ID = 'com.querocura.xfactor';
+const MAC = process.platform === 'darwin';
+const PACKAGE_SMOKE = MAC && process.argv.includes('--agram-package-smoke');
 const NAME = 'Agram';
 let win = null;
 let tray = null;
@@ -25,6 +27,7 @@ let quitting = false;
 
 // Calls: the other person's voice plays as soon as it arrives (no extra click needed)
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+if (PACKAGE_SMOKE) app.setPath('userData', require('node:fs').mkdtempSync(path.join(app.getPath('temp'), 'agram-smoke-')));
 
 // Only one Agram may run. A second launch (e.g. clicking the Start menu icon while Agram is in
 // the tray) just brings the running window forward and exits without starting anything.
@@ -101,8 +104,8 @@ function createWindow() {
       chatNotifications.reset(null);
     }
   });
-  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  win.once('ready-to-show', () => { if (!startHidden) win.show(); });
+  const rendererReady = win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.once('ready-to-show', () => { if (!startHidden && !PACKAGE_SMOKE) win.show(); });
 
   // Open external links in the user's browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -127,6 +130,7 @@ function createWindow() {
       return;
     }
     win.hide();
+    if (MAC) return; // The Dock and the menu bar already give macOS users an obvious way back.
     // First time only: explain that Agram keeps running so messages and calls still reach you
     const flag = path.join(app.getPath('userData'), '.tray-hint-shown');
     const fs = require('node:fs');
@@ -135,6 +139,7 @@ function createWindow() {
       new Notification({ title: `${NAME} is still running`, body: 'It stays in the system tray so messages and calls still reach you. To close it completely, right-click the tray icon and choose Quit.', icon: asset('icon.png') }).show();
     }
   });
+  return rendererReady;
 }
 
 function showWindow() {
@@ -262,7 +267,9 @@ ipcMain.on('badge', (_e, count) => {
 
 app.whenReady().then(async () => {
   if (!gotLock) return;
-  Menu.setApplicationMenu(null);
+  Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate([
+    { role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' },
+  ]) : null);
   // Calls: microphone, camera and screen sharing. Only the app's own pages run in this window.
   const ALLOWED = ['media', 'notifications', 'clipboard-sanitized-write', 'display-capture', 'fullscreen'];
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(ALLOWED.includes(permission)));
@@ -270,6 +277,23 @@ app.whenReady().then(async () => {
   session.defaultSession.setDisplayMediaRequestHandler((_req, cb) => {
     desktopCapturer.getSources({ types: ['screen'] }).then((s) => cb(s[0] ? { video: s[0] } : {})).catch(() => cb({}));
   }, { useSystemPicker: true });
+  if (PACKAGE_SMOKE) {
+    try {
+      await createWindow();
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const ready = await win.webContents.executeJavaScript(
+          "window.qcDesktop?.platform === 'darwin' && !!document.querySelector('main.auth img.auth-logo')?.naturalWidth && !!document.querySelector('form.auth-card')",
+        );
+        if (ready) {
+          console.log(`AGRAM_MAC_SMOKE_OK ${process.arch} ${app.getVersion()}`);
+          app.exit(0);
+          return;
+        }
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+      throw new Error('Packaged Mac sign-in page did not render');
+    } catch (error) { console.error(error.message); app.exit(1); return; }
+  }
   ensureDefaultAutoStart();
   // Host mode: start the team server before the window loads so the UI connects straight away.
   if (!STORE && host.readConfig().host) {
