@@ -338,7 +338,7 @@ details p { margin: .65rem 0 0; max-width: 45rem; }
 
 /* Motion follows the reading path, with color and depth drawn from the product. */
 .landing .hero { isolation: isolate; }
-.landing .hero::before { content: ''; position: absolute; z-index: -1; width: clamp(7rem, 19vw, 17rem); aspect-ratio: 1; top: 1rem; right: -5%; border: clamp(1rem, 2.5vw, 2rem) solid #e5bb4d; border-radius: 50%; opacity: .55; }
+.landing .hero::before { content: ''; position: absolute; z-index: -1; width: clamp(7rem, 19vw, 17rem); aspect-ratio: 1; top: 1rem; right: 0; border: clamp(1rem, 2.5vw, 2rem) solid #e5bb4d; border-radius: 50%; opacity: .55; }
 .landing .hero::after { content: ''; position: absolute; z-index: -1; width: clamp(3rem, 7vw, 6rem); aspect-ratio: 1; right: 18%; bottom: 1rem; background: #e98063; border-radius: 27% 73% 64% 36%; opacity: .55; }
 .landing .hero h1 em::after { height: .07em; background: #e5bb4d; }
 .landing .board-preview { transform: rotate(-1deg); box-shadow: 14px 18px 0 #d5ebd9, 0 28px 60px -30px #0d513c66; transition: transform .5s cubic-bezier(.2,.8,.2,1), box-shadow .5s ease; }
@@ -364,5 +364,5 @@ details p { margin: .65rem 0 0; max-width: 45rem; }
   .landing .board-preview, .landing .hero-foot a, .landing .play-task, .landing .day-step, .landing .section .card, .landing .btn { transition: none; }
   .landing .board-preview:hover, .landing .play-task:hover, .landing .section .card:hover, .landing .btn:hover { transform: none; }
 }
-@media (max-width: 53.99rem) { .landing .hero::before { right: -10%; opacity: .28; } .landing .hero::after { display: none; } .landing .board-preview { transform: none; box-shadow: 7px 9px 0 #d5ebd9; } }
+@media (max-width: 53.99rem) { .landing .hero::before { right: 0; opacity: .28; } .landing .hero::after { display: none; } .landing .board-preview { transform: none; box-shadow: 7px 9px 0 #d5ebd9; } }
 @media (prefers-color-scheme: dark) { .landing .board-preview, .landing .board-preview:hover { box-shadow: 10px 14px 0 #215642; } .landing .playground { box-shadow: 10px 10px 0 #215642; } .landing .play-task:hover { box-shadow: 0 8px 0 #215642; } }
