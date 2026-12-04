@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from './store.jsx';
+import { useWindowsStats } from './product-stats.js';
+import { ProductStatsShortcut } from './components/ProductStats.jsx';
 import { api, desktop, getServerUrl } from './api.js';
 import { fmtMinutes } from './lib.js';
 import { Avatar, Icon, Toasts } from './components/ui.jsx';
@@ -54,6 +56,7 @@ function useTheme() {
 
 export default function App() {
   const store = useStore();
+  useWindowsStats(store.authed);
   const [theme, setTheme] = useTheme();
   const branded = !!store.team?.brand?.primary;
   const [accent, setAccent] = useAccent(branded);
@@ -203,6 +206,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
           <button className="search-trigger" aria-label="Search anything" onClick={() => setPalette(true)}><Icon name="search" size={14} /> <span className="st-label">Search anything</span> <span className="kbd">Ctrl K</span></button>
           <button className="icon-btn help-btn" onClick={() => setHelp(true)} title="Help and how-tos"><Icon name="help" size={17} /></button>
           <div className={`conn ${connected ? '' : 'off'}`} title={connected ? 'Live: everyone sees changes instantly' : 'Reconnecting to the team server…'}><i /><span>{connected ? 'Live' : 'Reconnecting'}</span></div>
+          <ProductStatsShortcut />
         </header>
         <HostErrorBanner />
         <OfflineBanner />

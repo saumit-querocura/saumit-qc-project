@@ -32,6 +32,10 @@ import { notify } from './services.js';
 import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, startDigestScheduler, digestChanged } from './digest.js';
 import { awardFocusSession } from './journey.js';
 
+import { createProductStats, githubDownloads } from './product-stats.js';
+
+const productStats = createProductStats(accounts);
+const readDownloads = githubDownloads();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 4300);
 const VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf8')).version;
@@ -343,6 +347,24 @@ app.use('/api', (req, res, next) => {
   if (!e || t - e.start > API_WINDOW) { apiHits.set(k, { start: t, n: 1 }); if (apiHits.size > 20000) for (const [id, v] of apiHits) if (t - v.start > API_WINDOW) apiHits.delete(id); return next(); }
   if (++e.n > API_MAX) { res.setHeader('Retry-After', String(Math.ceil((e.start + API_WINDOW - t) / 1000))); return bad(res, 'Too many requests. Please wait a moment.', 429); }
   next();
+});
+
+// Account-level analytics: team roles do not confer any access.
+app.get('/api/product-stats/access', (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.json({ allowed: productStats.access(req.account), windows_origin: productStats.enabled ? productStats.origin : null });
+});
+const requireStatsOwner = (req, res, next) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  if (!productStats.access(req.account)) return bad(res, 'Not found', 404);
+  next();
+};
+app.get('/api/product-stats', requireStatsOwner, (req, res) => res.json(productStats.snapshot(req.query.days)));
+app.get('/api/product-stats/downloads', requireStatsOwner, async (_req, res) => res.json(await readDownloads()));
+app.post('/api/product-stats/windows', (req, res) => {
+  const allowed = productStats.recordWindows({ account: req.account, headers: req.headers, id: req.body?.installation_id, version: req.body?.version });
+  if (!allowed) return bad(res, 'Not found', 404);
+  res.status(204).end();
 });
 
 app.get('/api/me', (req, res) => res.json({ ...publicUser(req.account), teams: teamList(req.account.id) }));
@@ -1079,14 +1101,29 @@ if (fs.existsSync(clientDist)) {
   const LANDING = path.join(clientDist, 'home.html');
   const APP_PAGE = path.join(clientDist, 'index.html');
   const showLanding = (req) => process.env.QC_LANDING !== 'off' && publicAddress(req) && !Object.keys(req.query || {}).length && fs.existsSync(LANDING);
+  const countPublicPage = (page) => (req, res) => {
+    if (!productStats.enabled) return;
+    res.once('finish', () => {
+      try { productStats.recordPage({ page, method:req.method, hostname:req.hostname, headers:req.headers, ip:clientIp(req), status:res.statusCode }); }
+      catch (err) { console.error('Product stats page count failed:', err.message); }
+    });
+  };
   const sendApp = (res) => { res.setHeader('X-Agram-Page', 'app'); res.setHeader('X-Robots-Tag', 'noindex'); res.setHeader('Cache-Control', 'no-cache'); res.sendFile(APP_PAGE); };
   app.get(['/', '/index.html'], (req, res, next) => {
     if (!showLanding(req)) return next();
+    countPublicPage('home')(req, res);
     res.setHeader('X-Agram-Page', 'site');
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(LANDING);
   });
-  app.get('/home.html', (req, res, next) => (showLanding(req) ? res.redirect(301, '/') : next()));
+  app.get('/home.html', (req, res, next) => {
+    if (showLanding(req)) return res.redirect(301, '/');
+    countPublicPage('home')(req, res); next();
+  });
+  for (const page of ['privacy', 'terms']) app.get(`/${page}.html`, (req, res, next) => {
+    if (fs.existsSync(path.join(clientDist, `${page}.html`))) countPublicPage(page)(req, res);
+    next();
+  });
   // /app/ would break the page's relative links, so it becomes /app (keeping anything after "?")
   app.get('/app', (req, res) => {
     const [p, q] = req.originalUrl.split(/\?(.*)/s);

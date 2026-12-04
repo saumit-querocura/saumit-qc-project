@@ -4,6 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('qcDesktop', {
   platform: process.platform,
   version: () => ipcRenderer.invoke('app:version'),
+  installationStats: () => ipcRenderer.invoke('app:installation-stats'),
   getAutoStart: () => ipcRenderer.invoke('autostart:get'),
   hostStatus: () => ipcRenderer.invoke('host:status'),
   enableHost: () => ipcRenderer.invoke('host:enable'),

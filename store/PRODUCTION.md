@@ -107,3 +107,33 @@ See `store/listing.md`. Still to do by you: reserve the name (the "Agram" name m
 
 - Two-step sign-in for admins.
 - A second server region, or a managed database, once one server is no longer enough. The load test handled 3,000 teams on one small machine.
+
+
+## Private product statistics (optional)
+
+The hosted app's top-right **Analytics** shortcut (also **Settings → Product stats**) is not a workspace-admin permission. It is off unless the operator sets all of:
+
+- `QC_STATS_OWNER_ACCOUNT_ID`: the immutable numeric ID of the intended existing account in the production `accounts.db` `users` table (not the email or a team ID).
+- `QC_STATS_OWNER_EMAIL`: the same account's verified login email. Look up only that existing account by email on the host; do not grant a role based on email alone.
+- `QC_STATS_KEY`: a separate stable secret of at least 32 characters, preferably 32 random bytes encoded as hex. Don't check it in or rotate it routinely; rotation breaks Windows install deduplication.
+- `QC_STATS_ORIGIN`: the public site origin (for Agram, `https://agram.querocura.com`); falls back to `QC_PUBLIC_URL`.
+
+The owner uses their normal signed-in account. The server independently checks the account ID, verified email, and a current session on every stats request. Restart with the configuration only when ready to begin measuring, including the public privacy notice. The desktop setting allows an app copy to opt in explicitly; test/unpackaged builds and alternate team hosts do not report.
+
+Account history is derived from currently retained account creation dates, not accounts that were deleted. Website stats count successful public-page requests; estimated daily visitors deduplicate by a short-lived per-day key and are not unique people over the selected range. The keys are kept for the current and previous UTC day, with aggregate history retained. Windows first-seen counts reflect opted-in app copies reaching the service; updates keep the same ID. Both start on rollout, not at each visitor's original visit or installation. Existing GitHub installer-asset downloads come from the public release API, can include updates/repeats, and are neither installs nor Microsoft Store figures. Older visitor or install figures would need an existing analytics/log or store export. Nothing is backfilled with zeroes.
+
+The main numbers include the current UTC day. Period comparisons use equal-length complete UTC windows ending yesterday and leave comparisons unavailable if either window predates full tracking. The signup-to-workspace indicator counts retained membership records for accounts that have had a full seven days to join; it is not a website conversion rate.
+
+### Host rollout and smoke test
+
+1. Identify the process actually serving the public `/api/health`. Record its current revision, launch settings and persistent data path. Back up the existing database and team data with the host's normal backup procedure; verify it before restarting. Do not point the new build at a fresh data directory. For a desktop-hosted server, the live database sits in the host's Electron user data under `team-server/accounts.db`. Updating GitHub alone does not update that embedded server.
+2. Build the server and web assets from the same reviewed revision, and first start it on the host with collection unset. For a Node checkout use `npm ci --prefix server`, `npm ci --prefix client`, and `npm run build:web`; restart through the existing process manager. For an embedded desktop host, build the installer from that revision and update the host through its approved installer channel. Confirm `https://agram.querocura.com/api/health`, public landing, privacy notice and app login still work. The dashboard must not appear before configuration is set.
+3. On the host, look up exactly one verified existing owner account. For Node 22+ this read-only check accepts the absolute database path and the requested account email as arguments, prints only the ID, and fails closed on an absent or unverified account:
+
+   ```sh
+   node -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync(process.argv[1],{readOnly:true});const rows=db.prepare('SELECT id FROM users WHERE email = ? COLLATE NOCASE AND email_verified = 1').all(process.argv[2]);if(rows.length!==1){console.error('Expected exactly one verified owner');process.exitCode=1}else{console.log(rows[0].id)};db.close()" "/absolute/path/to/accounts.db" "owner@example.com"
+   ```
+
+4. Set the four settings for the **existing** host process using its private environment or secret store. Generate the key locally with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`; do not paste the key or database into a support conversation. Keep the key stable across restarts. If Agram itself hosts on Windows, launch it via the hosting user's existing service or task with those variables in the Agram process environment. A tray process that's already running won't pick up the changed environment; fully quit it before relaunching. Do not configure the secret on regular clients. For Compose, pass the private settings to the service with an operator-only override; do not commit them to `docker-compose.yml`. Keep the existing mount, proxy and port settings.
+5. Restart in a maintenance window. From the official public address, check: signed out cannot read stats; the verified owner sees **Analytics** in the top-right and can open the drawer and export CSV; a different signed-in workspace admin does not see the shortcut or receive any stats. Visit the public landing page in a normal browser with both privacy signals off and confirm the pageview count increases. Verify an opted-in packaged Windows copy against the official HTTPS origin separately, after its updated app has been installed. Check the known historical data sources; no pre-rollout pageviews or installs can be inferred.
+6. To stop collection and hide the dashboard, remove the owner settings from the host process and restart. Keep the database and the private stats key for recovery; do not replace live data with a blank database or casually restore over newer writes. If the build itself needs rollback, restart the prior tested revision with the same data mounts and service configuration, then recheck the public health, login and workspace access.

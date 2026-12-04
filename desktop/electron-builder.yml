@@ -8,6 +8,7 @@ directories:
   buildResources: build
 files:
   - main.js
+  - installation-stats.js
   - alarm-window.js
   - preload.js
   - host.js

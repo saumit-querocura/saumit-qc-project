@@ -1,5 +1,6 @@
 const { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, shell, session, desktopCapturer } = require('electron');
 const path = require('node:path');
+const { installationStats } = require('./installation-stats.js');
 const host = require('./host.js');
 const updater = require('./updater.js');
 const trust = require('./trust.js');
@@ -150,6 +151,10 @@ function createTray() {
 }
 
 ipcMain.handle('app:version', () => app.getVersion());
+ipcMain.handle('app:installation-stats', (event) => {
+  if (event.sender !== win?.webContents || event.senderFrame !== win.webContents.mainFrame) return null;
+  return installationStats(app, process.platform);
+});
 // Windows matches the startup entry by program AND arguments, so reading it must use the same '--hidden'
 // argument it was written with (otherwise it always reads as "off" and the checkbox can't stay ticked).
 const LOGIN_ARGS = ['--hidden'];
