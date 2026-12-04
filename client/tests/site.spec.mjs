@@ -11,6 +11,8 @@ for (const colorScheme of ['light', 'dark']) {
       await page.goto(url);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Bring everything.*into focus/s);
       await expect(page.locator('.day-step')).toHaveCount(3);
+      await expect(page.locator('.pricing-card')).toHaveCount(3);
+      await expect(page.getByText('Plans coming soon')).toBeVisible();
       await page.evaluate(async () => { await document.fonts.ready; });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
       expect(overflow).toBe(false);
