@@ -30,6 +30,7 @@ import { hashPassword, verifyPassword, DUMMY_HASH, stopHashing } from './hashing
 import { vapidPublicKey, saveSubscription, removeSubscription } from './push.js';
 import { notify } from './services.js';
 import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, startDigestScheduler, digestChanged } from './digest.js';
+import { awardFocusSession } from './journey.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 4300);
@@ -874,11 +875,12 @@ app.get('/api/timer', (req, res) => {
 
 app.post('/api/timer/stop', (req, res) => {
   const running = db.prepare('SELECT * FROM time_entries WHERE user_id = ? AND ended_at IS NULL').all(req.user.id);
-  running.forEach((e) => {
+  tx(() => running.forEach((e) => {
     db.prepare('UPDATE time_entries SET ended_at = ? WHERE id = ?').run(now(), e.id);
-    broadcastTask(e.task_id);
-  });
-  res.json({ ok: true });
+    awardFocusSession(req.user.id, e.id);
+  }));
+  running.forEach((e) => broadcastTask(e.task_id));
+  res.json({ ok: true, focus_awarded: running.some((e) => db.prepare("SELECT 1 FROM xp_events WHERE user_id = ? AND award_key = ?").get(req.user.id, `focus:${e.id}`)) });
 });
 
 // ---- notifications --------------------------------------------------------

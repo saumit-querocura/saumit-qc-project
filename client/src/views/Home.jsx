@@ -36,6 +36,12 @@ export function useDailyProgress() {
 export default function Home({ onQuickAdd }) {
   const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team, calendar } = useStore();
   const [declining, setDeclining] = useState(null);
+  const [journey, setJourney] = useState(null);
+  useEffect(() => {
+    let active = true;
+    api('/journey/me').then((data) => { if (active) setJourney(data); }).catch(() => {});
+    return () => { active = false; };
+  }, [me.id, taskList]);
   const today = todayStr();
   const progress = useDailyProgress();
 
@@ -104,7 +110,7 @@ export default function Home({ onQuickAdd }) {
         <div className="home-hero-copy">
           <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}{team?.brand?.tagline && <span className="hero-tagline"> · {team.brand.tagline}</span>}</p>
           <h1>{greet}, <span>{me.name.split(' ')[0]}</span>.</h1>
-          <p className="lede">{mood}{overdue ? ` ${overdue} ${overdue === 1 ? 'thing is' : 'things are'} overdue; start there.` : atRisk ? ` ${atRisk} ${atRisk === 1 ? 'task is' : 'tasks are'} due soon but less than half done.` : ''}</p>
+          <p className="lede">{mood}{overdue ? ` ${overdue} ${overdue === 1 ? 'thing is' : 'things are'} overdue; start there.` : atRisk ? ` ${atRisk} ${atRisk === 1 ? 'task is' : 'tasks are'} behind the planned pace.` : ''}</p>
           {(() => {
             const today = todayStr();
             const off = offDay(calendar, today);
@@ -164,7 +170,7 @@ export default function Home({ onQuickAdd }) {
                         <span className="focus-meta">
                           {t.is_blocked && <span className="tag danger"><Icon name="lock" size={11} /> Blocked</span>}
                           {d && <span className={`tag ${d.overdue ? 'danger' : d.soon ? 'warn' : ''}`}>{d.overdue ? `Overdue · ${d.text}` : d.text}</span>}
-                          {t.risk === 'at_risk' && <span className="tag danger" title={`Only ${t.progress_pct}% done`}>At risk · {t.progress_pct}%</span>}
+                          {t.risk === 'at_risk' && <span className="tag danger" title="Schedule time used is ahead of progress; this is not a failure probability">{t.risk_level === 'critical' ? 'Critical' : 'At risk'} · {Math.round(t.risk_score)}%</span>}
                           {t.status === 'in_progress' && <span className="tag accent">In progress</span>}
                           {t.status === 'review' && <span className="tag violet">In review</span>}
                           {projects[t.project_id] && <span className="tag plain"><i className="dot" style={{ background: projects[t.project_id].color }} />{projects[t.project_id].name}</span>}
@@ -203,6 +209,13 @@ export default function Home({ onQuickAdd }) {
         </div>
 
         <aside className="home-side">
+          {journey && <section className="soft-panel home-journey">
+            <header className="soft-h"><h2>Your journey</h2><span>Level {journey.level}</span></header>
+            <div className="home-journey-rank"><strong>{journey.rank}</strong><span>{journey.xp} XP</span></div>
+            <div className="journey-track"><div style={{ width: `${journey.progress_pct}%` }} /></div>
+            <p>{journey.to_next} XP to your next level · {journey.achievements.filter((a) => a.unlocked_at).length} badges earned</p>
+            <button className="btn sm" onClick={() => setRoute({ view: 'achievements' })}>See achievements <Icon name="chevron" size={13} /></button>
+          </section>}
           <section className="soft-panel">
             <header className="soft-h"><h2>Daily summary</h2></header>
             <dl className="day-totals">

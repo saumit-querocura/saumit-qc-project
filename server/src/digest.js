@@ -106,7 +106,7 @@ export function teamDigest(period = 'today', now = new Date()) {
   if (created.length) lines.push(`${plural(created.length, 'new task')} came in${toReview.length ? ` and ${plural(toReview.length, 'task')} moved to review` : ''}.`);
   else if (toReview.length) lines.push(`${plural(toReview.length, 'task')} moved to review and ${toReview.length === 1 ? 'is' : 'are'} waiting for sign-off.`);
   if (overdue.length) lines.push(`${plural(overdue.length, 'task is', 'tasks are')} overdue${overdue.length <= 3 ? `: ${overdue.map((t) => `“${t.title}”`).join(', ')}` : ''}.`);
-  if (atRisk.length) lines.push(`${plural(atRisk.length, 'task is', 'tasks are')} at risk: due within 2 days but less than half done, blocked or unassigned${atRisk.length <= 3 ? ` (${atRisk.map((t) => `“${t.title}”`).join(', ')})` : ''}.`);
+  if (atRisk.length) lines.push(`${plural(atRisk.length, 'task is', 'tasks are')} behind the planned pace (60%+ schedule risk)${atRisk.length <= 3 ? ` (${atRisk.map((t) => `“${t.title}”`).join(', ')})` : ''}.`);
   if (blocked.length) lines.push(`${plural(blocked.length, 'task is', 'tasks are')} waiting on other work.`);
   if (stale.length) lines.push(`${plural(stale.length, 'task has', 'tasks have')} had no movement for ${STALE_DAYS}+ days.`);
   if (unassigned.length) lines.push(`${plural(unassigned.length, 'open task has', 'open tasks have')} nobody assigned.`);

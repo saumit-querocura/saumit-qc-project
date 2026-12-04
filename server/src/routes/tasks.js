@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db, now, tx, localDay, purgeWal, setTeamNext, currentTeamId } from '../db.js';
 import { broadcast } from '../realtime.js';
+import { awardTaskCompletion, awardTeamPlayer, awardDailyPlan } from '../journey.js';
 import { sweepFiles } from './collab.js';
 import {
   hydrate, getTask, getTaskDetail, logActivity, notify, taskAudience, setAssignees, setLabels,
@@ -108,6 +109,7 @@ r.post('/', (req, res) => {
     (b.checklist || []).forEach((text, i) => db.prepare('INSERT INTO checklist_items (task_id, text, position) VALUES (?, ?, ?)').run(id, text, i));
     logActivity(id, req.user.id, 'created', { title: b.title });
     if (added.length) {
+      awardTeamPlayer(req.user.id, added);
       logActivity(id, req.user.id, 'assigned', { user_ids: added });
       notify(added, { actorId: req.user.id, taskId: id, type: 'assigned', message: `${req.user.name} assigned you “${b.title}”${b.assign_note ? `: “${String(b.assign_note).trim().slice(0, 80)}”` : ''}` });
       postAssignNote(id, req.user, b.assign_note, added.filter((u) => u !== req.user.id));
@@ -152,6 +154,7 @@ r.get('/:id', (req, res) => {
 function applyPatch(id, b, user) {
   const before = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
   if (!before) return { error: 'Task not found', code: 404 };
+  const priorRisk = b.status === 'done' && before.status !== 'done' ? getTask(id)?.risk_score || 0 : 0;
 
   if (b.status === 'done' && before.status !== 'done') {
     const open = db.prepare(`SELECT t.id, t.title FROM task_dependencies d JOIN tasks t ON t.id = d.blocked_by_id WHERE d.task_id = ? AND t.status <> 'done'`).all(id);
@@ -204,6 +207,7 @@ function applyPatch(id, b, user) {
       const { added, removed } = setAssignees(id, b.assignee_ids, user.id);
       const title = b.title || before.title;
       if (added.length) {
+        awardTeamPlayer(user.id, added);
         logActivity(id, user.id, 'assigned', { user_ids: added });
         notify(added, { actorId: user.id, taskId: id, type: 'assigned', message: `${user.name} assigned you “${title}”${b.assign_note ? `: “${String(b.assign_note).trim().slice(0, 80)}”` : ''}` });
         postAssignNote(id, user, b.assign_note, added.filter((u) => u !== user.id));
@@ -220,6 +224,8 @@ function applyPatch(id, b, user) {
       });
       // Unblock notifications
       if (b.status === 'done') {
+        awardTaskCompletion(before, user.id, priorRisk);
+        awardDailyPlan(id);
         const dependents = db.prepare('SELECT task_id FROM task_dependencies WHERE blocked_by_id = ?').all(id).map((d) => d.task_id);
         for (const dep of dependents) {
           const stillBlocked = db.prepare(`SELECT 1 FROM task_dependencies d JOIN tasks t ON t.id = d.blocked_by_id WHERE d.task_id = ? AND t.status <> 'done'`).get(dep);
