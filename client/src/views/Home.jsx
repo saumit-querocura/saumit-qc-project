@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { setEase } from '../ease.js';
 import { useEase } from '../components/Ease.jsx';
 import { nextHoliday, offDay } from '../holidays.js';
@@ -32,11 +32,66 @@ export function useDailyProgress() {
   return data;
 }
 
+const MOTION_SETTING = 'qc.welcomeMotionPaused';
+
+function WelcomeOrbit({ paused }) {
+  const scene = useRef(null);
+  useEffect(() => {
+    const el = scene.current;
+    let inView = typeof IntersectionObserver !== 'function';
+    const refresh = () => { el.dataset.active = String(inView && !document.hidden); };
+    const observer = typeof IntersectionObserver === 'function' && new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      refresh();
+    });
+    observer?.observe?.(el);
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      observer?.disconnect?.();
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+
+  return (
+    <div className="welcome-scene" ref={scene} data-paused={paused} aria-hidden="true">
+      <div className="welcome-haze welcome-haze-cyan" />
+      <div className="welcome-haze welcome-haze-violet" />
+      <svg className="welcome-orbit" viewBox="0 0 660 450" fill="none" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="welcome-orbit-colour" x1="157" y1="364" x2="609" y2="64" gradientUnits="userSpaceOnUse">
+            <stop stopColor="var(--welcome-hi)" stopOpacity=".01" />
+            <stop offset=".52" stopColor="var(--welcome-hi)" stopOpacity=".75" />
+            <stop offset="1" stopColor="var(--hero-petal)" stopOpacity=".88" />
+          </linearGradient>
+        </defs>
+        <g transform="rotate(-27 404 214)">
+          <ellipse cx="404" cy="214" rx="242" ry="131" stroke="url(#welcome-orbit-colour)" strokeWidth="25" />
+          <ellipse cx="404" cy="214" rx="275" ry="165" stroke="var(--welcome-hi)" strokeOpacity=".28" />
+          <ellipse cx="404" cy="214" rx="198" ry="96" stroke="var(--welcome-hi)" strokeOpacity=".30" strokeDasharray="3 7" />
+          <ellipse className="welcome-trail" cx="404" cy="214" rx="242" ry="131" pathLength="100" stroke="var(--welcome-hi)" strokeWidth="3" strokeLinecap="round" strokeDasharray="11 89" />
+          <ellipse className="welcome-trail welcome-trail-outer" cx="404" cy="214" rx="275" ry="165" pathLength="100" stroke="var(--welcome-hi)" strokeWidth="2" strokeLinecap="round" strokeDasharray="3 97" />
+          <circle cx="644" cy="218" r="5" fill="var(--welcome-hi)" />
+          <circle cx="173" cy="121" r="4" fill="var(--welcome-hi)" fillOpacity=".7" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
 /** The personal home: today's progress, what to do next, and the team's wins. */
 export default function Home({ onQuickAdd }) {
   const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team, calendar } = useStore();
   const [declining, setDeclining] = useState(null);
   const [journey, setJourney] = useState(null);
+  const [motionPaused, setMotionPaused] = useState(() => {
+    try { return localStorage.getItem(MOTION_SETTING) === '1'; } catch { return false; }
+  });
+  const toggleMotion = () => {
+    const pause = !motionPaused;
+    setMotionPaused(pause);
+    try { localStorage.setItem(MOTION_SETTING, pause ? '1' : '0'); } catch { /* private browsing */ }
+  };
   useEffect(() => {
     let active = true;
     api('/journey/me').then((data) => { if (active) setJourney(data); }).catch(() => {});
@@ -106,10 +161,17 @@ export default function Home({ onQuickAdd }) {
   const doneAsking = () => { setEaseAsked(true); try { localStorage.setItem(`qc.easeAsked.${me.id}`, '1'); } catch { /* ignore */ } };
   return (
     <div className="content home">
-      <section className="home-hero">
+      <section className="home-hero" aria-labelledby="home-welcome-title">
+        <WelcomeOrbit paused={motionPaused} />
         <div className="home-hero-copy">
-          <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}{team?.brand?.tagline && <span className="hero-tagline"> · {team.brand.tagline}</span>}</p>
-          <h1>{greet}, <span>{me.name.split(' ')[0]}</span>.</h1>
+          <div className="welcome-meta">
+            <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}{team?.brand?.tagline && <span className="hero-tagline"> · {team.brand.tagline}</span>}</p>
+            <button className="welcome-motion-toggle" type="button" onClick={toggleMotion}>
+              {motionPaused ? <Icon name="play" size={13} /> : <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4v8m4-8v8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>}
+              <span>{motionPaused ? 'Resume background motion' : 'Pause background motion'}</span>
+            </button>
+          </div>
+          <h1 id="home-welcome-title"><span className="welcome-greeting">{greet}</span><span className="welcome-name">{me.name.split(' ')[0]}.</span></h1>
           <p className="lede">{mood}{overdue ? ` ${overdue} ${overdue === 1 ? 'thing is' : 'things are'} overdue; start there.` : atRisk ? ` ${atRisk} ${atRisk === 1 ? 'task is' : 'tasks are'} behind the planned pace.` : ''}</p>
           {(() => {
             const today = todayStr();
@@ -124,6 +186,16 @@ export default function Home({ onQuickAdd }) {
             <button className="btn primary lg" onClick={() => setRoute({ view: 'myday' })}><Icon name="sun" size={16} /> Plan my day</button>
             <button className="btn lg" onClick={() => onQuickAdd({ assignee_ids: [me.id] })}><Icon name="plus" size={16} /> Add a task</button>
             {upNext[0] && <button className="btn lg" onClick={() => setFocusTaskId(upNext[0].id)} title={upNext[0].title}><Icon name="bolt" size={14} /> Focus on next task</button>}
+          </div>
+        </div>
+        <div className="welcome-progress">
+          <div className="welcome-progress-top">
+            <div className="welcome-progress-label"><span className="welcome-progress-icon"><Icon name="bolt" size={16} /></span><span>Today's momentum</span></div>
+            {n >= DAILY_GOAL && <span className="welcome-goal">Goal reached</span>}
+          </div>
+          <div className="welcome-count"><strong>{Math.min(n, DAILY_GOAL)}<small>/{DAILY_GOAL}</small></strong><span>tasks moved forward</span></div>
+          <div className="welcome-meter" role="progressbar" aria-label="Daily progress" aria-valuemin={0} aria-valuemax={DAILY_GOAL} aria-valuenow={Math.min(n, DAILY_GOAL)}>
+            {Array.from({ length: DAILY_GOAL }, (_, i) => <i key={i} className={i < n ? 'on' : ''} />)}
           </div>
         </div>
       </section>
@@ -223,12 +295,6 @@ export default function Home({ onQuickAdd }) {
               <div><dt>day streak</dt><dd>{streak}</dd></div>
               <div><dt>this week</dt><dd>{weekDone}</dd></div>
             </dl>
-            <div className="day-goal" aria-label={`${Math.min(n, goal)} of ${goal} daily progress steps`}>
-              <span>Today's momentum</span><strong>{n >= goal ? 'Goal reached' : `${goal - n} to go`}</strong>
-              <div className="day-goal-track" role="progressbar" aria-label="Daily progress" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(n, goal)}>
-                <i style={{ width: `${Math.min(100, (n / goal) * 100)}%` }} />
-              </div>
-            </div>
           </section>
           <section className="soft-panel">
             <header className="soft-h"><h2>Progress today</h2><span className="muted">{n}</span></header>

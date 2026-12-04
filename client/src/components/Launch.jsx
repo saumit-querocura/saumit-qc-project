@@ -16,6 +16,11 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.1': [
+    ['star', 'A new Home greeting brings your daily progress and quick actions together, with motion you can pause'],
+    ['chat', 'Messages can send even if a notification fails, and retry keeps one copy'],
+    ['check', 'Focus Radio plays bundled tracks on Windows and the web, with volume and track controls'],
+  ],
   '2.17.0': [
     ['star', 'Agram feels brighter and easier to scan across Home, boards, messages, calendar, and achievements'],
     ['calendar', 'Switch the calendar between day, week, work week, and month; mark personal leave and respond to event invitations'],

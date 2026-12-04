@@ -2,7 +2,7 @@
 // and opens the right place when one is clicked.
 // It also keeps the app itself on this device, so Agram opens without internet (your work comes from
 // the copy the app saves; changes wait in its outbox). The team's data (/api) is never cached here.
-const SHELL = 'xf-shell-v2';
+const SHELL = 'xf-shell-v3';
 const APP = './app'; // the app's page (the address's front page can be the website, which is never kept)
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(SHELL).then((c) => c.addAll([APP, './manifest.webmanifest', './logo.png'])).catch(() => {})); });
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
@@ -16,6 +16,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.endsWith('/sw.js')) return;
   // The public site has unversioned paths; let HTTP caching revalidate them rather than serving stale app-shell entries.
   if (url.pathname.startsWith('/site/')) return;
+  // Media players request byte ranges. Partial HTTP 206 responses cannot be put in Cache Storage.
+  if (url.pathname.startsWith('/audio/') && req.headers.has('range')) return;
   // Pages: the newest from the server, or the saved copy when offline (or the server is slow to answer)
   if (req.mode === 'navigate') {
     event.respondWith((async () => {

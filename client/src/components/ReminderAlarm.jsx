@@ -117,7 +117,7 @@ function AlarmFace({ alarm, pending, onDismiss, onSnooze, onOpen }) {
                   {Array.from({length:12}, (_,i) => <path key={i} d={i%3===0?'M80 24v9':'M80 25v4'} transform={'rotate('+i*30+' 80 80)'} stroke="currentColor" strokeWidth={i%3===0?2.2:1.5} strokeLinecap="round"/>)}
                   <path d="M80 80V46" transform={'rotate('+((new Date(now).getHours()%12)*30+new Date(now).getMinutes()*.5)+' 80 80)'} stroke="currentColor" strokeWidth="4" strokeLinecap="round"/>
                   <path d="M80 80V34" transform={'rotate('+(new Date(now).getMinutes()*6)+' 80 80)'} stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>
-                  <path d="M80 88V31" transform={'rotate('+(new Date(now).getSeconds()*6)+' 80 80)'} stroke="#73edfa" strokeWidth="1.5" strokeLinecap="round"/>
+                  <path d="M80 88V31" transform={'rotate('+(new Date(now).getSeconds()*6)+' 80 80)'} stroke="var(--stage-hi)" strokeWidth="1.5" strokeLinecap="round"/>
                   <circle cx="80" cy="80" r="4" fill="#fff"/>
                 </svg>
               </div></div>

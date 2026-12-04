@@ -1,5 +1,5 @@
 // White-label theming: a team's logo, colours, font and name re-skin the whole app for its members.
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { setProductAlias } from './i18n.js';
 
 export const DEFAULT_LOGO = './logo.png';
@@ -37,11 +37,12 @@ const lum = (hex) => {
 };
 const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 const rgbList = (hex) => toRgb(hex).join(', ');
-/** Darken a colour until text in `on` reads well on it (WCAG AA for UI text). */
+/** Move toward the more legible endpoint until this pair meets its contrast target. */
 function readable(color, on = '#ffffff', target = 4.5) {
   let c = color;
-  for (let i = 0; i < 12 && contrast(c, on) < target; i++) c = mix(c, lum(on) > 0.5 ? '#000000' : '#ffffff', 0.12);
-  return c;
+  const endpoint = bestInk(on);
+  for (let i = 0; i < 20 && contrast(c, on) < target; i++) c = mix(c, endpoint, 0.16);
+  return contrast(c, on) >= target ? c : endpoint;
 }
 
 /** Fill in any colour the admin didn't choose, derived from the main colour. */
@@ -58,6 +59,22 @@ export const logoOf = (brand, dark) => (dark && brand?.logo_dark) || brand?.logo
 /** The product name to show: the team's own name for the app when it hides Agram. */
 export const productName = (brand) => (brand?.hide_xfactor && brand?.app_name) || PRODUCT;
 
+const MOODS = {
+  querocura: { accent: '#6047d6', highlight: '#35d7dd' },
+  forest: { accent: '#bd713e', highlight: '#d4ad4b' },
+  sunset: { accent: '#b34950', highlight: '#f2b75d' },
+  royal: { accent: '#6c73c7', highlight: '#dbb965' },
+};
+
+// Older workspaces saved the three colours instead of a preset key.
+export function brandPreset(brand = {}) {
+  const b = resolveBrand(brand);
+  return PRESETS.find((p) => p.primary === b.primary && p.secondary === b.secondary && p.sidebar === b.sidebar);
+}
+export const hasTeamPalette = (brand) => !!(brand?.primary || brand?.secondary || brand?.sidebar || brand?.preset);
+export const presetHighlight = (preset) => MOODS[preset.key]?.highlight || preset.secondary;
+const bestInk = (on) => contrast(on, '#ffffff') >= contrast(on, '#000000') ? '#ffffff' : '#000000';
+
 const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
 /** True while the app is in dark mode (follows the theme switch and the system setting). */
 export function useDark() {
@@ -73,39 +90,49 @@ export function useDark() {
 /** The CSS that turns the app into the team's app. */
 export function brandCss(input) {
   const b = resolveBrand(input);
-  const matched = PRESETS.find((p) => p.key === b.preset || (p.primary === b.primary && p.sidebar === b.sidebar))?.key;
-  const moods = {
-    querocura: { accent: '#6047d6', highlight: '#39dce1' },
-    forest: { accent: '#bd713e', highlight: '#d4ad4b' },
-    sunset: { accent: '#b34950', highlight: '#f2b75d' },
-    royal: { accent: '#6c73c7', highlight: '#dbb965' },
-  };
-  const mood = moods[matched] || { accent: mix(b.primary, '#e48264', 0.42), highlight: mix(b.secondary, '#e5b64d', 0.55) };
+  const look = brandPreset(b)?.key;
+  const mood = MOODS[look] || { accent: mix(b.primary, '#e48264', 0.42), highlight: mix(b.secondary, '#e5b64d', 0.55) };
   const lightSidebar = lum(b.sidebar) > 0.45;
-  // "Ink" is the deep brand colour used for the welcome card, focus mode and dark surfaces.
-  // With a dark sidebar it is the sidebar colour; with a light sidebar it is a deep shade of the main colour.
-  const ink = lightSidebar ? mix(b.primary, '#05040f', 0.84) : b.sidebar;
-  const accent = readable(b.primary, '#ffffff', 5); // text and white-on-colour buttons; a margin so it also reads on tinted backgrounds
-  const accentDark = mix(b.primary, '#ffffff', 0.32);
-  const sbText = lightSidebar ? '#2b2f3a' : '#cfcde0';
-  const sbMuted = lightSidebar ? '#6b7080' : mix(b.sidebar, '#ffffff', 0.5);
-  const onMint = contrast(b.secondary, '#ffffff') > contrast(b.secondary, '#10131a') ? '#ffffff' : (lum(ink) < 0.05 ? ink : '#10131a');
+  const ink = lightSidebar ? mix(b.primary, '#080914', 0.88) : b.sidebar;
+  const surfaceLight = mix(b.primary, '#ffffff', 0.91);
+  const accent = readable(b.primary, surfaceLight, 5);
+  const sbText = readable(mix(b.sidebar, bestInk(b.sidebar), 0.84), b.sidebar);
+  const sbMuted = readable(mix(b.sidebar, bestInk(b.sidebar), 0.68), b.sidebar);
+  const onMint = bestInk(b.secondary);
   const f = FONTS[b.font];
   const c = CORNERS[b.corners];
-  // Dark mode surfaces carry a hint of the team's colour too
-  const base = mix(ink, '#101016', 0.5);
+  const base = mix(ink, '#11131b', 0.38);
+  const surfaceDark = mix(base, '#000000', 0.08);
+  const journeyDark = mix(base, b.primary, 0.32);
+  const accentDark = readable(mix(b.primary, '#ffffff', 0.49), surfaceDark, 5);
+  const stage = readable(mix(ink, b.primary, 0.12), '#ffffff', 9);
+  const stagePanel = readable(mix(ink, b.primary, 0.29), '#ffffff', 7);
+  const stageDial = readable(mix(ink, b.primary, 0.59), '#ffffff', 5);
+  const stageHi = readable(mood.highlight, stageDial, 4.5);
+  const welcomeStart = look === 'querocura' ? '#081b43' : stage;
+  const welcomeMid = look === 'querocura' ? '#143d82' : readable(mix(ink, b.primary, 0.66), '#ffffff', 6.5);
+  const welcomeEnd = look === 'querocura' ? '#3b2d82' : readable(mix(ink, mood.accent, 0.60), '#ffffff', 6.5);
+  // Keep the greeting accent readable even where the gradient is brightest.
+  const welcomeHi = [welcomeStart, welcomeMid, welcomeEnd].reduce((c, bg) => readable(c, bg, 5), mix(mood.highlight, '#ffffff', 0.26));
   return `
 :root {
-  --studio-ink: ${mix(b.primary, '#051e1a', 0.62)}; --studio-teal: ${b.primary}; --studio-teal-deep: ${readable(b.primary, '#ffffff', 5)};
+  --welcome-start: ${welcomeStart}; --welcome-mid: ${welcomeMid}; --welcome-end: ${welcomeEnd};
+  --welcome-hi: ${welcomeHi}; --welcome-hi-ink: ${bestInk(welcomeHi)};
+  --sidebar-gradient: ${lightSidebar ? 'none' : `linear-gradient(165deg, var(--sidebar-bg), ${look === 'querocura' ? '#102954' : mix(ink, stagePanel, 0.7)} 56%, ${look === 'querocura' ? '#191d48' : mix(ink, '#000000', 0.32)})`};
+  --workspace-glow: ${mix(b.secondary, '#ffffff', 0.85)}; --workspace-horizon: ${mix(mood.accent, '#ffffff', 0.94)};
+  --stage-bg: ${stage}; --stage-panel: ${stagePanel}; --stage-dial: ${stageDial};
+  --stage-hi: ${stageHi}; --stage-on-hi: ${bestInk(stageHi)}; --stage-muted: ${readable(mix(b.secondary, '#ffffff', 0.55), stageDial)};
+  --stage-line: ${mix(stagePanel, '#ffffff', 0.36)};
+  --studio-ink: ${mix(b.primary, '#0a121a', 0.72)}; --studio-teal: ${b.primary}; --studio-teal-deep: ${readable(b.primary, '#ffffff', 5)};
   --studio-coral: ${mood.accent}; --studio-alert: ${readable(mood.accent, '#ffffff', 4.5)}; --studio-sun: ${mood.highlight};
   --studio-mist: ${mix(b.primary, '#ffffff', 0.95)}; --studio-mint: ${mix(b.primary, '#ffffff', 0.84)};
   --studio-peach: ${mix(mood.accent, '#ffffff', 0.87)}; --studio-cream: ${mix(mood.highlight, '#ffffff', 0.78)};
   --studio-rule: ${mix(b.primary, '#ffffff', 0.68)}; --studio-elevation: 0 5px 0 ${mix(b.primary, '#ffffff', 0.7)};
-  --studio-on-highlight: ${contrast(mood.highlight, '#ffffff') >= 4.5 ? '#ffffff' : '#152b29'};
+  --studio-on-highlight: ${bestInk(mood.highlight)};
   --hero-bg: ${readable(mix(b.sidebar, b.primary, 0.36), '#ffffff', 6)};
   --hero-copy: ${mix(b.secondary, '#ffffff', 0.8)}; --hero-ring: ${mood.highlight}; --hero-petal: ${mood.accent};
-  --focus-bg: ${readable(mix(b.sidebar, b.primary, 0.18), '#ffffff', 7)};
-  --focus-surface: ${mix(b.sidebar, b.primary, 0.25)}; --focus-outline: ${mix(b.secondary, '#ffffff', 0.12)};
+  --focus-bg: ${stage};
+  --focus-surface: ${stagePanel}; --focus-outline: ${mix(stagePanel, '#ffffff', 0.4)};
   --teal: ${b.primary}; --teal-dark: ${mix(b.primary, '#000000', 0.22)}; --teal-rgb: ${rgbList(b.primary)};
   --mint: ${b.secondary}; --mint-2: ${mix(b.secondary, b.primary, 0.25)}; --mint-rgb: ${rgbList(b.secondary)};
   --on-mint: ${onMint}; --hero-glow: rgba(${rgbList(b.primary)}, 0.38); --hero-hi: ${mix(b.secondary, '#ffffff', 0.35)};
@@ -119,20 +146,22 @@ export function brandCss(input) {
   --radius: ${c.r}px; --radius-sm: ${c.sm}px;
 }
 :root:not([data-contrast]) {
-  --bg: ${mix(b.primary, '#ffffff', 0.96)}; --surface: #ffffff; --surface-2: ${mix(b.primary, '#ffffff', 0.91)};
+  --bg: ${mix(b.primary, '#ffffff', 0.96)}; --surface: #ffffff; --surface-2: ${surfaceLight};
   --sunken: ${mix(b.primary, '#ffffff', 0.83)}; --line: ${mix(b.primary, '#ffffff', 0.77)}; --line-strong: ${mix(b.primary, '#ffffff', 0.64)};
-  --text: ${mix(b.primary, '#0b201c', 0.79)}; --ink: ${mix(b.primary, '#142923', 0.62)}; --muted: ${mix(b.primary, '#344843', 0.5)};
+  --text: ${mix(b.primary, '#101620', 0.82)}; --ink: ${mix(b.primary, '#172031', 0.72)}; --muted: ${readable(mix(b.primary, '#384555', 0.75), surfaceLight, 5)};
 }
 :root[data-theme='dark'] {
-  --text: #f2f7f3; --ink: ${mix(b.secondary, '#ffffff', 0.72)}; --muted: ${mix(b.secondary, '#ffffff', 0.44)};
+  --workspace-glow: ${mix(base, b.primary, 0.16)}; --workspace-horizon: ${mix(base, mood.accent, 0.14)};
+  --text: #f2f7f3; --ink: ${mix(b.secondary, '#ffffff', 0.72)}; --muted: ${readable(mix(b.secondary, '#ffffff', 0.44), surfaceDark, 5)};
   --studio-ink: ${mix(b.secondary, '#ffffff', 0.7)}; --studio-teal: ${mix(b.primary, '#ffffff', 0.35)}; --studio-teal-deep: ${readable(mix(b.sidebar, b.primary, 0.25), '#ffffff', 6)};
   --studio-coral: ${mix(mood.accent, '#ffffff', 0.34)}; --studio-alert: ${readable(mood.accent, '#ffffff', 4.5)}; --studio-sun: ${mix(mood.highlight, '#ffffff', 0.2)};
-  --studio-mist: ${mix(base, '#000000', 0.55)}; --studio-mint: ${mix(base, b.primary, 0.32)};
+  --studio-mist: ${mix(base, '#000000', 0.55)}; --studio-mint: ${journeyDark};
   --studio-peach: ${mix(base, mood.accent, 0.25)}; --studio-cream: ${mix(base, mood.highlight, 0.26)};
+  --studio-on-highlight: ${bestInk(mix(mood.highlight, '#ffffff', 0.2))};
   --studio-rule: ${mix(base, '#ffffff', 0.2)}; --studio-elevation: 0 5px 0 ${mix(base, '#000000', 0.45)};
-  --bg: ${mix(base, '#000000', 0.55)}; --surface: ${mix(base, '#000000', 0.22)}; --surface-2: ${mix(base, '#000000', 0.08)}; --sunken: ${mix(base, '#000000', 0.42)};
+  --bg: ${mix(base, '#000000', 0.55)}; --surface: ${mix(base, '#000000', 0.22)}; --surface-2: ${surfaceDark}; --sunken: ${mix(base, '#000000', 0.42)};
   --line: ${mix(base, '#ffffff', 0.07)}; --line-strong: ${mix(base, '#ffffff', 0.13)};
-  --accent: ${accentDark}; --accent-text: ${contrast(accentDark, '#ffffff') >= 3 ? '#ffffff' : mix(b.primary, '#000000', 0.8)};
+  --accent: ${accentDark}; --accent-text: ${bestInk(accentDark)};
   --accent-soft: rgba(${rgbList(b.primary)}, 0.16); --focus: rgba(${rgbList(accentDark)}, 0.4);
   --sidebar-bg: ${lightSidebar ? mix(ink, '#000000', 0.3) : mix(b.sidebar, '#000000', 0.35)};
   --sidebar-top-dark: ${mix(lightSidebar ? ink : b.sidebar, b.primary, 0.08)};
@@ -149,12 +178,12 @@ ${lightSidebar ? `:root:not([data-theme='dark']) .sidebar { background: linear-g
 /** Apply the open team's look (and its name and icon in the window title) while it is shown. */
 export function useTeamBrand(team) {
   const key = JSON.stringify(team?.brand || null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const brand = team?.brand || {};
     let el = document.getElementById('team-brand');
     if (!el) { el = document.createElement('style'); el.id = 'team-brand'; document.head.appendChild(el); }
-    el.textContent = team ? brandCss(brand) : '';
-    document.documentElement.toggleAttribute('data-branded', !!(brand.primary || brand.preset));
+    el.textContent = brandCss(brand);
+    document.documentElement.toggleAttribute('data-branded', hasTeamPalette(brand));
     document.documentElement.toggleAttribute('data-custom-brand', !!brand.primary); // their own colours: no Agram gradient
     document.title = team ? `${appName(brand)} · ${team.name}` : PRODUCT;
     setProductAlias(team && brand.hide_xfactor && brand.app_name ? brand.app_name : null);
