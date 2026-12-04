@@ -26,9 +26,11 @@ jobs:
         with:
           gradle-version: '8.13'
           cache-read-only: true
-      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
       - name: Lint, build the preview APK and check production bundle generation
-        run: gradle -p android --no-daemon :app:lintDebug :app:assembleDebug :app:bundleRelease :app:lintDebug
+        run: gradle -p android --no-daemon :app:assembleDebug :app:bundleRelease :app:lintDebug
       - name: Verify APK package, SDK target and signing
         run: bash android/scripts/verify-preview.sh
       - uses: actions/upload-artifact@v4
@@ -79,7 +81,6 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.13'
           gradle-version: '8.13'
           cache-disabled: true
       - uses: android-actions/setup-android@v3
