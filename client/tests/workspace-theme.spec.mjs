@@ -27,7 +27,10 @@ for (const mode of ['light', 'dark']) {
     const boot = await request.get(base+'/api/bootstrap',{headers});
     expect(boot.ok()).toBeTruthy();
     const {me} = await boot.json();
-    const task = await request.post(base + '/api/tasks',{headers,data:{title:'Review the launch brief',assignee_ids:[me.id]}});
+    const afternoon = new Date();
+    afternoon.setHours(14, 0, 0, 0);
+    const dueDate = [afternoon.getFullYear(), afternoon.getMonth() + 1, afternoon.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+    const task = await request.post(base + '/api/tasks',{headers,data:{title:'Review the launch brief',assignee_ids:[me.id],due_date:dueDate}});
     expect(task.ok()).toBeTruthy();
     await page.addInitScript(({token, team, me, mode, version}) => {
       localStorage.setItem('qc.token', token);
@@ -38,8 +41,6 @@ for (const mode of ['light', 'dark']) {
       localStorage.setItem('qc.seenVersion.'+me,version);
       localStorage.setItem('qc.launchDone.'+team,'1');
     }, {token,team:team.id,me:me.id,mode,version});
-    const afternoon = new Date();
-    afternoon.setHours(14, 0, 0, 0);
     await page.clock.setFixedTime(afternoon);
     await page.goto(base+'/app');
     const welcome = page.locator('.home-hero');
@@ -78,8 +79,26 @@ for (const mode of ['light', 'dark']) {
       await page.setViewportSize({width,height:originalViewport.height});
       expect(await welcome.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `welcome at ${width}px`).toBe(true);
       await expect(welcome.getByRole('button',{name:'Plan my day'})).toBeVisible();
+      const glance = page.getByRole('region', {name:'At a glance'});
+      expect(await glance.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `quick links at ${width}px`).toBe(true);
+      await expect(glance.getByRole('button', {name:/1 due today/})).toBeVisible();
     }
     await page.setViewportSize(originalViewport);
+    const workspaceName = page.locator('.workspace-name');
+    expect(await workspaceName.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    const glance = page.getByRole('region', {name:'At a glance'});
+    await glance.getByRole('button', {name:/Messages/}).click();
+    await expect(page.locator('.chat-list')).toBeVisible();
+    const navigation = page.locator(mobile ? '.tabbar' : '.sidebar-nav');
+    await expect(navigation.getByRole('button', {name:'Messages',exact:true})).toHaveAttribute('aria-current','page');
+    await navigation.getByRole('button',{name:'Home',exact:true}).click();
+    if (!mobile) {
+      const footer = page.locator('.sidebar-foot');
+      const before = await footer.boundingBox();
+      await navigation.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      expect((await footer.boundingBox()).y).toBe(before.y);
+      await navigation.evaluate(el => { el.scrollTop = 0; });
+    }
     await page.screenshot({path:info.outputPath('Agram-welcome-'+mode+'.png'),animations:'disabled'});
     const go = async (label) => {
       if (mobile) {

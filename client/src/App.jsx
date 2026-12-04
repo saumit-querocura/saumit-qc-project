@@ -164,13 +164,13 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   else body = <Home onQuickAdd={openQuickAdd} />;
 
   return (
-    <div className="app">
+    <div className="app workspace-shell">
       <a className="skip-link" href="#main-content" onClick={(e) => { e.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to content</a>
       <Sidebar onNewProject={() => setProjectModal({})} onEditProject={(p) => setProjectModal(p)} toggleTheme={toggleTheme} onNewTask={() => openQuickAdd(scopePreset(route, me))} onNewEvent={() => openEvent()} />
       <main className="main" id="main-content" tabIndex={-1}>
         <header className={`topbar ${route.view === 'home' || (route.view === 'notebooks' && route.id) ? 'bare' : ''} ${route.view === 'notebooks' && route.id ? 'nb-topbar' : ''}`}>
           <div style={{ minWidth: 0 }}>
-            {route.view === 'home' && <div className="workspace-location"><span>{team.name}</span><span aria-hidden="true">/</span><b>Home</b></div>}
+            {route.view === 'home' && <div className="workspace-location"><Icon name="home" size={16} /><span className="workspace-name" title={team.name}>{team.name}</span><Icon name="chevron" size={11} /><b>Home</b></div>}
             {(header[0] || route.view === 'project' || route.view === 'person') && <h1>
               {route.view === 'project' && projects[route.id] && <i className="dot" style={{ background: projects[route.id].color, width: 12, height: 12 }} />}
               {route.view === 'person' && users[route.id] && <Avatar user={users[route.id]} size={28} showPresence />}
@@ -184,8 +184,8 @@ function Shell({ theme, setTheme, accent, setAccent }) {
           </div>
           {route.view === 'project' && projects[route.id] && (
             <div className="seg page-tabs">
-              <button className={projectTab === 'overview' ? 'on' : ''} onClick={() => setRoute({ ...route, tab: 'overview' })}>Overview</button>
-              <button className={projectTab === 'tasks' ? 'on' : ''} onClick={() => setRoute({ ...route, tab: 'tasks' })}>Tasks</button>
+              <button className={projectTab === 'overview' ? 'on' : ''} aria-pressed={projectTab === 'overview'} onClick={() => setRoute({ ...route, tab: 'overview' })}>Overview</button>
+              <button className={projectTab === 'tasks' ? 'on' : ''} aria-pressed={projectTab === 'tasks'} onClick={() => setRoute({ ...route, tab: 'tasks' })}>Tasks</button>
             </div>
           )}
           <span className="spacer" />
@@ -311,7 +311,7 @@ function scopePreset(route, me) {
 }
 
 function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEvent }) {
-  const { route, setRoute, me, team, unread, chatUnread, taskList, projectList, viewList, canManage, signOut } = useStore();
+  const { route, setRoute, me, unread, chatUnread, taskList, projectList, viewList, canManage, signOut } = useStore();
   const myOpen = taskList.filter((t) => t.assignee_ids.includes(me.id) && t.status !== 'done').length;
   const delegatedWaiting = taskList.filter((t) => t.status !== 'done' && t.assignments?.some((a) => a.assigned_by === me.id && a.user_id !== me.id && a.state === 'pending')).length;
   const projectCounts = useMemo(() => {
@@ -330,74 +330,82 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
   const active = projectList.filter((p) => !p.archived);
   const archived = projectList.filter((p) => p.archived);
   return (
-    <nav className="sidebar">
+    <aside className="sidebar">
       <TeamSwitcher />
-      <button className="new-task-btn" data-tour="new-task" onClick={onNewTask}><Icon name="plus" size={16} stroke={2.4} /> New task <span className="kbd dark">N</span></button>
-      <button className="new-event-btn" onClick={onNewEvent}><Icon name="calendar" size={16} /> New event</button>
-      {item('home', 'home', 'Home')}
-      <a className="nav-item website-link" href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Visit Agram website ↗</a>
-      {item('myday', 'sun', 'My Day')}
-      {item('my', 'user', 'My work', myOpen)}
-      {item('delegated', 'sub', 'Delegated', delegatedWaiting)}
-      {item('inbox', 'inbox', 'Inbox', unread, true)}
-      {item('declined', 'inbox', 'Declined tasks')}
-      {item('achievements', 'star', 'Achievements')}
-
-      <div className="nav-section">Team</div>
-      {item('all', 'board', 'Team board')}
-      {item('events', 'calendar', 'Events')}
-      {item('messages', 'chat', 'Messages', chatUnread, true)}
-      {item('notebooks', 'book', 'Notebooks')}
-      {item('files', 'paperclip', 'Files')}
-      {item('archived', 'archive', 'Archived tasks')}
-      {item('digest', 'activity', 'Digest')}
-      {item('dashboard', 'flag', 'Insights')}
-      {item('team', 'team', 'People')}
-
-      {viewList.length > 0 && (
-        <div className="adv">
-          <div className="nav-section">Views</div>
-          {viewList.map((v) => (
-            <button key={v.id} className={`nav-item ${route.view === 'saved' && route.id === v.id ? 'active' : ''}`} onClick={() => setRoute({ view: 'saved', id: v.id })}>
-              <Icon name={v.shared ? 'team' : 'star'} size={15} /> <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.name}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="nav-section">
-        Projects
-        {canManage && <button onClick={onNewProject} title="New project" aria-label="New project"><Icon name="plus" size={14} /></button>}
+      <div className="sidebar-create">
+        <button className="new-task-btn" data-tour="new-task" onClick={onNewTask}><Icon name="plus" size={17} stroke={2.4} /> New task <span className="kbd dark" aria-hidden="true">N</span></button>
+        <button className="new-event-btn" onClick={onNewEvent} aria-label="New event" title="New event"><Icon name="calendar" size={17} /></button>
       </div>
-      {active.map((p) => (
-        <button key={p.id} className={`nav-item ${route.view === 'project' && route.id === p.id ? 'active' : ''}`} onClick={() => setRoute({ view: 'project', id: p.id })}
-          onDoubleClick={() => canManage && onEditProject(p)}>
-          <i className="dot" style={{ background: p.color }} /> <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
-          {projectCounts[p.id] > 0 && <span className="count">{projectCounts[p.id]}</span>}
-        </button>
-      ))}
-      {!active.length && <div style={{ padding: '4px 10px', fontSize: 12.5, color: 'var(--sidebar-muted)' }}>{canManage ? 'Create a project to group related work.' : 'No projects yet.'}</div>}
-      {archived.length > 0 && (
-        <>
-          <button className="nav-item" style={{ fontSize: 12, color: 'var(--sidebar-muted)' }} onClick={() => setShowArchived(!showArchived)}>
-            <Icon name="archive" size={14} /> {showArchived ? 'Hide' : 'Show'} archived ({archived.length})
-          </button>
-          {showArchived && archived.map((p) => (
-            <button key={p.id} className={`nav-item ${route.view === 'project' && route.id === p.id ? 'active' : ''}`} style={{ opacity: 0.6 }} onClick={() => setRoute({ view: 'project', id: p.id })}>
-              <i className="dot" style={{ background: p.color }} /> {p.name}
-            </button>
-          ))}
-        </>
-      )}
+      <nav className="sidebar-nav" aria-label="Workspace">
+        <div className="nav-section">Workspace</div>
+        {item('home', 'home', 'Home')}
+        {item('messages', 'chat', 'Messages', chatUnread, true)}
+        {item('inbox', 'inbox', 'Inbox', unread, true)}
+        {item('events', 'calendar', 'Events')}
 
+        <div className="nav-section">My work</div>
+        {item('myday', 'sun', 'My Day')}
+        {item('my', 'user', 'My work', myOpen)}
+        {item('delegated', 'sub', 'Delegated', delegatedWaiting)}
+        {item('declined', 'inbox', 'Declined tasks')}
+        {item('achievements', 'star', 'Achievements')}
+
+        <div className="nav-section">Team</div>
+        {item('all', 'board', 'Team board')}
+        {item('notebooks', 'book', 'Notebooks')}
+        {item('files', 'paperclip', 'Files')}
+        {item('archived', 'archive', 'Archived tasks')}
+        {item('digest', 'activity', 'Digest')}
+        {item('dashboard', 'flag', 'Insights')}
+        {item('team', 'team', 'People')}
+
+        {viewList.length > 0 && (
+          <div className="adv">
+            <div className="nav-section">Views</div>
+            {viewList.map((v) => (
+              <button key={v.id} className={`nav-item ${route.view === 'saved' && route.id === v.id ? 'active' : ''}`} onClick={() => setRoute({ view: 'saved', id: v.id })}>
+                <Icon name={v.shared ? 'team' : 'star'} size={15} /> <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="nav-section">
+          Projects
+          {canManage && <button onClick={onNewProject} title="New project" aria-label="New project"><Icon name="plus" size={14} /></button>}
+        </div>
+        {active.map((p) => (
+          <button key={p.id} className={`nav-item ${route.view === 'project' && route.id === p.id ? 'active' : ''}`} onClick={() => setRoute({ view: 'project', id: p.id })}
+            onDoubleClick={() => canManage && onEditProject(p)}>
+            <i className="dot" style={{ background: p.color }} /> <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+            {projectCounts[p.id] > 0 && <span className="count">{projectCounts[p.id]}</span>}
+          </button>
+        ))}
+        {!active.length && <div style={{ padding: '4px 10px', fontSize: 12.5, color: 'var(--sidebar-muted)' }}>{canManage ? 'Create a project to group related work.' : 'No projects yet.'}</div>}
+        {archived.length > 0 && (
+          <>
+            <button className="nav-item" style={{ fontSize: 12, color: 'var(--sidebar-muted)' }} onClick={() => setShowArchived(!showArchived)}>
+              <Icon name="archive" size={14} /> {showArchived ? 'Hide' : 'Show'} archived ({archived.length})
+            </button>
+            {showArchived && archived.map((p) => (
+              <button key={p.id} className={`nav-item ${route.view === 'project' && route.id === p.id ? 'active' : ''}`} style={{ opacity: 0.6 }} onClick={() => setRoute({ view: 'project', id: p.id })}>
+                <i className="dot" style={{ background: p.color }} /> {p.name}
+              </button>
+            ))}
+          </>
+        )}
+
+        <a className="nav-item website-link" href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Visit Agram website <span aria-hidden="true">↗</span></a>
+      </nav>
       <div className="sidebar-foot">
-        <button className="icon-btn-dark" style={{ padding: 0 }} onClick={() => setRoute({ view: 'settings' })} title="Settings"><Avatar user={me} size={32} /></button>
-        <div className="who"><b>{me.name}</b><small>{me.role}</small></div>
+        <button className="sidebar-profile" onClick={() => setRoute({ view: 'settings' })} title="Settings" aria-label={`Settings for ${me.name}`}>
+          <Avatar user={me} size={32} />
+          <span className="who"><b>{me.name}</b><small>{me.role}</small></span>
+        </button>
         <button className="icon-btn-dark" onClick={toggleTheme} title="Toggle theme"><Icon name="moon" size={16} /></button>
-        <button className="icon-btn-dark" onClick={() => setRoute({ view: 'settings' })} title="Settings"><Icon name="settings" size={16} /></button>
         <button className="icon-btn-dark" onClick={signOut} title="Sign out"><Icon name="logout" size={16} /></button>
       </div>
-    </nav>
+    </aside>
   );
 }
 
