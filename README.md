@@ -130,6 +130,7 @@ To publish a new version later, run `npm run version:set -- 1.7.0`, add a line f
   - Saves are retried automatically after a network blip, and a retried "create" never makes a duplicate task.
   - An offline banner, automatic reconnect and resync, and an error screen with a reload button instead of a blank page.
   - Clean shutdown on restart, and an API test suite that runs on every push.
+- **Journey and XP.** Choose one optional Weekly Quest in Achievements and claim a 40 XP bonus for verified work. Completing normal tasks, Focus sessions or a My Day plan is enough; there is no public leaderboard. The Badge Book shows how to earn each badge, and Recent XP explains what earned points. Existing XP and levels are unchanged.
 - **My Day planner.**
   - Each morning, pick what you'll do today from smart suggestions (overdue, due today, in progress, urgent) or search for any task.
   - Drag the list into order, and watch your planned hours against an 8-hour day.

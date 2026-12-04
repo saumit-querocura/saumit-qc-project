@@ -448,6 +448,12 @@ function initTeamSchema(d) {
     unlocked_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
     PRIMARY KEY (user_id, achievement_id)
   );`);
+  d.exec(`CREATE TABLE IF NOT EXISTS journey_weekly_picks (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    week_of TEXT NOT NULL,
+    quest_id TEXT NOT NULL,
+    PRIMARY KEY (user_id, week_of)
+  );`);
   d.exec(`CREATE TABLE IF NOT EXISTS event_reminders_sent (
     event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
     minutes INTEGER NOT NULL,

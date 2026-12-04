@@ -1,10 +1,14 @@
-// Small, dependency-free confetti burst in QueroCura colours.
+// Small, dependency-free confetti burst in the active workspace colours.
 const COLORS = ['#0e8f83', '#7ee0d4', '#f0765a', '#7c6fdb', '#2f8fd1', '#e0a52c'];
 
 export function celebrate(origin) {
   try {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-reduce-motion')) return;
   } catch { /* ignore */ }
+  const style = getComputedStyle(document.documentElement);
+  const themed = ['--teal', '--mint', '--studio-coral', '--studio-sun', '--welcome-hi']
+    .map(token => style.getPropertyValue(token).trim()).filter(Boolean);
+  const colors = themed.length ? themed : COLORS;
   const canvas = document.createElement('canvas');
   const dpr = window.devicePixelRatio || 1;
   canvas.className = 'confetti';
@@ -21,7 +25,7 @@ export function celebrate(origin) {
     return {
       x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 5,
       w: 5 + Math.random() * 6, h: 3 + Math.random() * 5, r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.4,
-      c: COLORS[(Math.random() * COLORS.length) | 0], round: Math.random() < 0.3,
+      c: colors[(Math.random() * colors.length) | 0], round: Math.random() < 0.3,
     };
   });
   const start = performance.now();

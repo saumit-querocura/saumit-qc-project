@@ -16,6 +16,10 @@ export const HI = {
   'Play a bundled track': 'ऐप में मौजूद ट्रैक चलाएँ', 'This online track couldn’t load. Try again or choose a bundled track.': 'ऑनलाइन ट्रैक लोड नहीं हुआ। फिर कोशिश करें या ऐप में मौजूद ट्रैक चुनें।',
   'Task schedule': 'टास्क का समय', 'Event timing': 'इवेंट का समय', 'Reminder timing': 'रिमाइंडर का समय', 'Keep as task title': 'टास्क के नाम के रूप में रखें', 'Use smart dates': 'सुझाई गई तारीखें इस्तेमाल करें',
   'Describe the event': 'इवेंट का वर्णन करें', 'Review before saving': 'सेव करने से पहले जाँचें',
+  'Weekly Quest': 'साप्ताहिक चुनौती', 'Badge Book': 'बैज संग्रह', 'Recent XP': 'हाल के XP', 'One bonus per week': 'हर हफ़्ते एक बोनस',
+  'Steady Steps': 'लगातार छोटे कदम', 'Find Your Flow': 'अपनी लय पाएँ', 'Clear the Runway': 'दिन की योजना पूरी करें',
+  'All badges': 'सभी बैज', 'Earned badges': 'कमाए गए बैज', 'Locked badges': 'अभी बाकी बैज', 'Back to badges': 'बैज पर वापस जाएँ',
+  'Open weekly quest': 'साप्ताहिक चुनौती खोलें', 'See your journey': 'अपनी प्रगति देखें', 'Weekly XP ready': 'साप्ताहिक XP तैयार हैं',
   // navigation
   Home: 'होम', 'My Day': 'मेरा दिन', 'My work': 'मेरा काम', Delegated: 'सौंपे गए काम', Messages: 'मैसेज', Inbox: 'इनबॉक्स', Team: 'टीम', 'Team board': 'टीम बोर्ड',
   Files: 'फ़ाइलें', Digest: 'सारांश', Insights: 'इनसाइट्स', People: 'लोग', Projects: 'प्रोजेक्ट', Views: 'व्यू', Settings: 'सेटिंग्स', Notebooks: 'नोटबुक',

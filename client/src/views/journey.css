@@ -1,0 +1,57 @@
+/* Journey borrows the workspace palette; rewards stay private and the page stays quiet. */
+.journey-page { width: min(100%, 1320px); margin-inline: auto; display: grid; gap: 18px; }
+.j-hero { display: grid; grid-template-columns: minmax(0,1fr) minmax(220px, .7fr); align-items: center; gap: 24px;
+  padding: clamp(20px, 4vw, 46px); border: 1px solid var(--stage-line); border-radius: 24px; color: white;
+  background: linear-gradient(125deg,var(--welcome-start),var(--welcome-mid) 64%,var(--welcome-end)); }
+.j-hero h2 { font-size: calc(clamp(34px, 5vw, 62px) * var(--fs,1)); letter-spacing: -.055em; overflow-wrap: anywhere; }
+.j-kicker { margin: 0 0 4px; font-size: calc(11px * var(--fs,1)); font-weight: 800; letter-spacing: .075em; text-transform: uppercase; color: var(--accent); }
+.j-hero .j-kicker { color: var(--welcome-hi); }
+.j-caption { color: var(--muted); margin: 5px 0 12px; }
+.j-hero .j-caption, .j-level span, .j-level small { color: var(--hero-copy); }
+.j-level { padding: 15px; border: 1px solid #fff4; background: #0003; border-radius: 14px; display: grid; gap: 7px; }
+.j-level > div { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; justify-content: space-between; }
+.j-level strong { font: 700 calc(26px * var(--fs,1))/1.1 var(--display); }
+.j-level progress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 999px; background: #fff4; overflow: hidden; }
+.j-level progress::-webkit-progress-bar { background: #fff4; }
+.j-level progress::-webkit-progress-value { background: var(--welcome-hi); border-radius: 999px; }
+.j-level progress::-moz-progress-bar { background: var(--welcome-hi); border-radius: 999px; }
+@media (forced-colors: active) { .j-level progress { appearance: auto; } }
+.j-section { min-width: 0; padding: clamp(14px, 2.4vw, 25px); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.j-quest-section { background: var(--studio-mist); }
+.j-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.j-section-head h3 { font-size: calc(23px * var(--fs,1)); letter-spacing: -.03em; }
+.j-pill { width: fit-content; border-radius: 999px; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--line); padding: 4px 10px; font-weight: 800; white-space: nowrap; }
+.j-quest-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; }
+.j-quest, .j-badge { position: relative; min-width: 0; text-align: left; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 13px; padding: 12px; display: grid; gap: 5px; overflow-wrap: anywhere; }
+.j-quest[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.j-quest:not(:disabled):hover, .j-badge:hover { border-color: var(--accent); }
+.j-quest:disabled { cursor: default; }
+.j-quest small, .j-badge small { color: var(--muted); }
+.j-quest-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 21px; }
+.j-quest-state, .j-progress-label { font-size: calc(11px * var(--fs,1)); font-weight: 800; color: var(--accent); }
+.j-quest-meter { align-self: end; height: 6px; background: var(--sunken); border-radius: 999px; overflow: hidden; margin-top: 5px; }
+.j-quest-meter i { display: block; height: 100%; background: var(--accent); }
+.j-quest-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px 10px; color: var(--muted); font-size: calc(12px * var(--fs,1)); margin-top: 12px; }
+.j-quest-footer strong { color: var(--accent); }
+.j-lower { display: grid; gap: 18px; grid-template-columns: minmax(0, 1.55fr) minmax(245px, 1fr); align-items: start; }
+.j-filters { display: flex; flex-wrap: wrap; gap: 5px; margin-block: 12px; }
+.j-filters button { min-height: 36px; }
+.j-filters button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.j-badge-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,110px),1fr)); gap: 7px; }
+.j-badge { padding: 9px; gap: 4px; align-content: start; min-height: 94px; }
+.j-badge-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; font-size: 19px; background: var(--studio-mint); }
+.j-badge[data-earned=false] .j-badge-icon { filter: saturate(.22); background: var(--surface-2); }
+.j-badge-detail { display: flex; align-items: center; gap: 13px; }
+.j-badge-detail .j-badge-icon { width: 48px; height: 48px; font-size: 26px; flex: none; }
+.j-badge-detail p { margin: 0 0 5px; }
+.j-badge-detail small { color: var(--muted); }
+.j-detail-progress { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 7px; color: var(--muted); font-size: calc(12px * var(--fs,1)); }
+.j-detail-progress progress { width: min(100%,150px); height: 7px; accent-color: var(--accent); }
+.j-rarity { text-transform: capitalize; }
+.j-recent { list-style: none; margin: 7px 0 0; padding: 0; }
+.j-recent li { display: flex; justify-content: space-between; gap: 9px; border-top: 1px solid var(--line); padding-block: 9px; }
+.j-recent li div { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.j-recent li small { color: var(--muted); }
+.j-recent li > span { white-space: nowrap; color: var(--accent); font-weight: 800; }
+@media (max-width: 850px) { .j-lower { grid-template-columns: 1fr; } }
+@media (max-width: 650px) { .j-hero { grid-template-columns: 1fr; gap: 12px; } .j-quest-grid { grid-template-columns: 1fr; } }

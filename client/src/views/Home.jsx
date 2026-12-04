@@ -84,6 +84,8 @@ export default function Home({ onQuickAdd }) {
   const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team, calendar } = useStore();
   const [declining, setDeclining] = useState(null);
   const [journey, setJourney] = useState(null);
+  const selectedQuest = journey?.weekly?.quests.find(q => q.id === journey.weekly.selected_id);
+  const questReady = selectedQuest && !journey.weekly.claimed_id && selectedQuest.progress >= selectedQuest.target;
   const [motionPaused, setMotionPaused] = useState(() => {
     try { return localStorage.getItem(MOTION_SETTING) === '1'; } catch { return false; }
   });
@@ -286,7 +288,7 @@ export default function Home({ onQuickAdd }) {
             <div className="home-journey-rank"><strong>{journey.rank}</strong><span>{journey.xp} XP</span></div>
             <div className="journey-track"><div style={{ width: `${journey.progress_pct}%` }} /></div>
             <p>{journey.to_next} XP to your next level · {journey.achievements.filter((a) => a.unlocked_at).length} badges earned</p>
-            <button className="btn sm" onClick={() => setRoute({ view: 'achievements' })}>See achievements <Icon name="chevron" size={13} /></button>
+            <button className="btn sm" onClick={() => setRoute({ view: 'achievements' })}>{questReady ? 'Weekly XP ready' : !journey.weekly || journey.weekly.claimed_id ? 'See your journey' : 'Open weekly quest'} <Icon name="chevron" size={13} /></button>
           </section>}
           <section className="soft-panel">
             <header className="soft-h"><h2>Daily summary</h2></header>

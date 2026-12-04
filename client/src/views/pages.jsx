@@ -15,7 +15,7 @@ import { EaseSettings } from '../components/Ease.jsx';
 import { CalendarSettings } from '../components/CalendarSettings.jsx';
 import { CallSettings, DeleteAccount, EmailSettings, MyData, StarterSettings } from '../components/Onboarding.jsx';
 import { getLang, languages, setLang } from '../i18n.js';
-import { ACHIEVEMENTS, personalStats, setSound, soundOn, unlockedIds, chime } from '../achievements.js';
+import { setSound, soundOn, chime } from '../achievements.js';
 
 // ---------------------------------------------------------------------------
 const NOTIF_TONE = { assigned: 'violet', mention: 'blue', comment: 'blue', status: 'teal', unblocked: 'teal', digest: 'navy', nudge: 'amber', accepted: 'teal', declined: 'coral', test: 'navy' };
@@ -225,45 +225,6 @@ function resizePhoto(file) {
 
 // ---------------------------------------------------------------------------
 const ACCENTS = [['teal', '#087cc4', 'Agram'], ['violet', '#6b8050', 'Moss'], ['blue', '#2f7392', 'Blue'], ['coral', '#c65e4a', 'Coral'], ['amber', '#a77c33', 'Amber']];
-
-export function Achievements() {
-  const { taskList, me } = useStore();
-  const [journey, setJourney] = useState(null);
-  useEffect(() => {
-    let active = true;
-    const load = () => api('/journey/me').then((data) => { if (active) setJourney(data); }).catch(() => {});
-    load();
-    const interval = setInterval(load, 30000);
-    return () => { active = false; clearInterval(interval); };
-  }, [me.id, taskList]);
-  const st = useMemo(() => personalStats(taskList, me.id), [taskList, me.id]);
-  const have = unlockedIds(me.id);
-  const n = ACHIEVEMENTS.filter((a) => have[a.id]).length;
-  return (
-    <section className="panel achievements-panel">
-      <div className="panel-h"><h2 className="h3">Your achievements</h2><span className="muted small">{st.total} tasks done in total</span></div>
-      {journey && <div className="journey-overview">
-        <div className="journey-level"><span>LEVEL {journey.level}</span><strong>{journey.rank}</strong><small>{journey.xp} XP earned · {journey.to_next} XP to next level</small></div>
-        <div className="journey-track"><div role="progressbar" aria-label="Progress to next level" aria-valuenow={journey.progress_pct} aria-valuemin="0" aria-valuemax="100" style={{ width: `${journey.progress_pct}%` }} /></div>
-        <p>{journey.streak} workday streak · {journey.on_time} on-time finishes · {journey.achievements.filter((a) => a.unlocked_at).length} earned badges</p>
-      </div>}
-      <div className="achievement-intro">
-        <span className="achievement-count" aria-label={`${n} of ${ACHIEVEMENTS.length} achievements earned`}>{n}<small>/{ACHIEVEMENTS.length}</small></span>
-        <div><strong>{n ? 'Look what you made happen.' : 'Every step counts.'}</strong><p>{n ? 'Your milestones grow with the work you do.' : 'Your first milestone will appear here when you earn it.'}</p></div>
-      </div>
-      <div className="panel-b badges">
-        {ACHIEVEMENTS.map((a) => (
-          <div key={a.id} className={`badge-tile ${have[a.id] ? 'on' : ''}`} title={have[a.id] ? `Unlocked ${new Date(have[a.id]).toLocaleDateString()}` : 'Not unlocked yet'}>
-            <span className="b-icon">{have[a.id] ? a.icon : '🔒'}</span>
-            <b>{a.title}</b>
-            <small>{a.text}</small>
-          </div>
-        ))}
-        {journey?.achievements.filter((a) => !ACHIEVEMENTS.some((old) => old.id === a.id)).map((a) => <div key={a.id} className={`badge-tile ${a.unlocked_at ? 'on' : ''}`} title={a.unlocked_at ? `Unlocked ${new Date(a.unlocked_at).toLocaleDateString()}` : 'Not unlocked yet'}><span className="b-icon">{a.unlocked_at ? '✦' : '🔒'}</span><b>{a.title}</b><small>{a.description}</small></div>)}
-      </div>
-    </section>
-  );
-}
 
 export function Settings({ theme, setTheme, accent, setAccent }) {
   const { me, team, isAdmin, canManage, updateMe, updateTeam, labelList, deleteLabel, createLabel, toast, signOut, templateList, deleteTemplate } = useStore();

@@ -1,0 +1,81 @@
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const base = 'http://127.0.0.1:4174';
+
+test('Journey turns real work into one claimable weekly reward and interactive badges', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const account = await request.post(base+'/api/auth/register',{data:{name:'Studio Owner',email:`journey-${Date.now()}@test.invalid`,password:'silver kite orange'}});
+  expect(account.status()).toBe(201);
+  const { token } = await account.json();
+  const Authorization = 'Bearer '+token;
+  const workspace = await request.post(base+'/api/teams',{headers:{Authorization},data:{name:'Journey Studio',timezone:'UTC'}});
+  expect(workspace.ok()).toBeTruthy();
+  const { team } = await workspace.json();
+  const headers = {Authorization, 'X-Team':String(team.id)};
+  const {me} = await (await request.get(base+'/api/bootstrap',{headers})).json();
+  await page.addInitScript(({token,id,user,version}) => {
+    localStorage.setItem('qc.token',token);
+    localStorage.setItem('qc.team',String(id));
+    localStorage.setItem('qc.welcomed.'+user,'1');
+    localStorage.setItem('qc.seenVersion.'+user,version);
+    localStorage.setItem('qc.launchDone.'+id,'1');
+    localStorage.setItem('qc.sound','off');
+  }, {token,id:team.id,user:me.id,version});
+  await page.goto(base+'/app');
+  await page.getByRole('button',{name:'Open weekly quest',exact:true}).click();
+  const weekly = page.getByRole('region',{name:'Weekly Quest'});
+  const book = page.getByRole('region',{name:'Badge Book'});
+  const level = page.locator('.j-level');
+  await expect(level).toContainText('0 XP');
+  const choice = weekly.getByRole('button',{name:'Clear the Runway',exact:true});
+  await choice.click();
+  await expect(choice).toHaveAttribute('aria-pressed','true');
+  await expect(weekly.getByRole('button',{name:'Claim 40 XP'})).toHaveCount(0);
+  await expect(level).toContainText('0 XP');
+  const today = (await (await request.get(base+'/api/progress/me',{headers})).json()).today;
+  const ids = [];
+  for (const title of ['Draft the release notes','Review the release checklist']) {
+    const response = await request.post(base+'/api/tasks',{headers,data:{title,assignee_ids:[me.id]}});
+    expect(response.ok()).toBeTruthy();
+    const {id} = await response.json();
+    ids.push(id);
+    expect((await request.post(base+'/api/my-day',{headers,data:{day:today,task_id:id}})).status()).toBe(201);
+  }
+  for (const id of ids) expect((await request.patch(base+`/api/tasks/${id}`,{headers,data:{status:'done'}})).ok()).toBeTruthy();
+  const claim = weekly.getByRole('button',{name:'Claim 40 XP'});
+  await expect(claim).toBeVisible({timeout:8000});
+  await page.locator('.content').first().evaluate(el => { el.scrollTop=0; });
+  await page.screenshot({path:info.outputPath('Agram-Journey-Desktop.png'),animations:'disabled'});
+  const before = (await (await request.get(base+'/api/journey/me',{headers})).json()).xp;
+  await claim.click();
+  await expect(weekly.getByText('Bonus claimed')).toBeVisible();
+  await expect(level).toContainText(`${before + 40} XP`);
+  const reason = page.getByRole('region',{name:'Recent XP'}).getByRole('listitem').filter({hasText:'Clear the Runway'});
+  await expect(reason).toContainText('+40 XP');
+  await book.getByRole('button',{name:'Earned badges',exact:true}).click();
+  await expect(book.getByRole('button',{name:'First Step, earned'})).toBeVisible();
+  await expect(book.getByRole('button',{name:'Getting Going, locked'})).toHaveCount(0);
+  await book.getByRole('button',{name:'Locked badges',exact:true}).click();
+  const badge = book.getByRole('button',{name:'Getting Going, locked'});
+  await badge.click();
+  const detail = page.getByRole('dialog',{name:'Getting Going'});
+  await expect(detail).toContainText('Complete 10 tasks');
+  await expect(detail).toContainText('25 XP');
+  await expect(detail.getByRole('progressbar',{name:'Badge progress'})).toHaveAttribute('value','2');
+  await detail.getByRole('button',{name:'Back to badges'}).click();
+  await expect(detail).toBeHidden();
+  await expect(badge).toBeFocused();
+  await page.reload();
+  await page.locator('.sidebar').getByRole('button',{name:'Achievements',exact:true}).click();
+  await expect(weekly.getByText('Bonus claimed')).toBeVisible();
+  await expect(level).toContainText(`${before + 40} XP`);
+
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.locator('.journey-page').evaluate(el => el.scrollWidth <= el.clientWidth+1)).toBe(true);
+  await page.screenshot({path:info.outputPath('Agram-Journey-Mobile.png'),animations:'disabled'});
+  await page.setViewportSize({width:320,height:650});
+  expect(await page.locator('.journey-page').evaluate(el => el.scrollWidth <= el.clientWidth+1)).toBe(true);
+});
