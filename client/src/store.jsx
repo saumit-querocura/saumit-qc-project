@@ -3,7 +3,7 @@ import { kvSet, isNetworkError, loadSnapshot, saveSnapshot, queue, flushOutbox, 
 import { api, connectRealtime, desktop, getServerUrl, getTeamId, getToken, newKey, setServerUrl, setTeamId, setToken } from './api.js';
 import { celebrate, cheer, lastPointer } from './celebrate.js';
 import { checkAchievements, chime, personalStats } from './achievements.js';
-import { disablePush, enablePush } from './push.js';
+import { disablePush, enablePush, isAndroidApp, showPushNotification } from './push.js';
 import { alarmKey, addAlarm, removeAlarm, snoozeAlarm as postponeAlarm, nextAlarm, recentReminder } from './alarm-state.js';
 
 const Ctx = createContext(null);
@@ -289,9 +289,9 @@ export function StoreProvider({ children }) {
     if (!authed) return;
     try {
       const q = new URLSearchParams(location.search);
-      const t = { team: q.get('team'), chat: q.get('chat'), task: q.get('task'), call: q.get('call'), page: q.get('page'), event: q.get('event') };
-      if (t.team || t.chat || t.task || t.call || t.page || t.event) {
-        ['team', 'chat', 'task', 'call', 'page', 'event'].forEach((k) => q.delete(k));
+      const t = { team: q.get('team'), chat: q.get('chat'), task: q.get('task'), call: q.get('call'), page: q.get('page'), event: q.get('event'), view: ['inbox','digest'].includes(q.get('view')) ? q.get('view') : null };
+      if (t.team || t.chat || t.task || t.call || t.page || t.event || t.view) {
+        ['team', 'chat', 'task', 'call', 'page', 'event', 'view'].forEach((k) => q.delete(k));
         history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : ''));
         openTarget(t);
       }
@@ -308,6 +308,7 @@ export function StoreProvider({ children }) {
     else if (t.page) setRoute({ view: 'notebooks', page: Number(t.page) });
     else if (t.task) setOpenTaskId(Number(t.task));
     else if (t.event) setRoute({ view: 'events', id: Number(t.event) });
+    else if (['inbox', 'digest'].includes(t.view)) setRoute({ view: t.view });
     // (a call rings by itself as soon as this window connects)
   });
 
@@ -387,23 +388,9 @@ export function StoreProvider({ children }) {
         const {team_id,conversation_id,message_id}=payload||{};
         if (team_id === teamIdRef.current || ![team_id,conversation_id,message_id].every(n=>Number.isSafeInteger(n)&&n>0)) return;
         if (showChatNotification(payload)) return;
-        // Web notifications can open a thread, but portable web APIs do not provide a reply field.
-        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-          const title = [payload.sender,payload.team_name].filter(Boolean).join(' · ');
-          const data = {kind:'message',team_id,conversation_id};
-          const fallback = () => {
-            try {
-              const n = new Notification(title, {body:payload.preview,tag:`chat-${team_id}-${conversation_id}`});
-              n.onclick = () => { window.focus(); openTarget({team:team_id,chat:conversation_id}); n.close(); };
-            } catch { /* Some browsers require a service worker. */ }
-          };
-          if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(registration => {
-            if (!registration) return fallback();
-            return registration.showNotification(title,{body:payload.preview,tag:`chat-${team_id}-${conversation_id}`,data,
-              actions:[{action:'open-chat',title:'Open chat'}]});
-          }).catch(fallback);
-          else fallback();
-        }
+        const title = [payload.sender, payload.team_name].filter(Boolean).join(' · ');
+        showSystemNotification({ type: 'message', title, message: payload.preview, team_id, conversation_id },
+          () => openTarget({ team:team_id, chat:conversation_id }));
         return;
       }
       // Something happened in one of my other teams: tell me, and count it on that team
@@ -439,7 +426,7 @@ export function StoreProvider({ children }) {
           const go = () => setRoute({ view: 'messages', id: payload.conversation_id });
           if (!showChatNotification({team_id:teamIdRef.current,team_name:st.team?.name,conversation_id:payload.conversation_id,
             message_id:payload.id,sender:`${who}${where}`,preview:text.replace(/@\[([^\]]+)\]\(\d+\)/g,'@$1').slice(0,200)})) {
-            showSystemNotification({ type:'message', message:`${who}${where}: ${text}`.slice(0,240) }, go);
+            showSystemNotification({ type:'message', title:`${who}${where}`, message:text.replace(/@\[([^\]]+)\]\(\d+\)/g,'@$1').slice(0,240), team_id:teamIdRef.current, conversation_id:payload.conversation_id }, go);
           }
         }
       }
@@ -743,12 +730,21 @@ export function StoreProvider({ children }) {
 }
 
 function showSystemNotification(n, onClick) {
-  const title = { reminder: 'Reminder', digest: 'Your morning brief', assigned: 'New task for you', mention: 'You were mentioned', nudge: 'Friendly nudge', declined: 'Task declined', accepted: 'Task accepted', test: `${document.title.split(' · ')[0] || 'Agram'} notifications`, message: 'New message', deadline: 'Deadline changed', call: 'Incoming call' }[n.type] || document.title.split(' · ')[0] || 'Agram';
+  const title = n.title || { reminder: 'Reminder', digest: 'Your morning brief', assigned: 'New task for you', mention: 'You were mentioned', nudge: 'Friendly nudge', declined: 'Task declined', accepted: 'Task accepted', test: `${document.title.split(' · ')[0] || 'Agram'} notifications`, message: 'New message', deadline: 'Deadline changed', call: 'Incoming call' }[n.type] || document.title.split(' · ')[0] || 'Agram';
   if (desktop?.notify) return desktop.notify({ title, body: n.message, taskId: n.task_id, view: n.type === 'digest' ? 'digest' : n.type === 'summary' ? 'inbox' : n.type === 'message' ? 'messages' : null });
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  if (document.hasFocus() && n.type !== 'test') return; // the in-app toast already shows it
-  try {
-    const notif = new Notification(title, { body: n.message, icon: document.querySelector("link[rel~='icon']")?.href || './logo.png', tag: n.id ? `xf-${n.id}` : undefined });
-    notif.onclick = () => { window.focus(); onClick?.(); notif.close(); };
-  } catch { /* some browsers only allow notifications from a service worker */ }
+  if (!isAndroidApp() && document.hasFocus() && !['test', 'message'].includes(n.type)) return;
+  const kind = ['message', 'call', 'reminder'].includes(n.type) ? n.type : 'notification';
+  const tag = n.conversation_id ? `chat-${n.team_id}-${n.conversation_id}`
+    : n.call_id ? `call-${n.call_id}` : n.id ? `n-${n.team_id}-${n.id}` : '';
+  const payload = { kind, body:n.message, tag, call_id:n.call_id, team_id:n.team_id,
+    conversation_id:n.conversation_id, task_id:n.task_id, link:n.link,
+    view:n.type === 'digest' ? 'digest' : 'inbox' };
+  void showPushNotification(title, payload).then(shown => {
+    if (shown || isAndroidApp()) return;
+    try {
+      const notif = new Notification(title, { body:n.message, icon:'./logo.png', ...(tag ? { tag } : {}) });
+      notif.onclick = () => { window.focus(); onClick?.(); notif.close(); };
+    } catch { /* no browser constructor support */ }
+  });
 }

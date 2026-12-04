@@ -16,9 +16,11 @@ import '@fontsource/atkinson-hyperlegible/400.css';
 import '@fontsource/atkinson-hyperlegible/700.css';
 import { applyEase } from './ease.js';
 import { applyInitialAppearance } from './appearance.js';
+import { trackPhoneViewport } from './phone-viewport.js';
 
 applyEase(); // before anything is drawn
 applyInitialAppearance();
+trackPhoneViewport();
 import './styles.css';
 import './workspace-design.css';
 import './workspace-finesse.css';

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '../store.jsx';
+import { showPushNotification } from '../push.js';
 import { api, desktop, newKey, sendRealtime } from '../api.js';
 import { beginRecording, clearRecording, downloadRecording, draftRecordings, recordingChunks, saveRecordingChunk } from '../recordings.js';
 import { Avatar, Icon } from './ui.jsx';
@@ -527,8 +528,11 @@ export function CallLayer() {
       stopTone.current = tone(RINGTONE);
       const who = users[p.from]?.name || 'Someone';
       desktop?.notify?.({ title: p.video ? 'Incoming video call' : 'Incoming call', body: `${who} is calling you`, urgent: true });
-      if (!desktop && typeof Notification !== 'undefined' && Notification.permission === 'granted' && !document.hasFocus()) {
-        try { new Notification(p.video ? 'Incoming video call' : 'Incoming call', { body: `${who} is calling you`, requireInteraction: true }); } catch { /* ignore */ }
+      if (!desktop && !document.hasFocus()) {
+        void showPushNotification(p.video ? 'Incoming video call' : 'Incoming call', {
+          kind: 'call', body: `${who} is calling you`, team_id: p.team_id, call_id: p.call_id,
+          tag: `call-${p.call_id}`,
+        });
       }
       return;
     }

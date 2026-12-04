@@ -7,6 +7,9 @@ url=https://agram.querocura.com/app
 browser=$(adb shell cmd package resolve-activity --brief --user 0 -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "$url" | tr -d '\r' | tail -1 | cut -d/ -f1)
 [[ "$browser" == com.android.chrome || "$browser" == com.android.browser ]]
 adb install -r "$apk"
+package_info=$(adb shell dumpsys package "$app")
+grep -Fq 'android.permission.POST_NOTIFICATIONS' <<<"$package_info"
+grep -Fq 'AgramNotificationService' <<<"$package_info"
 adb logcat -c
 adb shell am start -W -n "$app/com.querocura.agram.LaunchActivity"
 for i in {1..35}; do

@@ -1,5 +1,5 @@
 import { confirmDelete } from './ConfirmDelete.jsx';
-import { askForNotifications } from '../push.js';
+import { askForNotifications, isAndroidApp } from '../push.js';
 import { Component, useEffect, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { api, BUILT_IN_SERVER, desktop } from '../api.js';
@@ -59,17 +59,19 @@ export function OfflineBanner() {
 
 /** Browser only: ask once (politely) to turn on desktop notifications. The desktop app has them built in. */
 export function NotifyPrompt() {
+  const android = isAndroidApp();
+  const key = android ? 'qc.androidNotifyPrompt' : 'qc.notifyPrompt';
   const [state, setState] = useState(() => {
     if (desktop || typeof Notification === 'undefined') return 'na';
-    try { if (localStorage.getItem('qc.notifyPrompt') === 'dismissed') return 'dismissed'; } catch { /* ignore */ }
+    try { if (localStorage.getItem(key) === 'dismissed') return 'dismissed'; } catch { /* ignore */ }
     return Notification.permission;
   });
   if (state !== 'default') return null;
-  const dismiss = () => { try { localStorage.setItem('qc.notifyPrompt', 'dismissed'); } catch { /* ignore */ } setState('dismissed'); };
+  const dismiss = () => { try { localStorage.setItem(key, 'dismissed'); } catch { /* ignore */ } setState('dismissed'); };
   return (
     <div className="notify-prompt">
       <Icon name="inbox" size={16} />
-      <span><b>Turn on desktop notifications</b> so you know straight away when someone assigns you a task, mentions you or nudges you.</span>
+      <span><b>{android ? 'Allow Agram notifications' : 'Turn on desktop notifications'}</b> {android ? 'for messages, calls, and reminders, even when the app is closed.' : 'so you know when someone assigns you a task, mentions you, or nudges you.'}</span>
       <button className="btn sm primary" onClick={() => askForNotifications().then(setState)}>Turn on</button>
       <button className="btn sm ghost" onClick={dismiss}>Not now</button>
     </div>
@@ -82,17 +84,25 @@ export function NotificationSettings() {
   const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
   const [autoStart, setAutoStart] = useState(null);
   useEffect(() => { desktop?.getAutoStart?.().then(setAutoStart).catch(() => {}); }, []);
+  const android = isAndroidApp();
+  useEffect(() => {
+    const sync = () => { if (typeof Notification !== 'undefined') setPerm(Notification.permission); };
+    window.addEventListener('focus', sync);
+    document.addEventListener('visibilitychange', sync);
+    return () => { window.removeEventListener('focus', sync); document.removeEventListener('visibilitychange', sync); };
+  }, []);
   const mac = desktop?.platform === 'darwin';
-  const status = desktop ? (desktop.platform === 'darwin' ? 'Uses macOS notification settings' : 'On: Windows notifications') : perm === 'granted' ? 'On' : perm === 'denied' ? 'Blocked by the browser' : perm === 'unsupported' ? 'Not supported in this browser' : 'Off';
+  const status = desktop ? (desktop.platform === 'darwin' ? 'Uses macOS notification settings' : 'On: Windows notifications') : perm === 'granted' ? 'On' : perm === 'denied' ? (android ? 'Blocked by Android' : 'Blocked by the browser') : perm === 'unsupported' ? 'Not supported in this browser' : 'Off';
   return (
     <section className="panel">
-      <div className="panel-h"><h2 className="h3">Desktop notifications</h2><span className={`tag ${desktop || perm === 'granted' ? 'accent' : 'warn'}`}>{status}</span></div>
+      <div className="panel-h"><h2 className="h3">{android ? 'Agram notifications' : 'Desktop notifications'}</h2><span className={`tag ${desktop || perm === 'granted' ? 'accent' : 'warn'}`}>{status}</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
-        <span className="hint">You're notified when someone assigns you a task, accepts or declines one you assigned, mentions you, nudges you, or comments on your work, and with your morning brief.</span>
+        <span className="hint">{android ? 'Agram can notify you about messages, calls, tasks, mentions, and reminders. Manage alerts in Android under Agram.' : "You're notified when someone assigns you a task, accepts or declines one you assigned, mentions you, nudges you, or comments on your work, and with your morning brief."}</span>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           {!desktop && perm === 'default' && <button className="btn primary sm" onClick={() => askForNotifications().then(setPerm)}>Turn on</button>}
-          {!desktop && perm === 'denied' && <span className="hint">Allow notifications for this site in your browser's address-bar settings, then reload.</span>}
-          <button className="btn sm" onClick={() => testNotification().then(() => toast('Test sent. You should see a notification now.')).catch(() => {})}><Icon name="bolt" size={13} /> Send test notification</button>
+          {!desktop && perm === 'denied' && <span className="hint">{android ? 'Open Android Settings → Apps → Agram → Notifications to allow them, then reopen Agram.' : "Allow notifications for this site in your browser's address-bar settings, then reload."}</span>}
+          <button className="btn sm" onClick={() => testNotification().then(() => toast('Test requested. Check the notification shade.')).catch(() => {})}
+            disabled={android && perm !== 'granted'}><Icon name="bolt" size={13} /> Send test notification</button>
         </div>
         <div className="alarm-setting"><div><b>Reminder alarms</b><p className="hint">Task reminders open full screen in the installed app and fill the browser window on the web. Snooze for 5 minutes or dismiss. If the browser is closed, a system notification is used instead.</p></div><button className="btn sm" onClick={testAlarm}><Icon name="clock" size={15} /> Try alarm</button></div>
         {desktop && autoStart && !autoStart.managedByWindows && (

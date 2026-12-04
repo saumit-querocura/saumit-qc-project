@@ -2,7 +2,12 @@
 // and opens the right place when one is clicked.
 // It also keeps the app itself on this device, so Agram opens without internet (your work comes from
 // the copy the app saves; changes wait in its outbox). The team's data (/api) is never cached here.
-const SHELL = 'xf-shell-v3';
+const SHELL = 'xf-shell-v4';
+const appClient = (win) => {
+  const url = new URL(win.url);
+  return url.origin === self.location.origin && ['/app', '/index.html'].includes(url.pathname);
+};
+const androidClient = (win) => new URL(win.url).searchParams.get('source') === 'android-app';
 const APP = './app'; // the app's page (the address's front page can be the website, which is never kept)
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(SHELL).then((c) => c.addAll([APP, './manifest.webmanifest', './logo.png'])).catch(() => {})); });
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
@@ -48,13 +53,14 @@ self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
     // If Agram is open and in front, it already shows this itself
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const activeApp = wins.some(w => { const u = new URL(w.url); return w.focused && w.visibilityState === 'visible' && (u.pathname === '/app' || u.pathname === '/index.html'); });
+    const activeApp = wins.some(w => appClient(w) && w.focused && w.visibilityState === 'visible'
+      && (p.delivery !== 'android' || androidClient(w)));
     if (p.kind !== 'call' && activeApp) return;
     const call = p.kind === 'call', reminder = p.kind === 'reminder';
     await self.registration.showNotification(p.title || 'Agram', {
       body: p.body || '',
       tag: p.tag,
-      renotify: true,
+      renotify: p.delivery !== 'android',
       icon: './icons/icon-192.png',
       badge: './icons/icon-192.png',
       requireInteraction: call || reminder, // persistent fallback where the OS supports it
@@ -76,12 +82,20 @@ self.addEventListener('notificationclick', (event) => {
   else if (p.link?.startsWith('page:')) params.set('page', p.link.slice(5));
   else if (p.link?.startsWith('event:')) params.set('event', p.link.slice(6));
   else if (p.task_id) params.set('task', p.task_id);
+  else if (['inbox', 'digest'].includes(p.view)) params.set('view', p.view);
+  if (p.delivery === 'android') params.set('source', 'android-app');
   const url = new URL(`./app?${params}`, self.registration.scope).href;
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    // An open Agram window (not the website's front page, which can't open a chat)
-    const win = wins.find((w) => { const u = new URL(w.url); return u.origin === self.location.origin && !(['/', '/home.html'].includes(u.pathname) && !u.search); });
-    if (win) { await win.focus(); win.postMessage({ type: 'open', team: p.team_id, call: p.call_id, chat: p.conversation_id || (p.link?.startsWith('chat:') ? Number(p.link.slice(5)) : null), page: p.link?.startsWith('page:') ? Number(p.link.slice(5)) : null, event: p.link?.startsWith('event:') ? Number(p.link.slice(6)) : null, task: p.task_id }); return; }
+    // Target only Agram app windows. A marketing or download page can't open a conversation.
+    const clients = wins.filter(appClient);
+    const win = p.delivery === 'android' ? clients.find(androidClient) : clients[0];
+    if (win) {
+      await win.focus();
+      win.postMessage({ type:'open', team:p.team_id, call:params.get('call'), chat:params.get('chat'),
+        page:params.get('page'), event:params.get('event'), task:params.get('task'), view:params.get('view') });
+      return;
+    }
     await self.clients.openWindow(url);
   })());
 });

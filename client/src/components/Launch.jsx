@@ -16,6 +16,7 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.9': [['chat', 'Android chats and controls fit narrow screens and stay above the keyboard'], ['inbox', 'Android notifications appear under Agram, even if your desktop is open']],
   '2.17.8': [['download', 'You can download the signed Android app directly from the Agram website']],
   '2.17.7': [
     ['home', 'On phones, switch workspaces from the header and create tasks or events from the bottom bar'],

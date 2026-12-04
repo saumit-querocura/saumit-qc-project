@@ -12,10 +12,14 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
   endpoint TEXT NOT NULL UNIQUE,
   p256dh TEXT NOT NULL,
   auth TEXT NOT NULL,
+  client_kind TEXT NOT NULL DEFAULT 'browser',
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS idx_push_user ON push_subscriptions(user_id);
 `);
+if (!accounts.prepare('PRAGMA table_info(push_subscriptions)').all().some(c => c.name === 'client_kind')) {
+  accounts.exec("ALTER TABLE push_subscriptions ADD COLUMN client_kind TEXT NOT NULL DEFAULT 'browser'");
+}
 
 if (!accountSetting('vapid_public')) {
   const k = webpush.generateVAPIDKeys();
@@ -26,13 +30,19 @@ webpush.setVapidDetails(process.env.QC_VAPID_SUBJECT || 'mailto:admin@example.co
 
 export const vapidPublicKey = () => accountSetting('vapid_public');
 
-export function saveSubscription(userId, sub) {
+export function saveSubscription(userId, sub, clientKind) {
   const endpoint = String(sub?.endpoint || '');
   const p256dh = String(sub?.keys?.p256dh || '');
   const auth = String(sub?.keys?.auth || '');
   if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000 || !p256dh || !auth) return false;
-  accounts.prepare(`INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, ?, ?, ?)
-    ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`).run(userId, endpoint, p256dh, auth);
+  const kind = clientKind === 'android' ? 'android' : 'browser';
+  // Chrome and its installed TWA may share this subscription. A browser tab for the
+  // same account shouldn't undo delivery to a device registered by the installed app.
+  accounts.prepare(`INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, client_kind) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh,
+      auth = excluded.auth, client_kind = CASE
+        WHEN push_subscriptions.user_id = excluded.user_id AND push_subscriptions.client_kind = 'android' THEN 'android'
+        ELSE excluded.client_kind END`).run(userId, endpoint, p256dh, auth, kind);
   // Keep the newest 10 devices per person
   accounts.prepare('DELETE FROM push_subscriptions WHERE user_id = ? AND id NOT IN (SELECT id FROM push_subscriptions WHERE user_id = ? ORDER BY id DESC LIMIT 10)').run(userId, userId);
   return true;
@@ -40,17 +50,21 @@ export function saveSubscription(userId, sub) {
 export const removeSubscription = (userId, endpoint) => accounts.prepare('DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?').run(userId, String(endpoint || ''));
 export const hasPush = (userId) => !!accounts.prepare('SELECT 1 FROM push_subscriptions WHERE user_id = ?').get(userId);
 
-/**
- * Send a push to every device a person registered. By default only when they have no Agram window
- * connected to that team (an open app shows its own notification and rings by itself).
- */
-export function pushToUser(userId, payload, { always = false, ttl = 86400, urgency = 'normal', teamId = null } = {}) {
+/** An open desktop window must not silence a separately installed Android device. */
+export function pushToUser(userId, payload, { always = false, ttl = 86400, urgency = 'normal', teamId = null, androidOnly = false } = {}) {
   if (process.env.QC_PUSH === 'off') return;
-  if (!always && isUserConnected(userId, teamId)) return;
-  if (process.env.QC_PUSH_TEST_LOG) { appendFileSync(process.env.QC_PUSH_TEST_LOG, `${JSON.stringify({ userId, payload })}\n`); return; }
-  const subs = accounts.prepare('SELECT * FROM push_subscriptions WHERE user_id = ?').all(userId);
-  const body = JSON.stringify({ ...payload, body: String(payload.body || '').slice(0, 400) });
+  const mobileOnly = androidOnly || (!always && isUserConnected(userId, teamId));
+  const subs = mobileOnly
+    ? accounts.prepare("SELECT * FROM push_subscriptions WHERE user_id = ? AND client_kind = 'android'").all(userId)
+    : accounts.prepare('SELECT * FROM push_subscriptions WHERE user_id = ?').all(userId);
+  if (process.env.QC_PUSH_TEST_LOG) {
+    if (!mobileOnly || subs.length) appendFileSync(process.env.QC_PUSH_TEST_LOG,
+      `${JSON.stringify({ userId, payload, ...(mobileOnly ? { delivery: 'android' } : {}) })}\n`);
+    return;
+  }
   for (const s of subs) {
+    const body = JSON.stringify({ ...payload, body: String(payload.body || '').slice(0, 400),
+      ...(s.client_kind === 'android' ? { delivery: 'android' } : {}) });
     webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: ttl, urgency, ...(/^[A-Za-z0-9_-]{1,32}$/.test(payload.topic || '') ? { topic: payload.topic } : {}) })
       .catch((e) => {
         // The browser unsubscribed or the device is gone: forget it
