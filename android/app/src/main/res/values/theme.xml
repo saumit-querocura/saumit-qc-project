@@ -6,4 +6,6 @@
         <item name="android:windowLightStatusBar">false</item>
     </style>
     <string name="asset_statements" translatable="false">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"web\", \"site\": \"https://agram.querocura.com\" } }]</string>
+    <string name="browser_title">Agram needs a browser</string>
+    <string name="browser_message">Enable Chrome or another browser and open Agram again.</string>
 </resources>

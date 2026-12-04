@@ -1,35 +1,150 @@
 package com.querocura.agram;
 
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.os.Build;
+import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Intent;
+import android.graphics.Color;
 import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 
-import com.google.androidbrowserhelper.trusted.LauncherActivity;
+import androidx.browser.customtabs.CustomTabColorSchemeParams;
+import androidx.browser.customtabs.CustomTabsClient;
+import androidx.browser.customtabs.CustomTabsServiceConnection;
+import androidx.browser.customtabs.CustomTabsSession;
+import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
+import com.google.androidbrowserhelper.trusted.SharedPreferencesTokenStore;
 
-/** Use the trusted browser session, which authorizes that browser to post as Agram. */
-public final class LaunchActivity extends LauncherActivity {
+/** The verified Custom Tabs session authorizes Chrome to show Agram’s native notifications. */
+public final class LaunchActivity extends Activity {
     private static final Uri AGRAM = Uri.parse("https://agram.querocura.com/app");
-    private static final String ANDROID_SOURCE = "android-app";
+    private static final String CHROME = "com.android.chrome";
+    private Uri launchUrl;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable fallback = this::openBrowser;
+    private CustomTabsServiceConnection connection;
+    private boolean bound;
+    private boolean opened;
 
     @Override
-    protected Uri getUrlForIntent(Intent intent) {
-        Uri url = super.getUrlForIntent(intent);
-        // The exported launcher accepts only Agram app links, not a general browser or file URI.
-        if (url == null || !url.isHierarchical() || !"https".equals(url.getScheme())
-                || !"agram.querocura.com".equals(url.getEncodedAuthority())
-                || !"/app".equals(url.getPath())) return null;
-        return url;
+    public void onCreate(Bundle state) {
+        super.onCreate(state);
+        launchUrl = safeAppUrl(getIntent().getData());
+        String provider = isTrustedChrome() ? CHROME : CustomTabsClient.getPackageName(this, null);
+        if (provider == null) {
+            openBrowser();
+            return;
+        }
+        connection = new CustomTabsServiceConnection() {
+            @Override
+            public void onCustomTabsServiceConnected(ComponentName name, CustomTabsClient client) {
+                if (opened || isDestroyed() || isFinishing()) return;
+                try {
+                    CustomTabsSession session = client.newSession(null);
+                    if (session == null) {
+                        openBrowser();
+                        return;
+                    }
+                    // Only the system/Play-distributed Chrome package gets a delegation token.
+                    // DelegationService additionally verifies the caller's current signature.
+                    if (CHROME.equals(name.getPackageName()) && isTrustedChrome()) {
+                        new SharedPreferencesTokenStore(LaunchActivity.this)
+                            .setVerifiedProvider(CHROME, getPackageManager());
+                    }
+                    // Browser verifies Agram's origin and the app signer before running as a TWA.
+                    new TrustedWebActivityIntentBuilder(launchUrl)
+                        .setDefaultColorSchemeParams(new CustomTabColorSchemeParams.Builder()
+                            .setToolbarColor(Color.rgb(11, 20, 55))
+                            .build())
+                        .build(session).launchTrustedWebActivity(LaunchActivity.this);
+                    opened = true;
+                    finish();
+                } catch (ActivityNotFoundException | SecurityException ex) {
+                    openBrowser();
+                }
+            }
+
+            @Override
+            public void onServiceDisconnected(ComponentName name) {
+                openBrowser();
+            }
+        };
+        try {
+            bound = CustomTabsClient.bindCustomTabsService(this, provider, connection);
+        } catch (SecurityException ex) {
+            bound = false;
+        }
+        if (bound) handler.postDelayed(fallback, 1600);
+        else openBrowser();
+    }
+
+    private void openBrowser() {
+        if (opened || isDestroyed() || isFinishing()) return;
+        opened = true;
+        try {
+            Intent target = new Intent(Intent.ACTION_VIEW, AGRAM).addCategory(Intent.CATEGORY_BROWSABLE);
+            PackageManager pm = getPackageManager();
+            ResolveInfo choice = pm.resolveActivity(target, PackageManager.MATCH_DEFAULT_ONLY);
+            if (choice == null || getPackageName().equals(choice.activityInfo.packageName)
+                    || "android".equals(choice.activityInfo.packageName)) {
+                choice = pm.queryIntentActivities(target, PackageManager.MATCH_DEFAULT_ONLY).stream()
+                    .filter(app -> !getPackageName().equals(app.activityInfo.packageName))
+                    .findFirst().orElse(null);
+            }
+            if (choice == null) throw new ActivityNotFoundException();
+            startActivity(target.setPackage(choice.activityInfo.packageName));
+            finish();
+        } catch (ActivityNotFoundException | SecurityException ex) {
+            new AlertDialog.Builder(this)
+                .setTitle(R.string.browser_title)
+                .setMessage(R.string.browser_message)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> finish())
+                .setOnCancelListener(dialog -> finish())
+                .show();
+        }
+    }
+
+    private Uri safeAppUrl(Uri inbound) {
+        Uri.Builder url = AGRAM.buildUpon().appendQueryParameter("source", "android-app");
+        if (inbound != null && inbound.isHierarchical() && "https".equals(inbound.getScheme())
+                && "agram.querocura.com".equals(inbound.getEncodedAuthority())
+                && "/app".equals(inbound.getPath())) {
+            for (String key : new String[]{"team", "chat", "task", "page", "event", "call", "view"}) {
+                String val = inbound.getQueryParameter(key);
+                if (val != null && val.matches("[a-zA-Z0-9_-]{1,80}")) url.appendQueryParameter(key, val);
+            }
+        }
+        return url.build();
+    }
+
+    @SuppressWarnings("deprecation")
+    private boolean isTrustedChrome() {
+        PackageManager pm = getPackageManager();
+        try {
+            ApplicationInfo app = pm.getApplicationInfo(CHROME, 0);
+            if ((app.flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0) {
+                return true;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                return "com.android.vending".equals(pm.getInstallSourceInfo(CHROME).getInstallingPackageName());
+            }
+            return "com.android.vending".equals(pm.getInstallerPackageName(CHROME));
+        } catch (PackageManager.NameNotFoundException | SecurityException ignored) {
+            return false;
+        }
     }
 
     @Override
-    protected Uri getLaunchingUrl() {
-        Uri inbound = getUrlForIntent(getIntent());
-        Uri.Builder app = AGRAM.buildUpon().appendQueryParameter("source", ANDROID_SOURCE);
-        if (inbound != null) {
-            for (String key : new String[]{"team", "chat", "task", "page", "event", "call", "view"}) {
-                String val = inbound.getQueryParameter(key);
-                if (val != null && val.matches("[a-zA-Z0-9_-]{1,80}")) app.appendQueryParameter(key, val);
-            }
-        }
-        return app.build();
+    protected void onDestroy() {
+        handler.removeCallbacks(fallback);
+        if (bound) unbindService(connection);
+        super.onDestroy();
     }
 }
