@@ -79,3 +79,85 @@ test('chat recovers failed history and keeps a confirmed send visible exactly on
   expect(firstKey).toBeTruthy();
   expect(retriedKey).toBe(firstKey);
 });
+
+for (const config of [
+  { width: 1440, height: 900, theme: 'light' },
+  { width: 390, height: 844, theme: 'dark' },
+]) {
+  test(`named group creation, member list and filters on ${config.width}px ${config.theme}`, async ({ page, request }, info) => {
+    const suffix = config.width + '-' + Date.now();
+    const register = async (name, invite_code) => {
+      const res = await request.post(base + '/api/auth/register', {
+        data: { name, email: name.replaceAll(' ', '.').toLowerCase() + '+' + suffix.slice(-4) + '@test.invalid',
+          password: 'silver kite orange', invite_code },
+      });
+      expect(res.status()).toBe(201);
+      return res.json();
+    };
+    await page.setViewportSize({ width: config.width, height: config.height });
+    const owner = await register('Riley Chat');
+    const auth = { Authorization: 'Bearer ' + owner.token };
+    const created = await request.post(base + '/api/teams', { headers: auth, data: { name: 'Launch Studio', timezone: 'UTC' } });
+    expect(created.ok()).toBeTruthy();
+    const { team } = await created.json();
+    const headers = { ...auth, 'X-Team': String(team.id) };
+    const boot = await request.get(base + '/api/bootstrap', { headers });
+    expect(boot.ok()).toBeTruthy();
+    const context = await boot.json();
+    await register('Maya Rao', context.team.invite_code);
+    await register('Jon Bell', context.team.invite_code);
+    await register('Outside Person');
+
+    await page.addInitScript(({ token, teamId, userId, theme }) => {
+      localStorage.setItem('qc.token', token);
+      localStorage.setItem('qc.team', String(teamId));
+      localStorage.setItem('qc.welcomed.' + userId, '1');
+      localStorage.setItem('qc.seenVersion.' + userId, '2.17.0');
+      localStorage.setItem('qc.theme', theme);
+    }, { token: owner.token, teamId: team.id, userId: context.me.id, theme: config.theme });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(base + '/app');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', config.theme);
+    const nav = config.width > 860
+      ? page.locator('[data-tour="nav-messages"]')
+      : page.locator('.tabbar').getByRole('button', { name: 'Messages' });
+    await nav.click();
+    const list = page.getByRole('complementary', { name: 'Conversations' });
+    await list.getByRole('button', { name: 'Groups', exact: true }).click();
+    await expect(list.getByText('No group chats yet.')).toBeVisible();
+    await list.getByRole('button', { name: 'Create a group' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New chat' });
+    await expect(dialog.getByRole('button', { name: 'Group chat' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(dialog.getByText('Outside Person')).toHaveCount(0);
+    await dialog.getByRole('textbox', { name: /Group name/ }).fill('Launch crew');
+    const search = dialog.getByRole('searchbox', { name: 'Find teammates' });
+    await search.fill('Maya');
+    await dialog.getByRole('checkbox', { name: /Maya Rao/ }).check();
+    await expect(dialog.getByRole('button', { name: 'Create group' })).toBeDisabled();
+    await search.fill('Jon');
+    await dialog.getByRole('checkbox', { name: /Jon Bell/ }).check();
+    await expect(dialog.getByRole('button', { name: 'Remove Maya Rao' })).toBeVisible();
+    await dialog.screenshot({ path: info.outputPath(`group-creation-${config.width}.png`), animations: 'disabled' });
+    await dialog.getByRole('button', { name: 'Create group' }).click();
+
+    const thread = page.locator('.chat-thread');
+    const composer = thread.getByRole('textbox', { name: 'Message Launch crew' });
+    await expect(composer).toBeVisible();
+    await thread.getByRole('button', { name: 'Group members' }).click();
+    const members = page.getByRole('dialog', { name: 'Group members' });
+    for (const name of ['Riley Chat', 'Maya Rao', 'Jon Bell']) await expect(members.getByText(name, { exact: false })).toBeVisible();
+    await members.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await composer.fill('Hello, Launch crew!');
+    await composer.press('Enter');
+    await expect(thread.locator('.msg:not(.pending)').getByText('Hello, Launch crew!')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`group-chat-${config.width}.png`), animations: 'disabled' });
+    if (config.width < 860) await thread.getByRole('button', { name: 'Back to chats' }).click();
+    await expect(list.getByRole('button', { name: 'Groups', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(list.getByRole('button', { name: /Launch crew/ })).toBeVisible();
+    await list.getByRole('button', { name: 'Direct', exact: true }).click();
+    await expect(list.getByRole('button', { name: /Launch crew/ })).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}
