@@ -8,6 +8,10 @@ export const HI = {
   'No notebooks yet': 'अभी कोई नोटबुक नहीं है',
   'Daily summary': 'आज का सारांश', Preferences: 'पसंद', 'Team workspace': 'टीम का कार्यक्षेत्र',
   'Settings sections': 'सेटिंग्स के अनुभाग', 'Clear filters': 'फ़िल्टर हटाएँ',
+  'Focus radio': 'फ़ोकस रेडियो', 'Focus music': 'फ़ोकस संगीत', 'Soft beats': 'हल्की बीट्स', 'Warm keys': 'मधुर धुन', 'Quiet unwind': 'शांत धुन',
+  'Playback controls': 'प्लेबैक नियंत्रण', 'Previous track': 'पिछला ट्रैक', 'Next track': 'अगला ट्रैक', 'Play focus music': 'फ़ोकस संगीत चलाएँ', 'Pause focus music': 'फ़ोकस संगीत रोकें',
+  'Mute music': 'संगीत म्यूट करें', 'Unmute music': 'संगीत की आवाज़ चालू करें', 'Track progress': 'ट्रैक की प्रगति', 'Focus music volume': 'फ़ोकस संगीत की आवाज़',
+  'Loading track…': 'ट्रैक लोड हो रहा है…', 'This track couldn’t play. Try Play again or skip to the next track.': 'यह ट्रैक नहीं चल सका। फिर चलाएँ या अगले ट्रैक पर जाएँ।',
   // navigation
   Home: 'होम', 'My Day': 'मेरा दिन', 'My work': 'मेरा काम', Delegated: 'सौंपे गए काम', Messages: 'मैसेज', Inbox: 'इनबॉक्स', Team: 'टीम', 'Team board': 'टीम बोर्ड',
   Files: 'फ़ाइलें', Digest: 'सारांश', Insights: 'इनसाइट्स', People: 'लोग', Projects: 'प्रोजेक्ट', Views: 'व्यू', Settings: 'सेटिंग्स', Notebooks: 'नोटबुक',
