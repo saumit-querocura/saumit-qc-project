@@ -120,9 +120,10 @@ function Thread({ c }) {
   const [msgs, setMsgs] = useState(null);
   const [more, setMore] = useState(true);
   const [pending, setPending] = useState([]); // { key, body, file, progress, error, queued }
+  const [replying, setReplying] = useState(null);
   // Messages written offline: shown as waiting, sent when the connection is back
   useEffect(() => {
-    outboxItems(teamId).then((l) => setPending((p) => [...p, ...l.filter((x) => x.kind === 'message' && x.ref === c.id && !p.some((y) => y.key === x.key)).map((x) => ({ key: x.key, body: x.body.body, queued: true }))])).catch(() => {});
+    outboxItems(teamId).then((l) => setPending((p) => [...p, ...l.filter((x) => x.kind === 'message' && x.ref === c.id && !p.some((y) => y.key === x.key)).map((x) => ({ key: x.key, body: x.body.body, reply_to_id: x.body.reply_to_id, queued: true }))])).catch(() => {});
     return onOutbox((ev) => {
       if (ev.item?.kind !== 'message' || ev.item.ref !== c.id) return;
       if (ev.type === 'sent') { setPending((p) => p.filter((x) => x.key !== ev.item.key)); if (ev.result?.id) setMsgs((list) => (list && !list.some((x) => x.id === ev.result.id) ? [...list, ev.result] : list)); }
@@ -164,8 +165,8 @@ function Thread({ c }) {
       setMsgs((m) => (m && !m.some((x) => x.id === payload.id) ? [...m, payload] : m));
       if (document.hasFocus()) markChatRead(c.id, payload.id);
     }
-    if (type === 'message:updated') setMsgs((m) => m?.map((x) => (x.id === payload.id ? payload : x)));
-    if (type === 'message:deleted') setMsgs((m) => m?.filter((x) => x.id !== payload.id));
+    if (type === 'message:updated') setMsgs((m) => m?.map((x) => (x.id === payload.id ? payload : x.reply_to_id === payload.id ? { ...x, reply: { id: payload.id, user_id: payload.user_id, kind: payload.kind, body: payload.body } } : x)));
+    if (type === 'message:deleted') setMsgs((m) => m?.filter((x) => x.id !== payload.id).map((x) => x.reply_to_id === payload.id ? { ...x, reply: null } : x));
     if (type === 'chat:typing') setTyping((t) => ({ ...t, [payload.user_id]: Date.now() + 4000 }));
     if (type === 'message:new') setTyping((t) => { const n = { ...t }; delete n[payload.user_id]; return n; });
   }), [subscribe, c.id, markChatRead]);
@@ -224,17 +225,17 @@ function Thread({ c }) {
   };
 
   // Sending: shown at once, retried safely (the server ignores duplicates of the same key)
-  const sendText = async (body, key = newKey()) => {
-    setPending((p) => [...p.filter((x) => x.key !== key), { key, body }]);
+  const sendText = async (body, key = newKey(), replyToId = null) => {
+    setPending((p) => [...p.filter((x) => x.key !== key), { key, body, reply_to_id: replyToId }]);
     atBottom.current = true;
     try {
-      const m = await api(`/conversations/${c.id}/messages`, { method: 'POST', body: { body, client_key: key } });
+      const m = await api(`/conversations/${c.id}/messages`, { method: 'POST', body: { body, client_key: key, reply_to_id: replyToId } });
       setMsgs((list) => (list && !list.some((x) => x.id === m.id) ? [...list, m] : list));
       setPending((p) => p.filter((x) => x.key !== key));
       setFlag(me.id, 'sentMessage');
     } catch (e) {
       if (isNetworkError(e)) {
-        await queue({ key, team: teamId, method: 'POST', path: `/conversations/${c.id}/messages`, body: { body, client_key: key }, kind: 'message', ref: c.id, label: 'message' });
+        await queue({ key, team: teamId, method: 'POST', path: `/conversations/${c.id}/messages`, body: { body, client_key: key, reply_to_id: replyToId }, kind: 'message', ref: c.id, label: 'message' });
         setPending((p) => p.map((x) => (x.key === key ? { ...x, queued: true, error: null } : x)));
         savedOffline();
         return;
@@ -260,12 +261,13 @@ function Thread({ c }) {
     if (editing) {
       api(`/messages/${editing}`, { method: 'PATCH', body: { body } }).then((m) => setMsgs((l) => l.map((x) => (x.id === m.id ? m : x)))).catch((e) => toast(e.message, 'error'));
       setEditing(null);
-    } else sendText(body);
+    } else sendText(body, newKey(), replying?.id);
+    setReplying(null);
     setText('');
   };
   const remove = async (m) => {
     if (!(await confirmDelete({ title: 'Delete this message?', what: m.kind === 'file' ? m.body : m.body.slice(0, 140), removes: [m.kind === 'file' ? 'The message and its file, for everyone' : 'The message, for everyone in this chat'], backupNote: false }))) return;
-    api(`/messages/${m.id}`, { method: 'DELETE' }).then(() => setMsgs((l) => l.filter((x) => x.id !== m.id))).catch((e) => toast(e.message, 'error'));
+    api(`/messages/${m.id}`, { method: 'DELETE' }).then(() => setMsgs((l) => l.filter((x) => x.id !== m.id).map((x) => x.reply_to_id === m.id ? { ...x, reply: null } : x))).catch((e) => toast(e.message, 'error'));
   };
 
   const rows = useMemo(() => {
@@ -305,15 +307,17 @@ function Thread({ c }) {
         {msgs?.length === 0 && !pending.length && <div className="ct-start"><ChatAvatar c={c} size={56} /><b>{title}</b><span className="hint">{c.kind === 'team' ? 'Everyone in the team is here. Say hello!' : 'This is the start of your conversation.'}</span></div>}
         {rows.map((r) => (r.sep ? <div key={r.key} className="ct-day"><span>{r.sep}</span></div> : (
           <MessageRow key={r.key} m={r.m} grouped={r.grouped} users={users} me={me} onReact={(e) => react(r.m, e)} onTask={() => toTask(r.m)}
+            onReply={() => { setEditing(null); setReplying(r.m); composer.current?.focus(); }}
             seen={r.m.id === lastMineId ? seenText : null}
-            onEdit={() => { setEditing(r.m.id); setText(r.m.body); }} onDelete={() => remove(r.m)} canDelete={r.m.user_id === me.id || isAdmin} />
+            onEdit={() => { setReplying(null); setEditing(r.m.id); setText(r.m.body); }} onDelete={() => remove(r.m)} canDelete={r.m.user_id === me.id || isAdmin} />
         )))}
         {pending.map((p) => (
           <div key={p.key} className="msg mine pending">
             <div className="bubble">
+              {p.reply_to_id && <span className="msg-reply-preview">↳ Replying to message #{p.reply_to_id}</span>}
               {p.file ? <span className="file-chip"><Icon name="file" size={14} /> {p.file.name} · {p.error ? '' : `${Math.round((p.progress || 0) * 100)}%`}</span> : p.body}
               {p.queued && <span className="msg-queued">⏳ Will send when you're back online</span>}
-              {p.error && <span className="msg-err">{p.error} {p.body && <button onClick={() => sendText(p.body, p.key)}>Retry</button>} <button onClick={() => setPending((x) => x.filter((y) => y.key !== p.key))}>Dismiss</button></span>}
+              {p.error && <span className="msg-err">{p.error} {p.body && <button onClick={() => sendText(p.body, p.key, p.reply_to_id)}>Retry</button>} <button onClick={() => setPending((x) => x.filter((y) => y.key !== p.key))}>Dismiss</button></span>}
             </div>
           </div>
         ))}
@@ -326,12 +330,13 @@ function Thread({ c }) {
           </div>
         )}
         {editing && <div className="ct-editing">Editing message <button className="btn ghost sm" onClick={() => { setEditing(null); setText(''); }}>Cancel</button></div>}
+        {replying && !editing && <div className="ct-replying"><span>Replying to <b>{users[replying.user_id]?.name || 'Former member'}</b>: {replying.kind === 'file' ? `📎 ${replying.body}` : replying.body}</span><button className="btn ghost sm" onClick={() => setReplying(null)} aria-label="Cancel reply">Cancel</button></div>}
         <button className="icon-btn" title="Attach files" onClick={() => fileInput.current?.click()}><Icon name="paperclip" size={18} /></button>
         <input ref={fileInput} type="file" multiple hidden onChange={(e) => { sendFiles([...e.target.files]); e.target.value = ''; }} />
         <textarea ref={composer} rows={1} placeholder={`Message ${title}${c.kind !== 'direct' ? ' · type @ to mention someone' : ''}`} value={text}
           onChange={onType}
           onPaste={(e) => { const files = [...e.clipboardData.files]; if (files.length) { e.preventDefault(); sendFiles(files); } }}
-          onKeyDown={(e) => { if (mention && matches.length && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); pickMention(matches[0]); return; } if (e.key === 'Escape' && mention) { setMention(null); return; } if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } if (e.key === 'Escape' && editing) { setEditing(null); setText(''); } }} />
+          onKeyDown={(e) => { if (mention && matches.length && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); pickMention(matches[0]); return; } if (e.key === 'Escape' && mention) { setMention(null); return; } if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } if (e.key === 'Escape' && editing) { setEditing(null); setText(''); } else if (e.key === 'Escape' && replying) setReplying(null); }} />
         <VoiceButton label="Say your message" onText={(t) => setText((x) => addSpoken(x, t))} />
         <button className="btn primary send-btn" disabled={!text.trim()} onClick={submit} title="Send (Enter)" aria-label="Send"><Icon name="send" size={16} /></button>
       </footer>
@@ -340,7 +345,7 @@ function Thread({ c }) {
   );
 }
 
-function MessageRow({ m, grouped, users, me, onEdit, onDelete, canDelete, onReact, onTask, seen }) {
+function MessageRow({ m, grouped, users, me, onEdit, onDelete, canDelete, onReact, onTask, onReply, seen }) {
   const [picking, setPicking] = useState(false);
   const mine = m.user_id === me.id;
   const u = users[m.user_id];
@@ -360,6 +365,7 @@ function MessageRow({ m, grouped, users, me, onEdit, onDelete, canDelete, onReac
       <div className="msg-main">
         {!grouped && <div className="msg-meta">{!mine && <b>{u?.name || 'Former member'}</b>}<small>{clock(m.created_at)}{m.edited_at ? ' · edited' : ''}</small></div>}
         <div className="bubble">
+          {(m.reply_to_id || m.reply) && <span className="msg-reply-preview">↳ {m.reply ? `${users[m.reply.user_id]?.name || 'Former member'}: ${m.reply.kind === 'file' ? '📎 ' : ''}${m.reply.body}` : 'Original message deleted'}</span>}
           {m.kind === 'file' && m.file ? <FileView file={m.file} /> : m.kind === 'file' ? <span className="hint">File removed</span>
             : renderMentions(m.body, users).map((p, i) => (typeof p === 'string' ? <Linkify key={i} text={p} /> : <span key={i} className="mention">@{p.mention}</span>))}
         </div>
@@ -373,6 +379,7 @@ function MessageRow({ m, grouped, users, me, onEdit, onDelete, canDelete, onReac
         {seen && <span className="seen">{seen}</span>}
       </div>
       <span className="msg-actions">
+        <button title="Reply" aria-label="Reply to message" onClick={onReply}>↩</button>
         <span className="react-wrap">
           <button title="React" onClick={() => setPicking(!picking)}>😊</button>
           {picking && <span className="react-pick" onMouseLeave={() => setPicking(false)}>{EMOJI.map((e) => <button key={e} onClick={() => { onReact(e); setPicking(false); }}>{e}</button>)}</span>}

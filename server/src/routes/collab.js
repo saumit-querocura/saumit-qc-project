@@ -132,7 +132,8 @@ function messageOut(m) {
   const file = m.kind === 'file' ? db.prepare('SELECT * FROM attachments WHERE message_id = ?').get(m.id) : null;
   const reactions = {};
   for (const r2 of db.prepare('SELECT emoji, user_id FROM message_reactions WHERE message_id = ? ORDER BY rowid').all(m.id)) (reactions[r2.emoji] ||= []).push(r2.user_id);
-  return { id: m.id, conversation_id: m.conversation_id, user_id: m.user_id, kind: m.kind, body: m.body, data, created_at: m.created_at, edited_at: m.edited_at, file: file ? attachmentOut(file) : null, reactions };
+  const reply = m.reply_to_id ? db.prepare('SELECT id, user_id, kind, body FROM messages WHERE id = ? AND conversation_id = ?').get(m.reply_to_id, m.conversation_id) : null;
+  return { id: m.id, conversation_id: m.conversation_id, user_id: m.user_id, kind: m.kind, body: m.body, data, created_at: m.created_at, edited_at: m.edited_at, reply_to_id: m.reply_to_id, reply: reply || null, file: file ? attachmentOut(file) : null, reactions };
 }
 function conversationOut(c, userId) {
   const last = db.prepare('SELECT * FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 1').get(c.id);
@@ -212,12 +213,12 @@ r.get('/conversations/:id/messages', (req, res) => {
   res.json(rows.reverse().map(messageOut));
 });
 
-function postMessage(c, userId, { kind = 'text', body = '', data = {}, clientKey = null }) {
+function postMessage(c, userId, { kind = 'text', body = '', data = {}, clientKey = null, replyToId = null }) {
   if (clientKey) {
     const dup = db.prepare('SELECT * FROM messages WHERE client_key = ?').get(clientKey);
     if (dup) return dup;
   }
-  const info = db.prepare('INSERT INTO messages (conversation_id, user_id, kind, body, data, client_key) VALUES (?, ?, ?, ?, ?, ?)').run(c.id, userId, kind, body, JSON.stringify(data), clientKey);
+  const info = db.prepare('INSERT INTO messages (conversation_id, user_id, kind, body, data, client_key, reply_to_id) VALUES (?, ?, ?, ?, ?, ?, ?)').run(c.id, userId, kind, body, JSON.stringify(data), clientKey, replyToId);
   db.prepare('UPDATE conversations SET last_message_at = ? WHERE id = ?').run(now(), c.id);
   if (userId) db.prepare('INSERT INTO conversation_members (conversation_id, user_id, last_read_id) VALUES (?, ?, ?) ON CONFLICT(conversation_id, user_id) DO UPDATE SET last_read_id = excluded.last_read_id').run(c.id, userId, Number(info.lastInsertRowid));
   return db.prepare('SELECT * FROM messages WHERE id = ?').get(Number(info.lastInsertRowid));
@@ -243,17 +244,25 @@ r.post('/conversations/:id/messages', (req, res) => {
   const body = String(req.body?.body || '').trim();
   if (!body) return bad(res, 'Write a message first');
   if (body.length > 8000) return bad(res, 'That message is too long');
-  const fresh = !req.body?.client_key || !db.prepare('SELECT 1 FROM messages WHERE client_key = ?').get(String(req.body.client_key).slice(0, 64));
-  const m = postMessage(c, req.user.id, { body, clientKey: req.body?.client_key ? String(req.body.client_key).slice(0, 64) : null });
+  const clientKey = req.body?.client_key ? String(req.body.client_key).slice(0, 64) : null;
+  const duplicate = clientKey && db.prepare('SELECT * FROM messages WHERE client_key = ?').get(clientKey);
+  if (duplicate) {
+    if (duplicate.conversation_id !== c.id || duplicate.user_id !== req.user.id) return bad(res, 'Message key already used', 409);
+    return res.json(messageOut(duplicate));
+  }
+  let replyToId = null;
+  if (req.body?.reply_to_id != null) {
+    replyToId = Number(req.body.reply_to_id);
+    if (!Number.isSafeInteger(replyToId) || replyToId <= 0 || !db.prepare('SELECT 1 FROM messages WHERE id = ? AND conversation_id = ?').get(replyToId, c.id)) return bad(res, 'Reply target not found', 400);
+  }
+  const m = postMessage(c, req.user.id, { body, clientKey, replyToId });
   announce(c, m);
   // @mentions reach the person's Inbox (and a desktop notification), even in busy group chats
-  if (fresh) {
-    const members = new Set(memberIds(c));
-    const mentioned = [...new Set(extractMentions(body))].filter((u) => members.has(u) && u !== req.user.id);
-    const where = c.kind === 'team' ? 'Everyone' : c.kind === 'group' ? (c.name || 'a group chat') : 'a direct message';
-    const text = body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1');
-    if (mentioned.length) notify(mentioned, { actorId: req.user.id, taskId: null, type: 'mention', message: `${req.user.name} mentioned you in ${where}: “${text.slice(0, 120)}${text.length > 120 ? '…' : ''}”`, link: `chat:${c.id}` });
-  }
+  const members = new Set(memberIds(c));
+  const mentioned = [...new Set(extractMentions(body))].filter((u) => members.has(u) && u !== req.user.id);
+  const where = c.kind === 'team' ? 'Everyone' : c.kind === 'group' ? (c.name || 'a group chat') : 'a direct message';
+  const text = body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1');
+  if (mentioned.length) notify(mentioned, { actorId: req.user.id, taskId: null, type: 'mention', message: `${req.user.name} mentioned you in ${where}: “${text.slice(0, 120)}${text.length > 120 ? '…' : ''}”`, link: `chat:${c.id}` });
   res.status(201).json(messageOut(m));
 });
 

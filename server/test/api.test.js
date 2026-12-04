@@ -103,6 +103,20 @@ test('team events can be scheduled, edited, filtered, and removed by their creat
   assert.ok(!(await call('ada', 'GET', '/events?from=2027-01-12T00:00&to=2027-01-13T00:00')).data.some((e) => e.id === id));
 });
 
+test('invitees respond and personal leave is visible with owner controls', async () => {
+  const made = await call('ada', 'POST', '/events', { title: 'Review', starts_at: '2027-02-08T10:00', ends_at: '2027-02-08T11:00', attendee_ids: [ids.ben] });
+  const id = made.data.id;
+  assert.equal(made.data.attendee_statuses[0].status, 'pending');
+  assert.equal((await call('cy', 'PATCH', `/events/${id}/response`, { status: 'accepted' })).status, 403);
+  assert.equal((await call('ben', 'PATCH', `/events/${id}/response`, { status: 'declined' })).data.attendee_statuses[0].status, 'declined');
+  assert.equal((await call('ada', 'PATCH', `/events/${id}`, { title: 'Review again' })).data.attendee_statuses[0].status, 'declined');
+  const leave = await call('ben', 'POST', '/events/leave', { starts_on: '2027-02-08', ends_on: '2027-02-10', label: 'Out of office' });
+  assert.equal(leave.status, 201);
+  assert.ok((await call('cy', 'GET', '/events/leave?from=2027-02-08&to=2027-02-11')).data.some((x) => x.id === leave.data.id));
+  assert.equal((await call('cy', 'DELETE', `/events/leave/${leave.data.id}`)).status, 403);
+  assert.equal((await call('ben', 'DELETE', `/events/leave/${leave.data.id}`)).status, 200);
+});
+
 test('events reject wall-clock times skipped by daylight saving', async () => {
   const created = await call('ada', 'POST', '/teams', { name: 'New York team', timezone: 'America/New_York' });
   assert.equal(created.status, 201);
@@ -592,9 +606,20 @@ test('messages: team chat, direct chats, groups, unread counts and privacy', asy
   let ben = (await call('ben', 'GET', '/conversations')).data.find((c) => c.id === dm.id);
   assert.equal(ben.unread, 1);
   assert.equal((await call('cy', 'GET', `/conversations/${dm.id}/messages`)).status, 404, 'others cannot read a direct chat');
+  assert.equal((await call('ben', 'POST', `/conversations/${everyone.id}/messages`, { body: 'Wrong chat', reply_to_id: sent.data.id })).status, 400);
+  assert.equal((await call('ben', 'POST', `/conversations/${dm.id}/messages`, { body: 'Bad target', reply_to_id: 'oops' })).status, 400);
+  const reply = await call('ben', 'POST', `/conversations/${dm.id}/messages`, { body: 'Sure', reply_to_id: sent.data.id, client_key: 'reply-k-1' });
+  assert.equal(reply.status, 201);
+  assert.equal(reply.data.reply.body, sent.data.body);
+  assert.equal((await call('ben', 'POST', `/conversations/${dm.id}/messages`, { body: 'Sure', reply_to_id: sent.data.id, client_key: 'reply-k-1' })).data.id, reply.data.id);
+  assert.equal((await call('ada', 'POST', `/conversations/${dm.id}/messages`, { body: 'Hijack', client_key: 'reply-k-1' })).status, 409);
   await call('ben', 'POST', `/conversations/${dm.id}/read`);
   ben = (await call('ben', 'GET', '/conversations')).data.find((c) => c.id === dm.id);
   assert.equal(ben.unread, 0);
+  assert.equal((await call('ada', 'DELETE', `/messages/${sent.data.id}`)).status, 200);
+  const loadedReply = (await call('ben', 'GET', `/conversations/${dm.id}/messages`)).data.find((x) => x.id === reply.data.id);
+  assert.equal(loadedReply.reply_to_id, sent.data.id);
+  assert.equal(loadedReply.reply, null, 'deleted target remains a safe placeholder');
   const group = (await call('ada', 'POST', '/conversations', { user_ids: [ids.ben, ids.cy], name: 'Launch crew' })).data;
   assert.equal(group.kind, 'group');
   assert.deepEqual(group.member_ids.sort(), [ids.ada, ids.ben, ids.cy].sort());
