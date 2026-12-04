@@ -357,7 +357,7 @@ function Thread({ c }) {
       <header className="ct-head">
         <button className="icon-btn ct-back" onClick={() => setRoute({ view: 'messages' })} aria-label="Back to chats"><Icon name="chevron" size={16} style={{ transform: 'rotate(180deg)' }} /></button>
         <ChatAvatar c={c} size={36} />
-        <div className="ct-title"><b>{title}</b><small>{c.kind === 'direct' ? (members.find((u) => u.id !== me.id)?.title || 'Direct message') : `${members.length} people`}</small></div>
+        <div className="ct-title"><b>{title}</b><small>{c.kind === 'direct' ? (members.find((u) => u.id !== me.id)?.title || 'Direct message') : `${members.length} ${members.length === 1 ? 'person' : 'people'}`}</small></div>
         {c.kind !== 'direct' && <AvatarStack ids={c.member_ids} size={24} max={5} />}
         {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: false })} title="Voice call" aria-label="Voice call"><Icon name="phone" size={17} /> <span className="ct-call-label">Call</span></button>}
         {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: true })} title="Video call" aria-label="Video call"><Icon name="video" size={17} /></button>}
@@ -399,7 +399,7 @@ function Thread({ c }) {
         {replying && !editing && <div className="ct-replying"><span>Replying to <b>{users[replying.user_id]?.name || 'Former member'}</b>: {replying.kind === 'file' ? `📎 ${replying.body}` : replying.body}</span><button className="btn ghost sm" onClick={() => setReplying(null)} aria-label="Cancel reply">Cancel</button></div>}
         <button className="icon-btn" title="Attach files" aria-label="Attach files" onClick={() => fileInput.current?.click()}><Icon name="paperclip" size={18} /></button>
         <input ref={fileInput} type="file" multiple hidden onChange={(e) => { sendFiles([...e.target.files]); e.target.value = ''; }} />
-        <textarea ref={composer} rows={1} enterKeyHint="enter" aria-label={`Message ${title}`} readOnly={savingEdit} maxLength={MAX_MESSAGE_LENGTH} placeholder={`Message ${title}${c.kind !== 'direct' ? ' · type @ to mention someone' : ''}`} value={text}
+        <textarea ref={composer} rows={1} enterKeyHint="enter" aria-label={`Message ${title}`} readOnly={savingEdit} maxLength={MAX_MESSAGE_LENGTH} placeholder="Write a message…" value={text}
           onChange={onType}
           onPaste={(e) => { const files = [...e.clipboardData.files]; if (files.length) { e.preventDefault(); sendFiles(files); } }}
           onKeyDown={(e) => {

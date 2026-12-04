@@ -106,7 +106,7 @@
   .workspace-shell .toasts { bottom: calc(var(--phone-nav) + 8px); }
 
   .workspace-shell .main:has(.chat.has-open) { padding-bottom: 0; }
-  .workspace-shell:has(.chat.has-open) :is(.phone-workspace,.topbar,.tabbar) { display: none; }
+  .workspace-shell:has(.chat.has-open) :is(.phone-workspace,.topbar,.tabbar,.page-tip) { display: none; }
   .workspace-shell .chat { margin: 0 var(--workspace-gutter) 10px; }
   .workspace-shell .chat.has-open { margin: 0; border: 0; border-radius: 0; }
   .workspace-shell .chat-list { border-inline-end: 0; }
@@ -125,11 +125,11 @@
   .workspace-shell .ct-head :is(button,.ct-back) { min-width: 44px; min-height: 44px; justify-content: center; padding: 0; flex: none; }
   .workspace-shell .ct-head .ct-call-label { display: none; }
   .workspace-shell .ct-title b { white-space: normal; overflow-wrap: anywhere; line-height: 1.16; }
-  .workspace-shell .ct-body { min-height: 0; padding: 8px 10px; overscroll-behavior: contain; }
+  .workspace-shell .ct-body { min-height: 0; padding: 8px 10px; overscroll-behavior: contain; background: color-mix(in srgb, var(--surface) 85%, var(--bg)); }
   .workspace-shell .ct-body .msg { gap: 5px; flex-wrap: wrap; }
   .workspace-shell .msg-main { min-width: 0; max-width: calc(100% - 81px); }
   .workspace-shell .msg-meta { flex-wrap: wrap; gap: 1px 6px; overflow-wrap: anywhere; }
-  .workspace-shell .msg.mine .msg-main { max-width: calc(100% - 48px); }
+  .workspace-shell .msg.mine .msg-main { max-width: calc(100% - 50px); }
   .workspace-shell .msg:not(.mine) .msg-av { width: 28px; }
   .workspace-shell .msg .bubble { max-width: 100%; overflow-wrap: anywhere; }
   .workspace-shell .msg .file-img img { max-width: 100%; height: auto; object-fit: contain; }
