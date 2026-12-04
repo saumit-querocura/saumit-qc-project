@@ -24,20 +24,53 @@ export function toTeamInstant(date, time, timeZone = 'UTC') {
 /** Interpret a draft without saving it. Missing or uncertain times stay in the title. */
 export function interpretSchedule(input, { referenceDate = new Date(), mode = 'task' } = {}) {
   const raw = String(input || '').trim();
-  const eventIntent = mode === 'event' || /^(?:schedule|book|plan|create|add)\b.*(?:\b(?:event|meeting|call)\b|\bfrom\b.+\bto\b)/i.test(raw);
-  const reminderIntent = !eventIntent && /^(?:please\s+)?remind\s+me\b/i.test(raw);
+  const clockWord = '(?:\\d{1,2}(?::\\d{2})?\\s*(?:a\\.?m\\.?|p\\.?m\\.?)|(?:[01]?\\d|2[0-3]):[0-5]\\d)';
+  const betweenTimes = new RegExp(`\\bbetween\\s+(${clockWord})\\s+and\\s+(${clockWord})`, 'i');
+  const normalized = raw.replace(betweenTimes, 'from $1 to $2');
+  const duration = normalized.match(/\bfor\s+(\d+(?:\.\d+)?)\s*(minutes?|mins?|hours?|hrs?)\b/i);
+  const durationMinutes = duration ? Number(duration[1]) * (/^h/i.test(duration[2]) ? 60 : 1) : 0;
+  const usableDuration = durationMinutes >= 1 && durationMinutes <= 1440;
+  // An event noun must be the object of the scheduling verb, not a modifier in "meeting notes".
+  const eventObject = /^(?:schedule|book|plan|create|add)\s+(?:(?:an?|the|team|design|project|client)\s+){0,3}(?:event|meeting|call|sync|appointment|session|workshop)\b(?=\s*(?:$|[.!?,;:]|(?:with|about|for|at|on|tomorrow|today|tonight|next|this|from|between|in)\b|\d))/i.test(normalized);
+  const parseText = usableDuration && (mode === 'event' || eventObject) ? normalized.replace(duration[0], '') : normalized;
+  const result = chrono.parse(parseText, referenceDate, { forwardDate: true })[0];
+  const betweenEvent = /^(?:team\s+)?(?:event|meeting|call|sync|appointment|session|workshop)\s+between\b/i.test(raw);
+  const eventIntent = mode === 'event' || eventObject || (/^(?:schedule|book|plan|create|add)\b/i.test(normalized) && (/\bfrom\b.+\b(?:to|until)\b/i.test(normalized) || Boolean(result?.end))) || (betweenEvent && Boolean(result?.end));
+  const reminderPrefix = /^(?:(?:(?:could|can|would)\s+you\s+)?(?:please\s+)?remind\s+me|set\s+(?:me\s+)?(?:an?\s+)?(?:reminder|alarm)|remember\s+to|(?:notify|alert)\s+me)\b/i;
+  const reminderIntent = !eventIntent && reminderPrefix.test(raw);
   const kind = eventIntent ? 'event' : reminderIntent ? 'reminder' : 'task';
-  const result = chrono.parse(raw, referenceDate, { forwardDate: true })[0];
-  const explicitClock = /\b\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\b|\b(?:[01]?\d|2[0-3]):[0-5]\d\b|\b(?:noon|midnight)\b|\bin\s+\d+\s+(?:minutes?|hours?)\b/i.test(result?.text || '');
+  const explicitClock = /\b\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\b|\b(?:[01]?\d|2[0-3]):[0-5]\d\b|\b(?:noon|midnight|tonight)\b|\bin\s+\d+\s+(?:minutes?|hours?)\b/i.test(result?.text || '');
   const hasTime = Boolean(result?.start.isCertain('hour') && explicitClock);
-  const hasRange = Boolean(result?.end?.isCertain('hour'));
+  const naturalEnd = result?.end?.isCertain('hour') ? result.end.date() : eventIntent && usableDuration && result?.start.isCertain('hour') ? new Date(result.start.date().getTime() + durationMinutes * 60_000) : null;
+  const hasRange = Boolean(naturalEnd);
   const durationOnly = /^\d+\s*(?:hours?|hrs?|minutes?|mins?|days?)\b/i.test(result?.text || '');
-  const canUse = result && !durationOnly && (kind === 'task' ? (!result.start.isCertain('hour') || hasTime) : hasTime) && (kind !== 'event' || hasRange);
-  let title = canUse ? clean(raw.slice(0, result.index) + ' ' + raw.slice(result.index + result.text.length)) : raw;
-  if (kind === 'reminder') title = clean(title.replace(/^(?:please\s+)?remind\s+me\s+(?:to\s+)?/i, ''));
-  if (kind === 'event' && canUse) title = clean(title.replace(/^(?:schedule|book|plan|create|add)\s+(?:(?:an?|the)\s+)?(?:event\s*)?/i, '').replace(/^(?:an?\s+)?event\b/i, ''));
+  const tail = result ? parseText.slice(result.index + result.text.length).trim() : '';
+  const safeTaskTail = /^(?:(?:please|thanks|thank you)\b)?[\s.,!?;:]*$/i.test(tail);
+  const canUse = result && !durationOnly && (kind !== 'task' || safeTaskTail) && (kind === 'task' ? (!result.start.isCertain('hour') || hasTime) : hasTime) && (kind !== 'event' || hasRange);
+  let title = canUse ? clean(parseText.slice(0, result.index) + ' ' + parseText.slice(result.index + result.text.length)) : raw;
+  if (canUse && kind === 'task') title = clean(title.replace(/\s+(?:please|thanks|thank you)$/i, ''));
+  if (canUse) title = clean(title.replace(/\b(?:at|by|before|on|from|between|until|to)$/i, ''));
+  if (kind === 'reminder') title = clean(title.replace(reminderPrefix, '').replace(/^\s*(?:to|about|for)\b/i, ''));
+  if (kind === 'event' && canUse) title = clean(title.replace(duration?.[0] || /$^/, '').replace(/^(?:schedule|book|plan|create|add)\s+(?:(?:an?|the)\s+)?(?:event\s*)?/i, '').replace(/^(?:an?\s+)?event\b/i, ''));
   if (!canUse) return { kind, title, date: null, time: null, end: null };
   const start = parts(result.start.date());
-  const end = hasRange ? parts(result.end.date()) : null;
+  const end = hasRange ? parts(naturalEnd) : null;
   return { kind, title, date: start.date, time: hasTime ? start.time : null, end: end ? `${end.date}T${end.time}` : null };
+}
+
+const shiftDay = (day, amount) => {
+  const date = new Date(`${day}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + amount);
+  return date.toISOString().slice(0, 10);
+};
+
+/** Explicit schedule controls win over natural language. A task range fills both endpoints. */
+export function resolveTaskSchedule({ natural, shortcutDueDate = null, when = {} }) {
+  if (when.touched) return { start_date: when.start_date || null, start_time: when.start_date ? when.start_time || null : null, due_date: when.due_date || null, due_time: when.due_time || null };
+  if (natural.kind === 'task' && natural.end) {
+    const endDate = natural.end.slice(0, 10);
+    const span = Math.round((Date.parse(`${endDate}T12:00:00Z`) - Date.parse(`${natural.date}T12:00:00Z`)) / 864e5);
+    return { start_date: shortcutDueDate ? shiftDay(shortcutDueDate, -span) : natural.date, start_time: natural.time, due_date: shortcutDueDate || endDate, due_time: natural.end.slice(11, 16) };
+  }
+  return { start_date: when.start_date || null, start_time: when.start_date ? when.start_time || null : null, due_date: shortcutDueDate || natural.date || when.due_date || null, due_time: natural.time || when.due_time || null };
 }
