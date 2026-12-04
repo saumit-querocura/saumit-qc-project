@@ -242,7 +242,10 @@
   .workspace-shell .bubble .file-chip { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   .workspace-shell .bubble .file-img { max-width: 100%; }
   .workspace-shell .msg.pending .bubble { max-width: min(100%, 42rem); }
-  .workspace-shell .cl-head .input, .workspace-shell .cl-head .search-box { min-width: 0; }
+  .workspace-shell .cl-head :is(.input, .search-box, .search-box input) { min-width: 0; }
+  .workspace-shell .cl-items { min-width: 0; grid-template-columns: minmax(0, 1fr); overflow-x: hidden; }
+  .workspace-shell .cl-items .cl-item { min-width: 0; }
+  .workspace-shell .cl-row .cl-prev { min-width: 0; }
 
   .workspace-shell .ct-compose {
     display: grid; grid-template-columns: minmax(0,1fr);
