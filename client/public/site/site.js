@@ -3,6 +3,19 @@
 (function () {
   document.documentElement.classList.add('js');
 
+  // Reveal sections as they enter the viewport without hiding content before JavaScript runs.
+  if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    var reveal = document.querySelectorAll('.landing .section-intro, .landing .day-step, .landing .playground, .landing .section .card, .landing .cta-in');
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add('is-visible');
+        observer.unobserve(entry.target);
+      });
+    }, { threshold: .08, rootMargin: '0px 0px -24px 0px' });
+    reveal.forEach(function (element) { element.classList.add('can-reveal'); observer.observe(element); });
+  }
+
   // Mobile menu
   var btn = document.querySelector('.menu-btn'), menu = document.getElementById('mobile-menu');
   if (btn && menu) {

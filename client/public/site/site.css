@@ -335,3 +335,34 @@ details p { margin: .65rem 0 0; max-width: 45rem; }
   .play-task.arrived { animation: none; }
   .play-meter progress::-webkit-progress-value, .play-move, .play-reset, .landing .day-step a span { transition: none; }
 }
+
+/* Motion follows the reading path, with color and depth drawn from the product. */
+.landing .hero { isolation: isolate; }
+.landing .hero::before { content: ''; position: absolute; z-index: -1; width: clamp(7rem, 19vw, 17rem); aspect-ratio: 1; top: 1rem; right: 0; border: clamp(1rem, 2.5vw, 2rem) solid #e5bb4d; border-radius: 50%; opacity: .55; }
+.landing .hero::after { content: ''; position: absolute; z-index: -1; width: clamp(3rem, 7vw, 6rem); aspect-ratio: 1; right: 18%; bottom: 1rem; background: #e98063; border-radius: 27% 73% 64% 36%; opacity: .55; }
+.landing .hero h1 em::after { height: .07em; background: #e5bb4d; }
+.landing .board-preview { transform: rotate(-1deg); box-shadow: 14px 18px 0 #d5ebd9, 0 28px 60px -30px #0d513c66; transition: transform .5s cubic-bezier(.2,.8,.2,1), box-shadow .5s ease; }
+.landing .board-preview:hover { transform: rotate(0) translateY(-5px); box-shadow: 10px 16px 0 #c9e4d0, 0 32px 70px -28px #0d513c77; }
+.landing .hero-foot a { transition: background .2s ease, color .2s ease, padding-left .2s ease; }
+.landing .hero-foot a:hover { padding-left: 1.15rem; }
+.landing .playground { box-shadow: 12px 12px 0 #e1eedc, 0 30px 70px -48px #0e533e88; }
+.landing .play-task, .landing .day-step, .landing .section .card { transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s ease, border-color .25s ease; }
+.landing .play-task:hover { transform: translateY(-4px) rotate(-.3deg); border-color: #43a78e; box-shadow: 0 9px 0 #cce8dc; }
+.landing .section .card:hover { transform: translateY(-4px); border-color: #dfad44; }
+.landing .btn { transition: transform .2s cubic-bezier(.2,.8,.2,1), background-color .2s ease, box-shadow .2s ease; }
+.landing .btn:hover { transform: translateY(-3px); box-shadow: 0 5px 0 #dca947; }
+.landing .btn:active { transform: translateY(0); box-shadow: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .landing .hero::before { animation: hero-orbit 14s ease-in-out infinite alternate; }
+  .landing .hero::after { animation: hero-float 8s ease-in-out infinite alternate; }
+  .landing .can-reveal { opacity: .72; transform: translateY(18px); }
+  .landing .can-reveal.is-visible { opacity: 1; transform: none; transition: opacity .65s ease, transform .65s cubic-bezier(.2,.8,.2,1); }
+  @keyframes hero-orbit { to { transform: translate(-14px, 18px) rotate(16deg); } }
+  @keyframes hero-float { to { transform: translate(12px, -16px) rotate(-14deg); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing .board-preview, .landing .hero-foot a, .landing .play-task, .landing .day-step, .landing .section .card, .landing .btn { transition: none; }
+  .landing .board-preview:hover, .landing .play-task:hover, .landing .section .card:hover, .landing .btn:hover { transform: none; }
+}
+@media (max-width: 53.99rem) { .landing .hero::before { right: 0; opacity: .28; } .landing .hero::after { display: none; } .landing .board-preview { transform: none; box-shadow: 7px 9px 0 #d5ebd9; } }
+@media (prefers-color-scheme: dark) { .landing .board-preview, .landing .board-preview:hover { box-shadow: 10px 14px 0 #215642; } .landing .playground { box-shadow: 10px 10px 0 #215642; } .landing .play-task:hover { box-shadow: 0 8px 0 #215642; } }
