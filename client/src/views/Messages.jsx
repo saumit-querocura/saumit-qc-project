@@ -8,9 +8,13 @@ import { Avatar, AvatarStack, Icon, Modal } from '../components/ui.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { startCall } from '../components/Calls.jsx';
 import { setFlag } from '../achievements.js';
+import './messages.css';
 
 const MAX_CALL = 8;
 const EMOJI = ['👍', '❤️', '😂', '🎉', '👀', '✅', '🙏', '😮'];
+const MAX_MESSAGE_LENGTH = 8000;
+const mergeMessages = (older, newer) => [...new Map([...older, ...newer].map(m => [m.id, m])).values()].sort((a, b) => a.id - b.id);
+
 export const fmtSize = (b) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
 const dayLabel = (iso) => {
   const d = new Date(iso), t = new Date();
@@ -45,10 +49,18 @@ const preview = (m, users, me) => {
 };
 
 export default function Messages() {
-  const { route, setRoute, conversationList, conversations, users, me, loadConversations } = useStore();
+  const { route, setRoute, conversationList, conversations, users, me, teamId, loadConversations } = useStore();
   const [newChat, setNewChat] = useState(false);
   const [q, setQ] = useState('');
-  useEffect(() => { loadConversations().catch(() => {}); }, [loadConversations]);
+  const [chatListStatus, setChatListStatus] = useState('loading');
+  const refreshChats = useCallback(async () => {
+    setChatListStatus('loading');
+    try {
+      await loadConversations();
+      setChatListStatus('ready');
+    } catch { setChatListStatus('error'); }
+  }, [loadConversations]);
+  useEffect(() => { refreshChats(); }, [refreshChats]);
   const openId = route.id || null;
   const open = conversations[openId];
   const list = conversationList.filter((c) => !q || chatTitle(c, users, me).toLowerCase().includes(q.toLowerCase()));
@@ -69,10 +81,12 @@ export default function Messages() {
               </span>
             </button>
           ))}
-          {!list.length && <div className="chat-empty"><span className="hint">No chats match.</span>{q && <button className="btn sm" onClick={() => setQ('')}>Clear search</button>}</div>}
+          {chatListStatus === 'error' && <div className="chat-status" role="status"><span>Could not refresh chats</span><button className="btn sm" onClick={refreshChats}>Retry chats</button></div>}
+          {!list.length && chatListStatus === 'loading' && <p className="chat-status hint" role="status">Loading chats…</p>}
+          {!list.length && chatListStatus === 'ready' && <div className="chat-empty"><span className="hint">{q ? 'No chats match.' : 'No chats yet.'}</span>{q && <button className="btn sm" onClick={() => setQ('')}>Clear search</button>}</div>}
         </div>
       </aside>
-      {open ? <Thread key={open.id} c={open} /> : (
+      {open ? <Thread key={`${teamId}:${open.id}`} c={open} /> : (
         <div className="chat-empty">
           <span className="zero-art"><Icon name="chat" size={30} /></span>
           <b>Messages</b>
@@ -117,7 +131,10 @@ function Thread({ c }) {
   const composer = useRef(null);
   const lastTyped = useRef(0);
   const reads = conversations[c.id]?.reads || c.reads || {};
-  const [msgs, setMsgs] = useState(null);
+  const [msgs, setMsgs] = useState([]);
+  const [historyStatus, setHistoryStatus] = useState('loading');
+  const historyRequest = useRef(false);
+  const olderRequest = useRef(false);
   const [more, setMore] = useState(true);
   const [pending, setPending] = useState([]); // { key, body, file, progress, error, queued }
   const [replying, setReplying] = useState(null);
@@ -125,13 +142,15 @@ function Thread({ c }) {
   useEffect(() => {
     outboxItems(teamId).then((l) => setPending((p) => [...p, ...l.filter((x) => x.kind === 'message' && x.ref === c.id && !p.some((y) => y.key === x.key)).map((x) => ({ key: x.key, body: x.body.body, reply_to_id: x.body.reply_to_id, queued: true }))])).catch(() => {});
     return onOutbox((ev) => {
-      if (ev.item?.kind !== 'message' || ev.item.ref !== c.id) return;
-      if (ev.type === 'sent') { setPending((p) => p.filter((x) => x.key !== ev.item.key)); if (ev.result?.id) setMsgs((list) => (list && !list.some((x) => x.id === ev.result.id) ? [...list, ev.result] : list)); }
+      if (ev.item?.kind !== 'message' || ev.item.team !== teamId || ev.item.ref !== c.id) return;
+      if (ev.type === 'sent') { setPending((p) => p.filter((x) => x.key !== ev.item.key)); if (ev.result?.id) setMsgs((list) => mergeMessages([ev.result], list)); }
       if (ev.type === 'failed') setPending((p) => p.map((x) => (x.key === ev.item.key ? { ...x, queued: false, error: ev.error } : x)));
     });
   }, [c.id, teamId]);
   const [text, setText] = useState('');
   const [editing, setEditing] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState('');
   const [drag, setDrag] = useState(false);
   const scroller = useRef(null);
   const atBottom = useRef(true);
@@ -144,25 +163,34 @@ function Thread({ c }) {
     let list;
     try {
       list = await api(`/conversations/${c.id}/messages${before ? `?before=${before}` : ''}`);
+      if (!Array.isArray(list)) throw new Error('Chat history was not available');
       if (!before) kvSet(`chat:${teamId}:${c.id}`, list).catch(() => {});
     } catch (e) {
       // Offline: the latest messages saved on this device
       const cached = !before && isNetworkError(e) ? await kvGet(`chat:${teamId}:${c.id}`) : null;
-      if (!cached) throw e;
-      setMsgs(cached); setMore(false);
-      return cached;
+      if (!Array.isArray(cached)) throw e;
+      setMsgs(m => mergeMessages(cached, m)); setMore(false);
+      return null;
     }
     setMore(list.length === 50);
-    setMsgs((m) => (before ? [...list, ...(m || [])] : list));
+    setMsgs(m => before ? mergeMessages(list, m) : mergeMessages(m, list));
     if (!before && list.length) markChatRead(c.id, list.at(-1).id);
     return list;
   }, [c.id, markChatRead, teamId]);
-  useEffect(() => { load().catch((e) => toast(e.message, 'error')); }, [load, toast]);
+  const refreshHistory = useCallback(async () => {
+    if (historyRequest.current) return;
+    historyRequest.current = true;
+    setHistoryStatus('loading');
+    try { setHistoryStatus((await load()) === null ? 'cached' : 'ready'); }
+    catch { setHistoryStatus('error'); }
+    finally { historyRequest.current = false; }
+  }, [load]);
+  useEffect(() => { refreshHistory(); }, [refreshHistory]);
 
   useEffect(() => subscribe(({ type, payload }) => {
     if (payload?.conversation_id !== c.id) return;
     if (type === 'message:new') {
-      setMsgs((m) => (m && !m.some((x) => x.id === payload.id) ? [...m, payload] : m));
+      setMsgs((m) => mergeMessages([payload], m));
       if (document.hasFocus()) markChatRead(c.id, payload.id);
     }
     if (type === 'message:updated') setMsgs((m) => m?.map((x) => (x.id === payload.id ? payload : x.reply_to_id === payload.id ? { ...x, reply: { id: payload.id, user_id: payload.user_id, kind: payload.kind, body: payload.body } } : x)));
@@ -216,11 +244,14 @@ function Thread({ c }) {
   const onScroll = async (e) => {
     const el = e.currentTarget;
     atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-    if (el.scrollTop < 60 && more && msgs?.length) {
+    if (el.scrollTop < 60 && more && historyStatus === 'ready' && msgs.length && !olderRequest.current) {
       const h = el.scrollHeight;
-      setMore(false);
-      await load(msgs[0].id).catch(() => {});
-      requestAnimationFrame(() => { el.scrollTop = el.scrollHeight - h; });
+      olderRequest.current = true;
+      try {
+        await load(msgs[0].id);
+        requestAnimationFrame(() => { el.scrollTop = el.scrollHeight - h; });
+      } catch { toast('Could not load older messages. Scroll up to retry.', 'error'); }
+      finally { olderRequest.current = false; }
     }
   };
 
@@ -230,17 +261,21 @@ function Thread({ c }) {
     atBottom.current = true;
     try {
       const m = await api(`/conversations/${c.id}/messages`, { method: 'POST', body: { body, client_key: key, reply_to_id: replyToId } });
-      setMsgs((list) => (list && !list.some((x) => x.id === m.id) ? [...list, m] : list));
+      if (!Number.isSafeInteger(m?.id) || m.conversation_id !== c.id) throw new Error('Could not confirm delivery');
+      setMsgs((list) => mergeMessages([m], list));
       setPending((p) => p.filter((x) => x.key !== key));
       setFlag(me.id, 'sentMessage');
     } catch (e) {
       if (isNetworkError(e)) {
-        await queue({ key, team: teamId, method: 'POST', path: `/conversations/${c.id}/messages`, body: { body, client_key: key, reply_to_id: replyToId }, kind: 'message', ref: c.id, label: 'message' });
-        setPending((p) => p.map((x) => (x.key === key ? { ...x, queued: true, error: null } : x)));
-        savedOffline();
-        return;
+        try {
+          await queue({ key, team: teamId, method: 'POST', path: `/conversations/${c.id}/messages`, body: { body, client_key: key, reply_to_id: replyToId }, kind: 'message', ref: c.id, label: 'message' });
+          setPending(p => p.map(x => x.key === key ? { ...x, queued: true, error: null } : x));
+          savedOffline();
+          return;
+        } catch { /* Keep the message visible for manual retry if it can't be queued. */ }
       }
-      setPending((p) => p.map((x) => (x.key === key ? { ...x, error: e.message } : x)));
+      const error = e.status >= 500 ? 'The server could not confirm delivery. You can retry safely.' : e.message;
+      setPending((p) => p.map((x) => (x.key === key ? { ...x, error } : x)));
     }
   };
   const sendFiles = async (files) => {
@@ -250,20 +285,33 @@ function Thread({ c }) {
       atBottom.current = true;
       try {
         const m = await uploadFile(`/conversations/${c.id}/files`, file, (progress) => setPending((p) => p.map((x) => (x.key === key ? { ...x, progress } : x))));
-        setMsgs((list) => (list && !list.some((x) => x.id === m.id) ? [...list, m] : list));
+        if (!Number.isSafeInteger(m?.id) || m.conversation_id !== c.id) throw new Error('Could not confirm delivery');
+        setMsgs((list) => mergeMessages([m], list));
         setPending((p) => p.filter((x) => x.key !== key));
       } catch (e) { setPending((p) => p.map((x) => (x.key === key ? { ...x, error: e.message } : x))); }
     }
   };
-  const submit = () => {
+  const submit = async () => {
     const body = text.trim();
-    if (!body) return;
+    if (!body || savingEdit || body.length > MAX_MESSAGE_LENGTH) return;
     if (editing) {
-      api(`/messages/${editing}`, { method: 'PATCH', body: { body } }).then((m) => setMsgs((l) => l.map((x) => (x.id === m.id ? m : x)))).catch((e) => toast(e.message, 'error'));
-      setEditing(null);
-    } else sendText(body, newKey(), replying?.id);
+      setSavingEdit(true);
+      setEditError('');
+      try {
+        const m = await api(`/messages/${editing}`, { method: 'PATCH', body: { body } });
+        setMsgs(list => list.map(x => x.id === m.id ? m : x));
+        setEditing(null);
+      } catch {
+        setEditError('Could not save your edit. Your text is still here.');
+        return;
+      } finally { setSavingEdit(false); }
+    } else {
+      sendText(body, newKey(), replying?.id);
+    }
     setReplying(null);
     setText('');
+    setMention(null);
+    if (composer.current) composer.current.style.height = '';
   };
   const remove = async (m) => {
     if (!(await confirmDelete({ title: 'Delete this message?', what: m.kind === 'file' ? m.body : m.body.slice(0, 140), removes: [m.kind === 'file' ? 'The message and its file, for everyone' : 'The message, for everyone in this chat'], backupNote: false }))) return;
@@ -303,19 +351,24 @@ function Thread({ c }) {
         {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: true })} title="Video call"><Icon name="video" size={14} /></button>}
       </header>
       <div className="ct-body" ref={scroller} onScroll={onScroll}>
-        {msgs === null && <div className="skeleton-list">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>}
-        {msgs?.length === 0 && !pending.length && <div className="ct-start"><ChatAvatar c={c} size={56} /><b>{title}</b><span className="hint">{c.kind === 'team' ? 'Everyone in the team is here. Say hello!' : 'This is the start of your conversation.'}</span></div>}
+        {historyStatus === 'loading' && !msgs.length && <div className="skeleton-list">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>}
+        {(historyStatus === 'error' || historyStatus === 'cached') && <div className="chat-status" role="status">
+          <span>{historyStatus === 'cached' ? 'Showing messages saved on this device' : 'Could not load messages'}</span>
+          <button className="btn sm" onClick={refreshHistory}>Retry loading messages</button>
+        </div>}
+        {historyStatus === 'ready' && !msgs.length && !pending.length && <div className="ct-start"><ChatAvatar c={c} size={56} /><b>{title}</b><span className="hint">{c.kind === 'team' ? 'Everyone in the team is here. Say hello!' : 'This is the start of your conversation.'}</span></div>}
         {rows.map((r) => (r.sep ? <div key={r.key} className="ct-day"><span>{r.sep}</span></div> : (
           <MessageRow key={r.key} m={r.m} grouped={r.grouped} users={users} me={me} onReact={(e) => react(r.m, e)} onTask={() => toTask(r.m)}
-            onReply={() => { setEditing(null); setReplying(r.m); composer.current?.focus(); }}
+            onReply={() => { if (savingEdit) return; setEditError(''); setEditing(null); setReplying(r.m); composer.current?.focus(); }}
             seen={r.m.id === lastMineId ? seenText : null}
-            onEdit={() => { setReplying(null); setEditing(r.m.id); setText(r.m.body); }} onDelete={() => remove(r.m)} canDelete={r.m.user_id === me.id || isAdmin} />
+            onEdit={() => { if (savingEdit) return; setEditError(''); setReplying(null); setEditing(r.m.id); setText(r.m.body); }} onDelete={() => remove(r.m)} canDelete={r.m.user_id === me.id || isAdmin} />
         )))}
         {pending.map((p) => (
           <div key={p.key} className="msg mine pending">
             <div className="bubble">
               {p.reply_to_id && <span className="msg-reply-preview">↳ Replying to message #{p.reply_to_id}</span>}
               {p.file ? <span className="file-chip"><Icon name="file" size={14} /> {p.file.name} · {p.error ? '' : `${Math.round((p.progress || 0) * 100)}%`}</span> : p.body}
+              {!p.file && !p.queued && !p.error && <span className="msg-queued" role="status">Sending…</span>}
               {p.queued && <span className="msg-queued">⏳ Will send when you're back online</span>}
               {p.error && <span className="msg-err">{p.error} {p.body && <button onClick={() => sendText(p.body, p.key, p.reply_to_id)}>Retry</button>} <button onClick={() => setPending((x) => x.filter((y) => y.key !== p.key))}>Dismiss</button></span>}
             </div>
@@ -329,16 +382,17 @@ function Thread({ c }) {
             {matches.map((u, i) => <button key={u.id} className={i === 0 ? 'hl' : ''} onMouseDown={(e) => { e.preventDefault(); pickMention(u); }}><Avatar user={u} size={20} /> {u.name}</button>)}
           </div>
         )}
-        {editing && <div className="ct-editing">Editing message <button className="btn ghost sm" onClick={() => { setEditing(null); setText(''); }}>Cancel</button></div>}
+        {editing && <div className="ct-editing">{savingEdit ? 'Saving edit…' : 'Editing message'} <button className="btn ghost sm" disabled={savingEdit} onClick={() => { setEditError(''); setEditing(null); setText(''); }}>Cancel</button></div>}
+        {editError && <div className="ct-editing" role="alert">{editError}</div>}
         {replying && !editing && <div className="ct-replying"><span>Replying to <b>{users[replying.user_id]?.name || 'Former member'}</b>: {replying.kind === 'file' ? `📎 ${replying.body}` : replying.body}</span><button className="btn ghost sm" onClick={() => setReplying(null)} aria-label="Cancel reply">Cancel</button></div>}
         <button className="icon-btn" title="Attach files" onClick={() => fileInput.current?.click()}><Icon name="paperclip" size={18} /></button>
         <input ref={fileInput} type="file" multiple hidden onChange={(e) => { sendFiles([...e.target.files]); e.target.value = ''; }} />
-        <textarea ref={composer} rows={1} placeholder={`Message ${title}${c.kind !== 'direct' ? ' · type @ to mention someone' : ''}`} value={text}
+        <textarea ref={composer} rows={1} aria-label={`Message ${title}`} readOnly={savingEdit} maxLength={MAX_MESSAGE_LENGTH} placeholder={`Message ${title}${c.kind !== 'direct' ? ' · type @ to mention someone' : ''}`} value={text}
           onChange={onType}
           onPaste={(e) => { const files = [...e.clipboardData.files]; if (files.length) { e.preventDefault(); sendFiles(files); } }}
-          onKeyDown={(e) => { if (mention && matches.length && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); pickMention(matches[0]); return; } if (e.key === 'Escape' && mention) { setMention(null); return; } if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } if (e.key === 'Escape' && editing) { setEditing(null); setText(''); } else if (e.key === 'Escape' && replying) setReplying(null); }} />
+          onKeyDown={(e) => { if (mention && matches.length && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); pickMention(matches[0]); return; } if (e.key === 'Escape' && mention) { setMention(null); return; } if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } if (e.key === 'Escape' && editing && !savingEdit) { setEditError(''); setEditing(null); setText(''); } else if (e.key === 'Escape' && replying) setReplying(null); }} />
         <VoiceButton label="Say your message" onText={(t) => setText((x) => addSpoken(x, t))} />
-        <button className="btn primary send-btn" disabled={!text.trim()} onClick={submit} title="Send (Enter)" aria-label="Send"><Icon name="send" size={16} /></button>
+        <button className="btn primary send-btn" disabled={savingEdit || !text.trim() || text.trim().length > MAX_MESSAGE_LENGTH} onClick={submit} title="Send (Enter)" aria-label="Send"><Icon name="send" size={16} /></button>
       </footer>
       {drag && <div className="drop-hint"><Icon name="paperclip" size={22} /> Drop files to send them to {title}</div>}
     </section>

@@ -21,7 +21,7 @@ jobs:
         run: |
           npm ci
           npm run build
-          node --test tests/alarm-state.test.mjs
+          node --test tests/alarm-state.test.mjs tests/brand-theme.test.mjs
           node --test ../desktop/test/alarm-window.test.cjs
       - name: Install browser test runner
         working-directory: client
@@ -37,8 +37,9 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:4173/home.html > /dev/null
+          npx playwright test tests/site-brand.spec.mjs --workers=2
           npx playwright test tests/site.spec.mjs --workers=2
-      - name: Run reminder alarm against an isolated team server
+      - name: Test alarms and chat against an isolated team server
         run: |
           npm ci --prefix server
           export QC_DATA_DIR="$(mktemp -d)"
@@ -49,8 +50,9 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:4174/api/health >/dev/null
+          (cd client && npx playwright test tests/workspace-theme.spec.mjs --workers=1)
           cd client
-          npx playwright test tests/alarm.spec.mjs --workers=1
+          npx playwright test tests/alarm.spec.mjs tests/messaging.spec.mjs --workers=1
       - uses: actions/upload-artifact@v4
         if: always()
         with:

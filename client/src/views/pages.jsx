@@ -8,7 +8,7 @@ import ImportCsv from '../components/ImportCsv.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { InviteModal } from '../components/Launch.jsx';
 import { BrandingSettings, inviteFromUrl, inviteLink, parseInviteCode, TeamMark, TeamSettings, Wordmark } from '../components/Teams.jsx';
-import { appName, PRODUCT } from '../brand.js';
+import { appName, brandPreset, hasTeamPalette, PRODUCT } from '../brand.js';
 import { startCall } from '../components/Calls.jsx';
 import { SecuritySettings, TeamSecurity } from '../components/Security.jsx';
 import { EaseSettings } from '../components/Ease.jsx';
@@ -225,7 +225,7 @@ function resizePhoto(file) {
 }
 
 // ---------------------------------------------------------------------------
-const ACCENTS = [['teal', '#136963', 'Teal'], ['violet', '#6b8050', 'Moss'], ['blue', '#2f7392', 'Blue'], ['coral', '#c65e4a', 'Coral'], ['amber', '#a77c33', 'Amber']];
+const ACCENTS = [['teal', '#087cc4', 'Agram'], ['violet', '#6b8050', 'Moss'], ['blue', '#2f7392', 'Blue'], ['coral', '#c65e4a', 'Coral'], ['amber', '#a77c33', 'Amber']];
 
 export function Achievements() {
   const { taskList, me } = useStore();
@@ -327,13 +327,21 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
             <div className="seg" style={{ justifySelf: 'start' }}>
               {[['light', 'Light', 'sun'], ['dark', 'Dark', 'moon'], ['system', 'System', 'settings']].map(([k, l, i]) => (
-                <button key={k} className={theme === k ? 'on' : ''} onClick={() => setTheme(k)}><Icon name={i} size={13} />{l}</button>
+                <button key={k} className={theme === k ? 'on' : ''} aria-pressed={theme === k} onClick={() => setTheme(k)}><Icon name={i} size={13} />{l}</button>
               ))}
             </div>
             <label className="field" style={{ justifySelf: 'start' }}>Language
               <select className="input sm" value={getLang()} onChange={(e) => setLang(e.target.value)} data-no-tr>{Object.entries(languages).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
             </label>
-            {team.brand?.primary ? <span className="hint">{team.name} uses its own colours, set by its admins.</span> : <div className="field">Accent colour
+            <div className="appearance-look">
+              <div><b>Workspace look</b><span className="hint">{brandPreset(team.brand)?.name || 'Custom'} · Set by team admins</span></div>
+              {isAdmin && <button type="button" className="btn sm" onClick={() => {
+                const target = document.getElementById('settings-branding');
+                target?.focus({ preventScroll: true });
+                target?.scrollIntoView({ block: 'start' });
+              }}>Change workspace look</button>}
+            </div>
+            {!hasTeamPalette(team.brand) && <div className="field">Personal accent
               <div className="accent-row">
                 {ACCENTS.map(([k, c, l]) => (
                   <button key={k} className={`accent-chip ${accent === k ? 'on' : ''}`} style={{ '--c': c }} onClick={() => setAccent(k)} aria-pressed={accent === k}><i />{l}</button>

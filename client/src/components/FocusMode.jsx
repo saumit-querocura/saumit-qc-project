@@ -5,6 +5,7 @@ import { fmtMinutes } from '../lib.js';
 import { Check, Icon } from './ui.jsx';
 import { chime, setFlag } from '../achievements.js';
 import { logoOf } from '../brand.js';
+import FocusMusic from './FocusMusic.jsx';
 
 const SESSIONS = [25, 50];
 
@@ -19,12 +20,7 @@ export default function FocusMode({ id, onClose }) {
   const [checklist, setChecklist] = useState([]);
   const started = useRef(false);
   const focusRef = useRef(null);
-  const audioRef = useRef(null);
-  const [music, setMusic] = useState(false);
-  const [musicError, setMusicError] = useState(false);
-  const [volume, setVolume] = useState(35);
   const [fullscreen, setFullscreen] = useState(false);
-  useEffect(() => { if (audioRef.current) audioRef.current.volume = volume / 100; }, [volume]);
   const entered = useRef(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -38,7 +34,7 @@ export default function FocusMode({ id, onClose }) {
     };
     document.addEventListener('fullscreenchange', change);
     el?.requestFullscreen?.().catch(() => {});
-    return () => { document.removeEventListener('fullscreenchange', change); audioRef.current?.pause(); if (document.fullscreenElement === el) document.exitFullscreen?.().catch(() => {}); };
+    return () => { document.removeEventListener('fullscreenchange', change); if (document.fullscreenElement === el) document.exitFullscreen?.().catch(() => {}); };
   }, []);
 
   const loadChecklist = () => api(`/tasks/${id}`).then((d) => setChecklist(d.checklist || [])).catch(() => {});
@@ -89,11 +85,6 @@ export default function FocusMode({ id, onClose }) {
     onClose();
   };
   const toggleItem = (c) => api(`/tasks/${id}/checklist/${c.id}`, { method: 'PATCH', body: { done: !c.done } }).then(loadChecklist);
-  const toggleMusic = async () => {
-    if (music) { audioRef.current?.pause(); setMusic(false); return; }
-    try { setMusicError(false); await audioRef.current?.play(); setMusic(true); }
-    catch { setMusicError(true); setMusic(false); }
-  };
   const r = 120, circ = 2 * Math.PI * r;
 
   return (
@@ -128,14 +119,7 @@ export default function FocusMode({ id, onClose }) {
             : <button className="btn lg primary" onClick={start}><Icon name="play" size={14} /> {finished ? 'Another session' : endsAt === null && started.current ? 'Resume' : 'Start focusing'}</button>}
           <button className="btn lg glass" onClick={done}><Icon name="check" size={15} /> Mark done</button>
         </div>
-        <div className="fm-music" aria-label="Focus music">
-          <audio ref={audioRef} src="/audio/hot-chocolate.mp3" loop preload="none" onError={() => { setMusic(false); setMusicError(true); }} />
-          <div className="fm-music-copy"><b>Lo-fi for a clear head</b><span>Hot Chocolate · Purrple Cat</span></div>
-          <button className="btn glass sm" onClick={toggleMusic} aria-pressed={music}><Icon name={music ? 'stop' : 'play'} size={14} /> {music ? 'Pause' : 'Play'}</button>
-          <label className="fm-volume">Volume <input type="range" min="0" max="100" value={volume} onChange={(e) => { const next = Number(e.target.value); setVolume(next); if (audioRef.current) audioRef.current.volume = next / 100; }} aria-label="Focus music volume" /></label>
-          <a href="https://commons.wikimedia.org/wiki/File:Purrple_Cat_-_Hot_Chocolate.ogg" target="_blank" rel="noopener noreferrer">CC BY 4.0 ↗</a>
-          {musicError && <span className="fm-music-error" role="status">Music could not play. Check your audio output and try again.</span>}
-        </div>
+        <FocusMusic sessionFinished={finished} />
         <p className="fm-hint">{fmtMinutes(task.tracked_minutes)} tracked on this task so far. Time in focus mode is added automatically.</p>
 
         {checklist.length > 0 && (

@@ -79,6 +79,30 @@ test('anyone can sign up and create a team (becoming its admin); others join wit
   assert.equal(dup.status, 409);
 });
 
+test('a notification failure cannot turn a saved chat message into a server error', async () => {
+  const dm = await call('ada', 'POST', '/conversations', { user_ids: [ids.ben] });
+  assert.equal(dm.status, 201);
+  const url = `/conversations/${dm.data.id}/messages`;
+  const pushLog = path.join(dataDir, 'push.log');
+  const backup = pushLog + '.saved';
+  if (fs.existsSync(pushLog)) fs.renameSync(pushLog, backup);
+  fs.mkdirSync(pushLog); // Fault injection in the test server's push sink only.
+  const payload = { body: 'Chat delivery test', client_key: 'chat-push-failure-test' };
+  try {
+    const sent = await call('ada', 'POST', url, payload);
+    const received = await call('ben', 'GET', url);
+    assert.equal(received.data.filter(m => m.body === payload.body).length, 1);
+    assert.equal(sent.status, 201, JSON.stringify(sent.data));
+    const retried = await call('ada', 'POST', url, payload);
+    assert.equal(retried.data.id, sent.data.id);
+    assert.equal((await call('ben', 'GET', url)).data.filter(m => m.body === payload.body).length, 1);
+    await call('ada', 'DELETE', `/messages/${sent.data.id}`);
+  } finally {
+    fs.rmdirSync(pushLog);
+    if (fs.existsSync(backup)) fs.renameSync(backup, pushLog);
+  }
+});
+
 test('requests without a valid session are rejected', async () => {
   assert.equal((await call(null, 'GET', '/tasks')).status, 401);
   const bad = await fetch(BASE + '/tasks', { headers: { Authorization: 'Bearer garbage' } });

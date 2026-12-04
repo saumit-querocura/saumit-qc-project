@@ -1,0 +1,214 @@
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+const {version} = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+
+const base = 'http://127.0.0.1:4174';
+const stage = (page) => page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--stage-bg').trim());
+const rgb = (hex) => 'rgb(' + hex.slice(1).match(/../g).map(x => parseInt(x, 16)).join(', ') + ')';
+const styles = (locator, prop) => locator.evaluate((el, name) => getComputedStyle(el)[name], prop);
+
+for (const mode of ['light', 'dark']) {
+  test(`workspace looks preview, save and reach app surfaces in ${mode}`, async ({ page, request }, info) => {
+    test.setTimeout(70_000);
+    const mobile = mode === 'dark';
+    await page.setViewportSize(mobile ? {width:390,height:844} : {width:1440,height:900});
+    await page.emulateMedia({colorScheme: mode, reducedMotion:'reduce'});
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const register = await request.post(base + '/api/auth/register', {data: {name:'Studio Owner',email:`theme-${mode}-${Date.now()}@test.invalid`,password:'silver kite orange'}});
+    expect(register.status()).toBe(201);
+    const {token} = await register.json();
+    const auth = {Authorization: 'Bearer ' + token};
+    const create = await request.post(base + '/api/teams', {headers:auth,data:{name:'Agram Design Studio',timezone:'UTC'}});
+    expect(create.ok()).toBeTruthy();
+    const {team} = await create.json();
+    const headers = {...auth, 'X-Team':String(team.id)};
+    const boot = await request.get(base+'/api/bootstrap',{headers});
+    expect(boot.ok()).toBeTruthy();
+    const {me} = await boot.json();
+    const task = await request.post(base + '/api/tasks',{headers,data:{title:'Review the launch brief',assignee_ids:[me.id]}});
+    expect(task.ok()).toBeTruthy();
+    await page.addInitScript(({token, team, me, mode, version}) => {
+      localStorage.setItem('qc.token', token);
+      localStorage.setItem('qc.team', String(team));
+      localStorage.setItem('qc.theme', mode);
+      localStorage.setItem('qc.accent','amber');
+      localStorage.setItem('qc.welcomed.'+me,'1');
+      localStorage.setItem('qc.seenVersion.'+me,version);
+      localStorage.setItem('qc.launchDone.'+team,'1');
+    }, {token,team:team.id,me:me.id,mode,version});
+    const afternoon = new Date();
+    afternoon.setHours(14, 0, 0, 0);
+    await page.clock.setFixedTime(afternoon);
+    await page.goto(base+'/app');
+    const welcome = page.locator('.home-hero');
+    await expect(welcome.getByRole('heading', {name:/Good afternoon.*Studio/})).toBeVisible();
+    const toggle = welcome.getByRole('button', {name:/background motion/});
+    const scene = welcome.locator('.welcome-scene');
+    const orbit = scene.locator('.welcome-orbit');
+    await expect(toggle).toBeHidden();
+    await expect(orbit).toHaveCSS('animation-name','none');
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await expect(toggle).toHaveAccessibleName('Pause background motion');
+    await expect(orbit).toHaveCSS('animation-play-state','running');
+    const firstFrame = await styles(orbit, 'transform');
+    await expect.poll(() => styles(orbit, 'transform')).not.toBe(firstFrame);
+    await toggle.focus();
+    await page.keyboard.press('Space');
+    await expect(toggle).toHaveAccessibleName('Resume background motion');
+    await expect(orbit).toHaveCSS('animation-play-state','paused');
+    await page.reload();
+    await expect(toggle).toHaveAccessibleName('Resume background motion');
+    await expect(orbit).toHaveCSS('animation-play-state','paused');
+    await toggle.click();
+    await expect(orbit).toHaveCSS('animation-play-state','running');
+    // A scrolled-out hero stops drawing until it returns to view.
+    await welcome.locator('xpath=..').evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await expect(scene).toHaveAttribute('data-active','false');
+    await expect(orbit).toHaveCSS('animation-play-state','paused');
+    await welcome.locator('xpath=..').evaluate(el => { el.scrollTop = 0; });
+    await expect(orbit).toHaveCSS('animation-play-state','running');
+    await page.emulateMedia({reducedMotion:'reduce'});
+    const defaultGradient = await styles(welcome,'backgroundImage');
+    expect(defaultGradient).toMatch(/linear-gradient\(118deg, rgb\(8, 27, 67\).*rgb\(20, 61, 130\).*rgb\(59, 45, 130\)/);
+    await expect(welcome.getByRole('progressbar',{name:'Daily progress'})).toHaveAttribute('aria-valuenow','0');
+    const originalViewport = page.viewportSize();
+    for (const width of [320, 390, 820, 1440]) {
+      await page.setViewportSize({width,height:originalViewport.height});
+      expect(await welcome.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `welcome at ${width}px`).toBe(true);
+      await expect(welcome.getByRole('button',{name:'Plan my day'})).toBeVisible();
+    }
+    await page.setViewportSize(originalViewport);
+    await page.screenshot({path:info.outputPath('Agram-welcome-'+mode+'.png'),animations:'disabled'});
+    const go = async (label) => {
+      if (mobile) {
+        const nav = page.locator('.tabbar');
+        if (['Home','Messages'].includes(label)) await nav.getByRole('button',{name:label,exact:true}).click();
+        else {
+          await nav.getByRole('button',{name:'More'}).click();
+          await page.locator('.more-sheet').getByRole('button',{name:label,exact:true}).click();
+        }
+      } else if (label === 'Settings') {
+        await page.locator('.sidebar-foot').getByTitle('Settings', {exact:true}).last().click();
+      } else {
+        await page.locator('.sidebar').getByRole('button',{name:label,exact:true}).click();
+      }
+    };
+    const settings = async () => {
+      await go('Settings');
+      await page.getByRole('button',{name:'Change workspace look'}).click();
+    };
+    const picker = page.getByRole('group',{name:'Workspace look',exact:true});
+    const choice = (label) => picker.getByRole('button',{name:label,exact:true});
+    const save = page.getByRole('button',{name:'Save branding',exact:true});
+    const original = await stage(page);
+    await settings();
+    await choice('Forest').click();
+    expect(await stage(page)).not.toBe(original);
+    await go('Home');
+    await expect.poll(() => stage(page)).toBe(original);
+    await settings();
+    await choice('Royal').click();
+    await page.getByRole('button',{name:'Discard changes',exact:true}).click();
+    await expect.poll(() => stage(page)).toBe(original);
+
+    const seen = {gradient: new Set(),stage: new Set(), app: new Set(), chat: new Set(), home: new Set(), calendar: new Set(), notebook: new Set()};
+    const picks = ['Forest','Sunset','Royal','Agram'];
+    for (const label of picks) {
+      await choice(label).click();
+      await expect(choice(label)).toHaveAttribute('aria-pressed','true');
+      const color = await stage(page);
+      const updated = page.waitForResponse(res => res.url().endsWith('/api/team') && res.request().method()==='PATCH');
+      await save.click();
+      expect((await updated).ok()).toBeTruthy();
+      await expect(save).toBeDisabled();
+      await expect.poll(() => stage(page)).toBe(color);
+      seen.stage.add(color);
+      seen.app.add(await styles(page.locator('body'),'backgroundColor'));
+
+      await page.getByRole('button',{name:'Try alarm',exact:true}).click();
+      const alarm = page.getByRole('dialog',{name:'Your alarm is ready'});
+      await expect(alarm).toBeVisible();
+      await expect(alarm).toHaveCSS('background-color', rgb(color));
+      await expect(alarm.locator('.alarm-dial')).not.toHaveCSS('background-color', rgb(color));
+      await alarm.getByRole('button',{name:/Dismiss/}).click();
+      await expect(alarm).toBeHidden();
+
+      await go('Home');
+      seen.home.add(await styles(welcome,'backgroundColor'));
+      seen.gradient.add(await styles(welcome,'backgroundImage'));
+      if (label === (mobile ? 'Royal' : 'Forest')) await page.screenshot({path: info.outputPath('Agram-'+label+'.png'), animations:'disabled'});
+      await go('Messages');
+      await expect(page.locator('.chat-list')).toBeVisible();
+      seen.chat.add(await styles(page.locator('.chat-list'),'backgroundColor'));
+      await go('Events');
+      await expect(page.locator('.events-calendar')).toBeVisible();
+      seen.calendar.add(await styles(page.locator('.events-dow').first(),'backgroundColor'));
+      await go('Notebooks');
+      const newNotebook = page.getByRole('button',{name:'New notebook',exact:true}).first();
+      await expect(newNotebook).toBeVisible();
+      seen.notebook.add(await styles(newNotebook,'backgroundColor'));
+      await settings();
+    }
+    for (const [surface, colors] of Object.entries(seen)) expect(colors.size, surface).toBe(picks.length);
+    await page.reload();
+    await expect(page.locator('.home-hero')).toBeVisible();
+    await expect.poll(() => stage(page)).toBe(original);
+    await go('Team board');
+    await page.getByText('Review the launch brief',{exact:true}).first().click();
+    await page.getByRole('button',{name:'Focus',exact:true}).click();
+    const focus = page.getByRole('dialog',{name:'Focus mode'});
+    await expect(focus).toHaveCSS('background-color',rgb(original));
+    const radio = focus.getByRole('region',{name:'Focus music'});
+    const audio = radio.locator('audio');
+    const play = radio.getByRole('button',{name:'Play focus music'});
+    const pause = radio.getByRole('button',{name:'Pause focus music'});
+    const slider = radio.getByRole('slider',{name:'Focus music volume'});
+    await expect(radio.getByText('Cloud Watching',{exact:true})).toBeVisible();
+    await expect(radio.getByRole('link',{name:/CC BY 4.0/})).toHaveAttribute('href','https://creativecommons.org/licenses/by/4.0/');
+    expect(await audio.evaluate(el => el.paused && !el.currentSrc)).toBe(true);
+    await expect(slider).toHaveValue('35');
+    await slider.fill('24');
+    await play.click();
+    await expect(pause).toBeVisible();
+    await expect.poll(() => audio.evaluate(el => el.currentTime)).toBeGreaterThan(0);
+    expect(await audio.evaluate(el => el.duration > 150 && el.volume === .24)).toBe(true);
+    await radio.getByRole('button',{name:'Mute music',exact:true}).click();
+    expect(await audio.evaluate(el => el.muted)).toBe(true);
+    await radio.getByRole('button',{name:'Unmute music',exact:true}).click();
+    expect(await audio.evaluate(el => !el.muted && el.volume === .24)).toBe(true);
+    await audio.evaluate(el => { el.currentTime = el.duration - .1; });
+    await expect(radio.getByText('Hot Chocolate',{exact:true})).toBeVisible();
+    await expect.poll(() => audio.evaluate(el => el.currentSrc)).toContain('hot-chocolate.mp3');
+    await radio.getByRole('button',{name:'Next track',exact:true}).click();
+    await expect(radio.getByText('Comfy',{exact:true})).toBeVisible();
+    await expect.poll(() => audio.evaluate(el => el.currentTime)).toBeGreaterThan(0);
+    await pause.click();
+    await expect(play).toBeVisible();
+    expect(await audio.evaluate(el => el.paused)).toBe(true);
+    await radio.getByRole('button',{name:'Previous track',exact:true}).click();
+    expect(await audio.evaluate(el => el.paused)).toBe(true);
+    const hasOverflow = await radio.evaluate(el => el.scrollWidth > el.clientWidth + 1);
+    expect(hasOverflow).toBe(false);
+    await focus.getByRole('button',{name:/Exit/}).click();
+    await expect(focus).toBeHidden();
+    await page.getByRole('button',{name:'Focus',exact:true}).click();
+    await expect(slider).toHaveValue('24');
+    await expect(play).toBeVisible();
+    await focus.getByRole('button',{name:/Exit/}).click();
+    await expect(focus).toBeHidden();
+    await page.reload();
+    await expect(welcome).toBeVisible();
+    await welcome.getByRole('button',{name:'Plan my day'}).click();
+    await expect(page.getByRole('heading',{name:'My Day', exact:true})).toBeVisible();
+    await go('Home');
+    await page.locator('.focus-list').getByRole('button',{name:'Mark done',exact:true}).first().click();
+    await expect(welcome.getByRole('progressbar',{name:'Daily progress'})).toHaveAttribute('aria-valuenow','1');
+    await expect(welcome.locator('.welcome-meter .on')).toHaveCount(1);
+    expect(errors).toEqual([]);
+    await page.reload();
+    await expect(page.locator('.home-hero')).toBeVisible();
+    await page.screenshot({path: info.outputPath('workspace-'+mode+'.png'), animations:'disabled'});
+  });
+}

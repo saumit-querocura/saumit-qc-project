@@ -225,18 +225,25 @@ function postMessage(c, userId, { kind = 'text', body = '', data = {}, clientKey
   if (userId) db.prepare('INSERT INTO conversation_members (conversation_id, user_id, last_read_id) VALUES (?, ?, ?) ON CONFLICT(conversation_id, user_id) DO UPDATE SET last_read_id = excluded.last_read_id').run(c.id, userId, Number(info.lastInsertRowid));
   return db.prepare('SELECT * FROM messages WHERE id = ?').get(Number(info.lastInsertRowid));
 }
-function announce(c, m) {
-  toMembers(c, 'message:new', messageOut(m));
-  for (const uid of memberIds(c)) if (uid !== m.user_id) sendToUser(uid, 'team:activity', { team_id: currentTeamId() });
+// Message delivery is acknowledged independently of optional realtime and push work.
+function messageSideEffect(channel, messageId, effect) {
+  try { effect(); } catch (error) {
+    console.warn('Chat notification failed', { channel, messageId, code: error?.code || error?.name });
+  }
+}
+
+function announce(c, m, out = messageOut(m)) {
+  messageSideEffect('realtime', m.id, () => toMembers(c, 'message:new', out));
+  const recipients = memberIds(c).filter((uid) => uid !== m.user_id);
+  for (const uid of recipients) messageSideEffect('team activity', m.id, () => sendToUser(uid, 'team:activity', { team_id: currentTeamId() }));
   if (m.kind === 'call' || !m.user_id) return;
   // People who aren't in Agram get a system notification for the new message
   const team = currentTeam();
   const who = db.prepare('SELECT name FROM users WHERE id = ?').get(m.user_id)?.name || 'Someone';
   const where = c.kind === 'team' ? ' in Everyone' : c.kind === 'group' ? ` in ${c.name || 'a group'}` : '';
   const text = m.kind === 'file' ? `📎 ${m.body}` : m.body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1');
-  for (const u of memberIds(c)) {
-    if (u === m.user_id) continue;
-    pushToUser(u, { kind: 'message', title: `${who}${where}`, body: text.slice(0, 200), team_id: team.id, team_name: team.name, conversation_id: c.id, tag: `chat-${team.id}-${c.id}` }, { teamId: team.id });
+  for (const u of recipients) {
+    messageSideEffect('push', m.id, () => pushToUser(u, { kind: 'message', title: `${who}${where}`, body: text.slice(0, 200), team_id: team.id, team_name: team.name, conversation_id: c.id, tag: `chat-${team.id}-${c.id}` }, { teamId: team.id }));
   }
 }
 
@@ -257,15 +264,21 @@ r.post('/conversations/:id/messages', (req, res) => {
     replyToId = Number(req.body.reply_to_id);
     if (!Number.isSafeInteger(replyToId) || replyToId <= 0 || !db.prepare('SELECT 1 FROM messages WHERE id = ? AND conversation_id = ?').get(replyToId, c.id)) return bad(res, 'Reply target not found', 400);
   }
-  const m = postMessage(c, req.user.id, { body, clientKey, replyToId });
-  announce(c, m);
-  // @mentions reach the person's Inbox (and a desktop notification), even in busy group chats
-  const members = new Set(memberIds(c));
-  const mentioned = [...new Set(extractMentions(body))].filter((u) => members.has(u) && u !== req.user.id);
-  const where = c.kind === 'team' ? 'Everyone' : c.kind === 'group' ? (c.name || 'a group chat') : 'a direct message';
-  const text = body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1');
-  if (mentioned.length) notify(mentioned, { actorId: req.user.id, taskId: null, type: 'mention', message: `${req.user.name} mentioned you in ${where}: “${text.slice(0, 120)}${text.length > 120 ? '…' : ''}”`, link: `chat:${c.id}` });
-  res.status(201).json(messageOut(m));
+  const { m, out } = tx(() => {
+    const m = postMessage(c, req.user.id, { body, clientKey, replyToId });
+    return { m, out: messageOut(m) };
+  });
+  res.status(201).json(out);
+  messageSideEffect('fan-out', m.id, () => announce(c, m, out));
+  // @mentions reach the person's Inbox, independently of the send acknowledgment.
+  messageSideEffect('mention', m.id, () => {
+    const members = new Set(memberIds(c));
+    const mentioned = [...new Set(extractMentions(body))].filter((u) => members.has(u) && u !== req.user.id);
+    if (!mentioned.length) return;
+    const where = c.kind === 'team' ? 'Everyone' : c.kind === 'group' ? (c.name || 'a group chat') : 'a direct message';
+    const text = body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1');
+    notify(mentioned, { actorId: req.user.id, taskId: null, type: 'mention', message: `${req.user.name} mentioned you in ${where}: “${text.slice(0, 120)}${text.length > 120 ? '…' : ''}”`, link: `chat:${c.id}` });
+  });
 });
 
 r.post('/conversations/:id/files', upload, (req, res) => {
@@ -278,8 +291,9 @@ r.post('/conversations/:id/files', upload, (req, res) => {
     m = postMessage(c, req.user.id, { kind: 'file', body: f.name });
     db.prepare('INSERT INTO attachments (message_id, user_id, name, mime, size, stored) VALUES (?, ?, ?, ?, ?, ?)').run(m.id, req.user.id, f.name, f.mime, f.size, f.stored);
   });
-  announce(c, m);
-  res.status(201).json(messageOut(m));
+  const out = messageOut(m);
+  res.status(201).json(out);
+  messageSideEffect('fan-out', m.id, () => announce(c, m, out));
 });
 
 r.post('/conversations/:id/read', (req, res) => {
