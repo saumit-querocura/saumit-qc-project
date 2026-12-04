@@ -7,7 +7,7 @@ import { parseQuickAdd, PRIORITY, STATUS, STATUSES, dueInfo } from '../lib.js';
 import { Avatar, Icon, LabelChip, Modal, Picker, PriorityBadge, StatusPill, Swatches, useUserOptions, priorityOptions } from './ui.jsx';
 import { confirmDelete } from './ConfirmDelete.jsx';
 import { DueReminders, ScheduleEditor } from './Schedule.jsx';
-import { interpretSchedule, teamReferenceDate, toTeamInstant } from '../smart-schedule.js';
+import { interpretSchedule, resolveTaskSchedule, teamReferenceDate, toTeamInstant } from '../smart-schedule.js';
 
 /** New-task dialog with smart syntax: @person #label !priority ^due +project ~estimate */
 export function QuickAdd({ preset = {}, onClose, onEvent }) {
@@ -26,21 +26,19 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
   const [remind, setRemind] = useState([]);
   const parsed = useMemo(() => parseQuickAdd(text, { users: userList, labels: labelList, projects: projectList }), [text, userList, labelList, projectList]);
   const natural = useMemo(() => interpretSchedule(parsed.title, { referenceDate: teamReferenceDate(team.timezone) }), [parsed.title, team.timezone]);
-  const reminderDate = when.touched ? when.due_date : (parsed.due_date || natural.date || when.due_date);
-  const reminderTime = when.touched ? when.due_time : natural.time;
+  const timing = resolveTaskSchedule({ natural, shortcutDueDate: parsed.due_date, when });
+  const reminderDate = timing.due_date;
+  const reminderTime = timing.due_time;
   const reminderInstant = reminderDate && reminderTime ? toTeamInstant(reminderDate, reminderTime, team.timezone) : null;
-  const timeValid = !reminderDate || !reminderTime || Boolean(reminderInstant);
+  const startInstant = timing.start_date && timing.start_time ? toTeamInstant(timing.start_date, timing.start_time, team.timezone) : null;
+  const timeValid = (!reminderDate || !reminderTime || Boolean(reminderInstant)) && (!timing.start_date || !timing.start_time || Boolean(startInstant));
   const reminderValid = natural.kind !== 'reminder' || (reminderInstant && reminderInstant.getTime() > Date.now());
   const data = {
     ...parsed,
     title: natural.title,
     project_id: parsed.project_id ?? preset.project_id ?? null,
-    // Typed shortcuts (^fri) fill the date unless one was picked below
-    due_date: when.touched ? when.due_date : (parsed.due_date ?? natural.date ?? when.due_date ?? null),
-    start_date: when.start_date || null,
-    start_time: when.start_date ? when.start_time || null : null,
-    due_time: when.touched ? when.due_time || null : natural.time || null,
-    due_reminders: (when.touched ? when.due_date : (parsed.due_date ?? natural.date ?? when.due_date)) ? remind : [], // only with a deadline
+    ...timing,
+    due_reminders: timing.due_date ? remind : [], // only with a deadline
     assignee_ids: [...new Set([...(picked ?? preset.assignee_ids ?? (natural.kind === 'reminder' ? [me.id] : [])), ...parsed.assignee_ids])],
     priority: prio || parsed.priority || 'medium',
     status,
@@ -83,12 +81,13 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
         </div>
       )}
       <div className="qa-title-row">
-      <input autoFocus className="input" aria-label="Task title" style={{ fontSize: 16, padding: '12px 14px' }} placeholder={tpl ? `Title (leave empty for “${tpl.data.title || tpl.name}”)  e.g. Onboard Ana @maria ^fri` : 'What needs to be done?  e.g. Prepare patient report @maria #ops !high ^fri'}
+      <input autoFocus className="input" aria-label="Task title" style={{ fontSize: 16, padding: '12px 14px' }} placeholder={tpl ? `Title (leave empty for “${tpl.data.title || tpl.name}”)  e.g. Onboard Ana @maria ^fri` : 'Try “Finish report tomorrow at 6pm” or “Remind me to call Ana at 7pm”'}
         value={text} onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(e.shiftKey); } }} />
         <VoiceButton label="Say the task" onText={(t) => setText((x) => addSpoken(x, t))} />
       </div>
       <div className="qa-preview">
+        {(natural.kind !== 'task' || natural.title !== parsed.title) && <span className="chip"><Icon name={natural.kind === 'event' ? 'calendar' : natural.kind === 'reminder' ? 'clock' : 'check'} size={11} /> {natural.kind === 'event' ? 'Event' : natural.kind === 'reminder' ? 'Reminder' : 'Task'}{natural.title && natural.title !== parsed.title ? `: “${natural.title}”` : ''}</span>}
         <StatusPill status={status} />
         <PriorityBadge priority={data.priority} />
         {data.assignee_ids.map((id) => <span key={id} className="chip"><Avatar user={users[id]} size={16} /> {users[id]?.name}</span>)}
@@ -120,7 +119,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
           renderButton={() => <button className="btn sm tinted" title="How urgent is this?"><PriorityBadge priority={data.priority} /> <Icon name="chevron" size={11} style={{ transform: 'rotate(90deg)' }} /></button>} />
         <span className="hint" style={{ fontWeight: 400 }}>{{ urgent: 'Drop everything: it needs doing now', high: 'Important, soon', medium: 'Normal priority', low: 'Whenever there is time' }[data.priority]}</span>
       </div>
-      {natural.kind !== 'event' && <ScheduleEditor key={when.touched ? 'w' : `p-${data.due_date || ''}-${data.due_time || ''}`} value={{ ...when, due_date: data.due_date, due_time: data.due_time }} onChange={(v) => setWhen({ ...v, touched: true })} />}
+      {natural.kind !== 'event' && <ScheduleEditor key={when.touched ? 'w' : `p-${data.start_date || ''}-${data.start_time || ''}-${data.due_date || ''}-${data.due_time || ''}`} value={{ ...when, start_date: data.start_date, start_time: data.start_time, due_date: data.due_date, due_time: data.due_time }} onChange={(v) => setWhen({ ...v, touched: true })} />}
       <DueReminders value={remind} dueDate={data.due_date} dueTime={data.due_time} onChange={setRemind} />
       {more && <textarea className="textarea" placeholder="Details…" value={desc} onChange={(e) => setDesc(e.target.value)} />}
       {othersAssigned.length > 0 && (
