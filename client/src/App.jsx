@@ -27,7 +27,7 @@ import { CallLayer } from './components/Calls.jsx';
 import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx';
 import { inviteFromUrl, TeamGate, TeamSwitcher } from './components/Teams.jsx';
 import { HelpCentre, PageTip } from './components/Onboarding.jsx';
-import { logoOf, useDark, useTeamBrand } from './brand.js';
+import { hasTeamPalette, logoOf, useDark, useTeamBrand } from './brand.js';
 
 function useAccent(branded) {
   const read = () => { try { return localStorage.getItem('qc.accent') || 'teal'; } catch { return 'teal'; } };
@@ -55,7 +55,7 @@ function useTheme() {
 export default function App() {
   const store = useStore();
   const [theme, setTheme] = useTheme();
-  const branded = !!store.team?.brand?.primary;
+  const branded = hasTeamPalette(store.team?.brand);
   const [accent, setAccent] = useAccent(branded);
   useTeamBrand(store.authed && store.teamId && store.loaded ? store.team : null);
   // An invite link opened while already signed in: offer to join that team first.

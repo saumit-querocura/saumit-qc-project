@@ -1,0 +1,128 @@
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+const {version} = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+
+const base = 'http://127.0.0.1:4174';
+const stage = (page) => page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--stage-bg').trim());
+const rgb = (hex) => 'rgb(' + hex.slice(1).match(/../g).map(x => parseInt(x, 16)).join(', ') + ')';
+const styles = (locator, prop) => locator.evaluate((el, name) => getComputedStyle(el)[name], prop);
+
+for (const mode of ['light', 'dark']) {
+  test(`workspace looks preview, save and reach app surfaces in ${mode}`, async ({ page, request }, info) => {
+    test.setTimeout(70_000);
+    const mobile = mode === 'dark';
+    await page.setViewportSize(mobile ? {width:390,height:844} : {width:1440,height:900});
+    await page.emulateMedia({colorScheme: mode, reducedMotion:'reduce'});
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const register = await request.post(base + '/api/auth/register', {data: {name:'Studio Owner',email:`theme-${mode}-${Date.now()}@test.invalid`,password:'silver kite orange'}});
+    expect(register.status()).toBe(201);
+    const {token} = await register.json();
+    const auth = {Authorization: 'Bearer ' + token};
+    const create = await request.post(base + '/api/teams', {headers:auth,data:{name:'Agram Design Studio',timezone:'UTC'}});
+    expect(create.ok()).toBeTruthy();
+    const {team} = await create.json();
+    const headers = {...auth, 'X-Team':String(team.id)};
+    const boot = await request.get(base+'/api/bootstrap',{headers});
+    expect(boot.ok()).toBeTruthy();
+    const {me} = await boot.json();
+    const task = await request.post(base + '/api/tasks',{headers,data:{title:'Review the launch brief',assignee_ids:[me.id]}});
+    expect(task.ok()).toBeTruthy();
+    await page.addInitScript(({token, team, me, mode, version}) => {
+      localStorage.setItem('qc.token', token);
+      localStorage.setItem('qc.team', String(team));
+      localStorage.setItem('qc.theme', mode);
+      localStorage.setItem('qc.accent','amber');
+      localStorage.setItem('qc.welcomed.'+me,'1');
+      localStorage.setItem('qc.seenVersion.'+me,version);
+      localStorage.setItem('qc.launchDone.'+team,'1');
+    }, {token,team:team.id,me:me.id,mode,version});
+    await page.goto(base+'/app');
+    await expect(page.locator('.home-hero')).toBeVisible();
+    const go = async (label) => {
+      if (mobile) {
+        const nav = page.locator('.tabbar');
+        if (['Home','Messages'].includes(label)) await nav.getByRole('button',{name:label,exact:true}).click();
+        else {
+          await nav.getByRole('button',{name:'More'}).click();
+          await page.locator('.more-sheet').getByRole('button',{name:label,exact:true}).click();
+        }
+      } else if (label === 'Settings') {
+        await page.locator('.sidebar-foot').getByTitle('Settings', {exact:true}).last().click();
+      } else {
+        await page.locator('.sidebar').getByRole('button',{name:label,exact:true}).click();
+      }
+    };
+    const settings = async () => {
+      await go('Settings');
+      await page.getByRole('button',{name:'Change workspace look'}).click();
+    };
+    const picker = page.getByRole('group',{name:'Workspace look',exact:true});
+    const choice = (label) => picker.getByRole('button',{name:label,exact:true});
+    const save = page.getByRole('button',{name:'Save branding',exact:true});
+    const original = await stage(page);
+    await settings();
+    await choice('Forest').click();
+    expect(await stage(page)).not.toBe(original);
+    await go('Home');
+    await expect.poll(() => stage(page)).toBe(original);
+    await settings();
+    await choice('Royal').click();
+    await page.getByRole('button',{name:'Discard changes',exact:true}).click();
+    await expect.poll(() => stage(page)).toBe(original);
+
+    const seen = {stage: new Set(), app: new Set(), chat: new Set(), home: new Set(), calendar: new Set(), notebook: new Set()};
+    const picks = ['Forest','Sunset','Royal','Agram'];
+    for (const label of picks) {
+      await choice(label).click();
+      await expect(choice(label)).toHaveAttribute('aria-pressed','true');
+      const color = await stage(page);
+      const updated = page.waitForResponse(res => res.url().endsWith('/api/team') && res.request().method()==='PATCH');
+      await save.click();
+      expect((await updated).ok()).toBeTruthy();
+      await expect(save).toBeDisabled();
+      await expect.poll(() => stage(page)).toBe(color);
+      seen.stage.add(color);
+      seen.app.add(await styles(page.locator('body'),'backgroundColor'));
+
+      await page.getByRole('button',{name:'Try alarm',exact:true}).click();
+      const alarm = page.getByRole('dialog',{name:'Your alarm is ready'});
+      await expect(alarm).toBeVisible();
+      await expect(alarm).toHaveCSS('background-color', rgb(color));
+      await expect(alarm.locator('.alarm-dial')).not.toHaveCSS('background-color', rgb(color));
+      await alarm.getByRole('button',{name:/Dismiss/}).click();
+      await expect(alarm).toBeHidden();
+
+      await go('Home');
+      seen.home.add(await styles(page.locator('.home-hero'),'backgroundColor'));
+      if (label === (mobile ? 'Royal' : 'Forest')) await page.screenshot({path: info.outputPath('Agram-'+label+'.png'), animations:'disabled'});
+      await go('Messages');
+      await expect(page.locator('.chat-list')).toBeVisible();
+      seen.chat.add(await styles(page.locator('.chat-list'),'backgroundColor'));
+      await go('Events');
+      await expect(page.locator('.events-calendar')).toBeVisible();
+      seen.calendar.add(await styles(page.locator('.events-dow').first(),'backgroundColor'));
+      await go('Notebooks');
+      const newNotebook = page.getByRole('button',{name:'New notebook',exact:true}).first();
+      await expect(newNotebook).toBeVisible();
+      seen.notebook.add(await styles(newNotebook,'backgroundColor'));
+      await settings();
+    }
+    for (const [surface, colors] of Object.entries(seen)) expect(colors.size, surface).toBe(picks.length);
+    await page.reload();
+    await expect(page.locator('.home-hero')).toBeVisible();
+    await expect.poll(() => stage(page)).toBe(original);
+    await go('Team board');
+    await page.getByText('Review the launch brief',{exact:true}).first().click();
+    await page.getByRole('button',{name:'Focus',exact:true}).click();
+    const focus = page.getByRole('dialog',{name:'Focus mode'});
+    await expect(focus).toHaveCSS('background-color',rgb(original));
+    await focus.getByRole('button',{name:/Exit/}).click();
+    await expect(focus).toBeHidden();
+    expect(errors).toEqual([]);
+    await page.reload();
+    await expect(page.locator('.home-hero')).toBeVisible();
+    await page.screenshot({path: info.outputPath('workspace-'+mode+'.png'), animations:'disabled'});
+  });
+}
