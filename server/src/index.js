@@ -368,6 +368,20 @@ app.post('/api/product-stats/windows', (req, res) => {
 });
 
 app.get('/api/me', (req, res) => res.json({ ...publicUser(req.account), teams: teamList(req.account.id) }));
+app.get('/api/me/appearance', (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  const theme = accounts.prepare('SELECT theme FROM account_appearance WHERE account_id = ?').get(req.account.id)?.theme ?? null;
+  res.json({ theme });
+});
+app.patch('/api/me/appearance', (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  const theme = req.body?.theme;
+  if (!['light', 'dark', 'system'].includes(theme)) return bad(res, 'Choose Light, Dark or System');
+  accounts.prepare(`INSERT INTO account_appearance (account_id, theme) VALUES (?, ?)
+    ON CONFLICT(account_id) DO UPDATE SET theme = excluded.theme`).run(req.account.id, theme);
+  res.json({ theme });
+});
+
 
 /** Name, photo, colour and password belong to the person and show in every team they are in. */
 app.patch('/api/me', async (req, res) => {

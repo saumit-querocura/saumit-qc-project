@@ -94,7 +94,10 @@ export function brandCss(input) {
   const mood = MOODS[look] || { accent: mix(b.primary, '#e48264', 0.42), highlight: mix(b.secondary, '#e5b64d', 0.55) };
   const lightSidebar = lum(b.sidebar) > 0.45;
   const ink = lightSidebar ? mix(b.primary, '#080914', 0.88) : b.sidebar;
-  const surfaceLight = mix(b.primary, '#ffffff', 0.91);
+  const paper = '#f1f0ed';
+  const surface = mix(b.primary, paper, 0.98);
+  const canvas = mix(b.primary, '#e9e9e6', 0.94);
+  const surfaceLight = mix(b.primary, '#e9e9e6', 0.88);
   const accent = readable(b.primary, surfaceLight, 5);
   const sbText = readable(mix(b.sidebar, bestInk(b.sidebar), 0.84), b.sidebar);
   const sbMuted = readable(mix(b.sidebar, bestInk(b.sidebar), 0.68), b.sidebar);
@@ -119,13 +122,13 @@ export function brandCss(input) {
   --welcome-start: ${welcomeStart}; --welcome-mid: ${welcomeMid}; --welcome-end: ${welcomeEnd};
   --welcome-hi: ${welcomeHi}; --welcome-hi-ink: ${bestInk(welcomeHi)};
   --sidebar-gradient: ${lightSidebar ? 'none' : `linear-gradient(165deg, var(--sidebar-bg), ${look === 'querocura' ? '#102954' : mix(ink, stagePanel, 0.7)} 56%, ${look === 'querocura' ? '#191d48' : mix(ink, '#000000', 0.32)})`};
-  --workspace-glow: ${mix(b.secondary, '#ffffff', 0.85)}; --workspace-horizon: ${mix(mood.accent, '#ffffff', 0.94)};
+  --workspace-glow: ${mix(b.secondary, canvas, 0.86)}; --workspace-horizon: ${mix(mood.accent, canvas, 0.93)};
   --stage-bg: ${stage}; --stage-panel: ${stagePanel}; --stage-dial: ${stageDial};
   --stage-hi: ${stageHi}; --stage-on-hi: ${bestInk(stageHi)}; --stage-muted: ${readable(mix(b.secondary, '#ffffff', 0.55), stageDial)};
   --stage-line: ${mix(stagePanel, '#ffffff', 0.36)};
   --studio-ink: ${mix(b.primary, '#0a121a', 0.72)}; --studio-teal: ${b.primary}; --studio-teal-deep: ${readable(b.primary, '#ffffff', 5)};
   --studio-coral: ${mood.accent}; --studio-alert: ${readable(mood.accent, '#ffffff', 4.5)}; --studio-sun: ${mood.highlight};
-  --studio-mist: ${mix(b.primary, '#ffffff', 0.95)}; --studio-mint: ${mix(b.primary, '#ffffff', 0.84)};
+  --studio-mist: ${mix(b.primary, paper, 0.95)}; --studio-mint: ${mix(b.primary, paper, 0.84)};
   --studio-peach: ${mix(mood.accent, '#ffffff', 0.87)}; --studio-cream: ${mix(mood.highlight, '#ffffff', 0.78)};
   --studio-rule: ${mix(b.primary, '#ffffff', 0.68)}; --studio-elevation: 0 5px 0 ${mix(b.primary, '#ffffff', 0.7)};
   --studio-on-highlight: ${bestInk(mood.highlight)};
@@ -146,7 +149,7 @@ export function brandCss(input) {
   --radius: ${c.r}px; --radius-sm: ${c.sm}px;
 }
 :root:not([data-contrast]) {
-  --bg: ${mix(b.primary, '#ffffff', 0.96)}; --surface: #ffffff; --surface-2: ${surfaceLight};
+  --bg: ${canvas}; --surface: ${surface}; --surface-2: ${surfaceLight};
   --sunken: ${mix(b.primary, '#ffffff', 0.83)}; --line: ${mix(b.primary, '#ffffff', 0.77)}; --line-strong: ${mix(b.primary, '#ffffff', 0.64)};
   --text: ${mix(b.primary, '#101620', 0.82)}; --ink: ${mix(b.primary, '#172031', 0.72)}; --muted: ${readable(mix(b.primary, '#384555', 0.75), surfaceLight, 5)};
 }
@@ -167,7 +170,7 @@ export function brandCss(input) {
   --sidebar-top-dark: ${mix(lightSidebar ? ink : b.sidebar, b.primary, 0.08)};
   ${lightSidebar ? '--sidebar-text: #cfcde0; --sidebar-muted: #8f8cab; --sidebar-hover: rgba(255, 255, 255, 0.06);' : ''}
 }
-${lightSidebar ? `:root:not([data-theme='dark']) .sidebar { background: linear-gradient(180deg, ${mix(b.sidebar, '#ffffff', 0.5)} 0%, ${b.sidebar} 55%, ${mix(b.sidebar, '#000000', 0.03)} 100%); border-right: 1px solid rgba(0, 0, 0, 0.07); }
+${lightSidebar ? `:root:not([data-theme='dark']) .sidebar { background: linear-gradient(180deg, ${mix(b.sidebar, paper, 0.64)} 0%, ${mix(b.sidebar, canvas, 0.72)} 55%, ${mix(b.sidebar, canvas, 0.82)} 100%); border-right: 1px solid rgba(0, 0, 0, 0.07); }
 :root:not([data-theme='dark']) .sidebar .brand-name, :root:not([data-theme='dark']) .sidebar .nav-item.active, :root:not([data-theme='dark']) .sidebar .nav-item:hover,
 :root:not([data-theme='dark']) .sidebar-foot .who b, :root:not([data-theme='dark']) .nav-section button:hover { color: #16181d; }
 :root:not([data-theme='dark']) .sidebar .nav-item .count { background: rgba(0, 0, 0, 0.07); }

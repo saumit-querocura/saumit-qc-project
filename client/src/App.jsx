@@ -3,6 +3,7 @@ import { useStore } from './store.jsx';
 import { useWindowsStats } from './product-stats.js';
 import { ProductStatsShortcut } from './components/ProductStats.jsx';
 import { api, desktop, getServerUrl } from './api.js';
+import { useAppearance } from './appearance.js';
 import { fmtMinutes } from './lib.js';
 import { Avatar, Icon, Toasts } from './components/ui.jsx';
 import TaskDrawer from './components/TaskDrawer.jsx';
@@ -40,24 +41,10 @@ function useAccent(branded) {
   return [accent, setAccent];
 }
 
-function useTheme() {
-  const read = () => { try { return localStorage.getItem('qc.theme') || 'system'; } catch { return 'system'; } };
-  const [theme, setThemeState] = useState(read);
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const apply = () => document.documentElement.setAttribute('data-theme', theme === 'system' ? (mq.matches ? 'dark' : 'light') : theme);
-    apply();
-    mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
-  }, [theme]);
-  const setTheme = (t) => { setThemeState(t); try { localStorage.setItem('qc.theme', t); } catch { /* ignore */ } };
-  return [theme, setTheme];
-}
-
 export default function App() {
   const store = useStore();
   useWindowsStats(store.authed);
-  const [theme, setTheme] = useTheme();
+  const [theme, setTheme] = useAppearance(store.authed);
   const branded = hasTeamPalette(store.team?.brand);
   const [accent, setAccent] = useAccent(branded);
   useTeamBrand(store.authed && store.teamId && store.loaded ? store.team : null);
