@@ -1,1 +1,27 @@
 .chat-status { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 12px; margin: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); text-align: center; }
+
+.chat-filters { display: flex; gap: 3px; padding: 3px; border-radius: 10px; background: var(--sunken); }
+.chat-filters button {
+  flex: 1; min-height: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--muted);
+  font: inherit; font-size: calc(12px * var(--fs, 1)); font-weight: 700; cursor: pointer;
+}
+.chat-filters button[aria-pressed='true'] { color: var(--text); background: var(--surface); border-color: var(--line); }
+.chat-filters button:hover:not(:disabled) { color: var(--text); }
+.chat-filters button:disabled { cursor: default; }
+.chat-list-empty { display: grid; justify-items: center; text-align: center; gap: 10px; color: var(--muted); padding: 22px 10px; }
+.chat-flow { display: grid; gap: 12px; }
+.chat-flow .chat-mode button { min-height: 40px; }
+.chat-flow .pick-people { max-height: min(240px, 28dvh); }
+.chat-flow .pp-row { min-height: 44px; }
+.chat-flow .pp-row small { overflow-wrap: anywhere; }
+.selected-people { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.selected-people button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 2px 10px;
+  border-radius: 999px; border: 1px solid var(--line); color: var(--text);
+  background: var(--surface-2); font: inherit; font-size: calc(12px * var(--fs, 1)); cursor: pointer;
+}
+.chat-form-error { margin: 0; color: var(--coral-ink); font-weight: 700; }
+.chat-member-list { padding: 0; margin: 12px 0 0; list-style: none; max-height: 45dvh; overflow: auto; }
+.chat-member-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.chat-member-list small { color: var(--muted); }

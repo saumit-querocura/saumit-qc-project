@@ -13,6 +13,8 @@ import './messages.css';
 const MAX_CALL = 8;
 const EMOJI = ['👍', '❤️', '😂', '🎉', '👀', '✅', '🙏', '😮'];
 const MAX_MESSAGE_LENGTH = 8000;
+const MAX_GROUP_INVITEES = 50;
+const CHAT_FILTERS = [['all', 'All'], ['direct', 'Direct'], ['group', 'Groups']];
 const mergeMessages = (older, newer) => [...new Map([...older, ...newer].map(m => [m.id, m])).values()].sort((a, b) => a.id - b.id);
 
 export const fmtSize = (b) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
@@ -50,8 +52,9 @@ const preview = (m, users, me) => {
 
 export default function Messages() {
   const { route, setRoute, conversationList, conversations, users, me, teamId, loadConversations } = useStore();
-  const [newChat, setNewChat] = useState(false);
+  const [newChat, setNewChat] = useState(null);
   const [q, setQ] = useState('');
+  const [filter, setFilter] = useState('all');
   const [chatListStatus, setChatListStatus] = useState('loading');
   const refreshChats = useCallback(async () => {
     setChatListStatus('loading');
@@ -63,13 +66,18 @@ export default function Messages() {
   useEffect(() => { refreshChats(); }, [refreshChats]);
   const openId = route.id || null;
   const open = conversations[openId];
-  const list = conversationList.filter((c) => !q || chatTitle(c, users, me).toLowerCase().includes(q.toLowerCase()));
+  const query = q.trim().toLowerCase();
+  const list = conversationList.filter(c => (filter === 'all' || c.kind === filter) && (!query || chatTitle(c, users, me).toLowerCase().includes(query)));
+  const openComposer = () => setNewChat(filter === 'group' ? 'group' : 'direct');
   return (
     <div className={`chat ${open ? 'has-open' : ''}`}>
-      <aside className="chat-list">
+      <aside className="chat-list" aria-label="Conversations">
         <div className="cl-head">
-          <div className="search-box"><Icon name="search" size={14} /><input aria-label="Search chats" placeholder="Search chats" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          <button className="btn sm primary" onClick={() => setNewChat(true)} title="New chat"><Icon name="plus" size={14} /> New</button>
+          <div className="cl-top"><strong>Conversations</strong><button className="btn sm primary" onClick={openComposer}><Icon name="plus" size={14} /> New chat</button></div>
+          <div className="search-box"><Icon name="search" size={15} /><input type="search" aria-label="Search chats" placeholder="Search chats" value={q} onChange={e => setQ(e.target.value)} /></div>
+          <div className="chat-filters" role="group" aria-label="Filter conversations">
+            {CHAT_FILTERS.map(([id, label]) => <button type="button" key={id} aria-pressed={filter === id} onClick={() => setFilter(id)}>{label}</button>)}
+          </div>
         </div>
         <div className="cl-items">
           {list.map((c) => (
@@ -83,7 +91,10 @@ export default function Messages() {
           ))}
           {chatListStatus === 'error' && <div className="chat-status" role="status"><span>Could not refresh chats</span><button className="btn sm" onClick={refreshChats}>Retry chats</button></div>}
           {!list.length && chatListStatus === 'loading' && <p className="chat-status hint" role="status">Loading chats…</p>}
-          {!list.length && chatListStatus === 'ready' && <div className="chat-empty"><span className="hint">{q ? 'No chats match.' : 'No chats yet.'}</span>{q && <button className="btn sm" onClick={() => setQ('')}>Clear search</button>}</div>}
+          {!list.length && chatListStatus === 'ready' && <div className="chat-list-empty">
+            <span>{query ? 'No matching chats.' : filter === 'group' ? 'No group chats yet.' : 'No chats yet.'}</span>
+            {query ? <button className="btn sm" onClick={() => setQ('')}>Clear search</button> : <button className="btn sm" onClick={openComposer}>{filter === 'group' ? 'Create a group' : 'Start a chat'}</button>}
+          </div>}
         </div>
       </aside>
       {open ? <Thread key={`${teamId}:${open.id}`} c={open} /> : (
@@ -91,41 +102,82 @@ export default function Messages() {
           <span className="zero-art"><Icon name="chat" size={30} /></span>
           <b>Messages</b>
           <span className="hint">Chat with anyone in the team, one to one or in groups, share files, and start voice or video calls.</span>
-          <button className="btn primary" onClick={() => setNewChat(true)}><Icon name="plus" size={14} /> Start a chat</button>
+          <button className="btn primary" onClick={openComposer}><Icon name="plus" size={14} /> New chat</button>
         </div>
       )}
-      {newChat && <NewChatModal onClose={() => setNewChat(false)} />}
+      {newChat && <NewChatModal initialMode={newChat} onClose={() => setNewChat(null)} />}
     </div>
   );
 }
 
-function NewChatModal({ onClose }) {
+function NewChatModal({ initialMode, onClose }) {
   const { userList, me, startChat } = useStore();
+  const [mode, setMode] = useState(initialMode);
   const [sel, setSel] = useState([]);
   const [name, setName] = useState('');
   const [q, setQ] = useState('');
-  const people = userList.filter((u) => u.active && u.id !== me.id && (!q || u.name.toLowerCase().includes(q.toLowerCase())));
-  const toggle = (id) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
-  const go = () => startChat(sel, sel.length > 1 ? name : undefined).then(onClose).catch(() => {});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const submitting = useRef(false);
+  const group = mode === 'group';
+  const teammates = userList.filter(u => u.active && u.id !== me.id);
+  const people = teammates.filter(u => u.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const selected = teammates.filter(u => sel.includes(u.id));
+  const canSubmit = group ? selected.length >= 2 : selected.length === 1;
+  const changeMode = next => { setMode(next); setSel([]); setError(''); };
+  const toggle = id => {
+    setError('');
+    setSel(ids => !group ? [id] : ids.includes(id) ? ids.filter(x => x !== id) : ids.length < MAX_GROUP_INVITEES ? [...ids, id] : ids);
+  };
+  const go = async () => {
+    if (!canSubmit || submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      await startChat(selected.map(u => u.id), group ? name.trim() : undefined);
+      onClose();
+    } catch (e) {
+      setError(e?.message || 'The chat could not be opened. Try again.');
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  };
+
   return (
-    <Modal title="New chat" onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!sel.length} onClick={go}>{sel.length > 1 ? 'Create group' : 'Open chat'}</button></>}>
-      <input className="input" autoFocus placeholder="Search people" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="pick-people">
-        {people.map((u) => (
-          <label key={u.id} className={`pp-row ${sel.includes(u.id) ? 'on' : ''}`}>
-            <input type="checkbox" checked={sel.includes(u.id)} onChange={() => toggle(u.id)} />
+    <Modal title="New chat" onClose={() => { if (!submitting.current) onClose(); }} footer={<>
+      <button className="btn ghost" disabled={busy} onClick={onClose}>Cancel</button>
+      <button className="btn primary" disabled={!canSubmit || busy} onClick={go}>{busy ? (group ? 'Creating…' : 'Opening…') : group ? 'Create group' : 'Open chat'}</button>
+    </>}>
+      <div className="chat-flow">
+        <div className="chat-filters chat-mode" role="group" aria-label="Chat type">
+          <button type="button" aria-pressed={!group} disabled={busy} onClick={() => { if (group) changeMode('direct'); }}><Icon name="chat" /> Direct message</button>
+          <button type="button" aria-pressed={group} disabled={busy} onClick={() => { if (!group) changeMode('group'); }}><Icon name="team" /> Group chat</button>
+        </div>
+        {group && <label className="field"><span>Group name <small className="hint">(optional)</small></span><input className="input" value={name} maxLength={60} disabled={busy} onChange={e => setName(e.target.value)} placeholder="e.g. Launch team" /></label>}
+        <label className="field">Find teammates<input className="input" type="search" autoFocus value={q} disabled={busy} onChange={e => setQ(e.target.value)} placeholder="Search by name" /></label>
+        <div className="selected-people" aria-label="Selected teammates">
+          {selected.map(u => <button key={u.id} type="button" aria-label={`Remove ${u.name}`} disabled={busy} onClick={() => setSel(ids => ids.filter(id => id !== u.id))}>{u.name}<span aria-hidden="true">×</span></button>)}
+          {!selected.length && <span className="hint">{group ? 'Choose at least two teammates.' : 'Choose one teammate.'}</span>}
+        </div>
+        <div className="pick-people">
+          {people.map(u => <label key={u.id} className={`pp-row ${sel.includes(u.id) ? 'on' : ''}`}>
+            <input type={group ? 'checkbox' : 'radio'} name="chat-teammate" checked={sel.includes(u.id)} disabled={busy || (group && selected.length >= MAX_GROUP_INVITEES && !sel.includes(u.id))} onChange={() => toggle(u.id)} />
             <Avatar user={u} size={30} /><span><b>{u.name}</b><small>{u.title || u.email}</small></span>
-          </label>
-        ))}
-        {!people.length && <span className="hint">No one else here yet. Invite people from the People page.</span>}
+          </label>)}
+          {!people.length && <span className="hint">{teammates.length ? 'No teammates match that name.' : 'Invite teammates from People to start chatting.'}</span>}
+        </div>
+        {group && <small className="hint">{selected.length} selected · Only people in this team can be added.</small>}
+        {error && <p className="chat-form-error" role="alert">{error}</p>}
       </div>
-      {sel.length > 1 && <label className="field">Group name <span className="hint" style={{ fontWeight: 500 }}>(optional)</span><input className="input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="e.g. Launch crew" /></label>}
     </Modal>
   );
 }
 
 function Thread({ c }) {
   const { users, me, subscribe, markChatRead, setRoute, toast, isAdmin, userList, createTask, setOpenTaskId, conversations, teamId, savedOffline } = useStore();
+  const [showMembers, setShowMembers] = useState(false);
   const [typing, setTyping] = useState({}); // userId -> until
   const [mention, setMention] = useState(null); // { q, start }
   const composer = useRef(null);
@@ -346,7 +398,8 @@ function Thread({ c }) {
         <button className="icon-btn ct-back" onClick={() => setRoute({ view: 'messages' })} aria-label="Back to chats"><Icon name="chevron" size={16} style={{ transform: 'rotate(180deg)' }} /></button>
         <ChatAvatar c={c} size={36} />
         <div className="ct-title"><b>{title}</b><small>{c.kind === 'direct' ? (members.find((u) => u.id !== me.id)?.title || 'Direct message') : `${members.length} people`}</small></div>
-        {c.kind !== 'direct' && <AvatarStack ids={c.member_ids} size={24} max={5} />}
+        {c.kind === 'group' && <button className="btn sm chat-members" onClick={() => setShowMembers(true)} aria-label="Group members"><Icon name="team" size={16} /><span>Members</span></button>}
+        {c.kind === 'team' && <AvatarStack ids={c.member_ids} size={24} max={5} />}
         {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: false })} title="Voice call"><Icon name="phone" size={14} /> Call</button>}
         {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: true })} title="Video call"><Icon name="video" size={14} /></button>}
       </header>
@@ -394,6 +447,10 @@ function Thread({ c }) {
         <VoiceButton label="Say your message" onText={(t) => setText((x) => addSpoken(x, t))} />
         <button className="btn primary send-btn" disabled={savingEdit || !text.trim() || text.trim().length > MAX_MESSAGE_LENGTH} onClick={submit} title="Send (Enter)" aria-label="Send"><Icon name="send" size={16} /></button>
       </footer>
+      {showMembers && <Modal title="Group members" onClose={() => setShowMembers(false)} footer={<button className="btn" onClick={() => setShowMembers(false)}>Close</button>}>
+        <p className="hint">{title} · {members.length} people</p>
+        <ul className="chat-member-list">{members.map(u => <li key={u.id}><Avatar user={u} size={30} /> <span>{u.name}{u.id === me.id && <small> (you)</small>}</span></li>)}</ul>
+      </Modal>}
       {drag && <div className="drop-hint"><Icon name="paperclip" size={22} /> Drop files to send them to {title}</div>}
     </section>
   );

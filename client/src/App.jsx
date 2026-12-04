@@ -210,7 +210,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
         <VersionBanner />
         <NotifyPrompt />
         <PageTip view={route.view} />
-        <ErrorBoundary key={route.view + (route.view === 'notebooks' ? '' : route.id || '')}><div className="view-enter">{body}</div></ErrorBoundary>
+        <ErrorBoundary key={route.view + (['notebooks', 'messages'].includes(route.view) ? '' : route.id || '')}><div className="view-enter">{body}</div></ErrorBoundary>
       </main>
       {openTaskId && !focusTaskId && <TaskDrawer key={openTaskId} id={openTaskId} onClose={() => setOpenTaskId(null)} />}
       {focusTaskId && <FocusMode key={focusTaskId} id={focusTaskId} onClose={() => setFocusTaskId(null)} />}

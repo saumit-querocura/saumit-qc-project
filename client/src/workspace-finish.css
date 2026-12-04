@@ -1,0 +1,70 @@
+/* Quiet shared surfaces; the workspace brand still supplies all the colors. */
+.sidebar .nav-item.active {
+  background: color-mix(in srgb, var(--sidebar-bg) 78%, var(--studio-sun));
+  color: var(--sidebar-text);
+  box-shadow: inset 3px 0 0 var(--studio-sun);
+}
+.sidebar .nav-item:hover:not(.active),
+.sidebar .new-task-btn:hover, .sidebar .new-event-btn:hover { transform: none; }
+.sidebar .new-task-btn { box-shadow: none; }
+.sidebar .brand::after { content: none; }
+.topbar { box-shadow: none; border-bottom: 1px solid var(--line); }
+.topbar .search-trigger { background: var(--surface); }
+.app :is(.panel, .soft-panel, .events-calendar) {
+  border-width: 1px;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--text) 5%, transparent);
+}
+:where(.sidebar, .topbar, .tabbar, .chat, .chat-flow) :is(button, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sidebar :is(button, a):focus-visible { outline-color: var(--studio-sun); }
+
+.chat {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--text) 7%, transparent);
+  grid-template-columns: clamp(240px, 27vw, 310px) minmax(0, 1fr);
+}
+.chat .chat-list { border-right: 1px solid var(--line); min-width: 0; }
+.chat .cl-head { display: grid; gap: 10px; padding: 13px 12px 10px; }
+.cl-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.cl-top strong { letter-spacing: -.02em; font-size: calc(14px * var(--fs, 1)); }
+.chat .cl-head .search-box { border-color: var(--line); }
+.chat .search-box:focus-within { border-color: var(--accent); }
+.chat .cl-items { padding: 8px; gap: 3px; }
+.chat .cl-item { border: 1px solid transparent; min-height: 48px; transform: none; }
+.chat .cl-item.on { border-color: var(--line); background: var(--surface); box-shadow: inset 3px 0 0 var(--accent); }
+.chat .ct-head { min-height: 62px; background: var(--surface); }
+.chat .ct-body { background: color-mix(in srgb, var(--surface) 78%, var(--surface-2)); }
+.chat .ct-compose { padding: 10px 13px; background: var(--surface); }
+.chat .ct-compose textarea { border-color: var(--line); border-radius: 13px; }
+.chat .ct-compose textarea:focus { border-color: var(--accent); }
+.chat .ct-compose :is(.icon-btn, .send-btn) { min-height: 40px; }
+.chat .msg .bubble { box-shadow: none; border-color: var(--line); background: var(--surface); }
+:root .chat .msg.mine .bubble {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+  background: color-mix(in srgb, var(--surface) 83%, var(--accent));
+}
+.chat .msg.pending .bubble:has(.msg-err) { opacity: 1; }
+.chat .msg-main { min-width: 0; }
+.chat .msg.mine .file-chip { background: var(--surface); color: var(--text); }
+.chat .ct-day span { color: var(--muted); background: transparent; }
+.chat .ct-day { gap: 10px; align-items: center; }
+.chat .ct-day::before, .chat .ct-day::after { content: ''; height: 1px; background: var(--line); flex: 1; }
+.chat .ct-day span { flex-shrink: 0; }
+
+@media (max-width: 860px) {
+  .chat { grid-template-columns: minmax(0, 1fr); }
+  .chat .chat-list { border-right: 0; }
+  .chat .ct-head { gap: 6px; padding-inline: 9px; }
+  .chat .ct-body { padding-inline: 10px; }
+  .chat .ct-compose { padding-inline: 8px; gap: 5px; }
+  .chat .chat-members > span { display: none; }
+  .chat .chat-filters button { min-height: 38px; }
+}
+@media (max-width: 400px) {
+  .chat .ct-head > .btn[title$="call"] { font-size: 0; gap: 0; padding-inline: 7px; }
+  .chat .ct-head > .btn[title$="call"] svg { flex: none; }
+}
