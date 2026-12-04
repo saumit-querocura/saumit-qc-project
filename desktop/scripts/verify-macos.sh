@@ -24,7 +24,7 @@ bin="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable'
 [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$plist")" = 'com.querocura.xfactor' ]]
 /usr/libexec/PlistBuddy -c 'Print NSCameraUsageDescription' "$plist"
 /usr/libexec/PlistBuddy -c 'Print NSMicrophoneUsageDescription' "$plist"
-lipo -verify_arch "$machine" "$bin"
+lipo "$bin" -verify_arch "$machine"
 if [[ "$mode" = signed ]]; then
   : "${APPLE_TEAM_ID:?missing expected Apple Team ID}"
   codesign --verify --deep --strict --verbose=2 "$app"
