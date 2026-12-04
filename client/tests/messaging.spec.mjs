@@ -125,12 +125,15 @@ test('a direct message reaches a second signed-in account live and remains one m
   try {
     const recipientPage = await recipientContext.newPage();
     const receivedFrames = [];
+    let recipientConnected = false;
     recipientPage.on('websocket', socket => {
       if (new URL(socket.url()).pathname !== '/ws') return;
       socket.on('framereceived', ({ payload }) => {
         const frame = JSON.parse(payload.toString());
+        if (frame.type === 'presence') recipientConnected = true;
         if (frame.type === 'message:new' && frame.payload?.conversation_id === chat.id) receivedFrames.push(frame.payload);
       });
+      socket.on('close', () => { recipientConnected = false; });
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     await installFixtureSession(page, { token: senderToken, teamId, userId: sender.id });
@@ -145,6 +148,7 @@ test('a direct message reaches a second signed-in account live and remains one m
     await Promise.all([page.goto(base + '/app'), recipientPage.goto(base + '/app')]);
     const [senderThread, recipientThread] = await Promise.all([openThread(page, recipient.name), openThread(recipientPage, sender.name)]);
     await expect(recipientThread.getByText('This is the start of your conversation.')).toBeVisible();
+    await expect.poll(() => recipientConnected).toBe(true);
 
     const sends = [];
     await page.route('**' + chatPath, async route => {
