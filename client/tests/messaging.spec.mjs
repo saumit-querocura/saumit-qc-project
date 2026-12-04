@@ -187,3 +187,91 @@ test('a direct message reaches a second signed-in account live and remains one m
     await recipientContext.close();
   }
 });
+
+test('a private cross-team alert can be replied to without leaving the current workspace', async ({ browser, page, request }) => {
+  const unique = randomUUID();
+  const auth = async name => {
+    const r = await request.post(base+'/api/auth/register',{data:{name,email:`${name.toLowerCase()}-${unique}@test.invalid`,password:'silver kite orange'}});
+    expect(r.status()).toBe(201);
+    const {token}=await r.json();
+    return {token,Authorization:'Bearer '+token};
+  };
+  const [sender, recipient, observer] = await Promise.all(['Sender','Recipient','Observer'].map(auth));
+  const headers = (who,team) => ({Authorization:who.Authorization,...team&&{'X-Team':String(team)}});
+  const make = async (who,name) => {
+    const r=await request.post(base+'/api/teams',{headers:headers(who),data:{name,timezone:'UTC'}});
+    expect(r.status()).toBe(201);
+    return (await r.json()).team.id;
+  };
+  const boot = async (who,team) => {
+    const r=await request.get(base+'/api/bootstrap',{headers:headers(who,team)});
+    expect(r.ok()).toBeTruthy();
+    return r.json();
+  };
+  const source=await make(sender,'Design Office'), watching=await make(recipient,'Current Workspace');
+  const {team:{invite_code:fromCode}}=await boot(sender,source);
+  const {team:{invite_code:watchCode}}=await boot(recipient,watching);
+  const join = async (who,code) => expect((await request.post(base+'/api/teams/join',{headers:headers(who),data:{code}})).ok()).toBeTruthy();
+  await join(recipient,fromCode);
+  await join(observer,fromCode);
+  await join(observer,watchCode);
+  const {me:rec}=await boot(recipient,watching),{me:obs}=await boot(observer,watching);
+  const newThread=await request.post(base+'/api/conversations',{headers:headers(sender,source),data:{user_ids:[rec.id]}});
+  expect(newThread.status()).toBe(201);
+  const {id:thread}=await newThread.json();
+  const path=`/api/conversations/${thread}/messages`;
+  const other=await browser.newContext({ serviceWorkers:'block' });
+  try {
+    const otherPage=await other.newPage();
+    await page.setViewportSize({width:390,height:844});
+    const seen=[];
+    const sockets=[];
+    for(const [label,p] of [['recipient',page],['observer',otherPage]]) {
+      p.on('websocket',ws=>ws.on('framereceived',({payload})=>{
+        const frame=JSON.parse(payload.toString());
+        if(frame.type==='presence'&&!sockets.includes(label)) sockets.push(label);
+        if(frame.type==='message:elsewhere') seen.push({label,alert:frame.payload});
+      }));
+    }
+    await installFixtureSession(page,{token:recipient.token,teamId:watching,userId:rec.id});
+    await installFixtureSession(otherPage,{token:observer.token,teamId:watching,userId:obs.id});
+    await Promise.all([page.goto(base+'/app'),otherPage.goto(base+'/app')]);
+    await expect.poll(()=>sockets.length).toBe(2);
+
+    const outgoing=await request.post(base+path,{headers:headers(sender,source),data:{body:'Can you check the sketch?'}});
+    expect(outgoing.status()).toBe(201);
+    const original=await outgoing.json();
+    const region=page.getByRole('region',{name:'Messages from other teams'});
+    await expect(region.getByText('Design Office',{exact:true})).toBeVisible();
+    await expect(region.getByText('Can you check the sketch?',{exact:true})).toBeVisible();
+    expect(await region.evaluate(el=>el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(seen).toEqual([{label:'recipient',alert:expect.objectContaining({team_id:source,message_id:original.id,conversation_id:thread})}]);
+    await expect(otherPage.getByRole('region',{name:'Messages from other teams'})).toHaveCount(0);
+
+    await region.getByRole('button',{name:'Reply',exact:true}).click();
+    const draft=region.getByRole('textbox',{name:'Reply in Design Office'});
+    await expect(draft).toBeFocused();
+    await draft.fill('I’m on it.');
+    await region.getByRole('button',{name:/Messages from other teams/}).click();
+    await region.getByRole('button',{name:/Messages from other teams/}).click();
+    await expect(draft).toHaveValue('I’m on it.');
+    const attempts=[];
+    await page.route('**'+path,async route=>{
+      if(route.request().method()!=='POST') return route.continue();
+      const upstream=await route.fetch();
+      attempts.push({key:route.request().postDataJSON().client_key,team:route.request().headers()['x-team'],status:upstream.status()});
+      if(attempts.length===1) return route.fulfill({status:500,json:{error:'Lost acknowledgement'}});
+      return route.fulfill({response:upstream});
+    });
+    await region.getByRole('button',{name:'Send reply',exact:true}).click();
+    await expect(region.getByRole('alert')).toContainText('couldn’t confirm');
+    await region.getByRole('button',{name:'Retry reply',exact:true}).click();
+    await expect(region).toHaveCount(0);
+    expect(attempts).toEqual([{key:expect.any(String),team:String(source),status:201},{key:attempts[0].key,team:String(source),status:200}]);
+    expect(await page.evaluate(()=>localStorage.getItem('qc.team'))).toBe(String(watching));
+    const history=await request.get(base+path,{headers:headers(sender,source)});
+    const rows=await history.json();
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toMatchObject({body:'I’m on it.',user_id:rec.id,reply_to_id:original.id});
+  } finally { await other.close(); }
+});

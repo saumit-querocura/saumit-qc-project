@@ -16,6 +16,9 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.3': [
+    ['chat', 'See messages from other teams and reply from the alert without leaving the team you’re working in'],
+  ],
   '2.17.2': [
     ['sun', 'Light mode is softer and is the default until you choose a different mode'],
     ['check', 'Your Light, Dark, or System choice follows your account on the web and Windows'],

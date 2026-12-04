@@ -36,7 +36,7 @@ export const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.n
  * safe to repeat: reads, updates, deletes, and creates that carry a client_key (the server
  * de-duplicates those). Other creates are not retried, so nothing is ever posted twice.
  */
-export async function api(path, { method = 'GET', body, raw, retries } = {}) {
+export async function api(path, { method = 'GET', body, raw, retries, teamId = getTeamId(), teamEvents = true } = {}) {
   const safe = method === 'GET' || method === 'PATCH' || method === 'PUT' || method === 'DELETE' || !!body?.client_key;
   const attempts = 1 + (retries ?? (safe ? 3 : 0));
   let res;
@@ -46,7 +46,7 @@ export async function api(path, { method = 'GET', body, raw, retries } = {}) {
     try {
       res = await fetch(getServerUrl() + '/api' + path, {
         method,
-        headers: { 'Content-Type': 'application/json', ...(getToken() ? { Authorization: 'Bearer ' + getToken() } : {}), ...(getTeamId() ? { 'X-Team': String(getTeamId()) } : {}) },
+        headers: { 'Content-Type': 'application/json', ...(getToken() ? { Authorization: 'Bearer ' + getToken() } : {}), ...(teamId ? { 'X-Team': String(teamId) } : {}) },
         body: body !== undefined ? JSON.stringify(body) : undefined,
       });
       // Retry gateway hiccups (server restarting behind a proxy) for safe requests
@@ -62,10 +62,10 @@ export async function api(path, { method = 'GET', body, raw, retries } = {}) {
   if (!res.ok) {
     if (res.status === 401 && getToken()) window.dispatchEvent(new Event('qc:signed-out'));
     // Removed from this team (or it was deleted): go back to choosing a team
-    if (res.status === 403 && ['not_member', 'deactivated'].includes(data.reason)) window.dispatchEvent(new CustomEvent('qc:team-lost', { detail: data }));
-    if (data.reason === 'no_team') window.dispatchEvent(new CustomEvent('qc:team-lost', { detail: data }));
-    if (data.reason === 'verify_email') window.dispatchEvent(new CustomEvent('qc:verify-email', { detail: data }));
-    if (data.reason === 'needs_2fa') window.dispatchEvent(new CustomEvent('qc:needs-2fa', { detail: data }));
+    if (teamEvents && res.status === 403 && ['not_member', 'deactivated'].includes(data.reason)) window.dispatchEvent(new CustomEvent('qc:team-lost', { detail: data }));
+    if (teamEvents && data.reason === 'no_team') window.dispatchEvent(new CustomEvent('qc:team-lost', { detail: data }));
+    if (teamEvents && data.reason === 'verify_email') window.dispatchEvent(new CustomEvent('qc:verify-email', { detail: data }));
+    if (teamEvents && data.reason === 'needs_2fa') window.dispatchEvent(new CustomEvent('qc:needs-2fa', { detail: data }));
     const err = new ApiError(data.error || `Request failed (${res.status})`, res.status);
     err.reason = data.reason;
     err.data = data;
@@ -135,7 +135,7 @@ export function connectRealtime(onMessage, onStatus) {
   const open = () => {
     clearTimeout(timer);
     if (closed) return;
-    const url = getServerUrl().replace(/^http/, 'ws') + '/ws?token=' + encodeURIComponent(getToken() || '') + '&team=' + (getTeamId() || '');
+    const url = getServerUrl().replace(/^http/, 'ws') + '/ws?token=' + encodeURIComponent(getToken() || '') + '&team=' + (getTeamId() || '') + '&cross_team_chat=1';
     ws = new WebSocket(url);
     liveSocket = ws;
     ws.onopen = () => { delay = 1000; onStatus?.(true); };

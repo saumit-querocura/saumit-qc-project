@@ -105,6 +105,12 @@ export function StoreProvider({ children }) {
     setTeams(me.teams);
     return me.teams;
   }, []);
+  // Cross-team previews are session-only, not part of any workspace's offline cache.
+  const [teamChatAlerts, setTeamChatAlerts] = useState([]);
+  const dismissTeamChatAlert = useCallback(key => setTeamChatAlerts(all => all.filter(n => n.key !== key)), []);
+  useEffect(() => {
+    if (teams) setTeamChatAlerts(all => all.filter(n => teams.some(t => t.id === n.team_id && t.active !== false)));
+  }, [teams]);
   const [toasts, setToasts] = useState([]);
   const [route, setRoute] = useState({ view: 'home' });
   const routeRef = useRef(route);
@@ -195,6 +201,7 @@ export function StoreProvider({ children }) {
     seenAlarms.current.clear();
     setToken(null);
     setAuthed(false);
+    setTeamChatAlerts([]);
     setTeams(null);
     dispatch({ type: 'reset' });
   }, []);
@@ -331,6 +338,15 @@ export function StoreProvider({ children }) {
     boot().catch((e) => { if (!e.reason) toast(e.message, 'error'); });
     const stop = connectRealtime((msg) => {
       const { type, payload } = msg;
+      if (type === 'message:elsewhere') {
+        const { team_id, conversation_id, message_id } = payload || {};
+        if (team_id === teamIdRef.current || ![team_id,conversation_id,message_id].every(n => Number.isSafeInteger(n) && n > 0)) return;
+        const key = `${team_id}:${conversation_id}:${message_id}`;
+        setTeamChatAlerts(all => all.some(n => n.key === key) ? all : [{...payload,key},...all].slice(0,30));
+        // In the foreground the in-app card is enough. A background notification only names the team.
+        if (!document.hasFocus()) showSystemNotification({type:'message',message:`New message in ${payload.team_name}`});
+        return;
+      }
       // Something happened in one of my other teams: tell me, and count it on that team
       if (type === 'notification' && payload.team_id && payload.team_id !== teamIdRef.current) {
         loadTeams().catch(() => {});
@@ -649,7 +665,7 @@ export function StoreProvider({ children }) {
   }, [chooseTeam]);
 
   const value = {
-    ...s, activeAlarm: authed ? activeAlarm : null, alarmCount: alarms.length, testAlarm, dismissAlarm, snoozeAlarm, openAlarmTask: (n) => { dismissAlarm(n.key); setFocusTaskId(null); if (n.task_id) openTarget({ team: n.team_id, task: n.task_id }); else if (n.link?.startsWith('event:')) openTarget({ team: n.team_id, event: Number(n.link.slice(6)) }); }, authed, signedIn, signOut, needs2fa, needsVerify, setNeedsVerify, outboxCount, savedOffline, teamId, teams, chooseTeam, loadTeams, setTeams, teamNotice, announceAchievements, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, ...actions,
+    ...s, activeAlarm: authed ? activeAlarm : null, alarmCount: alarms.length, testAlarm, dismissAlarm, snoozeAlarm, openAlarmTask: (n) => { dismissAlarm(n.key); setFocusTaskId(null); if (n.task_id) openTarget({ team: n.team_id, task: n.task_id }); else if (n.link?.startsWith('event:')) openTarget({ team: n.team_id, event: Number(n.link.slice(6)) }); }, authed, signedIn, signOut, needs2fa, needsVerify, setNeedsVerify, outboxCount, savedOffline, teamId, teams, chooseTeam, loadTeams, setTeams, teamNotice, announceAchievements, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, teamChatAlerts, dismissTeamChatAlert, openTeamChatAlert: (n) => openTarget({team:n.team_id,chat:n.conversation_id}), ...actions,
     taskList: useMemo(() => Object.values(s.tasks), [s.tasks]),
     userList: useMemo(() => Object.values(s.users).sort((a, b) => a.name.localeCompare(b.name)), [s.users]),
     projectList: useMemo(() => Object.values(s.projects).sort((a, b) => a.name.localeCompare(b.name)), [s.projects]),
@@ -671,6 +687,6 @@ function showSystemNotification(n, onClick) {
   if (document.hasFocus() && n.type !== 'test') return; // the in-app toast already shows it
   try {
     const notif = new Notification(title, { body: n.message, icon: document.querySelector("link[rel~='icon']")?.href || './logo.png', tag: n.id ? `xf-${n.id}` : undefined });
-    notif.onclick = () => { window.focus(); onClick(); notif.close(); };
+    notif.onclick = () => { window.focus(); onClick?.(); notif.close(); };
   } catch { /* some browsers only allow notifications from a service worker */ }
 }
