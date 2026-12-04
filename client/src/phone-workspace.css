@@ -171,3 +171,108 @@
   .home-hero .home-actions { grid-template-columns: minmax(0,1fr); }
   .workspace-shell .ct-head > .chat-av { display: none; }
 }
+
+/* Keep the only horizontal scrollers intentional: boards, calendars and tables. */
+.ct-compose-controls { display: contents; }
+@media (max-width: 820px) {
+  :root { --phone-usable-height: var(--agram-visual-height, 100dvh); }
+  .workspace-shell {
+    height: var(--phone-usable-height);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    --phone-left: max(var(--workspace-gutter), env(safe-area-inset-left, 0px));
+    --phone-right: max(var(--workspace-gutter), env(safe-area-inset-right, 0px));
+  }
+  .workspace-shell .main { min-height: 0; }
+  .workspace-shell .content { min-width: 0; min-height: 0; }
+  .workspace-shell :is(.topbar, .phone-workspace, .tabbar) { padding-left: var(--phone-left); padding-right: var(--phone-right); }
+  .workspace-shell .topbar { flex: none; }
+  .workspace-shell .topbar .page-tabs { flex-wrap: wrap; }
+  /* First-run guidance must not push the list under the bottom navigation. */
+  .workspace-shell .page-tip {
+    flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr);
+    align-items: start; gap: 6px 10px; max-height: min(24dvh, 180px);
+    overflow: auto; overscroll-behavior: contain;
+  }
+  .workspace-shell .page-tip > div { overflow-wrap: anywhere; }
+  .workspace-shell .page-tip > button { grid-column: 2; justify-self: end; }
+  :root[data-phone-keyboard] .workspace-shell .page-tip,
+  .workspace-shell:has(.chat.has-open) .page-tip { display: none; }
+  .workspace-shell .topbar .page-tabs button { min-height: 40px; white-space: normal; }
+  .phone-workspace .ts-menu { max-height: min(46dvh, 360px); overflow: auto; overscroll-behavior: contain; }
+  :root[data-phone-keyboard] .workspace-shell .tabbar { display: none; }
+  :root[data-phone-keyboard] .workspace-shell .main { padding-bottom: 0; }
+
+  :is(.modal-wrap, .events-modal-back) {
+    bottom: auto; height: var(--phone-usable-height);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  .modal-wrap > .modal, .events-modal { max-height: calc(var(--phone-usable-height) - max(8px, env(safe-area-inset-top, 0px))); }
+  .modal-wrap .modal-b { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+  .modal-wrap .modal-b > *, .events-modal :is(fieldset, label) { min-width: 0; }
+  .modal-wrap .modal-h > :first-child { min-width: 0; overflow-wrap: anywhere; }
+  .modal-wrap .modal-f .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; justify-content: center; }
+  .modal-wrap :is(.input, .select), .drawer :is(.input, .select) { max-width: 100%; min-width: 0; }
+  .workspace-shell .drawer {
+    bottom: auto; height: var(--phone-usable-height);
+    border-radius: 0; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  }
+  .drawer .drawer-main, .drawer .drawer-side { padding-inline: clamp(12px, 4vw, 20px); min-width: 0; overflow-wrap: anywhere; }
+  .drawer .drawer-b { grid-template-columns: minmax(0, 1fr); }
+  .drawer .drawer-h { flex-wrap: wrap; }
+  .drawer .drawer-h .crumbs { flex: 1 1 135px; flex-wrap: wrap; overflow-wrap: anywhere; }
+  .events-page .events-toolbar h2 { min-width: 0; flex: 1 1 115px; text-align: center; }
+  .events-page .events-toolbar .hint { flex-basis: 100%; order: 1; }
+  .events-modal .events-actions { justify-content: flex-end; flex-wrap: wrap; }
+  .events-modal .events-actions > .spacer { display: none; }
+  .events-modal .events-actions .btn { white-space: normal; max-width: 100%; }
+  .workspace-shell :is(.events-page, .board) { min-width: 0; }
+  .workspace-shell .events-calendar { overflow-x: auto; overscroll-behavior-inline: contain; }
+  .workspace-shell .events-calendar.events-view-day .events-day { min-height: 160px; }
+
+  .workspace-shell .chat { min-width: 0; grid-template-rows: minmax(0,1fr); }
+  .workspace-shell .chat-thread { min-width: 0; }
+  .workspace-shell .ct-head {
+    flex: none;
+    padding-left: max(6px, env(safe-area-inset-left, 0px));
+    padding-right: max(6px, env(safe-area-inset-right, 0px));
+  }
+  .workspace-shell .ct-head > .avatar-stack { display: none; }
+  .workspace-shell .ct-title > * { min-width: 0; }
+  .workspace-shell .ct-title b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .workspace-shell .ct-title small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .workspace-shell .ct-body {
+    padding-left: max(8px, env(safe-area-inset-left, 0px));
+    padding-right: max(8px, env(safe-area-inset-right, 0px));
+  }
+  .workspace-shell .ct-body > :is(.msg,.msg-call,.ct-day,.typing) { flex-shrink: 0; }
+  .workspace-shell .ct-body .msg { min-width: 0; }
+  .workspace-shell .msg-meta > :is(b,small), .workspace-shell .seen { min-width: 0; overflow-wrap: anywhere; }
+  .workspace-shell .msg-call { min-width: 0; max-width: 100%; flex-wrap: wrap; text-align: center; overflow-wrap: anywhere; }
+  .workspace-shell .bubble .file-chip { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .workspace-shell .bubble .file-img { max-width: 100%; }
+  .workspace-shell .msg.pending .bubble { max-width: min(100%, 42rem); }
+  .workspace-shell .cl-head :is(.input, .search-box, .search-box input) { min-width: 0; }
+  .workspace-shell .cl-items { min-width: 0; grid-template-columns: minmax(0, 1fr); overflow-x: hidden; }
+  .workspace-shell .cl-items .cl-item { min-width: 0; }
+  .workspace-shell .cl-row .cl-prev { min-width: 0; }
+
+  .workspace-shell .ct-compose {
+    display: grid; grid-template-columns: minmax(0,1fr);
+    padding-left: max(8px, env(safe-area-inset-left, 0px));
+    padding-right: max(8px, env(safe-area-inset-right, 0px));
+  }
+  .workspace-shell .ct-compose-controls { display: flex; align-items: end; gap: 4px; min-width: 0; }
+  .workspace-shell .ct-compose textarea { flex: 1 1 0; max-height: max(44px, min(116px, calc(var(--phone-usable-height) * .25))); }
+  .workspace-shell .ct-compose :is(.ct-replying,.ct-editing) { min-width: 0; overflow-wrap: anywhere; }
+  .workspace-shell .ct-compose :is(.ct-replying,.ct-editing) button { flex: none; }
+  .workspace-shell .ct-compose .mention-pop { max-height: min(132px, calc(var(--phone-usable-height) * .35)); }
+  .workspace-shell .ct-compose .mention-pop button { white-space: normal; word-break: break-word; text-align: start; }
+}
+
+@media (max-width: 820px) and (max-height: 430px) {
+  .workspace-shell .topbar { padding-block: 6px; }
+  .workspace-shell .topbar .sub { display: none; }
+  .workspace-shell .ct-head { padding-block: max(4px, env(safe-area-inset-top, 0px)) 4px; }
+}

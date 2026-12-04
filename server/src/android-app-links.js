@@ -1,4 +1,4 @@
-/** Only the production application ID and explicitly configured Play signing certificates. */
+/** Only the production application ID and explicitly configured production signing certificates. */
 export function androidAssetLinks(value) {
   const fingerprints = String(value || '').trim().split(/\s*,\s*/).map(fingerprint => fingerprint.toUpperCase());
   if (fingerprints.some(fingerprint => !/^(?:[\dA-F]{2}:){31}[\dA-F]{2}$/.test(fingerprint))) return [];

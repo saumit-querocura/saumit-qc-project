@@ -252,10 +252,9 @@ function announce(c, m, out = messageOut(m)) {
   let delivered = new Set();
   messageSideEffect('cross-team alert', m.id, () => { delivered = sendCrossTeamMessage(recipients, alert, canReceive); });
   for (const u of recipients) {
-    if (delivered.has(u)) continue;
     messageSideEffect('push', m.id, () => {
       if (!canReceive(u)) return;
-      pushToUser(u, { kind:'message', title:`${who}${where}`, body:alert.preview, team_id:team.id, team_name:team.name, conversation_id:c.id, tag:`chat-${team.id}-${c.id}` }, { teamId:team.id });
+      pushToUser(u, { kind:'message', title:`${who}${where}`, body:alert.preview, team_id:team.id, team_name:team.name, conversation_id:c.id, tag:`chat-${team.id}-${c.id}` }, { teamId:team.id, androidOnly:delivered.has(u) });
     });
   }
 }

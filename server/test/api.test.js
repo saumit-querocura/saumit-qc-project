@@ -774,6 +774,16 @@ test('push: devices register, and people without Agram open get notified (messag
   fs.writeFileSync(log, '');
   await call('ada', 'POST', `/conversations/${dm.id}/messages`, { body: 'Second one' });
   assert.equal(pushed().filter((p) => p.userId === ids.cy).length, 0);
+  const phone = { endpoint: 'https://push.example.com/android', keys: { p256dh: 'x', auth: 'y' } };
+  assert.equal((await call('cy', 'POST', '/push/subscribe', { subscription: phone, client_kind: 'android' }, null)).status, 200);
+  // Opening the shared Agram site in Chrome does not demote the installed app's registration.
+  assert.equal((await call('cy', 'POST', '/push/subscribe', { subscription: phone }, null)).status, 200);
+  await call('ada', 'POST', `/conversations/${dm.id}/messages`, { body: 'Reach the phone as well' });
+  await call('ada', 'POST', '/tasks', { title: 'Android assignment', assignee_ids: [ids.cy] });
+  const phonePush = pushed().filter((p) => p.userId === ids.cy);
+  assert.ok(phonePush.some(p => p.delivery === 'android' && p.payload.body === 'Reach the phone as well'));
+  assert.ok(phonePush.some(p => p.delivery === 'android' && p.payload.kind === 'notification' && p.payload.body.includes('Android assignment')));
+  assert.equal((await call('cy', 'POST', '/push/unsubscribe', { endpoint: phone.endpoint }, null)).status, 200);
   ws.close();
   await new Promise((r) => setTimeout(r, 200));
   // A call rings her devices when the app is closed, and rings again the moment she opens it

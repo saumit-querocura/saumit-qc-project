@@ -138,3 +138,53 @@ test('320px workspace switcher and grouped More menu fit, with desktop rail unch
   await expect(page.getByRole('navigation', { name: 'Workspace', exact: true })).toBeVisible();
   await expect(page.locator('.phone-workspace')).toBeHidden();
 });
+
+test('320px chat fits long links and large text with an overlay-style Android keyboard', async ({ page, request }) => {
+  const { teamHeaders } = await init(page, request);
+  const conversations = await (await request.get(base + '/api/conversations', { headers: teamHeaders })).json();
+  const chat = conversations.find(c => c.kind === 'team');
+  const link = 'https://example.test/' + 'unbroken-reference-'.repeat(20);
+  expect((await request.post(base + '/api/conversations/' + chat.id + '/messages', {
+    headers: teamHeaders, data: { body: link },
+  })).status()).toBe(201);
+  await page.addInitScript(() => {
+    localStorage.setItem('qc.ease', JSON.stringify({ size: 'xxl', targets: true }));
+    // The Chrome/TWA variant where the IME shrinks the visible viewport only.
+    const visual = new EventTarget();
+    let keyboardHeight = 0;
+    Object.defineProperties(visual, {
+      height: { get: () => window.innerHeight - keyboardHeight },
+      scale: { get: () => 1 },
+    });
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: visual });
+    window.resizeVisualViewportForTest = amount => {
+      keyboardHeight = amount;
+      visual.dispatchEvent(new Event('resize'));
+    };
+  });
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto(base + '/app');
+  const nav = page.getByRole('navigation', { name: 'Main', exact: true });
+  await nav.getByRole('button', { name: 'Messages', exact: true }).tap();
+  await page.locator('.cl-item').filter({ hasText: 'Everyone' }).tap();
+  const thread = page.locator('.chat-thread');
+  await expect(thread.getByRole('link', { name: link })).toBeVisible();
+  await expect.poll(() => thread.locator('.ct-body').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await thread.getByRole('button', { name: 'Message actions' }).tap();
+  await thread.getByRole('button', { name: 'Reply to message' }).tap();
+  await expect(thread.locator('.ct-replying')).toBeVisible();
+  await page.evaluate(() => window.resizeVisualViewportForTest(400));
+  await expect(page.locator('html')).toHaveAttribute('data-phone-keyboard', '');
+  await expect.poll(() => thread.locator('.ct-compose').evaluate(el => Math.ceil(el.getBoundingClientRect().bottom))).toBeLessThanOrEqual(281);
+  const composer = thread.getByRole('textbox', { name: 'Message Everyone' });
+  await composer.fill('Still fits with the keyboard open');
+  const send = thread.getByRole('button', { name: 'Send', exact: true });
+  expect(await send.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(320);
+  await send.tap();
+  await expect(thread.locator('.msg:not(.pending) .bubble').getByText('Still fits with the keyboard open')).toBeVisible();
+  await composer.blur();
+  await page.evaluate(() => window.resizeVisualViewportForTest(0));
+  await expect(page.locator('html')).not.toHaveAttribute('data-phone-keyboard', '');
+  await thread.getByRole('button', { name: 'Back to chats' }).tap();
+  await expect(nav).toBeVisible();
+});

@@ -54,5 +54,5 @@ android {
 dependencies {
     // Align Kotlin transitive artifacts from Browser and its AndroidX dependencies.
     implementation platform('org.jetbrains.kotlin:kotlin-bom:2.2.0')
-    implementation 'androidx.browser:browser:1.9.0'
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
 }

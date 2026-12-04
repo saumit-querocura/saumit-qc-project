@@ -4,17 +4,42 @@ import { api, desktop } from './api.js';
 const b64 = (s) => { const pad = '='.repeat((4 - (s.length % 4)) % 4); const raw = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...raw].map((c) => c.charCodeAt(0))); };
 export const pushSupported = () => !desktop && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && (location.protocol === 'https:' || location.hostname === 'localhost');
 
+/** The marker is UI/delivery preference only, not an authentication or origin decision. */
+export const isAndroidApp = () =>
+  !desktop && typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('source') === 'android-app' &&
+  !!window.matchMedia?.('(display-mode: standalone)').matches;
+
 let done = false;
+export async function showPushNotification(title, payload) {
+  if (!pushSupported() || typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration() || await navigator.serviceWorker.register('./sw.js');
+    const kind = payload.kind;
+    const actions = kind === 'call' ? [{ action: 'answer', title: 'Answer' }]
+      : kind === 'message' ? [{ action: 'open-chat', title: 'Open chat' }] : [];
+    await reg.showNotification(title || 'Agram', {
+      body: String(payload.body || '').slice(0, 400),
+      tag: payload.tag || '',
+      icon: './icons/icon-192.png',
+      badge: './icons/icon-192.png',
+      requireInteraction: kind === 'call' || kind === 'reminder',
+      actions,
+      data: { ...payload, ...(isAndroidApp() ? { delivery: 'android' } : {}) },
+    });
+    return true;
+  } catch { return false; }
+}
 /** Safe to call often: registers the service worker and (if notifications are allowed) this device for push. */
 export async function enablePush() {
   if (!pushSupported() || done) return false;
   try {
     const reg = await navigator.serviceWorker.register('./sw.js');
-    if (Notification.permission !== 'granted') return false;
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
     const { key } = await api('/push/key');
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
-    await api('/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
+    await api('/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON(), client_kind: isAndroidApp() ? 'android' : 'browser' } });
     done = true;
     return true;
   } catch (e) {

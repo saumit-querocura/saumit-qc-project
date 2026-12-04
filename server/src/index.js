@@ -427,7 +427,7 @@ app.patch('/api/me', async (req, res) => {
 
 // ---- push notifications (browser / installed web app, even when Agram is closed) ----
 app.get('/api/push/key', (_req, res) => res.json({ key: vapidPublicKey() }));
-app.post('/api/push/subscribe', (req, res) => (saveSubscription(req.account.id, req.body?.subscription) ? res.json({ ok: true }) : bad(res, 'Invalid push subscription')));
+app.post('/api/push/subscribe', (req, res) => (saveSubscription(req.account.id, req.body?.subscription, req.body?.client_kind) ? res.json({ ok: true }) : bad(res, 'Invalid push subscription')));
 app.post('/api/push/unsubscribe', (req, res) => { removeSubscription(req.account.id, req.body?.endpoint); res.json({ ok: true }); });
 
 app.get('/api/starters', (req, res) => res.json(starterListFor(req.query.lang)));
@@ -953,7 +953,7 @@ app.delete('/api/notifications', (req, res) => {
 });
 
 app.post('/api/notifications/test', (req, res) => {
-  notify([req.user.id], { actorId: null, taskId: null, type: 'test', message: 'Desktop notifications are working. You will be told when someone assigns you a task, mentions you or nudges you.' });
+  notify([req.user.id], { actorId: null, taskId: null, type: 'test', message: 'Agram notifications are working. You will be told when someone assigns you a task, mentions you or nudges you.' });
   res.json({ ok: true });
 });
 
