@@ -8,7 +8,6 @@ import { fmtMinutes } from './lib.js';
 import { Avatar, Icon, Toasts } from './components/ui.jsx';
 import TaskDrawer from './components/TaskDrawer.jsx';
 import FocusMode from './components/FocusMode.jsx';
-import CrossTeamMessages from './components/CrossTeamMessages.jsx';
 import { ShortcutsSheet } from './components/Guides.jsx';
 import { AppTour } from './components/Tour.jsx';
 import { VersionBanner, WhatsNew } from './components/Launch.jsx';
@@ -201,7 +200,6 @@ function Shell({ theme, setTheme, accent, setAccent }) {
         <UpdateBanner />
         <VersionBanner />
         <NotifyPrompt />
-        <CrossTeamMessages />
         <PageTip view={route.view} />
         <ErrorBoundary key={route.view + (route.view === 'notebooks' ? '' : route.id || '')}><div className="view-enter">{body}</div></ErrorBoundary>
       </main>

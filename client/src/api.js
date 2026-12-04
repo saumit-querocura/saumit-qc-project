@@ -127,7 +127,7 @@ export function sendRealtime(msg) {
 }
 
 /** Live connection: reconnects automatically with backoff, and when the network comes back. */
-export function connectRealtime(onMessage, onStatus) {
+export function connectRealtime(onMessage, onStatus, { crossTeamChat = false } = {}) {
   let ws;
   let closed = false;
   let delay = 1000;
@@ -135,7 +135,7 @@ export function connectRealtime(onMessage, onStatus) {
   const open = () => {
     clearTimeout(timer);
     if (closed) return;
-    const url = getServerUrl().replace(/^http/, 'ws') + '/ws?token=' + encodeURIComponent(getToken() || '') + '&team=' + (getTeamId() || '') + '&cross_team_chat=1';
+    const url = getServerUrl().replace(/^http/, 'ws') + '/ws?token=' + encodeURIComponent(getToken() || '') + '&team=' + (getTeamId() || '') + (crossTeamChat ? '&cross_team_chat=1' : '');
     ws = new WebSocket(url);
     liveSocket = ws;
     ws.onopen = () => { delay = 1000; onStatus?.(true); };

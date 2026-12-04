@@ -16,6 +16,9 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.4': [
+    ['chat', 'Windows chat notifications can open the right conversation or send an inline reply from the notification itself'],
+  ],
   '2.17.3': [
     ['chat', 'See messages from other teams and reply from the alert without leaving the team you’re working in'],
   ],
