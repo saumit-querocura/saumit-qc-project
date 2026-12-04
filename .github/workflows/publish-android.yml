@@ -1,0 +1,142 @@
+name: Publish signed Android APK (Agram)
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact app version to publish from main
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: agram-android-website-release
+  cancel-in-progress: false
+jobs:
+  signed-apk:
+    name: Build and verify the website installer
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the intended version
+        id: meta
+        env:
+          EXPECTED_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          v="$(node -p 'require("./client/package.json").version')"
+          [[ "$v" =~ ^[1-9][0-9]{0,2}\.[0-9]{1,3}\.[0-9]{1,3}$ && "$v" == "$EXPECTED_VERSION" ]]
+          printf 'version=%s\n' "$v" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+          cache-disabled: true
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+      - name: Sign a release APK with the permanent website signing key
+        env:
+          DIRECT_KEYSTORE: ${{ secrets.AGRAM_ANDROID_DIRECT_KEYSTORE_BASE64 }}
+          AGRAM_ANDROID_STORE_PASSWORD: ${{ secrets.AGRAM_ANDROID_DIRECT_KEYSTORE_PASSWORD }}
+          AGRAM_ANDROID_KEY_PASSWORD: ${{ secrets.AGRAM_ANDROID_DIRECT_KEYSTORE_PASSWORD }}
+          AGRAM_ANDROID_KEY_ALIAS: agram-direct
+        run: |
+          set -euo pipefail
+          [[ -n "$DIRECT_KEYSTORE" && -n "$AGRAM_ANDROID_STORE_PASSWORD" ]]
+          umask 077
+          export AGRAM_ANDROID_KEYSTORE="$(mktemp "$RUNNER_TEMP/agram-direct.XXXXXX")"
+          trap 'rm -f "$AGRAM_ANDROID_KEYSTORE"' EXIT
+          printf '%s' "$DIRECT_KEYSTORE" | base64 -d > "$AGRAM_ANDROID_KEYSTORE"
+          unset DIRECT_KEYSTORE
+          AGRAM_ANDROID_SIGNING=true gradle -p android --no-daemon :app:assembleRelease
+      - name: Verify exact version, production app ID and pinned signing certificate
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          SIGNER: ${{ vars.AGRAM_ANDROID_DIRECT_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          [[ "$SIGNER" =~ ^[0-9a-f]{64}$ ]]
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          manifest=$("$tools/aapt" dump badging "$apk")
+          grep -Fq "package: name='com.querocura.agram'" <<< "$manifest"
+          grep -Fq "versionName='$VERSION'" <<< "$manifest"
+          grep -Fq "targetSdkVersion:'36'" <<< "$manifest"
+          grep -Fq "sdkVersion:'26'" <<< "$manifest"
+          if grep -q '^application-debuggable' <<< "$manifest"; then exit 1; fi
+          cert=$("$tools/apksigner" verify --verbose --print-certs "$apk")
+          grep -Fqx 'Number of signers: 1' <<< "$cert"
+          grep -Fqx "Signer #1 certificate SHA-256 digest: $SIGNER" <<< "$cert"
+          grep -Fqx 'Verified using v2 scheme (APK Signature Scheme v2): true' <<< "$cert"
+          cp "$apk" "Agram-Android-$VERSION.apk"
+          sha256sum "Agram-Android-$VERSION.apk" > "Agram-Android-$VERSION.apk.sha256"
+      - name: Enable the Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-agram-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and launch the signed APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis_playstore
+          arch: x86_64
+          disable-animations: true
+          script: bash android/scripts/smoke.sh Agram-Android-${{ steps.meta.outputs.version }}.apk com.querocura.agram
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Agram-Android-Website
+          path: |
+            Agram-Android-*.apk
+            Agram-Android-*.apk.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish APK without changing the Windows update feed
+    needs: signed-apk
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Agram-Android-Website
+      - name: Publish verified APK and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.signed-apk.outputs.version }}
+        run: |
+          set -euo pipefail
+          export GH_REPO="$GITHUB_REPOSITORY"
+          name="Agram-Android-$VERSION.apk"
+          sha256sum -c "$name.sha256"
+          tag=agram-android
+          title="Agram for Android v$VERSION"
+          if old=$(gh release view "$tag" --json name,assets,isDraft); then
+            prev=$(jq -r '.name' <<<"$old")
+            [[ "$prev" =~ ^Agram\ for\ Android\ v([1-9][0-9]{0,2}\.[0-9]{1,3}\.[0-9]{1,3})$ ]]
+            current="${BASH_REMATCH[1]}"
+            [[ "$(printf '%s\n%s\n' "$current" "$VERSION" | sort -V | tail -1)" == "$VERSION" ]]
+            if jq -e --arg n "$name" '.assets | any(.name == $n)' <<<"$old" > /dev/null; then
+              # Never overwrite or replace a previously published version.
+              mkdir compared
+              gh release download "$tag" --pattern "$name" --dir compared
+              cmp "$name" "compared/$name"
+            else
+              gh release upload "$tag" "$name" "$name.sha256"
+            fi
+            gh release edit "$tag" --title "$title" --latest=false --draft=false
+          else
+            gh release create "$tag" "$name" "$name.sha256" --target "$GITHUB_SHA" --title "$title" \
+              --notes 'Official signed Android installer from agram.querocura.com/android.html. Install a newer APK over the existing app to update.' --latest=false
+          fi
+          gh release view "$tag" --json name,isDraft,isPrerelease,assets | jq -e --arg n "$name" --arg t "$title" \
+            '.name == $t and .isDraft == false and .isPrerelease == false and (.assets | any(.name == $n and .state == "uploaded"))'

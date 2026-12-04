@@ -1142,7 +1142,7 @@ if (fs.existsSync(clientDist)) {
     if (showLanding(req)) return res.redirect(301, '/');
     countPublicPage('home')(req, res); next();
   });
-  for (const page of ['privacy', 'terms']) app.get(`/${page}.html`, (req, res, next) => {
+  for (const page of ['privacy', 'terms', 'android']) app.get(`/${page}.html`, (req, res, next) => {
     if (fs.existsSync(path.join(clientDist, `${page}.html`))) countPublicPage(page)(req, res);
     next();
   });
