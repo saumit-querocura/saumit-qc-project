@@ -2,7 +2,7 @@
 
 Agram is a task-management and organising app for **any company, department, club or group**. Anyone can sign up, create a team and invite people with a link. One account can be in **any number of teams**, with a switcher at the top of the sidebar. Each team's admins can **brand it as their own**: logo, colours, app name, font and corner style. The whole app, light and dark, then takes on that look for the team's members.
 
-It runs as a **Windows app** (Microsoft Store or direct download) and in **any browser**, including on phones.
+It runs as a **Windows app** (Microsoft Store or direct download) and in **any browser**, including on phones. For Apple silicon and Intel installers, see [macOS packaging and release](docs/macos-release.md).
 
 ```
 ┌──────────────────────┐        ┌────────────────────────────────────────┐

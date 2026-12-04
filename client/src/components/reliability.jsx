@@ -82,7 +82,8 @@ export function NotificationSettings() {
   const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
   const [autoStart, setAutoStart] = useState(null);
   useEffect(() => { desktop?.getAutoStart?.().then(setAutoStart).catch(() => {}); }, []);
-  const status = desktop ? 'On: Windows notifications' : perm === 'granted' ? 'On' : perm === 'denied' ? 'Blocked by the browser' : perm === 'unsupported' ? 'Not supported in this browser' : 'Off';
+  const mac = desktop?.platform === 'darwin';
+  const status = desktop ? (desktop.platform === 'darwin' ? 'Uses macOS notification settings' : 'On: Windows notifications') : perm === 'granted' ? 'On' : perm === 'denied' ? 'Blocked by the browser' : perm === 'unsupported' ? 'Not supported in this browser' : 'Off';
   return (
     <section className="panel">
       <div className="panel-h"><h2 className="h3">Desktop notifications</h2><span className={`tag ${desktop || perm === 'granted' ? 'accent' : 'warn'}`}>{status}</span></div>
@@ -102,17 +103,17 @@ export function NotificationSettings() {
                 setAutoStart({ ...autoStart, enabled: want, saving: true });
                 desktop.setAutoStart(want).then((st) => {
                   setAutoStart(st);
-                  if (st.enabled !== want) toast("Windows didn't accept the change. Try again, or use Windows startup settings.", 'error');
-                  else toast(want ? 'Agram will start when you sign in to Windows' : 'Agram will no longer start with Windows', 'success');
+                  if (st.enabled !== want) toast(mac ? 'Review Login Items in System Settings.' : "Windows didn't accept the change. Try again, or use Windows startup settings.", 'error');
+                  else toast(want ? 'Agram will start when you sign in' : 'Agram will no longer start when you sign in', 'success');
                 }).catch(() => { setAutoStart({ ...autoStart, saving: false }); toast("Couldn't change the startup setting", 'error'); });
-              }} /> Start Agram when I sign in to Windows, so notifications always arrive</label>
+              }} /> Start Agram when I sign in {mac ? 'to my Mac' : 'to Windows'}</label>
             {autoStart.blockedByWindows && (
               <div className="trust-box">
                 <span><b>Windows has switched Agram off in its Startup apps list.</b> Turn it back on there, then come back here.</span>
                 <div><button className="btn sm primary" onClick={() => desktop.openStartupSettings?.()}>Open Windows startup settings</button> <button className="btn sm ghost" onClick={() => desktop.getAutoStart().then(setAutoStart)}>I've turned it on</button></div>
               </div>
             )}
-            {autoStart.supported === false && <span className="hint">Starting with Windows works in the installed app.</span>}
+            {autoStart.supported === false && <span className="hint">Starting at sign-in works in the installed app.</span>}
           </>
         )}
         {desktop && autoStart?.managedByWindows && (
@@ -279,6 +280,13 @@ export function UpdateSettings() {
   const st = useUpdateState();
   const [trust, enableTrust, trustBusy] = useTrust();
   if (!desktop?.updateStatus || !st) return null;
+  if (desktop.platform === 'darwin') return (
+    <section className="panel">
+      <div className="panel-h"><h2 className="h3">App version</h2><span className="tag plain">Agram {st.version}</span></div>
+      <div className="panel-b"><p className="hint">Mac updates are installed manually. Quit Agram before replacing it in Applications.</p>
+        <a href="https://agram.querocura.com/mac.html" className="btn sm" target="_blank" rel="noreferrer">Check Mac downloads</a></div>
+    </section>
+  );
   const label = {
     idle: 'Automatic updates are on', checking: 'Checking for updates…', 'up-to-date': 'You have the latest version',
     downloading: `Downloading ${st.next || 'update'}… ${st.percent || 0}%`, ready: `Version ${st.next} is ready to install`,

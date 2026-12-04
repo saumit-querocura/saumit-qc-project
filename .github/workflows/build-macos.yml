@@ -1,0 +1,131 @@
+name: Build macOS app (Agram)
+on:
+  pull_request:
+    paths: ['client/**', 'desktop/**', 'server/src/**', '.github/workflows/build-macos.yml']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Sign, notarize and publish both Mac installers (main only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Package and launch (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, runner: macos-15 }
+          - { arch: x64, runner: macos-15-intel }
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      VITE_XFACTOR_SERVER: https://agram.querocura.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            desktop/package-lock.json
+      - run: npm ci --prefix client && npm ci --prefix desktop
+      - name: Build a QA-only disk image
+        working-directory: desktop
+        run: npm run dist:mac -- --${{ matrix.arch }} -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false -c.dmg.sign=false
+      - name: Mount the disk image and launch Agram
+        run: bash desktop/scripts/verify-macos.sh "${{ matrix.arch }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agram-mac-qa-not-for-distribution-${{ matrix.arch }}
+          path: desktop/release/Agram-mac-*.dmg
+          if-no-files-found: error
+          retention-days: 3
+
+  signed:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
+    needs: smoke
+    name: Sign and notarize (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, runner: macos-15 }
+          - { arch: x64, runner: macos-15-intel }
+    env:
+      VITE_XFACTOR_SERVER: https://agram.querocura.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            desktop/package-lock.json
+      - run: npm ci --prefix client && npm ci --prefix desktop
+      - name: Sign and notarize the app and the disk image
+        working-directory: desktop
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_NOTARY_KEY_BASE64: ${{ secrets.MAC_NOTARY_KEY_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.MAC_NOTARY_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.MAC_NOTARY_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.MAC_APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          for key in CSC_LINK CSC_KEY_PASSWORD APPLE_NOTARY_KEY_BASE64 APPLE_API_KEY_ID APPLE_API_ISSUER APPLE_TEAM_ID; do
+            if [[ -z "${!key:-}" ]]; then
+              echo "::error::Missing Mac release signing/notarization configuration. See docs/macos-release.md."
+              exit 1
+            fi
+          done
+          umask 077
+          export APPLE_API_KEY="$(mktemp "$RUNNER_TEMP/agram-notary.XXXXXX")"
+          trap 'rm -f "$APPLE_API_KEY"' EXIT
+          printf '%s' "$APPLE_NOTARY_KEY_BASE64" | base64 -D >"$APPLE_API_KEY"
+          unset APPLE_NOTARY_KEY_BASE64
+          npm run dist:mac -- --${{ matrix.arch }} -c.mac.notarize=true
+          image="release/Agram-mac-$(node -p 'require("./package.json").version')-${{ matrix.arch }}.dmg"
+          xcrun notarytool submit "$image" --key "$APPLE_API_KEY" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" --wait --output-format json > "$RUNNER_TEMP/agram-dmg-notary.json"
+          node -e 'if (require(process.argv[1]).status !== "Accepted") process.exit(1)' "$RUNNER_TEMP/agram-dmg-notary.json"
+          xcrun stapler staple "$image"
+          xcrun stapler validate "$image"
+      - name: Verify Developer ID, Gatekeeper and native launch
+        env:
+          APPLE_TEAM_ID: ${{ secrets.MAC_APPLE_TEAM_ID }}
+        run: bash desktop/scripts/verify-macos.sh "${{ matrix.arch }}" signed
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agram-mac-signed-${{ matrix.arch }}
+          path: desktop/release/Agram-mac-*.dmg
+          if-no-files-found: error
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
+    needs: signed
+    name: Publish verified Mac installers
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-agram-macos
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: agram-mac-signed-*
+          path: dmg
+          merge-multiple: true
+      - name: Publish both verified Mac downloads together
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash desktop/scripts/publish-macos.sh
