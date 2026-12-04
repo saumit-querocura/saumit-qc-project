@@ -15,7 +15,12 @@ test('recognizes a personal reminder and keeps its task title', () => {
 
 test('recognizes an event range in varied word order', () => {
   assert.deepEqual(parse('Schedule team sync tomorrow from 3pm to 4pm'), { kind: 'event', title: 'team sync', date: '2026-12-05', time: '15:00', end: '2026-12-05T16:00' });
-  assert.equal(parse('Schedule an event from 3pm to 4pm tomorrow').title, '');
+  assert.equal(parse('Schedule an event from 3pm to 4pm tomorrow').title, 'Event');
+});
+
+test('gives generic event titles a name and single-time events a one-hour duration', () => {
+  assert.deepEqual(parse('Schedule an event from 3pm to 4pm tomorrow', 'event'), { kind: 'event', title: 'Event', date: '2026-12-05', time: '15:00', end: '2026-12-05T16:00' });
+  assert.deepEqual(parse('Coffee with Ana tomorrow at 2pm', 'event'), { kind: 'event', title: 'Coffee with Ana', date: '2026-12-05', time: '14:00', end: '2026-12-05T15:00' });
 });
 
 test('leaves incomplete reminders unscheduled', () => {

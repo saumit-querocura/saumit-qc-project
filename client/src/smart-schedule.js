@@ -41,7 +41,8 @@ export function interpretSchedule(input, { referenceDate = new Date(), mode = 't
   const kind = eventIntent ? 'event' : reminderIntent ? 'reminder' : 'task';
   const explicitClock = /\b\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\b|\b(?:[01]?\d|2[0-3]):[0-5]\d\b|\b(?:noon|midnight|tonight)\b|\bin\s+\d+\s+(?:minutes?|hours?)\b/i.test(result?.text || '');
   const hasTime = Boolean(result?.start.isCertain('hour') && explicitClock);
-  const naturalEnd = result?.end?.isCertain('hour') ? result.end.date() : eventIntent && usableDuration && result?.start.isCertain('hour') ? new Date(result.start.date().getTime() + durationMinutes * 60_000) : null;
+  const incompleteRange = /\b(?:from|between)\b[^.!?]*\b(?:to|until|and)\s*$/i.test(raw);
+  const naturalEnd = result?.end?.isCertain('hour') ? result.end.date() : eventIntent && usableDuration && result?.start.isCertain('hour') ? new Date(result.start.date().getTime() + durationMinutes * 60_000) : eventIntent && mode === 'event' && hasTime && !incompleteRange ? new Date(result.start.date().getTime() + 60 * 60_000) : null;
   const hasRange = Boolean(naturalEnd);
   const durationOnly = /^\d+\s*(?:hours?|hrs?|minutes?|mins?|days?)\b/i.test(result?.text || '');
   const tail = result ? parseText.slice(result.index + result.text.length).trim() : '';
@@ -51,7 +52,11 @@ export function interpretSchedule(input, { referenceDate = new Date(), mode = 't
   if (canUse && kind === 'task') title = clean(title.replace(/\s+(?:please|thanks|thank you)$/i, ''));
   if (canUse) title = clean(title.replace(/\b(?:at|by|before|on|from|between|until|to)$/i, ''));
   if (kind === 'reminder') title = clean(title.replace(reminderPrefix, '').replace(/^\s*(?:to|about|for)\b/i, ''));
-  if (kind === 'event' && canUse) title = clean(title.replace(duration?.[0] || /$^/, '').replace(/^(?:schedule|book|plan|create|add)\s+(?:(?:an?|the)\s+)?(?:event\s*)?/i, '').replace(/^(?:an?\s+)?event\b/i, ''));
+  if (kind === 'event' && canUse) {
+    const originalTitle = title;
+    title = clean(title.replace(duration?.[0] || /$^/, '').replace(/^(?:schedule|book|plan|create|add)\s+(?:(?:an?|the)\s+)?(?:event\s*)?/i, '').replace(/^(?:an?\s+)?event\b/i, ''));
+    if (!title) title = /\b(?:meeting|call|sync|appointment|session|workshop)\b/i.exec(originalTitle)?.[0] || 'Event';
+  }
   if (!canUse) return { kind, title, date: null, time: null, end: null };
   const start = parts(result.start.date());
   const end = hasRange ? parts(naturalEnd) : null;
