@@ -84,6 +84,8 @@ for (const mode of ['light', 'dark']) {
       await expect(glance.getByRole('button', {name:/1 due today/})).toBeVisible();
     }
     await page.setViewportSize(originalViewport);
+    const workspaceName = page.locator('.workspace-name');
+    expect(await workspaceName.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     const glance = page.getByRole('region', {name:'At a glance'});
     await glance.getByRole('button', {name:/Messages/}).click();
     await expect(page.locator('.chat-list')).toBeVisible();

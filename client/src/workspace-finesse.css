@@ -157,6 +157,7 @@
 @media (max-width: 820px) {
   .workspace-shell { --workspace-gutter: 16px; }
   .workspace-shell .topbar { min-height: 55px; }
+  .workspace-shell .topbar > .spacer { display: none; }
   .workspace-shell .topbar .help-btn { display: none; }
 }
 @media (max-width: 600px) {
