@@ -23,9 +23,11 @@ function useAlarmSound(key, muted) {
       [659.25, 880, 1046.5, 880].forEach((freq, i) => {
         const o = ctx.createOscillator(), gain = ctx.createGain();
         const start = t + i * .28;
-        o.type = 'sine'; o.frequency.value = freq;
+        // Triangle carries more audible harmonics than the old soft sine chime.
+        // Keep each note below a quarter of full scale to avoid clipping.
+        o.type = 'triangle'; o.frequency.value = freq;
         gain.gain.setValueAtTime(.0001, start);
-        gain.gain.exponentialRampToValueAtTime(.12, start + .035);
+        gain.gain.exponentialRampToValueAtTime(.24, start + .035);
         gain.gain.exponentialRampToValueAtTime(.0001, start + .24);
         o.connect(gain).connect(ctx.destination);
         o.start(start); o.stop(start + .26);
@@ -125,7 +127,7 @@ function AlarmFace({ alarm, pending, onDismiss, onSnooze, onOpen }) {
             <p className="agram-alarm-date">{date}</p>
           </div>
           <section className="agram-alarm-detail">
-            <div className="alarm-detail-head"><span className="agram-alarm-kicker">{alarm.test ? 'Alarm preview' : 'Task reminder'}</span><span className="alarm-live"><i className={silent ? 'quiet' : ''} aria-hidden="true"/>{muted ? 'Silenced' : sound.blocked ? 'Sound unavailable' : 'Alarm active'}</span></div>
+            <div className="alarm-detail-head"><span className="agram-alarm-kicker">{alarm.test ? 'Alarm preview' : alarm.link?.startsWith('event:') ? 'Event reminder' : 'Task reminder'}</span><span className="alarm-live"><i className={silent ? 'quiet' : ''} aria-hidden="true"/>{muted ? 'Silenced' : sound.blocked ? 'Sound unavailable' : 'Alarm active'}</span></div>
             {alarm.team_name && <p className="alarm-team">{alarm.team_name}</p>}
             <h2 id="alarm-title">{title}</h2>
             {duration && <div className="alarm-due">Due in <strong>{duration}</strong></div>}
@@ -136,7 +138,7 @@ function AlarmFace({ alarm, pending, onDismiss, onSnooze, onOpen }) {
               <button type="button" className="agram-alarm-snooze" onClick={onSnooze}><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8v4l3 2M5 4 2 7m17-3 3 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><circle cx="12" cy="13" r="8" stroke="currentColor" strokeWidth="1.8"/></svg><span>Snooze<small>5 minutes</small></span></button>
               <button type="button" className="agram-alarm-dismiss" autoFocus onClick={onDismiss}><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12 4 4 10-10" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg><span>Dismiss<small>Stop alarm</small></span></button>
             </div>
-            {alarm.task_id && <button type="button" className="agram-alarm-open" onClick={onOpen}>Open task <span aria-hidden="true">↗</span></button>}
+            {(alarm.task_id || alarm.link?.startsWith('event:')) && <button type="button" className="agram-alarm-open" onClick={onOpen}>Open {alarm.task_id ? 'task' : 'event'} <span aria-hidden="true">↗</span></button>}
             <p className="agram-alarm-note">Snooze rings again while Agram is running.</p>
           </section>
         </main>

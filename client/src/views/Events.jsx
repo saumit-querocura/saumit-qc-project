@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { Icon } from '../components/ui.jsx';
+import { interpretSchedule, teamReferenceDate, toTeamInstant } from '../smart-schedule.js';
 
 const stamp = (date, time) => `${date}T${time}`;
 const dateOf = (value) => value?.slice(0, 10) || '';
 const timeOf = (value) => value?.slice(11, 16) || '';
-const blank = (date) => ({ title: '', description: '', location: '', starts_at: stamp(date, '09:00'), ends_at: stamp(date, '10:00'), attendee_ids: [] });
+const blank = (date) => ({ title: '', description: '', location: '', starts_at: stamp(date, '09:00'), ends_at: stamp(date, '10:00'), attendee_ids: [], reminder_minutes: [] });
 const overlaps = (a, b) => a.starts_at < b.ends_at && b.starts_at < a.ends_at;
 const teamToday = (timeZone) => {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map((part) => [part.type, part.value]));
@@ -14,12 +15,28 @@ const teamToday = (timeZone) => {
 };
 const editable = (event, me) => !event.id || event.creator_id === me.id || ['admin', 'manager'].includes(me.role);
 
-export default function Events() {
-  const { taskList, userList, me, team, subscribe, toast, setOpenTaskId } = useStore();
+export default function Events({ draft, onDraftUsed }) {
+  const { taskList, userList, me, team, route, subscribe, toast, setOpenTaskId } = useStore();
   const [events, setEvents] = useState([]);
   const [editing, setEditing] = useState(null);
+  const [smartText, setSmartText] = useState('');
+  const manual = useRef({ title: false, start: false, end: false });
   const [busy, setBusy] = useState(false);
   const [month, setMonth] = useState(() => new Date(`${teamToday(team.timezone || 'UTC')}T12:00`));
+  useEffect(() => {
+    if (!route.id) return;
+    api(`/events/${route.id}`).then((event) => { setMonth(new Date(`${dateOf(event.starts_at)}T12:00`)); setEditing(event); }).catch((error) => toast(error.message, 'error'));
+  }, [route.id, toast]);
+  useEffect(() => {
+    if (!draft) return;
+    const day = teamToday(team.timezone || 'UTC');
+    const parsed = interpretSchedule(draft.text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone) });
+    const valid = parsed.date && parsed.time && parsed.end && toTeamInstant(parsed.date, parsed.time, team.timezone) && toTeamInstant(dateOf(parsed.end), timeOf(parsed.end), team.timezone);
+    manual.current = { title: false, start: false, end: false };
+    setEditing({ ...blank(day), title: parsed.title, ...(draft.text ? { starts_at: valid ? stamp(parsed.date, parsed.time) : '', ends_at: valid ? parsed.end : '' } : {}) });
+    setSmartText(draft.text);
+    onDraftUsed?.();
+  }, [draft]);
   const start = new Date(month.getFullYear(), month.getMonth(), 1);
   const end = new Date(month.getFullYear(), month.getMonth() + 1, 1);
   const first = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-01`;
@@ -49,6 +66,17 @@ export default function Events() {
     ...taskList.filter((t) => !t.archived_at && t.status !== 'done' && t.due_date && (t.start_date || t.start_time) && overlaps({ starts_at: stamp(t.start_date || t.due_date, t.start_time || '00:00'), ends_at: stamp(t.due_date, t.due_time || '23:59') }, editing)).map((t) => ({ key: `t${t.id}`, label: `Task: ${t.title}` })),
   ] : [];
   const canEdit = editing && editable(editing, me);
+  const openNew = (date) => { manual.current = { title: false, start: false, end: false }; setSmartText(''); setEditing(blank(date)); };
+  const updateSmartText = (text) => {
+    setSmartText(text);
+    const parsed = interpretSchedule(text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone) });
+    const valid = parsed.date && parsed.time && parsed.end && toTeamInstant(parsed.date, parsed.time, team.timezone) && toTeamInstant(dateOf(parsed.end), timeOf(parsed.end), team.timezone);
+    setEditing((old) => ({ ...old,
+      title: manual.current.title ? old.title : parsed.title,
+      starts_at: manual.current.start ? old.starts_at : text ? valid ? stamp(parsed.date, parsed.time) : '' : blank(teamToday(team.timezone || 'UTC')).starts_at,
+      ends_at: manual.current.end ? old.ends_at : text ? valid ? parsed.end : '' : blank(teamToday(team.timezone || 'UTC')).ends_at,
+    }));
+  };
   const save = async (e) => {
     e.preventDefault();
     if (editing.starts_at >= editing.ends_at) { toast('The event must end after it starts', 'error'); return; }
@@ -68,7 +96,7 @@ export default function Events() {
   };
   const shift = (n) => setMonth(new Date(start.getFullYear(), start.getMonth() + n, 1));
   return <div className="content events-page">
-    <div className="events-toolbar"><button className="btn" onClick={() => shift(-1)} aria-label="Previous month">‹</button><h2>{start.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2><button className="btn" onClick={() => shift(1)} aria-label="Next month">›</button><button className="btn" onClick={() => setMonth(new Date(`${teamToday(team.timezone || 'UTC')}T12:00`))}>Today</button><span className="hint">Times in {team.timezone || 'UTC'}</span><span className="spacer" /><button className="btn primary" onClick={() => setEditing(blank(teamToday(team.timezone || 'UTC')))}><Icon name="plus" size={15} /> Schedule event</button></div>
+    <div className="events-toolbar"><button className="btn" onClick={() => shift(-1)} aria-label="Previous month">‹</button><h2>{start.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2><button className="btn" onClick={() => shift(1)} aria-label="Next month">›</button><button className="btn" onClick={() => setMonth(new Date(`${teamToday(team.timezone || 'UTC')}T12:00`))}>Today</button><span className="hint">Times in {team.timezone || 'UTC'}</span><span className="spacer" /><button className="btn primary" onClick={() => openNew(teamToday(team.timezone || 'UTC'))}><Icon name="plus" size={15} /> Schedule event</button></div>
     <div className="events-calendar" role="grid" aria-label="Team events calendar">
       {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => <b key={day} className="events-dow">{day}</b>)}
       {days.map((day) => {
@@ -76,7 +104,7 @@ export default function Events() {
         const tasks = taskList.filter((t) => !t.archived_at && t.status !== 'done' && t.due_date === day);
         const collision = entries.some((e, i) => entries.some((other, j) => j !== i && overlaps(e, other))) || entries.some((e) => tasks.some((t) => (t.start_date || t.start_time) && overlaps(e, { starts_at: stamp(t.start_date || t.due_date, t.start_time || '00:00'), ends_at: stamp(t.due_date, t.due_time || '23:59') })));
         return <div key={day} className={`events-day ${dateOf(first) === day ? 'first' : ''} ${!day.startsWith(first.slice(0, 7)) ? 'other' : ''} ${collision ? 'conflict' : ''}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const id = Number(e.dataTransfer.getData('application/x-event')); const event = events.find((v) => v.id === id); if (event) move(event, day); }}>
-          <button className="events-day-number" onClick={() => setEditing(blank(day))} aria-label={`Schedule event on ${day}`}>{Number(day.slice(-2))}</button>{collision && <span className="events-conflict" title="Overlapping tasks or events">Time clash</span>}
+          <button className="events-day-number" onClick={() => openNew(day)} aria-label={`Schedule event on ${day}`}>{Number(day.slice(-2))}</button>{collision && <span className="events-conflict" title="Overlapping tasks or events">Time clash</span>}
           {entries.map((event) => <button key={event.id} draggable={editable(event, me)} onDragStart={(e) => e.dataTransfer.setData('application/x-event', String(event.id))} className="events-chip" onClick={() => setEditing({ ...event })} title={`${timeOf(event.starts_at)} ${event.title}`}>{timeOf(event.starts_at)} {event.title}</button>)}
           {tasks.slice(0, 2).map((task) => <button key={task.id} className="events-task" onClick={() => setOpenTaskId(task.id)} title={task.title}>✓ {task.title}</button>)}
         </div>;
@@ -85,8 +113,10 @@ export default function Events() {
     {editing && <div className="events-modal-back" onClick={() => setEditing(null)}><form className="events-modal" onClick={(e) => e.stopPropagation()} onSubmit={save} aria-label={editing.id ? 'Edit event' : 'Schedule event'}>
       <h2>{editing.id ? canEdit ? 'Edit event' : 'Event details' : 'Schedule event'}</h2>
       <fieldset disabled={!canEdit} className="events-fields">
-      <label>Title<input required maxLength={200} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /></label>
-      <div className="events-times"><label>Starts<input required type="datetime-local" value={editing.starts_at} onChange={(e) => setEditing({ ...editing, starts_at: e.target.value })} /></label><label>Ends<input required type="datetime-local" value={editing.ends_at} onChange={(e) => setEditing({ ...editing, ends_at: e.target.value })} /></label></div>
+      {!editing.id && <label>Describe it naturally<input value={smartText} placeholder="Team sync tomorrow from 3pm to 4pm" onChange={(e) => updateSmartText(e.target.value)} /><small className="hint">Check the title and times below before saving. Incomplete times need to be entered below.</small></label>}
+      <label>Title<input required maxLength={200} value={editing.title} onChange={(e) => { manual.current.title = true; setEditing({ ...editing, title: e.target.value }); }} /></label>
+      <div className="events-times"><label>Starts<input required type="datetime-local" value={editing.starts_at} onChange={(e) => { manual.current.start = true; setEditing({ ...editing, starts_at: e.target.value }); }} /></label><label>Ends<input required type="datetime-local" value={editing.ends_at} onChange={(e) => { manual.current.end = true; setEditing({ ...editing, ends_at: e.target.value }); }} /></label></div>
+      <fieldset><legend>Remind everyone</legend><div className="events-attendees">{[[1440, '1 day before'], [240, '4 hours before'], [60, '1 hour before'], [30, '30 minutes before'], [15, '15 minutes before'], [5, '5 minutes before'], [0, 'At start']].map(([minutes, label]) => <label key={minutes}><input type="checkbox" checked={(editing.reminder_minutes || []).includes(minutes)} onChange={(e) => setEditing({ ...editing, reminder_minutes: e.target.checked ? [...(editing.reminder_minutes || []), minutes] : (editing.reminder_minutes || []).filter((n) => n !== minutes) })} />{label}</label>)}</div></fieldset>
       <label>Location or link<input maxLength={300} value={editing.location} onChange={(e) => setEditing({ ...editing, location: e.target.value })} /></label>
       <label>Details<textarea rows={3} maxLength={4000} value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} /></label>
       <fieldset><legend>Invite teammates</legend><div className="events-attendees">{userList.filter((u) => u.active && u.id !== me.id).map((u) => <label key={u.id}><input type="checkbox" checked={editing.attendee_ids.includes(u.id)} onChange={(e) => setEditing({ ...editing, attendee_ids: e.target.checked ? [...editing.attendee_ids, u.id] : editing.attendee_ids.filter((id) => id !== u.id) })} />{u.name}</label>)}</div></fieldset>
