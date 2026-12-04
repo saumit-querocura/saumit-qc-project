@@ -57,3 +57,23 @@ jobs:
           name: Agram-site-browser-results
           path: client/test-results/
           if-no-files-found: ignore
+      - name: Check private product stats against an isolated server
+        run: |
+          export QC_DATA_DIR="$(mktemp -d)"
+          export QC_VERIFY_EMAIL=off QC_DIGEST=off QC_BACKUPS=off PORT=4175
+          export QC_STATS_OWNER_ACCOUNT_ID=1 QC_STATS_OWNER_EMAIL=owner@example.test QC_STATS_ORIGIN=https://agram.example.test QC_STATS_KEY=browser-test-key-not-used-in-production
+          npm start --prefix server > /tmp/agram-product-stats.log 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:4175/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4175/api/health >/dev/null
+          node --test desktop/test/installation-stats.test.cjs server/test/product-stats.test.js
+          cd client
+          npx playwright test tests/product-stats.spec.mjs --workers=1 --output=product-stats-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Agram-product-stats-results
+          path: client/product-stats-results/
+          if-no-files-found: ignore

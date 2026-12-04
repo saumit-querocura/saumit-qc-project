@@ -1,0 +1,96 @@
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+const {version} = JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8'));
+const base = 'http://127.0.0.1:4175';
+const ownerEmail = 'owner@example.test';
+
+test('product stats are private, show historical data honestly, and count website/Windows separately', async ({ page,browser,request },info) => {
+  await page.setViewportSize({width:1440,height:900});
+  const browserHeaders = { Host:'agram.example.test','User-Agent':'Mozilla/5.0 Chrome/123.1','Sec-Fetch-Dest':'document','Referer':'https://www.google.com/search?q=private' };
+  expect((await request.get(base+'/',{headers:browserHeaders})).headers()['x-agram-page']).toBe('site');
+  expect((await request.get(base+'/privacy.html',{headers:browserHeaders})).ok()).toBeTruthy();
+  await request.get(base+'/terms.html',{headers:{...browserHeaders,'Sec-GPC':'1'}});
+  await request.get(base+'/home.html',{headers:{...browserHeaders,'Sec-Purpose':'prefetch'}});
+
+  const createAccount = async (name,email) => {
+    const r = await request.post(base+'/api/auth/register',{data:{name,email,password:'silver kite orange'}});
+    expect(r.status()).toBe(201);
+    return (await r.json()).token;
+  };
+  const owner = await createAccount('Product Owner',ownerEmail);
+  const stranger = await createAccount('Other Admin','other@example.test');
+  const makeWorkspace = async token => {
+    const Authorization = 'Bearer '+token;
+    const r = await request.post(base+'/api/teams',{headers:{Authorization},data:{name:'Stats Studio',timezone:'UTC'}});
+    expect(r.ok()).toBeTruthy();
+    const {team} = await r.json();
+    const headers = {Authorization,'X-Team':String(team.id)};
+    const {me} = await (await request.get(base+'/api/bootstrap',{headers})).json();
+    return { headers, team:team.id, user:me.id };
+  };
+  const ow = await makeWorkspace(owner);
+  const other = await makeWorkspace(stranger);
+  expect((await request.get(base+'/api/product-stats',{headers:other.headers})).status()).toBe(404);
+  expect((await request.get(base+'/api/product-stats/downloads',{headers:other.headers})).status()).toBe(404);
+  expect((await request.get(base+'/api/product-stats')).status()).toBe(401);
+  expect((await (await request.get(base+'/api/product-stats/access',{headers:other.headers})).json()).allowed).toBe(false);
+  const id = 'AgramRandomInstallationId012345';
+  const post = (agent,ver) => request.post(base+'/api/product-stats/windows',{headers:{...other.headers,'User-Agent':agent},data:{installation_id:id,version:ver}});
+  expect((await post('Windows Chrome','2.17.0')).status()).toBe(404);
+  expect((await post('Windows Electron/37','2.17.0')).status()).toBe(204);
+  expect((await post('Windows Electron/37','2.18.0')).status()).toBe(204);
+  const snapshot = await request.get(base+'/api/product-stats?days=90',{headers:ow.headers});
+  expect(snapshot.headers()['cache-control']).toContain('no-store');
+  const data = await snapshot.json();
+  expect(data.accounts.total).toBe(2);
+  expect(data.website.pageviews).toBe(2);
+  expect(data.website.visitor_days).toBe(1);
+  expect(data.windows.total).toBe(1);
+  expect(data.windows.versions).toEqual([{version:'2.18.0',n:1}]);
+  expect(data.series[0].views).toBeNull();
+  expect(JSON.stringify(data)).not.toContain(ownerEmail);
+
+  await page.addInitScript(({token,team,user,version})=>{
+    localStorage.setItem('qc.token',token);
+    localStorage.setItem('qc.team',String(team));
+    localStorage.setItem('qc.welcomed.'+user,'1');
+    localStorage.setItem('qc.seenVersion.'+user,version);
+    localStorage.setItem('qc.launchDone.'+team,'1');
+  },{token:owner,team:ow.team,user:ow.user,version});
+  // Fixture for third-party history; the server's real payload filtering is tested separately.
+  await page.route('**/api/product-stats/downloads', route=>route.fulfill({json:{
+    available:true,total:42,checked_at:'2026-12-04T00:00:00.000Z',releases:[{tag:'v2.17.0',published_at:'2026-12-01',downloads:42}],
+  }}));
+  await page.goto(base+'/app');
+  await page.locator('.sidebar-foot').getByTitle('Settings',{exact:true}).last().click();
+  await page.getByRole('button',{name:'Open product stats'}).click();
+  const modal = page.getByRole('dialog',{name:'Product stats'});
+  await expect(modal.getByText('Agram by the numbers')).toBeVisible();
+  await expect(modal.locator('.ps-cards').getByText('Registered accounts')).toBeVisible();
+  await expect(modal.locator('.ps-release-total strong')).toHaveText('42');
+  await modal.getByRole('button',{name:'90 days'}).click();
+  await expect(modal.locator('.ps-cards')).toBeVisible();
+  await expect(modal.getByRole('button',{name:'90 days'})).toHaveAttribute('aria-pressed','true');
+  await modal.getByText('Daily figures',{exact:true}).click();
+  await expect(modal.locator('table').first().locator('tbody tr')).toHaveCount(90);
+  await modal.getByText('Daily figures',{exact:true}).click();
+  await page.screenshot({path:info.outputPath('Agram-Product-Stats.png'),animations:'disabled'});
+  await page.setViewportSize({width:390,height:844});
+  expect(await modal.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+
+  const otherPage = await browser.newPage({viewport:{width:1440,height:900}});
+  await otherPage.addInitScript(({token,team,user,version})=>{
+    localStorage.setItem('qc.token',token);
+    localStorage.setItem('qc.team',String(team));
+    localStorage.setItem('qc.welcomed.'+user,'1');
+    localStorage.setItem('qc.seenVersion.'+user,version);
+    localStorage.setItem('qc.launchDone.'+team,'1');
+  },{token:stranger,team:other.team,user:other.user,version});
+  await otherPage.goto(base+'/app');
+  const noAccess = otherPage.waitForResponse(r=>r.url().endsWith('/api/product-stats/access'));
+  await otherPage.locator('.sidebar-foot').getByTitle('Settings',{exact:true}).last().click();
+  expect((await (await noAccess).json()).allowed).toBe(false);
+  await expect(otherPage.getByRole('button',{name:'Open product stats'})).toHaveCount(0);
+  await otherPage.close();
+});

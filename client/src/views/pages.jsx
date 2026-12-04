@@ -13,6 +13,7 @@ import { startCall } from '../components/Calls.jsx';
 import { SecuritySettings, TeamSecurity } from '../components/Security.jsx';
 import { EaseSettings } from '../components/Ease.jsx';
 import { CalendarSettings } from '../components/CalendarSettings.jsx';
+import ProductStatsSettings from '../components/ProductStats.jsx';
 import { CallSettings, DeleteAccount, EmailSettings, MyData, StarterSettings } from '../components/Onboarding.jsx';
 import { getLang, languages, setLang } from '../i18n.js';
 import { ACHIEVEMENTS, personalStats, setSound, soundOn, unlockedIds, chime } from '../achievements.js';
@@ -344,6 +345,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         </section>
 
         <NotificationSettings />
+        <ProductStatsSettings />
 
         <section className="panel">
           <div className="panel-h"><h2 className="h3" id="settings-password" tabIndex={-1}>Change password</h2></div>

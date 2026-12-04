@@ -107,3 +107,17 @@ See `store/listing.md`. Still to do by you: reserve the name (the "Agram" name m
 
 - Two-step sign-in for admins.
 - A second server region, or a managed database, once one server is no longer enough. The load test handled 3,000 teams on one small machine.
+
+
+## Private product statistics (optional)
+
+The hosted app's **Settings → Product stats** is not a workspace-admin permission. It is off unless the operator sets all of:
+
+- `QC_STATS_OWNER_ACCOUNT_ID`: the immutable numeric ID of the intended existing account in the production `accounts.db` `users` table (not the email or a team ID).
+- `QC_STATS_OWNER_EMAIL`: the same account's verified login email. Look up only that existing account by email on the host; do not grant a role based on email alone.
+- `QC_STATS_KEY`: a separate stable secret of at least 32 characters, preferably 32 random bytes encoded as hex. Don't check it in or rotate it routinely; rotation breaks Windows install deduplication.
+- `QC_STATS_ORIGIN`: the public site origin (for Agram, `https://agram.querocura.com`); falls back to `QC_PUBLIC_URL`.
+
+The owner uses their normal signed-in account. The server independently checks the account ID, verified email, and a current session on every stats request. Restart with the configuration only when ready to begin measuring, including the public privacy notice. The desktop setting allows an app copy to opt in explicitly; test/unpackaged builds and alternate team hosts do not report.
+
+Account history is derived from currently retained account creation dates, not accounts that were deleted. Website stats count successful public-page requests; estimated daily visitors deduplicate by a short-lived per-day key and are not unique people over the selected range. The keys are kept for the current and previous UTC day, with aggregate history retained. Windows first-seen counts reflect opted-in app copies reaching the service; updates keep the same ID. Both start on rollout, not at each visitor's original visit or installation. Existing GitHub installer-asset downloads come from the public release API, can include updates/repeats, and are neither installs nor Microsoft Store figures. Older visitor or install figures would need an existing analytics/log or store export. Nothing is backfilled with zeroes.

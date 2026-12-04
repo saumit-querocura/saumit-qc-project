@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from './store.jsx';
+import { useWindowsStats } from './product-stats.js';
 import { api, desktop, getServerUrl } from './api.js';
 import { fmtMinutes } from './lib.js';
 import { Avatar, Icon, Toasts } from './components/ui.jsx';
@@ -54,6 +55,7 @@ function useTheme() {
 
 export default function App() {
   const store = useStore();
+  useWindowsStats(store.authed);
   const [theme, setTheme] = useTheme();
   const branded = !!store.team?.brand?.primary;
   const [accent, setAccent] = useAccent(branded);

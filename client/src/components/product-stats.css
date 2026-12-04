@@ -1,0 +1,28 @@
+.ps-settings { display: grid; justify-items: start; gap: 9px; }
+.ps-settings p { margin: 0; }
+.product-stats { display: grid; gap: 14px; }
+.ps-intro { padding: 15px; border-radius: var(--radius); background: var(--navy); color: #fff; }
+.ps-intro span { font-size: .82em; color: var(--hero-copy); }
+.ps-intro h3 { font-size: 1.55em; }
+.ps-ranges { display: flex; flex-wrap: wrap; gap: 6px; }
+.ps-ranges button[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
+.ps-cards, .ps-trends { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.ps-cards article, .ps-spark, .ps-section, .ps-breakdown { padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); min-width: 0; }
+.ps-cards article { display: grid; gap: 3px; background: var(--surface-2); overflow-wrap: anywhere; }
+.ps-cards strong, .ps-release-total strong { font-family: var(--display); font-size: 1.65em; color: var(--accent); }
+.ps-cards small, .ps-facts dt { color: var(--muted); }
+.ps-facts { display: grid; grid-template-columns: repeat(auto-fit,minmax(110px,1fr)); gap: 8px; margin-block: 9px; }
+.ps-facts dd { margin: 0; font-weight: 800; }
+.ps-section-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px 10px; }
+.ps-spark-bars { height: 50px; display: flex; align-items: end; gap: 1px; overflow: hidden; }
+.ps-spark-bars span { flex: 1; height: var(--bar); background: var(--accent); min-width: 0; }
+.ps-spark-bars span[data-missing=true] { background: transparent; }
+.ps-table-wrap { max-height: 280px; overflow: auto; margin-top: 5px; }
+.ps-table-wrap table { border-collapse: collapse; width: 100%; white-space: nowrap; }
+.ps-table-wrap th, .ps-table-wrap td { padding: 6px; border-bottom: 1px solid var(--line); text-align: left; }
+.ps-table-wrap th { position: sticky; top: 0; background: var(--surface-2); }
+.ps-breakdown ul { list-style: none; padding: 0; margin: 4px 0 0; }
+.ps-breakdown li { display: flex; justify-content: space-between; gap: 4px; padding-block: 4px; border-bottom: 1px solid var(--line); }
+.product-stats details summary { cursor: pointer; font-weight: 750; margin-top: 6px; }
+.product-stats .hint { margin: 3px 0; }
+@media(max-width: 520px) { .ps-cards, .ps-trends { grid-template-columns: 1fr; } }
