@@ -29,6 +29,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
   const reminderDate = when.touched ? when.due_date : (parsed.due_date || natural.date || when.due_date);
   const reminderTime = when.touched ? when.due_time : natural.time;
   const reminderInstant = reminderDate && reminderTime ? toTeamInstant(reminderDate, reminderTime, team.timezone) : null;
+  const timeValid = !reminderDate || !reminderTime || Boolean(reminderInstant);
   const reminderValid = natural.kind !== 'reminder' || (reminderInstant && reminderInstant.getTime() > Date.now());
   const data = {
     ...parsed,
@@ -49,7 +50,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
   const othersAssigned = data.assignee_ids.filter((u) => u !== me.id);
   const submit = async (keepOpen) => {
     if (natural.kind === 'event') { onEvent?.(text); return; }
-    if ((!data.title.trim() && !tpl) || busy || !reminderValid) return;
+    if ((!data.title.trim() && !tpl) || busy || !reminderValid || !timeValid) return;
     setBusy(true);
     try {
       const t = tpl
@@ -68,7 +69,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
       footer={<>
         <span className="hint" style={{ marginRight: 'auto', alignSelf: 'center' }}>Enter to create · Shift+Enter to create another</span>
         <button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn primary" disabled={(!data.title.trim() && !tpl && natural.kind !== 'event') || busy || !reminderValid} onClick={() => submit(false)}>{natural.kind === 'event' ? 'Continue as event' : tpl ? `Create from “${tpl.name}”` : natural.kind === 'reminder' ? 'Create reminder' : 'Create task'}</button>
+        <button className="btn primary" disabled={(!data.title.trim() && !tpl && natural.kind !== 'event') || busy || !reminderValid || !timeValid} onClick={() => submit(false)}>{natural.kind === 'event' ? 'Continue as event' : tpl ? `Create from “${tpl.name}”` : natural.kind === 'reminder' ? 'Create reminder' : 'Create task'}</button>
       </>}>
       {templateList.length > 0 && (
         <div className="tpl-row">
@@ -95,6 +96,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
         {data.label_names.map((n) => <span key={n} className="chip">+ new label “{n}”</span>)}
         {due && <span className="chip"><Icon name="calendar" size={11} /> {due.text}</span>}
         {natural.kind === 'reminder' && <span className="chip"><Icon name="clock" size={11} /> {reminderValid ? `Alarm ${reminderDate} ${reminderTime}` : 'Choose a future reminder time'}</span>}
+        {!timeValid && <span className="chip" role="alert">That time does not exist in {team.timezone || 'UTC'}</span>}
         {natural.kind === 'event' && <span className="chip"><Icon name="calendar" size={11} /> Event {natural.date && natural.time ? `${natural.date} ${natural.time}${natural.end ? `–${natural.end.slice(11)}` : ''}` : 'Choose a time range'}</span>}
         {data.project_id && <span className="chip"><i className="dot" style={{ background: projects[data.project_id]?.color }} /> {projects[data.project_id]?.name}</span>}
         {data.estimate_hours && <span className="chip"><Icon name="clock" size={11} /> {data.estimate_hours}h</span>}
