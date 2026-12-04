@@ -23,11 +23,12 @@ export function attachRealtime(server) {
   wssRef = wss;
   wss.on('connection', (ws, req) => {
     const url = new URL(req.url, 'http://x');
-    const user = verifyToken(url.searchParams.get('token'));
+    const token = url.searchParams.get('token');
+    const user = verifyToken(token);
     if (!user) return ws.close(4001, 'unauthorized');
     const teamId = resolveTeamId(user.id, url.searchParams.get('team'));
     if (teamAccess(user.id, teamId).error) return ws.close(4003, 'not a member of this team');
-    clients.set(ws, { userId: user.id, teamId });
+    clients.set(ws, { userId: user.id, teamId, token, crossTeamChat: url.searchParams.get('cross_team_chat') === '1' });
     accounts.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), user.id);
     broadcastPresence(teamId);
     ringAgain(user.id, teamId); // opened from a call notification: ring here straight away
@@ -80,6 +81,19 @@ export function broadcast(type, payload, teamId = currentTeamId()) {
 /** Send an event to one person, in every window they have open (whichever team it shows). */
 export function sendToUser(userId, type, payload) {
   for (const [ws, c] of clients) if (c.userId === userId) send(ws, { type, payload });
+}
+
+/** Deliver a short preview only to eligible recipients on another team, and only to clients that render it. */
+export function sendCrossTeamMessage(recipientIds, payload, canReceive) {
+  const wanted = new Set(recipientIds), eligible = new Map(), delivered = new Set();
+  for (const [ws, client] of clients) {
+    const id = client.userId;
+    if (ws.readyState !== 1 || !client.crossTeamChat || client.teamId === payload.team_id || !wanted.has(id) || !verifyToken(client.token)) continue;
+    if (!eligible.has(id)) eligible.set(id, canReceive(id));
+    if (!eligible.get(id)) continue;
+    try { send(ws, { type:'message:elsewhere', payload }); delivered.add(id); } catch { /* normal push remains a fallback */ }
+  }
+  return delivered;
 }
 
 /** Does this person have an Agram window connected (optionally: showing this team)? */

@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR, currentTeamId, now, tx, purgeWal, sqlLocal, localDay, getSetting, setSetting } from '../db.js';
-import { requireRole } from '../auth.js';
+import { requireRole, teamAccess } from '../auth.js';
 import { iceServersFor, relayHealth, relayConfigured } from '../relay.js';
-import { sendToUserInTeam, sendToUser, broadcast } from '../realtime.js';
+import { sendToUserInTeam, sendToUser, sendCrossTeamMessage, broadcast } from '../realtime.js';
 import { pushToUser } from '../push.js';
 import { currentTeam } from '../db.js';
 import { pageAccess, searchPages } from './notebooks.js';
@@ -237,13 +237,26 @@ function announce(c, m, out = messageOut(m)) {
   const recipients = memberIds(c).filter((uid) => uid !== m.user_id);
   for (const uid of recipients) messageSideEffect('team activity', m.id, () => sendToUser(uid, 'team:activity', { team_id: currentTeamId() }));
   if (m.kind === 'call' || !m.user_id) return;
-  // People who aren't in Agram get a system notification for the new message
   const team = currentTeam();
   const who = db.prepare('SELECT name FROM users WHERE id = ?').get(m.user_id)?.name || 'Someone';
-  const where = c.kind === 'team' ? ' in Everyone' : c.kind === 'group' ? ` in ${c.name || 'a group'}` : '';
+  const conversation = c.kind === 'team' ? 'Everyone' : c.kind === 'group' ? c.name || 'Group chat' : null;
+  const where = conversation ? ` in ${conversation}` : '';
   const text = m.kind === 'file' ? `📎 ${m.body}` : m.body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1');
+  const allowed = new Map();
+  const canReceive = id => {
+    if (!allowed.has(id)) allowed.set(id, !teamAccess(id, team.id).error);
+    return allowed.get(id);
+  };
+  const alert = { team_id:team.id, team_name:team.name, conversation_id:c.id, conversation,
+    message_id:m.id, sender:who, preview:text.slice(0,200) };
+  let delivered = new Set();
+  messageSideEffect('cross-team alert', m.id, () => { delivered = sendCrossTeamMessage(recipients, alert, canReceive); });
   for (const u of recipients) {
-    messageSideEffect('push', m.id, () => pushToUser(u, { kind: 'message', title: `${who}${where}`, body: text.slice(0, 200), team_id: team.id, team_name: team.name, conversation_id: c.id, tag: `chat-${team.id}-${c.id}` }, { teamId: team.id }));
+    if (delivered.has(u)) continue;
+    messageSideEffect('push', m.id, () => {
+      if (!canReceive(u)) return;
+      pushToUser(u, { kind:'message', title:`${who}${where}`, body:alert.preview, team_id:team.id, team_name:team.name, conversation_id:c.id, tag:`chat-${team.id}-${c.id}` }, { teamId:team.id });
+    });
   }
 }
 
