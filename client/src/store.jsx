@@ -105,12 +105,9 @@ export function StoreProvider({ children }) {
     setTeams(me.teams);
     return me.teams;
   }, []);
-  // Cross-team previews are session-only, not part of any workspace's offline cache.
-  const [teamChatAlerts, setTeamChatAlerts] = useState([]);
-  const dismissTeamChatAlert = useCallback(key => setTeamChatAlerts(all => all.filter(n => n.key !== key)), []);
-  useEffect(() => {
-    if (teams) setTeamChatAlerts(all => all.filter(n => teams.some(t => t.id === n.team_id && t.active !== false)));
-  }, [teams]);
+  const nativeChat = useRef(null);
+  const signedInToken = authed ? getToken() : null;
+  const signedInServer = getServerUrl();
   const [toasts, setToasts] = useState([]);
   const [route, setRoute] = useState({ view: 'home' });
   const routeRef = useRef(route);
@@ -201,7 +198,8 @@ export function StoreProvider({ children }) {
     seenAlarms.current.clear();
     setToken(null);
     setAuthed(false);
-    setTeamChatAlerts([]);
+    nativeChat.current = null;
+    desktop?.chatNotificationSession?.(null);
     setTeams(null);
     dispatch({ type: 'reset' });
   }, []);
@@ -240,6 +238,53 @@ export function StoreProvider({ children }) {
     if (t.team && Number(t.team) !== teamIdRef.current) chooseTeam(Number(t.team));
     else bumpOpen((n) => n + 1);
   }, [chooseTeam]);
+  useEffect(() => {
+    if (!signedInToken || !desktop?.chatNotification || !desktop?.onChatNotificationAction) return;
+    const scope = newKey();
+    nativeChat.current = { scope, token:signedInToken, server:signedInServer };
+    desktop.chatNotificationSession(scope);
+    const pending = new Set();
+    const dispose = desktop.onChatNotificationAction(async event => {
+      if (event?.scope !== scope || nativeChat.current?.scope !== scope ||
+          getToken() !== signedInToken || getServerUrl() !== signedInServer ||
+          ![event.team_id,event.conversation_id].every(n => Number.isSafeInteger(n) && n > 0)) return;
+      if (event.kind === 'open') {
+        setFocusTaskId(null);
+        openTarget({team:event.team_id, chat:event.conversation_id});
+      } else if (event.kind === 'reply' && Number.isSafeInteger(event.message_id) && event.message_id > 0 &&
+          typeof event.id === 'string' && /^[a-f0-9-]{36}$/.test(event.id) && typeof event.body === 'string' &&
+          event.body.trim() && event.body.length <= 8000 && !pending.has(event.id)) {
+        pending.add(event.id);
+        let ok = false;
+        try {
+          await api(`/conversations/${event.conversation_id}/messages`, { method:'POST', teamId:event.team_id,
+            teamEvents:false, retries:2, body:{ body:event.body, client_key:event.id, reply_to_id:event.message_id } });
+          ok = true;
+        } catch { /* Report once outside the app window, without exposing the text. */ }
+        finally {
+          pending.delete(event.id);
+          desktop.finishChatNotification?.({scope,id:event.id,ok});
+        }
+      }
+    });
+    return () => {
+      nativeChat.current = null;
+      desktop.chatNotificationSession(null);
+      dispose?.();
+    };
+  }, [signedInToken, signedInServer, openTarget]);
+
+  const showChatNotification = useCallback(alert => {
+    const {team_id,conversation_id,message_id}=alert||{};
+    if (![team_id,conversation_id,message_id].every(n=>Number.isSafeInteger(n)&&n>0)) return false;
+    const chat = nativeChat.current;
+    if (chat && chat.token === getToken() && chat.server === getServerUrl()) {
+      desktop.chatNotification({...alert,scope:chat.scope});
+      return true;
+    }
+    return false;
+  }, []);
+
   useEffect(() => {
     if (!authed) return;
     try {
@@ -339,12 +384,26 @@ export function StoreProvider({ children }) {
     const stop = connectRealtime((msg) => {
       const { type, payload } = msg;
       if (type === 'message:elsewhere') {
-        const { team_id, conversation_id, message_id } = payload || {};
-        if (team_id === teamIdRef.current || ![team_id,conversation_id,message_id].every(n => Number.isSafeInteger(n) && n > 0)) return;
-        const key = `${team_id}:${conversation_id}:${message_id}`;
-        setTeamChatAlerts(all => all.some(n => n.key === key) ? all : [{...payload,key},...all].slice(0,30));
-        // In the foreground the in-app card is enough. A background notification only names the team.
-        if (!document.hasFocus()) showSystemNotification({type:'message',message:`New message in ${payload.team_name}`});
+        const {team_id,conversation_id,message_id}=payload||{};
+        if (team_id === teamIdRef.current || ![team_id,conversation_id,message_id].every(n=>Number.isSafeInteger(n)&&n>0)) return;
+        if (showChatNotification(payload)) return;
+        // Web notifications can open a thread, but portable web APIs do not provide a reply field.
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          const title = [payload.sender,payload.team_name].filter(Boolean).join(' · ');
+          const data = {kind:'message',team_id,conversation_id};
+          const fallback = () => {
+            try {
+              const n = new Notification(title, {body:payload.preview,tag:`chat-${team_id}-${conversation_id}`});
+              n.onclick = () => { window.focus(); openTarget({team:team_id,chat:conversation_id}); n.close(); };
+            } catch { /* Some browsers require a service worker. */ }
+          };
+          if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(registration => {
+            if (!registration) return fallback();
+            return registration.showNotification(title,{body:payload.preview,tag:`chat-${team_id}-${conversation_id}`,data,
+              actions:[{action:'open-chat',title:'Open chat'}]});
+          }).catch(fallback);
+          else fallback();
+        }
         return;
       }
       // Something happened in one of my other teams: tell me, and count it on that team
@@ -378,8 +437,10 @@ export function StoreProvider({ children }) {
           const where = c?.kind === 'team' ? ' in Everyone' : c?.kind === 'group' ? ` in ${c.name || 'a group'}` : '';
           const text = payload.kind === 'file' ? `sent a file: ${payload.body}` : payload.body;
           const go = () => setRoute({ view: 'messages', id: payload.conversation_id });
-          showSystemNotification({ type: 'message', message: `${who}${where}: ${text}`.slice(0, 240) }, go);
-          if (!document.hasFocus() || r.view !== 'messages') toast(`${who}${where}: ${text}`.slice(0, 140), 'notify', { label: 'Reply', run: go });
+          if (!showChatNotification({team_id:teamIdRef.current,team_name:st.team?.name,conversation_id:payload.conversation_id,
+            message_id:payload.id,sender:`${who}${where}`,preview:text.replace(/@\[([^\]]+)\]\(\d+\)/g,'@$1').slice(0,200)})) {
+            showSystemNotification({ type:'message', message:`${who}${where}: ${text}`.slice(0,240) }, go);
+          }
         }
       }
       if (type === 'conversation:read') dispatch({ type: 'conversation:seen', p: payload });
@@ -416,9 +477,10 @@ export function StoreProvider({ children }) {
       dispatch({ type: 'connected', value });
       // Back online: send what was done offline first, then load the latest
       if (value) flushOutbox(teamIdRef.current).catch(() => {}).finally(() => boot().catch(() => {}));
-    });
+    }, { crossTeamChat: !!desktop?.chatNotification ||
+      (typeof Notification !== 'undefined' && Notification.permission === 'granted') });
     return stop;
-  }, [authed, teamId, boot, toast, chooseTeam, loadTeams, queueReminder]);
+  }, [authed, teamId, boot, toast, chooseTeam, loadTeams, queueReminder, showChatNotification, openTarget]);
 
   useEffect(() => { desktop?.setBadge?.(s.unread); }, [s.unread]);
 
@@ -665,7 +727,7 @@ export function StoreProvider({ children }) {
   }, [chooseTeam]);
 
   const value = {
-    ...s, activeAlarm: authed ? activeAlarm : null, alarmCount: alarms.length, testAlarm, dismissAlarm, snoozeAlarm, openAlarmTask: (n) => { dismissAlarm(n.key); setFocusTaskId(null); if (n.task_id) openTarget({ team: n.team_id, task: n.task_id }); else if (n.link?.startsWith('event:')) openTarget({ team: n.team_id, event: Number(n.link.slice(6)) }); }, authed, signedIn, signOut, needs2fa, needsVerify, setNeedsVerify, outboxCount, savedOffline, teamId, teams, chooseTeam, loadTeams, setTeams, teamNotice, announceAchievements, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, teamChatAlerts, dismissTeamChatAlert, openTeamChatAlert: (n) => openTarget({team:n.team_id,chat:n.conversation_id}), ...actions,
+    ...s, activeAlarm: authed ? activeAlarm : null, alarmCount: alarms.length, testAlarm, dismissAlarm, snoozeAlarm, openAlarmTask: (n) => { dismissAlarm(n.key); setFocusTaskId(null); if (n.task_id) openTarget({ team: n.team_id, task: n.task_id }); else if (n.link?.startsWith('event:')) openTarget({ team: n.team_id, event: Number(n.link.slice(6)) }); }, authed, signedIn, signOut, needs2fa, needsVerify, setNeedsVerify, outboxCount, savedOffline, teamId, teams, chooseTeam, loadTeams, setTeams, teamNotice, announceAchievements, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, ...actions,
     taskList: useMemo(() => Object.values(s.tasks), [s.tasks]),
     userList: useMemo(() => Object.values(s.users).sort((a, b) => a.name.localeCompare(b.name)), [s.users]),
     projectList: useMemo(() => Object.values(s.projects).sort((a, b) => a.name.localeCompare(b.name)), [s.projects]),

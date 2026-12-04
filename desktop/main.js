@@ -1,11 +1,13 @@
 const { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, shell, session, desktopCapturer } = require('electron');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { installationStats } = require('./installation-stats.js');
 const host = require('./host.js');
 const updater = require('./updater.js');
 const trust = require('./trust.js');
 const { createAlarmWindowController } = require('./alarm-window.js');
 const alarmWindow = createAlarmWindowController();
+const { createChatNotifications } = require('./chat-notifications.js');
 
 const APP_ID = 'com.querocura.xfactor';
 const NAME = 'Agram';
@@ -92,8 +94,13 @@ function createWindow() {
       backgroundThrottling: false,
     },
   });
-  win.webContents.on('render-process-gone', () => alarmWindow.exit(win));
-  win.webContents.on('did-start-navigation', (_e, _url, inPlace, mainFrame) => { if (mainFrame && !inPlace) alarmWindow.exit(win); });
+  win.webContents.on('render-process-gone', () => { alarmWindow.exit(win); chatNotifications.reset(null); });
+  win.webContents.on('did-start-navigation', (details, _url, inPlace, mainFrame) => {
+    if ((details.isMainFrame ?? mainFrame) && !(details.isSameDocument ?? inPlace)) {
+      alarmWindow.exit(win);
+      chatNotifications.reset(null);
+    }
+  });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.once('ready-to-show', () => { if (!startHidden) win.show(); });
 
@@ -102,8 +109,11 @@ function createWindow() {
     if (/^https?:/.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
-  win.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith('file:')) { e.preventDefault(); shell.openExternal(url); }
+  win.webContents.on('will-navigate', (e, previousUrl) => {
+    const url = e.url ?? previousUrl ?? '';
+    if (url.startsWith('file:')) return;
+    e.preventDefault();
+    if (/^https?:/.test(url)) shell.openExternal(url);
   });
 
   // Closing the window keeps the app in the tray so notifications keep arriving.
@@ -202,6 +212,28 @@ ipcMain.on('alarm:show', (e) => {
 ipcMain.on('alarm:quiet', (e) => {
   if (win && !win.isDestroyed() && e.sender === win.webContents) alarmWindow.exit(win);
 });
+
+const chatNotifications = createChatNotifications({
+  Notification, icon:asset('icon.png'), focus:showWindow,
+  deliver: (data) => {
+    if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return false;
+    win.webContents.send('chat-toast:action', data);
+    return true;
+  },
+});
+function fromChatRenderer(event) {
+  if (process.platform !== 'win32' || !win || win.isDestroyed() ||
+      event.sender !== win.webContents || !event.senderFrame || event.senderFrame !== win.webContents.mainFrame) return false;
+  try {
+    const frameUrl = new URL(event.senderFrame.url);
+    frameUrl.search = '';
+    frameUrl.hash = '';
+    return frameUrl.href === pathToFileURL(path.join(__dirname,'renderer','index.html')).href;
+  } catch { return false; }
+}
+ipcMain.on('chat-toast:session', (event, scope) => { if (fromChatRenderer(event)) chatNotifications.reset(scope); });
+ipcMain.on('chat-toast:show', (event, message) => { if (fromChatRenderer(event)) chatNotifications.show(message); });
+ipcMain.on('chat-toast:finish', (event, result) => { if (fromChatRenderer(event)) chatNotifications.finish(result); });
 
 ipcMain.on('notify', (_e, { title, body, taskId, view, urgent }) => {
   // An incoming call brings the window up (without stealing the keyboard) so the answer buttons are visible

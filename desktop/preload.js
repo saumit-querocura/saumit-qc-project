@@ -25,6 +25,16 @@ contextBridge.exposeInMainWorld('qcDesktop', {
   setAutoStart: (enabled) => ipcRenderer.invoke('autostart:set', enabled),
   openStartupSettings: () => ipcRenderer.invoke('autostart:windows-settings'),
   notify: (payload) => ipcRenderer.send('notify', payload),
+  ...(process.platform === 'win32' ? {
+    chatNotificationSession: (scope) => ipcRenderer.send('chat-toast:session', scope),
+    chatNotification: (message) => ipcRenderer.send('chat-toast:show', message),
+    finishChatNotification: (result) => ipcRenderer.send('chat-toast:finish', result),
+    onChatNotificationAction: (callback) => {
+      const handle = (_event,payload) => callback(payload);
+      ipcRenderer.on('chat-toast:action', handle);
+      return () => ipcRenderer.removeListener('chat-toast:action', handle);
+    },
+  } : {}),
   showAlarm: () => ipcRenderer.send('alarm:show'),
   quietAlarm: () => ipcRenderer.send('alarm:quiet'),
   onAlarmDismiss: (cb) => {

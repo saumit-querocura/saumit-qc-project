@@ -1,7 +1,7 @@
 {
   "name": "x-factor",
   "productName": "Agram",
-  "version": "2.17.3",
+  "version": "2.17.4",
   "description": "Agram by QueroCura: team task management",
   "author": "QueroCura",
   "private": true,
@@ -14,7 +14,7 @@
     "dist:exe": "npm run prepare-renderer && electron-builder --win nsis --x64"
   },
   "devDependencies": {
-    "electron": "^37.10.3",
+    "electron": "45.6.1",
     "electron-builder": "^26.18.0"
   },
   "dependencies": {

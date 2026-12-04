@@ -10,6 +10,7 @@ files:
   - main.js
   - installation-stats.js
   - alarm-window.js
+  - chat-notifications.js
   - preload.js
   - host.js
   - updater.js
