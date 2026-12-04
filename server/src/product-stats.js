@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 
 const DAY = 864e5;
-const DAYS = new Set([30, 90, 365]);
+const DAYS = new Set([7, 30, 90, 365]);
 const PAGES = new Set(['home', 'privacy', 'terms']);
 const INSTALL_ID = /^[a-z0-9_-]{22,64}$/i;
 const VERSION = /^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-[a-z0-9.-]{1,30})?$/i;
@@ -109,6 +109,34 @@ export function createProductStats(connection, config = statsConfig(), clock = D
     return true;
   }
 
+  function compare(at, n) {
+    // Only complete UTC days. Keep today's live count out of both comparison windows.
+    const window = offset => ({ start:dayOf(at - (n + offset) * DAY), end_before:dayOf(at - offset * DAY) });
+    const current = window(0), previous = window(n);
+    const counts = ({start,end_before}) => {
+      const signups = connection.prepare('SELECT COUNT(*) AS n FROM users WHERE created_at >= ? AND created_at < ?').get(start,end_before).n;
+      // The day tracking was switched on may be partial, too. It can be inspected but not compared.
+      const coverageKnown = start > startedAt.slice(0,10) || (start === startedAt.slice(0,10) && startedAt.endsWith('T00:00:00.000Z'));
+      if (!coverageKnown) return {signups,views:null,visitors:null,windows_first_seen:null};
+      const traffic = connection.prepare(`SELECT COALESCE(SUM(pageviews),0) AS views, COALESCE(SUM(visitors),0) AS visitors
+        FROM product_stats_site_days WHERE day >= ? AND day < ?`).get(start,end_before);
+      const windows_first_seen = connection.prepare('SELECT COUNT(*) AS n FROM product_stats_windows WHERE first_seen >= ? AND first_seen < ?').get(start,end_before).n;
+      return {signups, ...traffic, windows_first_seen};
+    };
+    return { current:{...current,counts:counts(current)}, previous:{...previous,counts:counts(previous)} };
+  }
+
+  function activation(since, at) {
+    // Include only retained accounts old enough to have had all seven days to join.
+    const matureBy = instant(at - 7 * DAY);
+    const { eligible, joined } = connection.prepare(`SELECT COUNT(*) AS eligible,
+      COALESCE(SUM(EXISTS(SELECT 1 FROM memberships m WHERE m.user_id = u.id
+      AND julianday(m.joined_at) >= julianday(u.created_at)
+      AND julianday(m.joined_at) <= julianday(u.created_at) + 7)),0) AS joined
+      FROM users u WHERE u.created_at >= ? AND u.created_at <= ?`).get(since,matureBy);
+    return { eligible, joined, percent:eligible ? Math.round(joined / eligible * 1000) / 10 : null };
+  }
+
   function snapshot(days) {
     const n = DAYS.has(Number(days)) ? Number(days) : 30;
     const at = clock(), today = dayOf(at), since = dayOf(at - (n - 1) * DAY);
@@ -134,10 +162,10 @@ export function createProductStats(connection, config = statsConfig(), clock = D
         visitors:observed ? sites[day]?.visitors || 0 : null, windows_first_seen:observed ? opened[day] || 0 : null};
     });
     return {
-      days:n, today, started_at:startedAt, timezone:'UTC',
+      days:n, today, started_at:startedAt, timezone:'UTC', comparison:compare(at,n),
       accounts:{...totals, email_marked_verified:totals.email_marked_verified || 0, without_workspace:totals.without_workspace || 0,
         active_1d:active(1), active_7d:active(7), active_30d:active(30), workspaces:connection.prepare('SELECT COUNT(*) n FROM teams').get().n,
-        signups_in_range:series.reduce((sum,d)=>sum+d.signups,0)},
+        signups_in_range:series.reduce((sum,d)=>sum+d.signups,0), joined_within_7d:activation(since,at)},
       website:{
         pageviews:traffic.reduce((sum,d)=>sum+d.pageviews,0),
         visitor_days:traffic.reduce((sum,d)=>sum+d.visitors,0),

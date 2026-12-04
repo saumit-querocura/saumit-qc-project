@@ -63,21 +63,43 @@ test('product stats are private, show historical data honestly, and count websit
     available:true,total:42,checked_at:'2026-12-04T00:00:00.000Z',releases:[{tag:'v2.17.0',published_at:'2026-12-01',downloads:42}],
   }}));
   await page.goto(base+'/app');
-  await page.locator('.sidebar-foot').getByTitle('Settings',{exact:true}).last().click();
-  await page.getByRole('button',{name:'Open product stats'}).click();
+  const shortcut = page.locator('.topbar').getByRole('button',{name:'Open product analytics'});
+  await expect(shortcut).toBeVisible();
+  const pos = await shortcut.boundingBox();
+  expect(pos.x).toBeGreaterThan(1000);
+  await shortcut.click();
   const modal = page.getByRole('dialog',{name:'Product stats'});
   await expect(modal.getByText('Agram by the numbers')).toBeVisible();
+  const sheet = await modal.boundingBox();
+  expect(Math.abs(sheet.x + sheet.width - 1440)).toBeLessThan(2);
+  const compare = modal.getByRole('region',{name:'What changed?'});
+  await expect(compare).toBeVisible();
+  await expect(compare.getByText('Not comparable').first()).toBeVisible();
   await expect(modal.locator('.ps-cards').getByText('Registered accounts')).toBeVisible();
   await expect(modal.locator('.ps-release-total strong')).toHaveText('42');
   await modal.getByRole('button',{name:'90 days'}).click();
   await expect(modal.locator('.ps-cards')).toBeVisible();
   await expect(modal.getByRole('button',{name:'90 days'})).toHaveAttribute('aria-pressed','true');
+  const trend = modal.getByRole('group',{name:'Trend metric'});
+  await trend.getByRole('button',{name:'Estimated daily visitors',exact:true}).click();
+  const scrubber = modal.getByRole('slider',{name:'Inspect a day'});
+  await scrubber.focus();
+  await page.keyboard.press('Home');
+  await expect(modal.locator('.ps-day-readout')).toContainText('Not tracked');
+  await page.keyboard.press('End');
+  await expect(modal.locator('.ps-day-readout')).toContainText('1 · Estimated daily visitors');
+  const figures = modal.getByText('Daily figures',{exact:true});
+  await figures.click();
+  await expect(figures.locator('..').locator('tbody tr')).toHaveCount(90);
   await modal.getByText('Daily figures',{exact:true}).click();
-  await expect(modal.locator('table').first().locator('tbody tr')).toHaveCount(90);
-  await modal.getByText('Daily figures',{exact:true}).click();
+  await modal.locator('.ps-sheet-scroll').evaluate(el=>{el.scrollTop=0;});
   await page.screenshot({path:info.outputPath('Agram-Product-Stats.png'),animations:'disabled'});
   await page.setViewportSize({width:390,height:844});
   expect(await modal.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(modal).toBeHidden();
+  await expect(shortcut).toBeFocused();
+  await expect(shortcut).toBeVisible();
 
   const otherPage = await browser.newPage({viewport:{width:1440,height:900}});
   await otherPage.addInitScript(({token,team,user,version})=>{
@@ -88,9 +110,14 @@ test('product stats are private, show historical data honestly, and count websit
     localStorage.setItem('qc.launchDone.'+team,'1');
   },{token:stranger,team:other.team,user:other.user,version});
   await otherPage.goto(base+'/app');
-  const noAccess = otherPage.waitForResponse(r=>r.url().endsWith('/api/product-stats/access'));
+  // Another authenticated workspace admin never receives the shortcut or Settings control.
+  const caps = await otherPage.evaluate(async ({token}) => {
+    const response = await fetch('/api/product-stats/access',{headers:{Authorization:'Bearer '+token}});
+    return response.json();
+  },{token:stranger});
+  expect(caps.allowed).toBe(false);
+  await expect(otherPage.locator('.topbar').getByRole('button',{name:'Open product analytics'})).toHaveCount(0);
   await otherPage.locator('.sidebar-foot').getByTitle('Settings',{exact:true}).last().click();
-  expect((await (await noAccess).json()).allowed).toBe(false);
   await expect(otherPage.getByRole('button',{name:'Open product stats'})).toHaveCount(0);
   await otherPage.close();
 });

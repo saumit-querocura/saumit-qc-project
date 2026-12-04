@@ -22,11 +22,11 @@ test('statistics separate retained account history, estimated daily visitors and
   db.exec(`
     CREATE TABLE users(id, email_verified, last_seen, created_at);
     CREATE TABLE teams(id);
-    CREATE TABLE memberships(user_id);
+    CREATE TABLE memberships(user_id,joined_at);
     CREATE TABLE sessions(user_id,last_seen_at);
     INSERT INTO users VALUES(7,1,'2026-11-30T09:00:00.000Z','2026-11-20T10:00:00.000Z'),(8,0,NULL,'2026-12-02T10:00:00.000Z');
     INSERT INTO teams VALUES(1);
-    INSERT INTO memberships VALUES(7);
+    INSERT INTO memberships VALUES(7,'2026-11-21T10:00:00.000Z');
     INSERT INTO sessions VALUES(8,'2026-12-05T09:00:00.000Z');
   `);
   let time = Date.parse('2026-12-04T12:00:00Z');
@@ -49,6 +49,9 @@ test('statistics separate retained account history, estimated daily visitors and
   const s = service.snapshot(30);
   assert.deepEqual([s.accounts.total,s.accounts.signups_in_range,s.accounts.active_1d,s.accounts.active_7d,s.accounts.workspaces],[2,2,1,2,1]);
   assert.equal(s.series.find(d=>d.day==='2026-11-20').signups,1);
+  assert.deepEqual(s.accounts.joined_within_7d,{eligible:1,joined:1,percent:100});
+  assert.equal(s.comparison.previous.counts.views,null);
+  assert.equal(s.comparison.current.counts.visitors,null);
   assert.equal(s.series.find(d=>d.day==='2026-12-03').views,null);
   assert.equal(s.series.find(d=>d.day==='2026-12-03').windows_first_seen,null);
   assert.equal(s.series.find(d=>d.day==='2026-12-04').visitors,1);
@@ -87,4 +90,29 @@ test('GitHub history counts only public installer assets and caches failures saf
   now += 16*60e3; failing = true;
   assert.equal((await read()).stale,true);
   assert.equal((await githubDownloads(async()=>({ok:false}))()).available,false);
+});
+
+test('period comparisons use equally sized finished UTC windows, not today or the partial activation day', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE users(id,email_verified,last_seen,created_at);
+    CREATE TABLE memberships(user_id,joined_at);
+    CREATE TABLE sessions(user_id,last_seen_at);
+    CREATE TABLE teams(id);
+    INSERT INTO users VALUES(7,1,NULL,'2026-12-01T10:00:00Z'), (8,1,NULL,'2026-12-10T10:00:00Z'), (9,1,NULL,'2026-12-11T10:00:00Z');
+    INSERT INTO memberships VALUES(7,'2026-12-02T10:00:00Z');`);
+  let at = Date.parse('2026-11-20T09:00:00Z');
+  const stats = createProductStats(db,cfg,()=>at);
+  db.exec(`INSERT INTO product_stats_site_days(day,pageviews,visitors) VALUES
+    ('2026-12-01',5,3),('2026-12-04',9,4),('2026-12-05',8,5),('2026-12-11',90,70);`);
+  at = Date.parse('2026-12-11T13:30:00Z');
+  const {comparison,series,accounts} = stats.snapshot(7);
+  assert.deepEqual([comparison.current.start,comparison.current.end_before,comparison.previous.start,comparison.previous.end_before],['2026-12-04','2026-12-11','2026-11-27','2026-12-04']);
+  assert.deepEqual(comparison.current.counts,{signups:1,views:17,visitors:9,windows_first_seen:0});
+  assert.deepEqual(comparison.previous.counts,{signups:1,views:5,visitors:3,windows_first_seen:0});
+  assert.equal(series.at(-1).views,90);
+  assert.equal(accounts.joined_within_7d.percent,null,'recent users have not had a full week');
+  db.prepare("UPDATE product_stats_meta SET value=? WHERE key='started_at'").run('2026-11-27T13:00:00.000Z');
+  const restarted = createProductStats(db,cfg,()=>at);
+  assert.equal(restarted.snapshot(7).comparison.previous.counts.views,null);
+  db.close();
 });
