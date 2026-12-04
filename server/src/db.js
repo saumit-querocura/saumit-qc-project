@@ -352,6 +352,7 @@ function initTeamSchema(d) {
     body TEXT NOT NULL DEFAULT '',
     data TEXT NOT NULL DEFAULT '{}',
     client_key TEXT UNIQUE,
+    reply_to_id INTEGER,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
     edited_at TEXT
   );
@@ -376,6 +377,7 @@ function initTeamSchema(d) {
   );
   `);
 
+  addColumn('messages', 'reply_to_id', 'reply_to_id INTEGER');
   addColumn('attachments', 'page_id', 'page_id INTEGER REFERENCES notebook_pages(id) ON DELETE CASCADE');
   // Security events admins can review (who changed what, when)
   d.exec(`CREATE TABLE IF NOT EXISTS audit_log (
@@ -418,6 +420,16 @@ function initTeamSchema(d) {
   );
   CREATE INDEX IF NOT EXISTS idx_events_time ON events(starts_at, ends_at);`);
   addColumn('events', 'reminder_minutes', "reminder_minutes TEXT NOT NULL DEFAULT '[]'");
+  addColumn('event_attendees', 'status', "status TEXT NOT NULL DEFAULT 'pending'");
+  d.exec(`CREATE TABLE IF NOT EXISTS calendar_leave (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL,
+    label TEXT NOT NULL DEFAULT 'Out of office',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_calendar_leave_dates ON calendar_leave(starts_on, ends_on);`);
   d.exec(`CREATE TABLE IF NOT EXISTS event_reminders_sent (
     event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
     minutes INTEGER NOT NULL,

@@ -133,7 +133,7 @@ export function deliverEventReminders(at = Date.now()) {
       const fire = start - minutes * 60e3;
       if (fire > at) { next = Math.min(next, fire); continue; }
       if (at - fire > LATE || !sent.run(event.id, minutes, event.starts_at).changes) continue;
-      const attendees = db.prepare('SELECT user_id FROM event_attendees WHERE event_id = ?').all(event.id).map((r) => r.user_id);
+      const attendees = db.prepare("SELECT user_id FROM event_attendees WHERE event_id = ? AND status != 'declined'").all(event.id).map((r) => r.user_id);
       const recipients = [...new Set([event.creator_id, ...attendees].filter(Boolean))];
       if (recipients.length) notify(recipients, { actorId: null, taskId: null, type: 'reminder', link: `event:${event.id}`, message: `⏰ Event “${event.title}” starts ${minutes ? `in ${inWords(start - at)}` : 'now'} (${clock(event.starts_at.slice(11, 16))})` });
     }
