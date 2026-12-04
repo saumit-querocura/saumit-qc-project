@@ -463,8 +463,9 @@ const als = new AsyncLocalStorage();
 export const teamDbPath = (teamId) => path.join(TEAMS_DIR, `${Number(teamId)}.db`);
 // With thousands of teams, keep only the most recently used databases open; the rest reopen on demand.
 const MAX_OPEN = Number(process.env.QC_OPEN_TEAMS || 500);
-// Bump whenever initTeamSchema changes (new tables or columns)
-const SCHEMA_VERSION = 12;
+// Bump whenever initTeamSchema changes (new tables or columns). Version 12 did
+// not always have messages.reply_to_id, so existing v12 files need to run it again.
+const SCHEMA_VERSION = 13;
 export function teamDb(teamId) {
   const id = Number(teamId);
   let d = pool.get(id);
