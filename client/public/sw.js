@@ -72,13 +72,14 @@ self.addEventListener('notificationclick', (event) => {
   else if (p.conversation_id) params.set('chat', p.conversation_id);
   else if (p.link?.startsWith('chat:')) params.set('chat', p.link.slice(5));
   else if (p.link?.startsWith('page:')) params.set('page', p.link.slice(5));
+  else if (p.link?.startsWith('event:')) params.set('event', p.link.slice(6));
   else if (p.task_id) params.set('task', p.task_id);
   const url = new URL(`./app?${params}`, self.registration.scope).href;
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     // An open Agram window (not the website's front page, which can't open a chat)
     const win = wins.find((w) => { const u = new URL(w.url); return u.origin === self.location.origin && !(['/', '/home.html'].includes(u.pathname) && !u.search); });
-    if (win) { await win.focus(); win.postMessage({ type: 'open', team: p.team_id, call: p.call_id, chat: p.conversation_id || (p.link?.startsWith('chat:') ? Number(p.link.slice(5)) : null), page: p.link?.startsWith('page:') ? Number(p.link.slice(5)) : null, task: p.task_id }); return; }
+    if (win) { await win.focus(); win.postMessage({ type: 'open', team: p.team_id, call: p.call_id, chat: p.conversation_id || (p.link?.startsWith('chat:') ? Number(p.link.slice(5)) : null), page: p.link?.startsWith('page:') ? Number(p.link.slice(5)) : null, event: p.link?.startsWith('event:') ? Number(p.link.slice(6)) : null, task: p.task_id }); return; }
     await self.clients.openWindow(url);
   })());
 });

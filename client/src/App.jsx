@@ -72,6 +72,8 @@ export default function App() {
 function Shell({ theme, setTheme, accent, setAccent }) {
   const { route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, me, team, users, projects, views, connected } = useStore();
   const [quickAdd, setQuickAdd] = useState(null);
+  const [eventDraft, setEventDraft] = useState(null);
+  const openEvent = useCallback((text = '') => { setQuickAdd(null); setEventDraft({ text, key: Date.now() }); setRoute({ view: 'events' }); }, [setRoute]);
   const [palette, setPalette] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const [help, setHelp] = useState(false);
@@ -157,7 +159,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   else if (scope) body = <TasksView key={scope.key} scope={scope} defaultView={route.view === 'my' ? 'list' : 'board'} defaultGroup={route.view === 'my' || route.view === 'person' ? 'due' : 'status'} onQuickAdd={(p) => openQuickAdd({ ...scopePreset(route, me), ...p })} />;
   else if (route.view === 'inbox') body = <Inbox />;
   else if (route.view === 'messages') body = <Messages />;
-  else if (route.view === 'events') body = <Events />;
+  else if (route.view === 'events') body = <Events draft={eventDraft} onDraftUsed={() => setEventDraft(null)} />;
   else if (route.view === 'files') body = <Files />;
   else if (route.view === 'notebooks') body = <Notebooks />;
   else if (route.view === 'team') body = <Team onQuickAdd={openQuickAdd} />;
@@ -174,7 +176,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   return (
     <div className="app">
       <a className="skip-link" href="#main-content" onClick={(e) => { e.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to content</a>
-      <Sidebar onNewProject={() => setProjectModal({})} onEditProject={(p) => setProjectModal(p)} toggleTheme={toggleTheme} onNewTask={() => openQuickAdd(scopePreset(route, me))} />
+      <Sidebar onNewProject={() => setProjectModal({})} onEditProject={(p) => setProjectModal(p)} toggleTheme={toggleTheme} onNewTask={() => openQuickAdd(scopePreset(route, me))} onNewEvent={() => openEvent()} />
       <main className="main" id="main-content" tabIndex={-1}>
         <header className={`topbar ${route.view === 'home' || (route.view === 'notebooks' && route.id) ? 'bare' : ''} ${route.view === 'notebooks' && route.id ? 'nb-topbar' : ''}`}>
           <div style={{ minWidth: 0 }}>
@@ -212,7 +214,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       </main>
       {openTaskId && !focusTaskId && <TaskDrawer key={openTaskId} id={openTaskId} onClose={() => setOpenTaskId(null)} />}
       {focusTaskId && <FocusMode key={focusTaskId} id={focusTaskId} onClose={() => setFocusTaskId(null)} />}
-      {quickAdd && <QuickAdd preset={quickAdd} onClose={() => setQuickAdd(null)} />}
+      {quickAdd && <QuickAdd preset={quickAdd} onClose={() => setQuickAdd(null)} onEvent={openEvent} />}
       {palette && <CommandPalette onClose={() => setPalette(false)} onQuickAdd={openQuickAdd} toggleTheme={toggleTheme} />}
       {projectModal && <ProjectModal project={projectModal.id ? projectModal : null} onClose={() => setProjectModal(null)} />}
       {shortcuts && <ShortcutsSheet onClose={() => setShortcuts(false)} />}
@@ -317,7 +319,7 @@ function scopePreset(route, me) {
   return {};
 }
 
-function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
+function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEvent }) {
   const { route, setRoute, me, team, unread, chatUnread, taskList, projectList, viewList, canManage, signOut } = useStore();
   const myOpen = taskList.filter((t) => t.assignee_ids.includes(me.id) && t.status !== 'done').length;
   const delegatedWaiting = taskList.filter((t) => t.status !== 'done' && t.assignments?.some((a) => a.assigned_by === me.id && a.user_id !== me.id && a.state === 'pending')).length;
@@ -340,6 +342,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask }) {
     <nav className="sidebar">
       <TeamSwitcher />
       <button className="new-task-btn" data-tour="new-task" onClick={onNewTask}><Icon name="plus" size={16} stroke={2.4} /> New task <span className="kbd dark">N</span></button>
+      <button className="new-event-btn" onClick={onNewEvent}><Icon name="calendar" size={16} /> New event</button>
       {item('home', 'home', 'Home')}
       <a className="nav-item website-link" href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Visit Agram website ↗</a>
       {item('myday', 'sun', 'My Day')}
