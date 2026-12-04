@@ -208,10 +208,10 @@ export function TeamSwitcher() {
       <button className="brand" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="team-list-menu" title="View all teams">
         <TeamMark team={team} size={36} />
         <div className="brand-text">
-          <div className="brand-name">{brand.app_name || (brand.logo ? team.name : <Wordmark />)}</div>
+          <div className={`brand-name${brand.logo && !brand.app_name ? ' brand-name-team' : ''}`}>{brand.app_name || (brand.logo ? team.name : <Wordmark />)}</div>
           <div className="brand-team" title={brand.tagline || undefined}>{brand.tagline || (brand.app_name || !brand.logo ? team.name : 'Workspace')}</div>
         </div>
-        {otherUnread > 0 && <span className="team-activity-alert" aria-label={`${otherUnread} unread updates in other teams`}><span className="team-activity-dot" aria-hidden="true" />{otherUnread} new across your other teams</span>}
+        {otherUnread > 0 && <span className="team-activity-alert" aria-label={`${otherUnread} unread updates in other teams`}><span className="team-activity-dot" aria-hidden="true" /><span className="team-activity-copy">{otherUnread} new across your other teams</span></span>}
         <Icon name="chevron" size={12} className="ts-chev" />
       </button>
       {open && (
@@ -219,12 +219,15 @@ export function TeamSwitcher() {
           <div className="ts-label">Your teams</div>
           {(teams || []).map((t) => (
             <button key={t.id} className={`ts-item ${t.id === teamId ? 'on' : ''}`} disabled={!t.active} onClick={() => { setOpen(false); if (t.id !== teamId) chooseTeam(t.id); }}>
-              <TeamMark team={t} size={26} /><span>{t.name}</span>
-              {t.unread + t.chat_unread > 0 && <span className="team-unread" aria-label={`${t.unread + t.chat_unread} new updates`}>{t.unread + t.chat_unread} new</span>}{t.id === teamId && <Icon name="check" size={13} />}
+              <TeamMark team={t} size={26} /><span className="ts-item-name">{t.name}</span>
+              {(t.unread + t.chat_unread > 0 || t.id === teamId) && <span className="ts-item-indicators">
+                {t.unread + t.chat_unread > 0 && <span className="team-unread" aria-label={`${t.unread + t.chat_unread} new updates`}>{t.unread + t.chat_unread} new</span>}
+                {t.id === teamId && <Icon name="check" size={13} />}
+              </span>}
             </button>
           ))}
           <div className="ts-sep" />
-          <button className="ts-item" onClick={() => { setOpen(false); chooseTeam(null); }}><span className="ts-plus"><Icon name="plus" size={13} /></span><span>Create or join a team</span></button>
+          <button className="ts-item" onClick={() => { setOpen(false); chooseTeam(null); }}><span className="ts-plus"><Icon name="plus" size={13} /></span><span className="ts-item-name">Create or join a team</span></button>
         </div>
       )}
     </div>
@@ -317,7 +320,7 @@ export function BrandingSettings() {
       <div className="panel-b brand-grid">
         <div className="brand-controls">
           <span className="hint">Make {PRODUCT} look like your own app. Everyone in {team.name} sees your logo, colours and name, on Windows and in the browser.</span>
-          <LogoPicker value={b.logo || ''} onChange={(v) => set({ logo: v })} />
+          <LogoPicker value={b.logo || ''} onChange={(v) => set({ logo: v })} hint="Use a transparent PNG, WebP or SVG so the logo sits directly on the Home greeting. Without a logo, Home shows the Agram mark." />
           <div className="field">Workspace look
             <small className="hint" style={{ fontWeight: 500 }}>Preview a look across the app. Save to apply it to everyone in the team.</small>
             <PresetPicker value={brandPreset(b)?.key} onChange={applyPreset} />
@@ -339,7 +342,7 @@ export function BrandingSettings() {
             <div className="field">Font<div className="seg">{Object.entries(FONTS).map(([k, f]) => <button type="button" key={k} className={r.font === k ? 'on' : ''} style={{ fontFamily: f.display }} onClick={() => set({ font: k })}>{f.label}</button>)}</div></div>
             <div className="field">Corners<div className="seg">{Object.entries(CORNERS).map(([k, c]) => <button type="button" key={k} className={r.corners === k ? 'on' : ''} onClick={() => set({ corners: k })}>{c.label}</button>)}</div></div>
           </div>
-          <LogoPicker label="Logo for dark mode (optional)" hint="Use a light version of your logo if the main one is dark." value={b.logo_dark || ''} onChange={(v) => set({ logo_dark: v })} />
+          <LogoPicker label="Logo for dark mode (optional)" hint="Use a light version on dark surfaces, including the Home greeting in any theme." value={b.logo_dark || ''} onChange={(v) => set({ logo_dark: v })} />
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn primary" disabled={!dirty || busy} onClick={save}>{busy ? 'Saving…' : 'Save branding'}</button>
             {dirty && <button className="btn ghost" onClick={() => setB(saved)}>Discard changes</button>}

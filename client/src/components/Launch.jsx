@@ -16,6 +16,10 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.6': [
+    ['home', 'The Home greeting uses your team’s logo, or the Agram mark when none is set'],
+    ['team', 'Long team names and task labels wrap so they are readable on smaller screens and with larger text'],
+  ],
   '2.17.5': [
     ['home', 'Home has a new At a glance section for deadlines, unread messages, and the team board'],
     ['star', 'Cleaner navigation puts Messages and Events up front and makes your settings easier to reach'],
