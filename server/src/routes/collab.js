@@ -12,11 +12,21 @@ import { currentTeam } from '../db.js';
 import { pageAccess, searchPages } from './notebooks.js';
 import { seal, unseal } from '../security.js';
 import { getTask, logActivity, broadcastTask, notify, extractMentions, hydrate, audit } from '../services.js';
-import { journeyFor } from '../journey.js';
+import { claimWeeklyQuest, journeyFor, selectWeeklyQuest } from '../journey.js';
 
 const r = Router();
 r.get('/journey/me', (req, res) => res.json(journeyFor(req.user.id)));
 const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
+r.put('/journey/me/quest', (req, res) => {
+  const result = selectWeeklyQuest(req.user.id, req.body?.week_of, req.body?.quest_id);
+  if (result.error) return bad(res, result.error, result.code);
+  res.json(journeyFor(req.user.id));
+});
+r.post('/journey/me/quest/claim', (req, res) => {
+  const result = claimWeeklyQuest(req.user.id, req.body?.week_of, req.body?.quest_id);
+  if (result.error) return bad(res, result.error, result.code);
+  res.json({ ...journeyFor(req.user.id), awarded: result.awarded });
+});
 const MB = 1024 * 1024;
 const MAX_FILE = Number(process.env.QC_MAX_FILE_MB || 25) * MB;
 const TEAM_QUOTA = Number(process.env.QC_TEAM_STORAGE_MB || 2048) * MB;

@@ -1,4 +1,4 @@
-import { db, getSetting, localDay, teamTimeZone, zonedTime } from './db.js';
+import { db, getSetting, localDay, teamTimeZone, tx, zonedTime } from './db.js';
 
 export const XP_BY_PRIORITY = { low: 10, medium: 20, high: 35, urgent: 50 };
 export const RARITY_XP = { common: 25, uncommon: 50, rare: 100, epic: 150, legendary: 250 };
@@ -37,8 +37,10 @@ export function levelForXp(xp) {
   return { level, rank: [...RANKS].reverse().find(([n]) => level >= n)?.[1] || 'Seedling', threshold: floor, next_threshold: ceiling, to_next: Math.max(0, ceiling - xp), progress_pct: Math.round(((xp - floor) / (ceiling - floor)) * 1000) / 10 };
 }
 
-const localDate = (iso) => {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: teamTimeZone(), year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(iso));
+const dayReaders = new Map();
+const localDate = (iso, tz = teamTimeZone()) => {
+  if (!dayReaders.has(tz)) dayReaders.set(tz, new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }));
+  const parts = dayReaders.get(tz).formatToParts(new Date(iso));
   const field = (name) => parts.find((p) => p.type === name).value;
   return `${field('year')}-${field('month')}-${field('day')}`;
 };
@@ -128,11 +130,84 @@ export function awardFocusSession(userId, entryId) {
   return true;
 }
 
+const QUEST_XP = 40;
+const WEEKLY_QUESTS = [
+  { id: 'steady_steps', title: 'Steady Steps', description: 'Finish a task on 2 different days this week.', target: 2, icon: '🌱', route: 'myday' },
+  { id: 'focus_pair', title: 'Find Your Flow', description: 'Finish 2 verified Focus sessions this week.', target: 2, icon: '🎧', route: 'myday' },
+  { id: 'clear_plan', title: 'Clear the Runway', description: 'Finish a My Day plan with at least 2 tasks.', target: 1, icon: '🛫', route: 'myday' },
+];
+
+export function journeyWeek(at = Date.now(), tz = teamTimeZone()) {
+  const day = localDate(at, tz);
+  const monday = new Date(`${day}T12:00:00Z`);
+  monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
+  const weekOf = monday.toISOString().slice(0, 10);
+  monday.setUTCDate(monday.getUTCDate() + 7);
+  const nextWeek = monday.toISOString().slice(0, 10);
+  return {
+    week_of: weekOf,
+    starts_at: new Date(zonedTime(weekOf, '00:00', tz)).toISOString(),
+    resets_at: new Date(zonedTime(nextWeek, '00:00', tz)).toISOString(),
+    timezone: tz,
+  };
+}
+
+export function weeklyJourney(userId, at = Date.now()) {
+  const week = journeyWeek(at);
+  const xpEvents = db.prepare(`SELECT kind, created_at FROM xp_events WHERE user_id = ? AND created_at >= ?
+    AND created_at < ? AND kind IN ('task_complete', 'focus_session', 'daily_plan')`).all(userId, week.starts_at, week.resets_at);
+  const counts = {
+    steady_steps: new Set(xpEvents.filter(e => e.kind === 'task_complete').map(e => localDate(e.created_at, week.timezone))).size,
+    focus_pair: xpEvents.filter(e => e.kind === 'focus_session').length,
+    clear_plan: xpEvents.filter(e => e.kind === 'daily_plan').length,
+  };
+  const selected = db.prepare('SELECT quest_id FROM journey_weekly_picks WHERE user_id = ? AND week_of = ?').get(userId, week.week_of)?.quest_id || null;
+  const claimed = db.prepare("SELECT json_extract(detail, '$.quest_id') quest_id FROM xp_events WHERE user_id = ? AND award_key = ?").get(userId, `weekly:${week.week_of}`)?.quest_id || null;
+  return { ...week, bonus_xp: QUEST_XP, selected_id: claimed || selected, claimed_id: claimed,
+    quests: WEEKLY_QUESTS.map(q => ({ ...q, progress: Math.min(counts[q.id], q.target) })) };
+}
+
+export function selectWeeklyQuest(userId, weekOf, questId) {
+  const week = weeklyJourney(userId);
+  if (week.week_of !== weekOf) return { code: 409, error: 'A new Journey week has started. Refresh and choose a quest.' };
+  if (!week.quests.some(q => q.id === questId)) return { code: 400, error: 'Choose a quest from this week’s list.' };
+  if (week.claimed_id) return { code: 409, error: 'You already claimed this week’s bonus.' };
+  db.prepare(`INSERT INTO journey_weekly_picks(user_id, week_of, quest_id) VALUES (?, ?, ?)
+    ON CONFLICT(user_id, week_of) DO UPDATE SET quest_id = excluded.quest_id`).run(userId, weekOf, questId);
+  return {};
+}
+
+export function claimWeeklyQuest(userId, weekOf, questId) {
+  return tx(() => {
+    const week = weeklyJourney(userId);
+    if (week.week_of !== weekOf) return { code: 409, error: 'A new Journey week has started.' };
+    if (week.claimed_id === questId && week.claimed_id) return { awarded: false };
+    if (week.claimed_id) return { code: 409, error: 'You already claimed this week’s bonus.' };
+    if (!questId || questId !== week.selected_id) return { code: 409, error: 'Choose this quest before claiming it.' };
+    const quest = week.quests.find(q => q.id === questId);
+    if (!quest || quest.progress < quest.target) return { code: 409, error: 'Finish the quest before claiming its XP.' };
+    return { awarded: award(userId, `weekly:${weekOf}`, 'weekly_quest', QUEST_XP, null, { week_of: weekOf, quest_id: questId }) };
+  });
+}
+
 export function journeyFor(userId) {
   const xp = db.prepare('SELECT COALESCE(SUM(amount), 0) xp FROM xp_events WHERE user_id = ?').get(userId).xp;
   const completions = db.prepare("SELECT detail, created_at FROM xp_events WHERE user_id = ? AND kind = 'task_complete' ORDER BY id").all(userId).map((e) => ({ ...e, detail: JSON.parse(e.detail) }));
   const unlocked = Object.fromEntries(db.prepare('SELECT achievement_id, unlocked_at FROM achievement_unlocks WHERE user_id = ?').all(userId).map((e) => [e.achievement_id, e.unlocked_at]));
-  const earned = ACHIEVEMENTS.filter((a) => !a.secret || unlocked[a.id]).map((a) => ({ ...a, unlocked_at: unlocked[a.id] || null }));
   const onTime = completions.filter((e) => e.detail.on_time).length;
-  return { xp, ...levelForXp(xp), tasks_done: completions.length, on_time: onTime, on_time_rate: completions.length ? Math.round(onTime / completions.length * 100) : 0, streak: workdayStreak(userId, completions).streak, achievements: earned, recent: db.prepare('SELECT kind, amount, created_at, detail FROM xp_events WHERE user_id = ? ORDER BY id DESC LIMIT 12').all(userId).map((e) => ({ ...e, detail: JSON.parse(e.detail) })) };
+  const streak = workdayStreak(userId, completions).streak;
+  const progressCounters = {
+    first: [completions.length, 1], ten: [completions.length, 10], fifty: [completions.length, 50],
+    hundred: [completions.length, 100], momentum: [completions.length, 250], legacy: [completions.length, 1000],
+    ahead: [onTime, 10], deadline_master: [onTime, 50],
+    streak3: [streak, 3], streak5: [streak, 5], streak20: [streak, 20], streak30: [streak, 30],
+  };
+  const earned = ACHIEVEMENTS.filter(a => !a.secret || unlocked[a.id]).map(a => {
+    const counter = progressCounters[a.id];
+    const unlocked_at = unlocked[a.id] || null;
+    return { ...a, xp: RARITY_XP[a.rarity], unlocked_at, ...(counter ? {
+      progress: { value: unlocked_at ? counter[1] : Math.min(...counter), target: counter[1] },
+    } : {}) };
+  });
+  return { xp, ...levelForXp(xp), weekly: weeklyJourney(userId), tasks_done: completions.length, on_time: onTime, on_time_rate: completions.length ? Math.round(onTime / completions.length * 100) : 0, streak, achievements: earned, recent: db.prepare('SELECT kind, amount, created_at, detail FROM xp_events WHERE user_id = ? ORDER BY id DESC LIMIT 12').all(userId).map((e) => ({ ...e, detail: JSON.parse(e.detail) })) };
 }

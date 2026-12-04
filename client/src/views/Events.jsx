@@ -33,7 +33,7 @@ export default function Events({ draft, onDraftUsed }) {
   useEffect(() => {
     if (!draft) return;
     const day = teamToday(team.timezone || 'UTC');
-    const parsed = interpretSchedule(draft.text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone) });
+    const parsed = interpretSchedule(draft.text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone), timeZone: team.timezone });
     const valid = parsed.date && parsed.time && parsed.end && toTeamInstant(parsed.date, parsed.time, team.timezone) && toTeamInstant(dateOf(parsed.end), timeOf(parsed.end), team.timezone);
     manual.current = { title: false, start: false, end: false };
     setEditing({ ...blank(day), title: parsed.title, ...(draft.text ? { starts_at: valid ? stamp(parsed.date, parsed.time) : '', ends_at: valid ? parsed.end : '' } : {}) });
@@ -81,7 +81,7 @@ export default function Events({ draft, onDraftUsed }) {
   const openNew = (date) => { manual.current = { title: false, start: false, end: false }; setSmartText(''); setEditing(blank(date)); };
   const updateSmartText = (text) => {
     setSmartText(text);
-    const parsed = interpretSchedule(text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone) });
+    const parsed = interpretSchedule(text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone), timeZone: team.timezone });
     const valid = parsed.date && parsed.time && parsed.end && toTeamInstant(parsed.date, parsed.time, team.timezone) && toTeamInstant(dateOf(parsed.end), timeOf(parsed.end), team.timezone);
     setEditing((old) => ({ ...old,
       title: manual.current.title ? old.title : parsed.title,
@@ -91,6 +91,9 @@ export default function Events({ draft, onDraftUsed }) {
   };
   const save = async (e) => {
     e.preventDefault();
+    if (![editing.starts_at, editing.ends_at].every(value => value && toTeamInstant(dateOf(value), timeOf(value), team.timezone || 'UTC'))) {
+      toast(`Choose a valid start and end in ${team.timezone || 'UTC'}`, 'error'); return;
+    }
     if (editing.starts_at >= editing.ends_at) { toast('The event must end after it starts', 'error'); return; }
     setBusy(true);
     try {
@@ -131,8 +134,13 @@ export default function Events({ draft, onDraftUsed }) {
       <h2>{editing.id ? canEdit ? 'Edit event' : 'Event details' : 'Schedule event'}</h2>
       {editing.id && <div className="events-responses"><strong>Invitations</strong>{editing.attendee_statuses?.map((a) => <span key={a.user_id}>{userList.find((u) => u.id === a.user_id)?.name || 'Teammate'}: {a.status}</span>)}{editing.attendee_ids?.includes(me.id) && <div className="events-actions"><button type="button" className="btn" onClick={() => respond('accepted')}>Accept</button><button type="button" className="btn" onClick={() => respond('declined')}>Decline</button></div>}</div>}
       <fieldset disabled={!canEdit} className="events-fields">
-      {!editing.id && <label>Describe it naturally<input value={smartText} placeholder="Team sync tomorrow from 3pm to 4pm" onChange={(e) => updateSmartText(e.target.value)} /><small className="hint">Check the title and times below before saving. A single start time sets a one-hour event; incomplete times need to be entered below.</small></label>}
+      {!editing.id && <label>Describe it naturally<input aria-label="Describe the event" value={smartText} placeholder="Review कल शाम ३ से ४ बजे तक" onChange={(e) => updateSmartText(e.target.value)} /><small className="hint">Try a date, a range, or a start time and duration. A single clear start defaults to one hour.</small></label>}
       <label>Title<input required maxLength={200} value={editing.title} onChange={(e) => { manual.current.title = true; setEditing({ ...editing, title: e.target.value }); }} /></label>
+      {!editing.id && smartText.trim() && <div className="smart-schedule-preview" role="status">
+        <div><strong>Event timing</strong><span>{editing.starts_at && editing.ends_at
+          ? `${editing.starts_at.replace('T', ' ')} → ${editing.ends_at.replace('T', ' ')}`
+          : 'Add a clear start and end, or set them below.'}</span><small>{team.timezone || 'UTC'} · Review before saving</small></div>
+      </div>}
       <div className="events-times"><label>Starts<input required type="datetime-local" value={editing.starts_at} onChange={(e) => { manual.current.start = true; setEditing({ ...editing, starts_at: e.target.value }); }} /></label><label>Ends<input required type="datetime-local" value={editing.ends_at} onChange={(e) => { manual.current.end = true; setEditing({ ...editing, ends_at: e.target.value }); }} /></label></div>
       <fieldset><legend>Remind everyone</legend><div className="events-attendees">{[[1440, '1 day before'], [240, '4 hours before'], [60, '1 hour before'], [30, '30 minutes before'], [15, '15 minutes before'], [5, '5 minutes before'], [0, 'At start']].map(([minutes, label]) => <label key={minutes}><input type="checkbox" checked={(editing.reminder_minutes || []).includes(minutes)} onChange={(e) => setEditing({ ...editing, reminder_minutes: e.target.checked ? [...(editing.reminder_minutes || []), minutes] : (editing.reminder_minutes || []).filter((n) => n !== minutes) })} />{label}</label>)}</div></fieldset>
       <label>Location or link<input maxLength={300} value={editing.location} onChange={(e) => setEditing({ ...editing, location: e.target.value })} /></label>

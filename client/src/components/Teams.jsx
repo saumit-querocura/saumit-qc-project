@@ -5,7 +5,7 @@ import { Icon, Modal } from './ui.jsx';
 import { confirmDelete } from './ConfirmDelete.jsx';
 import { StarterPicker } from './Onboarding.jsx';
 import { getLang } from '../i18n.js';
-import { appName, brandCss, CORNERS, DEFAULT_LOGO, FONTS, logoOf, PRESETS, PRODUCT, resizeLogo, resolveBrand, useDark } from '../brand.js';
+import { appName, brandCss, brandPreset, CORNERS, DEFAULT_LOGO, FONTS, logoOf, PRESETS, presetHighlight, PRODUCT, resizeLogo, resolveBrand, useDark } from '../brand.js';
 
 /** Pull an invite code out of whatever was pasted: a full link, "?join=CODE", or the code itself. */
 export function parseInviteCode(text) {
@@ -88,6 +88,23 @@ export function TeamGate({ onExit }) {
   );
 }
 
+const primaryLooks = ['querocura', 'forest', 'sunset', 'royal'];
+const orderedLooks = [...primaryLooks.map((key) => PRESETS.find(p => p.key === key)), ...PRESETS.filter(p => !primaryLooks.includes(p.key))];
+
+function PresetPicker({ value, onChange }) {
+  return (
+    <div className="preset-row" role="group" aria-label="Workspace look">
+      {orderedLooks.map(p => (
+        <button type="button" key={p.key} className={`preset ${value === p.key ? 'on' : ''}`}
+          aria-pressed={value === p.key} onClick={() => onChange(p)}
+          style={{ '--p': p.primary, '--s': p.sidebar, '--h': presetHighlight(p) }}>
+          <i aria-hidden="true" /><span>{p.name}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function CreateTeamForm({ onCancel, onDone, create }) {
   const [name, setName] = useState('');
   const [preset, setPreset] = useState(PRESETS[0]);
@@ -107,9 +124,7 @@ function CreateTeamForm({ onCancel, onDone, create }) {
     <form className="gate-form" onSubmit={submit}>
       <label className="field">Team name<input className="input" autoFocus required maxLength={60} placeholder="e.g. Acme Marketing" value={name} onChange={(e) => setName(e.target.value)} /></label>
       <div className="field">Look <span className="hint" style={{ fontWeight: 500 }}>(you can fine-tune everything later in Settings → Branding)</span>
-        <div className="preset-row">
-          {PRESETS.map((p) => <button type="button" key={p.key} title={p.name} className={`preset ${preset.key === p.key ? 'on' : ''}`} onClick={() => setPreset(p)} style={{ '--p': p.primary, '--s': p.sidebar }}><i /><span>{p.name}</span></button>)}
-        </div>
+        <PresetPicker value={preset.key} onChange={setPreset} />
       </div>
       <LogoPicker value={logo} onChange={setLogo} />
       <div className="field">Start with <span className="hint" style={{ fontWeight: 500 }}>(an example project you can edit or delete, so it isn't empty)</span>
@@ -278,18 +293,10 @@ export function BrandingSettings() {
   const r = resolveBrand(b);
   const dirty = JSON.stringify(b) !== JSON.stringify(saved);
   const set = (patch) => setB((x) => ({ ...x, ...patch }));
-  // Live preview: theme the whole app while editing; the saved look comes back if you leave unsaved
-  useEffect(() => {
-    const el = document.getElementById('team-brand');
-    if (!el || !dirty) return undefined;
-    const before = el.textContent;
-    el.textContent = brandCss(b);
-    return () => { el.textContent = before; };
-  }, [b, dirty]);
   const save = async () => {
     setBusy(true);
     const clean = { ...b };
-    ['logo', 'logo_dark', 'app_name', 'tagline', 'primary', 'secondary', 'sidebar'].forEach((k) => { if (clean[k] === undefined) clean[k] = ''; });
+    ['logo', 'logo_dark', 'app_name', 'tagline', 'primary', 'secondary', 'sidebar', 'preset'].forEach((k) => { if (clean[k] === undefined) clean[k] = ''; });
     try { await updateTeam({ brand: clean }); loadTeams().catch(() => {}); toast('Your new look is live for everyone in the team', 'success'); } catch { /* toast shown */ } finally { setBusy(false); }
   };
   const applyPreset = (p) => setB((x) => {
@@ -298,22 +305,22 @@ export function BrandingSettings() {
   });
   const color = (k, label, hint) => (
     <label className="color-field">
-      <input type="color" value={r[k]} onChange={(e) => set({ [k]: e.target.value, ...(b.preset ? { preset: undefined } : {}) })} />
+      <input type="color" value={r[k]} onChange={(e) => set({ primary: r.primary, secondary: r.secondary, sidebar: r.sidebar, preset: undefined, [k]: e.target.value })} />
       <span><b>{label}</b><small>{hint}</small></span>
       <code>{r[k]}</code>
     </label>
   );
   return (
-    <section className="panel brand-panel">
+    <section className="panel brand-panel" id="settings-branding" tabIndex={-1}>
+      {dirty && <style className="live-brand-preview">{brandCss(b)}</style>}
       <div className="panel-h"><h2 className="h3">Branding</h2><span className="tag accent">Admins</span></div>
       <div className="panel-b brand-grid">
         <div className="brand-controls">
           <span className="hint">Make {PRODUCT} look like your own app. Everyone in {team.name} sees your logo, colours and name, on Windows and in the browser.</span>
           <LogoPicker value={b.logo || ''} onChange={(v) => set({ logo: v })} />
-          <div className="field">Start from a look
-            <div className="preset-row">
-              {PRESETS.map((p) => <button type="button" key={p.key} title={p.name} className={`preset ${r.primary === p.primary && r.sidebar === p.sidebar ? 'on' : ''}`} onClick={() => applyPreset(p)} style={{ '--p': p.primary, '--s': p.sidebar }}><i /><span>{p.name}</span></button>)}
-            </div>
+          <div className="field">Workspace look
+            <small className="hint" style={{ fontWeight: 500 }}>Preview a look across the app. Save to apply it to everyone in the team.</small>
+            <PresetPicker value={brandPreset(b)?.key} onChange={applyPreset} />
           </div>
           <div className="color-grid">
             {color('primary', 'Main colour', 'Buttons, links, highlights')}
@@ -347,7 +354,7 @@ export function BrandingSettings() {
 function BrandPreview({ brand, team }) {
   const r = useMemo(() => resolveBrand(brand), [brand]);
   return (
-    <div className="brand-preview" aria-hidden="true" style={{ fontFamily: FONTS[r.font].font, '--pr': r.primary, '--sb': r.sidebar, '--sc': r.secondary, borderRadius: CORNERS[r.corners].r }}>
+    <div className="brand-preview" aria-hidden="true" style={{ borderRadius: CORNERS[r.corners].r }}>
       <div className="bp-side">
         <div className="bp-brand"><TeamMark team={{ ...team, brand }} size={26} /><span><b style={{ fontFamily: FONTS[r.font].display }}>{brand.app_name || team.name}</b>{brand.tagline && <small className="bp-tag">{brand.tagline}</small>}</span></div>
         <i className="bp-new">+ New task</i>

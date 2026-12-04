@@ -16,7 +16,8 @@ import Delegated from './views/Delegated.jsx';
 import MyDay from './views/MyDay.jsx';
 import ProjectOverview from './views/ProjectOverview.jsx';
 import { ErrorBoundary, HostErrorBanner, OfflineBanner, NotifyPrompt, UpdateBanner } from './components/reliability.jsx';
-import { Achievements, Inbox, Login, Settings, Team } from './views/pages.jsx';
+import { Inbox, Login, Settings, Team } from './views/pages.jsx';
+import Journey from './views/Journey.jsx';
 import Digest from './views/Digest.jsx';
 import Messages from './views/Messages.jsx';
 import Files from './views/Files.jsx';
@@ -27,7 +28,7 @@ import { CallLayer } from './components/Calls.jsx';
 import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx';
 import { inviteFromUrl, TeamGate, TeamSwitcher } from './components/Teams.jsx';
 import { HelpCentre, PageTip } from './components/Onboarding.jsx';
-import { logoOf, useDark, useTeamBrand } from './brand.js';
+import { hasTeamPalette, logoOf, useDark, useTeamBrand } from './brand.js';
 
 function useAccent(branded) {
   const read = () => { try { return localStorage.getItem('qc.accent') || 'teal'; } catch { return 'teal'; } };
@@ -55,7 +56,7 @@ function useTheme() {
 export default function App() {
   const store = useStore();
   const [theme, setTheme] = useTheme();
-  const branded = !!store.team?.brand?.primary;
+  const branded = hasTeamPalette(store.team?.brand);
   const [accent, setAccent] = useAccent(branded);
   useTeamBrand(store.authed && store.teamId && store.loaded ? store.team : null);
   // An invite link opened while already signed in: offer to join that team first.
@@ -139,7 +140,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
     saved: [views[route.id]?.name, views[route.id]?.shared ? 'Shared view' : 'Your saved view'],
     all: ['Team board', 'Every task across the team'],
     inbox: ['Inbox', 'Assignments, mentions and updates'],
-    achievements: ['Achievements', 'Your milestones and progress'],
+    achievements: ['Journey', 'Your milestones and progress'],
     declined: ['Declined tasks', 'Assignments your team could not take'],
     archived: ['Archived tasks', 'Tasks kept for reference'],
     messages: ['Messages', 'Chats and calls with your team'],
@@ -166,7 +167,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   else if (route.view === 'digest') body = <Digest />;
   else if (route.view === 'settings') body = <Settings theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />;
   else if (route.view === 'dashboard') body = <Dashboard onQuickAdd={openQuickAdd} />;
-  else if (route.view === 'achievements') body = <div className="content"><Achievements /></div>;
+  else if (route.view === 'achievements') body = <div className="content"><Journey key={team.id} /></div>;
   else if (route.view === 'declined') body = <TaskCollection kind="declined" />;
   else if (route.view === 'archived') body = <TaskCollection kind="archived" />;
   else if (route.view === 'delegated') body = <Delegated onQuickAdd={openQuickAdd} />;

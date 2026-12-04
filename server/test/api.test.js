@@ -720,6 +720,45 @@ test('Journey awards verified task XP once, including after reopening', async ()
   assert.equal(again.data.tasks_done, earned.data.tasks_done);
 });
 
+test('Journey weekly quests use private verified progress and award the bonus once', async () => {
+  const team = (await call('ada', 'POST', '/teams', { name: 'Journey test workspace', timezone: 'UTC' }, null)).data.team.id;
+  const before = await call('ada', 'GET', '/journey/me', undefined, team);
+  assert.equal(before.status, 200);
+  const { week_of } = before.data.weekly;
+  assert.equal(before.data.weekly.selected_id, null);
+  assert.equal(before.data.weekly.quests.length, 3);
+  const quest = { week_of, quest_id: 'clear_plan', user_id: 999, amount: 99999, progress: 99999 };
+  const postClaim = (body) => call('ada', 'POST', '/journey/me/quest/claim', body, team);
+  assert.equal((await postClaim(quest)).status, 409);
+  assert.equal((await call('ada', 'PUT', '/journey/me/quest', { ...quest, quest_id: 'invalid' }, team)).status, 400);
+  assert.equal((await call('ada', 'PUT', '/journey/me/quest', { ...quest, week_of: '2020-01-01' }, team)).status, 409);
+  const choice = await call('ada', 'PUT', '/journey/me/quest', quest, team);
+  assert.equal(choice.status, 200);
+  assert.equal(choice.data.weekly.selected_id, 'clear_plan');
+  assert.equal((await postClaim(quest)).status, 409);
+  assert.equal((await call('cy', 'GET', '/journey/me', undefined, team)).status, 403);
+  const day = (await call('ada', 'GET', '/progress/me', undefined, team)).data.today;
+  const tasks = [];
+  for (const title of ['Plan item A', 'Plan item B']) {
+    const response = await call('ada', 'POST', '/tasks', { title }, team);
+    assert.equal(response.status, 201);
+    tasks.push(response.data.id);
+    assert.equal((await call('ada', 'POST', '/my-day', { day, task_id: response.data.id }, team)).status, 201);
+  }
+  for (const id of tasks) assert.equal((await call('ada', 'PATCH', `/tasks/${id}`, { status:'done' }, team)).status, 200);
+  const ready = (await call('ada', 'GET', '/journey/me', undefined, team)).data;
+  assert.equal(ready.weekly.quests.find(q => q.id === 'clear_plan').progress, 1);
+  assert.equal(ready.weekly.quests.find(q => q.id === 'steady_steps').progress, 1, 'multiple tasks are one day');
+  const results = await Promise.all([postClaim(quest), postClaim(quest)]);
+  assert.deepEqual(results.map(x => x.status), [200, 200]);
+  assert.equal(results.filter(x => x.data.awarded).length, 1);
+  const latest = (await call('ada', 'GET', '/journey/me', undefined, team)).data;
+  assert.equal(latest.xp, ready.xp + latest.weekly.bonus_xp);
+  assert.equal(latest.weekly.claimed_id, 'clear_plan');
+  assert.equal(latest.recent.filter(x => x.kind === 'weekly_quest').length, 1);
+  assert.equal((await call('ada', 'PUT', '/journey/me/quest', { week_of, quest_id:'focus_pair' }, team)).status, 409);
+});
+
 test('schedule risk follows elapsed time and progress', async () => {
   const today = (await call('ada', 'GET', '/progress/me')).data.today;
   const soon = new Date(Date.parse(today + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);

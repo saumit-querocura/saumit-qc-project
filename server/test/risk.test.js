@@ -29,3 +29,14 @@ test('Journey level thresholds follow the proposed curve', () => {
 });
 
 process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
+
+test('Journey weeks turn over on the team’s Monday, including across daylight saving', async () => {
+  const { journeyWeek } = await import('../src/journey.js');
+  assert.deepEqual(journeyWeek(Date.parse('2026-12-06T18:29:59Z'), 'Asia/Kolkata'), {
+    week_of:'2026-11-30', starts_at:'2026-11-29T18:30:00.000Z', resets_at:'2026-12-06T18:30:00.000Z', timezone:'Asia/Kolkata',
+  });
+  assert.equal(journeyWeek(Date.parse('2026-12-06T18:30:00Z'), 'Asia/Kolkata').week_of, '2026-12-07');
+  const ny = journeyWeek(Date.parse('2026-03-08T20:00:00Z'), 'America/New_York');
+  assert.equal(ny.starts_at, '2026-03-02T05:00:00.000Z');
+  assert.equal(ny.resets_at, '2026-03-09T04:00:00.000Z');
+});

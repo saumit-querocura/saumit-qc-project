@@ -16,6 +16,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.endsWith('/sw.js')) return;
   // The public site has unversioned paths; let HTTP caching revalidate them rather than serving stale app-shell entries.
   if (url.pathname.startsWith('/site/')) return;
+  // Media players request byte ranges. Partial HTTP 206 responses cannot be put in Cache Storage.
+  if (url.pathname.startsWith('/audio/') && req.headers.has('range')) return;
   // Pages: the newest from the server, or the saved copy when offline (or the server is slow to answer)
   if (req.mode === 'navigate') {
     event.respondWith((async () => {

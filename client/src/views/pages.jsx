@@ -8,14 +8,14 @@ import ImportCsv from '../components/ImportCsv.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { InviteModal } from '../components/Launch.jsx';
 import { BrandingSettings, inviteFromUrl, inviteLink, parseInviteCode, TeamMark, TeamSettings, Wordmark } from '../components/Teams.jsx';
-import { appName, PRODUCT } from '../brand.js';
+import { appName, brandPreset, hasTeamPalette, PRODUCT } from '../brand.js';
 import { startCall } from '../components/Calls.jsx';
 import { SecuritySettings, TeamSecurity } from '../components/Security.jsx';
 import { EaseSettings } from '../components/Ease.jsx';
 import { CalendarSettings } from '../components/CalendarSettings.jsx';
 import { CallSettings, DeleteAccount, EmailSettings, MyData, StarterSettings } from '../components/Onboarding.jsx';
 import { getLang, languages, setLang } from '../i18n.js';
-import { ACHIEVEMENTS, personalStats, setSound, soundOn, unlockedIds, chime } from '../achievements.js';
+import { setSound, soundOn, chime } from '../achievements.js';
 
 // ---------------------------------------------------------------------------
 const NOTIF_TONE = { assigned: 'violet', mention: 'blue', comment: 'blue', status: 'teal', unblocked: 'teal', digest: 'navy', nudge: 'amber', accepted: 'teal', declined: 'coral', test: 'navy' };
@@ -224,46 +224,7 @@ function resizePhoto(file) {
 }
 
 // ---------------------------------------------------------------------------
-const ACCENTS = [['teal', '#136963', 'Teal'], ['violet', '#6b8050', 'Moss'], ['blue', '#2f7392', 'Blue'], ['coral', '#c65e4a', 'Coral'], ['amber', '#a77c33', 'Amber']];
-
-export function Achievements() {
-  const { taskList, me } = useStore();
-  const [journey, setJourney] = useState(null);
-  useEffect(() => {
-    let active = true;
-    const load = () => api('/journey/me').then((data) => { if (active) setJourney(data); }).catch(() => {});
-    load();
-    const interval = setInterval(load, 30000);
-    return () => { active = false; clearInterval(interval); };
-  }, [me.id, taskList]);
-  const st = useMemo(() => personalStats(taskList, me.id), [taskList, me.id]);
-  const have = unlockedIds(me.id);
-  const n = ACHIEVEMENTS.filter((a) => have[a.id]).length;
-  return (
-    <section className="panel achievements-panel">
-      <div className="panel-h"><h2 className="h3">Your achievements</h2><span className="muted small">{st.total} tasks done in total</span></div>
-      {journey && <div className="journey-overview">
-        <div className="journey-level"><span>LEVEL {journey.level}</span><strong>{journey.rank}</strong><small>{journey.xp} XP earned · {journey.to_next} XP to next level</small></div>
-        <div className="journey-track"><div role="progressbar" aria-label="Progress to next level" aria-valuenow={journey.progress_pct} aria-valuemin="0" aria-valuemax="100" style={{ width: `${journey.progress_pct}%` }} /></div>
-        <p>{journey.streak} workday streak · {journey.on_time} on-time finishes · {journey.achievements.filter((a) => a.unlocked_at).length} earned badges</p>
-      </div>}
-      <div className="achievement-intro">
-        <span className="achievement-count" aria-label={`${n} of ${ACHIEVEMENTS.length} achievements earned`}>{n}<small>/{ACHIEVEMENTS.length}</small></span>
-        <div><strong>{n ? 'Look what you made happen.' : 'Every step counts.'}</strong><p>{n ? 'Your milestones grow with the work you do.' : 'Your first milestone will appear here when you earn it.'}</p></div>
-      </div>
-      <div className="panel-b badges">
-        {ACHIEVEMENTS.map((a) => (
-          <div key={a.id} className={`badge-tile ${have[a.id] ? 'on' : ''}`} title={have[a.id] ? `Unlocked ${new Date(have[a.id]).toLocaleDateString()}` : 'Not unlocked yet'}>
-            <span className="b-icon">{have[a.id] ? a.icon : '🔒'}</span>
-            <b>{a.title}</b>
-            <small>{a.text}</small>
-          </div>
-        ))}
-        {journey?.achievements.filter((a) => !ACHIEVEMENTS.some((old) => old.id === a.id)).map((a) => <div key={a.id} className={`badge-tile ${a.unlocked_at ? 'on' : ''}`} title={a.unlocked_at ? `Unlocked ${new Date(a.unlocked_at).toLocaleDateString()}` : 'Not unlocked yet'}><span className="b-icon">{a.unlocked_at ? '✦' : '🔒'}</span><b>{a.title}</b><small>{a.description}</small></div>)}
-      </div>
-    </section>
-  );
-}
+const ACCENTS = [['teal', '#087cc4', 'Agram'], ['violet', '#6b8050', 'Moss'], ['blue', '#2f7392', 'Blue'], ['coral', '#c65e4a', 'Coral'], ['amber', '#a77c33', 'Amber']];
 
 export function Settings({ theme, setTheme, accent, setAccent }) {
   const { me, team, isAdmin, canManage, updateMe, updateTeam, labelList, deleteLabel, createLabel, toast, signOut, templateList, deleteTemplate } = useStore();
@@ -326,13 +287,21 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
             <div className="seg" style={{ justifySelf: 'start' }}>
               {[['light', 'Light', 'sun'], ['dark', 'Dark', 'moon'], ['system', 'System', 'settings']].map(([k, l, i]) => (
-                <button key={k} className={theme === k ? 'on' : ''} onClick={() => setTheme(k)}><Icon name={i} size={13} />{l}</button>
+                <button key={k} className={theme === k ? 'on' : ''} aria-pressed={theme === k} onClick={() => setTheme(k)}><Icon name={i} size={13} />{l}</button>
               ))}
             </div>
             <label className="field" style={{ justifySelf: 'start' }}>Language
               <select className="input sm" value={getLang()} onChange={(e) => setLang(e.target.value)} data-no-tr>{Object.entries(languages).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
             </label>
-            {team.brand?.primary ? <span className="hint">{team.name} uses its own colours, set by its admins.</span> : <div className="field">Accent colour
+            <div className="appearance-look">
+              <div><b>Workspace look</b><span className="hint">{brandPreset(team.brand)?.name || 'Custom'} · Set by team admins</span></div>
+              {isAdmin && <button type="button" className="btn sm" onClick={() => {
+                const target = document.getElementById('settings-branding');
+                target?.focus({ preventScroll: true });
+                target?.scrollIntoView({ block: 'start' });
+              }}>Change workspace look</button>}
+            </div>
+            {!hasTeamPalette(team.brand) && <div className="field">Personal accent
               <div className="accent-row">
                 {ACCENTS.map(([k, c, l]) => (
                   <button key={k} className={`accent-chip ${accent === k ? 'on' : ''}`} style={{ '--c': c }} onClick={() => setAccent(k)} aria-pressed={accent === k}><i />{l}</button>

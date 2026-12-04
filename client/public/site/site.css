@@ -52,7 +52,7 @@ h3 { font-size: clamp(1.25rem, 2vw, 1.6rem); letter-spacing: -.035em; }
 .nav-cta { margin-left: auto; gap: .8rem; }
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.8rem; padding: .55rem 1.1rem; border: 1px solid transparent; border-radius: .45rem; font-weight: 600; text-decoration: none; transition: background-color .15s ease, border-color .15s ease; }
 .btn.primary { background: var(--button); color: white; }
-.btn.primary:hover { background: #0c514c; }
+.btn.primary:hover { background: var(--button-hover); }
 .btn.secondary { border-color: var(--line); color: var(--ink); }
 .btn.secondary:hover, .btn.sign-in:hover { background: var(--wash); }
 .btn.sign-in { color: var(--ink); }
@@ -367,11 +367,37 @@ details p { margin: .65rem 0 0; max-width: 45rem; }
 @media (max-width: 53.99rem) { .landing .hero::before { right: 0; opacity: .28; } .landing .hero::after { display: none; } .landing .board-preview { transform: none; box-shadow: 7px 9px 0 #d5ebd9; } }
 @media (prefers-color-scheme: dark) { .landing .board-preview, .landing .board-preview:hover { box-shadow: 10px 14px 0 #215642; } .landing .playground { box-shadow: 10px 10px 0 #215642; } .landing .play-task:hover { box-shadow: 0 8px 0 #215642; } }
 
+/* One brand through the whole journey: product, security, sign-up and legal. */
+.landing .news { background: var(--tint-violet); }
+.landing .news .card { border-top-color: var(--line); }
+.day-step:nth-child(2) figure { background: var(--tint-violet); }
+.day-step:nth-child(3) figure { background: var(--tint-cyan); }
+.landing .dark { background: var(--brand-navy); color: #d5ecfa; --ink: #f4fcff; --line: #476b99; --accent: #78e5ec; }
+.landing .dark .card { border-top-color: var(--line); }
+.landing .cta .secondary:hover { background: #17345d; }
+.landing .nav-links a, .landing .mobile-menu a { border-radius: .5rem; }
+.landing .nav-links a:focus-visible, .landing .mobile-menu a:focus-visible { outline-offset: 3px; }
+.landing .mobile-menu { background: var(--surface); border-top: 1px solid var(--line); }
+.landing .mobile-menu a:not(.btn) { padding: .75rem .65rem; }
+.landing .mobile-menu a:not(.btn):hover { background: var(--wash); }
+.landing .hero-foot { padding: .35rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--surface); }
+.landing .hero-foot a { display: flex; align-items: center; justify-content: space-between; gap: .25rem; min-height: 44px; border: 0; border-radius: .65rem; padding: .65rem clamp(.45rem, 1vw, 1rem); }
+.landing .hero-foot a:first-child { padding-left: clamp(.45rem, 1vw, 1rem); }
+.landing .play-move, .landing .play-reset { min-height: 44px; }
+.legal-head { padding: clamp(1.2rem, 4vw, 2.2rem); border: 1px solid var(--line); border-radius: 1rem; background: var(--surface); box-shadow: 0 6px 0 var(--mount); }
+.legal-head .kicker { margin-bottom: .6rem; }
+.legal-body { padding-inline: clamp(.1rem, 2vw, 1rem); }
+.legal-body li + li { margin-block-start: .3rem; }
+@media (max-width: 53.99rem) { .landing .hero-foot { gap: 3px; } }
+@media (max-width: 53.99rem) { .landing .hero .board-preview { box-shadow: 7px 9px 0 var(--frame-shadow); } }
+
 /* Logo-led Agram palette: clear cyan, electric blue, and a restrained violet accent. */
 :root, .landing {
   --paper: #f1fbff; --surface: #ffffff; --wash: #e5f6ff; --ink: #08295c;
   --body: #225080; --muted: #476b91; --line: #bddff1; --accent: #076ca9;
   --button: #076ca9; --button-hover: #064d83; --mount: #ddf2fb;
+  --brand-navy: #071f48; --brand-cyan: #35d7dd; --brand-violet: #6047d6;
+  --tint-violet: #edeaff; --tint-cyan: #defafa; --frame-shadow: #c8ecff;
   --brand-gradient: linear-gradient(90deg, #2bd8de 0 36%, #087cc4 36% 72%, #6047d6 72%);
 }
 .landing .hero { background: radial-gradient(circle at 12% 28%, #d3faff 0, transparent 24%), var(--paper); }
@@ -385,12 +411,12 @@ details p { margin: .65rem 0 0; max-width: 45rem; }
 .landing .play-task:hover { border-color: #16b9ce; box-shadow: 0 9px 0 #ceeffc; }
 .landing .section .card:hover { border-color: #6047d6; }
 .landing .btn:hover { box-shadow: 0 5px 0 #9cdded; }
-.landing .cta { background: #071f48; color: #dcf5ff; --ink: #ffffff; --line: #3f669c; --button: #087cc4; --button-hover: #076ca9; }
+.landing .cta { background: var(--brand-navy); color: #dcf5ff; --ink: #ffffff; --line: #3f669c; --button: #076ca9; --button-hover: #0875b7; }
 .tag-blue, .avatar-blue { background: #dff3ff; color: #075a9b; }
 .tag-violet, .avatar-violet { background: #eee8ff; color: #5341ad; }
 .tag-cyan, .avatar-cyan { background: #d9fcfb; color: #087a89; }
 @media (prefers-color-scheme: dark) {
-  :root, .landing { --paper: #07152e; --surface: #10274e; --wash: #17345d; --ink: #f4fcff; --body: #d5ecfa; --muted: #a8cae4; --line: #3b6087; --accent: #61dfe8; --button: #087cc4; --button-hover: #0d92d9; --mount: #14345c; }
+  :root, .landing { --paper: #07152e; --surface: #10274e; --wash: #17345d; --ink: #f4fcff; --body: #d5ecfa; --muted: #a8cae4; --line: #3b6087; --accent: #61dfe8; --button: #076ca9; --button-hover: #0875b7; --mount: #14345c; --tint-violet: #292650; --tint-cyan: #10383f; --frame-shadow: #163967; }
   .landing .hero { background: radial-gradient(circle at 12% 28%, #104669 0, transparent 25%), var(--paper); }
   .landing .hero h1 em { color: #67dfe8; }
   .landing .hero-index { color: #b8a4ff; }

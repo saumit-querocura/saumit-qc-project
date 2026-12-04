@@ -14,6 +14,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
   const { userList, labelList, projectList, users, projects, createTask, setOpenTaskId, me, team, templateList, useTemplate: createFromTemplate, toast } = useStore();
   const [tpl, setTpl] = useState(null);
   const [text, setText] = useState('');
+  const [plainTitle, setPlainTitle] = useState(false);
   const [desc, setDesc] = useState('');
   const [note, setNote] = useState('');
   const [picked, setPicked] = useState(null);
@@ -25,7 +26,8 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
   const [when, setWhen] = useState({ start_date: preset.start_date || null, start_time: null, due_date: preset.due_date || null, due_time: null });
   const [remind, setRemind] = useState([]);
   const parsed = useMemo(() => parseQuickAdd(text, { users: userList, labels: labelList, projects: projectList }), [text, userList, labelList, projectList]);
-  const natural = useMemo(() => interpretSchedule(parsed.title, { referenceDate: teamReferenceDate(team.timezone) }), [parsed.title, team.timezone]);
+  const suggestion = useMemo(() => interpretSchedule(parsed.title, { referenceDate: teamReferenceDate(team.timezone), timeZone: team.timezone, diagnostics: true }), [parsed.title, team.timezone]);
+  const natural = plainTitle ? { kind: 'task', title: parsed.title, date: null, time: null, end: null } : suggestion;
   const timing = resolveTaskSchedule({ natural, shortcutDueDate: parsed.due_date, when });
   const reminderDate = timing.due_date;
   const reminderTime = timing.due_time;
@@ -58,7 +60,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
         try { await api('/reminders', { method: 'POST', body: { task_id: t.id, remind_at: reminderInstant.toISOString() } }); }
         catch (error) { toast(`Task created, but its alarm could not be set: ${error.message}`, 'error'); onClose(); return; }
       }
-      if (keepOpen) { setText(''); setDesc(''); setNote(''); setPicked(null); setPrio(preset.priority || null); setWhen({ start_date: null, start_time: null, due_date: preset.due_date || null, due_time: null, touched: false }); } else { onClose(); if (!keepOpen && more) setOpenTaskId(t.id); }
+      if (keepOpen) { setText(''); setPlainTitle(false); setDesc(''); setNote(''); setPicked(null); setPrio(preset.priority || null); setWhen({ start_date: null, start_time: null, due_date: preset.due_date || null, due_time: null, touched: false }); } else { onClose(); if (!keepOpen && more) setOpenTaskId(t.id); }
     } catch { /* toast shown */ } finally { setBusy(false); }
   };
   const due = data.due_date && dueInfo({ ...data, status: 'todo' });
@@ -81,11 +83,23 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
         </div>
       )}
       <div className="qa-title-row">
-      <input autoFocus className="input" aria-label="Task title" style={{ fontSize: 16, padding: '12px 14px' }} placeholder={tpl ? `Title (leave empty for “${tpl.data.title || tpl.name}”)  e.g. Onboard Ana @maria ^fri` : 'Try “Finish report tomorrow at 6pm” or “Remind me to call Ana at 7pm”'}
+      <input autoFocus className="input" aria-label="Task title" style={{ fontSize: 16, padding: '12px 14px' }} placeholder={tpl ? `Title (leave empty for “${tpl.data.title || tpl.name}”)  e.g. Onboard Ana @maria ^fri` : 'Try “Send deck by tmrw 6pm” or “रिपोर्ट कल शाम ६ बजे तक”'}
         value={text} onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(e.shiftKey); } }} />
+        onKeyDown={(e) => { if (e.nativeEvent.isComposing || e.keyCode === 229) return; if (e.key === 'Enter') { e.preventDefault(); submit(e.shiftKey); } }} />
         <VoiceButton label="Say the task" onText={(t) => setText((x) => addSpoken(x, t))} />
       </div>
+      {(suggestion.date || suggestion.kind !== 'task' || suggestion.issue) && <div className="smart-schedule-preview">
+        <div role="status">
+          {plainTitle ? <span>Automatic dates are off. You can still set dates below.</span> : <>
+            <strong>{natural.kind === 'event' ? 'Event timing' : natural.kind === 'reminder' ? 'Reminder timing' : 'Task schedule'}</strong>
+            {natural.kind === 'event' && natural.date && natural.time ? <span>{natural.date} {natural.time}{natural.end ? ` → ${natural.end.replace('T', ' ')}` : ''}</span> :
+              timing.start_date || timing.due_date ? <span>{timing.start_date && `From ${timing.start_date}${timing.start_time ? ` ${timing.start_time}` : ''} · `}{timing.due_date && `Due ${timing.due_date}${timing.due_time ? ` ${timing.due_time}` : ''}`}</span> :
+              <span>{natural.issue ? 'The time isn’t clear yet. Add AM/PM, a full range, or set it below.' : 'No time detected yet.'}</span>}
+            {(natural.date || timing.due_date) && <small>{team.timezone || 'UTC'}</small>}
+          </>}
+        </div>
+        <button type="button" className="btn ghost sm" onClick={() => setPlainTitle(v => !v)}>{plainTitle ? 'Use smart dates' : 'Keep as task title'}</button>
+      </div>}
       <div className="qa-preview">
         {(natural.kind !== 'task' || natural.title !== parsed.title) && <span className="chip"><Icon name={natural.kind === 'event' ? 'calendar' : natural.kind === 'reminder' ? 'clock' : 'check'} size={11} /> {natural.kind === 'event' ? 'Event' : natural.kind === 'reminder' ? 'Reminder' : 'Task'}{natural.title && natural.title !== parsed.title ? `: “${natural.title}”` : ''}</span>}
         <StatusPill status={status} />

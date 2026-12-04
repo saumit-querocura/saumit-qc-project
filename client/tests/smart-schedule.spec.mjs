@@ -1,0 +1,61 @@
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const base = 'http://127.0.0.1:4174';
+
+test('mixed-language task and event drafts preview schedules and save only reviewed fields', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.clock.setFixedTime(new Date('2026-12-04T07:00:00Z'));
+  const signup = await request.post(base+'/api/auth/register',{data:{name:'Schedule Tester',email:`schedule-${Date.now()}@test.invalid`,password:'silver kite orange'}});
+  expect(signup.status()).toBe(201);
+  const {token} = await signup.json();
+  const Authorization = 'Bearer '+token;
+  const created = await request.post(base+'/api/teams',{headers:{Authorization},data:{name:'Schedule Studio',timezone:'Asia/Kolkata'}});
+  expect(created.ok()).toBeTruthy();
+  const {team} = await created.json();
+  const headers = {Authorization,'X-Team':String(team.id)};
+  const {me} = await (await request.get(base+'/api/bootstrap',{headers})).json();
+  await page.addInitScript(({token,id,user,version})=>{
+    localStorage.setItem('qc.token',token);
+    localStorage.setItem('qc.team',String(id));
+    localStorage.setItem('qc.welcomed.'+user,'1');
+    localStorage.setItem('qc.seenVersion.'+user,version);
+    localStorage.setItem('qc.launchDone.'+id,'1');
+  },{token,id:team.id,user:me.id,version});
+  await page.goto(base+'/app');
+  await page.locator('.new-task-btn').click();
+  const quick = page.getByRole('dialog',{name:'New task'});
+  const taskTitle = quick.getByRole('textbox',{name:'Task title'});
+  await taskTitle.fill('Deck review kal shaam 3 se 4 baje tak');
+  await expect(quick.locator('.smart-schedule-preview')).toContainText('From 2026-12-05 15:00 · Due 2026-12-05 16:00');
+  await quick.getByRole('button',{name:'Keep as task title'}).click();
+  await expect(quick.locator('.smart-schedule-preview')).toContainText('Automatic dates are off');
+  await quick.getByRole('button',{name:'Use smart dates'}).click();
+  const taskSave = page.waitForResponse(r => r.url().endsWith('/api/tasks') && r.request().method()==='POST');
+  await quick.getByRole('button',{name:'Create task',exact:true}).click();
+  const taskResponse = await taskSave;
+  expect(taskResponse.ok()).toBeTruthy();
+  const task = await taskResponse.json();
+  expect(task).toMatchObject({title:'Deck review',start_date:'2026-12-05',start_time:'15:00',due_date:'2026-12-05',due_time:'16:00'});
+
+  await page.locator('.new-event-btn').click();
+  const form = page.getByRole('form',{name:'Schedule event'});
+  const draft = form.getByRole('textbox',{name:'Describe the event'});
+  await draft.fill('Réunion demain de 14h à');
+  await expect(form.locator('.smart-schedule-preview')).toContainText('Add a clear start and end');
+  await expect(form.getByLabel('Starts',{exact:true})).toHaveValue('');
+  await draft.fill('Réunion demain de 14h à 16h');
+  await expect(form.getByRole('textbox',{name:'Title',exact:true})).toHaveValue('Réunion');
+  await expect(form.getByLabel('Starts',{exact:true})).toHaveValue('2026-12-05T14:00');
+  await expect(form.getByLabel('Ends',{exact:true})).toHaveValue('2026-12-05T16:00');
+  await form.getByLabel('Ends',{exact:true}).fill('2026-12-05T16:30');
+  await draft.fill('Réunion demain de 14h à 17h');
+  await expect(form.getByLabel('Ends',{exact:true})).toHaveValue('2026-12-05T16:30');
+  const eventSave = page.waitForResponse(r => r.url().endsWith('/api/events') && r.request().method()==='POST');
+  await form.getByRole('button',{name:'Save event'}).click();
+  const eventResponse = await eventSave;
+  expect(eventResponse.ok()).toBeTruthy();
+  const event = await eventResponse.json();
+  expect(event).toMatchObject({title:'Réunion',starts_at:'2026-12-05T14:00',ends_at:'2026-12-05T16:30'});
+});
