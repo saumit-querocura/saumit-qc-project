@@ -77,3 +77,38 @@ test('a date without a time counts as due at 6 pm', async () => {
   const mins = new Date().getUTCHours() * 60 + new Date().getUTCMinutes();
   if (fired) assert.ok(mins >= 17 * 60 + 55 && mins < 18 * 60 + 5, 'fired only around 17:55');
 });
+
+test('event reminders reach the creator and attendees exactly once', async () => {
+  const start = dueIn(14);
+  const end = dueIn(74);
+  const created = await call(admin, 'POST', '/events', { title: 'Team sync', starts_at: `${start.due_date}T${start.due_time}`, ends_at: `${end.due_date}T${end.due_time}`, attendee_ids: [benId], reminder_minutes: [15] });
+  assert.equal(created.status, 201);
+  assert.deepEqual(created.data.reminder_minutes, [15]);
+  await sleep(1200);
+  for (const token of [admin, ben]) {
+    const found = (await reminders(token)).filter((n) => n.link === `event:${created.data.id}`);
+    assert.equal(found.length, 1);
+    assert.match(found[0].message, /Team sync/);
+  }
+  await sleep(800);
+  assert.equal((await reminders(ben)).filter((n) => n.link === `event:${created.data.id}`).length, 1);
+  const moved = dueIn(13), movedEnd = dueIn(73);
+  const changed = await call(admin, 'PATCH', `/events/${created.data.id}`, { starts_at: `${moved.due_date}T${moved.due_time}`, ends_at: `${movedEnd.due_date}T${movedEnd.due_time}` });
+  assert.equal(changed.status, 200);
+  await sleep(1200);
+  assert.equal((await reminders(ben)).filter((n) => n.link === `event:${created.data.id}`).length, 2, 'moving the event creates a reminder for the new start');
+});
+
+test('event reminder settings are validated', async () => {
+  const start = dueIn(120), end = dueIn(180);
+  const bad = await call(admin, 'POST', '/events', { title: 'Bad reminder', starts_at: `${start.due_date}T${start.due_time}`, ends_at: `${end.due_date}T${end.due_time}`, attendee_ids: [], reminder_minutes: [7] });
+  assert.equal(bad.status, 400);
+});
+
+test('past events do not create surprise at-start alarms', async () => {
+  const start = dueIn(-1), end = dueIn(59);
+  const made = await call(admin, 'POST', '/events', { title: 'Already started', starts_at: `${start.due_date}T${start.due_time}`, ends_at: `${end.due_date}T${end.due_time}`, attendee_ids: [], reminder_minutes: [0] });
+  assert.equal(made.status, 201);
+  await sleep(900);
+  assert.equal((await reminders(admin)).filter((n) => n.link === `event:${made.data.id}`).length, 0);
+});

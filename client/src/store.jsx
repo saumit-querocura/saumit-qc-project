@@ -237,9 +237,9 @@ export function StoreProvider({ children }) {
     if (!authed) return;
     try {
       const q = new URLSearchParams(location.search);
-      const t = { team: q.get('team'), chat: q.get('chat'), task: q.get('task'), call: q.get('call'), page: q.get('page') };
-      if (t.team || t.chat || t.task || t.call || t.page) {
-        ['team', 'chat', 'task', 'call', 'page'].forEach((k) => q.delete(k));
+      const t = { team: q.get('team'), chat: q.get('chat'), task: q.get('task'), call: q.get('call'), page: q.get('page'), event: q.get('event') };
+      if (t.team || t.chat || t.task || t.call || t.page || t.event) {
+        ['team', 'chat', 'task', 'call', 'page', 'event'].forEach((k) => q.delete(k));
         history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : ''));
         openTarget(t);
       }
@@ -255,6 +255,7 @@ export function StoreProvider({ children }) {
     if (t.chat) setRoute({ view: 'messages', id: Number(t.chat) });
     else if (t.page) setRoute({ view: 'notebooks', page: Number(t.page) });
     else if (t.task) setOpenTaskId(Number(t.task));
+    else if (t.event) setRoute({ view: 'events', id: Number(t.event) });
     // (a call rings by itself as soon as this window connects)
   });
 
@@ -648,7 +649,7 @@ export function StoreProvider({ children }) {
   }, [chooseTeam]);
 
   const value = {
-    ...s, activeAlarm: authed ? activeAlarm : null, alarmCount: alarms.length, testAlarm, dismissAlarm, snoozeAlarm, openAlarmTask: (n) => { dismissAlarm(n.key); setFocusTaskId(null); if (n.task_id) openTarget({ team: n.team_id, task: n.task_id }); }, authed, signedIn, signOut, needs2fa, needsVerify, setNeedsVerify, outboxCount, savedOffline, teamId, teams, chooseTeam, loadTeams, setTeams, teamNotice, announceAchievements, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, ...actions,
+    ...s, activeAlarm: authed ? activeAlarm : null, alarmCount: alarms.length, testAlarm, dismissAlarm, snoozeAlarm, openAlarmTask: (n) => { dismissAlarm(n.key); setFocusTaskId(null); if (n.task_id) openTarget({ team: n.team_id, task: n.task_id }); else if (n.link?.startsWith('event:')) openTarget({ team: n.team_id, event: Number(n.link.slice(6)) }); }, authed, signedIn, signOut, needs2fa, needsVerify, setNeedsVerify, outboxCount, savedOffline, teamId, teams, chooseTeam, loadTeams, setTeams, teamNotice, announceAchievements, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, ...actions,
     taskList: useMemo(() => Object.values(s.tasks), [s.tasks]),
     userList: useMemo(() => Object.values(s.users).sort((a, b) => a.name.localeCompare(b.name)), [s.users]),
     projectList: useMemo(() => Object.values(s.projects).sort((a, b) => a.name.localeCompare(b.name)), [s.projects]),

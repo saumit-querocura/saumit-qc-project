@@ -89,7 +89,7 @@ export function deliverAllReminders() {
       inTeam(id, () => {
         deliverDueReminders();
         const next = db.prepare('SELECT MIN(remind_at) m FROM reminders WHERE sent_at IS NULL').get().m;
-        setTeamNext('reminder', id, Math.min(next ? new Date(next).getTime() : NEVER, deliverDeadlineReminders()));
+        setTeamNext('reminder', id, Math.min(next ? new Date(next).getTime() : NEVER, deliverDeadlineReminders(), deliverEventReminders()));
       });
     } catch (e) { console.error(`Reminders for team ${id}:`, e); }
   }
@@ -117,6 +117,29 @@ const inWords = (ms) => {
 };
 const clock = (hm) => { const [h, m] = hm.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
 export const deadlineOf = (t) => zonedTime(t.due_date, t.due_time || END_OF_DAY);
+/** Event times are stored as team-local wall-clock strings, like task deadlines. */
+export function deliverEventReminders(at = Date.now()) {
+  const events = db.prepare("SELECT id, title, creator_id, starts_at, updated_at, reminder_minutes FROM events WHERE starts_at >= ? AND reminder_minutes != '[]'").all(`${localDay(-2)}T00:00`);
+  const sent = db.prepare('INSERT OR IGNORE INTO event_reminders_sent (event_id, minutes, starts_at) VALUES (?, ?, ?)');
+  let next = NEVER;
+  for (const event of events) {
+    const start = zonedTime(event.starts_at.slice(0, 10), event.starts_at.slice(11, 16));
+    if (at - start > LATE) continue;
+    let offsets;
+    try { offsets = JSON.parse(event.reminder_minutes); } catch { continue; }
+    for (const minutes of offsets) {
+      if (at >= start && minutes !== 0) continue;
+      if (minutes === 0 && Date.parse(event.updated_at) >= start) continue;
+      const fire = start - minutes * 60e3;
+      if (fire > at) { next = Math.min(next, fire); continue; }
+      if (at - fire > LATE || !sent.run(event.id, minutes, event.starts_at).changes) continue;
+      const attendees = db.prepare('SELECT user_id FROM event_attendees WHERE event_id = ?').all(event.id).map((r) => r.user_id);
+      const recipients = [...new Set([event.creator_id, ...attendees].filter(Boolean))];
+      if (recipients.length) notify(recipients, { actorId: null, taskId: null, type: 'reminder', link: `event:${event.id}`, message: `⏰ Event “${event.title}” starts ${minutes ? `in ${inWords(start - at)}` : 'now'} (${clock(event.starts_at.slice(11, 16))})` });
+    }
+  }
+  return next;
+}
 /** Sends the ones that are due now; returns when the next one is due (or NEVER). */
 export function deliverDeadlineReminders(at = Date.now()) {
   const tasks = db.prepare(`SELECT id, title, status, creator_id, due_date, due_time, due_reminders FROM tasks

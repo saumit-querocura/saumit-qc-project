@@ -92,6 +92,7 @@ test('team events can be scheduled, edited, filtered, and removed by their creat
   assert.deepEqual(made.data.attendee_ids, [ids.ben]);
   assert.ok((await call('ben', 'GET', '/notifications')).data.some((n) => n.type === 'event' && n.link === `event:${made.data.id}`));
   const id = made.data.id;
+  assert.equal((await call('ben', 'GET', `/events/${id}`)).data.title, 'Planning session');
   assert.ok((await call('ben', 'GET', '/events?from=2027-01-12T00:00&to=2027-01-13T00:00')).data.some((e) => e.id === id));
   assert.equal((await call('ben', 'PATCH', `/events/${id}`, { title: 'Changed' })).status, 403);
   assert.equal((await call('ada', 'PATCH', `/events/${id}`, { ends_at: '2027-01-12T09:00' })).status, 400);
@@ -100,6 +101,13 @@ test('team events can be scheduled, edited, filtered, and removed by their creat
   assert.deepEqual(updated.data.attendee_ids, []);
   assert.equal((await call('ada', 'DELETE', `/events/${id}`)).status, 200);
   assert.ok(!(await call('ada', 'GET', '/events?from=2027-01-12T00:00&to=2027-01-13T00:00')).data.some((e) => e.id === id));
+});
+
+test('events reject wall-clock times skipped by daylight saving', async () => {
+  const created = await call('ada', 'POST', '/teams', { name: 'New York team', timezone: 'America/New_York' });
+  assert.equal(created.status, 201);
+  const result = await call('ada', 'POST', '/events', { title: 'Gap', starts_at: '2027-03-14T02:30', ends_at: '2027-03-14T03:30', attendee_ids: [] }, created.data.team.id);
+  assert.equal(result.status, 400);
 });
 
 test('assigning someone else creates a pending assignment and notifies them', async () => {

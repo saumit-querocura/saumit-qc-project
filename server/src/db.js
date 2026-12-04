@@ -417,6 +417,14 @@ function initTeamSchema(d) {
     PRIMARY KEY (event_id, user_id)
   );
   CREATE INDEX IF NOT EXISTS idx_events_time ON events(starts_at, ends_at);`);
+  addColumn('events', 'reminder_minutes', "reminder_minutes TEXT NOT NULL DEFAULT '[]'");
+  d.exec(`CREATE TABLE IF NOT EXISTS event_reminders_sent (
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    minutes INTEGER NOT NULL,
+    starts_at TEXT NOT NULL,
+    sent_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    PRIMARY KEY (event_id, minutes, starts_at)
+  )`);
 }
 
 // ---- one open database per team, and the "current team" for this request ---
