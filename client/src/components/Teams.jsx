@@ -188,7 +188,7 @@ export function LogoPicker({ value, onChange, label = 'Logo', hint = 'PNG, JPG, 
 }
 
 /** Sidebar header: the open team's logo and name; click to switch teams. */
-export function TeamSwitcher() {
+export function TeamSwitcher({ compact = false }) {
   const { team, teams, chooseTeam, teamId } = useStore();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -203,19 +203,20 @@ export function TeamSwitcher() {
   const others = (teams || []).filter((t) => t.id !== teamId);
   const otherUnread = others.reduce((n, t) => n + (t.unread || 0) + (t.chat_unread || 0), 0);
   const brand = team.brand || {};
+  const menuId = compact ? 'phone-team-list-menu' : 'team-list-menu';
   return (
-    <div className="team-switch" ref={ref}>
-      <button className="brand" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="team-list-menu" title="View all teams">
-        <TeamMark team={team} size={36} />
-        <div className="brand-text">
+    <div className={compact ? "team-switch team-switch-compact" : "team-switch"} ref={ref}>
+      <button className="brand" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={open ? menuId : undefined} title={compact ? "Switch workspace" : "View all teams"}>
+        <TeamMark team={team} size={compact ? 32 : 36} />
+        {compact ? <span className="phone-workspace-copy"><small>Workspace</small><strong>{team.name}</strong></span> : <div className="brand-text">
           <div className={`brand-name${brand.logo && !brand.app_name ? ' brand-name-team' : ''}`}>{brand.app_name || (brand.logo ? team.name : <Wordmark />)}</div>
           <div className="brand-team" title={brand.tagline || undefined}>{brand.tagline || (brand.app_name || !brand.logo ? team.name : 'Workspace')}</div>
-        </div>
-        {otherUnread > 0 && <span className="team-activity-alert" aria-label={`${otherUnread} unread updates in other teams`}><span className="team-activity-dot" aria-hidden="true" /><span className="team-activity-copy">{otherUnread} new across your other teams</span></span>}
+        </div>}
+        {otherUnread > 0 && <span className="team-activity-alert" aria-label={`${otherUnread} unread updates in other teams`}><span className="team-activity-dot" aria-hidden="true" />{!compact && <span className="team-activity-copy">{otherUnread} new across your other teams</span>}</span>}
         <Icon name="chevron" size={12} className="ts-chev" />
       </button>
       {open && (
-        <div className="ts-menu" id="team-list-menu">
+        <div className="ts-menu" id={menuId}>
           <div className="ts-label">Your teams</div>
           {(teams || []).map((t) => (
             <button key={t.id} className={`ts-item ${t.id === teamId ? 'on' : ''}`} disabled={!t.active} onClick={() => { setOpen(false); if (t.id !== teamId) chooseTeam(t.id); }}>

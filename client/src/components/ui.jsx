@@ -234,7 +234,7 @@ export function Swatches({ value, onChange }) {
   );
 }
 
-export function Modal({ title, onClose, children, footer, wide }) {
+export function Modal({ title, onClose, children, footer, wide, className = "", closeRef, trapFocus }) {
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && onClose();
     document.addEventListener('keydown', k);
@@ -242,10 +242,18 @@ export function Modal({ title, onClose, children, footer, wide }) {
   }, [onClose]);
   // Rendered at the top of the page so no panel, animation or scroll area can cover or clip it.
   return createPortal(
-    <div className="modal-wrap">
+    <div className={`modal-wrap ${className}`}>
       <div className="scrim" onClick={onClose} />
-      <div className="modal" style={wide ? { width: 'min(720px, calc(100vw - 32px))' } : null} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="modal-h"><h2 className="h3">{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
+      <div className="modal" style={wide ? { width: 'min(720px, calc(100vw - 32px))' } : null} role="dialog" aria-modal="true" aria-label={title}
+        onKeyDown={trapFocus ? (e) => {
+          if (e.key !== 'Tab') return;
+          const controls = [...e.currentTarget.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), [tabindex="0"]')]
+            .filter(el => el.getClientRects().length > 0);
+          if (!controls.length) return;
+          if (e.shiftKey && document.activeElement === controls[0]) { e.preventDefault(); controls.at(-1).focus(); }
+          else if (!e.shiftKey && document.activeElement === controls.at(-1)) { e.preventDefault(); controls[0].focus(); }
+        } : undefined}>
+        <div className="modal-h"><h2 className="h3">{title}</h2><button className="icon-btn" ref={closeRef} onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
         <div className="modal-b">{children}</div>
         {footer && <div className="modal-f">{footer}</div>}
       </div>

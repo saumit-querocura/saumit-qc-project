@@ -16,6 +16,10 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.7': [
+    ['home', 'On phones, switch workspaces from the header and create tasks or events from the bottom bar'],
+    ['chat', 'Phone chats use the full screen, with bigger reply controls and a composer that stays above the keyboard'],
+  ],
   '2.17.6': [
     ['home', 'The Home greeting uses your team’s logo, or the Agram mark when none is set'],
     ['team', 'Long team names and task labels wrap so they are readable on smaller screens and with larger text'],

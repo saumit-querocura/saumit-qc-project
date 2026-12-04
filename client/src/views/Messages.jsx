@@ -63,13 +63,15 @@ export default function Messages() {
   useEffect(() => { refreshChats(); }, [refreshChats]);
   const openId = route.id || null;
   const open = conversations[openId];
-  const list = conversationList.filter((c) => !q || chatTitle(c, users, me).toLowerCase().includes(q.toLowerCase()));
+  const list = conversationList.filter((c) => !q.trim() || chatTitle(c, users, me).toLowerCase().includes(q.trim().toLowerCase()));
+  const unreadChats = conversationList.filter(c => Number(c.unread) > 0).length;
   return (
     <div className={`chat ${open ? 'has-open' : ''}`}>
-      <aside className="chat-list">
+      <aside className="chat-list" aria-label="Conversations">
+        <div className="phone-chat-note"><span>Your conversations</span>{unreadChats > 0 && <b>{unreadChats} unread</b>}</div>
         <div className="cl-head">
           <div className="search-box"><Icon name="search" size={14} /><input aria-label="Search chats" placeholder="Search chats" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          <button className="btn sm primary" onClick={() => setNewChat(true)} title="New chat"><Icon name="plus" size={14} /> New</button>
+          <button className="btn sm primary" onClick={() => setNewChat(true)} title="New chat" aria-label="New chat"><Icon name="plus" size={16} /> New</button>
         </div>
         <div className="cl-items">
           {list.map((c) => (
@@ -155,6 +157,16 @@ function Thread({ c }) {
   const scroller = useRef(null);
   const atBottom = useRef(true);
   const fileInput = useRef(null);
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      // Keep the latest bubble in view when the keyboard appears, without moving someone reading history.
+      if (atBottom.current) element.scrollTop = element.scrollHeight;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const title = chatTitle(c, users, me);
   const members = c.member_ids.map((u) => users[u]).filter(Boolean);
   const canCall = c.member_ids.length >= 2 && c.member_ids.length <= MAX_CALL;
@@ -347,8 +359,8 @@ function Thread({ c }) {
         <ChatAvatar c={c} size={36} />
         <div className="ct-title"><b>{title}</b><small>{c.kind === 'direct' ? (members.find((u) => u.id !== me.id)?.title || 'Direct message') : `${members.length} people`}</small></div>
         {c.kind !== 'direct' && <AvatarStack ids={c.member_ids} size={24} max={5} />}
-        {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: false })} title="Voice call"><Icon name="phone" size={14} /> Call</button>}
-        {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: true })} title="Video call"><Icon name="video" size={14} /></button>}
+        {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: false })} title="Voice call" aria-label="Voice call"><Icon name="phone" size={17} /> <span className="ct-call-label">Call</span></button>}
+        {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: true })} title="Video call" aria-label="Video call"><Icon name="video" size={17} /></button>}
       </header>
       <div className="ct-body" ref={scroller} onScroll={onScroll}>
         {historyStatus === 'loading' && !msgs.length && <div className="skeleton-list">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>}
@@ -379,20 +391,30 @@ function Thread({ c }) {
       <footer className="ct-compose">
         {mention && matches.length > 0 && (
           <div className="mention-pop">
-            {matches.map((u, i) => <button key={u.id} className={i === 0 ? 'hl' : ''} onMouseDown={(e) => { e.preventDefault(); pickMention(u); }}><Avatar user={u} size={20} /> {u.name}</button>)}
+            {matches.map((u, i) => <button key={u.id} className={i === 0 ? 'hl' : ''} onPointerDown={(e) => e.preventDefault()} onClick={() => pickMention(u)}><Avatar user={u} size={20} /> {u.name}</button>)}
           </div>
         )}
         {editing && <div className="ct-editing">{savingEdit ? 'Saving edit…' : 'Editing message'} <button className="btn ghost sm" disabled={savingEdit} onClick={() => { setEditError(''); setEditing(null); setText(''); }}>Cancel</button></div>}
         {editError && <div className="ct-editing" role="alert">{editError}</div>}
         {replying && !editing && <div className="ct-replying"><span>Replying to <b>{users[replying.user_id]?.name || 'Former member'}</b>: {replying.kind === 'file' ? `📎 ${replying.body}` : replying.body}</span><button className="btn ghost sm" onClick={() => setReplying(null)} aria-label="Cancel reply">Cancel</button></div>}
-        <button className="icon-btn" title="Attach files" onClick={() => fileInput.current?.click()}><Icon name="paperclip" size={18} /></button>
+        <button className="icon-btn" title="Attach files" aria-label="Attach files" onClick={() => fileInput.current?.click()}><Icon name="paperclip" size={18} /></button>
         <input ref={fileInput} type="file" multiple hidden onChange={(e) => { sendFiles([...e.target.files]); e.target.value = ''; }} />
-        <textarea ref={composer} rows={1} aria-label={`Message ${title}`} readOnly={savingEdit} maxLength={MAX_MESSAGE_LENGTH} placeholder={`Message ${title}${c.kind !== 'direct' ? ' · type @ to mention someone' : ''}`} value={text}
+        <textarea ref={composer} rows={1} enterKeyHint="enter" aria-label={`Message ${title}`} readOnly={savingEdit} maxLength={MAX_MESSAGE_LENGTH} placeholder={`Message ${title}${c.kind !== 'direct' ? ' · type @ to mention someone' : ''}`} value={text}
           onChange={onType}
           onPaste={(e) => { const files = [...e.clipboardData.files]; if (files.length) { e.preventDefault(); sendFiles(files); } }}
-          onKeyDown={(e) => { if (mention && matches.length && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); pickMention(matches[0]); return; } if (e.key === 'Escape' && mention) { setMention(null); return; } if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } if (e.key === 'Escape' && editing && !savingEdit) { setEditError(''); setEditing(null); setText(''); } else if (e.key === 'Escape' && replying) setReplying(null); }} />
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+            const phone = window.matchMedia('(max-width: 820px) and (pointer: coarse)').matches;
+            if (mention && matches.length && (e.key === 'Tab' || (!phone && e.key === 'Enter' && !e.shiftKey))) {
+              e.preventDefault(); pickMention(matches[0]); return;
+            }
+            if (e.key === 'Escape' && mention) { setMention(null); return; }
+            if (e.key === 'Enter' && !e.shiftKey && (!phone || e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); }
+            if (e.key === 'Escape' && editing && !savingEdit) { setEditError(''); setEditing(null); setText(''); }
+            else if (e.key === 'Escape' && replying) setReplying(null);
+          }} />
         <VoiceButton label="Say your message" onText={(t) => setText((x) => addSpoken(x, t))} />
-        <button className="btn primary send-btn" disabled={savingEdit || !text.trim() || text.trim().length > MAX_MESSAGE_LENGTH} onClick={submit} title="Send (Enter)" aria-label="Send"><Icon name="send" size={16} /></button>
+        <button className="btn primary send-btn" disabled={savingEdit || !text.trim() || text.trim().length > MAX_MESSAGE_LENGTH} onClick={submit} title="Send message" aria-label="Send"><Icon name="send" size={16} /></button>
       </footer>
       {drag && <div className="drop-hint"><Icon name="paperclip" size={22} /> Drop files to send them to {title}</div>}
     </section>
@@ -401,6 +423,12 @@ function Thread({ c }) {
 
 function MessageRow({ m, grouped, users, me, onEdit, onDelete, canDelete, onReact, onTask, onReply, seen }) {
   const [picking, setPicking] = useState(false);
+  const [phoneActions, setPhoneActions] = useState(false);
+  const collapse = (callback) => {
+    setPhoneActions(false);
+    setPicking(false);
+    callback?.();
+  };
   const mine = m.user_id === me.id;
   const u = users[m.user_id];
   if (m.kind === 'call') {
@@ -432,15 +460,17 @@ function MessageRow({ m, grouped, users, me, onEdit, onDelete, canDelete, onReac
         )}
         {seen && <span className="seen">{seen}</span>}
       </div>
-      <span className="msg-actions">
-        <button title="Reply" aria-label="Reply to message" onClick={onReply}>↩</button>
+      <button className="phone-msg-more icon-btn" aria-label="Message actions" aria-expanded={phoneActions}
+        onClick={() => { setPhoneActions(v => !v); setPicking(false); }}><Icon name="more" size={19} /></button>
+      <span className={`msg-actions ${phoneActions ? 'phone-actions-open' : ''}`}>
+        <button title="Reply" aria-label="Reply to message" onClick={() => collapse(onReply)}>↩</button>
         <span className="react-wrap">
           <button title="React" onClick={() => setPicking(!picking)}>😊</button>
-          {picking && <span className="react-pick" onMouseLeave={() => setPicking(false)}>{EMOJI.map((e) => <button key={e} onClick={() => { onReact(e); setPicking(false); }}>{e}</button>)}</span>}
+          {picking && <span className="react-pick" onMouseLeave={() => { if (!phoneActions) setPicking(false); }}>{EMOJI.map((e) => <button key={e} onClick={() => collapse(() => onReact(e))}>{e}</button>)}</span>}
         </span>
-        {m.kind === 'text' && <button title="Make this a task" onClick={onTask}><Icon name="checklist" size={13} /></button>}
-        {mine && m.kind === 'text' && <button title="Edit" onClick={onEdit}><Icon name="edit" size={13} /></button>}
-        {canDelete && <button title="Delete" onClick={onDelete}><Icon name="trash" size={13} /></button>}
+        {m.kind === 'text' && <button title="Make this a task" onClick={() => collapse(onTask)}><Icon name="checklist" size={13} /></button>}
+        {mine && m.kind === 'text' && <button title="Edit" onClick={() => collapse(onEdit)}><Icon name="edit" size={13} /></button>}
+        {canDelete && <button title="Delete" onClick={() => collapse(onDelete)}><Icon name="trash" size={13} /></button>}
       </span>
     </div>
   );

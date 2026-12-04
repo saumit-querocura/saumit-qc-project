@@ -766,7 +766,7 @@ export function Login() {
       </div>
       <div className="auth-form">
         <div className="auth-tools">
-          <span className="auth-mobile-brand">{invite?.name || PRODUCT}</span>
+          <span className="auth-mobile-brand">{invite ? <TeamMark team={invite} size={36} /> : <img src="./logo.png" alt="" />}<span><strong>{invite?.name || PRODUCT}</strong><small>Your team, in focus.</small></span></span>
           <select className="input sm" value={getLang()} onChange={(e) => setLang(e.target.value)} aria-label="Language" data-no-tr>{Object.entries(languages).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         </div>
         {body}
