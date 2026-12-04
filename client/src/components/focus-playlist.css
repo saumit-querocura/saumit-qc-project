@@ -1,0 +1,9 @@
+.fm-playlist { grid-column: 1 / -1; min-width: 0; color: var(--stage-muted); font-size: calc(12px * var(--fs, 1)); }
+.fm-playlist summary { width: fit-content; padding-block: 4px; color: var(--stage-hi); cursor: pointer; font-weight: 700; }
+.fm-playlist label { display: grid; gap: 5px; margin: 7px 0; }
+.fm-playlist select {
+  width: 100%; padding: 8px 10px; min-height: 40px; border: 1px solid var(--stage-line);
+  border-radius: 8px; background: var(--stage-bg); color: var(--stage-muted); color-scheme: dark;
+}
+.fm-playlist p { margin: 4px 0 0; }
+.fm-bundled-fallback { grid-column: 1 / -1; justify-self: start; }

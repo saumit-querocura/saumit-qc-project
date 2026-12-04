@@ -140,7 +140,7 @@ To publish a new version later, run `npm run version:set -- 1.7.0`, add a line f
 - **Saved views.** Filter a board or list and click **Save view** to pin it under *Views* in the sidebar. Managers can share views with the whole team.
 - **Project overview.** Each project gets an *Overview* tab: a progress ring, a status breakdown, what's coming up in the next 14 days, what's overdue, who's involved, and shared **project notes** (editable by managers).
 - **Timeline view.** A Gantt-style view next to Board, List and Calendar. Bars run from start date to due date, grouped by project; drag a bar to reschedule.
-- **Focus mode.** Open a task and press **Focus** (or `F`) for a calm, full-screen session: a 25 or 50 minute countdown ring, the task's checklist to tick off, and a big **Mark done**. Time is tracked on the task automatically, and you get a notification when the session ends. **Focus radio** plays a small instrumental lo-fi playlist, with track controls, mute, and a volume setting that stays on your device. [Music by Purrple Cat, CC BY 4.0](client/public/audio/ATTRIBUTION.md).
+- **Focus mode.** Open a task and press **Focus** (or `F`) for a calm, full-screen session: a 25 or 50 minute countdown ring, the task's checklist to tick off, and a big **Mark done**. Time is tracked on the task automatically, and you get a notification when the session ends. **Focus radio** offers 15 instrumental lo-fi tracks: 3 bundled and 12 optional online tracks. It has track controls, mute, and a volume setting that stays on your device. [Music by Purrple Cat, CC BY 4.0](client/public/audio/ATTRIBUTION.md).
 - **Profile photos.** Upload one in Settings. It's cropped and resized to 256 px in the app and shown everywhere avatars appear.
 - **A welcome tour** for each new person, and a **keyboard shortcuts** sheet (press `?`).
 - **A home screen built to motivate.** A friendly greeting and a ring showing progress toward a daily goal of 3 tasks. Your **streak** of working days with at least one task finished. An **Up next** list ranked overdue → due today → in progress → urgent, where one click marks a task done. A **Team wins** feed of what colleagues just finished. Finishing a task sets off a small confetti burst in QueroCura colours, which is switched off for anyone who has reduced motion turned on.
@@ -168,7 +168,8 @@ To publish a new version later, run `npm run version:set -- 1.7.0`, add a line f
   - `Ctrl+K` command palette
   - `N` for a new task
   - `g` then `h`/`y`/`m`/`e`/`a`/`i`/`r`/`d`/`t`/`s` (Home, My Day, My work, Delegated, Team board, Inbox, Digest, Insights, People, Settings) to jump between pages
-  - **smart quick-add**: `Prepare report @maria #ops !high ^fri +onboarding ~2h`
+  - **Smart quick-add**: `Prepare report @maria #ops !high ^fri +onboarding ~2h`
+  - **Natural scheduling**: try `Send the deck by tmrw 6pm`, `Deck review kal shaam 3 se 4 baje tak`, or `Réunion demain de 14h à 16h` in the event composer. Agram previews deadlines, ranges, and durations in the team's time zone before saving. Interpretation runs locally; unclear times can be entered manually and automatic dates can be turned off for an individual task.
 - **Light and dark themes** in QueroCura navy, teal and mint. Fonts are bundled, so the app works offline from Google Fonts.
 - **CSV export** of all tasks.
 

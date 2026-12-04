@@ -1,13 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './ui.jsx';
 
-const LIBRARY = 'https://freegamemusic.com/zones/dream/';
-const LICENSE = 'https://creativecommons.org/licenses/by/4.0/';
-const TRACKS = [
-  { file: 'cloud-watching.mp3', title: 'Cloud Watching', source: LIBRARY, mood: 'Soft beats' },
-  { file: 'hot-chocolate.mp3', title: 'Hot Chocolate', source: 'https://commons.wikimedia.org/wiki/File:Purrple_Cat_-_Hot_Chocolate.ogg', mood: 'Warm keys' },
-  { file: 'comfy.mp3', title: 'Comfy', source: LIBRARY, mood: 'Quiet unwind' },
-];
+import { FOCUS_MUSIC_CATALOG, FOCUS_MUSIC_LICENSE, FOCUS_TRACKS, LOCAL_FOCUS_TRACKS, ONLINE_FOCUS_TRACKS, focusTrackUrl, nextFocusTrack } from './focus-tracks.js';
+import './focus-playlist.css';
+
 const VOLUME_KEY = 'qc.focusMusicVolume';
 function initialVolume() {
   try {
@@ -33,7 +29,7 @@ export default function FocusMusic({ sessionFinished }) {
   const [volume, setVolume] = useState(initialVolume);
   const [muted, setMuted] = useState(false);
   const [time, setTime] = useState({ elapsed: 0, duration: 0 });
-  const track = TRACKS[selected];
+  const track = FOCUS_TRACKS[selected];
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -58,7 +54,7 @@ export default function FocusMusic({ sessionFinished }) {
 
   function play(index, reset = false) {
     const audio = audioRef.current;
-    const url = new URL(`./audio/${TRACKS[index].file}`, document.baseURI).href;
+    const url = focusTrackUrl(FOCUS_TRACKS[index], document.baseURI);
     const thisAttempt = ++attempt.current;
     wanted.current = true;
     setState('loading');
@@ -74,7 +70,7 @@ export default function FocusMusic({ sessionFinished }) {
   }
 
   function select(index, autoPlay = wanted.current) {
-    const next = (index + TRACKS.length) % TRACKS.length;
+    const next = index;
     setSelected(next);
     if (autoPlay) play(next, true);
     else {
@@ -107,7 +103,7 @@ export default function FocusMusic({ sessionFinished }) {
         onWaiting={() => { if (wanted.current) setState('loading'); }}
         onPause={(e) => { if (e.currentTarget.paused && !e.currentTarget.ended && wanted.current && !e.currentTarget.error) pause(); }}
         onError={(e) => { if (e.currentTarget.error && wanted.current) fail(); }}
-        onEnded={() => { if (wanted.current) select(selected + 1, true); }}
+        onEnded={() => { if (wanted.current) select(nextFocusTrack(selected, 1), true); }}
         onLoadedMetadata={syncTime} onTimeUpdate={syncTime} />
       <div className="fm-now-playing">
         <div className="fm-record" aria-hidden="true"><i /><i /><i /><i /></div>
@@ -118,9 +114,9 @@ export default function FocusMusic({ sessionFinished }) {
         </div>
       </div>
       <div className="fm-transport" role="group" aria-label="Playback controls">
-        <button type="button" className="btn glass sm" aria-label="Previous track" onClick={() => select(selected - 1)}><PlayerGlyph direction={-1} /></button>
+        <button type="button" className="btn glass sm" aria-label="Previous track" onClick={() => select(nextFocusTrack(selected, -1))}><PlayerGlyph direction={-1} /></button>
         <button type="button" className="btn glass sm fm-play" aria-label={engaged ? 'Pause focus music' : 'Play focus music'} onClick={() => engaged ? pause() : play(selected)}>{engaged ? <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.5 4v8m5-8v8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg> : <Icon name="play" size={16} />}</button>
-        <button type="button" className="btn glass sm" aria-label="Next track" onClick={() => select(selected + 1)}><PlayerGlyph direction={1} /></button>
+        <button type="button" className="btn glass sm" aria-label="Next track" onClick={() => select(nextFocusTrack(selected, 1))}><PlayerGlyph direction={1} /></button>
       </div>
       <div className="fm-track-progress">
         <span aria-hidden="true">{clock(time.elapsed)}</span>
@@ -139,9 +135,25 @@ export default function FocusMusic({ sessionFinished }) {
           <input type="range" min="0" max="100" value={volume} onChange={(e) => changeVolume(Number(e.target.value))} aria-label="Focus music volume" aria-valuetext={muted ? 'Muted' : `${volume}%`} />
         </label>
       </div>
-      <div className="fm-music-credits"><span>{selected + 1} / {TRACKS.length}</span><a href={LICENSE} target="_blank" rel="noopener noreferrer">CC BY 4.0 ↗</a></div>
+      <div className="fm-music-credits"><span>{FOCUS_TRACKS.length} tracks</span><a href={FOCUS_MUSIC_LICENSE} target="_blank" rel="noopener noreferrer">CC BY 4.0 ↗</a></div>
+      <details className="fm-playlist">
+        <summary>Choose a track</summary>
+        <label>
+          <span>Track selection</span>
+          <select value={selected} onChange={(e) => select(Number(e.target.value))}>
+            <optgroup label="Bundled with Agram">
+              {LOCAL_FOCUS_TRACKS.map((t, i) => <option value={i} key={t.title}>{t.title}</option>)}
+            </optgroup>
+            <optgroup label="Purrple Cat online library">
+              {ONLINE_FOCUS_TRACKS.map((t, i) => <option value={LOCAL_FOCUS_TRACKS.length + i} key={t.title}>{t.title}</option>)}
+            </optgroup>
+          </select>
+        </label>
+        <p>Online tracks need a connection and play directly from the <a href={FOCUS_MUSIC_CATALOG} target="_blank" rel="noopener noreferrer">artist’s catalog</a>.</p>
+      </details>
       {state === 'loading' && <span className="fm-music-status" role="status">Loading track…</span>}
-      {state === 'error' && <span className="fm-music-error" role="status">This track couldn’t play. Try Play again or skip to the next track.</span>}
+      {state === 'error' && <span className="fm-music-error" role="status">{track.stream ? 'This online track couldn’t load. Try again or choose a bundled track.' : 'This track couldn’t play. Try Play again or skip to the next track.'}</span>}
+      {track.stream && (state === 'error' || state === 'loading') && <button type="button" className="btn glass sm fm-bundled-fallback" onClick={() => select(0, true)}>Play a bundled track</button>}
     </section>
   );
 }

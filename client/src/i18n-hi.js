@@ -12,6 +12,10 @@ export const HI = {
   'Playback controls': 'प्लेबैक नियंत्रण', 'Previous track': 'पिछला ट्रैक', 'Next track': 'अगला ट्रैक', 'Play focus music': 'फ़ोकस संगीत चलाएँ', 'Pause focus music': 'फ़ोकस संगीत रोकें',
   'Mute music': 'संगीत म्यूट करें', 'Unmute music': 'संगीत की आवाज़ चालू करें', 'Track progress': 'ट्रैक की प्रगति', 'Focus music volume': 'फ़ोकस संगीत की आवाज़',
   'Loading track…': 'ट्रैक लोड हो रहा है…', 'This track couldn’t play. Try Play again or skip to the next track.': 'यह ट्रैक नहीं चल सका। फिर चलाएँ या अगले ट्रैक पर जाएँ।',
+  'Choose a track': 'ट्रैक चुनें', 'Track selection': 'ट्रैक चयन', 'Bundled with Agram': 'Agram के साथ उपलब्ध', 'Purrple Cat online library': 'Purrple Cat की ऑनलाइन लाइब्रेरी',
+  'Play a bundled track': 'ऐप में मौजूद ट्रैक चलाएँ', 'This online track couldn’t load. Try again or choose a bundled track.': 'ऑनलाइन ट्रैक लोड नहीं हुआ। फिर कोशिश करें या ऐप में मौजूद ट्रैक चुनें।',
+  'Task schedule': 'टास्क का समय', 'Event timing': 'इवेंट का समय', 'Reminder timing': 'रिमाइंडर का समय', 'Keep as task title': 'टास्क के नाम के रूप में रखें', 'Use smart dates': 'सुझाई गई तारीखें इस्तेमाल करें',
+  'Describe the event': 'इवेंट का वर्णन करें', 'Review before saving': 'सेव करने से पहले जाँचें',
   // navigation
   Home: 'होम', 'My Day': 'मेरा दिन', 'My work': 'मेरा काम', Delegated: 'सौंपे गए काम', Messages: 'मैसेज', Inbox: 'इनबॉक्स', Team: 'टीम', 'Team board': 'टीम बोर्ड',
   Files: 'फ़ाइलें', Digest: 'सारांश', Insights: 'इनसाइट्स', People: 'लोग', Projects: 'प्रोजेक्ट', Views: 'व्यू', Settings: 'सेटिंग्स', Notebooks: 'नोटबुक',

@@ -165,7 +165,7 @@ for (const mode of ['light', 'dark']) {
     const play = radio.getByRole('button',{name:'Play focus music'});
     const pause = radio.getByRole('button',{name:'Pause focus music'});
     const slider = radio.getByRole('slider',{name:'Focus music volume'});
-    await expect(radio.getByText('Cloud Watching',{exact:true})).toBeVisible();
+    await expect(radio.locator('.fm-music-copy b')).toHaveText('Cloud Watching');
     await expect(radio.getByRole('link',{name:/CC BY 4.0/})).toHaveAttribute('href','https://creativecommons.org/licenses/by/4.0/');
     expect(await audio.evaluate(el => el.paused && !el.currentSrc)).toBe(true);
     await expect(slider).toHaveValue('35');
@@ -179,10 +179,10 @@ for (const mode of ['light', 'dark']) {
     await radio.getByRole('button',{name:'Unmute music',exact:true}).click();
     expect(await audio.evaluate(el => !el.muted && el.volume === .24)).toBe(true);
     await audio.evaluate(el => { el.currentTime = el.duration - .1; });
-    await expect(radio.getByText('Hot Chocolate',{exact:true})).toBeVisible();
+    await expect(radio.locator('.fm-music-copy b')).toHaveText('Hot Chocolate');
     await expect.poll(() => audio.evaluate(el => el.currentSrc)).toContain('hot-chocolate.mp3');
     await radio.getByRole('button',{name:'Next track',exact:true}).click();
-    await expect(radio.getByText('Comfy',{exact:true})).toBeVisible();
+    await expect(radio.locator('.fm-music-copy b')).toHaveText('Comfy');
     await expect.poll(() => audio.evaluate(el => el.currentTime)).toBeGreaterThan(0);
     await pause.click();
     await expect(play).toBeVisible();
