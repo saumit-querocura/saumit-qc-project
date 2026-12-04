@@ -228,12 +228,25 @@ const ACCENTS = [['teal', '#136963', 'Teal'], ['violet', '#6b8050', 'Moss'], ['b
 
 export function Achievements() {
   const { taskList, me } = useStore();
+  const [journey, setJourney] = useState(null);
+  useEffect(() => {
+    let active = true;
+    const load = () => api('/journey/me').then((data) => { if (active) setJourney(data); }).catch(() => {});
+    load();
+    const interval = setInterval(load, 30000);
+    return () => { active = false; clearInterval(interval); };
+  }, [me.id, taskList]);
   const st = useMemo(() => personalStats(taskList, me.id), [taskList, me.id]);
   const have = unlockedIds(me.id);
   const n = ACHIEVEMENTS.filter((a) => have[a.id]).length;
   return (
     <section className="panel achievements-panel">
       <div className="panel-h"><h2 className="h3">Your achievements</h2><span className="muted small">{st.total} tasks done in total</span></div>
+      {journey && <div className="journey-overview">
+        <div className="journey-level"><span>LEVEL {journey.level}</span><strong>{journey.rank}</strong><small>{journey.xp} XP earned · {journey.to_next} XP to next level</small></div>
+        <div className="journey-track"><div role="progressbar" aria-label="Progress to next level" aria-valuenow={journey.progress_pct} aria-valuemin="0" aria-valuemax="100" style={{ width: `${journey.progress_pct}%` }} /></div>
+        <p>{journey.streak} workday streak · {journey.on_time} on-time finishes · {journey.achievements.filter((a) => a.unlocked_at).length} earned badges</p>
+      </div>}
       <div className="achievement-intro">
         <span className="achievement-count" aria-label={`${n} of ${ACHIEVEMENTS.length} achievements earned`}>{n}<small>/{ACHIEVEMENTS.length}</small></span>
         <div><strong>{n ? 'Look what you made happen.' : 'Every step counts.'}</strong><p>{n ? 'Your milestones grow with the work you do.' : 'Your first milestone will appear here when you earn it.'}</p></div>
@@ -246,6 +259,7 @@ export function Achievements() {
             <small>{a.text}</small>
           </div>
         ))}
+        {journey?.achievements.filter((a) => !ACHIEVEMENTS.some((old) => old.id === a.id)).map((a) => <div key={a.id} className={`badge-tile ${a.unlocked_at ? 'on' : ''}`} title={a.unlocked_at ? `Unlocked ${new Date(a.unlocked_at).toLocaleDateString()}` : 'Not unlocked yet'}><span className="b-icon">{a.unlocked_at ? '✦' : '🔒'}</span><b>{a.title}</b><small>{a.description}</small></div>)}
       </div>
     </section>
   );

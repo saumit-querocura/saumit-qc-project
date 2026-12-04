@@ -7,7 +7,7 @@ export const PRODUCT = 'Agram';
 
 export const PRESETS = [
   // The default look ("querocura" is its saved name from before the rename, so existing teams get Agram's colours)
-  { key: 'querocura', name: 'Agram', primary: '#136963', secondary: '#86c8b2', sidebar: '#122927' },
+  { key: 'querocura', name: 'Agram', primary: '#087cc4', secondary: '#35d7dd', sidebar: '#071f48' },
   { key: 'teal', name: 'Teal', primary: '#0e8f83', secondary: '#7ee0d4', sidebar: '#173b38' },
   { key: 'ocean', name: 'Ocean', primary: '#1f6fd1', secondary: '#8cc4ff', sidebar: '#0d1b2e' },
   { key: 'forest', name: 'Forest', primary: '#2f7d4f', secondary: '#9ee0b2', sidebar: '#0f1f16' },
@@ -16,7 +16,7 @@ export const PRESETS = [
   { key: 'copper', name: 'Copper', primary: '#a45d3e', secondary: '#e7b89d', sidebar: '#32221b' },
   { key: 'rose', name: 'Rose', primary: '#c43d74', secondary: '#ffb3d0', sidebar: '#2a0f1c' },
   { key: 'graphite', name: 'Graphite', primary: '#3b4250', secondary: '#c7ccd6', sidebar: '#16181d' },
-  { key: 'light', name: 'Daylight', primary: '#136963', secondary: '#9bd9c9', sidebar: '#f3f5ef' },
+  { key: 'light', name: 'Daylight', primary: '#087cc4', secondary: '#77ecf0', sidebar: '#eefaff' },
 ];
 
 export const FONTS = {
@@ -75,7 +75,7 @@ export function brandCss(input) {
   const b = resolveBrand(input);
   const matched = PRESETS.find((p) => p.key === b.preset || (p.primary === b.primary && p.sidebar === b.sidebar))?.key;
   const moods = {
-    querocura: { accent: '#d4664c', highlight: '#e2b744' },
+    querocura: { accent: '#6047d6', highlight: '#39dce1' },
     forest: { accent: '#bd713e', highlight: '#d4ad4b' },
     sunset: { accent: '#b34950', highlight: '#f2b75d' },
     royal: { accent: '#6c73c7', highlight: '#dbb965' },

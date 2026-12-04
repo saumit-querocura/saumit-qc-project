@@ -702,13 +702,33 @@ test('chat: reactions, seen receipts, @mentions notify, files list', async () =>
   assert.ok(Array.isArray(files.files) && files.quota > 0);
 });
 
-test('at risk: due within two days and less than half done', async () => {
+test('Journey awards verified task XP once, including after reopening', async () => {
+  const before = await call('ada', 'GET', '/journey/me');
+  assert.equal(before.status, 200);
+  const made = await call('ada', 'POST', '/tasks', { title: 'Journey test', priority: 'high', due_date: '2030-01-01' });
+  assert.equal(made.status, 201);
+  const done = await call('ada', 'PATCH', `/tasks/${made.data.id}`, { status: 'done' });
+  assert.equal(done.status, 200);
+  const earned = await call('ada', 'GET', '/journey/me');
+  assert.equal(earned.status, 200);
+  assert.ok(earned.data.xp >= before.data.xp + 45);
+  assert.ok(earned.data.achievements.some((a) => a.id === 'first' && a.unlocked_at));
+  await call('ada', 'PATCH', `/tasks/${made.data.id}`, { status: 'todo' });
+  await call('ada', 'PATCH', `/tasks/${made.data.id}`, { status: 'done' });
+  const again = await call('ada', 'GET', '/journey/me');
+  assert.equal(again.data.xp, earned.data.xp);
+  assert.equal(again.data.tasks_done, earned.data.tasks_done);
+});
+
+test('schedule risk follows elapsed time and progress', async () => {
   const today = (await call('ada', 'GET', '/progress/me')).data.today;
   const soon = new Date(Date.parse(today + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
-  const t = await call('ada', 'POST', '/tasks', { title: 'Big report', due_date: soon, assignee_ids: [ids.ada] });
+  const start = new Date(Date.parse(today + 'T12:00:00Z') - 4 * 864e5).toISOString().slice(0, 10);
+  const t = await call('ada', 'POST', '/tasks', { title: 'Big report', start_date: start, due_date: soon, assignee_ids: [ids.ada] });
   assert.equal(t.data.risk, 'at_risk');
+  assert.ok(t.data.risk_score >= 60 && t.data.risk_score <= 100);
   const ok = await call('ada', 'PATCH', `/tasks/${t.data.id}`, { progress: 80 });
-  assert.equal(ok.data.risk, null, 'well under way, so not at risk');
+  assert.equal(ok.data.risk, null, 'work caught up with the elapsed schedule');
 });
 
 test('push: devices register, and people without Agram open get notified (messages, tasks, calls)', async () => {

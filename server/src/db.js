@@ -430,6 +430,24 @@ function initTeamSchema(d) {
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
   );
   CREATE INDEX IF NOT EXISTS idx_calendar_leave_dates ON calendar_leave(starts_on, ends_on);`);
+  d.exec(`CREATE TABLE IF NOT EXISTS xp_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    award_key TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    source_id INTEGER,
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    detail TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    UNIQUE(user_id, award_key)
+  );
+  CREATE INDEX IF NOT EXISTS idx_xp_user ON xp_events(user_id, created_at);
+  CREATE TABLE IF NOT EXISTS achievement_unlocks (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    achievement_id TEXT NOT NULL,
+    unlocked_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    PRIMARY KEY (user_id, achievement_id)
+  );`);
   d.exec(`CREATE TABLE IF NOT EXISTS event_reminders_sent (
     event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
     minutes INTEGER NOT NULL,

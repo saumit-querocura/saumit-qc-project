@@ -366,3 +366,34 @@ details p { margin: .65rem 0 0; max-width: 45rem; }
 }
 @media (max-width: 53.99rem) { .landing .hero::before { right: 0; opacity: .28; } .landing .hero::after { display: none; } .landing .board-preview { transform: none; box-shadow: 7px 9px 0 #d5ebd9; } }
 @media (prefers-color-scheme: dark) { .landing .board-preview, .landing .board-preview:hover { box-shadow: 10px 14px 0 #215642; } .landing .playground { box-shadow: 10px 10px 0 #215642; } .landing .play-task:hover { box-shadow: 0 8px 0 #215642; } }
+
+/* Logo-led Agram palette: clear cyan, electric blue, and a restrained violet accent. */
+:root, .landing {
+  --paper: #f1fbff; --surface: #ffffff; --wash: #e5f6ff; --ink: #08295c;
+  --body: #225080; --muted: #476b91; --line: #bddff1; --accent: #076ca9;
+  --button: #076ca9; --button-hover: #064d83; --mount: #ddf2fb;
+  --brand-gradient: linear-gradient(90deg, #2bd8de 0 36%, #087cc4 36% 72%, #6047d6 72%);
+}
+.landing .hero { background: radial-gradient(circle at 12% 28%, #d3faff 0, transparent 24%), var(--paper); }
+.landing .hero h1 em { color: #086db2; }
+.landing .hero-index { color: #4940ad; }
+.landing .hero::before { border-color: #29d8de; }
+.landing .hero::after { background: #6047d6; }
+.landing .hero h1 em::after { background: #29d8de; }
+.landing .board-preview, .landing .board-preview:hover { box-shadow: 12px 18px 0 #c8ecff, 0 28px 60px -30px #073b8b77; }
+.landing .playground { box-shadow: 12px 12px 0 #d5f3ff, 0 30px 70px -48px #073b8b88; }
+.landing .play-task:hover { border-color: #16b9ce; box-shadow: 0 9px 0 #ceeffc; }
+.landing .section .card:hover { border-color: #6047d6; }
+.landing .btn:hover { box-shadow: 0 5px 0 #9cdded; }
+.landing .cta { background: #071f48; color: #dcf5ff; --ink: #ffffff; --line: #3f669c; --button: #087cc4; --button-hover: #076ca9; }
+.tag-blue, .avatar-blue { background: #dff3ff; color: #075a9b; }
+.tag-violet, .avatar-violet { background: #eee8ff; color: #5341ad; }
+.tag-cyan, .avatar-cyan { background: #d9fcfb; color: #087a89; }
+@media (prefers-color-scheme: dark) {
+  :root, .landing { --paper: #07152e; --surface: #10274e; --wash: #17345d; --ink: #f4fcff; --body: #d5ecfa; --muted: #a8cae4; --line: #3b6087; --accent: #61dfe8; --button: #087cc4; --button-hover: #0d92d9; --mount: #14345c; }
+  .landing .hero { background: radial-gradient(circle at 12% 28%, #104669 0, transparent 25%), var(--paper); }
+  .landing .hero h1 em { color: #67dfe8; }
+  .landing .hero-index { color: #b8a4ff; }
+  .landing .board-preview, .landing .board-preview:hover, .landing .playground, .landing .play-task:hover { box-shadow: 10px 14px 0 #163967; }
+}
+@media (max-width: 53.99rem) { .landing .board-preview { box-shadow: 7px 9px 0 #c8ecff; } }
