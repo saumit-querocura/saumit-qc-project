@@ -8,7 +8,7 @@ From a successful **Build Android app (Agram)** Actions run, download **Agram-An
 
 The preview is debug-signed with the separate ID `com.querocura.agram.preview`. Its browser bar is expected and does not indicate a bad installation. It should not be posted as a public release. Uninstall old preview builds if Android rejects a new build because its debug signing key differs; the public app will install separately.
 
-Build locally with JDK 17, Gradle 8.13, and Android SDK platform 36 and build tools 36.0.0:
+Build locally with JDK 21, Gradle 8.13, and Android SDK platform 36 and build tools 36.0.0:
 
 ```sh
 gradle -p android :app:assembleDebug :app:lintDebug
