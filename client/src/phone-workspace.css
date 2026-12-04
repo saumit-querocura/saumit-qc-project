@@ -186,7 +186,18 @@
   .workspace-shell .main { min-height: 0; }
   .workspace-shell .content { min-width: 0; min-height: 0; }
   .workspace-shell :is(.topbar, .phone-workspace, .tabbar) { padding-left: var(--phone-left); padding-right: var(--phone-right); }
+  .workspace-shell .topbar { flex: none; }
   .workspace-shell .topbar .page-tabs { flex-wrap: wrap; }
+  /* First-run guidance must not push the list under the bottom navigation. */
+  .workspace-shell .page-tip {
+    flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr);
+    align-items: start; gap: 6px 10px; max-height: min(24dvh, 180px);
+    overflow: auto; overscroll-behavior: contain;
+  }
+  .workspace-shell .page-tip > div { overflow-wrap: anywhere; }
+  .workspace-shell .page-tip > button { grid-column: 2; justify-self: end; }
+  :root[data-phone-keyboard] .workspace-shell .page-tip,
+  .workspace-shell:has(.chat.has-open) .page-tip { display: none; }
   .workspace-shell .topbar .page-tabs button { min-height: 40px; white-space: normal; }
   .phone-workspace .ts-menu { max-height: min(46dvh, 360px); overflow: auto; overscroll-behavior: contain; }
   :root[data-phone-keyboard] .workspace-shell .tabbar { display: none; }
