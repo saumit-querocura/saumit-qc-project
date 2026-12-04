@@ -1,0 +1,16 @@
+.android-download .android-package {
+  display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 15px;
+  padding: 18px; border: 1px solid #9eb7d6; border-radius: 18px;
+  background: linear-gradient(132deg, #eef8f9, #edf2fd);
+}
+.android-download .android-package h2 { margin: 0 0 .18em; }
+.android-download .android-package p { margin: 0; }
+.android-download .android-download-actions { display: flex; flex-wrap: wrap; gap: 8px; grid-column: 1 / -1; }
+.android-download .android-download-actions [hidden], .android-download [hidden] { display: none; }
+.android-download .android-download-actions a { min-height: 44px; }
+.android-steps li + li { margin-top: 9px; }
+#android-checksum { overflow-wrap: anywhere; font-size: .88em; display: block; margin-top: .55em; }
+@media (max-width: 420px) {
+  .android-download .android-download-actions { display: grid; }
+  .android-download .android-download-actions a { justify-content: center; text-align: center; }
+}

@@ -15,7 +15,31 @@ gradle -p android :app:assembleDebug :app:lintDebug
 bash android/scripts/verify-preview.sh
 ```
 
-## Prepare the official Play release
+## Publish a signed APK on Agram’s website
+
+Direct distribution is independent of Google Play. The official APK uses package
+`com.querocura.agram`. Keep the same permanent website signing certificate for future APKs;
+Android will refuse to install a differently signed update over it. Keep an encrypted offline
+backup of this signing key and its password with the repository owner. Never commit key material.
+
+1. Configure GitHub Actions repository secrets `AGRAM_ANDROID_DIRECT_KEYSTORE_BASE64`
+   (PKCS#12 with alias `agram-direct`) and `AGRAM_ANDROID_DIRECT_KEYSTORE_PASSWORD`, plus
+   repository variable `AGRAM_ANDROID_DIRECT_CERT_SHA256` (64 lowercase hexadecimal characters).
+2. From `main`, run **Publish signed Android APK (Agram)** with the exact app version.
+   It verifies the package, target, fixed signer, and Android install/launch before publishing an APK
+   and checksum. It does not modify the Windows latest release. An existing version is immutable;
+   bump the app version before publishing changed binaries.
+3. Set the server environment variable `AGRAM_ANDROID_APP_SIGNING_SHA256` to the same
+   public certificate fingerprint in colon-delimited form, then restart. The trusted origin checks
+   the app’s identity at `/.well-known/assetlinks.json`. The install page is `/android.html`.
+4. Verify that the official installer opens with a fresh install, and that a later signed version
+   installs over it without an uninstall. Verify full-screen launch on a normal Android phone.
+   The app can still open in the browser if a browser or device cannot verify the association.
+
+Do not create a differently signed Google Play build for this same app ID later. Set up
+Play App Signing to preserve the direct app’s signing identity if cross-channel updates are desired.
+
+## Google Play (optional; not required for direct downloads)
 
 1. In QueroCura's Play Console, set up the app for package **com.querocura.agram** and [Play App Signing](https://developer.android.com/studio/publish/app-signing). Keep a secure backup of the upload key. Configure these GitHub Actions repository secrets (never paste their values in chat or commit them):
    - `AGRAM_ANDROID_UPLOAD_KEYSTORE_BASE64`: Base64 of the upload keystore
