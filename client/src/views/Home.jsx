@@ -81,7 +81,7 @@ function WelcomeOrbit({ paused }) {
 
 /** The personal home: today's progress, what to do next, and the team's wins. */
 export default function Home({ onQuickAdd }) {
-  const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team, calendar } = useStore();
+  const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team, calendar, chatUnread } = useStore();
   const [declining, setDeclining] = useState(null);
   const [journey, setJourney] = useState(null);
   const [motionPaused, setMotionPaused] = useState(() => {
@@ -150,8 +150,10 @@ export default function Home({ onQuickAdd }) {
     say(`🎯 Daily goal reached: ${n} tasks moved forward today!`, 'success');
   }, [n, me.id, today, say]);
   const goal = Math.max(DAILY_GOAL, n);
-  const overdue = upNext.filter((t) => dueInfo(t)?.overdue).length;
-  const atRisk = [...upNext, ...later].filter((t) => t.risk === 'at_risk').length;
+  const activeTasks = [...upNext, ...later];
+  const overdue = activeTasks.filter((t) => dueInfo(t)?.overdue).length;
+  const dueToday = activeTasks.filter((t) => t.due_date === today).length;
+  const atRisk = activeTasks.filter((t) => t.risk === 'at_risk').length;
   const mood = n >= DAILY_GOAL ? `Daily goal reached: you moved ${n} tasks forward. Brilliant work!`
     : n ? `You've moved ${n} ${n === 1 ? 'task' : 'tasks'} forward. ${DAILY_GOAL - n} more for your daily goal.`
     : upNext.length ? 'Move 3 tasks forward today: tick a step, update progress or finish one.' : 'Your plate is clear.';
@@ -199,6 +201,26 @@ export default function Home({ onQuickAdd }) {
           </div>
         </div>
       </section>
+      <section className="home-glance" aria-labelledby="home-glance-title">
+        <h2 id="home-glance-title">At a glance</h2>
+        <div className="home-glance-links">
+          <button className="glance-link" onClick={() => setRoute({ view: 'myday' })}>
+            <span className="glance-icon"><Icon name="calendar" size={18} /></span>
+            <span className="glance-copy"><strong>{dueToday} due today</strong><small>{overdue ? `${overdue} overdue` : 'Your daily plan'}</small></span>
+            <Icon name="chevron" size={14} />
+          </button>
+          <button className="glance-link" onClick={() => setRoute({ view: 'messages' })}>
+            <span className="glance-icon"><Icon name="chat" size={18} /></span>
+            <span className="glance-copy"><strong>Messages</strong><small>{chatUnread ? `${chatUnread} unread` : 'You’re all caught up'}</small></span>
+            <Icon name="chevron" size={14} />
+          </button>
+          <button className="glance-link" onClick={() => setRoute({ view: 'all' })}>
+            <span className="glance-icon"><Icon name="board" size={18} /></span>
+            <span className="glance-copy"><strong>Team board</strong><small>See work across this team</small></span>
+            <Icon name="chevron" size={14} />
+          </button>
+        </div>
+      </section>
       {pending.length > 0 && (
         <section className="soft-panel incoming">
           <header className="soft-h"><h2>New for you</h2><span className="muted">{pending.length} waiting for your answer</span></header>
@@ -222,6 +244,7 @@ export default function Home({ onQuickAdd }) {
       )}
       {declining && <DeclineModal task={declining} onClose={() => setDeclining(null)} />}
 
+      <div className="home-board-heading"><h2>Your workspace</h2><span>Priorities and progress</span></div>
       <div className="home-grid">
         <div className="home-work">
           <section className="soft-panel">
@@ -329,13 +352,13 @@ export default function Home({ onQuickAdd }) {
 export function Sunrise() {
   return (
     <svg width="120" height="80" viewBox="0 0 120 80" fill="none" aria-hidden="true">
-      <circle cx="60" cy="58" r="26" fill="#7ee0d4" opacity="0.35" />
-      <circle cx="60" cy="58" r="16" fill="#0e8f83" opacity="0.85" />
+      <circle cx="60" cy="58" r="26" fill="var(--studio-teal)" opacity="0.35" />
+      <circle cx="60" cy="58" r="16" fill="var(--studio-teal)" opacity="0.85" />
       {[0, 1, 2, 3, 4].map((i) => {
         const a = Math.PI + (i + 1) * (Math.PI / 6);
-        return <line key={i} x1={60 + Math.cos(a) * 24} y1={58 + Math.sin(a) * 24} x2={60 + Math.cos(a) * 34} y2={58 + Math.sin(a) * 34} stroke="#e0a52c" strokeWidth="3" strokeLinecap="round" />;
+        return <line key={i} x1={60 + Math.cos(a) * 24} y1={58 + Math.sin(a) * 24} x2={60 + Math.cos(a) * 34} y2={58 + Math.sin(a) * 34} stroke="var(--studio-sun)" strokeWidth="3" strokeLinecap="round" />;
       })}
-      <rect x="10" y="58" width="100" height="3" rx="1.5" fill="#f0765a" opacity="0.7" />
+      <rect x="10" y="58" width="100" height="3" rx="1.5" fill="var(--studio-coral)" opacity="0.7" />
     </svg>
   );
 }
