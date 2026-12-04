@@ -32,7 +32,8 @@
 <link rel="preload" href="/site/fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/site/fonts/manrope-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/site/img/board.webp?v=studio2" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="/site/site.css?v=studio2">
+<link rel="stylesheet" href="/site/site.css?v=studio3">
+<link rel="stylesheet" href="/site/pricing.css?v=1">
 <script src="/site/site.js?v=studio2" defer></script>
 
 <script type="application/ld+json">
@@ -379,29 +380,87 @@
 
   <!-- Pricing preview. Plans and prices are not yet available. -->
   <section class="pricing-section section" id="pricing" aria-labelledby="pricing-title">
-    <div class="wrap">
-      <div class="pricing-heading">
-        <div><p class="kicker">Agram for every kind of momentum</p><h2 id="pricing-title">Find your way to <em>work beautifully.</em></h2><p>Three paths are taking shape. Details and pricing are coming soon.</p></div>
+    <div class="wrap pricing-wrap">
+      <header class="pricing-heading">
+        <div class="pricing-heading-main">
+          <p class="pricing-kicker"><span aria-hidden="true"></span> Agram plans</p>
+          <h2 id="pricing-title">Find the right fit <em>for your work.</em></h2>
+          <p class="pricing-intro">From the first group assignment to an entire organisation, see where your work fits.</p>
+        </div>
         <span class="pricing-status"><span aria-hidden="true"></span> Plans coming soon</span>
-      </div>
+      </header>
       <div class="pricing-grid">
         <article class="pricing-card pricing-students">
-          <div class="pricing-card-top"><span class="pricing-number">01 / LEARN</span><span class="pricing-mark" aria-hidden="true">✳</span></div>
-          <div class="pricing-card-body"><p class="pricing-eyebrow">For the curious minds</p><h3>Agram for<br>Students</h3><p>Give ideas, deadlines and group projects one bright place to grow.</p></div>
-          <div class="pricing-card-foot"><span>Study together. Move forward.</span><span class="pricing-arrow" aria-hidden="true">↗</span></div>
+          <div class="pricing-art" aria-hidden="true">
+            <span class="pricing-index">01</span>
+            <svg viewBox="0 0 300 132" fill="none" focusable="false">
+              <path class="art-orbit" d="M62 115C124 139 231 116 241 64s-77-57-145-27C52 57 38 88 62 115Z" />
+              <circle class="art-halo" cx="157" cy="66" r="49"/>
+              <rect class="art-ghost" x="117" y="28" width="79" height="92" rx="9" transform="rotate(13 117 28)"/>
+              <g transform="rotate(-8 152 66)">
+                <rect class="art-paper" x="108" y="19" width="80" height="98" rx="9"/>
+                <path class="art-line" d="M124 20v96M137 48h32m-32 13h25m-25 13h32m-32 13h19"/>
+                <path class="art-accent" d="M159 19h14v21l-7-4-7 4V19Z"/>
+                <path class="art-line" d="M104 36h12m-12 21h12m-12 21h12m-12 21h12"/>
+              </g>
+              <rect class="art-accent" x="190" y="66" width="14" height="48" rx="7" transform="rotate(25 190 66)"/>
+              <path class="art-line" d="M83 41v12m-6-6h12m132 29v8m-4-4h8"/>
+            </svg>
+          </div>
+          <div class="pricing-card-body">
+            <p class="pricing-eyebrow">Coursework &amp; campus life</p>
+            <h3><span class="pricing-name-prefix">Agram for </span>Students</h3>
+            <p>Keep assignments, exam dates and group projects in one place, so the next deadline never gets buried.</p>
+          </div>
         </article>
         <article class="pricing-card pricing-teams">
-          <div class="pricing-card-top"><span class="pricing-number">02 / CREATE</span><span class="pricing-mark" aria-hidden="true">✦</span></div>
-          <div class="pricing-card-body"><p class="pricing-eyebrow">For the close-knit crew</p><h3>Agram for<br>Individual Teams</h3><p>Keep the conversation, the plan and the next step together.</p></div>
-          <div class="pricing-card-foot"><span>Make room for your best work.</span><span class="pricing-arrow" aria-hidden="true">↗</span></div>
+          <div class="pricing-art" aria-hidden="true">
+            <span class="pricing-index">02</span>
+            <svg viewBox="0 0 300 132" fill="none" focusable="false">
+              <path class="art-orbit" d="M64 47c33-39 134-44 171 2s-15 79-71 74c-66-6-141-34-100-76Z"/>
+              <circle class="art-halo" cx="151" cy="66" r="49"/>
+              <rect class="art-ghost" x="127" y="30" width="104" height="66" rx="10" transform="rotate(9 127 30)"/>
+              <rect class="art-paper" x="79" y="33" width="109" height="76" rx="10"/>
+              <path class="art-line" d="M80 51h107m-97 23h25m-25 16h20m31-18h28m-28 16h28"/>
+              <circle class="art-accent" cx="92" cy="42" r="2.6"/>
+              <circle class="art-halo" cx="103" cy="42" r="2.6"/>
+              <circle class="art-accent" cx="192" cy="93" r="20"/>
+              <path class="art-line" d="m183 93 6 6 11-12"/>
+              <path class="art-line" d="M234 35v12m-6-6h12"/>
+            </svg>
+          </div>
+          <div class="pricing-card-body">
+            <p class="pricing-eyebrow">Small teams &amp; project crews</p>
+            <h3><span class="pricing-name-prefix">Agram for </span>Individual Teams</h3>
+            <p>Put the plan, the conversation and the next action together, so everyone knows what happens next.</p>
+          </div>
         </article>
         <article class="pricing-card pricing-business">
-          <div class="pricing-card-top"><span class="pricing-number">03 / GROW</span><span class="pricing-mark" aria-hidden="true">✳</span></div>
-          <div class="pricing-card-body"><p class="pricing-eyebrow">For the bigger picture</p><h3>Agram for<br>Business</h3><p>Bring people and priorities into view as your work grows.</p></div>
-          <div class="pricing-card-foot"><span>Clarity at every scale.</span><span class="pricing-arrow" aria-hidden="true">↗</span></div>
+          <div class="pricing-art" aria-hidden="true">
+            <span class="pricing-index">03</span>
+            <svg viewBox="0 0 300 132" fill="none" focusable="false">
+              <path class="art-orbit" d="M67 97c23 29 130 28 162-14s-12-72-64-65C94 27 41 65 67 97Z"/>
+              <circle class="art-halo" cx="150" cy="66" r="49"/>
+              <path class="art-line" d="M150 56v17m-59 20V73h118v20m-59-20v20"/>
+              <rect class="art-paper" x="119" y="22" width="62" height="34" rx="8"/>
+              <path class="art-line" d="M134 35h31m-31 9h17"/>
+              <rect class="art-ghost" x="70" y="92" width="42" height="23" rx="6"/>
+              <rect class="art-accent" x="129" y="92" width="42" height="23" rx="6"/>
+              <rect class="art-paper" x="188" y="92" width="42" height="23" rx="6"/>
+              <path class="art-line" d="M82 103h18m41 0h18m41 0h18m29-69v12m-6-6h12"/>
+            </svg>
+          </div>
+          <div class="pricing-card-body">
+            <p class="pricing-eyebrow">Organisations &amp; departments</p>
+            <h3><span class="pricing-name-prefix">Agram for </span>Business</h3>
+            <p>Keep priorities visible across departments as more people and more projects come into the picture.</p>
+          </div>
         </article>
       </div>
-      <p class="pricing-note">Plan features and prices will be announced here. <a href="/app">Explore Agram today <span aria-hidden="true">↗</span></a></p>
+      <footer class="pricing-footer">
+        <div><strong>Curious what Agram feels like?</strong><p>Full plan details and prices are coming soon. You can explore the app now.</p></div>
+        <a class="pricing-link" href="/app">Explore Agram <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false"><path d="M4 10h11m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      </footer>
     </div>
   </section>
 
