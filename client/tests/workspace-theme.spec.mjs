@@ -106,7 +106,7 @@ for (const mode of ['light', 'dark']) {
         if (['Home','Messages'].includes(label)) await nav.getByRole('button',{name:label,exact:true}).click();
         else {
           await nav.getByRole('button',{name:'More'}).click();
-          await page.locator('.more-sheet').getByRole('button',{name:label,exact:true}).click();
+          await page.getByRole('dialog',{name:'Explore workspace'}).getByRole('button',{name:label,exact:true}).click();
         }
       } else if (label === 'Settings') {
         await page.locator('.sidebar-foot').getByTitle('Settings', {exact:true}).last().click();
