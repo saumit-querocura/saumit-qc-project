@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from './store.jsx';
 import { useWindowsStats } from './product-stats.js';
 import { ProductStatsShortcut } from './components/ProductStats.jsx';
 import { api, desktop, getServerUrl } from './api.js';
 import { useAppearance } from './appearance.js';
 import { fmtMinutes } from './lib.js';
-import { Avatar, Icon, Toasts } from './components/ui.jsx';
+import { Avatar, Icon, Modal, Toasts } from './components/ui.jsx';
 import TaskDrawer from './components/TaskDrawer.jsx';
 import FocusMode from './components/FocusMode.jsx';
 import { ShortcutsSheet } from './components/Guides.jsx';
@@ -168,6 +168,11 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       <a className="skip-link" href="#main-content" onClick={(e) => { e.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to content</a>
       <Sidebar onNewProject={() => setProjectModal({})} onEditProject={(p) => setProjectModal(p)} toggleTheme={toggleTheme} onNewTask={() => openQuickAdd(scopePreset(route, me))} onNewEvent={() => openEvent()} />
       <main className="main" id="main-content" tabIndex={-1}>
+        <div className="phone-workspace" aria-label="Workspace controls">
+          <TeamSwitcher compact />
+          <button className="icon-btn" aria-label="Search workspace" onClick={() => setPalette(true)}><Icon name="search" size={20} /></button>
+          <button className="icon-btn phone-profile" aria-label="Open settings" onClick={() => setRoute({ view: 'settings' })}><Avatar user={me} size={29} /></button>
+        </div>
         <header className={`topbar ${route.view === 'home' || (route.view === 'notebooks' && route.id) ? 'bare' : ''} ${route.view === 'notebooks' && route.id ? 'nb-topbar' : ''}`}>
           <div style={{ minWidth: 0 }}>
             {route.view === 'home' && <div className="workspace-location"><Icon name="home" size={16} /><span className="workspace-name" title={team.name}>{team.name}</span><Icon name="chevron" size={11} /><b>Home</b></div>}
@@ -201,7 +206,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
         <VersionBanner />
         <NotifyPrompt />
         <PageTip view={route.view} />
-        <ErrorBoundary key={route.view + (route.view === 'notebooks' ? '' : route.id || '')}><div className="view-enter">{body}</div></ErrorBoundary>
+        <ErrorBoundary key={route.view + (['notebooks', 'messages'].includes(route.view) ? '' : route.id || '')}><div className="view-enter">{body}</div></ErrorBoundary>
       </main>
       {openTaskId && !focusTaskId && <TaskDrawer key={openTaskId} id={openTaskId} onClose={() => setOpenTaskId(null)} />}
       {focusTaskId && <FocusMode key={focusTaskId} id={focusTaskId} onClose={() => setFocusTaskId(null)} />}
@@ -212,7 +217,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       {help && <HelpCentre onClose={() => setHelp(false)} onShortcuts={() => { setHelp(false); setShortcuts(true); }} onTour={() => { setHelp(false); window.dispatchEvent(new Event('qc:tour')); }} />}
       <AppTour />
       <WhatsNew />
-      <TabBar onNewTask={() => openQuickAdd(scopePreset(route, me))} />
+      <TabBar onNewTask={() => openQuickAdd(scopePreset(route, me))} onNewEvent={() => openEvent()} />
       <Toasts />
       <ConfirmDeleteHost />
       <CallLayer />
@@ -220,40 +225,73 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   );
 }
 
-/** Bottom navigation for narrow screens (browser on a phone). */
-function TabBar({ onNewTask }) {
-  const { route, setRoute, unread, chatUnread, chooseTeam, teams } = useStore();
-  const [more, setMore] = useState(false);
-  const go = (view) => { setMore(false); setRoute({ view }); };
-  const tab = (view, icon, label, badge) => (
+const PHONE_SECTIONS = [
+  ['Workspace', [['inbox', 'inbox', 'Inbox'], ['events', 'calendar', 'Events'], ['all', 'board', 'Team board'], ['team', 'team', 'People']]],
+  ['Your work', [['myday', 'sun', 'My Day'], ['delegated', 'sub', 'Delegated'], ['declined', 'inbox', 'Declined tasks'], ['archived', 'archive', 'Archived tasks'], ['achievements', 'star', 'Achievements']]],
+  ['Team tools', [['notebooks', 'book', 'Notebooks'], ['files', 'paperclip', 'Files'], ['digest', 'activity', 'Digest'], ['dashboard', 'flag', 'Insights']]],
+];
+
+/** Phone controls, using the same routes, permissions and theme as the desktop rail. */
+function TabBar({ onNewTask, onNewEvent }) {
+  const { route, setRoute, unread, chatUnread, projectList } = useStore();
+  const [sheet, setSheet] = useState(null);
+  const closeButton = useRef(null);
+  const launcher = useRef(null);
+  const close = useCallback((restoreFocus = true) => {
+    setSheet(null);
+    if (restoreFocus) requestAnimationFrame(() => launcher.current?.focus());
+  }, []);
+  useEffect(() => {
+    if (!sheet) return;
+    closeButton.current?.focus();
+    const narrow = window.matchMedia('(max-width: 820px)');
+    const resized = () => { if (!narrow.matches) close(false); };
+    narrow.addEventListener('change', resized);
+    return () => {
+      narrow.removeEventListener('change', resized);
+    };
+  }, [close, sheet]);
+  const go = (view, id) => { close(false); setRoute(id ? { view, id } : { view }); };
+  const show = (event, mode) => { launcher.current = event.currentTarget; setSheet(mode); };
+  const badge = (n) => n > 0 && <span className="badge" aria-label={`${n} unread`}>{n > 99 ? '99+' : n}</span>;
+  const tab = (view, icon, label, n) => (
     <button className={route.view === view ? 'on' : ''} aria-current={route.view === view ? 'page' : undefined} onClick={() => go(view)}>
-      <Icon name={icon} size={19} />{label}{badge > 0 && <span className="badge">{badge}</span>}
+      <Icon name={icon} size={21} /><span>{label}</span>{badge(n)}
     </button>
   );
-  const others = [['inbox', 'inbox', 'Inbox', unread], ['declined', 'inbox', 'Declined tasks'], ['archived', 'archive', 'Archived tasks'], ['achievements', 'star', 'Achievements'], ['events', 'calendar', 'Events'], ['myday', 'sun', 'My Day'], ['all', 'board', 'Team board'], ['delegated', 'sub', 'Delegated'], ['notebooks', 'book', 'Notebooks'], ['files', 'paperclip', 'Files'], ['digest', 'activity', 'Digest'], ['dashboard', 'flag', 'Insights'], ['team', 'team', 'People'], ['settings', 'settings', 'Settings']];
-  const inMore = others.some(([v]) => v === route.view);
+  const moreActive = !['home', 'my', 'messages'].includes(route.view);
+  const activeProjects = projectList.filter(p => !p.archived);
   return (
     <>
-      <nav className="tabbar" aria-label="Main">
+      <nav className="tabbar" aria-label="Main" inert={sheet ? true : undefined}>
         {tab('home', 'home', 'Home')}
         {tab('messages', 'chat', 'Messages', chatUnread)}
-        <button className="add" onClick={onNewTask} aria-label="New task"><span className="plus"><Icon name="plus" size={20} stroke={2.6} /></span></button>
+        <button className="add" onClick={(e) => show(e, 'create')} aria-label="Create"><span className="plus"><Icon name="plus" size={22} stroke={2.4} /></span></button>
         {tab('my', 'user', 'My work')}
-        <button aria-expanded={more} aria-controls={more ? 'more-navigation' : undefined} className={inMore || more ? 'on' : ''} onClick={() => setMore(!more)}><Icon name="more" size={19} />More{unread > 0 && <span className="badge">{unread}</span>}</button>
+        <button aria-expanded={sheet === 'more'} className={moreActive ? 'on' : ''} onClick={(e) => show(e, 'more')}><Icon name="more" size={21} /><span>More</span>{badge(unread)}</button>
       </nav>
-      {more && (
-        <>
-          <div className="scrim sheet-scrim" onClick={() => setMore(false)} />
-          <nav className="more-sheet" id="more-navigation" aria-label="More">
-            {others.map(([v, i, l, b]) => (
-              <button key={v} className={`${route.view === v ? 'on' : ''} ${['delegated', 'digest', 'dashboard'].includes(v) ? 'adv' : ''}`} onClick={() => go(v)}><Icon name={i} size={18} /><span>{l}</span>{b > 0 && <span className="badge">{b}</span>}</button>
-            ))}
-            <a href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Visit Agram website ↗</a>
-            <button onClick={() => { setMore(false); window.dispatchEvent(new Event('qc:help')); }}><Icon name="help" size={18} /><span>Help</span></button>
-            {teams?.length > 0 && <button onClick={() => { setMore(false); chooseTeam(null); }}><Icon name="team" size={18} /><span>Switch team</span></button>}
-          </nav>
-        </>
-      )}
+      {sheet && <Modal title={sheet === 'create' ? 'Create' : 'Explore workspace'} onClose={close}
+        className="phone-sheet" closeRef={closeButton} trapFocus>
+        {sheet === 'create' ? <div className="phone-create-options">
+          <button onClick={() => { close(false); onNewTask(); }}><i><Icon name="checklist" size={20} /></i><span><strong>New task</strong><small>Capture work or set a deadline</small></span><Icon name="chevron" size={14} /></button>
+          <button onClick={() => { close(false); onNewEvent(); }}><i><Icon name="calendar" size={20} /></i><span><strong>New event</strong><small>Put time on the team calendar</small></span><Icon name="chevron" size={14} /></button>
+        </div> : <div className="phone-menu">
+          {PHONE_SECTIONS.map(([label, links]) => <section className="phone-menu-section" key={label}>
+            <h3>{label}</h3><div className="phone-menu-grid">{links.map(([v, i, l]) =>
+              <button key={v} aria-current={route.view === v ? 'page' : undefined} onClick={() => go(v)}>
+                <Icon name={i} size={18} /><span>{l}</span>{v === 'inbox' && badge(unread)}
+              </button>)}</div>
+          </section>)}
+          {activeProjects.length > 0 && <section className="phone-menu-section"><h3>Projects</h3><div className="phone-menu-grid">
+            {activeProjects.map(p => <button key={p.id} aria-current={route.view === 'project' && route.id === p.id ? 'page' : undefined} onClick={() => go('project', p.id)}><span className="dot" style={{ background: p.color }} /><span>{p.name}</span></button>)}
+          </div></section>}
+          <section className="phone-menu-section"><h3>Account &amp; support</h3><div className="phone-menu-grid">
+            <button onClick={() => go('settings')}><Icon name="settings" size={18} /><span>Settings</span></button>
+            <button onClick={() => { close(false); window.dispatchEvent(new Event('qc:help')); }}><Icon name="help" size={18} /><span>Help</span></button>
+            <a href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Agram website ↗</a>
+          </div></section>
+        </div>}
+      </Modal>}
     </>
   );
 }

@@ -1,0 +1,140 @@
+import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+
+const base = 'http://127.0.0.1:4174';
+const password = 'silver kite orange';
+const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+
+test.use({ viewport: { width: 390, height: 834 }, hasTouch: true, isMobile: true });
+
+async function init(page, request, { signIn = false } = {}) {
+  const email = 'mobile-' + randomUUID() + '@test.invalid';
+  const register = await request.post(base + '/api/auth/register', { data: { name: 'Nila Shah', email, password } });
+  expect(register.status()).toBe(201);
+  const { token } = await register.json();
+  const headers = { Authorization: 'Bearer ' + token };
+  const makeTeam = async (name) => {
+    const r = await request.post(base + '/api/teams', { headers, data: { name, timezone: 'UTC' } });
+    expect(r.ok()).toBeTruthy();
+    return (await r.json()).team;
+  };
+  const team = await makeTeam('Northstar Studio');
+  const second = signIn ? null : await makeTeam('CoastalOperationsAndWorkplaceDesign');
+  const teamHeaders = { ...headers, 'X-Team': String(team.id) };
+  const { me } = await (await request.get(base + '/api/bootstrap', { headers: teamHeaders })).json();
+  await page.addInitScript(({ session, id, id2, me, appVersion }) => {
+    if (session) localStorage.setItem('qc.token', session);
+    localStorage.setItem('qc.team', String(id));
+    localStorage.setItem('qc.welcomed.' + me, '1');
+    localStorage.setItem('qc.seenVersion.' + me, appVersion);
+    localStorage.setItem('qc.launchDone.' + id, '1');
+    if (id2) localStorage.setItem('qc.launchDone.' + id2, '1');
+  }, { session: signIn ? null : token, id: team.id, id2: second?.id, me: me.id, appVersion: version });
+  return { email, team, second, teamHeaders };
+}
+
+function fits(page, selector) {
+  return page.locator(selector).evaluate(el => {
+    const b = el.getBoundingClientRect();
+    return b.left >= -1 && b.right <= innerWidth + 1 && b.top >= -1 && b.bottom <= innerHeight + 1;
+  });
+}
+
+test('phone signs in and creates tasks and events from the bottom menu', async ({ page, request }, info) => {
+  const { email, teamHeaders } = await init(page, request, { signIn: true });
+  await page.goto(base + '/app');
+  await expect(page.locator('.auth-mobile-brand')).toContainText('Agram');
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).tap();
+  await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeVisible();
+  await expect(page.locator('.home-hero')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('agram-android-home.png'), animations: 'disabled' });
+
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await nav.getByRole('button', { name: 'Create', exact: true }).tap();
+  const create = page.getByRole('dialog', { name: 'Create', exact: true });
+  await expect(create.getByRole('button', { name: 'Close' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(create.getByRole('button', { name: /New event/ })).toBeFocused();
+  await create.getByRole('button', { name: /New task/ }).tap();
+  const task = page.getByRole('dialog', { name: 'New task' });
+  await task.getByRole('textbox', { name: 'Task title' }).fill('Polish Android home screens');
+  const taskResponse = page.waitForResponse(r => r.url().endsWith('/api/tasks') && r.request().method() === 'POST');
+  await task.getByRole('button', { name: 'Create task', exact: true }).tap();
+  expect((await taskResponse).ok()).toBeTruthy();
+  if (await page.locator('.drawer').isVisible()) await page.keyboard.press('Escape');
+
+  await nav.getByRole('button', { name: 'Create', exact: true }).tap();
+  await create.getByRole('button', { name: /New event/ }).tap();
+  await expect(page.getByLabel('Calendar view')).toHaveValue('day');
+  const event = page.getByRole('form', { name: 'Schedule event' });
+  await event.getByLabel('Title', { exact: true }).fill('Android design review');
+  await expect.poll(() => fits(page, '.events-modal')).toBeTruthy();
+  const eventResponse = page.waitForResponse(r => r.url().endsWith('/api/events') && r.request().method() === 'POST');
+  await event.getByRole('button', { name: 'Save event' }).tap();
+  expect((await eventResponse).ok()).toBeTruthy();
+  await expect(event).toBeHidden();
+  expect((await request.get(base + '/api/tasks', { headers: teamHeaders })).ok()).toBeTruthy();
+});
+
+test('phone chat stays usable with a short keyboard viewport, supports multiline replies, and restores the chat filter', async ({ page, request }, info) => {
+  const { teamHeaders } = await init(page, request);
+  const conv = await (await request.get(base + '/api/conversations', { headers: teamHeaders })).json();
+  const teamChat = conv.find(c => c.kind === 'team');
+  const path = base + '/api/conversations/' + teamChat.id + '/messages';
+  expect((await request.post(path, { headers: teamHeaders, data: { body: 'Android release notes are ready for review.' } })).ok()).toBeTruthy();
+  expect((await request.post(path, { headers: teamHeaders, data: { body: 'The new task and calendar layouts are looking good too.' } })).ok()).toBeTruthy();
+  await page.goto(base + '/app');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await nav.getByRole('button', { name: 'Messages', exact: true }).tap();
+  const chats = page.getByRole('complementary', { name: 'Conversations' });
+  await expect(chats.getByText('Your conversations')).toBeVisible();
+  const search = chats.getByRole('textbox', { name: 'Search chats' });
+  await search.fill('every');
+  await chats.locator('.cl-item').first().tap();
+  await expect(nav).toBeHidden();
+  const composer = page.locator('.ct-compose textarea');
+  await expect(page.getByText('Android release notes are ready for review.')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('agram-android-chat.png'), animations: 'disabled' });
+  await composer.fill('Looks good.');
+  await composer.press('End');
+  await composer.press('Enter');
+  await expect(composer).toHaveValue('Looks good.\n');
+  await composer.press('Backspace');
+  await page.setViewportSize({ width: 390, height: 415 });
+  expect(await fits(page, '.ct-compose')).toBeTruthy();
+  await page.getByRole('button', { name: 'Send', exact: true }).tap();
+  await expect(page.locator('.msg:not(.pending) .bubble').getByText('Looks good.', { exact: true })).toBeVisible();
+  const reply = page.locator('.msg').filter({ hasText: 'Looks good.' });
+  await reply.getByRole('button', { name: 'Message actions' }).tap();
+  await reply.getByRole('button', { name: 'Reply to message' }).tap();
+  await expect(page.locator('.ct-replying')).toContainText('Looks good.');
+  await composer.fill('One more thought');
+  await page.getByRole('button', { name: 'Send', exact: true }).tap();
+  await expect(page.locator('.msg:not(.pending) .msg-reply-preview')).toContainText('Looks good.');
+  await page.getByRole('button', { name: 'Back to chats' }).tap();
+  await expect(search).toHaveValue('every');
+});
+
+test('320px workspace switcher and grouped More menu fit, with desktop rail unchanged', async ({ page, request }) => {
+  const { second } = await init(page, request);
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto(base + '/app');
+  await expect(page.locator('.welcome-brand-mark')).toBeVisible();
+  await page.getByTitle('Switch workspace').tap();
+  await expect(page.locator('.phone-workspace .ts-menu')).toBeVisible();
+  expect(await fits(page, '.phone-workspace .ts-menu')).toBeTruthy();
+  await page.locator('.phone-workspace .ts-menu').getByRole('button', { name: second.name }).tap();
+  await expect(page.locator('.phone-workspace-copy strong')).toHaveText(second.name);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).tap();
+  const menu = page.getByRole('dialog', { name: 'Explore workspace' });
+  await expect(menu.getByRole('heading', { name: 'Account & support' })).toBeVisible();
+  await expect.poll(() => fits(page, '.phone-sheet .modal')).toBeTruthy();
+  await menu.getByRole('button', { name: 'Team board' }).tap();
+  await expect(page.getByRole('heading', { name: 'Team board', exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1366, height: 800 });
+  await expect(page.getByRole('navigation', { name: 'Workspace', exact: true })).toBeVisible();
+  await expect(page.locator('.phone-workspace')).toBeHidden();
+});

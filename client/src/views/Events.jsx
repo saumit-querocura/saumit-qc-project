@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
@@ -20,7 +21,7 @@ export default function Events({ draft, onDraftUsed }) {
   const [events, setEvents] = useState([]);
   const [leave, setLeave] = useState([]);
   const [leaveDates, setLeaveDates] = useState(null);
-  const [view, setView] = useState('month');
+  const [view, setView] = useState(() => window.matchMedia('(max-width: 820px)').matches ? 'day' : 'month');
   const [editing, setEditing] = useState(null);
   const [smartText, setSmartText] = useState('');
   const manual = useRef({ title: false, start: false, end: false });
@@ -110,7 +111,7 @@ export default function Events({ draft, onDraftUsed }) {
   const respond = async (status) => { try { const updated = await api(`/events/${editing.id}/response`, { method: 'PATCH', body: { status } }); setEditing(updated); } catch (e) { toast(e.message, 'error'); } };
   const markLeave = async (e) => { e.preventDefault(); try { await api('/events/leave', { method: 'POST', body: leaveDates }); setLeaveDates(null); refresh(); } catch (err) { toast(err.message, 'error'); } };
   return <div className="content events-page">
-    <div className="events-toolbar"><button className="btn" onClick={() => shift(-1)} aria-label="Previous period">‹</button><h2>{view === 'month' ? start.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : `${visibleDays[0]}${visibleDays.length > 1 ? ` – ${visibleDays.at(-1)}` : ''}`}</h2><button className="btn" onClick={() => shift(1)} aria-label="Next period">›</button><button className="btn" onClick={() => setMonth(new Date(`${teamToday(team.timezone || 'UTC')}T12:00`))}>Today</button><select aria-label="Calendar view" value={view} onChange={(e) => setView(e.target.value)}><option value="day">Day</option><option value="week">Week</option><option value="work-week">Work week</option><option value="month">Month</option></select><span className="hint">Times in {team.timezone || 'UTC'}</span><span className="spacer" /><button className="btn" onClick={() => { const day = teamToday(team.timezone || 'UTC'); setLeaveDates({ starts_on: day, ends_on: day, label: 'Out of office' }); }}>Mark leave</button><button className="btn primary" onClick={() => openNew(teamToday(team.timezone || 'UTC'))}><Icon name="plus" size={15} /> Schedule event</button></div>
+    <div className="events-toolbar"><button className="btn" onClick={() => shift(-1)} aria-label="Previous period">‹</button><h2>{view === 'month' ? start.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : view === 'day' ? start.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : `${visibleDays[0]} – ${visibleDays.at(-1)}`}</h2><button className="btn" onClick={() => shift(1)} aria-label="Next period">›</button><button className="btn" onClick={() => setMonth(new Date(`${teamToday(team.timezone || 'UTC')}T12:00`))}>Today</button><select aria-label="Calendar view" value={view} onChange={(e) => setView(e.target.value)}><option value="day">Day</option><option value="week">Week</option><option value="work-week">Work week</option><option value="month">Month</option></select><span className="hint">Times in {team.timezone || 'UTC'}</span><span className="spacer" /><button className="btn" onClick={() => { const day = teamToday(team.timezone || 'UTC'); setLeaveDates({ starts_on: day, ends_on: day, label: 'Out of office' }); }}>Mark leave</button><button className="btn primary" onClick={() => openNew(teamToday(team.timezone || 'UTC'))}><Icon name="plus" size={15} /> Schedule event</button></div>
     <div className={`events-calendar events-view-${view}`} role="grid" aria-label="Team events calendar">
       {(view === 'day' ? [new Date(`${visibleDays[0]}T12:00`).toLocaleDateString(undefined, { weekday: 'short' })] : view === 'work-week' ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']).map((day) => <b key={day} className="events-dow">{day}</b>)}
       {visibleDays.map((day) => {
@@ -126,8 +127,8 @@ export default function Events({ draft, onDraftUsed }) {
         </div>;
       })}
     </div>
-    {leaveDates && <div className="events-modal-back" onClick={() => setLeaveDates(null)}><form className="events-modal" onClick={(e) => e.stopPropagation()} onSubmit={markLeave}><h2>Mark personal leave</h2><label>From<input required type="date" value={leaveDates.starts_on} onChange={(e) => setLeaveDates({ ...leaveDates, starts_on: e.target.value })} /></label><label>Through<input required type="date" value={leaveDates.ends_on} onChange={(e) => setLeaveDates({ ...leaveDates, ends_on: e.target.value })} /></label><label>Label<input maxLength={100} value={leaveDates.label} onChange={(e) => setLeaveDates({ ...leaveDates, label: e.target.value })} /></label><div className="events-actions"><button type="button" className="btn" onClick={() => setLeaveDates(null)}>Cancel</button><button className="btn primary">Save leave</button></div></form></div>}
-    {editing && <div className="events-modal-back" onClick={() => setEditing(null)}><form className="events-modal" onClick={(e) => e.stopPropagation()} onSubmit={save} aria-label={editing.id ? 'Edit event' : 'Schedule event'}>
+    {leaveDates && createPortal(<div className="events-modal-back" onClick={() => setLeaveDates(null)}><form className="events-modal" onClick={(e) => e.stopPropagation()} onSubmit={markLeave}><h2>Mark personal leave</h2><label>From<input required type="date" value={leaveDates.starts_on} onChange={(e) => setLeaveDates({ ...leaveDates, starts_on: e.target.value })} /></label><label>Through<input required type="date" value={leaveDates.ends_on} onChange={(e) => setLeaveDates({ ...leaveDates, ends_on: e.target.value })} /></label><label>Label<input maxLength={100} value={leaveDates.label} onChange={(e) => setLeaveDates({ ...leaveDates, label: e.target.value })} /></label><div className="events-actions"><button type="button" className="btn" onClick={() => setLeaveDates(null)}>Cancel</button><button className="btn primary">Save leave</button></div></form></div>, document.body)}
+    {editing && createPortal(<div className="events-modal-back" onClick={() => setEditing(null)}><form className="events-modal" onClick={(e) => e.stopPropagation()} onSubmit={save} aria-label={editing.id ? 'Edit event' : 'Schedule event'}>
       <h2>{editing.id ? canEdit ? 'Edit event' : 'Event details' : 'Schedule event'}</h2>
       {editing.id && <div className="events-responses"><strong>Invitations</strong>{editing.attendee_statuses?.map((a) => <span key={a.user_id}>{userList.find((u) => u.id === a.user_id)?.name || 'Teammate'}: {a.status}</span>)}{editing.attendee_ids?.includes(me.id) && <div className="events-actions"><button type="button" className="btn" onClick={() => respond('accepted')}>Accept</button><button type="button" className="btn" onClick={() => respond('declined')}>Decline</button></div>}</div>}
       <fieldset disabled={!canEdit} className="events-fields">
@@ -141,6 +142,6 @@ export default function Events({ draft, onDraftUsed }) {
       </fieldset>
       {conflicts.length > 0 && <div className="events-warning" role="alert"><b>Time clash</b> with {conflicts.slice(0, 3).map((c) => c.label).join(', ')}{conflicts.length > 3 ? ` and ${conflicts.length - 3} more` : ''}. You can still save this event.</div>}
       <div className="events-actions">{editing.id && canEdit && <button type="button" className="btn" onClick={async () => { if (!confirm('Delete this event?')) return; try { await api(`/events/${editing.id}`, { method: 'DELETE' }); setEditing(null); } catch (e) { toast(e.message, 'error'); } }}>Delete</button>}<span className="spacer" /><button type="button" className="btn" onClick={() => setEditing(null)}>{canEdit ? 'Cancel' : 'Close'}</button>{canEdit && <button className="btn primary" disabled={busy}>Save event</button>}</div>
-    </form></div>}
+    </form></div>, document.body)}
   </div>;
 }
