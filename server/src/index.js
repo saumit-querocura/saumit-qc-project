@@ -32,6 +32,7 @@ import { notify } from './services.js';
 import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, startDigestScheduler, digestChanged } from './digest.js';
 import { awardFocusSession } from './journey.js';
 
+import { androidAssetLinks } from './android-app-links.js';
 import { createProductStats, githubDownloads } from './product-stats.js';
 
 const productStats = createProductStats(accounts);
@@ -103,6 +104,13 @@ export function publicAddress(req) {
   if (!h || !h.includes('.') || h === 'localhost' || /^[\d.]+$/.test(h) || h.includes(':')) return false;
   return !/\.(local|lan|home|internal|localdomain|home\.arpa)$/.test(h);
 }
+
+// Public Digital Asset Links for the Android app. No trust is granted until the production
+// Google Play app signing certificate is configured by the operator.
+app.get('/.well-known/assetlinks.json', (_req, res) => {
+  res.set('Cache-Control', 'public, max-age=300')
+    .json(androidAssetLinks(process.env.AGRAM_ANDROID_APP_SIGNING_SHA256));
+});
 
 app.get('/api/health', (req, res) => {
   const teams = accounts.prepare('SELECT COUNT(*) c FROM teams').get().c;

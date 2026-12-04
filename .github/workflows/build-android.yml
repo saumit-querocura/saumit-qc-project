@@ -1,0 +1,120 @@
+name: Build Android app (Agram)
+on:
+  pull_request:
+    paths: ['android/**', 'client/package.json', 'server/src/android-app-links.js', '.github/workflows/build-android.yml']
+  workflow_dispatch:
+    inputs:
+      sign_bundle:
+        description: Build an upload-signed bundle for Play Console (main only; does not publish)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    name: Build and inspect Android preview
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+          cache-read-only: true
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+      - name: Lint, build the preview APK and check production bundle generation
+        run: gradle -p android --no-daemon :app:assembleDebug :app:bundleRelease :app:lintDebug
+      - name: Verify APK package, SDK target and signing
+        run: bash android/scripts/verify-preview.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Agram-Android-Preview
+          path: android/app/build/Agram-Android-Preview.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  smoke:
+    name: Launch preview on Android
+    needs: preview
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Agram-Android-Preview
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-agram-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install APK and open Agram in Android's browser
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis_playstore
+          arch: x86_64
+          disable-animations: true
+          script: bash android/scripts/smoke.sh
+
+  bundle:
+    name: Sign Play upload bundle
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.sign_bundle
+    needs: [preview, smoke]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+          cache-disabled: true
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+      - name: Build and verify signed Android App Bundle
+        env:
+          AGRAM_ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.AGRAM_ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          AGRAM_ANDROID_STORE_PASSWORD: ${{ secrets.AGRAM_ANDROID_STORE_PASSWORD }}
+          AGRAM_ANDROID_KEY_ALIAS: ${{ secrets.AGRAM_ANDROID_KEY_ALIAS }}
+          AGRAM_ANDROID_KEY_PASSWORD: ${{ secrets.AGRAM_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for key in AGRAM_ANDROID_UPLOAD_KEYSTORE_BASE64 AGRAM_ANDROID_STORE_PASSWORD AGRAM_ANDROID_KEY_ALIAS AGRAM_ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!key:-}" ]]; then
+              echo "::error::Android upload signing is not configured. See docs/android-release.md."
+              exit 1
+            fi
+          done
+          umask 077
+          export AGRAM_ANDROID_KEYSTORE="$(mktemp "$RUNNER_TEMP/agram-upload.XXXXXX")"
+          trap 'rm -f "$AGRAM_ANDROID_KEYSTORE"' EXIT
+          printf '%s' "$AGRAM_ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$AGRAM_ANDROID_KEYSTORE"
+          unset AGRAM_ANDROID_UPLOAD_KEYSTORE_BASE64
+          AGRAM_ANDROID_SIGNING=true gradle -p android --no-daemon :app:bundleRelease
+          bundle=android/app/build/outputs/bundle/release/app-release.aab
+          jarsigner -verify "$bundle" > "$RUNNER_TEMP/agram-signature.txt"
+          grep -q '^jar verified\.' "$RUNNER_TEMP/agram-signature.txt"
+          cp "$bundle" android/app/build/Agram-Play-Upload.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Agram-Play-Upload
+          path: android/app/build/Agram-Play-Upload.aab
+          if-no-files-found: error
+          retention-days: 7
