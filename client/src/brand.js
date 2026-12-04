@@ -90,7 +90,8 @@ export function useDark() {
 /** The CSS that turns the app into the team's app. */
 export function brandCss(input) {
   const b = resolveBrand(input);
-  const mood = MOODS[brandPreset(b)?.key] || { accent: mix(b.primary, '#e48264', 0.42), highlight: mix(b.secondary, '#e5b64d', 0.55) };
+  const look = brandPreset(b)?.key;
+  const mood = MOODS[look] || { accent: mix(b.primary, '#e48264', 0.42), highlight: mix(b.secondary, '#e5b64d', 0.55) };
   const lightSidebar = lum(b.sidebar) > 0.45;
   const ink = lightSidebar ? mix(b.primary, '#080914', 0.88) : b.sidebar;
   const surfaceLight = mix(b.primary, '#ffffff', 0.91);
@@ -108,8 +109,17 @@ export function brandCss(input) {
   const stagePanel = readable(mix(ink, b.primary, 0.29), '#ffffff', 7);
   const stageDial = readable(mix(ink, b.primary, 0.59), '#ffffff', 5);
   const stageHi = readable(mood.highlight, stageDial, 4.5);
+  const welcomeStart = look === 'querocura' ? '#081b43' : stage;
+  const welcomeMid = look === 'querocura' ? '#143d82' : readable(mix(ink, b.primary, 0.66), '#ffffff', 6.5);
+  const welcomeEnd = look === 'querocura' ? '#3b2d82' : readable(mix(ink, mood.accent, 0.60), '#ffffff', 6.5);
+  // Keep the greeting accent readable even where the gradient is brightest.
+  const welcomeHi = [welcomeStart, welcomeMid, welcomeEnd].reduce((c, bg) => readable(c, bg, 5), mix(mood.highlight, '#ffffff', 0.26));
   return `
 :root {
+  --welcome-start: ${welcomeStart}; --welcome-mid: ${welcomeMid}; --welcome-end: ${welcomeEnd};
+  --welcome-hi: ${welcomeHi}; --welcome-hi-ink: ${bestInk(welcomeHi)};
+  --sidebar-gradient: ${lightSidebar ? 'none' : `linear-gradient(165deg, var(--sidebar-bg), ${look === 'querocura' ? '#102954' : mix(ink, stagePanel, 0.7)} 56%, ${look === 'querocura' ? '#191d48' : mix(ink, '#000000', 0.32)})`};
+  --workspace-glow: ${mix(b.secondary, '#ffffff', 0.85)}; --workspace-horizon: ${mix(mood.accent, '#ffffff', 0.94)};
   --stage-bg: ${stage}; --stage-panel: ${stagePanel}; --stage-dial: ${stageDial};
   --stage-hi: ${stageHi}; --stage-on-hi: ${bestInk(stageHi)}; --stage-muted: ${readable(mix(b.secondary, '#ffffff', 0.55), stageDial)};
   --stage-line: ${mix(stagePanel, '#ffffff', 0.36)};
@@ -141,6 +151,7 @@ export function brandCss(input) {
   --text: ${mix(b.primary, '#101620', 0.82)}; --ink: ${mix(b.primary, '#172031', 0.72)}; --muted: ${readable(mix(b.primary, '#384555', 0.75), surfaceLight, 5)};
 }
 :root[data-theme='dark'] {
+  --workspace-glow: ${mix(base, b.primary, 0.16)}; --workspace-horizon: ${mix(base, mood.accent, 0.14)};
   --text: #f2f7f3; --ink: ${mix(b.secondary, '#ffffff', 0.72)}; --muted: ${readable(mix(b.secondary, '#ffffff', 0.44), surfaceDark, 5)};
   --studio-ink: ${mix(b.secondary, '#ffffff', 0.7)}; --studio-teal: ${mix(b.primary, '#ffffff', 0.35)}; --studio-teal-deep: ${readable(mix(b.sidebar, b.primary, 0.25), '#ffffff', 6)};
   --studio-coral: ${mix(mood.accent, '#ffffff', 0.34)}; --studio-alert: ${readable(mood.accent, '#ffffff', 4.5)}; --studio-sun: ${mix(mood.highlight, '#ffffff', 0.2)};

@@ -21,6 +21,7 @@ export const HI = {
   '(6:00 pm, as no time is set)': '(शाम 6:00 बजे, क्योंकि समय तय नहीं है)',
   // home
   'Good morning': 'सुप्रभात', 'Good afternoon': 'नमस्ते', 'Good evening': 'शुभ संध्या', 'Plan my day': 'मेरा दिन प्लान करें', 'Add a task': 'टास्क जोड़ें',
+  "Today's momentum": 'आज की रफ़्तार', 'Daily progress': 'आज की प्रगति', 'tasks moved forward': 'टास्क आगे बढ़े', 'Goal reached': 'लक्ष्य पूरा हुआ',
   'moved forward': 'आगे बढ़े', 'day streak': 'दिन लगातार', 'this week': 'इस हफ़्ते', 'Up next': 'आगे क्या है', 'All my work': 'मेरा सारा काम', 'Your week': 'आपका हफ़्ता',
   'tasks done': 'टास्क पूरे', 'Progress today': 'आज की प्रगति', 'Team wins': 'टीम की जीत', 'Your plate is clear.': 'आपके पास अभी कोई काम बाकी नहीं है।',
   'Getting started': 'शुरुआत करें', 'Get your team set up': 'अपनी टीम सेट करें', Hide: 'छिपाएँ', 'Add your photo': 'अपनी फ़ोटो जोड़ें', 'Turn on notifications': 'नोटिफ़िकेशन चालू करें',

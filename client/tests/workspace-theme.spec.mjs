@@ -38,8 +38,23 @@ for (const mode of ['light', 'dark']) {
       localStorage.setItem('qc.seenVersion.'+me,version);
       localStorage.setItem('qc.launchDone.'+team,'1');
     }, {token,team:team.id,me:me.id,mode,version});
+    const afternoon = new Date();
+    afternoon.setHours(14, 0, 0, 0);
+    await page.clock.setFixedTime(afternoon);
     await page.goto(base+'/app');
-    await expect(page.locator('.home-hero')).toBeVisible();
+    const welcome = page.locator('.home-hero');
+    await expect(welcome.getByRole('heading', {name:/Good afternoon.*Studio/})).toBeVisible();
+    const defaultGradient = await styles(welcome,'backgroundImage');
+    expect(defaultGradient).toMatch(/linear-gradient\(118deg, rgb\(8, 27, 67\).*rgb\(20, 61, 130\).*rgb\(59, 45, 130\)/);
+    await expect(welcome.getByRole('progressbar',{name:'Daily progress'})).toHaveAttribute('aria-valuenow','0');
+    const originalViewport = page.viewportSize();
+    for (const width of [320, 390, 820, 1440]) {
+      await page.setViewportSize({width,height:originalViewport.height});
+      expect(await welcome.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `welcome at ${width}px`).toBe(true);
+      await expect(welcome.getByRole('button',{name:'Plan my day'})).toBeVisible();
+    }
+    await page.setViewportSize(originalViewport);
+    await page.screenshot({path:info.outputPath('Agram-welcome-'+mode+'.png'),animations:'disabled'});
     const go = async (label) => {
       if (mobile) {
         const nav = page.locator('.tabbar');
@@ -72,7 +87,7 @@ for (const mode of ['light', 'dark']) {
     await page.getByRole('button',{name:'Discard changes',exact:true}).click();
     await expect.poll(() => stage(page)).toBe(original);
 
-    const seen = {stage: new Set(), app: new Set(), chat: new Set(), home: new Set(), calendar: new Set(), notebook: new Set()};
+    const seen = {gradient: new Set(),stage: new Set(), app: new Set(), chat: new Set(), home: new Set(), calendar: new Set(), notebook: new Set()};
     const picks = ['Forest','Sunset','Royal','Agram'];
     for (const label of picks) {
       await choice(label).click();
@@ -95,7 +110,8 @@ for (const mode of ['light', 'dark']) {
       await expect(alarm).toBeHidden();
 
       await go('Home');
-      seen.home.add(await styles(page.locator('.home-hero'),'backgroundColor'));
+      seen.home.add(await styles(welcome,'backgroundColor'));
+      seen.gradient.add(await styles(welcome,'backgroundImage'));
       if (label === (mobile ? 'Royal' : 'Forest')) await page.screenshot({path: info.outputPath('Agram-'+label+'.png'), animations:'disabled'});
       await go('Messages');
       await expect(page.locator('.chat-list')).toBeVisible();
@@ -120,6 +136,14 @@ for (const mode of ['light', 'dark']) {
     await expect(focus).toHaveCSS('background-color',rgb(original));
     await focus.getByRole('button',{name:/Exit/}).click();
     await expect(focus).toBeHidden();
+    await page.reload();
+    await expect(welcome).toBeVisible();
+    await welcome.getByRole('button',{name:'Plan my day'}).click();
+    await expect(page.getByRole('heading',{name:'My Day', exact:true})).toBeVisible();
+    await go('Home');
+    await page.locator('.focus-list').getByRole('button',{name:'Mark done',exact:true}).first().click();
+    await expect(welcome.getByRole('progressbar',{name:'Daily progress'})).toHaveAttribute('aria-valuenow','1');
+    await expect(welcome.locator('.welcome-meter .on')).toHaveCount(1);
     expect(errors).toEqual([]);
     await page.reload();
     await expect(page.locator('.home-hero')).toBeVisible();

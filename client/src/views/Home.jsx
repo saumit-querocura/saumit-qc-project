@@ -32,6 +32,27 @@ export function useDailyProgress() {
   return data;
 }
 
+function WelcomeOrbit() {
+  return (
+    <svg className="welcome-orbit" viewBox="0 0 660 450" fill="none" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="welcome-orbit-colour" x1="157" y1="364" x2="609" y2="64" gradientUnits="userSpaceOnUse">
+          <stop stopColor="var(--welcome-hi)" stopOpacity=".01" />
+          <stop offset=".52" stopColor="var(--welcome-hi)" stopOpacity=".75" />
+          <stop offset="1" stopColor="var(--hero-petal)" stopOpacity=".88" />
+        </linearGradient>
+      </defs>
+      <g transform="rotate(-27 404 214)">
+        <ellipse cx="404" cy="214" rx="242" ry="131" stroke="url(#welcome-orbit-colour)" strokeWidth="25" />
+        <ellipse cx="404" cy="214" rx="275" ry="165" stroke="var(--welcome-hi)" strokeOpacity=".28" />
+        <ellipse cx="404" cy="214" rx="198" ry="96" stroke="var(--welcome-hi)" strokeOpacity=".30" strokeDasharray="3 7" />
+        <circle cx="644" cy="218" r="5" fill="var(--welcome-hi)" />
+        <circle cx="173" cy="121" r="4" fill="var(--welcome-hi)" fillOpacity=".7" />
+      </g>
+    </svg>
+  );
+}
+
 /** The personal home: today's progress, what to do next, and the team's wins. */
 export default function Home({ onQuickAdd }) {
   const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team, calendar } = useStore();
@@ -106,10 +127,11 @@ export default function Home({ onQuickAdd }) {
   const doneAsking = () => { setEaseAsked(true); try { localStorage.setItem(`qc.easeAsked.${me.id}`, '1'); } catch { /* ignore */ } };
   return (
     <div className="content home">
-      <section className="home-hero">
+      <section className="home-hero" aria-labelledby="home-welcome-title">
+        <WelcomeOrbit />
         <div className="home-hero-copy">
           <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}{team?.brand?.tagline && <span className="hero-tagline"> · {team.brand.tagline}</span>}</p>
-          <h1>{greet}, <span>{me.name.split(' ')[0]}</span>.</h1>
+          <h1 id="home-welcome-title"><span className="welcome-greeting">{greet}</span><span className="welcome-name">{me.name.split(' ')[0]}.</span></h1>
           <p className="lede">{mood}{overdue ? ` ${overdue} ${overdue === 1 ? 'thing is' : 'things are'} overdue; start there.` : atRisk ? ` ${atRisk} ${atRisk === 1 ? 'task is' : 'tasks are'} behind the planned pace.` : ''}</p>
           {(() => {
             const today = todayStr();
@@ -124,6 +146,16 @@ export default function Home({ onQuickAdd }) {
             <button className="btn primary lg" onClick={() => setRoute({ view: 'myday' })}><Icon name="sun" size={16} /> Plan my day</button>
             <button className="btn lg" onClick={() => onQuickAdd({ assignee_ids: [me.id] })}><Icon name="plus" size={16} /> Add a task</button>
             {upNext[0] && <button className="btn lg" onClick={() => setFocusTaskId(upNext[0].id)} title={upNext[0].title}><Icon name="bolt" size={14} /> Focus on next task</button>}
+          </div>
+        </div>
+        <div className="welcome-progress">
+          <div className="welcome-progress-top">
+            <div className="welcome-progress-label"><span className="welcome-progress-icon"><Icon name="bolt" size={16} /></span><span>Today's momentum</span></div>
+            {n >= DAILY_GOAL && <span className="welcome-goal">Goal reached</span>}
+          </div>
+          <div className="welcome-count"><strong>{Math.min(n, DAILY_GOAL)}<small>/{DAILY_GOAL}</small></strong><span>tasks moved forward</span></div>
+          <div className="welcome-meter" role="progressbar" aria-label="Daily progress" aria-valuemin={0} aria-valuemax={DAILY_GOAL} aria-valuenow={Math.min(n, DAILY_GOAL)}>
+            {Array.from({ length: DAILY_GOAL }, (_, i) => <i key={i} className={i < n ? 'on' : ''} />)}
           </div>
         </div>
       </section>
@@ -223,12 +255,6 @@ export default function Home({ onQuickAdd }) {
               <div><dt>day streak</dt><dd>{streak}</dd></div>
               <div><dt>this week</dt><dd>{weekDone}</dd></div>
             </dl>
-            <div className="day-goal" aria-label={`${Math.min(n, goal)} of ${goal} daily progress steps`}>
-              <span>Today's momentum</span><strong>{n >= goal ? 'Goal reached' : `${goal - n} to go`}</strong>
-              <div className="day-goal-track" role="progressbar" aria-label="Daily progress" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(n, goal)}>
-                <i style={{ width: `${Math.min(100, (n / goal) * 100)}%` }} />
-              </div>
-            </div>
           </section>
           <section className="soft-panel">
             <header className="soft-h"><h2>Progress today</h2><span className="muted">{n}</span></header>

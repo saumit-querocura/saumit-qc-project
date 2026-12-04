@@ -31,6 +31,8 @@ test('text pairs stay legible on normal workspace, call and alarm surfaces', () 
     const day = tokens(light);
     for (const look of [day, {...day, ...tokens(dark.split('}')[0])}]) {
       for (const [a,b] of [
+        ['--welcome-hi','--welcome-hi-ink'], ['--welcome-hi','--welcome-start'],
+        ['--welcome-hi','--welcome-mid'], ['--welcome-hi','--welcome-end'],
         ['--accent', '--accent-text'], ['--accent','--surface-2'], ['--muted','--surface-2'],
         ['--studio-on-highlight','--studio-sun'], ['--stage-hi','--stage-on-hi'],
         ['--stage-muted','--stage-dial'], ['--stage-hi','--stage-dial'],
