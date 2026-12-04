@@ -80,6 +80,9 @@ test('product stats are private, show historical data honestly, and count websit
   await modal.getByRole('button',{name:'90 days'}).click();
   await expect(modal.locator('.ps-cards')).toBeVisible();
   await expect(modal.getByRole('button',{name:'90 days'})).toHaveAttribute('aria-pressed','true');
+  await expect(modal.getByText('Data coverage',{exact:true})).toBeVisible();
+  await modal.getByRole('navigation',{name:'Jump to analytics section'}).getByRole('button',{name:'Daily trends'}).click();
+  await expect(modal.getByRole('heading',{name:'Explore daily trends'})).toBeFocused();
   const trend = modal.getByRole('group',{name:'Trend metric'});
   await trend.getByRole('button',{name:'Estimated daily visitors',exact:true}).click();
   const scrubber = modal.getByRole('slider',{name:'Inspect a day'});
@@ -88,6 +91,12 @@ test('product stats are private, show historical data honestly, and count websit
   await expect(modal.locator('.ps-day-readout')).toContainText('Not tracked');
   await page.keyboard.press('End');
   await expect(modal.locator('.ps-day-readout')).toContainText('1 · Estimated daily visitors');
+  await expect(modal.locator('.ps-day-readout')).toContainText('Partial day');
+  const saved = page.waitForEvent('download');
+  await modal.getByRole('button',{name:'Export daily CSV'}).click();
+  const csv = await saved;
+  expect(csv.suggestedFilename()).toBe('agram-product-stats-90d.csv');
+  expect(readFileSync(await csv.path(),'utf8').split('\n')[1]).toMatch(/^\d{4}-\d{2}-\d{2},0,,,$/);
   const figures = modal.getByText('Daily figures',{exact:true});
   await figures.click();
   await expect(figures.locator('..').locator('tbody tr')).toHaveCount(90);
@@ -95,6 +104,13 @@ test('product stats are private, show historical data honestly, and count websit
   await modal.locator('.ps-sheet-scroll').evaluate(el=>{el.scrollTop=0;});
   await page.screenshot({path:info.outputPath('Agram-Product-Stats.png'),animations:'disabled'});
   await page.setViewportSize({width:390,height:844});
+  await modal.getByRole('button',{name:'365 days'}).click();
+  await expect(modal.locator('.ps-spark-bars > span')).toHaveCount(365);
+  const fits = await modal.locator('.ps-spark-bars').evaluate(el=> {
+    const outer = el.getBoundingClientRect(), last = el.lastElementChild.getBoundingClientRect();
+    return last.width > 0 && last.right <= outer.right + 1;
+  });
+  expect(fits).toBe(true);
   expect(await modal.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await page.keyboard.press('Escape');
   await expect(modal).toBeHidden();
