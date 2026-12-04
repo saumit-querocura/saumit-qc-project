@@ -12,7 +12,8 @@ export const PRESETS = [
   { key: 'ocean', name: 'Ocean', primary: '#1f6fd1', secondary: '#8cc4ff', sidebar: '#0d1b2e' },
   { key: 'forest', name: 'Forest', primary: '#2f7d4f', secondary: '#9ee0b2', sidebar: '#0f1f16' },
   { key: 'sunset', name: 'Sunset', primary: '#e0573a', secondary: '#ffc2a8', sidebar: '#2a1210' },
-  { key: 'royal', name: 'Copper', primary: '#a45d3e', secondary: '#e7b89d', sidebar: '#32221b' },
+  { key: 'royal', name: 'Royal', primary: '#3856a8', secondary: '#a9c3f1', sidebar: '#172345' },
+  { key: 'copper', name: 'Copper', primary: '#a45d3e', secondary: '#e7b89d', sidebar: '#32221b' },
   { key: 'rose', name: 'Rose', primary: '#c43d74', secondary: '#ffb3d0', sidebar: '#2a0f1c' },
   { key: 'graphite', name: 'Graphite', primary: '#3b4250', secondary: '#c7ccd6', sidebar: '#16181d' },
   { key: 'light', name: 'Daylight', primary: '#136963', secondary: '#9bd9c9', sidebar: '#f3f5ef' },
@@ -72,6 +73,14 @@ export function useDark() {
 /** The CSS that turns the app into the team's app. */
 export function brandCss(input) {
   const b = resolveBrand(input);
+  const matched = PRESETS.find((p) => p.key === b.preset || (p.primary === b.primary && p.sidebar === b.sidebar))?.key;
+  const moods = {
+    querocura: { accent: '#d4664c', highlight: '#e2b744' },
+    forest: { accent: '#bd713e', highlight: '#d4ad4b' },
+    sunset: { accent: '#b34950', highlight: '#f2b75d' },
+    royal: { accent: '#6c73c7', highlight: '#dbb965' },
+  };
+  const mood = moods[matched] || { accent: mix(b.primary, '#e48264', 0.42), highlight: mix(b.secondary, '#e5b64d', 0.55) };
   const lightSidebar = lum(b.sidebar) > 0.45;
   // "Ink" is the deep brand colour used for the welcome card, focus mode and dark surfaces.
   // With a dark sidebar it is the sidebar colour; with a light sidebar it is a deep shade of the main colour.
@@ -87,6 +96,16 @@ export function brandCss(input) {
   const base = mix(ink, '#101016', 0.5);
   return `
 :root {
+  --studio-ink: ${mix(b.primary, '#051e1a', 0.62)}; --studio-teal: ${b.primary}; --studio-teal-deep: ${readable(b.primary, '#ffffff', 5)};
+  --studio-coral: ${mood.accent}; --studio-alert: ${readable(mood.accent, '#ffffff', 4.5)}; --studio-sun: ${mood.highlight};
+  --studio-mist: ${mix(b.primary, '#ffffff', 0.95)}; --studio-mint: ${mix(b.primary, '#ffffff', 0.84)};
+  --studio-peach: ${mix(mood.accent, '#ffffff', 0.87)}; --studio-cream: ${mix(mood.highlight, '#ffffff', 0.78)};
+  --studio-rule: ${mix(b.primary, '#ffffff', 0.68)}; --studio-elevation: 0 5px 0 ${mix(b.primary, '#ffffff', 0.7)};
+  --studio-on-highlight: ${contrast(mood.highlight, '#ffffff') >= 4.5 ? '#ffffff' : '#152b29'};
+  --hero-bg: ${readable(mix(b.sidebar, b.primary, 0.36), '#ffffff', 6)};
+  --hero-copy: ${mix(b.secondary, '#ffffff', 0.8)}; --hero-ring: ${mood.highlight}; --hero-petal: ${mood.accent};
+  --focus-bg: ${readable(mix(b.sidebar, b.primary, 0.18), '#ffffff', 7)};
+  --focus-surface: ${mix(b.sidebar, b.primary, 0.25)}; --focus-outline: ${mix(b.secondary, '#ffffff', 0.12)};
   --teal: ${b.primary}; --teal-dark: ${mix(b.primary, '#000000', 0.22)}; --teal-rgb: ${rgbList(b.primary)};
   --mint: ${b.secondary}; --mint-2: ${mix(b.secondary, b.primary, 0.25)}; --mint-rgb: ${rgbList(b.secondary)};
   --on-mint: ${onMint}; --hero-glow: rgba(${rgbList(b.primary)}, 0.38); --hero-hi: ${mix(b.secondary, '#ffffff', 0.35)};
@@ -99,7 +118,18 @@ export function brandCss(input) {
   --font: ${f.font}; --display: ${f.display};
   --radius: ${c.r}px; --radius-sm: ${c.sm}px;
 }
+:root:not([data-contrast]) {
+  --bg: ${mix(b.primary, '#ffffff', 0.96)}; --surface: #ffffff; --surface-2: ${mix(b.primary, '#ffffff', 0.91)};
+  --sunken: ${mix(b.primary, '#ffffff', 0.83)}; --line: ${mix(b.primary, '#ffffff', 0.77)}; --line-strong: ${mix(b.primary, '#ffffff', 0.64)};
+  --text: ${mix(b.primary, '#0b201c', 0.79)}; --ink: ${mix(b.primary, '#142923', 0.62)}; --muted: ${mix(b.primary, '#344843', 0.5)};
+}
 :root[data-theme='dark'] {
+  --text: #f2f7f3; --ink: ${mix(b.secondary, '#ffffff', 0.72)}; --muted: ${mix(b.secondary, '#ffffff', 0.44)};
+  --studio-ink: ${mix(b.secondary, '#ffffff', 0.7)}; --studio-teal: ${mix(b.primary, '#ffffff', 0.35)}; --studio-teal-deep: ${readable(mix(b.sidebar, b.primary, 0.25), '#ffffff', 6)};
+  --studio-coral: ${mix(mood.accent, '#ffffff', 0.34)}; --studio-alert: ${readable(mood.accent, '#ffffff', 4.5)}; --studio-sun: ${mix(mood.highlight, '#ffffff', 0.2)};
+  --studio-mist: ${mix(base, '#000000', 0.55)}; --studio-mint: ${mix(base, b.primary, 0.32)};
+  --studio-peach: ${mix(base, mood.accent, 0.25)}; --studio-cream: ${mix(base, mood.highlight, 0.26)};
+  --studio-rule: ${mix(base, '#ffffff', 0.2)}; --studio-elevation: 0 5px 0 ${mix(base, '#000000', 0.45)};
   --bg: ${mix(base, '#000000', 0.55)}; --surface: ${mix(base, '#000000', 0.22)}; --surface-2: ${mix(base, '#000000', 0.08)}; --sunken: ${mix(base, '#000000', 0.42)};
   --line: ${mix(base, '#ffffff', 0.07)}; --line-strong: ${mix(base, '#ffffff', 0.13)};
   --accent: ${accentDark}; --accent-text: ${contrast(accentDark, '#ffffff') >= 3 ? '#ffffff' : mix(b.primary, '#000000', 0.8)};
