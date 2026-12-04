@@ -113,7 +113,7 @@ export default function FocusMode({ id, onClose }) {
             <circle cx="140" cy="140" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="12" />
             <circle cx="140" cy="140" r={r} fill="none" stroke="url(#focusGrad)" strokeWidth="12" strokeLinecap="round"
               strokeDasharray={circ} strokeDashoffset={circ * (1 - pct)} transform="rotate(-90 140 140)" style={{ transition: 'stroke-dashoffset 0.5s linear' }} />
-            <defs><linearGradient id="focusGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#83dec2" /><stop offset="1" stopColor="#e7bf54" /></linearGradient></defs>
+            <defs><linearGradient id="focusGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="var(--studio-teal)" /><stop offset="1" stopColor="var(--studio-sun)" /></linearGradient></defs>
           </svg>
           <div className="fm-time">
             {finished ? <><b>Done!</b><span>Take a 5-minute break</span></> : <><b>{String(mm).padStart(2, '0')}:{String(ss).padStart(2, '0')}</b><span>{running ? 'Stay with it' : 'Ready when you are'}</span></>}
