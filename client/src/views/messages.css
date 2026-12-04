@@ -1,0 +1,1 @@
+.chat-status { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 12px; margin: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); text-align: center; }
