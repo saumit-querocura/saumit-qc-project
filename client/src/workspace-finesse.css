@@ -174,3 +174,58 @@
   .sidebar-nav .nav-item.active { outline: 2px solid Highlight; outline-offset: -2px; }
   .glance-icon { border: 1px solid ButtonText; }
 }
+
+/* Preserve the whole name on narrow or zoomed workspaces, even without spaces. */
+.workspace-shell .sidebar { min-width: 0; }
+.sidebar .team-switch .brand { grid-template-columns: 36px minmax(0,1fr) 16px; align-items: start; }
+.sidebar .team-switch .brand-name-team { font-size: calc(16px * var(--fs, 1)); line-height: 1.22; }
+.sidebar .team-switch .ts-chev { margin-block-start: 11px; }
+.sidebar .team-switch :is(.brand-name,.brand-team,.team-activity-copy),
+.sidebar-nav .nav-label, .sidebar-profile .who b, .workspace-location .workspace-name {
+  min-width: 0;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+.sidebar .team-switch .team-activity-alert { gap: 7px; text-align: start; }
+.sidebar .team-activity-dot { margin-inline-end: 0; }
+.sidebar .ts-menu {
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+  top: calc(100% + 4px);
+  width: min(320px, calc(100vw - 24px));
+  min-width: 0;
+  max-height: min(65dvh, 510px);
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+.sidebar .ts-item { display: grid; grid-template-columns: 26px minmax(0,1fr) auto; min-height: 40px; }
+.sidebar .ts-item .ts-item-name { min-width: 0; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.ts-item-indicators { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.sidebar .ts-item:focus-visible { outline-offset: -2px; }
+.sidebar .nav-item .nav-label { line-height: 1.35; }
+.sidebar-profile .who b { line-height: 1.3; }
+.workspace-shell .home :is(.focus-list,.focus-item,.focus-body,.incoming-list,.welcome-meta,.welcome-progress) { min-width: 0; }
+.home .focus-body { grid-template-columns: minmax(0,1fr); }
+.home :is(.focus-title,.focus-meta .tag,.in-title,.in-body,.wins li > div,.hero-tagline,.lede,.holiday-tip) { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.home .in-body { flex-basis: min(200px, 100%); }
+.home .done-list li > span { display: block; overflow: visible; }
+.home-hero .welcome-meta { align-items: center; }
+.welcome-brand-mark {
+  flex: none;
+  width: clamp(40px, 5vw, 66px);
+  height: clamp(36px, 4vw, 52px);
+  object-fit: contain;
+  object-position: center;
+  filter: drop-shadow(0 3px 8px #0005);
+}
+.home-hero .eyebrow { max-width: 100%; white-space: normal; }
+.home-hero .home-actions .btn { white-space: normal; overflow-wrap: anywhere; }
+.home-hero .home-actions .btn svg { flex: none; }
+@media (max-width: 600px) {
+  .home-hero .welcome-meta { gap: 5px 8px; }
+  .home-hero .eyebrow { max-width: calc(100% - 49px); }
+  .home .focus-item { gap: 7px; padding-inline: 10px; }
+}
+
+.workspace-shell .topbar :is(.search-trigger svg,.search-trigger .kbd) { flex: none; white-space: nowrap; }

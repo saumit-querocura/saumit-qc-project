@@ -364,7 +364,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
             <div className="nav-section">Views</div>
             {viewList.map((v) => (
               <button key={v.id} className={`nav-item ${route.view === 'saved' && route.id === v.id ? 'active' : ''}`} onClick={() => setRoute({ view: 'saved', id: v.id })}>
-                <Icon name={v.shared ? 'team' : 'star'} size={15} /> <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.name}</span>
+                <Icon name={v.shared ? 'team' : 'star'} size={15} /> <span className="nav-label">{v.name}</span>
               </button>
             ))}
           </div>
@@ -377,7 +377,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
         {active.map((p) => (
           <button key={p.id} className={`nav-item ${route.view === 'project' && route.id === p.id ? 'active' : ''}`} onClick={() => setRoute({ view: 'project', id: p.id })}
             onDoubleClick={() => canManage && onEditProject(p)}>
-            <i className="dot" style={{ background: p.color }} /> <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+            <i className="dot" style={{ background: p.color }} /> <span className="nav-label">{p.name}</span>
             {projectCounts[p.id] > 0 && <span className="count">{projectCounts[p.id]}</span>}
           </button>
         ))}
@@ -389,7 +389,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
             </button>
             {showArchived && archived.map((p) => (
               <button key={p.id} className={`nav-item ${route.view === 'project' && route.id === p.id ? 'active' : ''}`} style={{ opacity: 0.6 }} onClick={() => setRoute({ view: 'project', id: p.id })}>
-                <i className="dot" style={{ background: p.color }} /> {p.name}
+                <i className="dot" style={{ background: p.color }} /> <span className="nav-label">{p.name}</span>
               </button>
             ))}
           </>

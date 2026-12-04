@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { setEase } from '../ease.js';
+import { DEFAULT_LOGO, logoOf } from '../brand.js';
 import { useEase } from '../components/Ease.jsx';
 import { nextHoliday, offDay } from '../holidays.js';
 import { api } from '../api.js';
@@ -138,6 +139,8 @@ export default function Home({ onQuickAdd }) {
   const movedIds = [...new Set([...(progress?.days?.[progress?.today || today] || []), ...doneToday.map((t) => t.id)])];
   const moved = movedIds.map((i) => tasks[i]).filter(Boolean).sort((a, b) => (b.status === 'done') - (a.status === 'done'));
 
+  // The welcome banner uses a dark gradient in every theme.
+  const welcomeLogo = logoOf(team?.brand, true);
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const n = moved.length;
@@ -167,6 +170,10 @@ export default function Home({ onQuickAdd }) {
         <WelcomeOrbit paused={motionPaused} />
         <div className="home-hero-copy">
           <div className="welcome-meta">
+            <img key={welcomeLogo} className="welcome-brand-mark" src={welcomeLogo} alt="" width={56} height={42}
+              onError={(event) => {
+                if (event.currentTarget.getAttribute('src') !== DEFAULT_LOGO) event.currentTarget.src = DEFAULT_LOGO;
+              }} />
             <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}{team?.brand?.tagline && <span className="hero-tagline"> · {team.brand.tagline}</span>}</p>
             <button className="welcome-motion-toggle" type="button" onClick={toggleMotion}>
               {motionPaused ? <Icon name="play" size={13} /> : <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4v8m4-8v8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>}

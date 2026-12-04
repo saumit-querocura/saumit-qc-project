@@ -231,3 +231,95 @@ for (const mode of ['light', 'dark']) {
     await page.screenshot({path: info.outputPath('workspace-'+mode+'.png'), animations:'disabled'});
   });
 }
+
+test('long team and task labels wrap, and the greeting follows the current team logo', async ({ page, request }, info) => {
+  await page.setViewportSize({width: 1100, height: 800});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const name = 'Interdisciplinary Design and Workplace Experience Team';
+  const secondName = 'NorthAtlanticOperationsAndKnowledgeExchangeCollective';
+  const auth = await request.post(base + '/api/auth/register', {data:{name:'Design Tester',email:`wrap-${Date.now()}@test.invalid`,password:'silver kite orange'}});
+  expect(auth.status()).toBe(201);
+  const {token} = await auth.json();
+  const headers = {Authorization:'Bearer ' + token};
+  const create = async (name) => {
+    const response = await request.post(base + '/api/teams', {headers,data:{name,timezone:'UTC'}});
+    expect(response.status()).toBe(201);
+    return (await response.json()).team;
+  };
+  const [team, second] = [await create(name), await create(secondName)];
+  const teamHeaders = {...headers, 'X-Team':String(team.id)};
+  const bootstrap = await request.get(base + '/api/bootstrap', {headers:teamHeaders});
+  expect(bootstrap.ok()).toBeTruthy();
+  const {me} = await bootstrap.json();
+  const title = 'ComponentWithAnExtremelyLongUnbrokenIdentifier'.repeat(4);
+  expect((await request.post(base+'/api/tasks', {headers:teamHeaders,data:{title,assignee_ids:[me.id]}})).ok()).toBeTruthy();
+  await page.addInitScript(({token, id, id2, me, version}) => {
+    localStorage.setItem('qc.token',token);
+    localStorage.setItem('qc.team',String(id));
+    localStorage.setItem('qc.welcomed.'+me,'1');
+    localStorage.setItem('qc.seenVersion.'+me,version);
+    localStorage.setItem('qc.launchDone.'+id,'1');
+    localStorage.setItem('qc.launchDone.'+id2,'1');
+    localStorage.setItem('qc.ease', JSON.stringify({size:'xxl', font:true, targets:true}));
+  }, {token,id:team.id,id2:second.id,me:me.id,version});
+  const fits = (locator, wrap = false) => locator.evaluate((el, wrap) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const bounds = el.getBoundingClientRect();
+    const rects = [...range.getClientRects()];
+    return rects.every((r) => r.left >= bounds.left - 1 && r.right <= bounds.right + 1)
+      && (!wrap || new Set(rects.map((r) => Math.round(r.top))).size > 1);
+  }, wrap);
+  await page.goto(base+'/app');
+  const logo = page.locator('.welcome-brand-mark');
+  const switcher = page.getByTitle('View all teams');
+  await expect(logo).toHaveAttribute('src','./logo.png');
+  await expect.poll(() => logo.evaluate(el => el.naturalWidth)).toBeGreaterThan(0);
+  const sidebarName = switcher.locator('.brand-team');
+  await expect(sidebarName).toHaveText(name);
+  expect(await fits(sidebarName,true)).toBe(true);
+  await switcher.click();
+  const menu = page.locator('.ts-menu');
+  await expect(menu).toBeVisible();
+  const longName = menu.getByText(secondName,{exact:true});
+  expect(await fits(longName,true)).toBe(true);
+  const menuBounds = await menu.boundingBox();
+  expect(menuBounds.x).toBeGreaterThanOrEqual(0);
+  expect(menuBounds.x + menuBounds.width).toBeLessThanOrEqual(1100);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await page.setViewportSize({width:320,height:780});
+  await expect(logo).toBeVisible();
+  const taskLabel = page.locator('.focus-title').filter({hasText:title});
+  await expect(taskLabel).toBeVisible();
+  expect(await fits(taskLabel,true)).toBe(true);
+  await page.setViewportSize({width:1200,height:850});
+
+  await page.locator('.sidebar-foot').getByTitle('Settings',{exact:true}).click();
+  await page.getByRole('button',{name:'Change workspace look'}).click();
+  const settings = page.locator('#settings-branding');
+  await settings.locator('input[type=file]').first().setInputFiles({
+    name: 'transparent-star.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="32"><path fill="#52e0c4" d="M24 3 31 23 9 10h30L17 23z"/></svg>'),
+  });
+  await expect(settings.getByRole('button',{name:'Save branding'})).toBeEnabled();
+  await settings.getByRole('button',{name:'Save branding'}).click();
+  await expect(settings.getByRole('button',{name:'Save branding'})).toBeDisabled();
+  await page.locator('nav.sidebar-nav').getByRole('button',{name:'Home',exact:true}).click();
+  await expect(logo).toHaveAttribute('src', /^data:image\/png;base64,/);
+  await expect.poll(() => logo.evaluate(el => el.naturalWidth)).toBe(48);
+  expect(await logo.evaluate(el => {
+    const surface = document.createElement('canvas');
+    surface.width = el.naturalWidth;
+    surface.height = el.naturalHeight;
+    const ctx = surface.getContext('2d');
+    ctx.drawImage(el,0,0);
+    return ctx.getImageData(0,0,1,1).data[3];
+  })).toBe(0);
+  await page.screenshot({path:info.outputPath('agram-team-logomark.png'),animations:'disabled'});
+  await switcher.click();
+  await page.locator('.ts-menu').getByRole('button',{name:secondName,exact:true}).click();
+  await expect(page.locator('.workspace-name')).toHaveText(secondName);
+  await expect(logo).toHaveAttribute('src','./logo.png');
+});
