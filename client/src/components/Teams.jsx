@@ -219,7 +219,7 @@ export function TeamSwitcher({ compact = false }) {
   const menuId = compact ? 'phone-team-list-menu' : 'team-list-menu';
   return (
     <div className={compact ? "team-switch team-switch-compact" : "team-switch"} ref={ref}>
-      <button className="brand" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={open ? menuId : undefined} title="Switch workspace">
+      <button className="brand" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={open ? menuId : undefined} title={compact ? "Switch workspace" : "View all teams"}>
         <TeamMark team={team} size={compact ? 32 : 36} />
         {compact ? <span className="phone-workspace-copy"><small>{team.kind === 'personal' ? 'Private workspace' : 'Workspace'}</small><strong>{team.name}</strong></span> : <div className="brand-text">
           <div className={`brand-name${brand.logo && !brand.app_name ? ' brand-name-team' : ''}`}>{brand.app_name || (brand.logo ? team.name : <Wordmark />)}</div>
