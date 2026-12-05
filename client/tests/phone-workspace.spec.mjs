@@ -274,6 +274,15 @@ test('phone conversation filters and keyboard-safe search do not change desktop'
   await expect(chats.getByRole('button', { name: /Everyone/ })).toBeVisible();
   await filters.getByRole('button', { name: 'Unread' }).tap();
   await expect(chats.getByText('You’re all caught up')).toBeVisible();
+  const buddy = chats.locator('.chat-list-empty .orbit-buddy');
+  await expect(buddy).toBeVisible();
+  await expect(buddy).toHaveAttribute('aria-hidden', 'true');
+  await expect(buddy).toHaveCSS('animation-name', 'none');
+  await page.screenshot({ path: info.outputPath('agram-play-messages.png'), animations: 'disabled', style: '* { -webkit-tap-highlight-color: transparent !important; }' });
+  await chats.getByRole('textbox', { name: 'Search chats' }).fill('no matching name');
+  await expect(chats.getByText('No chats match')).toBeVisible();
+  await expect(buddy).toHaveCount(0);
+  await chats.getByRole('textbox', { name: 'Search chats' }).fill('');
   await page.setViewportSize({ width: 1366, height: 800 });
   await expect(filters).toBeHidden();
   await expect(chats.getByRole('button', { name: /Riya Joshi/ })).toBeVisible();
@@ -342,6 +351,25 @@ test('the phone workspace keeps real priorities and the main dock within reach',
   await expect(menu.getByRole('heading', { name: 'Account & support' })).toBeVisible();
   await menu.getByRole('button', { name: 'Close' }).tap();
   await expect(nav.getByRole('button', { name: 'More' })).toBeFocused();
+
+  // The artwork should appear only once actual work reaches the daily goal, and stay still in Reduce Motion.
+  const { id } = await task.json();
+  for (const [i, taskId] of [id, null, null].entries()) {
+    const seed = taskId || (await (await request.post(base + '/api/tasks', {
+      headers: teamHeaders, data: { title: `Completed fixture ${i}`, assignee_ids: [appBootstrap.me.id] }
+    })).json()).id;
+    expect((await request.patch(base + '/api/tasks/' + seed, { headers: teamHeaders, data: { status: 'done' } })).ok()).toBeTruthy();
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(base + '/app');
+  await expect(page.getByRole('progressbar', { name: 'Daily progress' })).toHaveAttribute('aria-valuenow', '3');
+  const goal = page.locator('.welcome-goal');
+  await expect(goal).toContainText('Goal reached');
+  await expect(goal.locator('.goal-buddy')).toBeVisible();
+  await expect(goal.locator('.goal-buddy')).toHaveCSS('animation-name', 'none');
+  await expect(page.locator('.empty-art .orbit-buddy-mobile')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 840 });
+  await page.screenshot({ path: info.outputPath('agram-play-goal.png'), animations: 'disabled' });
 });
 
 test('phone board status controls track scrolling and open the right task', async ({ page, request }, info) => {
@@ -364,6 +392,10 @@ test('phone board status controls track scrolling and open the right task', asyn
   const board = page.locator('.board');
   const lanes = page.getByRole('group', { name: 'Board status columns' });
   await expect(lanes.getByRole('button', { name: /Backlog 0/ })).toHaveAttribute('aria-current', 'true');
+  const backlog = page.getByRole('region', { name: 'Backlog' });
+  await expect(backlog.getByText('No tasks in this column')).toBeVisible();
+  await expect(backlog.locator('.orbit-buddy')).toHaveAttribute('aria-hidden', 'true');
+  await page.screenshot({ path: info.outputPath('agram-play-board.png'), animations: 'disabled' });
 
   const todo = lanes.getByRole('button', { name: /To do 2/ });
   await todo.tap();

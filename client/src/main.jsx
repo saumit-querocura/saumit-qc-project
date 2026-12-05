@@ -28,6 +28,7 @@ import './phone-workspace.css';
 import './phone-arrival.css';
 import './phone-editorial.css';
 import './phone-board.css';
+import './phone-play.css';
 import { startI18n } from './i18n.js';
 import { StoreProvider } from './store.jsx';
 import App from './App.jsx';

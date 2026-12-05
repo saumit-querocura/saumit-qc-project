@@ -1,3 +1,4 @@
+import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { setEase } from '../ease.js';
@@ -208,7 +209,7 @@ export default function Home({ onQuickAdd }) {
         <div className="welcome-progress">
           <div className="welcome-progress-top">
             <div className="welcome-progress-label"><span className="welcome-progress-icon"><Icon name="bolt" size={16} /></span><span>Today's momentum</span></div>
-            {n >= DAILY_GOAL && <span className="welcome-goal">Goal reached</span>}
+            {n >= DAILY_GOAL && <span className="welcome-goal"><OrbitBuddy kind="done" className="goal-buddy" />Goal reached</span>}
           </div>
           <div className="welcome-count"><strong>{Math.min(n, DAILY_GOAL)}<small>/{DAILY_GOAL}</small></strong><span>tasks moved forward</span></div>
           <div className="welcome-meter" role="progressbar" aria-label="Daily progress" aria-valuemin={0} aria-valuemax={DAILY_GOAL} aria-valuenow={Math.min(n, DAILY_GOAL)}>
@@ -295,7 +296,8 @@ export default function Home({ onQuickAdd }) {
               </ul>
             ) : (
               <div className="empty-art">
-                <Sunrise />
+                <span className="orbit-buddy-fallback"><Sunrise /></span>
+                <OrbitBuddy className="orbit-buddy-mobile" />
                 <b>Nothing waiting on you</b>
                 <span>Open the team board to see what’s in motion.</span>
                 <button className="btn sm" onClick={() => setRoute({ view: 'all' })}>Open team board</button>
