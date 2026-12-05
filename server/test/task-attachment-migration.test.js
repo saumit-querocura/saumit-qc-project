@@ -32,11 +32,21 @@ test('a version 13 workspace keeps existing task attachments and gets retry keys
   } finally { v13.close(); }
 
   const upgraded = storage.teamDb(team);
-  assert.equal(upgraded.prepare("PRAGMA user_version").get().user_version, 15);
+  assert.equal(upgraded.prepare("PRAGMA user_version").get().user_version, storage.SCHEMA_VERSION);
   assert.deepEqual({ ...upgraded.prepare('SELECT name, size, stored, upload_key FROM attachments WHERE id = 3').get() },
     { name: 'brief.txt', size: 5, stored: 'existing-encrypted-file', upload_key: null });
   const insert = upgraded.prepare("INSERT INTO attachments (task_id, user_id, name, size, stored, upload_key) VALUES (2, 1, 'notes.txt', 5, ?, 'retry-key')");
   insert.run('new-encrypted-file');
   assert.throws(() => insert.run('same-key-different-file'), /UNIQUE constraint failed/);
   assert.deepEqual(upgraded.prepare('PRAGMA foreign_key_check').all(), []);
+
+  storage.closeTeamDb(team);
+  const v15 = new DatabaseSync(storage.teamDbPath(team));
+  try {
+    v15.exec("DROP TABLE enterprise_setup; PRAGMA user_version = 15");
+  } finally { v15.close(); }
+  const v16 = storage.teamDb(team);
+  assert.equal(v16.prepare('PRAGMA user_version').get().user_version, storage.SCHEMA_VERSION);
+  assert.equal(v16.prepare('SELECT COUNT(*) AS n FROM enterprise_setup').get().n, 0);
+  assert.equal(v16.prepare('SELECT stored FROM attachments WHERE id=3').get().stored, 'existing-encrypted-file');
 });
