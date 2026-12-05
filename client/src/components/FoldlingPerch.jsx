@@ -6,7 +6,7 @@ import { canStageFoldlings, FOLDLING_MOBILE_STAGE } from './foldling-surface.js'
 import OrbitBuddy from './OrbitBuddy.jsx';
 import './foldling-docks.css';
 
-const EDITING = ':is(input, textarea, select, [contenteditable]:not([contenteditable="false"])):focus';
+const EDITING = ':is(input:not([type=checkbox],[type=radio],[type=button],[type=submit]), textarea, [contenteditable]:not([contenteditable="false"])):focus';
 const OBSTRUCTION = '[role="dialog"], [role="alertdialog"], .chat.has-open';
 function fullyInView(node, headroom = 0) {
   if (!node?.isConnected || !node.getClientRects().length) return false;
@@ -39,8 +39,10 @@ const motionOK = () => window.matchMedia('(prefers-reduced-motion: no-preference
   && !document.documentElement.hasAttribute('data-reduce-motion');
 
 /** One roaming visitor for the shell; it follows navigation without following user data. */
-export default function FoldlingPerch({ view, suspended, homePerch }) {
-  const eligible = canWanderIn(view) && (view !== 'home' || !!homePerch);
+export default function FoldlingPerch({ view, suspended, homePerch, workPerch }) {
+  const usesPagePerch = view === 'home' || workPerch !== undefined;
+  const pagePerch = view === 'home' ? homePerch : workPerch;
+  const eligible = canWanderIn(view) && (!usesPagePerch || !!pagePerch);
   const [note, setNote] = useState(null);
   const [landing, setLanding] = useState(null);
   const lastDock = useRef(new Map());
@@ -89,7 +91,7 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
       const fresh = docks.filter(el => el.dataset.foldlingDock !== lastDock.current.get(view));
       const options = fresh.length ? fresh : docks;
       const dock = options.length ? options[delay(0, options.length - 1)] : null;
-      const fallback = view === 'home' ? homePerch : header.current;
+      const fallback = usesPagePerch ? pagePerch : header.current;
       if (!dock && !fullyInView(fallback, 54)) { schedule(delay(9000, 14000)); return; }
       if (dock) lastDock.current.set(view, dock.dataset.foldlingDock);
       previousBox.current = characterGroup.current?.getBoundingClientRect();
@@ -126,7 +128,7 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
       document.removeEventListener('visibilitychange', restart);
       document.removeEventListener('focusin', editing);
     };
-  }, [view, eligible, suspended, homePerch]);
+  }, [view, eligible, suspended, usesPagePerch, pagePerch]);
 
   useEffect(() => {
     if (!note) return;
@@ -176,7 +178,7 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
 
   function moveVisitor({x, y, keyboard = false} = {}) {
     if (suspended || busyScene() || !canStageFoldlings()) return;
-    const base = view === 'home' ? homePerch : header.current;
+    const base = usesPagePerch ? pagePerch : header.current;
     const present = activeDock || base;
     const choices = [
       ...(fullyInView(base, present === base ? 0 : 54) ? [base] : []),
@@ -235,7 +237,7 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
   }
 
   const ornament = (
-    <span className="foldling-perch" data-foldling-room={view} data-foldling-position={activeDock?.dataset.foldlingDock || (view === 'home' ? 'home-trail' : 'title')}>
+    <span className="foldling-perch" data-foldling-room={view} data-foldling-position={activeDock?.dataset.foldlingDock || (view === 'home' ? 'home-trail' : usesPagePerch ? 'my-work-trail' : 'title')}>
       <span className="foldling-arrival" key={view}>
         <span className="foldling-note" ref={characterGroup} data-speaking={speaking ? '' : undefined}
           data-dragging={offset ? '' : undefined}
@@ -252,8 +254,8 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
     </span>
   );
   const docked = activeDock ? createPortal(ornament, activeDock) : null;
-  if (view === 'home') return <>
-    {!activeDock && createPortal(ornament, homePerch)}
+  if (usesPagePerch) return <>
+    {!activeDock && createPortal(ornament, pagePerch)}
     {docked}
   </>;
   return <span className="foldling-header-space" ref={header}>

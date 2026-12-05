@@ -7,6 +7,7 @@ import { useAppearance } from './appearance.js';
 import { fmtMinutes } from './lib.js';
 import { Avatar, Icon, Modal, Toasts } from './components/ui.jsx';
 import FoldlingPerch from './components/FoldlingPerch.jsx';
+import { isWindowsFoldlingDesktop } from './components/foldling-surface.js';
 import TaskDrawer from './components/TaskDrawer.jsx';
 import FocusMode from './components/FocusMode.jsx';
 import { ShortcutsSheet } from './components/Guides.jsx';
@@ -74,6 +75,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   const [shortcuts, setShortcuts] = useState(false);
   const [help, setHelp] = useState(false);
   const [homePerch, setHomePerch] = useState(null);
+  const [workPerch, setWorkPerch] = useState(null);
   useEffect(() => { const h = () => setHelp(true); window.addEventListener('qc:help', h); return () => window.removeEventListener('qc:help', h); }, []);
   const [projectModal, setProjectModal] = useState(null);
   const toggleTheme = useCallback(() => setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'), [setTheme]);
@@ -153,6 +155,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
 
   let body;
   const projectTab = route.tab || 'tasks';
+  const useWorkPerch = route.view === 'my' && isWindowsFoldlingDesktop();
   if (route.view === 'project' && projects[route.id] && projectTab === 'overview') body = <ProjectOverview project={projects[route.id]} onQuickAdd={openQuickAdd} />;
   else if (scope) body = <TasksView key={scope.key} scope={scope} defaultView={route.view === 'my' ? 'list' : 'board'} defaultGroup={route.view === 'my' || route.view === 'person' ? 'due' : 'status'} onQuickAdd={(p) => openQuickAdd({ ...scopePreset(route, me), ...p })} />;
   else if (route.view === 'inbox') body = <Inbox />;
@@ -197,7 +200,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
               </h1>}
               {header[1] && <div className="sub">{header[1]}</div>}
             </div>
-            <FoldlingPerch homePerch={homePerch} view={route.view === 'notebooks' && (route.id || route.page) ? null : route.view} suspended={!!(openTaskId || focusTaskId || quickAdd || palette || projectModal || shortcuts || help)} />
+            <FoldlingPerch homePerch={homePerch} workPerch={useWorkPerch ? workPerch : undefined} view={route.view === 'notebooks' && (route.id || route.page) ? null : route.view} suspended={!!(openTaskId || focusTaskId || quickAdd || palette || projectModal || shortcuts || help)} />
           </div>
           {route.view === 'project' && projects[route.id] && (
             <div className="seg page-tabs">
@@ -218,7 +221,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
         <VersionBanner />
         <NotifyPrompt />
         <PageTip view={route.view} />
-        <ErrorBoundary key={route.view + (['notebooks', 'messages'].includes(route.view) ? '' : route.id || '')}><div className="view-enter">{body}</div></ErrorBoundary>
+        <ErrorBoundary key={route.view + (['notebooks', 'messages'].includes(route.view) ? '' : route.id || '')}><div className="view-enter">{useWorkPerch && <div className="work-foldling-stop" ref={setWorkPerch} />}{body}</div></ErrorBoundary>
       </main>
       {openTaskId && !focusTaskId && <TaskDrawer key={openTaskId} id={openTaskId} onClose={() => setOpenTaskId(null)} />}
       {focusTaskId && <FocusMode key={focusTaskId} id={focusTaskId} onClose={() => setFocusTaskId(null)} />}

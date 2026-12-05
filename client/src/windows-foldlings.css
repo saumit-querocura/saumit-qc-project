@@ -37,7 +37,7 @@
     overflow-wrap: anywhere;
   }
   :root[data-windows-foldlings] .foldling-quote b { font-weight: 800; }
-  :root[data-windows-foldlings]:has([role=dialog], [role=alertdialog], .chat.has-open, :is(input,textarea,select,[contenteditable]:not([contenteditable="false"])):focus) .foldling-perch {
+  :root[data-windows-foldlings]:has([role=dialog], [role=alertdialog], .chat.has-open, :is(input:not([type=checkbox],[type=radio],[type=button],[type=submit]),textarea,[contenteditable]:not([contenteditable="false"])):focus) .foldling-perch {
     visibility: hidden;
   }
   :root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .home-foldling-stop:not(:empty) {
