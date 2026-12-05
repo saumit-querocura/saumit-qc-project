@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AgramTheme" parent="AgramBaseTheme">
+    <style name="AgramTheme" parent="AgramModernBars">
         <item name="android:windowSplashScreenBackground">@color/agram_system_bar</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/agram_icon</item>
     </style>
