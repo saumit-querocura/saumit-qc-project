@@ -46,6 +46,10 @@ jobs:
           AGRAM_ANDROID_STORE_PASSWORD: ${{ secrets.AGRAM_ANDROID_DIRECT_KEYSTORE_PASSWORD }}
           AGRAM_ANDROID_KEY_PASSWORD: ${{ secrets.AGRAM_ANDROID_DIRECT_KEYSTORE_PASSWORD }}
           AGRAM_ANDROID_KEY_ALIAS: agram-direct
+          AGRAM_FCM_PROJECT_ID: ${{ vars.AGRAM_FCM_PROJECT_ID }}
+          AGRAM_FCM_APP_ID: ${{ vars.AGRAM_FCM_APP_ID }}
+          AGRAM_FCM_SENDER_ID: ${{ vars.AGRAM_FCM_SENDER_ID }}
+          AGRAM_FCM_API_KEY: ${{ secrets.AGRAM_FCM_API_KEY }}
         run: |
           set -euo pipefail
           [[ -n "$DIRECT_KEYSTORE" && -n "$AGRAM_ANDROID_STORE_PASSWORD" ]]
@@ -88,7 +92,11 @@ jobs:
           target: google_apis_playstore
           arch: x86_64
           disable-animations: true
-          script: bash android/scripts/smoke.sh Agram-Android-${{ steps.meta.outputs.version }}.apk com.querocura.agram
+          script: >-
+            if [ -n "$AGRAM_FCM_PROJECT_ID" ]; then bash android/scripts/smoke-native.sh Agram-Android-${{ steps.meta.outputs.version }}.apk com.querocura.agram;
+            else bash android/scripts/smoke.sh Agram-Android-${{ steps.meta.outputs.version }}.apk com.querocura.agram; fi
+        env:
+          AGRAM_FCM_PROJECT_ID: ${{ vars.AGRAM_FCM_PROJECT_ID }}
       - uses: actions/upload-artifact@v4
         with:
           name: Agram-Android-Website
