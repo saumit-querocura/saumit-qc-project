@@ -92,8 +92,10 @@ test.describe('phone task creation', () => {
     const complete = drawer.getByRole('button', { name: 'Mark complete' });
     for (const control of [close, complete, actions.getByRole('button', { name: 'Focus', exact: true })]) {
       const box = await control.boundingBox();
-      expect(box.width).toBeGreaterThanOrEqual(44);
-      expect(box.height).toBeGreaterThanOrEqual(44);
+      // Chromium's transformed bounds can report 43.999996 for a 44px control.
+      const geometryEpsilon = 0.01;
+      expect(box.width + geometryEpsilon).toBeGreaterThanOrEqual(44);
+      expect(box.height + geometryEpsilon).toBeGreaterThanOrEqual(44);
       expect(box.x + box.width).toBeLessThanOrEqual(321);
     }
     const more = actions.getByRole('button', { name: 'More', exact: true });
