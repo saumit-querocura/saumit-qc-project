@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import FoldlingDock from '../components/FoldlingDock.jsx';
+import OrbitBuddy from '../components/OrbitBuddy.jsx';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { holidayOn, offDay } from '../holidays.js';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
@@ -40,9 +42,9 @@ export default function TasksView({ scope, defaultView = 'board', defaultGroup =
   const view = requestedView === 'timeline' && !timelineAllowed ? 'list' : requestedView;
 
   return (
-    <div className="content flush">
+    <div className={`content flush task-view ${view === 'board' ? 'task-board-view' : ''}`}>
       <FilterBar filters={filters} setFilters={setFilters} hide={scope.hide || []}>
-        {!scope.initial && <button className="btn ghost sm adv" onClick={() => setSaving(true)} title="Save these filters as a view in the sidebar"><Icon name="star" size={13} /> Save view</button>}
+        {!scope.initial && <button className="btn ghost sm adv task-save-view" onClick={() => setSaving(true)} title="Save these filters as a view in the sidebar" aria-label="Save view"><Icon name="star" size={16} /> <span>Save view</span></button>}
         <div className="seg view-seg" role="group" aria-label="View">
           {[['board', 'Board'], ['list', 'List'], ['calendar', 'Calendar'], ...(timelineAllowed ? [['timeline', 'Timeline']] : [])].map(([v, l]) => (
             <button key={v} aria-pressed={view === v} className={`${view === v ? 'on' : ''} ${v === 'timeline' ? 'adv' : ''}`} onClick={() => setFilters({ ...filters, view: v })} title={`${l} view`}><Icon name={v} size={14} /><span>{l}</span></button>
@@ -64,6 +66,45 @@ function Board({ tasks, onQuickAdd }) {
   const { setOpenTaskId, updateTask } = useStore();
   const [drag, setDrag] = useState(null); // task id
   const [over, setOver] = useState(null); // { status, before }
+  const boardRef = useRef(null);
+  const boardId = useId();
+  const [activeLane, setActiveLane] = useState(STATUSES[0].id);
+
+  const syncLane = () => {
+    const board = boardRef.current;
+    if (!board || board.clientWidth >= board.scrollWidth) return;
+    const style = getComputedStyle(board);
+    const rtl = style.direction === 'rtl';
+    const side = rtl ? 'right' : 'left';
+    const gap = parseFloat(style.paddingInlineStart) || 0;
+    const edge = board.getBoundingClientRect()[side] + (rtl ? -gap : gap);
+    let match = null;
+    let closest = Infinity;
+    for (const lane of board.children) {
+      const distance = Math.abs(lane.getBoundingClientRect()[side] - edge);
+      if (distance < closest) { closest = distance; match = lane.dataset.status; }
+    }
+    if (match) setActiveLane(match);
+  };
+  const jumpToLane = (status) => {
+    const board = boardRef.current;
+    const lane = document.getElementById(`${boardId}-${status}`);
+    if (!board || !lane) return;
+    const style = getComputedStyle(board);
+    const rtl = style.direction === 'rtl';
+    const side = rtl ? 'right' : 'left';
+    const gap = parseFloat(style.paddingInlineStart) || 0;
+    // Move only the horizontal board, not the page or any card's vertical scroller.
+    const edge = board.getBoundingClientRect()[side] + (rtl ? -gap : gap);
+    board.scrollBy({ left: lane.getBoundingClientRect()[side] - edge, behavior: 'auto' });
+  };
+  useEffect(() => {
+    const board = boardRef.current;
+    if (!board || typeof ResizeObserver !== 'function') return undefined;
+    const observer = new ResizeObserver(syncLane);
+    observer.observe(board);
+    return () => observer.disconnect();
+  }, []);
   const columns = useMemo(() => {
     const m = Object.fromEntries(STATUSES.map((s) => [s.id, []]));
     for (const t of tasks) m[t.status]?.push(t);
@@ -89,38 +130,60 @@ function Board({ tasks, onQuickAdd }) {
   };
 
   return (
-    <div className="board">
-      {STATUSES.map((s) => (
-        <div
-          key={s.id}
-          className={`column ${over?.status === s.id ? 'drop' : ''}`}
-          onDragOver={(e) => { e.preventDefault(); if (!e.target.closest('.card') && over?.status !== s.id) setOver({ status: s.id, before: null }); }}
-          onDrop={(e) => { e.preventDefault(); drop(s.id); }}
-        >
-          <div className="column-h">
-            <i className="dot" style={{ background: s.color, borderRadius: '50%' }} />
-            {s.label} <span className="n">{columns[s.id].length}</span>
-            <button className="icon-btn" title={`Add to ${s.label}`} onClick={() => onQuickAdd({ status: s.id })}><Icon name="plus" size={15} /></button>
+    <>
+      <div className="board-lane-nav" role="group" aria-label="Board status columns">
+        {STATUSES.map((s) => (
+          <button key={s.id} type="button" onClick={() => jumpToLane(s.id)}
+            aria-current={s.id === activeLane ? 'true' : undefined}
+            aria-controls={`${boardId}-${s.id}`}>
+            <span className="lane-nav-label">{s.label}</span>
+            <span className="lane-nav-count">{columns[s.id].length}</span>
+          </button>
+        ))}
+      </div>
+      <div className="board" ref={boardRef} onScroll={syncLane}>
+        {STATUSES.map((s) => (
+          <div
+            key={s.id}
+            id={`${boardId}-${s.id}`}
+            data-status={s.id}
+            role="region"
+            aria-labelledby={`${boardId}-${s.id}-label`}
+            style={{ '--lane-color': s.color }}
+            className={`column ${over?.status === s.id ? 'drop' : ''}`}
+            onDragOver={(e) => { e.preventDefault(); if (!e.target.closest('.card') && over?.status !== s.id) setOver({ status: s.id, before: null }); }}
+            onDrop={(e) => { e.preventDefault(); drop(s.id); }}
+          >
+            <div className="column-h">
+              <i className="dot" style={{ background: s.color, borderRadius: '50%' }} />
+              <span className="column-label" id={`${boardId}-${s.id}-label`}>{s.label}</span>
+              <span className="n">{columns[s.id].length}</span>
+              <button className="icon-btn" title={`Add to ${s.label}`} onClick={() => onQuickAdd({ status: s.id })}><Icon name="plus" size={15} /></button>
+            </div>
+            <div className="column-b">
+              {columns[s.id].map((t) => (
+                <TaskCard
+                  key={t.id} task={t} onOpen={setOpenTaskId} draggable
+                  className={`${drag === t.id ? 'dragging' : ''} ${over?.before === t.id && drag !== t.id ? 'drop-before' : ''}`}
+                  onDragStart={(e) => { setDrag(t.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(t.id)); }}
+                  onDragEnd={() => { setDrag(null); setOver(null); }}
+                />
+              )).map((el, i) => (
+                <div key={el.key} onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); const t = columns[s.id][i]; const after = e.clientY > e.currentTarget.getBoundingClientRect().top + e.currentTarget.offsetHeight / 2; const before = after ? columns[s.id][i + 1]?.id || null : t.id; if (over?.status !== s.id || over?.before !== before) setOver({ status: s.id, before }); }}>
+                  {el}
+                </div>
+              ))}
+              {!columns[s.id].length && <div className="hint column-empty">
+                <span className="board-empty-desktop">Drop tasks here</span>
+                <span className="board-empty-phone"><OrbitBuddy kind="board" />No tasks in this column</span>
+              </div>}
+              <FoldlingDock id={`lane-${s.id}`} compact />
+              <button className="add-inline" onClick={() => onQuickAdd({ status: s.id })}><Icon name="plus" size={14} /> Add task</button>
+            </div>
           </div>
-          <div className="column-b">
-            {columns[s.id].map((t) => (
-              <TaskCard
-                key={t.id} task={t} onOpen={setOpenTaskId} draggable
-                className={`${drag === t.id ? 'dragging' : ''} ${over?.before === t.id && drag !== t.id ? 'drop-before' : ''}`}
-                onDragStart={(e) => { setDrag(t.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(t.id)); }}
-                onDragEnd={() => { setDrag(null); setOver(null); }}
-              />
-            )).map((el, i) => (
-              <div key={el.key} onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); const t = columns[s.id][i]; const after = e.clientY > e.currentTarget.getBoundingClientRect().top + e.currentTarget.offsetHeight / 2; const before = after ? columns[s.id][i + 1]?.id || null : t.id; if (over?.status !== s.id || over?.before !== before) setOver({ status: s.id, before }); }}>
-                {el}
-              </div>
-            ))}
-            {!columns[s.id].length && <div className="hint" style={{ textAlign: 'center', padding: '18px 0' }}>Drop tasks here</div>}
-            <button className="add-inline" onClick={() => onQuickAdd({ status: s.id })}><Icon name="plus" size={14} /> Add task</button>
-          </div>
-        </div>
-      ))}
-    </div>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -178,7 +241,7 @@ function ListView({ tasks, filters, setFilters, defaultGroup }) {
           </select>
         </label>
       </div>
-      <div className="panel list-panel">
+      {tasks.length ? <div className="panel list-panel">
         <table className="table">
           <thead>
             <tr>
@@ -211,10 +274,10 @@ function ListView({ tasks, filters, setFilters, defaultGroup }) {
                 ))}
               </Group>
             ))}
-            {!tasks.length && <tr><td colSpan={7}><div className="empty"><b>No tasks match</b>Try clearing filters or add a new task.</div></td></tr>}
           </tbody>
         </table>
-      </div>
+      </div> : <div className="panel list-panel"><div className="empty"><b>No tasks match</b>Try clearing filters or add a new task.</div></div>}
+      <FoldlingDock id="list-shelf" />
       {sel.length > 0 && (
         <div className="bulkbar">
           <b>{sel.length} selected</b>
@@ -451,6 +514,7 @@ function Timeline({ tasks }) {
             })}
           </div>
         ))}
+        <FoldlingDock id="timeline-tail" />
         {!groups.length && <div className="empty"><b>Nothing scheduled</b>Give tasks a start or due date to see them on the timeline.</div>}
       </div>
     </div>

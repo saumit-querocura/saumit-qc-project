@@ -1,0 +1,200 @@
+/* Status navigator is a phone affordance; desktop keeps its multi-column board. */
+.board-lane-nav, .board-empty-phone { display: none; }
+.board .column-empty { text-align: center; padding: 18px 0; }
+
+@media (max-width: 820px) {
+  .workspace-shell .task-board-view {
+    --lane-width: min(86vw, 390px);
+  }
+  .task-board-view .board-lane-nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 3px;
+    margin: 9px var(--workspace-gutter) 4px;
+    padding: 4px;
+    flex: none;
+    border: 1px solid var(--phone-rule);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  .board-lane-nav button {
+    position: relative;
+    min-width: 0;
+    min-height: 46px;
+    padding: 5px 1px;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 2px;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font: 700 calc(10.5px * var(--fs, 1))/1.15 var(--font);
+    overflow-wrap: anywhere;
+  }
+  .board-lane-nav button[aria-current=true] {
+    color: var(--text);
+    background: var(--phone-accent-glass);
+    border-color: var(--phone-rule);
+  }
+  .board-lane-nav button:focus-visible { outline-offset: -2px; }
+  .board-lane-nav .lane-nav-count {
+    color: var(--accent);
+    font: 700 calc(13px * var(--fs, 1))/1.05 var(--display);
+    font-variant-numeric: tabular-nums;
+  }
+  .workspace-shell .task-board-view .board {
+    gap: 10px;
+    grid-auto-columns: var(--lane-width);
+    padding-block: 8px 14px;
+    padding-inline-start: var(--workspace-gutter);
+    padding-inline-end: max(var(--workspace-gutter), calc(100% - var(--lane-width) - var(--workspace-gutter)));
+    scroll-padding-inline-start: var(--workspace-gutter);
+    overscroll-behavior-x: contain;
+  }
+  .workspace-shell .task-board-view .column {
+    min-width: 0;
+    border: 1px solid var(--phone-rule);
+    border-radius: 15px;
+    background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+    box-shadow: none;
+  }
+  .workspace-shell .task-board-view .column.drop { border-style: dashed; border-color: var(--accent); }
+  .workspace-shell .task-board-view .column-h {
+    margin-inline: 10px;
+    min-height: 56px;
+    padding: 3px 0;
+    border-block-end: 1px solid var(--phone-rule);
+    font-size: calc(17px * var(--fs, 1));
+    letter-spacing: -.025em;
+  }
+  .task-board-view .column-h .column-label { min-width: 0; overflow-wrap: anywhere; }
+  .task-board-view .column-h .dot { flex: none; }
+  .task-board-view .column-h .n {
+    margin-inline-start: 1px;
+    background: var(--surface);
+    border: 1px solid var(--phone-rule);
+    border-radius: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .workspace-shell .task-board-view .column-h .icon-btn {
+    width: 44px; height: 44px; flex: 0 0 44px;
+    color: var(--accent);
+    border-radius: 9px;
+  }
+  .workspace-shell .task-board-view .column-b {
+    min-height: 0;
+    padding: 8px 9px 10px;
+    gap: 8px;
+  }
+  .board .board-empty-desktop { display: none; }
+  .board .board-empty-phone { display: inline; }
+  .workspace-shell .task-board-view .board .card {
+    min-width: 0;
+    padding: 10px 11px;
+    gap: 7px;
+    border: 1px solid var(--phone-rule);
+    border-radius: 11px;
+    box-shadow: 0 3px 10px -8px color-mix(in srgb, var(--text) 45%, transparent);
+    transform: none;
+  }
+  .workspace-shell .task-board-view .board .card:hover { transform: none; }
+  .task-board-view .board .card .title {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    text-align: start;
+    font-size: calc(15px * var(--fs, 1));
+    line-height: 1.27;
+    overflow-wrap: anywhere;
+  }
+  .task-board-view .board .card .foot { flex-wrap: wrap; gap: 5px; }
+  .task-board-view .board .card .foot :is(.chip, .moved-badge), .task-board-view .board .card-proj {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .task-board-view .board .card.done { opacity: 1; }
+  .task-board-view .board .card.done .title { text-decoration: none; }
+  .task-board-view .column .add-inline {
+    min-height: 44px;
+    border-radius: 8px;
+    border: 1px dashed var(--line-strong);
+    color: var(--text);
+  }
+
+  /* Press feedback follows the workspace theme, not a generic Android flash.
+     Keep focus outlines and don't animate layout on tap. */
+  .workspace-shell :is(.tabbar, .phone-workspace, .filterbar, .board-lane-nav, .task-board-view, .home, .chat) :is(button, .task-link) {
+    -webkit-tap-highlight-color: var(--phone-accent-glass);
+  }
+  .workspace-shell :is(.tabbar, .filterbar, .board-lane-nav, .task-board-view, .home, .chat) :is(.icon-btn, .btn:not(.primary), .add-inline):active {
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
+  .workspace-shell .board-lane-nav button:active, .workspace-shell .task-board-view .board .card:active {
+    background: var(--phone-accent-glass);
+  }
+}
+@media (max-width: 820px) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduce-motion]) .workspace-shell .task-board-view .board { scroll-behavior: smooth; }
+}
+@media (max-width: 820px) and (forced-colors: active) {
+  .board-lane-nav button[aria-current=true] { border-color: Highlight; }
+}
+
+.pt-board-phone { display: none; }
+@media (max-width: 820px) {
+  .workspace-shell .page-tip[data-tip-view=all] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 6px 8px 6px 10px;
+    align-items: center;
+    gap: 6px;
+    box-shadow: none;
+  }
+  .workspace-shell .page-tip[data-tip-view=all] :is(.pt-icon, .pt-default-copy) { display: none; }
+  .workspace-shell .page-tip[data-tip-view=all] .pt-board-phone { display: block; }
+  .workspace-shell .page-tip[data-tip-view=all] button { min-height: 44px; }
+  .workspace-shell .task-view .filterbar {
+    gap: 6px;
+    padding-block: 5px 8px;
+  }
+  .task-view .filterbar .search-box {
+    min-width: min(130px, 37vw);
+    flex: 1;
+    min-height: 44px;
+  }
+  .task-view .filterbar .search-box input { font-size: max(16px, calc(13px * var(--fs, 1))); }
+  .task-view .filterbar .filterbar-spacer { display: none; }
+  .task-view .filterbar .task-save-view {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .task-view .filterbar .task-save-view > span { display: none; }
+  .task-view .filterbar .view-seg {
+    display: flex;
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+  .task-view .view-seg button { flex: 1 1 0; min-width: 0; padding-inline: 2px; justify-content: center; }
+  .task-view .view-seg button > svg { display: none; }
+  .task-view .view-seg button > span { display: block; overflow-wrap: anywhere; }
+  .workspace-shell .task-board-view .board .column[data-status] { border-block-start-color: var(--lane-color); }
+}
+
+@media (max-width: 820px) and (pointer: coarse) {
+  :where(.workspace-shell, .modal-wrap, .drawer, .events-modal)
+  :is(.btn, .icon-btn, .seg > button, .task-link, .add-inline) {
+    touch-action: manipulation;
+  }
+  :where(.workspace-shell, .modal-wrap, .drawer, .events-modal)
+  :is(.btn, .icon-btn, .seg > button):not(:disabled):active {
+    outline: 1px solid currentColor;
+    outline-offset: -2px;
+  }
+  :where(.workspace-shell, .modal-wrap, .drawer, .events-modal)
+  :is(.btn, .icon-btn, .seg > button):focus-visible {
+    outline-offset: -2px;
+  }
+}

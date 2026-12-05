@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AgramModernBars" parent="AgramBaseTheme">
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+    <style name="AgramTheme" parent="AgramModernBars" />
+</resources>

@@ -274,7 +274,482 @@ test('phone conversation filters and keyboard-safe search do not change desktop'
   await expect(chats.getByRole('button', { name: /Everyone/ })).toBeVisible();
   await filters.getByRole('button', { name: 'Unread' }).tap();
   await expect(chats.getByText('You’re all caught up')).toBeVisible();
+  const buddy = chats.locator('.chat-list-empty .orbit-buddy');
+  await expect(buddy).toBeVisible();
+  await expect(buddy).toHaveAttribute('aria-hidden', 'true');
+  await expect(buddy).toHaveAttribute('data-character', 'pip');
+  await expect(buddy).toHaveCSS('animation-name', 'none');
+  await expect(filters.getByRole('button', { name: 'Unread' })).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: info.outputPath('agram-play-messages.png'), animations: 'disabled', style: '* { -webkit-tap-highlight-color: transparent !important; }' });
+  await chats.getByRole('textbox', { name: 'Search chats' }).fill('no matching name');
+  await expect(chats.getByText('No chats match')).toBeVisible();
+  await expect(buddy).toHaveCount(0);
+  await chats.getByRole('textbox', { name: 'Search chats' }).fill('');
   await page.setViewportSize({ width: 1366, height: 800 });
   await expect(filters).toBeHidden();
   await expect(chats.getByRole('button', { name: /Riya Joshi/ })).toBeVisible();
+});
+
+test.describe('mobile sign-in arrival', () => {
+  test.use({ viewport: { width: 320, height: 635 }, reducedMotion: 'reduce' });
+
+  test('compact sign-in stays readable, scrolls and keeps recovery reachable', async ({ page }, info) => {
+    await page.goto(base + '/app');
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+    await expect(page.locator('.auth-orbit')).toBeVisible();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(page.locator('.auth-orbit-mark img')).toHaveCSS('animation-name', 'none');
+    const locale = page.getByRole('combobox', { name: 'Language' });
+    await expect(locale).toHaveCSS('color', 'rgb(242, 246, 255)');
+    await expect(locale).toHaveCSS('background-color', 'rgb(32, 43, 81)');
+    expect(await fits(page, '.auth-tools')).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await page.screenshot({ path: info.outputPath('agram-android-sign-in.png'), animations: 'disabled', fullPage: true });
+
+    await page.setViewportSize({ width: 320, height: 360 });
+    await expect(page.locator('.auth-orbit')).toBeHidden();
+    await page.getByLabel('Email', { exact: true }).fill('tester@test.invalid');
+    await page.getByRole('button', { name: 'Forgot password?' }).tap();
+    await expect(page.getByRole('button', { name: 'Back to sign in' })).toBeVisible();
+    await page.getByRole('button', { name: 'Back to sign in' }).tap();
+    await page.getByRole('button', { name: 'Create an account' }).tap();
+    await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).tap();
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  });
+});
+
+test('the phone workspace keeps real priorities and the main dock within reach', async ({ page, request }, info) => {
+  const { teamHeaders } = await init(page, request);
+  await page.addInitScript(() => {
+    localStorage.setItem('qc.welcomeMotionPaused', '1');
+  });
+  const appBootstrap = await (await request.get(base + '/api/bootstrap', { headers: teamHeaders })).json();
+  const today = new Date();
+  const ymd = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
+  const taskTitle = 'Review the launch brief';
+  const task = await request.post(base + '/api/tasks', {
+    headers: teamHeaders,
+    data: { title: taskTitle, assignee_ids: [appBootstrap.me.id], due_date: ymd }
+  });
+  expect(task.ok()).toBeTruthy();
+  await page.goto(base + '/app');
+  const nav = page.getByRole('navigation', { name: 'Main', exact: true });
+  await expect(nav.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.home-hero .lede')).toHaveText('1 task is due today.');
+  await expect(page.getByRole('progressbar', { name: 'Daily progress' })).toBeVisible();
+  await expect(page.getByRole('button', { name: taskTitle })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('agram-workspace-home.png'), animations: 'disabled' });
+
+  await page.setViewportSize({ width: 320, height: 650 });
+  const glance = page.getByRole('region', { name: 'At a glance' });
+  expect(await glance.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await fits(page, '.tabbar')).toBe(true);
+  await glance.getByRole('button', { name: /Messages/ }).tap();
+  await expect(nav.getByRole('button', { name: 'Messages', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('button', { name: 'Groups', exact: true })).toBeVisible();
+  await nav.getByRole('button', { name: 'More' }).tap();
+  const menu = page.getByRole('dialog', { name: 'Explore workspace' });
+  await expect(menu.getByRole('heading', { name: 'Account & support' })).toBeVisible();
+  await menu.getByRole('button', { name: 'Close' }).tap();
+  await expect(nav.getByRole('button', { name: 'More' })).toBeFocused();
+
+  // The artwork should appear only once actual work reaches the daily goal, and stay still in Reduce Motion.
+  const { id } = await task.json();
+  for (const [i, taskId] of [id, null, null].entries()) {
+    const seed = taskId || (await (await request.post(base + '/api/tasks', {
+      headers: teamHeaders, data: { title: `Completed fixture ${i}`, assignee_ids: [appBootstrap.me.id] }
+    })).json()).id;
+    expect((await request.patch(base + '/api/tasks/' + seed, { headers: teamHeaders, data: { status: 'done' } })).ok()).toBeTruthy();
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(base + '/app');
+  await expect(page.getByRole('progressbar', { name: 'Daily progress' })).toHaveAttribute('aria-valuenow', '3');
+  const goal = page.locator('.welcome-goal');
+  await expect(goal).toContainText('Goal reached');
+  await expect(goal.locator('.goal-buddy')).toBeVisible();
+  await expect(goal.locator('.goal-buddy')).toHaveAttribute('data-character', 'comet');
+  await expect(goal.locator('.goal-buddy')).toHaveCSS('animation-name', 'none');
+  await expect(page.locator('.empty-art .orbit-buddy-mobile')).toBeVisible();
+  await expect(page.locator('.empty-art .orbit-buddy-mobile')).toHaveAttribute('data-character', 'orbit');
+  await page.setViewportSize({ width: 390, height: 840 });
+  await page.screenshot({ path: info.outputPath('agram-play-goal.png'), animations: 'disabled' });
+
+  await page.getByRole('button', { name: 'Plan my day' }).tap();
+  const planBuddy = page.locator('.empty-art .orbit-buddy[data-buddy="plan"]');
+  await expect(planBuddy).toBeVisible();
+  await expect(planBuddy).toHaveAttribute('data-character', 'sprig');
+  await expect(page.locator('.myday-head')).not.toContainText('Planned work');
+  await expect(page.locator('.myday-meters .meter')).toHaveCount(1);
+  await expect(page.getByText('Nothing planned yet')).toBeVisible();
+  await page.locator('.myday-grid > section').screenshot({ path: info.outputPath('agram-warm-my-day.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: 'See suggestions' }).tap();
+  await expect(page.getByRole('heading', { name: 'Suggestions', exact: true })).toBeFocused();
+
+  await nav.getByRole('button', { name: 'More' }).tap();
+  await page.getByRole('dialog', { name: 'Explore workspace' }).getByRole('button', { name: 'Inbox', exact: true }).tap();
+  await expect(page.locator('.empty-art .orbit-buddy[data-buddy="mail"]')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Open settings' }).tap();
+  const preference = page.getByRole('checkbox', { name: /Playful details/ });
+  await expect(preference).toBeChecked();
+  await preference.uncheck();
+  await expect(page.locator('html')).toHaveAttribute('data-no-playful', '');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-no-playful', '');
+  await nav.getByRole('button', { name: 'Home', exact: true }).tap();
+  await page.getByRole('button', { name: 'Plan my day' }).tap();
+  await expect(planBuddy).toBeHidden();
+  await page.setViewportSize({ width: 320, height: 650 });
+  expect(await page.locator('.myday-head').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await expect(page.getByRole('button', { name: 'See suggestions' })).toBeVisible();
+  await expect(page.locator('.empty-art .orbit-buddy-fallback')).toBeVisible();
+  await expect(page.getByText('Nothing planned yet')).toBeVisible();
+
+  const plannedTitles = ['Draft the outline', 'Review the final slides'];
+  for (const title of plannedTitles) {
+    const entry = await request.post(base + '/api/tasks', {
+      headers: teamHeaders, data: { title, assignee_ids: [appBootstrap.me.id] }
+    });
+    expect(entry.ok()).toBeTruthy();
+    const added = await request.post(base + '/api/my-day', {
+      headers: teamHeaders, data: { day: ymd, task_id: (await entry.json()).id }
+    });
+    expect(added.ok()).toBeTruthy();
+  }
+  await page.goto(base + '/app');
+  await page.getByRole('button', { name: 'Plan my day' }).tap();
+  const rowTitles = page.locator('.plan-list .plan-title');
+  await expect(rowTitles).toHaveText(plannedTitles);
+  await page.getByRole('button', { name: 'Reorder tasks' }).tap();
+  const earlier = page.getByRole('button', { name: 'Move Review the final slides earlier' });
+  expect((await earlier.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await earlier.tap();
+  await expect(rowTitles).toHaveText([...plannedTitles].reverse());
+  await expect(earlier).toHaveAttribute('aria-disabled', 'true');
+  expect(await page.locator('.myday .plan-list').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.goto(base + '/app');
+  await page.getByRole('button', { name: 'Plan my day' }).tap();
+  await expect(rowTitles).toHaveText([...plannedTitles].reverse());
+
+});
+
+test('phone board status controls track scrolling and open the right task', async ({ page, request }, info) => {
+  const { teamHeaders } = await init(page, request);
+  await page.setViewportSize({ width: 360, height: 790 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const labels = ['Prepare the launch brief', 'Review final copy', 'Ship the Android update', 'Send the handover notes'];
+  const { me } = await (await request.get(base + '/api/bootstrap', { headers: teamHeaders })).json();
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  const due = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  for (const [i, status] of ['todo', 'in_progress', 'done', 'todo'].entries()) {
+    expect((await request.post(base + '/api/tasks', {
+      headers: teamHeaders, data: { title: labels[i], status, due_date: due, assignee_ids: [me.id] }
+    })).ok()).toBeTruthy();
+  }
+  await page.goto(base + '/app');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).tap();
+  await page.getByRole('dialog', { name: 'Explore workspace' }).getByRole('button', { name: 'Team board' }).tap();
+  const board = page.locator('.board');
+  const lanes = page.getByRole('group', { name: 'Board status columns' });
+  await expect(lanes.getByRole('button', { name: /Backlog 0/ })).toHaveAttribute('aria-current', 'true');
+  const backlog = page.getByRole('region', { name: 'Backlog' });
+  await expect(backlog.getByText('No tasks in this column')).toBeVisible();
+  await expect(backlog.locator('.orbit-buddy')).toHaveAttribute('aria-hidden', 'true');
+  await expect(backlog.locator('.orbit-buddy')).toHaveAttribute('data-character', 'stack');
+  await page.screenshot({ path: info.outputPath('agram-play-board.png'), animations: 'disabled' });
+
+  const todo = lanes.getByRole('button', { name: /To do 2/ });
+  await todo.tap();
+  await expect(todo).toHaveAttribute('aria-current', 'true');
+  const todoLane = page.getByRole('region', { name: 'To do', exact: true });
+  const quickAdd = todoLane.getByTitle('Add to To do');
+  expect((await quickAdd.boundingBox()).width).toBeGreaterThanOrEqual(44);
+  const search = page.getByRole('textbox', { name: 'Search tasks' });
+  expect((await search.boundingBox()).width).toBeGreaterThan(120);
+  await page.screenshot({ path: info.outputPath('agram-android-team-board.png'), animations: 'disabled' });
+
+  const done = lanes.getByRole('button', { name: /^Done 1$/ });
+  await done.tap();
+  await expect(done).toHaveAttribute('aria-current', 'true');
+  await page.getByRole('region', { name: 'Done', exact: true }).getByRole('button', { name: labels[2] }).tap();
+  await expect(page.getByRole('dialog', { name: `Task ${labels[2]}` })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await board.evaluate(el => { el.scrollLeft = 0; });
+  await expect(lanes.getByRole('button', { name: /Backlog 0/ })).toHaveAttribute('aria-current', 'true');
+
+  await page.getByRole('textbox', { name: 'Search tasks' }).fill('final copy');
+  await expect(lanes.getByRole('button', { name: /To do 0/ })).toBeVisible();
+  await expect(lanes.getByRole('button', { name: /In progress 1/ })).toBeVisible();
+  await page.setViewportSize({ width: 1366, height: 800 });
+  await expect(lanes).toBeHidden();
+});
+
+test('Foldlings visit quietly on phone pages, respect focus and keep a shared cooldown', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await init(page, request);
+  await page.clock.install();
+  await page.goto(base + '/app');
+  const nav = page.getByRole('navigation', { name: 'Main', exact: true });
+  const perch = page.locator('.foldling-perch');
+  const quote = perch.locator('.foldling-quote');
+  await expect(page.locator('.home-foldling-stop [data-character-name=Veylo]')).toBeVisible();
+  await nav.getByRole('button', { name: 'My work', exact: true }).tap();
+  await expect(perch).toHaveAttribute('data-foldling-room', 'my');
+  await expect(perch.locator('[data-character=orbit]')).toBeVisible();
+  await expect(perch.locator('.foldling-air')).toHaveCSS('animation-name', 'living-hover');
+  await expect(perch.locator('.foldling-air')).toHaveCSS('animation-iteration-count', 'infinite');
+  await expect(perch.locator('.face-eye-open').first()).toHaveCSS('animation-name', 'living-blink');
+  await expect(quote).toHaveCount(0);
+  const header = page.locator('.topbar');
+  expect(await fits(page, '.list-panel > .empty')).toBeTruthy();
+  const before = await header.evaluate(el => el.getBoundingClientRect().height);
+  await page.clock.fastForward(12000);
+  await expect(quote).toContainText('Veylo');
+  await expect(perch).toHaveAttribute('data-foldling-position', 'list-shelf');
+  await expect(page.locator('.topbar .foldling-perch')).toHaveCount(0);
+  await expect(perch.locator('svg')).toHaveCSS('animation-name', 'foldling-gesture');
+  await expect(perch.locator('.foldling-air')).toHaveCSS('animation-name', 'living-hover');
+  expect(await header.evaluate(el => el.getBoundingClientRect().height)).toBeCloseTo(before, 0);
+  expect(await fits(page, '.foldling-quote')).toBeTruthy();
+  await page.screenshot({ path: info.outputPath('agram-foldlings-on-my-work.png'), animations: 'disabled' });
+
+  await page.getByRole('button', { name: 'Search workspace' }).tap();
+  await expect(perch).not.toBeVisible();
+  await expect(quote).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await nav.getByRole('button', { name: 'Messages' }).tap();
+  await expect(perch.locator('[data-character=orbit]')).toBeVisible();
+  await page.clock.fastForward(15000);
+  await expect(quote).toHaveCount(0);
+
+  const search = page.locator('.cl-head input').first();
+  await search.focus();
+  await expect(perch.locator('.foldling-air')).toHaveCSS('animation-play-state', 'paused');
+  await page.clock.fastForward(80000);
+  await expect(quote).toHaveCount(0);
+  await search.blur();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.fastForward(14000);
+  await expect(quote).toBeVisible();
+  await expect(perch.locator('svg')).not.toHaveAttribute('data-character-name', 'Veylo');
+  await expect(perch.locator('svg')).toHaveCSS('animation-name', 'none');
+  await expect(perch.locator('.foldling-air')).toHaveCSS('animation-name', 'none');
+  const firstVisitor = await perch.locator('svg').getAttribute('data-character-name');
+  const previousLine = await quote.locator('span').textContent();
+  await page.clock.fastForward(69000);
+  await expect(quote).toBeVisible();
+  await expect(perch.locator('svg')).not.toHaveAttribute('data-character-name', firstVisitor);
+  await expect(quote.locator('span')).not.toHaveText(previousLine);
+  // The second guest stays as we step into another room.
+  const carry = await perch.locator('svg').getAttribute('data-character-name');
+  await nav.getByRole('button', { name:'My work' }).tap();
+  await expect(perch.locator('svg')).toHaveAttribute('data-character-name', carry);
+  await expect(quote).toHaveCount(0);
+  await page.setViewportSize({ width: 1250, height: 800 });
+  await expect(perch).not.toBeVisible();
+  await page.setViewportSize({ width: 320, height: 740 });
+
+  await page.getByRole('button', { name: 'Open settings' }).tap();
+  const off = page.getByRole('checkbox', { name: /Playful details/ });
+  await off.uncheck();
+  await nav.getByRole('button', { name: 'My work', exact: true }).tap();
+  await expect(perch).not.toBeVisible();
+  await page.clock.fastForward(90000);
+  await expect(quote).toHaveCount(0);
+});
+
+test('Foldling idle turns are visible-only, take turns and pause out of the way', async ({ page, request }) => {
+  await init(page, request);
+  // Seed before the route renders, so the visit and idle timers cannot race.
+  await page.addInitScript(() => { Math.random = () => .9999; });
+  await page.clock.install();
+  await page.goto(base + '/app');
+  // Keep these animation-specific assertions scoped to the permanent board actors.
+  await page.addStyleTag({content:'.foldling-perch { display:none !important; }'});
+  const nav = page.getByRole('navigation', { name: 'Main', exact: true });
+  await nav.getByRole('button', { name: 'More' }).tap();
+  await page.getByRole('dialog', { name: 'Explore workspace' }).getByRole('button', { name: 'Team board', exact: true }).tap();
+  const visibleStack = page.locator('.orbit-buddy[data-character=stack]:visible').first();
+  await expect(visibleStack).toBeVisible();
+  const sleep = page.locator('.orbit-buddy[data-routine=stack-nap]');
+  const acting = page.locator('.orbit-buddy[data-routine]');
+  // Wait for a native intersection delivery before advancing the idle clock.
+  await visibleStack.evaluate(el => new Promise(resolve => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.intersectionRatio < .65) return;
+      observer.disconnect();
+      resolve();
+    }, { threshold: .65 });
+    observer.observe(el);
+  }));
+  await page.clock.runFor(9400);
+  await expect(sleep).toHaveCount(1);
+  await expect(acting).toHaveCount(1);
+  await expect(sleep.locator('.foldling-face')).toHaveAttribute('data-expression', 'sleepy');
+  await expect(sleep.locator('.ob-figure')).toHaveCSS('animation-name', 'foldling-nap');
+  await expect(sleep.locator('.foldling-air')).toHaveCSS('animation-name', 'living-book');
+  await page.locator('.task-board-view input').first().focus();
+  await expect(acting).toHaveCount(0);
+  await page.clock.fastForward(28000);
+  await expect(acting).toHaveCount(0);
+  await page.locator('.task-board-view input').first().blur();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.fastForward(27000);
+  await expect(acting).toHaveCount(0);
+  await expect(page.locator('.ob-dream:visible')).toHaveCount(0);
+});
+
+test('Foldling portraits stay distinct in the actual phone workspace', async ({ page, request }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await init(page, request);
+  await page.addInitScript(() => { Math.random = () => .9999; });
+  await page.clock.install();
+  await page.goto(base + '/app');
+  const nav = page.getByRole('navigation', { name: 'Main', exact: true });
+  const portraits = new Set();
+  const silhouettes = new Set();
+  async function face(name, stageName, bodyId) {
+    const avatar = page.locator(`.foldling-perch .orbit-buddy[data-character=${name}]:visible`).first();
+    const visible = avatar.locator('.foldling-face');
+    await expect(visible).toBeVisible();
+    await expect(visible).toHaveAttribute('data-face', name);
+    await expect(avatar).toHaveAttribute('data-character-name', stageName);
+    await expect(avatar.locator('.foldling-body')).toHaveAttribute('data-body', bodyId);
+    await expect(avatar.locator('.cast-torso')).toBeVisible();
+    await expect(avatar.locator('.cast-left-hand')).toBeVisible();
+    silhouettes.add(await avatar.locator('.cast-torso').getAttribute('d'));
+    await expect(visible.locator('.face-iris')).toHaveCount(2);
+    await expect(visible.locator('.face-catchlight')).toHaveCount(4);
+    const paint = await visible.locator('.face-iris').first().getAttribute('fill');
+    expect(paint).toMatch(/^url\(#cast-/);
+    const d = await visible.locator('.foldling-eyes').getAttribute('d');
+    expect(d).toBeTruthy();
+    portraits.add(d);
+    await expect(visible.locator('.foldling-cheek')).toHaveCount(2);
+  }
+  await nav.getByRole('button', { name:'My work' }).tap();
+  await page.clock.fastForward(12000);
+  await expect(page.locator('.foldling-quote')).toContainText('Veylo');
+  await face('orbit', 'Veylo', 'moon-suit');
+  for (const [key, name, body] of [
+    ['comet', 'Zivelle', 'ribbon-suit'], ['stack', 'Brackit', 'book-jacket'],
+    ['pip', 'Pelliko', 'courier-suit'], ['sprig', 'Mimri', 'seed-coat']
+  ]) {
+    await page.clock.fastForward(69000);
+    await expect(page.locator('.foldling-quote')).toContainText(name);
+    await face(key, name, body);
+  }
+  expect(portraits.size).toBe(5);
+  expect(silhouettes.size).toBe(5);
+});
+
+test('Brackit’s signature move runs separate body, eye and paper beats', async ({ page, request }) => {
+  await init(page, request);
+  // Seed Brackit's seventh act (the balancing tabs), before the two new final choices.
+  await page.addInitScript(() => { Math.random = () => .73; });
+  await page.clock.install();
+  await page.goto(base + '/app');
+  await page.getByRole('navigation', { name:'Main', exact:true }).getByRole('button', { name:'More' }).tap();
+  await page.getByRole('dialog', { name:'Explore workspace' }).getByRole('button', { name:'Team board', exact:true }).tap();
+  await page.addStyleTag({content:'.foldling-perch { display:none !important; }'});
+  const portrait = page.locator('.task-board-view [data-character-name=Brackit]:visible').first();
+  await expect(portrait).toBeVisible();
+  await portrait.evaluate(el => new Promise(resolve => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.intersectionRatio < .65) return;
+      observer.disconnect();
+      resolve();
+    }, { threshold: .65 });
+    observer.observe(el);
+  }));
+  await page.clock.runFor(8500);
+  const active = page.locator('[data-routine=stack-tabs]');
+  await expect(active).toHaveCount(1);
+  await expect(active.locator('.ob-figure')).toHaveCSS('animation-name', 'brackit-balance');
+  await expect(active.locator('.face-pupil-track').first()).toHaveCSS('animation-name', 'catch-the-prop');
+  await expect(active.locator('.flair-tabs')).toHaveCSS('animation-name', 'tabs-tilt');
+  await expect(active.locator('.cast-head')).toHaveCSS('animation-name', 'keep-balance');
+});
+
+test('Foldlings choose different visible in-page nooks without sitting on the controls', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 390, height: 1040 });
+  await init(page, request);
+  await page.addInitScript(() => { Math.random = () => .9999; });
+  await page.clock.install();
+  await page.goto(base + '/app');
+  const nav = page.getByRole('navigation', { name: 'Main', exact:true });
+  await nav.getByRole('button', { name: 'More' }).tap();
+  await page.getByRole('dialog', { name:'Explore workspace' }).getByRole('button', { name:'Files', exact:true }).tap();
+  const perch = page.locator('.foldling-perch');
+  await expect(perch).toHaveAttribute('data-foldling-position','title');
+  await expect(page.getByText('No files yet', { exact:true })).toBeVisible();
+  await expect(page.locator('[data-foldling-dock=files-empty]')).toBeVisible();
+  await page.clock.runFor(12400);
+  await expect(perch).toHaveAttribute('data-foldling-position', /^files-(empty|shelf)$/);
+  const firstNook = await perch.getAttribute('data-foldling-position');
+  await expect(perch.locator('.foldling-quote')).toBeVisible();
+  await expect(page.getByRole('textbox',{name:'Search files and tasks'})).toBeVisible();
+  await expect(await fits(page,'.foldling-quote')).toBeTruthy();
+  await page.screenshot({path:info.outputPath('agram-foldlings-files-nook.png'),animations:'disabled'});
+
+  await page.clock.fastForward(69000);
+  await expect(perch).toHaveAttribute('data-foldling-position', firstNook === 'files-empty' ? 'files-shelf' : 'files-empty');
+  await expect(perch.locator('.foldling-quote')).toBeVisible();
+  // Keyboard focus and dialog never gets an overlapping talking character.
+  await page.getByRole('textbox',{name:'Search files and tasks'}).focus();
+  await expect(perch.locator('.foldling-quote')).toHaveCount(0);
+  await expect(perch).not.toBeVisible();
+});
+
+test('Follings move on tap, keyboard and drag, with unboxed balloons above their heads', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 1050 });
+  await init(page, request);
+  await page.clock.install();
+  await page.goto(base + '/app');
+  const nav = page.getByRole('navigation', { name:'Main', exact:true });
+  await nav.getByRole('button', {name:'More'}).tap();
+  await page.getByRole('dialog', {name:'Explore workspace'}).getByRole('button', {name:'Files', exact:true}).tap();
+  await expect(page.getByText('No files yet',{exact:true})).toBeVisible();
+  const perch = page.locator('.foldling-perch');
+  const mover = page.getByRole('button',{name:'Move Veylo to another spot'});
+  await expect(perch).toHaveAttribute('data-foldling-position','title');
+  await mover.tap();
+  await expect(perch).toHaveAttribute('data-foldling-position','files-shelf');
+  await expect(perch.locator('.foldling-quote')).toBeVisible();
+  const shape = await perch.evaluate(el => {
+    const balloon = el.querySelector('.foldling-quote');
+    const char = el.querySelector('.folling-move');
+    return { above: balloon.getBoundingClientRect().bottom <= char.getBoundingClientRect().top + 1,
+      radius: parseFloat(getComputedStyle(balloon).borderTopLeftRadius),
+      border: getComputedStyle(el.parentElement).borderTopWidth,
+      dockFill: getComputedStyle(el.parentElement).backgroundColor,
+      actorFill: getComputedStyle(char).backgroundColor,
+      width: char.querySelector('svg').getBoundingClientRect().width };
+  });
+  expect(shape.above).toBeTruthy();
+  expect(shape.radius).toBeGreaterThan(14);
+  expect(shape.border).toBe('0px');
+  expect(shape.width).toBeGreaterThanOrEqual(80);
+  expect(shape.dockFill).toBe('rgba(0, 0, 0, 0)');
+  expect(shape.actorFill).toBe('rgba(0, 0, 0, 0)');
+  await mover.focus();
+  await page.keyboard.press('Enter');
+  await expect(perch).toHaveAttribute('data-foldling-position','files-empty');
+  await expect(mover).toBeFocused();
+  const a = await mover.boundingBox(), b = await page.locator('[data-foldling-dock=files-shelf]').boundingBox();
+  await page.mouse.move(a.x+a.width/2,a.y+a.height/2);
+  await page.mouse.down();
+  await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:9});
+  await page.mouse.up();
+  await expect(perch).toHaveAttribute('data-foldling-position','files-shelf');
+
+  // A tap cycles through every available nook, including the original spot.
+  await mover.tap();
+  await expect(perch).toHaveAttribute('data-foldling-position','files-empty');
+  await mover.tap();
+  await expect(perch).toHaveAttribute('data-foldling-position','title');
+  await expect(page.getByRole('textbox',{name:'Search files and tasks'})).toBeEnabled();
 });

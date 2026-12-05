@@ -1,0 +1,139 @@
+/* Short hand-keyed takes with different anticipation, accents and recovery.
+   The ground shadow is outside the moving artwork, so landings have weight. */
+.ob-dream { display: none; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root:not([data-reduce-motion], [data-simple], [data-no-playful], [data-phone-keyboard])
+  .orbit-buddy[data-routine] .ob-figure {
+    transform-box: view-box;
+    transform-origin: 55px 79px;
+    animation: var(--fold-act, none) var(--fold-routine-time) both;
+  }
+  [data-routine=orbit-waltz] { --fold-act: orbit-waltz; }
+  [data-routine=orbit-peek] { --fold-act: orbit-peek; }
+  [data-routine=sprig-shuffle] { --fold-act: sprig-shuffle; }
+  [data-routine=sprig-stretch] { --fold-act: sprig-stretch; }
+  [data-routine=pip-skip] { --fold-act: pip-skip; }
+  [data-routine=pip-delivery] { --fold-act: pip-delivery; }
+  [data-routine=stack-two-step] { --fold-act: stack-two-step; }
+  [data-routine=stack-straighten] { --fold-act: stack-straighten; }
+  [data-routine=comet-loop] { --fold-act: comet-loop; }
+  [data-routine=comet-spark] { --fold-act: comet-spark; }
+  [data-routine$="-nap"] { --fold-act: foldling-nap; --nap-angle: -10deg; --nap-sink: 5px; }
+  [data-routine=sprig-nap] { --nap-angle: 12deg; --nap-sink: 4px; }
+  [data-routine=pip-nap] { --nap-angle: -16deg; --nap-sink: 6px; }
+  [data-routine=stack-nap] { --nap-angle: 5deg; --nap-sink: 3px; }
+  [data-routine=comet-nap] { --nap-angle: -13deg; --nap-sink: 2px; }
+
+  [data-routine=sprig-stretch] .ob-leaf { transform-origin: 54px 21px; animation: leaf-unfurl var(--fold-routine-time) both; }
+  [data-routine=pip-delivery] .ob-letter { animation: letter-present var(--fold-routine-time) both; }
+  [data-routine=stack-straighten] .ob-folio { animation: folio-settle var(--fold-routine-time) both; }
+  [data-routine=comet-spark] .ob-marks { animation: a-spark var(--fold-routine-time) both; }
+  [data-routine$="-nap"] .ob-dream {
+    display: inline;
+    stroke: var(--buddy-ink);
+    animation: dream-drift var(--fold-routine-time) both;
+  }
+
+  /* Also stop in the same frame as a dialog opens, before a timer could finish. */
+  :root:has([role=dialog], [role=alertdialog], .chat.has-open, .foldling-note[data-speaking],
+    :is(input,textarea,select,[contenteditable]:not([contenteditable="false"])):focus) .orbit-buddy[data-routine] *,
+  :root:is([data-reduce-motion], [data-simple], [data-no-playful], [data-phone-keyboard]) .orbit-buddy[data-routine] * {
+    animation-name: none !important;
+  }
+  :root:has([role=dialog], [role=alertdialog], .chat.has-open, .foldling-note[data-speaking],
+    :is(input,textarea,select,[contenteditable]:not([contenteditable="false"])):focus) .ob-dream,
+  :root:is([data-reduce-motion], [data-simple], [data-no-playful], [data-phone-keyboard]) .ob-dream { display: none; }
+}
+@keyframes orbit-waltz {
+  12% { transform: translate(2px, 2px) rotate(8deg) scale(.99,.94); animation-timing-function: ease-out; }
+  34% { transform: translate(-8px,-9px) rotate(-16deg); }
+  54% { transform: translate(-1px,-6px) rotate(5deg); }
+  75% { transform: translate(6px,1px) rotate(10deg); }
+  89% { transform: rotate(-4deg); }
+}
+@keyframes orbit-peek {
+  21% { transform: translate(-3px,2px) rotate(-14deg); }
+  58% { transform: translate(-4px,-2px) rotate(-17deg); }
+  86% { transform: rotate(4deg); }
+}
+@keyframes sprig-shuffle {
+  15% { transform: translate(2px,2px) rotate(6deg) scale(1.05,.91); animation-timing-function: ease-out; }
+  35% { transform: translate(-6px,-5px) rotate(-14deg); animation-timing-function: ease-in; }
+  53% { transform: translate(-2px,1px) rotate(-5deg) scale(1.04,.96); }
+  73% { transform: translate(5px,-3px) rotate(10deg); }
+  91% { transform: rotate(-3deg); }
+}
+@keyframes sprig-stretch {
+  18% { transform: scale(1.04,.96); }
+  45%, 58% { transform: translateY(-2px) scale(.95,1.08); }
+  81% { transform: scale(1.01,.98); }
+}
+@keyframes leaf-unfurl {
+  19% { transform: rotate(6deg); }
+  50% { transform: translateY(-2px) rotate(-8deg); }
+  81% { transform: rotate(3deg); }
+}
+@keyframes pip-skip {
+  11% { transform: translateY(3px) rotate(-7deg) scale(1.04,.91); animation-timing-function: ease-out; }
+  31% { transform: translate(7px,-9px) rotate(12deg); animation-timing-function: ease-in; }
+  50% { transform: translate(5px,2px) rotate(4deg) scale(1.06,.92); }
+  67% { transform: translate(1px,-4px) rotate(-8deg); }
+  87% { transform: rotate(3deg); }
+}
+@keyframes pip-delivery {
+  19% { transform: rotate(11deg); }
+  44%, 55% { transform: translate(3px,-2px) rotate(-6deg); }
+  84% { transform: rotate(4deg); }
+}
+@keyframes letter-present {
+  16% { transform: translate(2px,1px); }
+  42%, 58% { transform: translate(-6px,-7px) rotate(-3deg); }
+  80% { transform: translate(1px,1px); }
+}
+@keyframes stack-two-step {
+  12% { transform: rotate(-4deg); }
+  29% { transform: translate(5px,-2px) rotate(8deg); }
+  47%, 51% { transform: translate(4px,2px) rotate(5deg) scale(1.03,.94); }
+  68% { transform: translate(-5px,-3px) rotate(-10deg); }
+  84% { transform: translate(-2px,1px) rotate(-3deg); }
+  94% { transform: rotate(2deg); }
+}
+@keyframes stack-straighten {
+  22% { transform: rotate(7deg); }
+  48% { transform: translateY(2px) rotate(-5deg); }
+  81% { transform: rotate(2deg); }
+}
+@keyframes folio-settle {
+  23% { transform: translate(-3px,-3px); }
+  51% { transform: translate(4px,0); }
+  73% { transform: translate(-1px,1px); }
+}
+@keyframes comet-loop {
+  14% { transform: translate(-3px,3px) rotate(-8deg) scale(1.06,.91); animation-timing-function: ease-out; }
+  37% { transform: translate(9px,-12px) rotate(20deg); }
+  55% { transform: translate(12px,-5px) rotate(9deg); animation-timing-function: ease-in; }
+  74% { transform: translate(-3px,1px) rotate(-11deg); }
+  92% { transform: rotate(3deg); }
+}
+@keyframes comet-spark {
+  24% { transform: translateY(2px) scale(.94); }
+  44% { transform: translateY(-6px) scale(1.08); }
+  72% { transform: translateY(1px) scale(1.02,.95); }
+}
+@keyframes a-spark {
+  29% { opacity: .3; }
+  45% { opacity: 1; transform: translate(3px,-5px); }
+  68% { opacity: .15; transform: translate(5px,-8px); }
+}
+@keyframes foldling-nap {
+  12% { transform: translateY(2px) rotate(calc(var(--nap-angle) * .35)); }
+  24%, 39%, 61%, 73% { transform: translateY(var(--nap-sink)) rotate(var(--nap-angle)) scale(1.07,.85); }
+  32%, 51%, 67% { transform: translateY(calc(var(--nap-sink) - 1px)) rotate(var(--nap-angle)) scale(1.04,.91); }
+  87% { transform: translateY(-1px) rotate(calc(var(--nap-angle) * -.25)); }
+  95% { transform: rotate(calc(var(--nap-angle) * .1)); }
+}
+@keyframes dream-drift {
+  0%, 21%, 82%, 100% { opacity: 0; transform: translate(-3px,5px); }
+  36%, 57% { opacity: .82; }
+  73% { opacity: .28; transform: translate(4px,-6px); }
+}

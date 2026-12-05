@@ -1,0 +1,62 @@
+import { useId, useRef } from 'react';
+import { FOLDLING_CAST } from './foldling-cast.js';
+import './foldling-cinematic.css';
+import { FoldlingBody } from './FoldlingBodies.jsx';
+import './foldling-bodies.css';
+import './foldling-living.css';
+import { FoldlingProps } from './FoldlingProps.jsx';
+import './foldling-rig.css';
+import { useFoldlingRoutine } from './foldling-routines.js';
+import './foldling-routines.css';
+import { FoldlingFace, FoldlingFlair } from './FoldlingDetails.jsx';
+import './foldling-expression.css';
+
+/** Agram's Foldlings: soft little bodies with folded seams and hand-drawn faces.
+ * These are decorative; the UI text carries all state and action.
+ */
+const CHARACTER = { rest: 'orbit', plan: 'sprig', mail: 'pip', board: 'stack', done: 'comet' };
+
+export default function OrbitBuddy({ kind = 'rest', className = '', still = false, greeting = false }) {
+  const character = CHARACTER[kind] || CHARACTER.rest;
+  const artId = 'fold-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const ref = useRef(null);
+  const { routine, living } = useFoldlingRoutine(ref, character, still);
+  return (
+    <svg ref={ref} className={`orbit-buddy ${className}`} data-buddy={kind} data-character={character} data-character-name={FOLDLING_CAST[character].name} data-routine={routine?.name} data-living={living ? '' : undefined}
+      style={{
+        '--cast-body': `url(#${artId}-base)`,
+        '--cast-facet': `url(#${artId}-fold)`,
+        '--cast-belly': `url(#${artId}-belly)`,
+        '--cast-shadow': `url(#${artId}-shadow)`,
+        '--fold-routine-time': routine ? `${routine.duration}ms` : undefined,
+      }}
+      viewBox="0 0 112 96" width="112" height="96" fill="none" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id={artId+'-base'} x2=".78" y2="1">
+          <stop className="cast-paper-light" /><stop offset=".54" className="cast-paper-mid" /><stop offset="1" className="cast-paper-deep" />
+        </linearGradient>
+        <linearGradient id={artId+'-fold'} x1=".13" x2=".8" y2="1">
+          <stop className="cast-fold-edge" /><stop offset=".36" className="cast-fold-mid" /><stop offset="1" className="cast-fold-deep" />
+        </linearGradient>
+        <linearGradient id={artId+'-belly'} x2=".18" y2="1">
+          <stop className="cast-belly-light" /><stop offset="1" className="cast-belly-warm" />
+        </linearGradient>
+        <radialGradient id={artId+'-shadow'}>
+          <stop className="cast-ground" stopOpacity=".40" /><stop offset="1" className="cast-ground" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <ellipse className="cast-ground-shadow" cx="56" cy="87" rx="32" ry="5.2" />
+      <FoldlingProps scene={routine?.name} layer="behind" />
+      <g className="foldling-air"><g className="ob-figure">
+        <FoldlingBody character={character}>
+          <FoldlingFace character={character} pose={greeting ? 'delighted' : routine?.pose} />
+        </FoldlingBody>
+      </g></g>
+      <FoldlingFlair character={character} />
+      <FoldlingProps scene={routine?.name} layer="front" />
+      <g className="ob-dream" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M82 23h8l-8 7h8" /><path d="M95 10h11l-11 9h11" />
+      </g>
+    </svg>
+  );
+}

@@ -1,0 +1,154 @@
+/* Limbs have their own pivots and timing. Props on the floor do not follow the body. */
+.cast-stage-prop { display:none; }
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  .orbit-buddy:where([data-routine]:not([data-routine$="-nap"])) .cast-left-hand { --default-arm: fold-reach-left; transform-origin:41px 60px; }
+  .orbit-buddy:where([data-routine]:not([data-routine$="-nap"])) .cast-right-hand { --default-arm: fold-reach-right; transform-origin:73px 60px; }
+  .orbit-buddy:where([data-routine]:not([data-routine$="-nap"])) .cast-left-foot { --foot-track: fold-step-left; }
+  .orbit-buddy:where([data-routine]:not([data-routine$="-nap"])) .cast-right-foot { --foot-track: fold-step-right; }
+  .orbit-buddy[data-routine] :is(.cast-left-foot,.cast-right-foot) {
+    transform-box:fill-box;transform-origin:center top;
+    animation:var(--foot-track,none) var(--fold-routine-time) ease-in-out both;
+  }
+  .orbit-buddy[data-routine=orbit-moon] .cast-right-hand { --part-motion:luna-catch; }
+  .orbit-buddy[data-routine=sprig-curtain] .cast-right-hand { --part-motion:leaf-lift; }
+  .orbit-buddy[data-routine=pip-return] .cast-left-hand { --part-motion:courier-scoop; }
+  .orbit-buddy[data-routine=orbit-lightbulb] { --fold-act:bulb-lift-body; }
+  .orbit-buddy[data-routine=sprig-couch-nap] { --fold-act:couch-sink-body; }
+  .orbit-buddy[data-routine=pip-stargift] { --fold-act:gift-present; }
+  .orbit-buddy[data-routine=stack-book] { --fold-act:reading-body; }
+  .orbit-buddy[data-routine=comet-crayon] { --fold-act:draw-lean; }
+  [data-routine=orbit-lightbulb] .cast-right-hand,
+  [data-routine=pip-stargift] .cast-right-hand,
+  [data-routine=comet-crayon] .cast-right-hand { --part-motion:hold-and-reach; }
+  [data-routine=stack-book] .cast-left-hand { --part-motion:book-left; }
+  [data-routine=stack-book] .cast-right-hand { --part-motion:book-right; }
+  [data-routine=stack-book] .cast-left-foot,
+  [data-routine=stack-book] .cast-right-foot,
+  [data-routine=orbit-lightbulb] .cast-left-foot,
+  [data-routine=orbit-lightbulb] .cast-right-foot { --foot-track:soft-plant; }
+  [data-routine=sprig-couch-nap] .cast-left-foot,
+  [data-routine=sprig-couch-nap] .cast-right-foot { --foot-track:couch-feet; }
+  [data-routine=sprig-couch-nap] .cast-left-hand { --part-motion:couch-hand; transform-origin:41px 60px; }
+  [data-routine=sprig-couch-nap] .ob-dream { display:inline;stroke:var(--buddy-ink);animation:dream-drift var(--fold-routine-time) both; }
+  :is([data-routine=orbit-lightbulb],[data-routine=pip-stargift],[data-routine=comet-crayon]) .face-pupil-track { animation:follow-work var(--fold-routine-time) both; }
+  [data-routine=stack-book] .face-pupil-track { animation:reading-eyes var(--fold-routine-time) both; }
+  [data-routine] .cast-stage-prop {
+    display:inline;stroke:var(--cast-ink);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;
+    transform-box:fill-box;transform-origin:center;
+    animation:var(--prop-beat) var(--fold-routine-time) both;
+  }
+  .stage-lightbulb { --prop-beat:bulb-rise; }
+  .stage-book { --prop-beat:paper-open; }
+  .stage-couch { --prop-beat:couch-arrive; }
+  .stage-blanket { --prop-beat:blanket-tuck; }
+  .stage-gift { --prop-beat:paper-open; }
+  .stage-crayon { --prop-beat:crayon-arrive; }
+  .prop-detail {fill:none;stroke-width:.95;opacity:.73;}
+  .stage-lightbulb .prop-light,
+  .stage-lightbulb .prop-rays { animation:lamp-switch var(--fold-routine-time) both; }
+  .stage-lightbulb .prop-rays { stroke:#cf9b3a;fill:none; }
+  .prop-book-page { transform-box:fill-box;transform-origin:0 100%;animation:turn-page var(--fold-routine-time) both; }
+  .prop-gift-star { animation:star-out-of-parcel var(--fold-routine-time) both; }
+  .prop-crayon-line { fill:none;stroke:#f2c5ff;stroke-width:2.2;stroke-dasharray:135;animation:draw-crayon var(--fold-routine-time) both; }
+  .prop-crayon-tip { animation:crayon-tip-path var(--fold-routine-time) both; }
+  :root:is([data-reduce-motion],[data-simple],[data-no-playful],[data-phone-keyboard]) :is(.cast-stage-prop,.ob-dream),
+  :root:has([role=dialog],[role=alertdialog],.chat.has-open,.foldling-note[data-speaking],
+    :is(input,textarea,select,[contenteditable]:not([contenteditable="false"])):focus) :is(.cast-stage-prop,.ob-dream) { display:none; }
+}
+@keyframes fold-reach-left {
+  13%{transform:rotate(9deg)} 32%{transform:translate(-2px,-3px) rotate(26deg)}
+  53%{transform:rotate(-11deg)} 76%{transform:translate(-1px,-1px) rotate(12deg)}
+}
+@keyframes fold-reach-right {
+  20%{transform:rotate(-18deg)} 46%{transform:translate(1px,-2px) rotate(-24deg)}
+  64%{transform:rotate(11deg)} 84%{transform:rotate(-7deg)}
+}
+@keyframes fold-step-left {
+  17%{transform:translate(-2px,-5px) rotate(-14deg)} 33%,55%{transform:translate(-2px,.4px) rotate(-5deg)}
+  71%{transform:translate(-.8px,-2px) rotate(-7deg)} 88%{transform:translateY(.5px)}
+}
+@keyframes fold-step-right {
+  19%{transform:translateY(.6px)} 38%{transform:translate(2px,-4px) rotate(13deg)}
+  56%,75%{transform:translate(2px,.4px) rotate(5deg)} 89%{transform:translate(.6px,-1.6px)}
+}
+@keyframes bulb-lift-body {
+  16%{transform:translateY(2px) rotate(-5deg)} 35%,67%{transform:translateY(-2px) rotate(5deg)}
+  86%{transform:translateY(.65px) rotate(-1deg)}
+}
+@keyframes bulb-rise {
+  0%,13%{opacity:0;transform:translate(-7px,17px) scale(.65)}
+  31%,69%{opacity:1;transform:translate(-1px,0)}
+  95%,100%{opacity:0;transform:translate(-6px,15px) scale(.7)}
+}
+@keyframes lamp-switch { 0%,31%{opacity:0} 41%,72%{opacity:.85} 84%,100%{opacity:0} }
+@keyframes hold-and-reach {
+  20%{transform:rotate(10deg)} 34%,68%{transform:translate(3px,-9px) rotate(-33deg)}
+  86%{transform:translate(1px,-2px) rotate(-6deg)}
+}
+@keyframes soft-plant { 27%,67%{transform:translateY(.7px) scaleY(.95)} 84%{transform:translateY(-1px)} }
+@keyframes couch-arrive {
+  0%{opacity:0;transform:translate(4px,7px) scale(.82)}
+  21%,83%{opacity:1;transform:none}
+  100%{opacity:0;transform:translate(6px,7px)}
+}
+@keyframes couch-sink-body {
+  15%{transform:translate(0,-4px) rotate(4deg)}
+  29%,44%,61%,76%{transform:translate(-4px,6px) rotate(-14deg) scale(1.02,.91)}
+  36%,54%,68%{transform:translate(-4px,5px) rotate(-14deg) scale(1,.94)}
+  89%{transform:translateY(-1.5px) rotate(3deg)}
+}
+@keyframes couch-feet { 24%,73%{transform:translate(4px,-4px) rotate(16deg)} }
+@keyframes couch-hand { 31%,73%{transform:translate(4px,2px) rotate(18deg)} }
+@keyframes blanket-tuck {
+  0%,23%{opacity:0;transform:translateY(6px)}
+  37%,75%{opacity:1;transform:translateY(-.8px)}
+  93%,100%{opacity:0;transform:translate(4px,3px)}
+}
+@keyframes gift-present {
+  13%{transform:translateY(2px) rotate(-8deg)} 31%,66%{transform:translate(2px,-2px) rotate(9deg)}
+  83%{transform:rotate(-4deg)}
+}
+@keyframes star-out-of-parcel {
+  0%,37%{opacity:0;transform:translateY(14px) scale(.5)}
+  49%,59%{opacity:1;transform:translateY(-3px)} 82%,100%{opacity:0;transform:translateY(-10px)}
+}
+@keyframes paper-open {
+  0%,11%{opacity:0;transform:translateY(9px) scale(.83)} 24%,80%{opacity:1;transform:none}
+  100%{opacity:0;transform:translateY(8px) scale(.85)}
+}
+@keyframes reading-body {
+  22%,43%{transform:translateY(2px) rotate(-6deg)}
+  58%,75%{transform:translateY(2px) rotate(4deg)} 86%{transform:translateY(-.6px)}
+}
+@keyframes book-left { 24%,75%{transform:translate(6px,4px) rotate(18deg)} }
+@keyframes book-right { 23%,74%{transform:translate(-4px,6px) rotate(-17deg)} }
+@keyframes reading-eyes {
+  20%,44%{transform:translate(-1.4px,1.9px)} 51%,69%{transform:translate(1.5px,2px)}
+  77%{transform:translate(-1.15px,1.1px)}
+}
+@keyframes turn-page {
+  0%,39%{transform:rotateY(0);opacity:0}
+  44%,54%{transform:rotateY(64deg) rotate(-10deg);opacity:1}
+  61%,100%{transform:rotateY(174deg);opacity:0}
+}
+@keyframes follow-work {
+  18%{transform:translate(.8px,1.3px)} 32%,61%{transform:translate(1.25px,-1.5px)}
+  78%{transform:translate(.7px,.7px)}
+}
+@keyframes draw-lean {
+  21%{transform:translate(-4px,2px) rotate(-7deg)} 40%{transform:translate(3px,-3px) rotate(9deg)}
+  63%{transform:translate(-4px,1px) rotate(-5deg)} 84%{transform:translateY(-2px)}
+}
+@keyframes draw-crayon {
+  0%,18%{opacity:0;stroke-dashoffset:135}
+  25%{opacity:1}
+  72%,86%{opacity:1;stroke-dashoffset:0}
+  100%{opacity:0;stroke-dashoffset:0}
+}
+@keyframes crayon-arrive { 0%,12%{opacity:0} 23%,85%{opacity:1} 100%{opacity:0} }
+@keyframes crayon-tip-path {
+  20%{transform:translate(-28px,-15px) rotate(-25deg)}
+  41%{transform:translate(-24px,-27px) rotate(-41deg)}
+  61%{transform:translate(-35px,-15px) rotate(-31deg)}
+  80%{transform:translate(-5px,-4px) rotate(5deg)}
+}

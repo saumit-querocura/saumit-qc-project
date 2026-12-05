@@ -1,3 +1,5 @@
+import FoldlingDock from '../components/FoldlingDock.jsx';
+import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { setEase } from '../ease.js';
@@ -68,7 +70,7 @@ function WelcomeOrbit({ paused }) {
           </linearGradient>
         </defs>
         <g transform="rotate(-27 404 214)">
-          <ellipse cx="404" cy="214" rx="242" ry="131" stroke="url(#welcome-orbit-colour)" strokeWidth="25" />
+          <ellipse className="welcome-orbit-core" cx="404" cy="214" rx="242" ry="131" stroke="url(#welcome-orbit-colour)" strokeWidth="25" />
           <ellipse cx="404" cy="214" rx="275" ry="165" stroke="var(--welcome-hi)" strokeOpacity=".28" />
           <ellipse cx="404" cy="214" rx="198" ry="96" stroke="var(--welcome-hi)" strokeOpacity=".30" strokeDasharray="3 7" />
           <ellipse className="welcome-trail" cx="404" cy="214" rx="242" ry="131" pathLength="100" stroke="var(--welcome-hi)" strokeWidth="3" strokeLinecap="round" strokeDasharray="11 89" />
@@ -82,7 +84,7 @@ function WelcomeOrbit({ paused }) {
 }
 
 /** The personal home: today's progress, what to do next, and the team's wins. */
-export default function Home({ onQuickAdd }) {
+export default function Home({ onQuickAdd, foldlingDock }) {
   const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team, calendar, chatUnread, teamId, workspacePlan } = useStore();
   const [declining, setDeclining] = useState(null);
   const [journeyState, setJourney] = useState(null);
@@ -163,9 +165,11 @@ export default function Home({ onQuickAdd }) {
   const overdue = activeTasks.filter((t) => dueInfo(t)?.overdue).length;
   const dueToday = activeTasks.filter((t) => t.due_date === today).length;
   const atRisk = activeTasks.filter((t) => t.risk === 'at_risk').length;
-  const mood = n >= DAILY_GOAL ? `Daily goal reached: you moved ${n} tasks forward. Brilliant work!`
-    : n ? `You've moved ${n} ${n === 1 ? 'task' : 'tasks'} forward. ${DAILY_GOAL - n} more for your daily goal.`
-    : upNext.length ? 'Move 3 tasks forward today: tick a step, update progress or finish one.' : 'Your plate is clear.';
+  const mood = overdue ? `Start with ${overdue === 1 ? 'the overdue task' : `${overdue} overdue tasks`} below.`
+    : atRisk ? `${atRisk} ${atRisk === 1 ? 'task is' : 'tasks are'} behind schedule.`
+    : n >= DAILY_GOAL ? 'You reached your daily goal.'
+    : dueToday ? `${dueToday} ${dueToday === 1 ? 'task is' : 'tasks are'} due today.`
+    : upNext.length ? 'Nothing due today. Pick up where you left off.' : 'Nothing due today.';
 
   const ease = useEase();
   const [easeAsked, setEaseAsked] = useState(() => { try { return localStorage.getItem(`qc.easeAsked.${me.id}`) === '1'; } catch { return true; } });
@@ -187,14 +191,14 @@ export default function Home({ onQuickAdd }) {
             </button>
           </div>
           <h1 id="home-welcome-title"><span className="welcome-greeting">{greet}</span><span className="welcome-name">{me.name.split(' ')[0]}.</span></h1>
-          <p className="lede">{mood}{overdue ? ` ${overdue} ${overdue === 1 ? 'thing is' : 'things are'} overdue; start there.` : atRisk ? ` ${atRisk} ${atRisk === 1 ? 'task is' : 'tasks are'} behind the planned pace.` : ''}</p>
+          <p className="lede">{mood}</p>
           {(() => {
             const today = todayStr();
             const off = offDay(calendar, today);
             const next = nextHoliday(calendar, today);
             const inDays = next ? Math.round((new Date(`${next.date}T00:00:00`) - new Date(`${today}T00:00:00`)) / 86400e3) : null;
-            if (off) return <p className="tip holiday-tip">🎉 Today is {off}: a day off for the team. Enjoy it!</p>;
-            if (next && inDays <= 21) return <p className="tip holiday-tip">🪔 {`Next holiday: ${next.name}, ${new Date(`${next.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} (${inDays === 1 ? 'tomorrow' : `in ${inDays} days`})`}</p>;
+            if (off) return <p className="tip holiday-tip">Team day off · {off}</p>;
+            if (next && inDays <= 21) return <p className="tip holiday-tip">{`Next holiday: ${next.name}, ${new Date(`${next.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} (${inDays === 1 ? 'tomorrow' : `in ${inDays} days`})`}</p>;
             return null;
           })()}
           <div className="home-actions">
@@ -206,7 +210,7 @@ export default function Home({ onQuickAdd }) {
         <div className="welcome-progress">
           <div className="welcome-progress-top">
             <div className="welcome-progress-label"><span className="welcome-progress-icon"><Icon name="bolt" size={16} /></span><span>Today's momentum</span></div>
-            {n >= DAILY_GOAL && <span className="welcome-goal">Goal reached</span>}
+            {n >= DAILY_GOAL && <span className="welcome-goal"><OrbitBuddy kind="done" className="goal-buddy" />Goal reached</span>}
           </div>
           <div className="welcome-count"><strong>{Math.min(n, DAILY_GOAL)}<small>/{DAILY_GOAL}</small></strong><span>tasks moved forward</span></div>
           <div className="welcome-meter" role="progressbar" aria-label="Daily progress" aria-valuemin={0} aria-valuemax={DAILY_GOAL} aria-valuenow={Math.min(n, DAILY_GOAL)}>
@@ -214,6 +218,7 @@ export default function Home({ onQuickAdd }) {
           </div>
         </div>
       </section>
+      <div className="home-foldling-stop" ref={foldlingDock} />
       <section className="home-glance" aria-labelledby="home-glance-title">
         <h2 id="home-glance-title">At a glance</h2>
         <div className="home-glance-links">
@@ -234,6 +239,7 @@ export default function Home({ onQuickAdd }) {
           </button>
         </div>
       </section>
+      <FoldlingDock id="home-glance" />
       {pending.length > 0 && (
         <section className="soft-panel incoming">
           <header className="soft-h"><h2>New for you</h2><span className="muted">{pending.length} waiting for your answer</span></header>
@@ -293,9 +299,10 @@ export default function Home({ onQuickAdd }) {
               </ul>
             ) : (
               <div className="empty-art">
-                <Sunrise />
+                <span className="orbit-buddy-fallback"><Sunrise /></span>
+                <OrbitBuddy className="orbit-buddy-mobile" />
                 <b>Nothing waiting on you</b>
-                <span>Enjoy the calm, or grab something from the team board.</span>
+                <span>Open the team board to see what’s in motion.</span>
                 <button className="btn sm" onClick={() => setRoute({ view: 'all' })}>Open team board</button>
               </div>
             )}
@@ -342,6 +349,7 @@ export default function Home({ onQuickAdd }) {
             ) : <p className="muted small" style={{ margin: 0 }}>Every task you move forward today shows up here: a ticked step, updated progress, time logged or a finished task.</p>}
           </section>
 
+          <FoldlingDock id="home-week" />
           <YourWeek />
           <section className="soft-panel">
             <header className="soft-h"><h2>Team wins</h2><button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => setRoute({ view: 'digest' })}>Digest <Icon name="chevron" size={13} /></button></header>

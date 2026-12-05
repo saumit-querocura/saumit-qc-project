@@ -16,6 +16,12 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.24': [
+    ['star', 'Meet the Follings: larger, unboxed companions you can move around the workspace'],
+    ['home', 'A new Android welcome and a clearer, touch-friendly workspace'],
+    ['board', 'Navigate the team board more easily and reorder My Day by touch'],
+    ['activity', 'Open the last complete day in your private Analytics trends'],
+  ],
   '2.17.23': [
     ['team', 'Save and approve Enterprise blueprints, then apply only your reviewed starter labels'],
   ],

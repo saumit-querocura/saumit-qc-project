@@ -1,0 +1,77 @@
+/* Cast palette keeps a recognizable hue for each member while blending into the workspace theme. */
+.orbit-buddy[data-character=orbit] { --character-hue:#078ac0; --character-spark:#95fff1; }
+.orbit-buddy[data-character=sprig] { --character-hue:#368a51; --character-spark:#d5ffa6; }
+.orbit-buddy[data-character=pip] { --character-hue:#c35280; --character-spark:#ffcda6; }
+.orbit-buddy[data-character=stack] { --character-hue:#495caa; --character-spark:#ffc779; }
+.orbit-buddy[data-character=comet] { --character-hue:#7554bd; --character-spark:#ffdd97; }
+.orbit-buddy[data-character] {
+  --buddy-ink: color-mix(in srgb, var(--character-hue) 72%, var(--accent));
+  --buddy-fill: color-mix(in srgb, var(--buddy-ink) 32%, #f4faff);
+  --cast-aura: color-mix(in srgb, var(--buddy-ink) 39%, #f5faff);
+  --cast-shell: color-mix(in srgb, var(--buddy-ink) 74%, #d3e0f2);
+  --cast-ink: color-mix(in srgb, var(--buddy-ink) 58%, #162344);
+}
+.orbit-buddy[data-character] .cast-paper-light,
+.orbit-buddy[data-character] .cast-fold-edge { stop-color: color-mix(in srgb,var(--character-spark) 42%,#fbffff); }
+.orbit-buddy[data-character] .cast-fold-deep { stop-color: color-mix(in srgb,var(--buddy-ink) 83%,#45517c); }
+.cast-belly-light { stop-color: color-mix(in srgb,var(--character-spark) 28%,#fffdf7); }
+.cast-belly-warm { stop-color: color-mix(in srgb,var(--character-spark) 67%,#f9efd9); }
+.cast-ground { stop-color: var(--cast-ink); }
+.cast-ground-shadow { fill: var(--cast-shadow); }
+.foldling-body :is(.ob-body,.ob-token,.ob-fold) { stroke-linejoin: round; stroke-linecap: round; }
+.foldling-body .cast-bevel { fill: var(--cast-ink); opacity:.25; }
+.foldling-body .cast-inlay { fill: var(--cast-belly); stroke: var(--cast-ink); stroke-width:1.1; stroke-linejoin:round; }
+.foldling-body .cast-etch { stroke:var(--cast-ink); stroke-width:1.1; stroke-linecap:round; opacity:.64; }
+.foldling-body .cast-glint { stroke:#fff; opacity:.70; stroke-width:1.65; stroke-linecap:round; }
+.foldling-body .cast-glint.cast-fine { stroke:var(--buddy-ink); stroke-width:1.25; }
+.foldling-body .cast-strap { fill: color-mix(in srgb,var(--buddy-ink) 53%,var(--character-spark)); stroke:var(--cast-ink); stroke-width:1; }
+.foldling-body .cast-bookmark, .foldling-body .cast-spark, .foldling-body .cast-spark.ob-marks { fill:var(--character-spark); stroke:var(--cast-ink); stroke-width:1.2; stroke-linejoin:round; }
+.foldling-body .cast-collar { fill:var(--cast-ink); opacity:.55; }
+.foldling-body .cast-orbit { stroke:var(--buddy-ink); stroke-width:2; stroke-linecap: round; }
+.foldling-body .cast-orbit.back { opacity:.47; }
+.foldling-body .cast-orbit.front { opacity:.88; }
+.foldling-note .foldling-body :is(.cast-glint,.cast-etch,.cast-bevel,.cast-strap) { display:none; }
+.goal-buddy :is(.cast-glint,.cast-etch,.cast-bevel,.cast-strap,.cast-inlay,.cast-ground-shadow) { display:none; }
+
+@media (forced-colors: active) {
+  .foldling-body :is(.cast-inlay,.cast-bookmark,.cast-spark,.cast-strap) { fill:Canvas; stroke:CanvasText; }
+  .foldling-body :is(.cast-glint,.cast-bevel,.cast-ground-shadow) { display:none; }
+  .foldling-body :is(.cast-etch,.cast-orbit) { stroke:CanvasText; }
+}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  [data-routine=orbit-moon] .cast-right-hand { --part-motion: luna-catch; transform-origin:73px 60px; }
+  [data-routine=sprig-curtain] .cast-right-hand { --part-motion: leaf-lift; transform-origin:74px 61px; }
+  [data-routine=pip-return] .cast-left-hand { --part-motion: courier-scoop; transform-origin:39px 62px; }
+  [data-routine=stack-tabs] .cast-head { --part-motion: keep-balance; transform-origin:57px 58px; }
+  [data-routine=comet-rosette] .cast-ribbon { --part-motion: ribbon-follows; transform-origin:48px 59px; }
+  .foldling-body :is(.cast-right-hand,.cast-left-hand,.cast-head,.cast-ribbon) {
+    animation:var(--part-motion, var(--default-arm,none)) var(--fold-routine-time,0ms) both;
+  }
+}
+@keyframes luna-catch {
+  21% {transform:rotate(8deg)}
+  39%,53% {transform:translate(0,-2px) rotate(-22deg)}
+  75% {transform:rotate(13deg)}
+}
+@keyframes leaf-lift {
+  16% {transform:rotate(6deg)}
+  33%,48% {transform:translate(0,-4px) rotate(-27deg)}
+  72% {transform:rotate(12deg)}
+}
+@keyframes courier-scoop {
+  20% {transform:rotate(15deg)}
+  58% {transform:rotate(-8deg)}
+  78% {transform:translate(-3px,-4px) rotate(24deg)}
+  89% {transform:rotate(-5deg)}
+}
+@keyframes keep-balance {
+  29% {transform:translateY(-1px) rotate(-6deg)}
+  53% {transform:rotate(9deg)}
+  78% {transform:translateY(1px) rotate(-3deg)}
+}
+@keyframes ribbon-follows {
+  21% {transform:translateY(2px) rotate(-9deg)}
+  43% {transform:rotate(13deg)}
+  63% {transform:translate(-2px,-1px) rotate(8deg)}
+  84% {transform:rotate(-5deg)}
+}

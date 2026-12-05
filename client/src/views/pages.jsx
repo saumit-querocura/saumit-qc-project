@@ -1,3 +1,5 @@
+import FoldlingDock from '../components/FoldlingDock.jsx';
+import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { api, BUILT_IN_SERVER, desktop, getServerUrl, setServerUrl, setToken } from '../api.js';
@@ -100,9 +102,11 @@ export function Inbox() {
           </div>
         </section>
       ))}
+      <FoldlingDock id="inbox-landing" />
       {!list.length && (
         <div className="soft-panel empty-art">
-          <span className="zero-art"><Icon name="inbox" size={30} /></span>
+          <span className="zero-art orbit-buddy-fallback"><Icon name="inbox" size={30} /></span>
+          <OrbitBuddy className="orbit-buddy-mobile" kind="mail" />
           <b>{filter === 'unread' ? "You're all caught up" : 'Nothing here yet'}</b>
           <span>When someone assigns you a task, mentions you or nudges you, it shows up here.</span>
         </div>
@@ -262,6 +266,7 @@ export function Achievements() {
         <span className="achievement-count" aria-label={`${n} of ${ACHIEVEMENTS.length} achievements earned`}>{n}<small>/{ACHIEVEMENTS.length}</small></span>
         <div><strong>{n ? 'Look what you made happen.' : 'Every step counts.'}</strong><p>{n ? 'Your milestones grow with the work you do.' : 'Your first milestone will appear here when you earn it.'}</p></div>
       </div>
+      <FoldlingDock id="achievement-shelf" />
       <div className="panel-b badges">
         {ACHIEVEMENTS.map((a) => (
           <div key={a.id} className={`badge-tile ${have[a.id] ? 'on' : ''}`} title={have[a.id] ? `Unlocked ${new Date(have[a.id]).toLocaleDateString()}` : 'Not unlocked yet'}>
@@ -832,9 +837,30 @@ export function Login() {
         <img className="auth-board" src="./site/img/board.webp" alt="" />
       </div>
       <div className="auth-form">
-        <div className="auth-tools">
-          <span className="auth-mobile-brand">{invite ? <TeamMark team={invite} size={36} /> : <img src="./logo.png" alt="" />}<span><strong>{invite?.name || PRODUCT}</strong><small>Your team, in focus.</small></span></span>
-          <select className="input sm" value={getLang()} onChange={(e) => setLang(e.target.value)} aria-label="Language" data-no-tr>{Object.entries(languages).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <div className="auth-arrival">
+          <header className="auth-tools">
+            <span className="auth-mobile-brand"><strong>{invite?.name || PRODUCT}</strong></span>
+            <div className="auth-language">
+              <svg className="auth-language-globe" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" /><ellipse cx="12" cy="12" rx="4" ry="9" /><path d="M3 12h18" />
+              </svg>
+              <select className="input sm" value={getLang()} onChange={(e) => setLang(e.target.value)} aria-label="Language" data-no-tr>{Object.entries(languages).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+              <span className="auth-language-chevron" aria-hidden="true" />
+            </div>
+          </header>
+          <div className="auth-orbit">
+            <div className="auth-orbit-mark" aria-hidden="true">
+              <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid meet" width="320" height="120">
+                <ellipse className="auth-orbit-track" cx="160" cy="60" rx="145" ry="36" transform="rotate(-13 160 60)" />
+                <ellipse className="auth-orbit-track auth-orbit-track-dashed" cx="160" cy="60" rx="120" ry="47" transform="rotate(12 160 60)" />
+                <circle cx="43" cy="85" r="3" fill="#42d9ff" />
+                <circle cx="260" cy="88" r="2.5" fill="#a992ff" />
+                <path d="M251 15v12m-6-6h12M70 25v8m-4-4h8" stroke="#badbff" strokeWidth="1.5" strokeLinecap="round" />
+              </svg>
+              {invite ? <TeamMark team={invite} size={62} /> : <img src="./logo.png" alt="" width="76" height="76" fetchPriority="high" />}
+            </div>
+            <p>Your team, in focus.</p>
+          </div>
         </div>
         {body}
         <footer className="auth-foot">

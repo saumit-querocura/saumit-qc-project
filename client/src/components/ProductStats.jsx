@@ -24,7 +24,9 @@ const METRICS = [
 
 function TrendExplorer({series,today,startedAt}) {
   const [metric,setMetric] = useState('signups');
-  const [active,setActive] = useState(series.length - 1);
+  // The series includes today, but yesterday is the latest complete UTC day.
+  const latestComplete = series.findLastIndex(record => record.day < today);
+  const [active,setActive] = useState(latestComplete >= 0 ? latestComplete : series.length - 1);
   const selected = series[active] || series.at(-1);
   const partial = selected.day === today || (metric !== 'signups' && selected.day === startedAt.slice(0,10) && !startedAt.endsWith('T00:00:00.000Z'));
   const found = METRICS.find(m => m.id === metric);
@@ -44,6 +46,7 @@ function TrendExplorer({series,today,startedAt}) {
         style={{'--bar':`${Math.max(2,(d[metric] || 0)/max*100)}%`}} />)}
     </div>
     <div className="ps-axis" aria-hidden="true"><span>{dayLabel(series[0].day)}</span><span>{dayLabel(series.at(-1).day)}</span></div>
+    {latestComplete >= 0 && <button type="button" className="btn sm" onClick={()=>setActive(latestComplete)}>Yesterday (UTC)</button>}
     <label className="ps-day-scrubber">
       <span>Inspect a day</span>
       <input type="range" min="0" max={series.length - 1} value={active} onChange={e=>setActive(Number(e.target.value))}
@@ -210,9 +213,15 @@ function ProductStats({onClose}) {
 function useStatsAccess() {
   const [caps,setCaps] = useState(null);
   useEffect(()=>{
-    let current = true;
-    api('/product-stats/access',{retries:0}).then(r=>{if(current) setCaps(r);}).catch(()=>{});
-    return ()=>{current=false;};
+    let current = true, inFlight = false;
+    const check = () => {
+      if (inFlight) return;
+      inFlight = true;
+      api('/product-stats/access',{retries:1}).then(r=>{if(current) setCaps(r);}).catch(()=>{}).finally(()=>{inFlight=false;});
+    };
+    check();
+    window.addEventListener('online',check);
+    return ()=>{current=false;window.removeEventListener('online',check);};
   },[]);
   return caps;
 }

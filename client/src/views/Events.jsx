@@ -1,3 +1,4 @@
+import FoldlingDock from '../components/FoldlingDock.jsx';
 import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
@@ -122,6 +123,7 @@ export default function Events({ draft, onDraftUsed }) {
   const markLeave = async (e) => { e.preventDefault(); try { await api('/events/leave', { method: 'POST', body: leaveDates }); setLeaveDates(null); refresh(); } catch (err) { toast(err.message, 'error'); } };
   return <div className="content events-page">
     <div className="events-toolbar"><button className="btn" onClick={() => shift(-1)} aria-label="Previous period">‹</button><h2>{view === 'month' ? start.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : view === 'day' ? month.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : `${visibleDays[0]} – ${visibleDays.at(-1)}`}</h2><button className="btn" onClick={() => shift(1)} aria-label="Next period">›</button><button className="btn" onClick={() => setMonth(new Date(`${teamToday(team.timezone || 'UTC')}T12:00`))}>Today</button><select aria-label="Calendar view" value={view} onChange={(e) => setView(e.target.value)}><option value="day">Day</option><option value="week">Week</option><option value="work-week">Work week</option><option value="month">Month</option></select><span className="hint">Times in {team.timezone || 'UTC'}</span><span className="spacer" /><button className="btn" onClick={() => { const day = teamToday(team.timezone || 'UTC'); setLeaveDates({ starts_on: day, ends_on: day, label: 'Out of office' }); }}>Mark leave</button><button className="btn primary events-schedule-trigger" onClick={() => openNew(teamToday(team.timezone || 'UTC'))}><Icon name="plus" size={15} /> Schedule event</button></div>
+    <FoldlingDock id="calendar-margin" />
     <div className={`events-calendar events-view-${view}`} role="grid" aria-label="Team events calendar">
       {(view === 'day' ? [new Date(`${visibleDays[0]}T12:00`).toLocaleDateString(undefined, { weekday: 'short' })] : view === 'work-week' ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']).map((day) => <b key={day} className="events-dow">{day}</b>)}
       {visibleDays.map((day) => {

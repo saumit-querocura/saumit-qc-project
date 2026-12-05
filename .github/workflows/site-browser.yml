@@ -42,17 +42,31 @@ jobs:
       - name: Test alarms and chat against an isolated team server
         run: |
           npm ci --prefix server
-          export QC_DATA_DIR="$(mktemp -d)"
           export QC_VERIFY_EMAIL=off QC_DIGEST=off QC_BACKUPS=off QC_REMINDER_INTERVAL_MS=250 PORT=4174
-          npm start --prefix server > /tmp/agram-alarm-server.log 2>&1 &
-          for i in $(seq 1 40); do
-            if curl -fsS http://127.0.0.1:4174/api/health >/dev/null; then break; fi
-            sleep 1
-          done
-          curl -fsS http://127.0.0.1:4174/api/health >/dev/null
-          (cd client && npx playwright test tests/workspace-theme.spec.mjs tests/phone-workspace.spec.mjs tests/task-attachments.spec.mjs tests/student-verification.spec.mjs tests/plan-access.spec.mjs tests/personal-space.spec.mjs tests/custom-task-fields.spec.mjs tests/workspace-toolkit.spec.mjs tests/task-repeat.spec.mjs tests/audit-report.spec.mjs tests/settings-page.spec.mjs tests/personal-insights.spec.mjs tests/chat-wallpaper.spec.mjs tests/early-access-plans.spec.mjs tests/early-access-rollout.spec.mjs --workers=1)
+          start_server() {
+            QC_DATA_DIR="$(mktemp -d)" node server/src/index.js > "$1" 2>&1 &
+            server_pid=$!
+            for i in $(seq 1 40); do
+              if curl -fsS http://127.0.0.1:4174/api/health >/dev/null 2>&1; then return 0; fi
+              if ! kill -0 "$server_pid" 2>/dev/null; then return 1; fi
+              sleep 1
+            done
+            return 1
+          }
+          trap 'kill "${server_pid:-}" 2>/dev/null || true' EXIT
+          start_server /tmp/agram-workspace-server.log
+          (cd client && npx playwright test tests/workspace-theme.spec.mjs tests/phone-workspace.spec.mjs tests/tour-guide.spec.mjs tests/task-attachments.spec.mjs tests/student-verification.spec.mjs tests/plan-access.spec.mjs tests/personal-space.spec.mjs tests/custom-task-fields.spec.mjs tests/workspace-toolkit.spec.mjs tests/task-repeat.spec.mjs tests/audit-report.spec.mjs tests/settings-page.spec.mjs tests/personal-insights.spec.mjs tests/chat-wallpaper.spec.mjs tests/early-access-plans.spec.mjs tests/early-access-rollout.spec.mjs --workers=1)
+          # Each suite gets clean data and a fresh registration limit. Production limits stay on.
+          kill "$server_pid"
+          wait "$server_pid" || true
+          start_server /tmp/agram-alarm-server.log
           cd client
           npx playwright test tests/alarm.spec.mjs tests/messaging.spec.mjs tests/appearance.spec.mjs --workers=1
+          kill "$server_pid"
+          wait "$server_pid" || true
+          cd ..
+          start_server /tmp/agram-foldling-server.log
+          (cd client && npx playwright test tests/windows-foldlings.spec.mjs tests/foldling-rig.spec.mjs --workers=1)
       - uses: actions/upload-artifact@v4
         if: always()
         with:

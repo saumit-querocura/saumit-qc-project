@@ -1,3 +1,5 @@
+import FoldlingDock from '../components/FoldlingDock.jsx';
+import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { VoiceButton, addSpoken } from '../components/Voice.jsx';
 import { useStore } from '../store.jsx';
@@ -105,10 +107,12 @@ export default function Messages() {
               </span>
             </button>
           ))}
+          {!open && chatListStatus === 'ready' && !term && <FoldlingDock id="conversation-list" compact />}
           {chatListStatus === 'error' && <div className="chat-status" role="status"><span>Could not refresh chats</span><button className="btn sm" onClick={refreshChats}>Retry chats</button></div>}
           {!list.length && chatListStatus === 'loading' && <p className="chat-status hint" role="status">Loading chats…</p>}
           {!list.length && chatListStatus === 'ready' && <div className="chat-empty chat-list-empty" role="status">
-            <span className="zero-art"><Icon name={filter === 'unread' && !term ? 'check' : 'chat'} size={21} /></span>
+            <span className={`zero-art ${term ? '' : 'orbit-buddy-fallback'}`}><Icon name={filter === 'unread' && !term ? 'check' : 'chat'} size={21} /></span>
+            {!term && <OrbitBuddy className="orbit-buddy-mobile" kind="mail" />}
             <b>{term ? 'No chats match' : filter === 'unread' ? 'You’re all caught up' : filter === 'groups' ? 'No groups yet' : 'No chats yet'}</b>
             {term || filter !== 'all'
               ? <button className="btn sm" onClick={resetFilters}>{filter === 'all' ? 'Clear search' : 'Show all chats'}</button>
