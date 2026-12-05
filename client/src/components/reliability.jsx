@@ -1,5 +1,6 @@
 import { confirmDelete } from './ConfirmDelete.jsx';
 import { askForNotifications, isAndroidApp } from '../push.js';
+import { isNativeAndroid, nativeAndroidStatus, sendNativeAndroidTest } from '../android-notifications.js';
 import { Component, useEffect, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { api, BUILT_IN_SERVER, desktop } from '../api.js';
@@ -62,6 +63,7 @@ export function NotifyPrompt() {
   const android = isAndroidApp();
   const key = android ? 'qc.androidNotifyPrompt' : 'qc.notifyPrompt';
   const [state, setState] = useState(() => {
+    if (isNativeAndroid()) return 'na';
     if (desktop || typeof Notification === 'undefined') return 'na';
     try { if (localStorage.getItem(key) === 'dismissed') return 'dismissed'; } catch { /* ignore */ }
     return Notification.permission;
@@ -81,27 +83,35 @@ export function NotifyPrompt() {
 /** Settings card: notification status, test button, and (desktop) start with Windows. */
 export function NotificationSettings() {
   const { testNotification, testAlarm, toast } = useStore();
-  const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
+  const native = isNativeAndroid();
+  const [perm, setPerm] = useState(native ? 'checking' : typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
   const [autoStart, setAutoStart] = useState(null);
   useEffect(() => { desktop?.getAutoStart?.().then(setAutoStart).catch(() => {}); }, []);
   const android = isAndroidApp();
   useEffect(() => {
-    const sync = () => { if (typeof Notification !== 'undefined') setPerm(Notification.permission); };
+    const sync = () => {
+      if (native) void nativeAndroidStatus().then(setPerm);
+      else if (typeof Notification !== 'undefined') setPerm(Notification.permission);
+    };
+    sync();
     window.addEventListener('focus', sync);
     document.addEventListener('visibilitychange', sync);
     return () => { window.removeEventListener('focus', sync); document.removeEventListener('visibilitychange', sync); };
-  }, []);
+  }, [native]);
   const mac = desktop?.platform === 'darwin';
-  const status = desktop ? (desktop.platform === 'darwin' ? 'Uses macOS notification settings' : 'On: Windows notifications') : perm === 'granted' ? 'On' : perm === 'denied' ? (android ? 'Blocked by Android' : 'Blocked by the browser') : perm === 'unsupported' ? 'Not supported in this browser' : 'Off';
+  const status = desktop ? (desktop.platform === 'darwin' ? 'Uses macOS notification settings' : 'On: Windows notifications') : perm === 'checking' ? 'Checking…' : perm === 'unavailable' ? 'Not connected' : perm === 'granted' ? 'On' : perm === 'denied' ? (android ? 'Blocked by Android' : 'Blocked by the browser') : perm === 'unsupported' ? 'Not supported in this browser' : 'Off';
   return (
     <section className="panel">
       <div className="panel-h"><h2 className="h3">{android ? 'Agram notifications' : 'Desktop notifications'}</h2><span className={`tag ${desktop || perm === 'granted' ? 'accent' : 'warn'}`}>{status}</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
-        <span className="hint">{android ? 'Agram can notify you about messages, calls, tasks, mentions, and reminders. Manage alerts in Android under Agram.' : "You're notified when someone assigns you a task, accepts or declines one you assigned, mentions you, nudges you, or comments on your work, and with your morning brief."}</span>
+        <span className="hint">{android ? (native
+          ? 'Agram sends Android notifications directly for messages, calls, tasks, and reminders. Manage them in Android Settings under Agram.'
+          : 'This version uses browser push on Android. Chrome may be shown as the sender.') : "You're notified when someone assigns you a task, accepts or declines one you assigned, mentions you, nudges you, or comments on your work, and with your morning brief."}</span>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          {!desktop && perm === 'default' && <button className="btn primary sm" onClick={() => askForNotifications().then(setPerm)}>Turn on</button>}
+          {!desktop && (perm === 'default' || (native && perm === 'unavailable')) && <button className="btn primary sm" onClick={() => askForNotifications().then(setPerm)}>{perm === 'unavailable' ? 'Retry setup' : 'Turn on'}</button>}
           {!desktop && perm === 'denied' && <span className="hint">{android ? 'Open Android Settings → Apps → Agram → Notifications to allow them, then reopen Agram.' : "Allow notifications for this site in your browser's address-bar settings, then reload."}</span>}
-          <button className="btn sm" onClick={() => testNotification().then(() => toast('Test requested. Check the notification shade.')).catch(() => {})}
+          <button className="btn sm" onClick={() => (native ? sendNativeAndroidTest() : testNotification())
+            .then(() => toast('Test requested. Check the notification shade.')).catch(error => { if (native) toast(error.message, 'error'); })}
             disabled={android && perm !== 'granted'}><Icon name="bolt" size={13} /> Send test notification</button>
         </div>
         <div className="alarm-setting"><div><b>Reminder alarms</b><p className="hint">Task reminders open full screen in the installed app and fill the browser window on the web. Snooze for 5 minutes or dismiss. If the browser is closed, a system notification is used instead.</p></div><button className="btn sm" onClick={testAlarm}><Icon name="clock" size={15} /> Try alarm</button></div>

@@ -4,6 +4,7 @@ import webpush from 'web-push';
 import { appendFileSync } from 'node:fs';
 import { accounts, accountSetting, setAccountSetting } from './db.js';
 import { isUserConnected } from './realtime.js';
+import { sendAndroidPush } from './android-push.js';
 
 accounts.exec(`
 CREATE TABLE IF NOT EXISTS push_subscriptions (
@@ -62,6 +63,7 @@ export function pushToUser(userId, payload, { always = false, ttl = 86400, urgen
       `${JSON.stringify({ userId, payload, ...(mobileOnly ? { delivery: 'android' } : {}) })}\n`);
     return;
   }
+  sendAndroidPush(userId, payload, ttl);
   for (const s of subs) {
     const body = JSON.stringify({ ...payload, body: String(payload.body || '').slice(0, 400),
       ...(s.client_kind === 'android' ? { delivery: 'android' } : {}) });
