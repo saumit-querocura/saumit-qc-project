@@ -1,43 +1,53 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import OrbitBuddy from './OrbitBuddy.jsx';
 import { FOLDLING_CAST } from './foldling-cast.js';
-import './foldling-family.css';
-import './foldling-room.css';
-import FoldlingRoomArt from './FoldlingRoomArt.jsx';
-import { moveInRoom, roomPlaces, roomSeats } from './follings-room.js';
 import { askFollingsPeer, choices, FOLLINGS_LABEL, follingsBeat, nextFollingsScene, talkToFolling } from './follings-conversation.js';
+import './foldling-family.css';
 
-const family = Object.keys(FOLDLING_CAST);
-export default function FoldlingFamily({ paused, suspended, hasDue, hasProgress }) {
-  const stage = useRef(null);
-  const [active, setActive] = useState(false);
+const FamilyContext = createContext(null);
+const initial = { greeting: 'orbit', glance: 'sprig', workspace: 'pip', summary: 'stack', wins: 'comet' };
+const nookIds = Object.keys(initial);
+
+/** Shared scene direction, but no scene-shaped UI: the characters live in Home's existing sections. */
+export default function FoldlingFamily({ children, paused, suspended, hasDue, hasProgress }) {
+  const rootRef = useRef(null);
+  const readiness = useRef({ scene: null, beat: 0 });
+  const passes = useRef(0);
+  const [spots, setSpots] = useState(initial);
+  const [visibleNooks, setVisibleNooks] = useState([]);
+  const [enabled, setEnabled] = useState(true);
+  const [motion, setMotion] = useState(false);
   const [line, setLine] = useState(null);
   const [reply, setReply] = useState(null);
   const [cycle, setCycle] = useState(0);
-  const [room, setRoom] = useState({ seats: roomSeats, trip: null });
-  const [roomNote, setRoomNote] = useState('');
-  const tour = useRef(0);
-  const cursor = useRef({ scene: null, beat: 0 });
+  const moving = motion && !paused && !suspended;
   const engaged = !!reply;
-  const moving = active && !paused && !suspended;
 
   useEffect(() => {
-    const el = stage.current;
     const root = document.documentElement;
     const media = window.matchMedia('(prefers-reduced-motion: no-preference) and (forced-colors: none)');
-    let inView = false;
+    const visible = new Set();
     function sync() {
-      setActive(inView && !document.hidden && media.matches &&
-        !root.matches('[data-reduce-motion], [data-simple], [data-no-playful], [data-phone-keyboard]'));
+      const play = !root.matches('[data-simple], [data-no-playful]');
+      setEnabled(play);
+      setMotion(play && media.matches && !document.hidden &&
+        !root.matches('[data-reduce-motion], [data-phone-keyboard]'));
     }
-    const visibility = new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; sync(); }, { threshold: .15 });
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.intersectionRatio >= .8) visible.add(entry.target.dataset.follingNook);
+        else visible.delete(entry.target.dataset.follingNook);
+      }
+      setVisibleNooks(nookIds.filter(id => visible.has(id)));
+    }, { threshold: [0, .8] });
+    rootRef.current.querySelectorAll('[data-folling-nook]').forEach(el => observer.observe(el));
     const prefs = new MutationObserver(sync);
-    visibility.observe(el);
-    prefs.observe(root, { attributes: true, attributeFilter: ['data-reduce-motion', 'data-simple', 'data-no-playful', 'data-phone-keyboard'] });
+    prefs.observe(root, { attributes: true, attributeFilter: ['data-simple','data-no-playful','data-reduce-motion','data-phone-keyboard'] });
     media.addEventListener('change', sync);
     document.addEventListener('visibilitychange', sync);
+    sync();
     return () => {
-      visibility.disconnect();
+      observer.disconnect();
       prefs.disconnect();
       media.removeEventListener('change', sync);
       document.removeEventListener('visibilitychange', sync);
@@ -46,111 +56,100 @@ export default function FoldlingFamily({ paused, suspended, hasDue, hasProgress 
 
   useEffect(() => {
     if (!moving || engaged) { setLine(null); return; }
-    const { scene, beat } = cursor.current;
+    const { scene, beat } = readiness.current;
     const id = beat === 0 ? nextFollingsScene(scene, { hasDue, hasProgress }) : scene;
-    const next = setTimeout(() => {
-      setLine(follingsBeat(id, beat));
-      cursor.current = { scene: id, beat: (beat + 1) % 3 };
-      setCycle(n => n + 1);
-    }, cycle === 0 ? 2300 : beat === 0 ? 10500 : 4200);
-    const quiet = beat === 0 ? setTimeout(() => setLine(null), 4900) : undefined;
-    return () => { clearTimeout(next); clearTimeout(quiet); };
-  }, [moving, cycle, engaged, hasDue, hasProgress]);
-
-  useEffect(() => { if (suspended) setReply(null); }, [suspended]);
-
-  useEffect(() => {
-    if (!room.trip) return;
-    if (!moving) { setRoom(old => ({ ...old, trip: null })); return; }
-    const timer = setTimeout(() => setRoom(old => ({ ...old, trip: null })), room.trip.duration + 100);
-    return () => clearTimeout(timer);
-  }, [moving, room.trip]);
-
-  useEffect(() => {
-    if (!moving || engaged || room.trip) return;
     const timer = setTimeout(() => {
-      if (stage.current?.contains(document.activeElement)) return;
-      const index = tour.current++;
-      const character = roomSeats[index % roomSeats.length];
-      const destinations = roomPlaces.filter(place => room.seats[place.slot] !== character);
-      const place = destinations[index % destinations.length];
-      setRoom(old => moveInRoom(old.seats, character, place.slot, true) || old);
-    }, 9400 + (tour.current % 3) * 2300);
-    return () => clearTimeout(timer);
-  }, [moving, engaged, room]);
+      setLine(follingsBeat(id, beat));
+      readiness.current = { scene: id, beat: (beat + 1) % 3 };
+      setCycle(c => c + 1);
+    }, cycle === 0 ? 2300 : beat === 0 ? 11600 : 4700);
+    const hush = beat === 0 ? setTimeout(() => setLine(null), 5200) : undefined;
+    return () => { clearTimeout(timer); clearTimeout(hush); };
+  }, [moving, engaged, cycle, hasDue, hasProgress]);
 
-  function visit(place) {
-    const character = reply?.character || words?.character || room.seats[1];
-    const next = moveInRoom(room.seats, character, place.slot, moving);
-    if (next) setRoom(next);
-    if (!reply) talk(character, place.slot === 0 ? 'idea' : place.slot === 2 ? 'quiet' : 'story');
-    setRoomNote(FOLDLING_CAST[character].name + (next ? ' heads to the ' : ' is already at the ') + place.name.toLowerCase() + '.');
-  }
+  useEffect(() => {
+    if (!moving || engaged || visibleNooks.length < 2) return;
+    const timer = setInterval(() => {
+      const focused = document.activeElement;
+      if (focused?.closest('[data-folling-nook]') || focused?.matches('input, textarea, [contenteditable=true]')) return;
+      const first = passes.current++ % visibleNooks.length;
+      const a = visibleNooks[first], b = visibleNooks[(first + 1) % visibleNooks.length];
+      // Pass between the perches with a soft departure/arrival, never a
+      // floating hit target or a character crossing an actual task control.
+      setSpots(old => ({ ...old, [a]: old[b], [b]: old[a] }));
+    }, 24000);
+    return () => clearInterval(timer);
+  }, [moving, engaged, visibleNooks]);
 
-  function talk(character, topic = line?.topic || null) {
-    setReply({ ...talkToFolling(character, topic), at: Date.now() });
-  }
+  useEffect(() => { if (suspended || !enabled) setReply(null); }, [suspended, enabled]);
+  const state = useMemo(() => ({
+    spots, visibleNooks, moving, suspended, enabled, reply,
+    line: moving && !engaged ? line : null,
+    talk(id, character, topic = null) {
+      setReply({ ...talkToFolling(character, topic), nook: id, at: Date.now() });
+    },
+    peer(id, current) {
+      setReply({ ...askFollingsPeer(current), nook: id, at: Date.now() });
+      rootRef.current?.querySelector(`[data-folling-chat="${id}"] .folling-chat-end`)?.focus({ preventScroll:true });
+    },
+    done(id) {
+      rootRef.current?.querySelector(`[data-folling-nook="${id}"] button`)?.focus({ preventScroll:true });
+      setReply(null);
+    },
+  }), [spots, visibleNooks, moving, suspended, enabled, reply, line, engaged]);
 
-  function closeConversation() {
-    const actor = stage.current?.querySelector(`[data-family-member="${reply.character}"] button`);
-    actor?.focus({ preventScroll: true });
-    setReply(null);
-  }
+  return <div ref={rootRef} className="content home" data-follings-home>
+    <FamilyContext.Provider value={state}>{children}</FamilyContext.Provider>
+  </div>;
+}
 
-  const words = suspended ? null : reply || (moving ? line : null);
-  return (
-    <section className="foldling-family" aria-labelledby="foldling-family-title" ref={stage}
-      data-moving={moving} data-suspended={suspended ? '' : undefined}>
-      <header className="foldling-family-label">
-        <h2 id="foldling-family-title">{FOLLINGS_LABEL}</h2>
-        <p>A little living room. Pick a Folling or a place to visit.</p>
-      </header>
-      <div className="foldling-family-cast">
-        <FoldlingRoomArt />
-        {family.map(character => {
-          const { name, kind } = FOLDLING_CAST[character];
-          const slot = room.seats.indexOf(character);
-          const primary = room.trip?.character === character;
-          const crossing = room.trip?.guest === character;
-          const travel = moving && (primary || crossing) ? room.trip : null;
-          const lanes = travel ? (primary ? travel.from - travel.target : travel.target - travel.from) : 0;
-          return <div className="foldling-family-spot" data-family-member={character} data-room-slot={slot} key={character}
-            data-walking={travel ? (primary ? 'lead' : 'give-way') : undefined}
-            style={{ '--room-slot': slot + 1, '--room-lanes': lanes, '--room-lane-arc': primary ? '-.33rem' : '-1.65rem',
-              '--room-travel-time': travel ? travel.duration + 'ms' : undefined, '--room-facing': lanes > 0 ? -1 : 1 }}>
+const signatures = {
+  orbit: 'M8 14c5-4 14-4 20 0m-10-6h.1m7-3h.1',
+  sprig: 'M11 17c0-6 5-9 10-9-1 5-4 9-10 9m6 1c2-5 5-6 9-6-1 4-4 7-9 6',
+  pip: 'M12 11h10v7H12zm0 0 5 4 5-4m4 5h4',
+  stack: 'M8 16c4-4 7-4 10-1 4-3 7-3 11 1m-21 3c4-3 7-3 10 0 4-3 7-3 11 0',
+  comet: 'M17 8v9m-4-4h8m7 4h.1m-16 2h.1',
+};
 
-            <button type="button" aria-label={`Say hi to ${name}`} disabled={suspended}
-              className="foldling-family-actor" data-speaking={words?.character === character ? '' : undefined}
-              data-listening={words?.listener === character ? '' : undefined}
-              onClick={() => talk(character, reply?.topic || line?.topic || null)}>
-              <span className="foldling-room-path"><span className="foldling-family-flight"><OrbitBuddy kind={kind} still={!moving || !!travel} greeting={words?.character === character}
-                reactionKey={reply?.character === character ? reply.at : undefined} /></span></span>
-            </button>
-            <span className="foldling-family-name">{name}</span>
-          </div>;
-        })}
-      </div>
-      <div className="foldling-family-dialogue" aria-hidden="true">
-        {words && <p className="foldling-family-bubble" data-speaker={words.character} data-speaking-slot={room.seats.indexOf(words.character)}>
-          <strong>{FOLDLING_CAST[words.character].name}</strong> {words.words}
-        </p>}
-      </div>
-      <div className="foldling-room-places" role="group" aria-label="Living room destinations">
-        {roomPlaces.map(place => <button type="button" disabled={suspended} aria-disabled={!!room.trip}
-          key={place.name} onClick={() => { if (!room.trip) visit(place); }}>{place.name}</button>)}
-      </div>
-      <span className="foldling-family-sr" role="status" aria-label="Living room movement">{roomNote}</span>
-      {reply && !suspended && <div className="foldling-family-choices" role="group" aria-label="Join the Follings conversation"
-        onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); closeConversation(); } }}>
-        {choices.map(choice => <button key={choice.id} type="button" aria-pressed={reply.topic === choice.id}
-          onClick={() => talk(reply.character, choice.id)}>{choice.label}</button>)}
-        <button type="button" hidden={!reply.topic || !reply.peer}
-          onClick={() => { setReply({ ...askFollingsPeer(reply), at: Date.now() }); stage.current?.querySelector('.foldling-family-end')?.focus({ preventScroll: true }); }}>
-          Ask another Folling
-        </button>
-        <button className="foldling-family-end" type="button" onClick={closeConversation}>Done chatting</button>
-      </div>}
-      <span className="foldling-family-sr" role="status" aria-label="Follings reply">{reply && !suspended ? FOLDLING_CAST[reply.character].name + ': ' + reply.words : ''}</span>
-    </section>
-  );
+export function FoldlingNook({ id }) {
+  const family = useContext(FamilyContext);
+  const character = family.spots[id];
+  const { name, kind } = FOLDLING_CAST[character];
+  const visible = family.visibleNooks.includes(id);
+  const airborne = family.moving && visible;
+  const speaking = family.reply?.character === character || family.line?.character === character;
+  return <span className="home-folling-nook" data-folling-nook={id} data-folling-character={character}>
+    <button className="home-folling-button" type="button" disabled={family.suspended || !family.enabled}
+      aria-label={`${FOLLINGS_LABEL}: Say hi to ${name}`} aria-expanded={family.reply?.nook === id}
+      onClick={() => family.reply?.nook === id ? family.done(id) : family.talk(id, character, family.line?.topic || null)}>
+      <span className="home-folling-arrival" key={character} data-airborne={airborne}>
+        <svg className="home-folling-trace" viewBox="0 0 36 24" fill="none" aria-hidden="true">
+          <path d={signatures[character]} stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <OrbitBuddy kind={kind} still={!airborne} greeting={speaking}
+          reactionKey={family.reply?.character === character ? family.reply.at : undefined} />
+      </span>
+    </button>
+    {id === 'greeting' && <span className="home-folling-label" aria-hidden="true">{FOLLINGS_LABEL}</span>}
+  </span>;
+}
+
+export function FoldlingChat({ id }) {
+  const family = useContext(FamilyContext);
+  const reply = family.reply?.nook === id ? family.reply : null;
+  const ambient = family.visibleNooks.includes(id) && family.line?.character === family.spots[id] ? family.line : null;
+  const words = family.suspended ? null : reply || ambient;
+  if (!words || !family.enabled) return null;
+  const name = FOLDLING_CAST[words.character].name;
+  return <div className="home-folling-chat" data-folling-chat={id} data-ambient={!reply ? '' : undefined}
+    onKeyDown={event => { if (reply && event.key === 'Escape') { event.stopPropagation(); family.done(id); } }}>
+    <p className="home-folling-quote" role={reply ? 'status' : undefined} aria-label={reply ? 'Follings reply' : undefined}
+      aria-hidden={reply ? undefined : true}><strong>{name}</strong> {words.words}</p>
+    {reply && <div className="home-folling-options" role="group" aria-label="Join the Follings conversation">
+      {choices.map(choice => <button key={choice.id} type="button" aria-pressed={reply.topic === choice.id}
+        onClick={() => family.talk(id, reply.character, choice.id)}>{choice.label}</button>)}
+      {reply.topic && reply.peer && <button type="button" onClick={() => family.peer(id, reply)}>Ask another Folling</button>}
+      <button className="folling-chat-end" type="button" onClick={() => family.done(id)}>Done chatting</button>
+    </div>}
+  </div>;
 }

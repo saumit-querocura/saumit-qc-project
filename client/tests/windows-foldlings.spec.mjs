@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { moveInRoom, roomSeats } from '../src/components/follings-room.js';
 import { nextFollingsScene, talkToFolling, askFollingsPeer, choices } from '../src/components/follings-conversation.js';
 import { isWindowsFoldlingDesktop } from '../src/components/foldling-surface.js';
 
@@ -49,10 +48,10 @@ test('Windows renderer shares roaming, remarks, empty-state art and Tivetti with
   await page.clock.install();
   await page.goto(base + '/app');
   await expect(page.locator('html')).toHaveAttribute('data-windows-foldlings', '');
-  const home = page.getByRole('region', { name: 'The Follings' });
+  const home = page.locator('[data-follings-home]');
   await expect(home).toBeVisible();
-  await expect(home.locator('[data-character-name]')).toHaveCount(5);
-  await expect(home).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(home.locator('[data-folling-nook]')).toHaveCount(5);
+  await expect(home.locator('.home-folling-label')).toHaveText('The Follings');
   await expect(page.locator('.foldling-perch')).toHaveCount(0);
   const nav = page.getByRole('navigation', { name: 'Workspace' });
   await nav.getByRole('button', { name: 'My work' }).click();
@@ -116,7 +115,7 @@ test('wide browser gets a single roaming visitor without native Windows capabili
   await expect(page.locator('.home-hero')).toBeVisible();
   await expect(page.locator('html')).not.toHaveAttribute('data-windows-foldlings');
   await expect(page.locator('html')).toHaveAttribute('data-wide-foldlings', '');
-  await expect(page.locator('.foldling-family-actor:visible')).toHaveCount(5);
+  await expect(page.locator('.home-folling-button:visible')).toHaveCount(5);
   const nav = page.getByRole('navigation', { name:'Workspace' });
   const mover = page.locator('.foldling-perch .folling-move');
   for (const [name, room] of [['My work','my'],['Files','files'],['People','team'],['Events','events']]) {
@@ -133,68 +132,56 @@ test('wide browser gets a single roaming visitor without native Windows capabili
 });
 
 
-test('all five Follings float on Home and trade lines, including with the user', async ({ page, request }) => {
+test('Follings live in existing Home sections and let you join their conversation', async ({ page, request }) => {
   await seed(page, request, false);
   await page.clock.install();
   await page.goto(base + '/app');
-  const stage = page.getByRole('region', { name: 'The Follings' });
-  await stage.scrollIntoViewIfNeeded();
-  await expect(stage).toHaveAttribute('data-moving', 'true');
-  for (const name of ['Veylo','Mimri','Pelliko','Brackit','Zivelle']) {
-    await expect(stage.getByRole('button', { name: 'Say hi to ' + name })).toBeVisible();
-  }
-  const first = stage.getByRole('button', { name: 'Say hi to Veylo' });
-  const last = stage.getByRole('button', { name: 'Say hi to Zivelle' });
-  const firstFlight = first.locator('.foldling-family-flight');
-  const lastFlight = last.locator('.foldling-family-flight');
-  await expect(firstFlight).toHaveCSS('animation-name', 'foldling-family-float');
-  expect(await firstFlight.evaluate(el => getComputedStyle(el).animationDuration)).not.toEqual(await lastFlight.evaluate(el => getComputedStyle(el).animationDuration));
-  const bubble = stage.locator('.foldling-family-bubble');
-  await page.clock.runFor(2500);
-  await expect(bubble).toHaveAttribute('data-speaker', 'orbit');
-  await expect(bubble).toContainText('Mimri');
-  await page.clock.runFor(4200);
-  await expect(bubble).toHaveAttribute('data-speaker', 'sprig');
-  await page.clock.runFor(4200);
-  await expect(bubble).toContainText('Come sit with us?');
-  await last.click();
-  await expect(stage.getByRole('status', { name: 'Follings reply' })).toContainText('practising my calm entrance');
-  await expect(bubble).toHaveAttribute('data-speaker', 'comet');
-  await expect(stage.locator('.foldling-family-bubble')).toHaveCount(1);
-  const prompts = stage.getByRole('group', { name: 'Join the Follings conversation' });
-  await prompts.getByRole('button', { name: 'A small next step' }).click();
-  await expect(stage.getByRole('status', { name: 'Follings reply' })).toContainText('smallest bit you can finish');
-  await expect(prompts.getByRole('button', { name: 'A small next step' })).toHaveAttribute('aria-pressed', 'true');
-  await prompts.getByRole('button', { name: 'Ask another Folling' }).click();
-  await expect(bubble).toHaveAttribute('data-speaker', 'orbit');
-  await expect(stage.getByRole('status', { name: 'Follings reply' })).toContainText('leave a little space around that step');
-  await prompts.getByRole('button', { name: 'Done chatting' }).click();
-  await expect(prompts).toHaveCount(0);
+  const home = page.locator('[data-follings-home]');
+  await expect(home.locator('.home-hero [data-folling-nook=greeting]')).toBeVisible();
+  await expect(home.locator('.home-glance [data-folling-nook=glance]')).toBeVisible();
+  await expect(home.locator('.home-side [data-folling-nook=summary]')).toBeVisible();
+  await expect(home.locator('[data-folling-nook]')).toHaveCount(5);
+  await expect(home.getByRole('group', { name: 'Living room destinations' })).toHaveCount(0);
+  await page.clock.runFor(2800);
+  await expect(home.locator('[data-folling-chat=greeting]')).toContainText('Mimri');
+  const greeting = home.getByRole('button', { name: 'The Follings: Say hi to Veylo' });
+  await expect(greeting.locator('.foldling-air')).toHaveCSS('animation-name', 'living-hover');
+  await greeting.click();
+  await expect(greeting).toHaveAttribute('aria-expanded', 'true');
+  const discussion = home.locator('[data-folling-chat=greeting]');
+  await discussion.getByRole('button', { name: 'Spark an idea' }).click();
+  await expect(discussion.getByRole('status', { name: 'Follings reply' })).toContainText('audience were a friend');
+  await discussion.getByRole('button', { name: 'Ask another Folling' }).click();
+  await expect(discussion.getByRole('status', { name: 'Follings reply' })).toContainText('Keep the cuttings');
+  await discussion.getByRole('button', { name: 'Done chatting' }).click();
+  await expect(greeting).toBeFocused();
+  await expect(discussion).toHaveCount(0);
   await page.getByRole('button', { name: 'Search anything' }).click();
-  await expect(last).toBeDisabled();
-  await expect(bubble).toHaveCount(0);
+  await expect(greeting).toBeDisabled();
 });
 
-test('Home family fits a narrow phone and stays still with reduced motion', async ({ page, request }) => {
+test('Follings fit among existing controls on a 320px phone with reduced motion', async ({ page, request }) => {
   await page.setViewportSize({ width: 320, height: 670 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await seed(page, request, false);
   await page.goto(base + '/app');
-  const stage = page.getByRole('region', { name: 'The Follings' });
-  await stage.scrollIntoViewIfNeeded();
-  await expect(stage.locator('.foldling-family-actor:visible')).toHaveCount(5);
-  const actors = await stage.locator('.foldling-family-actor').evaluateAll(nodes =>
-    nodes.map(n => ({ left: n.getBoundingClientRect().left, right: n.getBoundingClientRect().right, motion: getComputedStyle(n.querySelector('.foldling-family-flight')).animationName })));
-  expect(actors.every((b, i) => b.left >= 0 && b.right <= 320 && b.motion === 'none' && (!i || actors[i-1].right <= b.left))).toBe(true);
-  await stage.getByRole('button', { name: 'Say hi to Brackit' }).click();
-  await expect(stage.getByRole('status', { name: 'Follings reply' })).toContainText('the good page');
-  await stage.getByRole('button', { name: 'Window', exact: true }).click();
-  await expect(stage.locator('[data-family-member=stack]')).toHaveAttribute('data-room-slot', '0');
-  await expect(stage.locator('[data-walking]')).toHaveCount(0);
+  const home = page.locator('[data-follings-home]');
+  const buttons = home.locator('.home-folling-button');
+  await expect(buttons).toHaveCount(5);
+  const fit = await buttons.evaluateAll(nodes => nodes.every(n => {
+    const {left,right,width,height} = n.getBoundingClientRect();
+    return left >= 0 && right <= 320 && width >= 44 && height >= 44 &&
+      getComputedStyle(n.querySelector('.home-folling-arrival')).animationName === 'none';
+  }));
+  expect(fit).toBe(true);
+  const greeting = home.getByRole('button', { name: 'The Follings: Say hi to Veylo' });
+  await greeting.click();
+  await expect(home.getByRole('status',{name:'Follings reply'})).toContainText('one orbit up');
+  await expect(home.getByRole('button', { name: 'Plan my day' })).toBeVisible();
   await page.evaluate(() => document.documentElement.setAttribute('data-no-playful', ''));
-  await expect(stage).toBeHidden();
+  await expect(home.locator('.home-folling-button:visible')).toHaveCount(0);
+  await expect(home.getByRole('group',{name:'Join the Follings conversation'})).toHaveCount(0);
 });
-
 
 test('Follings conversations stay on topic and never invent progress', () => {
   expect(nextFollingsScene(null, {hasDue:true})).toBe('start');
@@ -218,35 +205,4 @@ test('Follings conversations stay on topic and never invent progress', () => {
       expect(peer.words).not.toBe(reply.words);
     }
   }
-});
-
-
-test('a destination makes a Folling walk there with independent steps', async ({ page, request }) => {
-  await seed(page, request, false);
-  await page.clock.install();
-  await page.goto(base + '/app');
-  const room = page.getByRole('region', { name:'The Follings' });
-  await room.scrollIntoViewIfNeeded();
-  await expect(room).toHaveAttribute('data-moving', 'true');
-  await room.getByRole('button', { name: 'Bookshelf' }).click();
-  const walker = room.locator('[data-walking=lead]');
-  await expect(walker).toHaveCount(1);
-  await expect(walker).toHaveAttribute('data-room-slot', '4');
-  await expect(walker.locator('.cast-left-foot')).toHaveCSS('animation-name', 'folling-footstep');
-  await expect(walker.locator('.foldling-room-path')).toHaveCSS('animation-name', 'folling-cross-room');
-  const days = room.getByRole('group', { name: 'Join the Follings conversation' });
-  await expect(days.getByRole('button', { name: 'Tell me a story' })).toHaveAttribute('aria-pressed', 'true');
-  await page.clock.runFor(2150);
-  await expect(walker).toHaveCount(0);
-  expect(await room.locator('[data-room-slot]').evaluateAll(nodes => new Set(nodes.map(n => n.dataset.roomSlot)).size)).toBe(5);
-});
-
-test('Follings room swaps only the visitor and occupant, or moves without animation', () => {
-  expect(moveInRoom(roomSeats, 'orbit', 0, true)).toBeNull();
-  expect(moveInRoom(roomSeats, 'orbit', 5, true)).toBeNull();
-  const walked = moveInRoom(roomSeats, 'orbit', 4, true);
-  expect(walked.seats).toEqual(['comet', 'sprig', 'pip', 'stack', 'orbit']);
-  expect(walked.trip).toMatchObject({ character: 'orbit', guest: 'comet', from: 0, target: 4 });
-  expect(moveInRoom(roomSeats, 'pip', 0, false).trip).toBeNull();
-  expect(roomSeats[0]).toBe('orbit');
 });

@@ -494,7 +494,7 @@ test('Foldlings visit quietly on phone pages, respect focus and keep a shared co
   const nav = page.getByRole('navigation', { name: 'Main', exact: true });
   const perch = page.locator('.foldling-perch');
   const quote = perch.locator('.foldling-quote');
-  await expect(page.locator('.foldling-family [data-character-name=Veylo]')).toBeVisible();
+  await expect(page.locator('[data-folling-nook=greeting] [data-character-name=Veylo]')).toBeVisible();
   await nav.getByRole('button', { name: 'My work', exact: true }).tap();
   await expect(perch).toHaveAttribute('data-foldling-room', 'my');
   await expect(perch.locator('[data-character=orbit]')).toBeVisible();

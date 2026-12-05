@@ -1,5 +1,4 @@
-import FoldlingFamily from '../components/FoldlingFamily.jsx';
-import OrbitBuddy from '../components/OrbitBuddy.jsx';
+import FoldlingFamily, { FoldlingChat, FoldlingNook } from '../components/FoldlingFamily.jsx';
 import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { setEase } from '../ease.js';
@@ -175,7 +174,7 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
   const [easeAsked, setEaseAsked] = useState(() => { try { return localStorage.getItem(`qc.easeAsked.${me.id}`) === '1'; } catch { return true; } });
   const doneAsking = () => { setEaseAsked(true); try { localStorage.setItem(`qc.easeAsked.${me.id}`, '1'); } catch { /* ignore */ } };
   return (
-    <div className="content home">
+    <FoldlingFamily hasDue={dueToday > 0} hasProgress={n > 0} paused={motionPaused} suspended={foldlingsSuspended || !!declining}>
       <section className="home-hero" aria-labelledby="home-welcome-title">
         <WelcomeOrbit paused={motionPaused} />
         <div className="home-hero-copy">
@@ -190,7 +189,8 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
               <span>{motionPaused ? 'Resume background motion' : 'Pause background motion'}</span>
             </button>
           </div>
-          <h1 id="home-welcome-title"><span className="welcome-greeting">{greet}</span><span className="welcome-name">{me.name.split(' ')[0]}.</span></h1>
+          <div className="home-folling-line"><h1 id="home-welcome-title"><span className="welcome-greeting">{greet}</span><span className="welcome-name">{me.name.split(' ')[0]}.</span></h1><FoldlingNook id="greeting" /></div>
+          <FoldlingChat id="greeting" />
           <p className="lede">{mood}</p>
           {(() => {
             const today = todayStr();
@@ -210,7 +210,7 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
         <div className="welcome-progress">
           <div className="welcome-progress-top">
             <div className="welcome-progress-label"><span className="welcome-progress-icon"><Icon name="bolt" size={16} /></span><span>Today's momentum</span></div>
-            {n >= DAILY_GOAL && <span className="welcome-goal"><OrbitBuddy kind="done" className="goal-buddy" />Goal reached</span>}
+            {n >= DAILY_GOAL && <span className="welcome-goal"><Icon name="check" size={15} />Goal reached</span>}
           </div>
           <div className="welcome-count"><strong>{Math.min(n, DAILY_GOAL)}<small>/{DAILY_GOAL}</small></strong><span>tasks moved forward</span></div>
           <div className="welcome-meter" role="progressbar" aria-label="Daily progress" aria-valuemin={0} aria-valuemax={DAILY_GOAL} aria-valuenow={Math.min(n, DAILY_GOAL)}>
@@ -218,9 +218,9 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
           </div>
         </div>
       </section>
-      <FoldlingFamily hasDue={dueToday > 0} hasProgress={n > 0} paused={motionPaused} suspended={foldlingsSuspended || !!declining} />
       <section className="home-glance" aria-labelledby="home-glance-title">
-        <h2 id="home-glance-title">At a glance</h2>
+        <div className="home-folling-line"><h2 id="home-glance-title">At a glance</h2><FoldlingNook id="glance" /></div>
+        <FoldlingChat id="glance" />
         <div className="home-glance-links">
           <button className="glance-link" onClick={() => setRoute({ view: 'myday' })}>
             <span className="glance-icon"><Icon name="calendar" size={18} /></span>
@@ -263,7 +263,8 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
       )}
       {declining && <DeclineModal task={declining} onClose={() => setDeclining(null)} />}
 
-      <div className="home-board-heading"><h2>Your workspace</h2><span>Priorities and progress</span></div>
+      <div className="home-folling-line"><div className="home-board-heading"><h2>Your workspace</h2><span>Priorities and progress</span></div><FoldlingNook id="workspace" /></div>
+      <FoldlingChat id="workspace" />
       <div className="home-grid">
         <div className="home-work">
           <section className="soft-panel">
@@ -298,8 +299,7 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
               </ul>
             ) : (
               <div className="empty-art">
-                <span className="orbit-buddy-fallback"><Sunrise /></span>
-                <OrbitBuddy className="orbit-buddy-mobile" />
+                <Sunrise />
                 <b>Nothing waiting on you</b>
                 <span>Open the team board to see what’s in motion.</span>
                 <button className="btn sm" onClick={() => setRoute({ view: 'all' })}>Open team board</button>
@@ -332,7 +332,8 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
             <button className="btn sm" onClick={() => setRoute({ view: 'achievements' })}>See achievements <Icon name="chevron" size={13} /></button>
           </section>}
           <section className="soft-panel">
-            <header className="soft-h"><h2>Daily summary</h2></header>
+            <header className="soft-h home-folling-line"><h2>Daily summary</h2><FoldlingNook id="summary" /></header>
+            <FoldlingChat id="summary" />
             <dl className="day-totals">
               <div><dt>moved forward</dt><dd>{n}<small>/{goal}</small></dd></div>
               <div><dt>day streak</dt><dd>{streak}</dd></div>
@@ -350,7 +351,8 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
 
           <YourWeek />
           <section className="soft-panel">
-            <header className="soft-h"><h2>Team wins</h2><button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => setRoute({ view: 'digest' })}>Digest <Icon name="chevron" size={13} /></button></header>
+            <header className="soft-h"><h2>Team wins</h2><FoldlingNook id="wins" /><button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => setRoute({ view: 'digest' })}>Digest <Icon name="chevron" size={13} /></button></header>
+            <FoldlingChat id="wins" />
             {teamWins.length ? (
               <ul className="wins">
                 {teamWins.map((t) => (
@@ -365,7 +367,7 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
         </aside>
       </div>
 
-    </div>
+    </FoldlingFamily>
   );
 }
 
