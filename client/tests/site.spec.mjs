@@ -12,7 +12,7 @@ for (const colorScheme of ['light', 'dark']) {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Bring everything.*into focus/s);
       await expect(page.locator('.day-step')).toHaveCount(3);
       await expect(page.locator('.pricing-card')).toHaveCount(3);
-      await expect(page.getByText('Plans coming soon')).toBeVisible();
+      await expect(page.getByText('Temporarily free for a limited time')).toBeVisible();
       await page.evaluate(async () => { await document.fonts.ready; });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
       expect(overflow).toBe(false);
@@ -113,3 +113,23 @@ test('Mac page waits for a matching published installer for each architecture', 
   await page.setViewportSize({width:320,height:720});
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
 });
+
+for (const [width, colorScheme] of [[320, 'dark'], [1440, 'light']]) {
+  test('pricing shows seven plans and opens from the homepage at ' + width, async ({ browser }) => {
+    const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme, reducedMotion: 'reduce' });
+    await page.goto(url);
+    await page.getByRole('link', { name: /Compare all seven plans/ }).click();
+    await expect(page).toHaveURL(/\/pricing\.html$/);
+    await expect(page.locator('.plan-card')).toHaveCount(7);
+    for (const [plan, price] of [['Free Personal','₹0'], ['Student','₹0'], ['Personal Premium','₹99'], ['Teams','₹149'], ['Teams Pro','₹249'], ['Business','₹399'], ['Enterprise','Custom quote']]) {
+      await expect(page.getByRole('article', { name: plan, exact: true }).locator('.plan-price strong')).toHaveText(price);
+    }
+    await expect(page.getByRole('region', { name: /Plan feature comparison/ }).getByRole('columnheader', { name: 'Teams Pro' })).toHaveCount(1);
+    await expect(page.getByText('No automatic billing.', { exact: false }).first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await page.getByRole('link', { name: 'How verification will work' }).click();
+    await expect(page).toHaveURL(/#student-verification$/);
+    await expect(page.getByText(/without automated facial recognition/)).toBeVisible();
+    await page.close();
+  });
+}
