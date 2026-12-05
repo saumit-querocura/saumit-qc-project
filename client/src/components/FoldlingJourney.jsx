@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import OrbitBuddy from './OrbitBuddy.jsx';
 import { FOLDLING_CAST } from './foldling-cast.js';
 
+import { follingPerformance } from './follings-performance.js';
 import { journeyFrame, planFollingJourney } from './follings-journey.js';
 
 export function journeyGeometry(root,from,to) {
@@ -18,7 +19,7 @@ export function journeyGeometry(root,from,to) {
   const nav=document.querySelector('.workspace-shell .tabbar')?.getBoundingClientRect();
   const area={left:Math.max(0,bounds.left),right:Math.min(window.visualViewport?.width??innerWidth,bounds.right),
     top:Math.max(0,header?.bottom??0),bottom:Math.min(window.visualViewport?.height??innerHeight,nav?.height?nav.top:Infinity)};
-  const blockers=[...root.querySelectorAll('button,a,input,select,textarea,p,h1,h2,small,[role=progressbar]')]
+  const blockers=[...root.querySelectorAll('button,a,input,select,textarea,p,h1,h2,small,.home-folling-label,.welcome-count,.glance-copy,[role=progressbar]')]
     .filter(node=>node!==a && node!==b)
     .map(node=>{
       if (node.matches('p,h1,h2,small') && !node.closest('button,a')) {
@@ -44,9 +45,18 @@ export default function FoldlingJourney({ journey, onFinish, onCancel }) {
     let id;
     const start=performance.now();
     function tick(now) {
-      const {x,y,size,visible,bubble,bx,by,done}=journeyFrame(journey.path,now-start);
+      const elapsed=now-start;
+      const {x,y,size,visible,bubble,bx,by,done,heading,look}=journeyFrame(journey.path,elapsed);
+      const pose=follingPerformance(journey.character,elapsed,journey.path.duration,heading,look);
       Object.assign(actor.current.style,{transform:`translate3d(${x}px,${y}px,0)`,visibility:visible?'visible':'hidden'});
-      actor.current.style.setProperty('--traveler-size',size+'px');
+      const props={
+        '--traveler-size':size+'px','--foot-l-x':pose.left.x+'px','--foot-l-y':pose.left.y+'px',
+        '--foot-r-x':pose.right.x+'px','--foot-r-y':pose.right.y+'px','--arm-l':pose.left.arm+'deg',
+        '--arm-r':pose.right.arm+'deg','--weight-lift':pose.lift+'px','--weight-tilt':pose.tilt+'deg',
+        '--weight-squash':pose.squash,'--weight-spread':pose.spread,'--head-look':pose.head+'deg',
+        '--gaze-look':pose.gaze+'px','--shadow-spread':pose.shadow,
+      };
+      for (const [key,value] of Object.entries(props)) actor.current.style.setProperty(key,value);
       Object.assign(quote.current.style,{transform:`translate3d(${bx}px,${by}px,0)`,visibility:bubble?'visible':'hidden'});
       if (done) onFinish(journey); else id=requestAnimationFrame(tick);
     }

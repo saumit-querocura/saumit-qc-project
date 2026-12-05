@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { follingPerformance, naturalTravelProgress } from '../src/components/follings-performance.js';
 import { journeyFrame, planFollingJourney } from '../src/components/follings-journey.js';
 import { nextFollingsScene, talkToFolling, askFollingsPeer, choices } from '../src/components/follings-conversation.js';
 import { isWindowsFoldlingDesktop } from '../src/components/foldling-surface.js';
@@ -240,8 +241,42 @@ test('Home animates a Folling between spots without adding a click-blocking laye
   const first=await rider.evaluate(el=>el.style.transform);
   await page.clock.runFor(350);
   expect(await rider.evaluate(el=>el.style.transform)).not.toBe(first);
-  await expect(rider.locator('.cast-left-foot')).toHaveCSS('animation-name','folling-step-foot');
+  await expect(rider).toHaveCSS('pointer-events','none');
+  const strides=[];
+  for (let i=0;i<4;i++) {
+    strides.push(await rider.evaluate(el => {
+      const css=getComputedStyle(el);
+      return [css.getPropertyValue('--foot-l-y'),css.getPropertyValue('--foot-r-y'),css.getPropertyValue('--head-look')];
+    }));
+    await page.clock.runFor(75);
+  }
+  expect(strides.every(p=>p.every(Boolean))).toBeTruthy();
+  expect(strides.some(p=>p[0]!==p[1])).toBeTruthy();
   await page.emulateMedia({reducedMotion:'reduce'});
   await expect(runner).toHaveCount(0);
   await expect(home.locator('[data-folling-nook]')).toHaveCount(5);
+});
+
+
+test('Follings anticipate, vary their steps, and come to a weighted stop', () => {
+  expect(naturalTravelProgress(.06)).toBe(0);
+  expect(naturalTravelProgress(.14)).toBeLessThan(.14);
+  expect(naturalTravelProgress(.94)).toBe(1);
+  let previous=-1;
+  for (let i=0;i<=100;i++){
+    const progress=naturalTravelProgress(i/100);
+    expect(progress).toBeGreaterThanOrEqual(previous);
+    previous=progress;
+  }
+  const cast=['orbit','sprig','pip','stack','comet'];
+  const moving=cast.map(character=>follingPerformance(character,750,1850,.5,-.8));
+  expect(new Set(moving.map(p=>p.tilt)).size).toBe(5);
+  expect(moving.every(p=>p.gaze<0 && p.head<0)).toBe(true);
+  for(const character of cast){
+    const approach=follingPerformance(character,150,1850,.6,.8);
+    const rest=follingPerformance(character,1850,1850,.6,.8);
+    expect(approach.squash).toBeLessThan(1);
+    expect(rest.squash).toBe(1);
+    expect(Math.abs(rest.left.y)+Math.abs(rest.right.y)+Math.abs(rest.gaze)).toBe(0);
+  }
 });

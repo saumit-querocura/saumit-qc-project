@@ -62,30 +62,16 @@
   border:1px solid #5285a3; font-size:.7rem; white-space:nowrap;
 }
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
-  .folling-traveler { --stride:.44s; --tilt:4deg; --height:-3px; }
-  [data-traveler=orbit] { --stride:.52s; --tilt:2deg; --height:-3px; }
-  [data-traveler=sprig] { --stride:.43s; --tilt:4deg; --height:-4px; }
-  [data-traveler=pip] { --stride:.35s; --tilt:5deg; --height:-2px; }
-  [data-traveler=stack] { --stride:.61s; --tilt:2deg; --height:-2px; }
-  [data-traveler=comet] { --stride:.35s; --tilt:6deg; --height:-6px; }
-  .folling-stride .ob-figure { transform-origin:56px 76px; animation:folling-step-body var(--stride) ease-in-out infinite; }
-  .folling-stride :is(.cast-left-foot,.cast-right-foot) {
-    transform-box:fill-box; transform-origin:center; animation:folling-step-foot var(--stride) ease-in-out infinite;
+  .folling-stride .ob-figure {
+    transform-origin:56px 77px;
+    transform:translateY(var(--weight-lift,0px)) rotate(var(--weight-tilt,0deg)) scale(var(--weight-spread,1), var(--weight-squash,1));
   }
-  .folling-stride .cast-right-foot { animation-delay:calc(var(--stride) * -.5); }
-  .folling-stride :is(.cast-left-hand,.cast-right-hand) {
-    transform-box:fill-box; transform-origin:center top; animation:folling-step-arm var(--stride) ease-in-out infinite;
-  }
-  .folling-stride .cast-left-hand { animation-delay:calc(var(--stride) * -.5); }
+  .folling-stride .cast-left-foot { transform:translate(var(--foot-l-x,0px),var(--foot-l-y,0px)); }
+  .folling-stride .cast-right-foot { transform:translate(var(--foot-r-x,0px),var(--foot-r-y,0px)); }
+  .folling-stride :is(.cast-left-hand,.cast-right-hand) { transform-box:fill-box; transform-origin:50% 14%; }
+  .folling-stride .cast-left-hand { transform:rotate(var(--arm-l,0deg)); }
+  .folling-stride .cast-right-hand { transform:rotate(var(--arm-r,0deg)); }
+  .folling-stride .cast-head { transform-origin:56px 53px; transform:rotate(var(--head-look,0deg)); }
+  .folling-stride .face-pupil-track { transform:translateX(var(--gaze-look,0px)); }
+  .folling-stride :is(.cast-ground-shadow,.cast-contact-shadow) { transform-origin:56px 87px; transform:scaleX(var(--shadow-spread,1)); }
 }
-@keyframes folling-step-body {
-  0%,100% { transform:rotate(calc(-.55 * var(--tilt))); }
-  25%,75% { transform:translateY(var(--height)) rotate(var(--tilt)); }
-  52% { transform:scaleY(.97); }
-}
-@keyframes folling-step-foot {
-  0%,100% { transform:translateX(-3px); }
-  37% { transform:translate(4px,-4px); }
-  61% { transform:translateX(3px); }
-}
-@keyframes folling-step-arm { 0%,100% {transform:rotate(-11deg)} 50% {transform:rotate(9deg)} }
