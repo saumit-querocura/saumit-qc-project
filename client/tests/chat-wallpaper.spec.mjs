@@ -98,8 +98,11 @@ test('chat wallpapers preview, scope, survive reload and stay out of the Android
   await expect(canvas).toHaveAttribute('data-wallpaper', 'plain');
   await open();
   await expect(popup.getByRole('radio')).toHaveCount(9);
-  await popup.getByText('Sage sketch', { exact: true }).click();
   const preview = popup.locator('.wp-preview');
+  await popup.getByText('Night sky', { exact: true }).click();
+  await expect(preview).toHaveAttribute('data-wallpaper', 'night');
+  expect(await preview.evaluate(el => getComputedStyle(el, '::before').maskImage)).toContain('data:image/svg+xml');
+  await popup.getByText('Sage sketch', { exact: true }).click();
   await expect(preview).toHaveCSS('background-color', 'rgb(96, 122, 118)');
   await popup.getByRole('button', { name: 'Apply wallpaper' }).click();
   await expect(canvas).toHaveCSS('background-color', 'rgb(96, 122, 118)');
