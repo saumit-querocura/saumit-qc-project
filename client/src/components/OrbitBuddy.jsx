@@ -35,8 +35,8 @@ export default function OrbitBuddy({ kind = 'rest', className = '', still = fals
       }}
       viewBox="0 0 112 96" width="112" height="96" fill="none" aria-hidden="true" focusable="false">
       <defs>
-        <linearGradient id={artId+'-base'} x2=".78" y2="1">
-          <stop className="cast-paper-light" /><stop offset=".54" className="cast-paper-mid" /><stop offset="1" className="cast-paper-deep" />
+        <linearGradient id={artId+'-base'} x1=".12" y1=".02" x2=".85" y2=".97">
+          <stop className="cast-paper-light" /><stop offset=".22" className="cast-paper-reflection" /><stop offset=".54" className="cast-paper-mid" /><stop offset=".84" className="cast-paper-deep" /><stop offset="1" className="cast-paper-edge" />
         </linearGradient>
         <linearGradient id={artId+'-fold'} x1=".13" x2=".8" y2="1">
           <stop className="cast-fold-edge" /><stop offset=".36" className="cast-fold-mid" /><stop offset="1" className="cast-fold-deep" />
@@ -49,6 +49,7 @@ export default function OrbitBuddy({ kind = 'rest', className = '', still = fals
         </radialGradient>
       </defs>
       <ellipse className="cast-ground-shadow" cx="56" cy="87" rx="32" ry="5.2" />
+      <ellipse className="cast-contact-shadow" cx="56" cy="86.2" rx="18" ry="2.7" />
       <FoldlingProps scene={routine?.name} layer="behind" />
       <g className="foldling-air"><g className="foldling-land" data-landing={landing}><g className="ob-figure">
         <FoldlingBody character={character}>

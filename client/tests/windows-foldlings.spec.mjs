@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { follingPerformance, naturalTravelProgress } from '../src/components/follings-performance.js';
+import { journeyFrame, planFollingJourney } from '../src/components/follings-journey.js';
+import { nextFollingsScene, talkToFolling, askFollingsPeer, choices } from '../src/components/follings-conversation.js';
 import { isWindowsFoldlingDesktop } from '../src/components/foldling-surface.js';
 
 const base = process.env.AGRAM_TEST_URL || 'http://127.0.0.1:4174';
@@ -47,13 +50,11 @@ test('Windows renderer shares roaming, remarks, empty-state art and Tivetti with
   await page.clock.install();
   await page.goto(base + '/app');
   await expect(page.locator('html')).toHaveAttribute('data-windows-foldlings', '');
-  const home = page.locator('.home-foldling-stop');
+  const home = page.locator('[data-follings-home]');
   await expect(home).toBeVisible();
-  const cast = home.locator('[data-character-name]').first();
-  await expect(cast).toHaveAttribute('data-character-name', 'Veylo');
-  await expect(home).toHaveCSS('border-top-width', '0px');
-  await expect(home).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  expect((await home.locator('.folling-move svg').boundingBox()).width).toBeGreaterThanOrEqual(104);
+  await expect(home.locator('[data-folling-nook]')).toHaveCount(5);
+  await expect(home.locator('.home-folling-label')).toHaveText('The Follings');
+  await expect(page.locator('.foldling-perch')).toHaveCount(0);
   const nav = page.getByRole('navigation', { name: 'Workspace' });
   await nav.getByRole('button', { name: 'My work' }).click();
   const perch = page.locator('.room-foldling-stop .foldling-perch');
@@ -70,12 +71,11 @@ test('Windows renderer shares roaming, remarks, empty-state art and Tivetti with
   await expect(perch.locator('.cast-left-foot')).toHaveCSS('animation-name', 'soft-plant');
   await expect(page.locator('.topbar .foldling-perch')).toHaveCount(0);
   await expect(perch).toHaveAttribute('data-foldling-position','my-work-trail');
-  const insideViewport = await perch.evaluate(el => {
+  await expect.poll(() => perch.evaluate(el => {
     const char = el.querySelector('.folling-move').getBoundingClientRect();
     const toolbar = document.querySelector('.topbar').getBoundingClientRect();
     return char.top >= toolbar.bottom && char.bottom <= innerHeight && char.width >= 104;
-  });
-  expect(insideViewport).toBe(true);
+  })).toBe(true);
   await page.clock.fastForward(3800);
   const inside = page.locator('[data-foldling-dock=list-shelf] .foldling-perch');
   await expect(inside.locator('.foldling-quote')).toContainText('Veylo');
@@ -117,7 +117,7 @@ test('wide browser gets a single roaming visitor without native Windows capabili
   await expect(page.locator('.home-hero')).toBeVisible();
   await expect(page.locator('html')).not.toHaveAttribute('data-windows-foldlings');
   await expect(page.locator('html')).toHaveAttribute('data-wide-foldlings', '');
-  await expect(page.locator('.home-foldling-stop .folling-move')).toBeVisible();
+  await expect(page.locator('.home-folling-button:visible')).toHaveCount(5);
   const nav = page.getByRole('navigation', { name:'Workspace' });
   const mover = page.locator('.foldling-perch .folling-move');
   for (const [name, room] of [['My work','my'],['Files','files'],['People','team'],['Events','events']]) {
@@ -131,4 +131,154 @@ test('wide browser gets a single roaming visitor without native Windows capabili
   await expect(page.locator('html')).not.toHaveAttribute('data-wide-foldlings');
   await expect(page.locator('.topbar .foldling-perch')).toBeVisible();
   await expect(page.locator('.foldling-perch:visible')).toHaveCount(1);
+});
+
+
+test('Follings live in existing Home sections and let you join their conversation', async ({ page, request }) => {
+  await seed(page, request, false);
+  await page.clock.install();
+  await page.goto(base + '/app');
+  const home = page.locator('[data-follings-home]');
+  await expect(home.locator('.home-hero [data-folling-nook=greeting]')).toBeVisible();
+  await expect(home.locator('.home-glance [data-folling-nook=glance]')).toBeVisible();
+  await expect(home.locator('.home-side [data-folling-nook=summary]')).toBeVisible();
+  await expect(home.locator('[data-folling-nook]')).toHaveCount(5);
+  await expect(home.getByRole('group', { name: 'Living room destinations' })).toHaveCount(0);
+  await page.clock.runFor(2800);
+  await expect(home.locator('[data-folling-chat=greeting]')).toContainText('Mimri');
+  const greeting = home.getByRole('button', { name: 'The Follings: Say hi to Veylo' });
+  await expect(greeting.locator('.foldling-air')).toHaveCSS('animation-name', 'living-hover');
+  await greeting.click();
+  await expect(greeting).toHaveAttribute('aria-expanded', 'true');
+  const discussion = home.locator('[data-folling-chat=greeting]');
+  await discussion.getByRole('button', { name: 'Spark an idea' }).click();
+  await expect(discussion.getByRole('status', { name: 'Follings reply' })).toContainText('audience were a friend');
+  await discussion.getByRole('button', { name: 'Ask another Folling' }).click();
+  await expect(discussion.getByRole('status', { name: 'Follings reply' })).toContainText('Keep the cuttings');
+  await discussion.getByRole('button', { name: 'Done chatting' }).click();
+  await expect(greeting).toBeFocused();
+  await expect(discussion).toHaveCount(0);
+  await page.getByRole('button', { name: 'Search anything' }).click();
+  await expect(greeting).toBeDisabled();
+});
+
+test('Follings fit among existing controls on a 320px phone with reduced motion', async ({ page, request }) => {
+  await page.setViewportSize({ width: 320, height: 670 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seed(page, request, false);
+  await page.goto(base + '/app');
+  const home = page.locator('[data-follings-home]');
+  const buttons = home.locator('.home-folling-button');
+  await expect(buttons).toHaveCount(5);
+  const fit = await buttons.evaluateAll(nodes => nodes.every(n => {
+    const {left,right,width,height} = n.getBoundingClientRect();
+    return left >= 0 && right <= 320 && width >= 44 && height >= 44 &&
+      getComputedStyle(n.querySelector('.home-folling-arrival')).animationName === 'none';
+  }));
+  expect(fit).toBe(true);
+  const greeting = home.getByRole('button', { name: 'The Follings: Say hi to Veylo' });
+  await greeting.click();
+  await expect(home.getByRole('status',{name:'Follings reply'})).toContainText('one orbit up');
+  await expect(home.getByRole('button', { name: 'Plan my day' })).toBeVisible();
+  await page.evaluate(() => document.documentElement.setAttribute('data-no-playful', ''));
+  await expect(home.locator('.home-folling-button:visible')).toHaveCount(0);
+  await expect(home.getByRole('group',{name:'Join the Follings conversation'})).toHaveCount(0);
+});
+
+test('Follings conversations stay on topic and never invent progress', () => {
+  expect(nextFollingsScene(null, {hasDue:true})).toBe('start');
+  expect(nextFollingsScene(null, {hasProgress:true})).toBe('progress');
+  for (const context of [{}, {hasDue:true}]) {
+    let cursor;
+    for (let i = 0; i < 20; ++i) {
+      const next = nextFollingsScene(cursor, context);
+      expect(next).not.toBe('progress');
+      expect(next).not.toBe(cursor);
+      cursor = next;
+    }
+  }
+  for (const {id: topic} of choices) {
+    const replies = ['orbit', 'sprig', 'pip', 'stack', 'comet'].map(character => talkToFolling(character, topic));
+    expect(new Set(replies.map(reply => reply.words)).size).toBe(5);
+    for (const reply of replies) {
+      const peer = askFollingsPeer(reply);
+      expect(peer.topic).toBe(reply.topic);
+      expect(peer.character).not.toBe(reply.character);
+      expect(peer.words).not.toBe(reply.words);
+    }
+  }
+});
+
+
+test('Follings travel through a real arc, with a protected traveling bubble', () => {
+  const area={left:0,right:360,top:0,bottom:650};
+  const blocked={left:50,right:315,top:170,bottom:230};
+  const trip=planFollingJourney({x:310,y:110,size:42},{x:310,y:330,size:44},area,[blocked]);
+  expect(trip).not.toBeNull();
+  const frames=Array.from({length:81},(_,i)=>journeyFrame(trip,trip.duration*i/80));
+  expect(frames[0]).toMatchObject({x:310,y:110,visible:true,done:false});
+  expect(frames.at(-1)).toMatchObject({x:310,y:330,visible:true,done:true});
+  expect(frames.some(f=>f.x !== 310 && f.visible)).toBeTruthy();
+  expect(frames.some(f=>!f.visible)).toBeTruthy();
+  expect(frames.some(f=>f.bubble)).toBeTruthy();
+  for (const f of frames.filter(f=>f.bubble)) {
+    expect(f.bx+63<=blocked.left || f.bx-63>=blocked.right || f.by+14<=blocked.top || f.by-14>=blocked.bottom).toBeTruthy();
+  }
+});
+
+test('Home animates a Folling between spots without adding a click-blocking layer', async ({ page, request }) => {
+  await page.setViewportSize({width:1280,height:1000});
+  await seed(page,request,false);
+  await page.clock.install();
+  await page.goto(base + '/app');
+  const home=page.locator('[data-follings-home]');
+  await expect(home.locator('[data-folling-nook=greeting]')).toBeVisible();
+  await expect(home.locator('[data-folling-nook=greeting] .home-folling-arrival')).toHaveAttribute('data-airborne', 'true');
+  const runner=page.locator('.folling-travel-layer');
+  // Observe an actual departure, rather than assuming layout settled at t=0.
+  for (let i=0;i<24 && !await runner.count();i++) await page.clock.runFor(900);
+  await expect(runner).toHaveCount(1);
+  await expect(runner).toHaveCSS('pointer-events','none');
+  const rider=runner.locator('.folling-traveler');
+  const first=await rider.evaluate(el=>el.style.transform);
+  await page.clock.runFor(350);
+  expect(await rider.evaluate(el=>el.style.transform)).not.toBe(first);
+  await expect(rider).toHaveCSS('pointer-events','none');
+  const strides=[];
+  for (let i=0;i<4;i++) {
+    strides.push(await rider.evaluate(el => {
+      const css=getComputedStyle(el);
+      return [css.getPropertyValue('--foot-l-y'),css.getPropertyValue('--foot-r-y'),css.getPropertyValue('--head-look')];
+    }));
+    await page.clock.runFor(75);
+  }
+  expect(strides.every(p=>p.every(Boolean))).toBeTruthy();
+  expect(strides.some(p=>p[0]!==p[1])).toBeTruthy();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(runner).toHaveCount(0);
+  await expect(home.locator('[data-folling-nook]')).toHaveCount(5);
+});
+
+
+test('Follings anticipate, vary their steps, and come to a weighted stop', () => {
+  expect(naturalTravelProgress(.06)).toBe(0);
+  expect(naturalTravelProgress(.14)).toBeLessThan(.14);
+  expect(naturalTravelProgress(.94)).toBe(1);
+  let previous=-1;
+  for (let i=0;i<=100;i++){
+    const progress=naturalTravelProgress(i/100);
+    expect(progress).toBeGreaterThanOrEqual(previous);
+    previous=progress;
+  }
+  const cast=['orbit','sprig','pip','stack','comet'];
+  const moving=cast.map(character=>follingPerformance(character,750,1850,.5,-.8));
+  expect(new Set(moving.map(p=>p.tilt)).size).toBe(5);
+  expect(moving.every(p=>p.gaze<0 && p.head<0)).toBe(true);
+  for(const character of cast){
+    const approach=follingPerformance(character,150,1850,.6,.8);
+    const rest=follingPerformance(character,1850,1850,.6,.8);
+    expect(approach.squash).toBeLessThan(1);
+    expect(rest.squash).toBe(1);
+    expect(Math.abs(rest.left.y)+Math.abs(rest.right.y)+Math.abs(rest.gaze)).toBe(0);
+  }
 });

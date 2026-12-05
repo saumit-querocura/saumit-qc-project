@@ -16,6 +16,10 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.26': [
+    ['star', 'The five Follings wander through Home with natural steps, gestures and moving speech bubbles'],
+    ['chat', 'Tap a Folling to swap stories, spark an idea or get another Folling’s take'],
+  ],
   '2.17.25': [
     ['star', 'Find Follings in more rooms on desktop and phone, and see a different little landing for each character'],
   ],

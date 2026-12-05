@@ -367,11 +367,12 @@ test('the phone workspace keeps real priorities and the main dock within reach',
   await expect(page.getByRole('progressbar', { name: 'Daily progress' })).toHaveAttribute('aria-valuenow', '3');
   const goal = page.locator('.welcome-goal');
   await expect(goal).toContainText('Goal reached');
-  await expect(goal.locator('.goal-buddy')).toBeVisible();
-  await expect(goal.locator('.goal-buddy')).toHaveAttribute('data-character', 'comet');
-  await expect(goal.locator('.goal-buddy')).toHaveCSS('animation-name', 'none');
-  await expect(page.locator('.empty-art .orbit-buddy-mobile')).toBeVisible();
-  await expect(page.locator('.empty-art .orbit-buddy-mobile')).toHaveAttribute('data-character', 'orbit');
+  await expect(goal.locator('svg')).toBeVisible();
+  await expect(goal.locator('.orbit-buddy')).toHaveCount(0);
+  await expect(page.locator('.empty-art .orbit-buddy-mobile')).toHaveCount(0);
+  const homeFolling=page.locator('[data-folling-nook=greeting] .home-folling-arrival');
+  await expect(homeFolling).toBeVisible();
+  await expect(homeFolling).toHaveCSS('animation-name','none');
   await page.setViewportSize({ width: 390, height: 840 });
   await page.screenshot({ path: info.outputPath('agram-play-goal.png'), animations: 'disabled' });
 
@@ -494,7 +495,7 @@ test('Foldlings visit quietly on phone pages, respect focus and keep a shared co
   const nav = page.getByRole('navigation', { name: 'Main', exact: true });
   const perch = page.locator('.foldling-perch');
   const quote = perch.locator('.foldling-quote');
-  await expect(page.locator('.home-foldling-stop [data-character-name=Veylo]')).toBeVisible();
+  await expect(page.locator('[data-folling-nook=greeting] [data-character-name=Veylo]')).toBeVisible();
   await nav.getByRole('button', { name: 'My work', exact: true }).tap();
   await expect(perch).toHaveAttribute('data-foldling-room', 'my');
   await expect(perch.locator('[data-character=orbit]')).toBeVisible();

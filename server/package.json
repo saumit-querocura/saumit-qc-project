@@ -1,6 +1,6 @@
 {
   "name": "x-factor-server",
-  "version": "2.17.25",
+  "version": "2.17.26",
   "private": true,
   "description": "Agram: team API + realtime server",
   "type": "module",

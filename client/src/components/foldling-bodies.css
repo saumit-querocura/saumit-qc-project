@@ -75,3 +75,26 @@
   63% {transform:translate(-2px,-1px) rotate(8deg)}
   84% {transform:rotate(-5deg)}
 }
+
+/* A restrained reflected highlight and a tighter shadow under planted feet. */
+.orbit-buddy[data-character] .cast-paper-reflection { stop-color:color-mix(in srgb,var(--character-spark) 23%,var(--buddy-fill)); }
+.orbit-buddy[data-character] .cast-paper-edge { stop-color:color-mix(in srgb,var(--buddy-ink) 62%,#192d4d); }
+.cast-contact-shadow { fill:var(--cast-shadow); opacity:.72; }
+@media (forced-colors:active) { .cast-contact-shadow { display:none; } }
+
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :root:not([data-reduce-motion],[data-simple],[data-no-playful],[data-phone-keyboard])
+  .orbit-buddy[data-living]:not([data-routine]) .face-pupil-track {
+    animation: folling-idle-gaze var(--gaze-period,13.3s) var(--quiet-phase) ease-in-out infinite;
+  }
+  .orbit-buddy[data-character=sprig] { --gaze-period:17.7s; }
+  .orbit-buddy[data-character=pip] { --gaze-period:11.9s; }
+  .orbit-buddy[data-character=stack] { --gaze-period:19.1s; }
+  .orbit-buddy[data-character=comet] { --gaze-period:10.7s; }
+}
+@keyframes folling-idle-gaze {
+  0%,18%,40%,100% { transform:translate(0); }
+  22%,33% { transform:translate(1px,-.4px); }
+  61%,70% { transform:translate(-.8px,.36px); }
+  87%,92% { transform:translate(.53px,.16px); }
+}
