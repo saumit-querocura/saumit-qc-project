@@ -8,11 +8,31 @@ const waits = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 
 // The length includes the last settle, not just the accent beat.
 export const ROUTINES = {
-  orbit: [['orbit-waltz', 1570], ['orbit-peek', 1020], ['orbit-nap', 5150]],
-  sprig: [['sprig-shuffle', 1390], ['sprig-stretch', 1540], ['sprig-nap', 5700]],
-  pip: [['pip-skip', 1160], ['pip-delivery', 1440], ['pip-nap', 4850]],
-  stack: [['stack-two-step', 1700], ['stack-straighten', 1280], ['stack-nap', 5700]],
-  comet: [['comet-loop', 1380], ['comet-spark', 980], ['comet-nap', 5300]],
+  orbit: [
+    ['orbit-waltz', 1570, 'delighted'], ['orbit-peek', 1020, 'surprised'],
+    ['orbit-sneeze', 1320, 'surprised'], ['orbit-halo', 1740, 'delighted'],
+    ['orbit-bow', 1230, 'blink'], ['orbit-doubletake', 1100, 'surprised'], ['orbit-nap', 5150, 'sleepy'],
+  ],
+  sprig: [
+    ['sprig-shuffle', 1390, 'delighted'], ['sprig-stretch', 1540, 'blink'],
+    ['sprig-dew', 1610, 'surprised'], ['sprig-heart', 1500, 'delighted'],
+    ['sprig-wiggle', 1270, 'delighted'], ['sprig-bashful', 1420, 'blink'], ['sprig-nap', 5700, 'sleepy'],
+  ],
+  pip: [
+    ['pip-skip', 1160, 'delighted'], ['pip-delivery', 1440, 'delighted'],
+    ['pip-boop', 1650, 'surprised'], ['pip-stamp', 1460, 'delighted'],
+    ['pip-curtsy', 1050, 'blink'], ['pip-tip-toe', 1420, 'surprised'], ['pip-nap', 4850, 'sleepy'],
+  ],
+  stack: [
+    ['stack-two-step', 1700, 'delighted'], ['stack-straighten', 1280, 'blink'],
+    ['stack-hat', 1810, 'delighted'], ['stack-page', 1490, 'surprised'],
+    ['stack-glasses', 1300, 'blink'], ['stack-heel-tap', 1100, 'delighted'], ['stack-nap', 5700, 'sleepy'],
+  ],
+  comet: [
+    ['comet-loop', 1380, 'delighted'], ['comet-spark', 980, 'surprised'],
+    ['comet-five', 1480, 'delighted'], ['comet-tail', 1620, 'delighted'],
+    ['comet-somersault', 1480, 'surprised'], ['comet-curtsy', 1240, 'blink'], ['comet-nap', 5300, 'sleepy'],
+  ],
 };
 
 // A board may show the same character in several columns. They don't perform in chorus.
@@ -52,11 +72,11 @@ export function useFoldlingRoutine(ref, character, still) {
         return;
       }
       const choices = ROUTINES[character].filter(([name]) => name !== lastByCharacter.get(character));
-      const [name, duration] = choices[waits(0, choices.length - 1)];
+      const [name, duration, pose] = choices[waits(0, choices.length - 1)];
       lastByCharacter.set(character, name);
       performer = actor;
       nextAfter = Date.now() + duration + waits(8000, 14500);
-      setRoutine({ name, duration });
+      setRoutine({ name, duration, pose });
       ending = setTimeout(() => {
         if (performer === actor) performer = null;
         setRoutine(null);

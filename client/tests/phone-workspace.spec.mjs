@@ -567,6 +567,7 @@ test('Foldling idle turns are visible-only, take turns and pause out of the way'
   await page.clock.runFor(9400);
   await expect(sleep).toHaveCount(1);
   await expect(acting).toHaveCount(1);
+  await expect(sleep.locator('.foldling-face')).toHaveAttribute('data-expression', 'sleepy');
   await expect(sleep.locator('.ob-figure')).toHaveCSS('animation-name', 'foldling-nap');
   await page.locator('.task-board-view input').first().focus();
   await expect(acting).toHaveCount(0);
@@ -577,4 +578,38 @@ test('Foldling idle turns are visible-only, take turns and pause out of the way'
   await page.clock.fastForward(27000);
   await expect(acting).toHaveCount(0);
   await expect(page.locator('.ob-dream:visible')).toHaveCount(0);
+});
+
+test('Foldling portraits stay distinct in the actual phone workspace', async ({ page, request }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await init(page, request);
+  await page.goto(base + '/app');
+  const nav = page.getByRole('navigation', { name: 'Main', exact: true });
+  const portraits = new Set();
+  async function face(name) {
+    const visible = page.locator(`.orbit-buddy[data-character=${name}]:visible .foldling-face`).first();
+    await expect(visible).toBeVisible();
+    await expect(visible).toHaveAttribute('data-face', name);
+    const d = await visible.locator('.foldling-eyes').getAttribute('d');
+    expect(d).toBeTruthy();
+    portraits.add(d);
+    await expect(visible.locator('.foldling-cheek')).toHaveCount(2);
+  }
+  const go = async label => {
+    await nav.getByRole('button', { name: 'More' }).tap();
+    await page.getByRole('dialog', { name: 'Explore workspace' }).getByRole('button', { name: label, exact: true }).tap();
+  };
+  await nav.getByRole('button', { name:'My work' }).tap();
+  await face('sprig');
+  await nav.getByRole('button', { name:'Messages' }).tap();
+  await face('pip');
+  await go('Events');
+  await face('orbit');
+  await go('Team board');
+  await face('stack');
+  await expect(page.locator('.foldling-face[data-face=stack] .foldling-frames').first()).toBeVisible();
+  await go('Achievements');
+  await face('comet');
+  expect(portraits.size).toBe(5);
 });
