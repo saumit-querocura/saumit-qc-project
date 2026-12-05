@@ -239,7 +239,7 @@ function ListView({ tasks, filters, setFilters, defaultGroup }) {
           </select>
         </label>
       </div>
-      <div className="panel list-panel">
+      {tasks.length ? <div className="panel list-panel">
         <table className="table">
           <thead>
             <tr>
@@ -272,10 +272,9 @@ function ListView({ tasks, filters, setFilters, defaultGroup }) {
                 ))}
               </Group>
             ))}
-            {!tasks.length && <tr><td colSpan={7}><div className="empty"><b>No tasks match</b>Try clearing filters or add a new task.</div></td></tr>}
           </tbody>
         </table>
-      </div>
+      </div> : <div className="panel list-panel"><div className="empty"><b>No tasks match</b>Try clearing filters or add a new task.</div></div>}
       {sel.length > 0 && (
         <div className="bulkbar">
           <b>{sel.length} selected</b>
