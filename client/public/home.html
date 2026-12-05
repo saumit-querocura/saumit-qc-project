@@ -33,8 +33,8 @@
 <link rel="preload" href="/site/fonts/manrope-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/site/img/board.webp?v=studio2" as="image" type="image/webp" fetchpriority="high">
 <link rel="stylesheet" href="/site/site.css?v=studio2">
-<link rel="stylesheet" href="/site/home.css?v=orbit1">
-<script src="/site/site.js?v=studio2" defer></script>
+<link rel="stylesheet" href="/site/home.css?v=field1">
+<script src="/site/site.js?v=field1" defer></script>
 
 <script type="application/ld+json">
 {
@@ -131,16 +131,27 @@
 
 <main id="main">
   <section class="hero-stage" aria-labelledby="hero-title">
+    <svg class="hero-orbits" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 708" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" fill="none">
+      <defs><linearGradient id="orbit-ink" x1="0%" x2="100%" y1="0%" y2="100%"><stop stop-color="#32dcf5"/><stop offset=".58" stop-color="#6688ff"/><stop offset="1" stop-color="#bb91ff"/></linearGradient></defs>
+      <g stroke="url(#orbit-ink)" transform="rotate(-19 1070 352)">
+        <ellipse cx="1070" cy="352" rx="610" ry="250" opacity=".35"/>
+        <ellipse cx="1070" cy="352" rx="668" ry="290" opacity=".18"/>
+        <ellipse cx="1070" cy="352" rx="735" ry="330" opacity=".23" stroke-dasharray="2 9"/>
+        <circle cx="460" cy="352" r="4" fill="#55d6ed" stroke="none"/>
+        <circle cx="1168" cy="65" r="5" fill="#b497ff" stroke="none"/>
+        <circle cx="780" cy="572" r="3" fill="#7b9dff" stroke="none"/>
+      </g>
+    </svg>
     <div class="hero wrap">
     <div class="hero-copy">
       <p class="hero-index"><span class="brand-stroke" aria-hidden="true"></span> THE WORKSPACE BY QUEROCURA</p>
       <h1 id="hero-title">Bring everything<br><em>into focus.</em></h1>
       <div class="hero-intro">
-        <p class="lead">Plan what’s next, talk it through, and keep the decisions. Tasks, chat, calls and notebooks in one workspace, for you or your whole team.</p>
+        <p class="lead">Give your work a home. Plan tasks, talk through decisions, and keep the notes that matter, in one workspace for you or your team.</p>
         <div>
           <div class="hero-cta">
             <a class="btn primary" href="/app?signup=1">Get started free <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a>
-            <a class="btn secondary" href="#features">Explore the workspace</a>
+            <a class="btn secondary" href="#day">See a day in Agram</a>
           </div>
           <p class="platforms"><span aria-hidden="true"></span> Early access is free. No automatic billing.</p>
         </div>
@@ -157,7 +168,7 @@
       <a class="board-crop" href="/site/img/board.webp?v=studio2" aria-label="Open the full team board preview">
         <img id="hero-img" src="/site/img/board.webp?v=studio2" width="1600" height="1000" fetchpriority="high" alt="Example Agram team board with tasks arranged by status">
       </a>
-      <figcaption><span>The Agram task board</span><span>Example project · Open full preview <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></figcaption>
+      <figcaption><span>01 / The team board</span><span>Open full preview <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></figcaption>
     </figure>
     </div>
   </section>
@@ -245,20 +256,27 @@
 
   <section class="section day-section" id="day" aria-labelledby="day-title">
     <div class="wrap">
-      <div class="section-intro"><p class="section-number">02 / A day in Agram</p><div><h2 id="day-title">From the first thought<br>to the final handoff.</h2><p class="sub">Follow an everyday piece of work through the workspace, without losing the context along the way.</p></div></div>
-      <div class="day-story">
-        <article class="day-step">
-          <div class="day-copy"><p class="step-index">01 / Plan</p><h3>Begin with clarity.</h3><p>Review new assignments, choose what matters today and see what needs attention.</p><a href="#p-tasks" data-feature-link="t-tasks">Explore task management <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></div>
-          <figure><img src="/site/img/home.webp?v=studio2" width="1600" height="1000" loading="lazy" decoding="async" alt="Example Agram Home screen showing daily tasks and upcoming work"></figure>
-        </article>
-        <article class="day-step">
-          <div class="day-copy"><p class="step-index">02 / Discuss</p><h3>Keep the conversation close.</h3><p>Share files, talk with the team or turn a message into a task when it becomes actionable.</p><a href="#p-chat" data-feature-link="t-chat">Explore messaging <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></div>
-          <figure><img src="/site/img/chat.webp?v=studio2" width="1600" height="1000" loading="lazy" decoding="async" alt="Example team conversation in Agram"></figure>
-        </article>
-        <article class="day-step">
-          <div class="day-copy"><p class="step-index">03 / Remember</p><h3>Leave a record worth keeping.</h3><p>Capture decisions in a shared notebook, with checklists and version history for the next person.</p><a href="#p-notes" data-feature-link="t-notes">Explore notebooks <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></div>
-          <figure><img src="/site/img/notebook.webp?v=studio2" width="1600" height="1000" loading="lazy" decoding="async" alt="Example collaborative notebook in Agram"></figure>
-        </article>
+      <div class="section-intro"><p class="section-number">02 / A day in Agram</p><div><h2 id="day-title">From the first thought<br>to the final handoff.</h2><p class="sub">Follow a small team as it gets a launch ready, from the morning brief to the afternoon handoff.</p></div></div>
+      <div class="day-story" data-tabs data-chapters>
+        <div class="chapter-tabs" role="tablist" aria-label="A day in Agram" hidden>
+          <button type="button" role="tab" id="chapter-plan" aria-controls="story-plan" aria-selected="true" tabindex="0"><span class="chapter-digit" aria-hidden="true">01</span><span><span class="chapter-time">09:00</span><strong>Pick a priority</strong></span></button>
+          <button type="button" role="tab" id="chapter-discuss" aria-controls="story-discuss" aria-selected="false" tabindex="-1"><span class="chapter-digit" aria-hidden="true">02</span><span><span class="chapter-time">12:30</span><strong>Get a decision</strong></span></button>
+          <button type="button" role="tab" id="chapter-handoff" aria-controls="story-handoff" aria-selected="false" tabindex="-1"><span class="chapter-digit" aria-hidden="true">03</span><span><span class="chapter-time">16:45</span><strong>Pass it on</strong></span></button>
+        </div>
+        <div class="chapter-panels">
+          <article class="day-step" id="story-plan" data-chapter-panel>
+            <div class="day-copy"><p class="step-index">01 / 09:00 / Pick a priority</p><h3>Start with the launch brief.</h3><p>Anika opens My Day, checks what’s due, and makes the launch brief her first task.</p><a href="#p-tasks" data-feature-link="t-tasks">Tasks and deadlines <span aria-hidden="true">↗</span></a></div>
+            <figure><a href="/site/img/home.webp?v=studio2" aria-label="Open full preview: Tasks and deadlines"><img src="/site/img/home.webp?v=studio2" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram Home showing the day’s tasks and upcoming work"></a><figcaption><span>Example workspace</span><span aria-hidden="true">01 / 03</span></figcaption></figure>
+          </article>
+          <article class="day-step" id="story-discuss" data-chapter-panel>
+            <div class="day-copy"><p class="step-index">02 / 12:30 / Get a decision</p><h3>Settle it in the team chat.</h3><p>Ravi shares the latest design in the launch chat. The team agrees what to change before handoff.</p><a href="#p-chat" data-feature-link="t-chat">Messages and calls <span aria-hidden="true">↗</span></a></div>
+            <figure><a href="/site/img/chat.webp?v=studio2" aria-label="Open full preview: Messages and calls"><img src="/site/img/chat.webp?v=studio2" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram group chat with conversation and call controls"></a><figcaption><span>Example workspace</span><span aria-hidden="true">02 / 03</span></figcaption></figure>
+          </article>
+          <article class="day-step" id="story-handoff" data-chapter-panel>
+            <div class="day-copy"><p class="step-index">03 / 16:45 / Pass it on</p><h3>Leave the next person a clear handoff.</h3><p>Mira records the final decision and next steps in a shared notebook, so nobody has to dig through the conversation.</p><a href="#p-notes" data-feature-link="t-notes">Shared notebooks <span aria-hidden="true">↗</span></a></div>
+            <figure><a href="/site/img/notebook.webp?v=studio2" aria-label="Open full preview: Shared notebooks"><img src="/site/img/notebook.webp?v=studio2" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram notebook showing a shared checklist"></a><figcaption><span>Example workspace</span><span aria-hidden="true">03 / 03</span></figcaption></figure>
+          </article>
+        </div>
       </div>
     </div>
   </section>
