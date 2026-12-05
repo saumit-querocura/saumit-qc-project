@@ -544,6 +544,8 @@ test('Foldlings visit quietly on phone pages, respect focus and keep a shared co
 
 test('Foldling idle turns are visible-only, take turns and pause out of the way', async ({ page, request }) => {
   await init(page, request);
+  // Seed before the route renders, so the visit and idle timers cannot race.
+  await page.addInitScript(() => { Math.random = () => .9999; });
   await page.clock.install();
   await page.goto(base + '/app');
   const nav = page.getByRole('navigation', { name: 'Main', exact: true });
@@ -553,12 +555,16 @@ test('Foldling idle turns are visible-only, take turns and pause out of the way'
   await expect(visibleStack).toBeVisible();
   const sleep = page.locator('.orbit-buddy[data-routine=stack-nap]');
   const acting = page.locator('.orbit-buddy[data-routine]');
-  // Freeze the choose-a-take roll to the last entry (nap); the timing also takes the longest branch.
-  await page.evaluate(async () => {
-    Math.random = () => .9999;
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  });
-  await page.clock.fastForward(8550);
+  // Wait for a native intersection delivery before advancing the idle clock.
+  await visibleStack.evaluate(el => new Promise(resolve => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.intersectionRatio < .65) return;
+      observer.disconnect();
+      resolve();
+    }, { threshold: .65 });
+    observer.observe(el);
+  }));
+  await page.clock.runFor(9400);
   await expect(sleep).toHaveCount(1);
   await expect(acting).toHaveCount(1);
   await expect(sleep.locator('.ob-figure')).toHaveCSS('animation-name', 'foldling-nap');
