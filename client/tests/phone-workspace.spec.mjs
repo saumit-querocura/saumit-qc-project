@@ -587,12 +587,17 @@ test('Foldling portraits stay distinct in the actual phone workspace', async ({ 
   await page.goto(base + '/app');
   const nav = page.getByRole('navigation', { name: 'Main', exact: true });
   const portraits = new Set();
-  async function face(name, stageName) {
-    const visible = page.locator(`.orbit-buddy[data-character=${name}]:visible .foldling-face`).first();
+  const silhouettes = new Set();
+  async function face(name, stageName, bodyId) {
+    const avatar = page.locator(`.orbit-buddy[data-character=${name}]:visible`).first();
+    const visible = avatar.locator('.foldling-face');
     await expect(visible).toBeVisible();
     await expect(visible).toHaveAttribute('data-face', name);
-    const avatar = visible.locator('..').locator('..');
     await expect(avatar).toHaveAttribute('data-character-name', stageName);
+    await expect(avatar.locator('.foldling-body')).toHaveAttribute('data-body', bodyId);
+    await expect(avatar.locator('.cast-torso')).toBeVisible();
+    await expect(avatar.locator('.cast-left-hand')).toBeVisible();
+    silhouettes.add(await avatar.locator('.cast-torso').getAttribute('d'));
     await expect(visible.locator('.face-iris')).toHaveCount(2);
     await expect(visible.locator('.face-catchlight')).toHaveCount(4);
     const paint = await visible.locator('.face-iris').first().getAttribute('fill');
@@ -607,17 +612,18 @@ test('Foldling portraits stay distinct in the actual phone workspace', async ({ 
     await page.getByRole('dialog', { name: 'Explore workspace' }).getByRole('button', { name: label, exact: true }).tap();
   };
   await nav.getByRole('button', { name:'My work' }).tap();
-  await face('sprig', 'Mimri');
+  await face('sprig', 'Mimri', 'seed-coat');
   await nav.getByRole('button', { name:'Messages' }).tap();
-  await face('pip', 'Pelliko');
+  await face('pip', 'Pelliko', 'courier-suit');
   await go('Events');
-  await face('orbit', 'Veylo');
+  await face('orbit', 'Veylo', 'moon-suit');
   await go('Team board');
-  await face('stack', 'Brackit');
+  await face('stack', 'Brackit', 'book-jacket');
   await expect(page.locator('.foldling-face[data-face=stack] .foldling-frames').first()).toBeVisible();
   await go('Achievements');
-  await face('comet', 'Zivelle');
+  await face('comet', 'Zivelle', 'ribbon-suit');
   expect(portraits.size).toBe(5);
+  expect(silhouettes.size).toBe(5);
 });
 
 test('Brackit’s signature move runs separate body, eye and paper beats', async ({ page, request }) => {
@@ -644,4 +650,5 @@ test('Brackit’s signature move runs separate body, eye and paper beats', async
   await expect(active.locator('.ob-figure')).toHaveCSS('animation-name', 'brackit-balance');
   await expect(active.locator('.face-pupil-track').first()).toHaveCSS('animation-name', 'catch-the-prop');
   await expect(active.locator('.flair-tabs')).toHaveCSS('animation-name', 'tabs-tilt');
+  await expect(active.locator('.cast-head')).toHaveCSS('animation-name', 'keep-balance');
 });
