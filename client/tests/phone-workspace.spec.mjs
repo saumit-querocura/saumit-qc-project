@@ -541,3 +541,40 @@ test('Foldlings visit quietly on phone pages, respect focus and keep a shared co
   await page.clock.fastForward(90000);
   await expect(quote).toHaveCount(0);
 });
+
+test('Foldling idle turns are visible-only, take turns and pause out of the way', async ({ page, request }) => {
+  await init(page, request);
+  // Seed before the route renders, so the visit and idle timers cannot race.
+  await page.addInitScript(() => { Math.random = () => .9999; });
+  await page.clock.install();
+  await page.goto(base + '/app');
+  const nav = page.getByRole('navigation', { name: 'Main', exact: true });
+  await nav.getByRole('button', { name: 'More' }).tap();
+  await page.getByRole('dialog', { name: 'Explore workspace' }).getByRole('button', { name: 'Team board', exact: true }).tap();
+  const visibleStack = page.locator('.orbit-buddy[data-character=stack]:visible').first();
+  await expect(visibleStack).toBeVisible();
+  const sleep = page.locator('.orbit-buddy[data-routine=stack-nap]');
+  const acting = page.locator('.orbit-buddy[data-routine]');
+  // Wait for a native intersection delivery before advancing the idle clock.
+  await visibleStack.evaluate(el => new Promise(resolve => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.intersectionRatio < .65) return;
+      observer.disconnect();
+      resolve();
+    }, { threshold: .65 });
+    observer.observe(el);
+  }));
+  await page.clock.runFor(9400);
+  await expect(sleep).toHaveCount(1);
+  await expect(acting).toHaveCount(1);
+  await expect(sleep.locator('.ob-figure')).toHaveCSS('animation-name', 'foldling-nap');
+  await page.locator('.task-board-view input').first().focus();
+  await expect(acting).toHaveCount(0);
+  await page.clock.fastForward(28000);
+  await expect(acting).toHaveCount(0);
+  await page.locator('.task-board-view input').first().blur();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.fastForward(27000);
+  await expect(acting).toHaveCount(0);
+  await expect(page.locator('.ob-dream:visible')).toHaveCount(0);
+});

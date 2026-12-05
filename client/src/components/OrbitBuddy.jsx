@@ -1,3 +1,7 @@
+import { useRef } from 'react';
+import { useFoldlingRoutine } from './foldling-routines.js';
+import './foldling-routines.css';
+
 /** Agram's Foldlings: paper-fold silhouettes with little clock notches.
  * These are decorative; the UI text carries all state and action.
  */
@@ -27,9 +31,9 @@ function Sprig() {
       <path className="ob-body" d="M54 39 28 22l-9 22 16 19 19 4 25-8 13-27-22-6Z" />
       <path className="ob-fold" d="m54 39-26-17 4 27 22 18Z" />
       <path className="ob-token" d="m54 39 16-13 22 6-23 15-15 20Z" />
-      <path className="ob-fold" d="M48 37c-12-2-15-13-11-24 12 2 19 12 16 25Z" />
-      <path className="ob-token" d="M54 40c0-13 9-22 22-24-1 13-11 23-22 24Z" />
-      <path className="ob-light" d="M55 37l13-14m-19 11-8-14" />
+      <path className="ob-fold ob-leaf" d="M48 37c-12-2-15-13-11-24 12 2 19 12 16 25Z" />
+      <path className="ob-token ob-leaf" d="M54 40c0-13 9-22 22-24-1 13-11 23-22 24Z" />
+      <path className="ob-light ob-leaf" d="M55 37l13-14m-19 11-8-14" />
       <path className="ob-ink" d="M62 49q2-3 4-1m5-3q2-3 4-1m-10 9q4 2 7-3" />
       <path className="ob-marks" d="m83 48 5-4m-8 12 4-3m-58 0-4-5M60 18v-6" />
       <path className="ob-blush" d="m58 53 4-2 1 3-4 2Z" />
@@ -45,8 +49,9 @@ function Pip() {
       <path className="ob-fold" d="M23 53 40 39l29 1-15 24-21-3Z" />
       <path className="ob-cut" d="m68 35 18-4-8 11-10 4Z" />
       <path className="ob-ink" d="m75 37 3 1 3-2m-13 12 4 1 3-2" />
-      <path className="ob-body" d="m35 37 17 5-4 12-17-4Z" />
-      <path className="ob-orbit" d="m35 39 6 7 9-3M25 61 13 65m15 1-9 4" />
+      <path className="ob-body ob-letter" d="m35 37 17 5-4 12-17-4Z" />
+      <path className="ob-orbit ob-letter" d="m35 39 6 7 9-3" />
+      <path className="ob-orbit" d="M25 61 13 65m15 1-9 4" />
       <path className="ob-marks" d="m24 30-12 2m13 4-7 1m73 8 7-2" />
       <path className="ob-blush" d="m73 47 3-1 1 3-3 1Z" />
     </>
@@ -56,8 +61,8 @@ function Stack() {
   // A tiny archivist carrying two loose folios, grounded on uneven paper feet.
   return (
     <>
-      <path className="ob-token" d="M24 30 47 22l16 7-23 7Z" />
-      <path className="ob-fold" d="m19 39 21-8 20 8-22 9Z" />
+      <path className="ob-token ob-folio" d="M24 30 47 22l16 7-23 7Z" />
+      <path className="ob-fold ob-folio" d="m19 39 21-8 20 8-22 9Z" />
       <path className="ob-body" d="m36 35 32-8 18 8 3 22-15 11-33-1-10-12Z" />
       <path className="ob-token" d="m36 35 17 9 33-9-18-8Z" />
       <path className="ob-fold" d="m41 67 12-23 5 22Z" />
@@ -85,13 +90,20 @@ function Comet() {
 
 const DRAWING = { rest: Orbit, plan: Sprig, mail: Pip, board: Stack, done: Comet };
 
-export default function OrbitBuddy({ kind = 'rest', className = '' }) {
+export default function OrbitBuddy({ kind = 'rest', className = '', still = false }) {
   const Drawing = DRAWING[kind] || Orbit;
+  const character = CHARACTER[kind] || CHARACTER.rest;
+  const ref = useRef(null);
+  const routine = useFoldlingRoutine(ref, character, still);
   return (
-    <svg className={`orbit-buddy ${className}`} data-buddy={kind} data-character={CHARACTER[kind] || CHARACTER.rest}
+    <svg ref={ref} className={`orbit-buddy ${className}`} data-buddy={kind} data-character={character} data-routine={routine?.name}
+      style={routine ? { '--fold-routine-time': `${routine.duration}ms` } : undefined}
       viewBox="0 0 112 83" width="112" height="83" fill="none" aria-hidden="true" focusable="false">
       <ellipse className="ob-shadow" cx="54" cy="76" rx="29" ry="3" />
-      <Drawing />
+      <g className="ob-figure"><Drawing /></g>
+      <g className="ob-dream" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M82 23h8l-8 7h8" /><path d="M95 10h11l-11 9h11" />
+      </g>
     </svg>
   );
 }
