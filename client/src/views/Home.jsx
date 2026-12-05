@@ -218,7 +218,7 @@ export default function Home({ onQuickAdd, foldlingDock }) {
           </div>
         </div>
       </section>
-      <div className="home-foldling-stop" ref={foldlingDock} aria-hidden="true" />
+      <div className="home-foldling-stop" ref={foldlingDock} />
       <section className="home-glance" aria-labelledby="home-glance-title">
         <h2 id="home-glance-title">At a glance</h2>
         <div className="home-glance-links">

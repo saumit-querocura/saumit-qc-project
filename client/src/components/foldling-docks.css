@@ -56,3 +56,86 @@
 :root:has([role=dialog],[role=alertdialog],.chat.has-open,:is(input,textarea,select,[contenteditable]:not([contenteditable="false"])):focus) .foldling-page-dock:not(:empty) {
   visibility:hidden;
 }
+
+/* Only the speech balloon gets a surface. The character stands in the page. */
+:root .foldling-page-dock:not(:empty),
+:root .home-foldling-stop:not(:empty) {
+  border:0;
+  background:none;
+  box-shadow:none;
+  justify-content:center;
+  min-height:60px;
+}
+:root .foldling-page-dock:has([data-speaking]),
+:root .home-foldling-stop:has([data-speaking]) { min-height:calc(107px * var(--fs,1)); }
+:root .foldling-page-dock:empty::after { content:none; }
+:root .foldling-perch .foldling-note {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-end;
+  gap:4px;
+  overflow:visible;
+}
+:root .foldling-header-space .foldling-perch .foldling-note:not([data-speaking]) {
+  justify-content:center;
+}
+:root .foldling-perch .foldling-note .orbit-buddy {
+  width:62px;
+  height:auto;
+  margin:0;
+  opacity:1;
+}
+:root[data-windows-foldlings] .foldling-perch .foldling-note .orbit-buddy { width:68px; }
+:root .foldling-perch .foldling-note .foldling-quote {
+  --balloon-bg:var(--surface);
+  position:relative;
+  inset:auto;
+  width:max-content;
+  min-width:0;
+  max-width:min(100%,240px);
+  padding:5px 9px 6px;
+  margin-bottom:4px;
+  border-radius:15px;
+  border:1px solid var(--line);
+  color:var(--text);
+  background:var(--balloon-bg);
+  box-shadow:0 3px 8px -5px color-mix(in srgb,var(--text) 45%,transparent);
+  text-align:center;
+  line-height:1.21;
+  overflow-wrap:anywhere;
+}
+:root .foldling-perch .foldling-note .foldling-quote::after {
+  content:"";
+  position:absolute;
+  left:calc(50% - 4px);
+  bottom:-4.5px;
+  width:8px;
+  height:8px;
+  border-right:1px solid var(--line);
+  border-bottom:1px solid var(--line);
+  background:var(--balloon-bg);
+  transform:rotate(45deg);
+}
+:root .foldling-perch .foldling-note .foldling-quote b { font:inherit;font-weight:800; }
+
+.folling-move {
+  position:relative;
+  z-index:0;
+  display:grid;
+  place-items:center;
+  min-width:52px;
+  min-height:47px;
+  border:0;
+  border-radius:50%;
+  padding:0;
+  background:none;
+  pointer-events:auto;
+  cursor:grab;
+  touch-action:none;
+  user-select:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.foldling-note[data-dragging] {z-index:4;}
+.foldling-note[data-dragging] .folling-move {cursor:grabbing;}
+.folling-move:focus-visible {outline:2px dashed var(--accent);outline-offset:1px;}

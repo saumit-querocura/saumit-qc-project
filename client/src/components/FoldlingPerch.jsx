@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FOLDLING_CAST } from './foldling-cast.js';
 import { canWanderIn, nextVisitor, visitorLine } from './foldling-wander.js';
@@ -8,7 +8,7 @@ import './foldling-docks.css';
 
 const EDITING = ':is(input, textarea, select, [contenteditable]:not([contenteditable="false"])):focus';
 const OBSTRUCTION = '[role="dialog"], [role="alertdialog"], .chat.has-open';
-function fullyInView(node) {
+function fullyInView(node, headroom = 0) {
   if (!node?.isConnected || !node.getClientRects().length) return false;
   const b = node.getBoundingClientRect();
   if (b.width < 88 || b.height < 14) return false;
@@ -25,10 +25,17 @@ function fullyInView(node) {
     if (clipped(style.overflowX)) { left = Math.max(left, r.left + parent.clientLeft); right = Math.min(right, r.left + parent.clientLeft + parent.clientWidth); }
     if (clipped(style.overflowY)) { top = Math.max(top, r.top + parent.clientTop); bottom = Math.min(bottom, r.top + parent.clientTop + parent.clientHeight); }
   }
-  return b.left >= left - 1 && b.right <= right + 1 && b.top >= top - 1 && b.bottom <= bottom + 1;
+  return b.left >= left - 1 && b.right <= right + 1 && b.top >= top - 1 && b.bottom + headroom <= bottom + 1;
 }
 
 const delay = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+const busyScene = () => document.documentElement.hasAttribute('data-phone-keyboard')
+  || document.querySelector(EDITING)
+  || Array.from(document.querySelectorAll(OBSTRUCTION)).some(el => el.getClientRects().length);
+const stageDocks = (extra = 0) => [...document.querySelectorAll('#main-content .view-enter [data-foldling-dock]')]
+  .filter(el => fullyInView(el, el.querySelector('.foldling-perch') ? 0 : extra));
+const motionOK = () => window.matchMedia('(prefers-reduced-motion: no-preference) and (forced-colors:none)').matches
+  && !document.documentElement.hasAttribute('data-reduce-motion');
 
 /** One roaming visitor for the shell; it follows navigation without following user data. */
 export default function FoldlingPerch({ view, suspended, homePerch }) {
@@ -44,14 +51,20 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
   const nextAfter = useRef(0);
   const lastLine = useRef('');
   const serial = useRef(0);
+  const actor = useRef(null);
+  const characterGroup = useRef(null);
+  const previousBox = useRef(null);
+  const dragStart = useRef(null);
+  const skipClick = useRef(false);
+  const restoreFocus = useRef(false);
+  const [offset, setOffset] = useState(null);
 
   useEffect(() => {
     if (!eligible || suspended) return;
     const phone = window.matchMedia(FOLDLING_MOBILE_STAGE);
     const root = document.documentElement;
     let timer;
-    let expiry;
-    const clear = () => { clearTimeout(timer); clearTimeout(expiry); };
+    const clear = () => clearTimeout(timer);
     function schedule(ms) {
       clearTimeout(timer);
       timer = setTimeout(visit, ms);
@@ -61,8 +74,7 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
     }
     function visit() {
       if (!enabled()) return;
-      if (root.matches('[data-phone-keyboard]') || document.querySelector(EDITING)
-        || Array.from(document.querySelectorAll(OBSTRUCTION)).some(el => el.getClientRects().length)) {
+      if (dragStart.current || busyScene()) {
         schedule(delay(9000, 14000));
         return;
       }
@@ -72,13 +84,14 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
       }
       // Only explicitly marked spots in this page count. Scrolled-away columns,
       // private chat text and controls are never eligible.
-      const docks = [...document.querySelectorAll('#main-content .view-enter [data-foldling-dock]')].filter(fullyInView);
+      const docks = stageDocks(56);
       const fresh = docks.filter(el => el.dataset.foldlingDock !== lastDock.current.get(view));
       const options = fresh.length ? fresh : docks;
       const dock = options.length ? options[delay(0, options.length - 1)] : null;
       const fallback = view === 'home' ? homePerch : header.current;
-      if (!dock && !fullyInView(fallback)) { schedule(delay(9000, 14000)); return; }
+      if (!dock && !fullyInView(fallback, 50)) { schedule(delay(9000, 14000)); return; }
       if (dock) lastDock.current.set(view, dock.dataset.foldlingDock);
+      previousBox.current = characterGroup.current?.getBoundingClientRect();
       setLanding(dock ? {view, dock} : null);
       const character = hasSpoken.current ? nextVisitor(current.current, visited.current) : current.current;
       current.current = character;
@@ -88,12 +101,13 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
       hasSpoken.current = true;
       setNote({ view, line, id: ++serial.current });
       nextAfter.current = Date.now() + delay(43000, 68000);
-      expiry = setTimeout(() => setNote(null), 9500);
       schedule(nextAfter.current - Date.now());
     }
     function restart() {
       clear();
       setNote(null);
+      dragStart.current = null;
+      setOffset(null);
       if (enabled()) schedule(Math.max(nextAfter.current - Date.now(), delay(6800, 11900)));
     }
     function editing(event) {
@@ -113,6 +127,12 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
     };
   }, [view, eligible, suspended, homePerch]);
 
+  useEffect(() => {
+    if (!note) return;
+    const expiry = setTimeout(() => setNote(current => current === note ? null : current), 9500);
+    return () => clearTimeout(expiry);
+  }, [note]);
+
   // A lane can scroll away or vanish after a view/filter update. Rejoin the normal
   // perch in this room without resetting the shared speech cooldown.
   const activeDock = landing?.view === view && landing.dock.isConnected ? landing.dock : null;
@@ -128,28 +148,107 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
     return () => observer.disconnect();
   }, [activeDock, view]);
 
+  useLayoutEffect(() => {
+    const from = previousBox.current;
+    const node = characterGroup.current;
+    previousBox.current = null;
+    if (restoreFocus.current && actor.current) {
+      restoreFocus.current = false;
+      actor.current.focus({preventScroll:true});
+    }
+    if (!from || !node || !motionOK() || !node.animate) return;
+    const to = node.getBoundingClientRect();
+    const clamp = (n, max) => Math.max(-max, Math.min(n, max));
+    const dx = clamp(from.x - to.x, 48), dy = clamp(from.y - to.y, 28);
+    if (Math.hypot(dx, dy) < 4) return;
+    const animation = node.animate([
+      { transform: `translate(${dx}px,${dy}px)`, opacity: .65 },
+      { transform: 'translate(0,-4px)', opacity: 1, offset: .76 },
+      { transform: 'none', opacity: 1 },
+    ], {duration:360,easing:'cubic-bezier(.19,.75,.3,1)'});
+    return () => animation.cancel();
+  }, [activeDock, view]);
+
   if (!eligible) return null;
   const speaking = !suspended && note?.view === view;
   const buddy = FOLDLING_CAST[visitor];
+
+  function moveVisitor({x, y, keyboard = false} = {}) {
+    if (suspended || busyScene() || !canStageFoldlings()) return;
+    const choices = stageDocks(56).filter(el => el !== activeDock);
+    if (!choices.length) {
+      if (activeDock) {
+        const base = view === 'home' ? homePerch : header.current;
+        if (fullyInView(base, 52)) {
+          previousBox.current = characterGroup.current?.getBoundingClientRect();
+          restoreFocus.current = keyboard;
+          setLanding(null);
+        }
+      }
+      return;
+    }
+    const distance = el => {
+      const b = el.getBoundingClientRect();
+      return Math.hypot(b.left + b.width / 2 - x, b.top + b.height / 2 - y);
+    };
+    const target = x == null ? choices[0] : choices.sort((a,b) => distance(a)-distance(b))[0];
+    previousBox.current = characterGroup.current?.getBoundingClientRect();
+    restoreFocus.current = keyboard;
+    lastDock.current.set(view, target.dataset.foldlingDock);
+    setLanding({view,dock:target});
+    const line = visitorLine(view, visitor, lastLine.current);
+    lastLine.current = line;
+    setNote({view,line,id:++serial.current});
+    nextAfter.current = Date.now() + delay(43000, 68000);
+  }
+  function pointerDown(e) {
+    if (e.button !== 0 || suspended) return;
+    dragStart.current = {x:e.clientX,y:e.clientY,id:e.pointerId,moving:false};
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  }
+  function pointerMove(e) {
+    const start = dragStart.current;
+    if (!start || start.id !== e.pointerId) return;
+    const x = e.clientX - start.x, y = e.clientY - start.y;
+    if (!start.moving && Math.hypot(x,y) < 7) return;
+    start.moving = true;
+    setOffset({x:Math.max(-180,Math.min(180,x)),y:Math.max(-180,Math.min(180,y))});
+  }
+  function pointerEnd(e, cancel = false) {
+    const start = dragStart.current;
+    if (!start || start.id !== e.pointerId) return;
+    dragStart.current = null;
+    setOffset(null);
+    if (!cancel && start.moving) {
+      skipClick.current = true;
+      setTimeout(() => { skipClick.current = false; }, 0);
+      moveVisitor({x:e.clientX,y:e.clientY});
+    }
+  }
+
   const ornament = (
-    <span className="foldling-perch" aria-hidden="true" data-foldling-room={view} data-foldling-position={activeDock?.dataset.foldlingDock || (view === 'home' ? 'home-trail' : 'title')}>
+    <span className="foldling-perch" data-foldling-room={view} data-foldling-position={activeDock?.dataset.foldlingDock || (view === 'home' ? 'home-trail' : 'title')}>
       <span className="foldling-arrival" key={view}>
-        <span className="foldling-note" key={speaking ? note.id : 0} data-speaking={speaking ? '' : undefined}>
-          {speaking && <span className="foldling-quote"><b>{buddy.name}</b><span>{note.line}</span></span>}
-          <OrbitBuddy kind={buddy.kind} still={suspended} greeting={speaking} />
+        <span className="foldling-note" ref={characterGroup} data-speaking={speaking ? '' : undefined}
+          data-dragging={offset ? '' : undefined}
+          style={offset ? {transform:`translate(${offset.x}px,${offset.y}px)`} : undefined}>
+          {speaking && <span className="foldling-quote" aria-hidden="true"><b>{buddy.name}</b><span>{note.line}</span></span>}
+          <button ref={actor} type="button" className="folling-move" aria-label={`Move ${buddy.name} to another spot`} title={`Drag or tap to move ${buddy.name}`}
+            onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd}
+            onPointerCancel={e => pointerEnd(e,true)}
+            onClick={e => { if (!skipClick.current) moveVisitor({keyboard:e.detail === 0}); }}>
+            <OrbitBuddy kind={buddy.kind} still={suspended || !!offset} greeting={speaking} />
+          </button>
         </span>
       </span>
     </span>
   );
   const docked = activeDock ? createPortal(ornament, activeDock) : null;
   if (view === 'home') return <>
-    {createPortal(<>
-      <span className="foldling-stop-label"><small>FOLDLING TRAIL</small><b>{buddy.name} {activeDock ? 'is exploring' : 'stopped by'}</b></span>
-      {!activeDock && ornament}
-    </>, homePerch)}
+    {!activeDock && createPortal(ornament, homePerch)}
     {docked}
   </>;
-  return <span className="foldling-header-space" ref={header} aria-hidden="true">
+  return <span className="foldling-header-space" ref={header}>
     {!activeDock && ornament}
     {docked}
   </span>;

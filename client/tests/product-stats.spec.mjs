@@ -62,9 +62,15 @@ test('product stats are private, show historical data honestly, and count websit
   await page.route('**/api/product-stats/downloads', route=>route.fulfill({json:{
     available:true,total:42,checked_at:'2026-12-04T00:00:00.000Z',releases:[{tag:'v2.17.0',published_at:'2026-12-01',downloads:42}],
   }}));
+  let accessChecks = 0;
+  await page.route('**/api/product-stats/access', route => {
+    accessChecks++;
+    return accessChecks === 1 ? route.fulfill({status:503, json:{error:'Temporary startup issue'}}) : route.continue();
+  });
   await page.goto(base+'/app');
   const shortcut = page.locator('.topbar').getByRole('button',{name:'Open product analytics'});
   await expect(shortcut).toBeVisible();
+  expect(accessChecks).toBeGreaterThanOrEqual(2);
   const pos = await shortcut.boundingBox();
   expect(pos.x).toBeGreaterThan(1000);
   await shortcut.click();
@@ -86,12 +92,16 @@ test('product stats are private, show historical data honestly, and count websit
   const trend = modal.getByRole('group',{name:'Trend metric'});
   await trend.getByRole('button',{name:'Estimated daily visitors',exact:true}).click();
   const scrubber = modal.getByRole('slider',{name:'Inspect a day'});
+  const previousUtcDay = new Date(Date.parse(data.today) - 864e5).toISOString().slice(0,10);
+  await expect(scrubber).toHaveAttribute('aria-valuetext', previousUtcDay);
   await scrubber.focus();
   await page.keyboard.press('Home');
   await expect(modal.locator('.ps-day-readout')).toContainText('Not tracked');
   await page.keyboard.press('End');
   await expect(modal.locator('.ps-day-readout')).toContainText('1 · Estimated daily visitors');
   await expect(modal.locator('.ps-day-readout')).toContainText('Partial day');
+  await modal.getByRole('button',{name:'Yesterday (UTC)',exact:true}).click();
+  await expect(scrubber).toHaveAttribute('aria-valuetext',previousUtcDay);
   const saved = page.waitForEvent('download');
   await modal.getByRole('button',{name:'Export daily CSV'}).click();
   const csv = await saved;
@@ -116,6 +126,7 @@ test('product stats are private, show historical data honestly, and count websit
   await expect(modal).toBeHidden();
   await expect(shortcut).toBeFocused();
   await expect(shortcut).toBeVisible();
+  await expect(shortcut.getByText('Analytics',{exact:true})).toBeVisible();
 
   const otherPage = await browser.newPage({viewport:{width:1440,height:900}});
   await otherPage.addInitScript(({token,team,user,version})=>{

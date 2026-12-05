@@ -49,7 +49,7 @@
 .ps-day-scrubber input { flex: 1; min-width: 0; accent-color: var(--accent); }
 .ps-day-readout { display: flex; flex-wrap: wrap; gap: 5px 10px; align-items: center; background: var(--surface-2); border-radius: var(--radius-sm); padding: 7px 9px; margin: 4px 0 8px; }
 .ps-release-total, .ps-activation-total { margin-block: 5px; }
-@media(max-width: 760px) { .topbar .ps-topbar > span { display: none; } .topbar .ps-topbar { min-width: 36px; padding-inline: 7px; } }
+@media(max-width:760px) { .topbar .ps-topbar { min-height:40px; margin-inline-start:auto; padding-inline:9px; } }
 @media(max-width: 420px) { .ps-day-scrubber { flex-wrap: wrap; } .ps-day-scrubber input { flex-basis: 100%; } }
 
 /* Layout and coverage cues for the owner dashboard. */

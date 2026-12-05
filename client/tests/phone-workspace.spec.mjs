@@ -703,3 +703,43 @@ test('Foldlings choose different visible in-page nooks without sitting on the co
   await expect(perch.locator('.foldling-quote')).toHaveCount(0);
   await expect(perch).not.toBeVisible();
 });
+
+test('Follings move on tap, keyboard and drag, with unboxed balloons above their heads', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 1050 });
+  await init(page, request);
+  await page.clock.install();
+  await page.goto(base + '/app');
+  const nav = page.getByRole('navigation', { name:'Main', exact:true });
+  await nav.getByRole('button', {name:'More'}).tap();
+  await page.getByRole('dialog', {name:'Explore workspace'}).getByRole('button', {name:'Files', exact:true}).tap();
+  await expect(page.getByText('No files yet',{exact:true})).toBeVisible();
+  const perch = page.locator('.foldling-perch');
+  const mover = page.getByRole('button',{name:'Move Veylo to another spot'});
+  await expect(perch).toHaveAttribute('data-foldling-position','title');
+  await mover.tap();
+  await expect(perch).toHaveAttribute('data-foldling-position','files-shelf');
+  await expect(perch.locator('.foldling-quote')).toBeVisible();
+  const shape = await perch.evaluate(el => {
+    const balloon = el.querySelector('.foldling-quote');
+    const char = el.querySelector('.folling-move');
+    return { above: balloon.getBoundingClientRect().bottom <= char.getBoundingClientRect().top + 1,
+      radius: parseFloat(getComputedStyle(balloon).borderTopLeftRadius),
+      border: getComputedStyle(el.parentElement).borderTopWidth,
+      width: char.querySelector('svg').getBoundingClientRect().width };
+  });
+  expect(shape.above).toBeTruthy();
+  expect(shape.radius).toBeGreaterThan(14);
+  expect(shape.border).toBe('0px');
+  expect(shape.width).toBeGreaterThan(58);
+  await mover.focus();
+  await page.keyboard.press('Enter');
+  await expect(perch).toHaveAttribute('data-foldling-position','files-empty');
+  await expect(mover).toBeFocused();
+  const a = await mover.boundingBox(), b = await page.locator('[data-foldling-dock=files-shelf]').boundingBox();
+  await page.mouse.move(a.x+a.width/2,a.y+a.height/2);
+  await page.mouse.down();
+  await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:9});
+  await page.mouse.up();
+  await expect(perch).toHaveAttribute('data-foldling-position','files-shelf');
+  await expect(page.getByRole('textbox',{name:'Search files and tasks'})).toBeEnabled();
+});
