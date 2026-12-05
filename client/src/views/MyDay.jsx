@@ -8,8 +8,6 @@ import { DueChip } from '../components/tasks.jsx';
 import { Check, Icon, PriorityBadge } from '../components/ui.jsx';
 import { setFlag } from '../achievements.js';
 
-const CAPACITY_H = 8;
-
 /** Plan the day: pick what you will do today, in order, and see if it fits. */
 export default function MyDay() {
   const { announceAchievements, me, tasks, taskList, projects, getMyDay, addToMyDay, removeFromMyDay, orderMyDay, updateTask, setOpenTaskId, setFocusTaskId, subscribe } = useStore();
@@ -34,8 +32,6 @@ export default function MyDay() {
   const progress = useDailyProgress();
   const movedToday = new Set(progress?.days?.[progress?.today] || []);
   const moved = planned.filter((p) => p.task.status === 'done' || movedToday.has(p.task.id)).length;
-  const hours = planned.filter((p) => p.task.status !== 'done').reduce((a, p) => a + (p.task.estimate_hours || 0), 0);
-  const unestimated = planned.filter((p) => p.task.status !== 'done' && !p.task.estimate_hours).length;
 
   const suggestions = useMemo(() => {
     const mine = taskList.filter((t) => t.assignee_ids.includes(me.id) && t.status !== 'done' && !plannedIds.has(t.id) && !t.is_blocked);
@@ -70,7 +66,6 @@ export default function MyDay() {
   };
   const pct = planned.length ? (moved / planned.length) * 100 : 0;
   useEffect(() => { if (planned.length >= 2 && done === planned.length) { setFlag(me.id, 'dayCleared'); announceAchievements(); } }, [done, planned.length, me.id, announceAchievements]);
-  const load100 = Math.min(100, (hours / CAPACITY_H) * 100);
 
   return (
     <div className="content myday">
@@ -85,10 +80,6 @@ export default function MyDay() {
           <div className="meter">
             <span>Progress</span>
             <div className="progress"><i style={{ width: `${pct}%` }} /></div>
-          </div>
-          <div className="meter">
-            <span>Planned work <b className={hours > CAPACITY_H ? 'over' : ''}>{hours ? `${+hours.toFixed(1)}h` : '0h'}</b> of {CAPACITY_H}h{unestimated ? ` · ${unestimated} without estimate` : ''}</span>
-            <div className="progress"><i style={{ width: `${load100}%`, background: hours > CAPACITY_H ? 'var(--coral)' : undefined }} /></div>
           </div>
         </div>
       </section>

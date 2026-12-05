@@ -277,6 +277,7 @@ test('phone conversation filters and keyboard-safe search do not change desktop'
   const buddy = chats.locator('.chat-list-empty .orbit-buddy');
   await expect(buddy).toBeVisible();
   await expect(buddy).toHaveAttribute('aria-hidden', 'true');
+  await expect(buddy).toHaveAttribute('data-character', 'pip');
   await expect(buddy).toHaveCSS('animation-name', 'none');
   await expect(filters.getByRole('button', { name: 'Unread' })).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: info.outputPath('agram-play-messages.png'), animations: 'disabled', style: '* { -webkit-tap-highlight-color: transparent !important; }' });
@@ -367,14 +368,19 @@ test('the phone workspace keeps real priorities and the main dock within reach',
   const goal = page.locator('.welcome-goal');
   await expect(goal).toContainText('Goal reached');
   await expect(goal.locator('.goal-buddy')).toBeVisible();
+  await expect(goal.locator('.goal-buddy')).toHaveAttribute('data-character', 'comet');
   await expect(goal.locator('.goal-buddy')).toHaveCSS('animation-name', 'none');
   await expect(page.locator('.empty-art .orbit-buddy-mobile')).toBeVisible();
+  await expect(page.locator('.empty-art .orbit-buddy-mobile')).toHaveAttribute('data-character', 'orbit');
   await page.setViewportSize({ width: 390, height: 840 });
   await page.screenshot({ path: info.outputPath('agram-play-goal.png'), animations: 'disabled' });
 
   await page.getByRole('button', { name: 'Plan my day' }).tap();
   const planBuddy = page.locator('.orbit-buddy[data-buddy="plan"]');
   await expect(planBuddy).toBeVisible();
+  await expect(planBuddy).toHaveAttribute('data-character', 'sprig');
+  await expect(page.locator('.myday-head')).not.toContainText('Planned work');
+  await expect(page.locator('.myday-meters .meter')).toHaveCount(1);
   await expect(page.getByText('Nothing planned yet')).toBeVisible();
   await page.locator('.myday-grid > section').screenshot({ path: info.outputPath('agram-warm-my-day.png'), animations: 'disabled' });
   await page.getByRole('button', { name: 'See suggestions' }).tap();
@@ -425,6 +431,7 @@ test('phone board status controls track scrolling and open the right task', asyn
   const backlog = page.getByRole('region', { name: 'Backlog' });
   await expect(backlog.getByText('No tasks in this column')).toBeVisible();
   await expect(backlog.locator('.orbit-buddy')).toHaveAttribute('aria-hidden', 'true');
+  await expect(backlog.locator('.orbit-buddy')).toHaveAttribute('data-character', 'stack');
   await page.screenshot({ path: info.outputPath('agram-play-board.png'), animations: 'disabled' });
 
   const todo = lanes.getByRole('button', { name: /To do 2/ });

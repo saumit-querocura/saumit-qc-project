@@ -8,6 +8,21 @@
   overflow: visible;
   flex: none;
 }
+/* Give each silhouette a small colour cue without pinning it to one workspace theme. */
+@media (forced-colors: none) {
+  .orbit-buddy[data-character=sprig] {
+    --buddy-ink: color-mix(in srgb, var(--accent) 75%, var(--teal));
+    --buddy-fill: color-mix(in srgb, var(--teal) 11%, var(--surface));
+  }
+  .orbit-buddy[data-character=pip] {
+    --buddy-ink: color-mix(in srgb, var(--accent) 74%, var(--studio-coral));
+    --buddy-fill: color-mix(in srgb, var(--studio-coral) 12%, var(--surface));
+  }
+  .orbit-buddy[data-character=stack] {
+    --buddy-ink: color-mix(in srgb, var(--accent) 70%, var(--text));
+  }
+}
+
 .orbit-buddy :is(.ob-ink, .ob-orbit, .ob-light) {
   stroke: var(--buddy-ink);
   stroke-width: 1.65;

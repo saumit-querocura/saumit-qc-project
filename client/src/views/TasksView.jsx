@@ -174,7 +174,7 @@ function Board({ tasks, onQuickAdd }) {
               ))}
               {!columns[s.id].length && <div className="hint column-empty">
                 <span className="board-empty-desktop">Drop tasks here</span>
-                <span className="board-empty-phone"><OrbitBuddy kind={s.id === 'done' ? 'done' : 'rest'} />No tasks in this column</span>
+                <span className="board-empty-phone"><OrbitBuddy kind="board" />No tasks in this column</span>
               </div>}
               <button className="add-inline" onClick={() => onQuickAdd({ status: s.id })}><Icon name="plus" size={14} /> Add task</button>
             </div>
