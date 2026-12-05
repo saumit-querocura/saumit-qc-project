@@ -50,7 +50,7 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:4174/api/health >/dev/null
-          (cd client && npx playwright test tests/workspace-theme.spec.mjs tests/phone-workspace.spec.mjs tests/task-attachments.spec.mjs tests/student-verification.spec.mjs tests/plan-access.spec.mjs tests/personal-space.spec.mjs tests/custom-task-fields.spec.mjs tests/workspace-toolkit.spec.mjs tests/task-repeat.spec.mjs tests/audit-report.spec.mjs tests/settings-page.spec.mjs tests/personal-insights.spec.mjs --workers=1)
+          (cd client && npx playwright test tests/workspace-theme.spec.mjs tests/phone-workspace.spec.mjs tests/task-attachments.spec.mjs tests/student-verification.spec.mjs tests/plan-access.spec.mjs tests/personal-space.spec.mjs tests/custom-task-fields.spec.mjs tests/workspace-toolkit.spec.mjs tests/task-repeat.spec.mjs tests/audit-report.spec.mjs tests/settings-page.spec.mjs tests/personal-insights.spec.mjs tests/chat-wallpaper.spec.mjs --workers=1)
           cd client
           npx playwright test tests/alarm.spec.mjs tests/messaging.spec.mjs tests/appearance.spec.mjs --workers=1
       - uses: actions/upload-artifact@v4
