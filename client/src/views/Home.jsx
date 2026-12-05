@@ -1,3 +1,4 @@
+import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { setEase } from '../ease.js';
 import { DEFAULT_LOGO, logoOf } from '../brand.js';
@@ -244,6 +245,7 @@ export default function Home({ onQuickAdd }) {
                   <Avatar user={users[a.assigned_by]} size={32} />
                   <button className="in-body task-link" onClick={() => setOpenTaskId(t.id)}>
                     <span className="in-title">{t.title}</span>
+                    <TaskRiskBadge task={t} />
                     <span className="muted small">from {users[a.assigned_by]?.name.split(' ')[0] || 'someone'} · {timeAgo(a.assigned_at)}{t.due_date ? ` · due ${dueInfo(t).text}` : ''}{t.priority === 'urgent' || t.priority === 'high' ? ` · ${PRIORITY[t.priority].label} priority` : ''}</span>
                   </button>
                   <button className="btn sm" onClick={() => setDeclining(t)}>Decline</button>
@@ -277,7 +279,7 @@ export default function Home({ onQuickAdd }) {
                         <span className="focus-meta">
                           {t.is_blocked && <span className="tag danger"><Icon name="lock" size={11} /> Blocked</span>}
                           {d && <span className={`tag ${d.overdue ? 'danger' : d.soon ? 'warn' : ''}`}>{d.overdue ? `Overdue · ${d.text}` : d.text}</span>}
-                          {t.risk === 'at_risk' && <span className="tag danger" title="Schedule time used is ahead of progress; this is not a failure probability">{t.risk_level === 'critical' ? 'Critical' : 'At risk'} · {Math.round(t.risk_score)}%</span>}
+                          <TaskRiskBadge task={t} />
                           {t.status === 'in_progress' && <span className="tag accent">In progress</span>}
                           {t.status === 'review' && <span className="tag violet">In review</span>}
                           {projects[t.project_id] && <span className="tag plain"><i className="dot" style={{ background: projects[t.project_id].color }} />{projects[t.project_id].name}</span>}
@@ -335,7 +337,7 @@ export default function Home({ onQuickAdd }) {
             <header className="soft-h"><h2>Progress today</h2><span className="muted">{n}</span></header>
             {n ? (
               <ul className="done-list">
-                {moved.map((t) => <li key={t.id} onClick={() => setOpenTaskId(t.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenTaskId(t.id); } }} tabIndex={0} role="button" className={t.status === 'done' ? '' : 'moved'}><Icon name={t.status === 'done' ? 'check' : 'flag'} size={14} /> <span>{t.title}</span><small className="muted">{t.status === 'done' ? 'done' : `${t.progress_pct}%`}</small></li>)}
+                {moved.map((t) => <li key={t.id} onClick={() => setOpenTaskId(t.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenTaskId(t.id); } }} tabIndex={0} role="button" className={t.status === 'done' ? '' : 'moved'}><Icon name={t.status === 'done' ? 'check' : 'flag'} size={14} /> <span>{t.title}</span><TaskRiskBadge task={t} compact /><small className="muted">{t.status === 'done' ? 'done' : `${t.progress_pct}%`}</small></li>)}
               </ul>
             ) : <p className="muted small" style={{ margin: 0 }}>Every task you move forward today shows up here: a ticked step, updated progress, time logged or a finished task.</p>}
           </section>

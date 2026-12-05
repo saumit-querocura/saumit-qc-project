@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { dueInfo, fmtMinutes, sortTasks, STATUSES, todayStr, addDays } from '../lib.js';
+import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
 import { DueChip } from '../components/tasks.jsx';
 import { Avatar, Icon, PriorityBadge } from '../components/ui.jsx';
 
@@ -54,7 +55,7 @@ export default function ProjectOverview({ project, onQuickAdd }) {
               <PriorityBadge priority={t.priority} showLabel={false} />
               <span className="t">{t.title}</span>
               {t.assignee_ids[0] && <Avatar user={users[t.assignee_ids[0]]} size={22} />}
-              <DueChip task={t} />
+              <DueChip task={t} /> <TaskRiskBadge task={t} />
             </div>
           )) : <p className="muted small" style={{ margin: 0 }}>Nothing due in the next two weeks.</p>}
           {overdue.length > 0 && (
@@ -62,7 +63,7 @@ export default function ProjectOverview({ project, onQuickAdd }) {
               <h4 className="ov-sub">Overdue</h4>
               {overdue.map((t) => (
                 <div key={t.id} className="mini-task" onClick={() => setOpenTaskId(t.id)}>
-                  <PriorityBadge priority={t.priority} showLabel={false} /><span className="t">{t.title}</span><DueChip task={t} />
+                  <PriorityBadge priority={t.priority} showLabel={false} /><span className="t">{t.title}</span><DueChip task={t} /> <TaskRiskBadge task={t} />
                 </div>
               ))}
             </>

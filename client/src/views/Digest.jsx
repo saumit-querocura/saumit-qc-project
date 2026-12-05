@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { fmtMinutes } from '../lib.js';
+import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
 import { DueChip } from '../components/tasks.jsx';
 import { Avatar, Icon, PriorityBadge, StatusPill } from '../components/ui.jsx';
 
@@ -130,7 +131,7 @@ function TaskListPanel({ title, icon, tasks, empty, tone, badge, showDone }) {
             <PriorityBadge priority={t.priority} showLabel={false} />
             <span className="t" style={showDone ? { color: 'var(--ink)' } : null}>{t.title}</span>
             {badge && badge(t) && <span className={`chip ${/Overdue|Blocked/.test(badge(t)) ? 'overdue' : 'soon'}`}>{badge(t)}</span>}
-            {!showDone && <DueChip task={t} />}
+            {!showDone && <DueChip task={t} />} <TaskRiskBadge task={t} />
             <span className="avatar-stack">{t.assignee_ids.slice(0, 2).map((u) => <Avatar key={u} user={users[u]} size={20} />)}</span>
           </div>
         ))}
@@ -143,7 +144,7 @@ function TaskListPanel({ title, icon, tasks, empty, tone, badge, showDone }) {
 function Standup({ su }) {
   const { setOpenTaskId } = useStore();
   const Row = ({ t, prefix }) => (
-    <li><button className="link-btn" onClick={() => setOpenTaskId(t.id)}>{prefix} #{t.id} {t.title}</button> {t.status !== 'done' && <StatusPill status={t.status} />} <DueChip task={t} /></li>
+    <li><button className="link-btn" onClick={() => setOpenTaskId(t.id)}>{prefix} #{t.id} {t.title}</button> {t.status !== 'done' && <StatusPill status={t.status} />} <DueChip task={t} /> <TaskRiskBadge task={t} /></li>
   );
   return (
     <div className="standup">

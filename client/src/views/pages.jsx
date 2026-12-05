@@ -19,6 +19,7 @@ import TaskWorkflowSettings from '../components/TaskWorkflowSettings.jsx';
 import { CallSettings, DeleteAccount, EmailSettings, MyData, StarterSettings } from '../components/Onboarding.jsx';
 import { getLang, languages, setLang } from '../i18n.js';
 import { ACHIEVEMENTS, personalStats, setSound, soundOn, unlockedIds, chime } from '../achievements.js';
+import { SettingsPlans } from './Plans.jsx';
 import './settings-page.css';
 
 // ---------------------------------------------------------------------------
@@ -306,11 +307,11 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
   const personalSpace = team.kind === 'personal';
   const workspaceTitle = personalSpace ? 'Personal workspace' : 'Workspace';
   const groups = [
+    ['plan-details', 'Plans & access', 'tag'],
     ['personal-settings', 'Personal', 'user'],
     ['workspace-tools', workspaceTitle, 'team'],
     ['account-security', 'Security', 'lock'],
     ['data-devices', 'Data & devices', 'download'],
-    ['plan-details', 'Plans & access', 'tag'],
   ];
   const jump = id => {
     const heading = document.getElementById(`settings-${id}`);
@@ -328,6 +329,9 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
           </button>)}
         </nav>
         <div className="settings-grid">
+        <SettingsGroup id="plan-details" title="Plans & access" icon="tag" description="Manage your personal plan and the plan for this workspace.">
+          <SettingsPlans />
+        </SettingsGroup>
         <SettingsGroup id="personal-settings" title="Personal" icon="user" description="Make Agram work and feel the way you want.">
         <section className="panel">
           <div className="panel-h"><h2 className="h3" id="settings-profile" tabIndex={-1}>Your profile</h2></div>
@@ -515,15 +519,6 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         <DeleteAccount />
         </SettingsGroup>
 
-        <SettingsGroup id="plan-details" title="Plans & access" icon="tag" description="Know what is included in your current plan.">
-        <section className="panel">
-          <div className="panel-h"><h2 className="h3">Agram plans</h2><span className="tag accent">Early access</span></div>
-          <div className="panel-b" style={{ display:'flex', flexWrap:'wrap', alignItems:'center', justifyContent:'space-between', gap:12 }}>
-            <p className="hint" style={{ margin:0 }}>See your personal and workspace plans, prices, and what each plan includes.</p>
-            <button className="btn" onClick={() => setRoute({ view:'plans' })}><Icon name="tag" size={16} /> Compare Agram plans</button>
-          </div>
-        </section>
-        </SettingsGroup>
         </div>
       </div>
     </div>

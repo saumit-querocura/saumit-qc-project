@@ -11,6 +11,7 @@ import { todayStr } from '../lib.js';
 import { confirmDelete } from './ConfirmDelete.jsx';
 import { DeadlineModal, Documents, DeadlineHistory, ProgressBlock, TransferModal } from './TaskExtras.jsx';
 import CustomTaskFields from './CustomTaskFields.jsx';
+import TaskRiskBadge from './TaskRiskBadge.jsx';
 import TaskRepeat from './TaskRepeat.jsx';
 import { DueReminders, ScheduleEditor } from './Schedule.jsx';
 import { offDay } from '../holidays.js';
@@ -177,6 +178,7 @@ export default function TaskDrawer({ id, onClose }) {
             {t.due_date && t.status !== 'done' && conflicts.length > 0 && <div className="events-warning" role="status"><b>Time clash:</b> This task overlaps {conflicts.slice(0, 3).join(', ')}{conflicts.length > 3 ? ` and ${conflicts.length - 3} more` : ''}.</div>}
             {showWhen && <ScheduleEditor compact value={{ start_date: t.start_date, start_time: t.start_time, due_date: t.due_date, due_time: t.due_time }} onChange={changeWhen} />}
             {t.due_date && t.status !== 'done' && <DueReminders compact value={t.due_reminders || []} dueDate={t.due_date} dueTime={t.due_time} onChange={(due_reminders) => set({ due_reminders })} />}
+            <div className="task-risk-detail"><TaskRiskBadge task={t} /><span className="hint">{t.status === 'done' ? 'Schedule risk no longer applies.' : 'Schedule pressure compares time used with progress. It is not a failure probability.'}</span></div>
             <ProgressBlock task={t} onSet={(progress) => set({ progress })} />
             <DeadlineHistory detail={detail} users={users} />
             {id > 0 && store.workspacePlan?.capabilities?.custom_task_fields && <CustomTaskFields key={`${store.teamId}:${id}`} taskId={id} offline={offline} />}
@@ -205,6 +207,7 @@ export default function TaskDrawer({ id, onClose }) {
                   <div key={s.id} className={`sub-row ${s.status === 'done' ? 'done' : ''}`} onClick={() => setOpenTaskId(s.id)}>
                     <Check round on={s.status === 'done'} onClick={() => updateTask(s.id, { status: s.status === 'done' ? 'todo' : 'done' }).catch(() => {})} />
                     <span className="txt">{s.title}</span>
+                    <TaskRiskBadge task={s} compact />
                     <PriorityBadge priority={s.priority} showLabel={false} />
                     {s.assignee_ids.map((u) => <Avatar key={u} user={users[u]} size={20} />)}
                   </div>

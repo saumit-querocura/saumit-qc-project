@@ -13,6 +13,7 @@ const terms = { month: 'Monthly', year: 'Annual' };
 export function usePlanScope(teamId, accountId) {
   const key = `${accountId}:${teamId || ''}`;
   const [result, setResult] = useState(null);
+  const [retryId, setRetryId] = useState(0);
   const latest = useRef(0);
   useEffect(() => {
     let active = true;
@@ -21,7 +22,7 @@ export function usePlanScope(teamId, accountId) {
       try {
         const data = await api('/plans/me', { teamId, retries: 0, teamEvents: false });
         if (active && request === latest.current) setResult({ key, data });
-      } catch { if (active && request === latest.current) setResult({ key, data: null }); }
+      } catch { if (active && request === latest.current) setResult(previous => previous?.key === key && previous.data ? previous : { key, data: null }); }
     };
     const onVisible = () => { if (!document.hidden) void load(); };
     void load();
@@ -34,9 +35,23 @@ export function usePlanScope(teamId, accountId) {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('qc:student-verification-changed', onVisible);
     };
-  }, [key, teamId]);
-  const accept = data => { latest.current++; setResult({ key, data }); };
-  return [result?.key === key ? result.data : undefined, accept];
+  }, [key, teamId, retryId]);
+  const accept = (snapshot, kind) => {
+    latest.current++;
+    setResult(previous => {
+      if (previous?.key !== key || !previous.data) return { key, data: snapshot };
+      const data = previous.data;
+      return { key, data: kind === 'personal' ? {
+        ...data, personal: snapshot.personal,
+        selection: { ...data.selection, required: snapshot.selection?.required },
+      } : {
+        ...data, workspace: snapshot.workspace,
+        selection: { ...data.selection, may_change_workspace: snapshot.selection?.may_change_workspace === true },
+      } };
+    });
+  };
+  const retry = () => { setResult(null); setRetryId(attempt => attempt + 1); };
+  return [result?.key === key ? result.data : undefined, accept, retry];
 }
 
 function Price({ plan, term, selectable }) {
@@ -80,16 +95,47 @@ function PlanCard({ plan, term, scope, verification, selectable }) {
   </article>;
 }
 
+export function SettingsPlans() {
+  const { me, team, teamId, isAdmin, setRoute, syncPlanSnapshot } = useStore();
+  const [scope, accept, retry] = usePlanScope(teamId, me.id);
+  const workspace = scope?.workspace;
+  const personalSpace = team?.kind === 'personal' || workspace?.kind === 'personal';
+  const workspaceName = personalSpace ? 'Private workspace' : label(workspace?.plan) || (workspace ? 'Existing workspace' : 'Not confirmed');
+  return <div className="pa-settings">
+    <div className="pa-settings-intro">
+      <div>
+        <span className="pa-settings-eyebrow">THE AGRAM PLAN COLLECTION</span>
+        <h3>Make Agram yours.</h3>
+        <p>{scope?.selection?.enabled ? 'Pick the tools you need. Switch anytime during early access.' : 'See what’s available for you and your workspace.'}</p>
+      </div>
+      {scope?.selection?.enabled && <span className="pa-settings-offer">₹0 today <small>No card required</small></span>}
+    </div>
+    {scope === undefined && <p className="pa-settings-note" role="status">Checking your current plans…</p>}
+    {scope === null && <div className="pa-settings-note"><span role="status">Couldn’t load your plans. Your saved choices haven’t changed.</span><button className="btn" type="button" onClick={retry}>Try again</button></div>}
+    {scope && <>
+      <dl className="pa-settings-scopes">
+        <div><dt><Icon name="user" size={16} /> Personal plan</dt><dd>{label(scope.personal?.plan) || 'Not confirmed'}</dd></div>
+        <div><dt><Icon name="team" size={16} /> {team?.name || 'Current workspace'}</dt><dd>{workspaceName}</dd></div>
+      </dl>
+      {scope.selection?.enabled && <EarlyAccessControls key={me.id} scope={scope} team={team} teamId={teamId} isAdmin={isAdmin} onSaved={(snapshot, kind) => {
+        accept(snapshot, kind);
+        syncPlanSnapshot(snapshot);
+      }} />}
+      {!scope.selection?.enabled && <p className="pa-settings-note">Self-service plan changes aren’t enabled on this server.</p>}
+    </>}
+    <div className="pa-settings-footer">
+      <button className="btn" type="button" onClick={() => setRoute({ view:'plans' })}>Compare Agram plans <Icon name="chevron" size={16} /></button>
+      {scope?.selection?.enabled && <span>No subscription or automatic charges.</span>}
+    </div>
+  </div>;
+}
+
 export default function Plans() {
   const { me, team, teamId, setRoute, workspacePlan, isAdmin, syncPlanSnapshot } = useStore();
   const [scope, acceptScope] = usePlanScope(teamId, me.id);
   const selectable = scope?.selection?.enabled === true;
-  const apply = snapshot => {
-    const scoped = snapshot.workspace ? snapshot : {
-      ...snapshot, workspace: scope?.workspace,
-      selection: { ...snapshot.selection, may_change_workspace: scope?.selection?.may_change_workspace === true },
-    };
-    acceptScope(scoped);
+  const apply = (snapshot, kind) => {
+    acceptScope(snapshot, kind);
     syncPlanSnapshot(snapshot);
   };
   const [term, setTerm] = useState('month');

@@ -1,0 +1,40 @@
+.task-risk-badge {
+  --risk-ink: #43536a;
+  --risk-bg: #eef1f6;
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  flex: 0 0 auto;
+  width: max-content;
+  max-width: 100%;
+  padding: .18em .55em;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: var(--risk-bg);
+  color: var(--risk-ink);
+  font-size: calc(.7rem * var(--fs, 1));
+  font-weight: 750;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.task-risk-badge.compact { padding-inline: .38em; font-size: calc(.65rem * var(--fs, 1)); }
+.task-risk-badge[data-risk-tone="on_track"], .task-risk-badge[data-risk-tone="complete"] { --risk-ink: #145447; --risk-bg: #dff4ea; }
+.task-risk-badge[data-risk-tone="watch"] { --risk-ink: #714511; --risk-bg: #fff0cd; }
+.task-risk-badge[data-risk-tone="high"] { --risk-ink: #863b18; --risk-bg: #ffe5d4; }
+.task-risk-badge[data-risk-tone="critical"], .task-risk-badge[data-risk-tone="overdue"] { --risk-ink: #942644; --risk-bg: #fde4eb; }
+:root[data-theme="dark"] .task-risk-badge { --risk-ink: #d7e1ee; --risk-bg: #303b4c; }
+:root[data-theme="dark"] .task-risk-badge[data-risk-tone="on_track"], :root[data-theme="dark"] .task-risk-badge[data-risk-tone="complete"] { --risk-ink: #b2f1da; --risk-bg: #153f35; }
+:root[data-theme="dark"] .task-risk-badge[data-risk-tone="watch"] { --risk-ink: #ffe4a6; --risk-bg: #4c391c; }
+:root[data-theme="dark"] .task-risk-badge[data-risk-tone="high"] { --risk-ink: #ffd0b7; --risk-bg: #562e22; }
+:root[data-theme="dark"] .task-risk-badge[data-risk-tone="critical"], :root[data-theme="dark"] .task-risk-badge[data-risk-tone="overdue"] { --risk-ink: #ffd0de; --risk-bg: #57283b; }
+.task-list-risk { display: flex; padding-block-start: 3px; padding-inline-start: 26px; }
+.card .foot:has(.task-risk-badge), .sub-row:has(.task-risk-badge) { flex-wrap: wrap; gap: 5px 8px; }
+.tl-row .tl-label-col:has(.task-risk-badge) { gap: 5px; }
+.tl-row .tl-title { min-width: 0; }
+.cal .ev.task-cal-event { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px; align-items: center; }
+.task-cal-event .task-cal-title { overflow: hidden; text-overflow: ellipsis; }
+.task-risk-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; margin-block: 7px 11px; }
+@media (forced-colors: active) { .task-risk-badge { border-color: CanvasText; } }
+/* Keep the score readable without making completed titles look active again. */
+.card.done:has(.task-risk-badge) { opacity: 1; }
+.mini-task:has(.task-risk-badge) { flex-wrap: wrap; }

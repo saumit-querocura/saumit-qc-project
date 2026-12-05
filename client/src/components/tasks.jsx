@@ -1,18 +1,16 @@
 import { useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { dueInfo, fmtMinutes, PRIORITIES, PRIORITY } from '../lib.js';
+import TaskRiskBadge from './TaskRiskBadge.jsx';
 import { AvatarStack, Icon, LabelChip, useOutside } from './ui.jsx';
 
 export function DueChip({ task }) {
   const d = dueInfo(task);
   if (!d) return null;
   return (
-    <>
-      <span className={`chip ${d.overdue ? 'overdue' : d.soon ? 'soon' : ''}`} title={`Due ${task.due_date}`}>
-        <Icon name="calendar" size={11} /> {d.text}
-      </span>
-      {task.risk === 'at_risk' && <span className="chip at-risk" title={`Schedule risk ${task.risk_score}%: time used is ahead of progress. This is not a failure probability.`}><Icon name="bolt" size={11} /> {task.risk_level === 'critical' ? 'Critical' : 'At risk'} · {Math.round(task.risk_score)}%</span>}
-    </>
+    <span className={`chip ${d.overdue ? 'overdue' : d.soon ? 'soon' : ''}`} title={`Due ${task.due_date}`}>
+      <Icon name="calendar" size={11} /> {d.text}
+    </span>
   );
 }
 
@@ -54,6 +52,7 @@ export function TaskCard({ task, onOpen, draggable, onDragStart, onDragEnd, clas
       )}
       <div className="foot">
         <DueChip task={task} />
+        <TaskRiskBadge task={task} />
         {running && <span className="chip live"><span className="pulse" /> {fmtMinutes(task.tracked_minutes)}</span>}
         {task.deadline_changes > 0 && !done && <span className="moved-badge" title={`Deadline moved ${task.deadline_changes} time${task.deadline_changes === 1 ? '' : 's'}. Open the task to see why`}><Icon name="calendar" size={10} />moved</span>}
         {task.comment_count > 0 && <span className="stat" title="Comments"><Icon name="comment" size={12} />{task.comment_count}</span>}

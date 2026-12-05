@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { Icon } from '../components/ui.jsx';
 import { interpretSchedule, teamReferenceDate, toTeamInstant } from '../smart-schedule.js';
+import { EventComposer } from './EventComposer.jsx';
 
 const stamp = (date, time) => `${date}T${time}`;
 const dateOf = (value) => value?.slice(0, 10) || '';
@@ -26,6 +27,8 @@ export default function Events({ draft, onDraftUsed }) {
   const [smartText, setSmartText] = useState('');
   const manual = useRef({ title: false, start: false, end: false });
   const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const dismiss = () => { setSaveError(''); setEditing(null); };
   const [month, setMonth] = useState(() => new Date(`${teamToday(team.timezone || 'UTC')}T12:00`));
   useEffect(() => {
     if (!route.id) return;
@@ -81,6 +84,7 @@ export default function Events({ draft, onDraftUsed }) {
   const canEdit = editing && editable(editing, me);
   const openNew = (date) => { manual.current = { title: false, start: false, end: false }; setSmartText(''); setEditing(blank(date)); };
   const updateSmartText = (text) => {
+    setSaveError('');
     setSmartText(text);
     const parsed = interpretSchedule(text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone) });
     const valid = parsed.date && parsed.time && parsed.end && toTeamInstant(parsed.date, parsed.time, team.timezone) && toTeamInstant(dateOf(parsed.end), timeOf(parsed.end), team.timezone);
@@ -92,12 +96,18 @@ export default function Events({ draft, onDraftUsed }) {
   };
   const save = async (e) => {
     e.preventDefault();
-    if (editing.starts_at >= editing.ends_at) { toast('The event must end after it starts', 'error'); return; }
+    if (busy || !canEdit) return;
+    setSaveError('');
+    if (editing.starts_at >= editing.ends_at) { setSaveError('The event must end after it starts.'); return; }
     setBusy(true);
     try {
-      await api(`/events${editing.id ? `/${editing.id}` : ''}`, { method: editing.id ? 'PATCH' : 'POST', body: editing });
-      setEditing(null);
-    } catch (err) { toast(err.message, 'error'); }
+      const saved = await api(`/events${editing.id ? `/${editing.id}` : ''}`, { method: editing.id ? 'PATCH' : 'POST', body: editing });
+      setEvents((old) => [...old.filter((event) => event.id !== saved.id), saved].sort((a, b) => a.starts_at.localeCompare(b.starts_at)));
+      const day = new Date(`${dateOf(saved.starts_at)}T12:00`);
+      if (Number.isFinite(day.getTime())) setMonth(day);
+      dismiss();
+      toast(editing.id ? 'Event updated' : 'Event scheduled', 'success');
+    } catch (err) { setSaveError(err.message); }
     finally { setBusy(false); }
   };
   const move = async (event, date) => {
@@ -111,7 +121,7 @@ export default function Events({ draft, onDraftUsed }) {
   const respond = async (status) => { try { const updated = await api(`/events/${editing.id}/response`, { method: 'PATCH', body: { status } }); setEditing(updated); } catch (e) { toast(e.message, 'error'); } };
   const markLeave = async (e) => { e.preventDefault(); try { await api('/events/leave', { method: 'POST', body: leaveDates }); setLeaveDates(null); refresh(); } catch (err) { toast(err.message, 'error'); } };
   return <div className="content events-page">
-    <div className="events-toolbar"><button className="btn" onClick={() => shift(-1)} aria-label="Previous period">‹</button><h2>{view === 'month' ? start.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : view === 'day' ? start.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : `${visibleDays[0]} – ${visibleDays.at(-1)}`}</h2><button className="btn" onClick={() => shift(1)} aria-label="Next period">›</button><button className="btn" onClick={() => setMonth(new Date(`${teamToday(team.timezone || 'UTC')}T12:00`))}>Today</button><select aria-label="Calendar view" value={view} onChange={(e) => setView(e.target.value)}><option value="day">Day</option><option value="week">Week</option><option value="work-week">Work week</option><option value="month">Month</option></select><span className="hint">Times in {team.timezone || 'UTC'}</span><span className="spacer" /><button className="btn" onClick={() => { const day = teamToday(team.timezone || 'UTC'); setLeaveDates({ starts_on: day, ends_on: day, label: 'Out of office' }); }}>Mark leave</button><button className="btn primary" onClick={() => openNew(teamToday(team.timezone || 'UTC'))}><Icon name="plus" size={15} /> Schedule event</button></div>
+    <div className="events-toolbar"><button className="btn" onClick={() => shift(-1)} aria-label="Previous period">‹</button><h2>{view === 'month' ? start.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : view === 'day' ? month.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : `${visibleDays[0]} – ${visibleDays.at(-1)}`}</h2><button className="btn" onClick={() => shift(1)} aria-label="Next period">›</button><button className="btn" onClick={() => setMonth(new Date(`${teamToday(team.timezone || 'UTC')}T12:00`))}>Today</button><select aria-label="Calendar view" value={view} onChange={(e) => setView(e.target.value)}><option value="day">Day</option><option value="week">Week</option><option value="work-week">Work week</option><option value="month">Month</option></select><span className="hint">Times in {team.timezone || 'UTC'}</span><span className="spacer" /><button className="btn" onClick={() => { const day = teamToday(team.timezone || 'UTC'); setLeaveDates({ starts_on: day, ends_on: day, label: 'Out of office' }); }}>Mark leave</button><button className="btn primary events-schedule-trigger" onClick={() => openNew(teamToday(team.timezone || 'UTC'))}><Icon name="plus" size={15} /> Schedule event</button></div>
     <div className={`events-calendar events-view-${view}`} role="grid" aria-label="Team events calendar">
       {(view === 'day' ? [new Date(`${visibleDays[0]}T12:00`).toLocaleDateString(undefined, { weekday: 'short' })] : view === 'work-week' ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']).map((day) => <b key={day} className="events-dow">{day}</b>)}
       {visibleDays.map((day) => {
@@ -128,20 +138,17 @@ export default function Events({ draft, onDraftUsed }) {
       })}
     </div>
     {leaveDates && createPortal(<div className="events-modal-back" onClick={() => setLeaveDates(null)}><form className="events-modal" onClick={(e) => e.stopPropagation()} onSubmit={markLeave}><h2>Mark personal leave</h2><label>From<input required type="date" value={leaveDates.starts_on} onChange={(e) => setLeaveDates({ ...leaveDates, starts_on: e.target.value })} /></label><label>Through<input required type="date" value={leaveDates.ends_on} onChange={(e) => setLeaveDates({ ...leaveDates, ends_on: e.target.value })} /></label><label>Label<input maxLength={100} value={leaveDates.label} onChange={(e) => setLeaveDates({ ...leaveDates, label: e.target.value })} /></label><div className="events-actions"><button type="button" className="btn" onClick={() => setLeaveDates(null)}>Cancel</button><button className="btn primary">Save leave</button></div></form></div>, document.body)}
-    {editing && createPortal(<div className="events-modal-back" onClick={() => setEditing(null)}><form className="events-modal" onClick={(e) => e.stopPropagation()} onSubmit={save} aria-label={editing.id ? 'Edit event' : 'Schedule event'}>
-      <h2>{editing.id ? canEdit ? 'Edit event' : 'Event details' : 'Schedule event'}</h2>
-      {editing.id && <div className="events-responses"><strong>Invitations</strong>{editing.attendee_statuses?.map((a) => <span key={a.user_id}>{userList.find((u) => u.id === a.user_id)?.name || 'Teammate'}: {a.status}</span>)}{editing.attendee_ids?.includes(me.id) && <div className="events-actions"><button type="button" className="btn" onClick={() => respond('accepted')}>Accept</button><button type="button" className="btn" onClick={() => respond('declined')}>Decline</button></div>}</div>}
-      <fieldset disabled={!canEdit} className="events-fields">
-      {!editing.id && <label>Describe it naturally<input value={smartText} placeholder="Team sync tomorrow from 3pm to 4pm" onChange={(e) => updateSmartText(e.target.value)} /><small className="hint">Check the title and times below before saving. A single start time sets a one-hour event; incomplete times need to be entered below.</small></label>}
-      <label>Title<input required maxLength={200} value={editing.title} onChange={(e) => { manual.current.title = true; setEditing({ ...editing, title: e.target.value }); }} /></label>
-      <div className="events-times"><label>Starts<input required type="datetime-local" value={editing.starts_at} onChange={(e) => { manual.current.start = true; setEditing({ ...editing, starts_at: e.target.value }); }} /></label><label>Ends<input required type="datetime-local" value={editing.ends_at} onChange={(e) => { manual.current.end = true; setEditing({ ...editing, ends_at: e.target.value }); }} /></label></div>
-      <fieldset><legend>Remind everyone</legend><div className="events-attendees">{[[1440, '1 day before'], [240, '4 hours before'], [60, '1 hour before'], [30, '30 minutes before'], [15, '15 minutes before'], [5, '5 minutes before'], [0, 'At start']].map(([minutes, label]) => <label key={minutes}><input type="checkbox" checked={(editing.reminder_minutes || []).includes(minutes)} onChange={(e) => setEditing({ ...editing, reminder_minutes: e.target.checked ? [...(editing.reminder_minutes || []), minutes] : (editing.reminder_minutes || []).filter((n) => n !== minutes) })} />{label}</label>)}</div></fieldset>
-      <label>Location or link<input maxLength={300} value={editing.location} onChange={(e) => setEditing({ ...editing, location: e.target.value })} /></label>
-      <label>Details<textarea rows={3} maxLength={4000} value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} /></label>
-      <fieldset><legend>Invite teammates</legend><div className="events-attendees">{userList.filter((u) => u.active && u.id !== me.id).map((u) => <label key={u.id}><input type="checkbox" checked={editing.attendee_ids.includes(u.id)} onChange={(e) => setEditing({ ...editing, attendee_ids: e.target.checked ? [...editing.attendee_ids, u.id] : editing.attendee_ids.filter((id) => id !== u.id) })} />{u.name}</label>)}</div></fieldset>
-      </fieldset>
-      {conflicts.length > 0 && <div className="events-warning" role="alert"><b>Time clash</b> with {conflicts.slice(0, 3).map((c) => c.label).join(', ')}{conflicts.length > 3 ? ` and ${conflicts.length - 3} more` : ''}. You can still save this event.</div>}
-      <div className="events-actions">{editing.id && canEdit && <button type="button" className="btn" onClick={async () => { if (!confirm('Delete this event?')) return; try { await api(`/events/${editing.id}`, { method: 'DELETE' }); setEditing(null); } catch (e) { toast(e.message, 'error'); } }}>Delete</button>}<span className="spacer" /><button type="button" className="btn" onClick={() => setEditing(null)}>{canEdit ? 'Cancel' : 'Close'}</button>{canEdit && <button className="btn primary" disabled={busy}>Save event</button>}</div>
-    </form></div>, document.body)}
+    {editing && <EventComposer event={editing} canEdit={canEdit} timeZone={team.timezone || 'UTC'} people={userList} me={me}
+      smartText={smartText} updateSmartText={updateSmartText} conflicts={conflicts} busy={busy} saveError={saveError}
+      close={dismiss} save={save} respond={respond} remove={async () => {
+        if (!confirm('Delete this event?')) return;
+        try { await api(`/events/${editing.id}`, { method: 'DELETE' }); dismiss(); } catch (e) { setSaveError(e.message); }
+      }} update={(values) => {
+        if ('title' in values) manual.current.title = true;
+        if ('starts_at' in values) manual.current.start = true;
+        if ('ends_at' in values) manual.current.end = true;
+        setSaveError('');
+        setEditing((old) => ({ ...old, ...values }));
+      }} />}
   </div>;
 }
