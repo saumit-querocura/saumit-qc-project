@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FOLDLING_CAST } from './foldling-cast.js';
 import { canWanderIn, nextVisitor, visitorLine } from './foldling-wander.js';
+import { canStageFoldlings, FOLDLING_MOBILE_STAGE } from './foldling-surface.js';
 import OrbitBuddy from './OrbitBuddy.jsx';
 
-const PHONE = '(max-width: 820px) and (min-height: 550px)';
 const EDITING = ':is(input, textarea, select, [contenteditable]:not([contenteditable="false"])):focus';
 const OBSTRUCTION = '[role="dialog"], [role="alertdialog"], .chat.has-open';
 const delay = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
@@ -24,7 +24,7 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
 
   useEffect(() => {
     if (!eligible || suspended) return;
-    const phone = window.matchMedia(PHONE);
+    const phone = window.matchMedia(FOLDLING_MOBILE_STAGE);
     const root = document.documentElement;
     let timer;
     let expiry;
@@ -34,7 +34,7 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
       timer = setTimeout(visit, ms);
     }
     function enabled() {
-      return phone.matches && !document.hidden && !root.matches('[data-no-playful], [data-simple]');
+      return canStageFoldlings() && !document.hidden && !root.matches('[data-no-playful], [data-simple]');
     }
     function visit() {
       if (!enabled()) return;

@@ -1,0 +1,104 @@
+import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+
+const base = process.env.AGRAM_TEST_URL || 'http://127.0.0.1:4174';
+const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+
+test.use({ viewport: { width: 980, height: 740 } });
+
+async function seed(page, request, windows) {
+  const created = await request.post(base + '/api/auth/register', {
+    data: { name: 'Robin Shah', email: `cast-${randomUUID()}@test.invalid`, password: 'rainy paper crane' },
+  });
+  expect(created.status()).toBe(201);
+  const { token } = await created.json();
+  const headers = { Authorization: `Bearer ${token}` };
+  const workspace = await request.post(base + '/api/teams', { headers, data: { name: 'Foldling Studio', timezone: 'UTC' } });
+  expect(workspace.ok()).toBeTruthy();
+  const { team } = await workspace.json();
+  const fixture = await request.get(base + '/api/bootstrap', { headers: { ...headers, 'X-Team': String(team.id) } });
+  const { me } = await fixture.json();
+  await page.addInitScript(({ token, team, me, version, windows, base }) => {
+    if (windows) {
+      Math.random = () => .85; // Windows proof exercises Veylo’s new bulb scene.
+      // Model the exposed Electron preload platform only; no host actions run.
+      Object.defineProperty(window, 'qcDesktop', { value: Object.freeze({ platform: 'win32' }) });
+      localStorage.setItem('qc.server', base);
+    }
+    localStorage.setItem('qc.token', token);
+    localStorage.setItem('qc.team', String(team));
+    localStorage.setItem('qc.launchDone.' + team, '1');
+    localStorage.setItem('qc.seenVersion.' + me, version);
+    localStorage.setItem('qc.welcomed.' + me, '1');
+  }, { token, team: team.id, me: me.id, version, windows, base });
+}
+
+test('Windows renderer shares roaming, remarks, empty-state art and Tivetti without overlapping controls', async ({ page, request }, info) => {
+  await seed(page, request, true);
+  await page.clock.install();
+  await page.goto(base + '/app');
+  await expect(page.locator('html')).toHaveAttribute('data-windows-foldlings', '');
+  const home = page.locator('.home-foldling-stop');
+  await expect(home).toBeVisible();
+  const cast = home.locator('[data-character-name]').first();
+  await expect(cast).toHaveAttribute('data-character-name', 'Veylo');
+  // The wide native Home dock is deliberately smaller than the welcome hero.
+  const nav = page.getByRole('navigation', { name: 'Workspace' });
+  await nav.getByRole('button', { name: 'My work' }).click();
+  const perch = page.locator('.topbar .foldling-perch');
+  await expect(perch).toBeVisible();
+  await expect(perch.locator('[data-character-name]').first()).toHaveAttribute('data-character-name', 'Veylo');
+  await expect(perch.locator('.foldling-air')).toHaveCSS('animation-name', 'living-hover');
+  await page.clock.runFor(8700);
+  await expect(perch.locator('[data-prop=bulb]')).toBeVisible();
+  await expect(perch.locator('.cast-right-hand')).toHaveCSS('animation-name', 'hold-and-reach');
+  await expect(perch.locator('.cast-left-foot')).toHaveCSS('animation-name', 'soft-plant');
+  await page.clock.fastForward(3800);
+  await expect(perch.locator('.foldling-quote')).toBeVisible();
+  await expect(perch.locator('.foldling-quote')).toContainText('Veylo');
+  const layout = await page.locator('.topbar').evaluate(el => {
+    const perch = el.querySelector('.foldling-perch').getBoundingClientRect();
+    const search = el.querySelector('.search-trigger').getBoundingClientRect();
+    return { end: perch.right, search: search.left, width: el.scrollWidth, client: el.clientWidth };
+  });
+  expect(layout.end).toBeLessThanOrEqual(layout.search);
+  expect(layout.width).toBeLessThanOrEqual(layout.client + 1);
+  await page.screenshot({ path: info.outputPath('windows-foldlings-perch.png'), animations: 'disabled' });
+
+  await page.getByRole('button', { name: 'Search anything' }).click();
+  await expect(perch).not.toBeVisible();
+  await page.keyboard.press('Escape');
+  await nav.getByRole('button', { name: 'Team board' }).click();
+  const stack = page.locator('.board-empty-phone .orbit-buddy').first();
+  await expect(stack).toBeVisible();
+  await expect(page.locator('.board-empty-desktop').first()).not.toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('qc:tour')));
+  const tour = page.locator('.tour-layer[role=dialog]');
+  await expect(tour.locator('.tivetti-stage')).toBeVisible();
+  await expect(tour.getByRole('button', { name: /replay/i })).toHaveCount(0);
+  await tour.getByRole('button', { name: 'Start the tour' }).click();
+  await tour.getByRole('button', { name: 'Next' }).click();
+  await tour.getByRole('group', { name: /Tiny rehearsal/ }).getByRole('button', { name: 'Create' }).click();
+  await expect(tour.getByRole('status')).toContainText('Nothing was added');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(tour.locator('.tivetti-breath')).toHaveCSS('animation-name', 'none');
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: /settings for Robin Shah/i }).click();
+  await page.getByRole('checkbox', { name: 'Playful details' }).uncheck();
+  await nav.getByRole('button', { name: 'Team board' }).click();
+  await expect(perch).not.toBeVisible();
+  await expect(stack).not.toBeVisible();
+  await expect(page.locator('.board-empty-desktop').first()).toBeVisible();
+});
+
+test('ordinary wide browser does not gain Windows renderer perches', async ({ page, request }) => {
+  await seed(page, request, false);
+  await page.goto(base + '/app');
+  await expect(page.locator('.home-hero')).toBeVisible();
+  await expect(page.locator('html')).not.toHaveAttribute('data-windows-foldlings');
+  await expect(page.locator('.home-foldling-stop')).not.toBeVisible();
+  await page.getByRole('navigation', { name: 'Workspace' }).getByRole('button', { name: 'My work' }).click();
+  await expect(page.locator('.topbar .foldling-perch')).not.toBeVisible();
+});

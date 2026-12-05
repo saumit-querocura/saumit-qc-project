@@ -38,6 +38,8 @@ test('Tivetti leads a responsive, keyboard-friendly welcome tour', async ({ page
   await expect(guide.locator('.tivetti-breath')).toHaveCSS('animation-name', 'tivetti-breath');
   await expect(guide.locator('.tivetti-breath')).toHaveCSS('animation-iteration-count', 'infinite');
   await expect(guide.locator('.tivetti-eyes')).toHaveCSS('animation-name', 'tivetti-blink');
+  await expect(guide.locator('.tivetti-foot-left')).toHaveCSS('animation-name', 'tivetti-step-left');
+  await expect(guide.locator('.tivetti-foot-right')).toHaveCSS('animation-name', 'tivetti-step-right');
   await page.keyboard.press('Shift+Tab');
   await expect(sheet.getByRole('button', { name: 'Start the tour' })).toBeFocused();
   await page.keyboard.press('Tab');

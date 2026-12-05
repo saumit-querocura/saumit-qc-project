@@ -646,8 +646,8 @@ test('Foldling portraits stay distinct in the actual phone workspace', async ({ 
 
 test('Brackit’s signature move runs separate body, eye and paper beats', async ({ page, request }) => {
   await init(page, request);
-  // Each cast member's eighth take is a nap; seed the seventh, a signature act.
-  await page.addInitScript(() => { Math.random = () => .84; });
+  // Seed Brackit's seventh act (the balancing tabs), before the two new final choices.
+  await page.addInitScript(() => { Math.random = () => .73; });
   await page.clock.install();
   await page.goto(base + '/app');
   await page.getByRole('navigation', { name:'Main', exact:true }).getByRole('button', { name:'More' }).tap();

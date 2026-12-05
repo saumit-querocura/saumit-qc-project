@@ -110,3 +110,25 @@
   46%{opacity:1;transform:rotate(8deg) scale(1.13)}
   72%{opacity:.92;transform:rotate(-3deg)}
 }
+
+/* Separate shoes and free hand keep Tivetti's timing from being one rigid sprite. */
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :root:not([data-reduce-motion]) .tivetti-foot-left { transform-origin:65px 84px; animation:tivetti-step-left 1050ms ease-in-out both; }
+  :root:not([data-reduce-motion]) .tivetti-foot-right { transform-origin:77px 83px; animation:tivetti-step-right 1050ms ease-in-out both; }
+  :root:not([data-reduce-motion]) .tivetti-arm-left { transform-origin:53px 67px; animation:tivetti-free-hand 1050ms ease-in-out both; }
+}
+@keyframes tivetti-step-left {
+  17% {transform:translate(-2px,-2px) rotate(-14deg)}
+  36%,59% {transform:translate(-2px,.35px) rotate(-3deg)}
+  79% {transform:translateY(-1.5px)}
+}
+@keyframes tivetti-step-right {
+  25% {transform:translateY(.7px)}
+  45% {transform:translate(2px,-4px) rotate(15deg)}
+  67%,83% {transform:translate(2px,.2px) rotate(3deg)}
+}
+@keyframes tivetti-free-hand {
+  21% {transform:rotate(-13deg)}
+  42% {transform:translate(-1px,-3px) rotate(25deg)}
+  70% {transform:rotate(-6deg)}
+}

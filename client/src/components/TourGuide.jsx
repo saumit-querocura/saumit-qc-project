@@ -50,7 +50,8 @@ export function TourGuide({ index, last, cheering }) {
         <ellipse cx="69" cy="96" rx="31" ry="4" fill="#091330" opacity=".45"/>
         <g className="tivetti-breath"><g className="tivetti-actor" stroke="#202d53" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
           <path className="tivetti-trail" d="M49 67C31 66 17 54 12 56c5 8 16 15 27 18l11 1Z" fill="#a6b9fb"/>
-          <path d="M64 82c-7 4-16 9-12 12 4 3 12-.5 18-6m4-6c3 8 11 10 16 9 4-1 4-4 1-6l-10-6" fill="#ffc982"/>
+          <path className="tivetti-foot-left" d="M64 82c-7 4-16 9-12 12 4 3 12-.5 18-6z" fill="#ffc982"/>
+          <path className="tivetti-foot-right" d="M74 82c3 8 11 10 16 9 4-1 4-4 1-6l-10-6z" fill="#ffc982"/>
           <path className="tivetti-arm-left" d="M55 65c-8 1-17-3-19-7-2-4-6-5-8-2-2 5 6 15 22 16Z" fill={`url(#${id}coat)`}/>
           <g className="tivetti-arm-right">
             <path d="M82 66c6-.5 12-8 14-12 2-4 6-4 8-1 2 4-3 15-14 20Z" fill={`url(#${id}coat)`}/>
