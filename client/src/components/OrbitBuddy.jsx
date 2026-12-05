@@ -4,6 +4,8 @@ import './foldling-cinematic.css';
 import { FoldlingBody } from './FoldlingBodies.jsx';
 import './foldling-bodies.css';
 import './foldling-living.css';
+import { FoldlingProps } from './FoldlingProps.jsx';
+import './foldling-rig.css';
 import { useFoldlingRoutine } from './foldling-routines.js';
 import './foldling-routines.css';
 import { FoldlingFace, FoldlingFlair } from './FoldlingDetails.jsx';
@@ -44,12 +46,14 @@ export default function OrbitBuddy({ kind = 'rest', className = '', still = fals
         </radialGradient>
       </defs>
       <ellipse className="cast-ground-shadow" cx="56" cy="87" rx="32" ry="5.2" />
+      <FoldlingProps scene={routine?.name} layer="behind" />
       <g className="foldling-air"><g className="ob-figure">
         <FoldlingBody character={character}>
           <FoldlingFace character={character} pose={greeting ? 'delighted' : routine?.pose} />
         </FoldlingBody>
       </g></g>
       <FoldlingFlair character={character} />
+      <FoldlingProps scene={routine?.name} layer="front" />
       <g className="ob-dream" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M82 23h8l-8 7h8" /><path d="M95 10h11l-11 9h11" />
       </g>

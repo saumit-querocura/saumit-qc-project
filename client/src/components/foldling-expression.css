@@ -11,7 +11,7 @@
 .foldling-grin { fill: var(--buddy-token); }
 .foldling-flair { display: none; }
 
-@media (max-width: 820px) and (min-height: 550px) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   [data-routine=orbit-sneeze] { --fold-act: star-sneeze; }
   [data-routine=orbit-halo] { --fold-act: halo-swivel; }
   [data-routine=orbit-bow] { --fold-act: orbit-bow; }
@@ -191,7 +191,7 @@
 }
 
 /* Signature choreography: props, eyes and bodies respond on different beats. */
-@media (max-width: 820px) and (min-height: 550px) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   [data-routine=orbit-moon] { --fold-act: veylo-recoil; }
   [data-routine=sprig-curtain] { --fold-act: mimri-peek; }
   [data-routine=pip-return] { --fold-act: pelliko-catch; }

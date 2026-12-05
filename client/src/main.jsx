@@ -16,11 +16,13 @@ import '@fontsource/atkinson-hyperlegible/400.css';
 import '@fontsource/atkinson-hyperlegible/700.css';
 import { applyEase } from './ease.js';
 import { applyInitialAppearance } from './appearance.js';
+import { isWindowsFoldlingDesktop } from './components/foldling-surface.js';
 import { trackPhoneViewport } from './phone-viewport.js';
 
 applyEase(); // before anything is drawn
 applyInitialAppearance();
 trackPhoneViewport();
+document.documentElement.toggleAttribute('data-windows-foldlings', isWindowsFoldlingDesktop());
 import './styles.css';
 import './workspace-design.css';
 import './workspace-finesse.css';
@@ -29,6 +31,7 @@ import './phone-arrival.css';
 import './phone-editorial.css';
 import './phone-board.css';
 import './phone-play.css';
+import './windows-foldlings.css';
 import './phone-task-detail.css';
 import { startI18n } from './i18n.js';
 import { StoreProvider } from './store.jsx';

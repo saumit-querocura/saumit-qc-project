@@ -38,14 +38,14 @@
   .foldling-body :is(.cast-glint,.cast-bevel,.cast-ground-shadow) { display:none; }
   .foldling-body :is(.cast-etch,.cast-orbit) { stroke:CanvasText; }
 }
-@media (max-width:820px) and (min-height:550px) and (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
   [data-routine=orbit-moon] .cast-right-hand { --part-motion: luna-catch; transform-origin:73px 60px; }
   [data-routine=sprig-curtain] .cast-right-hand { --part-motion: leaf-lift; transform-origin:74px 61px; }
   [data-routine=pip-return] .cast-left-hand { --part-motion: courier-scoop; transform-origin:39px 62px; }
   [data-routine=stack-tabs] .cast-head { --part-motion: keep-balance; transform-origin:57px 58px; }
   [data-routine=comet-rosette] .cast-ribbon { --part-motion: ribbon-follows; transform-origin:48px 59px; }
   .foldling-body :is(.cast-right-hand,.cast-left-hand,.cast-head,.cast-ribbon) {
-    animation:var(--part-motion,none) var(--fold-routine-time,0ms) both;
+    animation:var(--part-motion, var(--default-arm,none)) var(--fold-routine-time,0ms) both;
   }
 }
 @keyframes luna-catch {

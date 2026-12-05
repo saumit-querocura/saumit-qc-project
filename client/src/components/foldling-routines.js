@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { canStageFoldlings, FOLDLING_MOBILE_STAGE } from './foldling-surface.js';
 
-const MEDIA = '(max-width: 820px) and (min-height: 550px) and (prefers-reduced-motion: no-preference) and (forced-colors: none)';
+const MOTION = '(prefers-reduced-motion: no-preference) and (forced-colors: none)';
 const EDITOR = ':is(input, textarea, select, [contenteditable]:not([contenteditable="false"])):focus';
 const OVERLAY = '[role="dialog"], [role="alertdialog"], .chat.has-open';
 const DISABLED = '[data-no-playful], [data-simple], [data-reduce-motion]';
@@ -12,31 +13,36 @@ export const ROUTINES = {
     ['orbit-waltz', 1570, 'delighted'], ['orbit-peek', 1020, 'surprised'],
     ['orbit-sneeze', 1320, 'surprised'], ['orbit-halo', 1740, 'delighted'],
     ['orbit-bow', 1230, 'blink'], ['orbit-doubletake', 1100, 'surprised'],
-    ['orbit-moon', 1880, 'surprised'], ['orbit-nap', 5150, 'sleepy'],
+    ['orbit-moon', 1880, 'surprised'],
+    ['orbit-lightbulb', 2530, 'surprised'], ['orbit-nap', 5150, 'sleepy'],
   ],
   sprig: [
     ['sprig-shuffle', 1390, 'delighted'], ['sprig-stretch', 1540, 'blink'],
     ['sprig-dew', 1610, 'surprised'], ['sprig-heart', 1500, 'delighted'],
     ['sprig-wiggle', 1270, 'delighted'], ['sprig-bashful', 1420, 'blink'],
-    ['sprig-curtain', 1880, 'surprised'], ['sprig-nap', 5700, 'sleepy'],
+    ['sprig-curtain', 1880, 'surprised'],
+    ['sprig-couch-nap', 5760, 'sleepy'], ['sprig-nap', 5700, 'sleepy'],
   ],
   pip: [
     ['pip-skip', 1160, 'delighted'], ['pip-delivery', 1440, 'delighted'],
     ['pip-boop', 1650, 'surprised'], ['pip-stamp', 1460, 'delighted'],
     ['pip-curtsy', 1050, 'blink'], ['pip-tip-toe', 1420, 'surprised'],
-    ['pip-return', 1990, 'delighted'], ['pip-nap', 4850, 'sleepy'],
+    ['pip-return', 1990, 'delighted'],
+    ['pip-stargift', 2650, 'delighted'], ['pip-nap', 4850, 'sleepy'],
   ],
   stack: [
     ['stack-two-step', 1700, 'delighted'], ['stack-straighten', 1280, 'blink'],
     ['stack-hat', 1810, 'delighted'], ['stack-page', 1490, 'surprised'],
     ['stack-glasses', 1300, 'blink'], ['stack-heel-tap', 1100, 'delighted'],
-    ['stack-tabs', 1730, 'surprised'], ['stack-nap', 5700, 'sleepy'],
+    ['stack-tabs', 1730, 'surprised'],
+    ['stack-book', 3480, 'rest'], ['stack-nap', 5700, 'sleepy'],
   ],
   comet: [
     ['comet-loop', 1380, 'delighted'], ['comet-spark', 980, 'surprised'],
     ['comet-five', 1480, 'delighted'], ['comet-tail', 1620, 'delighted'],
     ['comet-somersault', 1480, 'surprised'], ['comet-curtsy', 1240, 'blink'],
-    ['comet-rosette', 2030, 'delighted'], ['comet-nap', 5300, 'sleepy'],
+    ['comet-rosette', 2030, 'delighted'],
+    ['comet-crayon', 2960, 'delighted'], ['comet-nap', 5300, 'sleepy'],
   ],
 };
 
@@ -51,12 +57,13 @@ export function useFoldlingRoutine(ref, character, still) {
   useEffect(() => {
     const actor = ref.current;
     if (!actor || still || !window.IntersectionObserver) return;
-    const media = window.matchMedia(MEDIA);
+    const media = window.matchMedia(MOTION);
+    const phone = window.matchMedia(FOLDLING_MOBILE_STAGE);
     const root = document.documentElement;
     let visible = false;
     let timer;
     let ending;
-    const qualifies = () => visible && media.matches && !document.hidden && !root.matches(DISABLED);
+    const qualifies = () => visible && canStageFoldlings() && media.matches && !document.hidden && !root.matches(DISABLED);
     const quiet = () => !root.hasAttribute('data-phone-keyboard')
       && !document.querySelector(EDITOR)
       && !Array.from(document.querySelectorAll(OVERLAY)).some(el => el.getClientRects().length)
@@ -106,12 +113,14 @@ export function useFoldlingRoutine(ref, character, still) {
     }, { threshold: .65 });
     observer.observe(actor);
     media.addEventListener('change', restart);
+    phone.addEventListener('change', restart);
     document.addEventListener('visibilitychange', restart);
     document.addEventListener('focusin', editing);
     window.addEventListener('qc:ease', restart);
     return () => {
       observer.disconnect();
       media.removeEventListener('change', restart);
+      phone.removeEventListener('change', restart);
       document.removeEventListener('visibilitychange', restart);
       document.removeEventListener('focusin', editing);
       window.removeEventListener('qc:ease', restart);

@@ -1,7 +1,7 @@
 /* Short hand-keyed takes with different anticipation, accents and recovery.
    The ground shadow is outside the moving artwork, so landings have weight. */
 .ob-dream { display: none; }
-@media (max-width: 820px) and (min-height: 550px) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   :root:not([data-reduce-motion], [data-simple], [data-no-playful], [data-phone-keyboard])
   .orbit-buddy[data-routine] .ob-figure {
     transform-box: view-box;
