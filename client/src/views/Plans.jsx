@@ -213,7 +213,7 @@ export default function Plans() {
         <table><caption className="pl-sr">All seven Agram plans and their feature coverage</caption>
           <thead><tr><th scope="col">Feature</th>{PLANS.map(plan => <th scope="col" key={plan.id}>{plan.name}</th>)}</tr></thead>
           <tbody>{PLAN_COMPARISON.map(([feature, cells, note]) => <tr key={feature}><th scope="row">{feature}{note && <small>{note}</small>}</th>
-            {cells.map((value, i) => <td key={i} className={value === 'Not included' ? 'pl-not-included' : ''}>{value === 'Not included' ? <><span aria-hidden="true">—</span><span className="pl-sr">{value}</span></> : value}</td>)}</tr>)}</tbody>
+            {cells.map((value, i) => <td key={i} className={value === 'Not included' ? 'pl-not-included' : value === 'Planned' ? 'pl-planned' : ''}>{value === 'Not included' ? <><span aria-hidden="true">—</span><span className="pl-sr">{value}</span></> : value}</td>)}</tr>)}</tbody>
         </table>
       </div>
     </details>

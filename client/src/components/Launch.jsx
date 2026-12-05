@@ -16,6 +16,9 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.21': [
+    ['tag', 'Pricing now separates available features from planned capabilities'],
+  ],
   '2.17.20': [
     ['home', 'Explore a day in Agram through three interactive chapters on the public website'],
   ],
