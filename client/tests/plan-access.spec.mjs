@@ -110,6 +110,7 @@ test.describe('mobile', () => {
     await page.evaluate(() => document.documentElement.style.setProperty('--fs','1.35'));
     await page.getByRole('button', { name:'Compare plans' }).tap();
     await expect(page.getByRole('table')).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
     expect(await page.locator('.pl-table-scroll').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
     expect(await page.evaluate(() => document.querySelector('.pl-page').getBoundingClientRect().right <= innerWidth)).toBe(true);
     await assertHeroNotClipped(page);

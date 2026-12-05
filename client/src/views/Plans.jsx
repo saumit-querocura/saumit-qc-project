@@ -102,7 +102,9 @@ export default function Plans() {
     if (!comparison.current) return;
     comparison.current.open = true;
     comparison.current.querySelector('summary')?.focus({ preventScroll: true });
-    comparison.current.scrollIntoView({ block: 'start' });
+    // Scroll only the Plans area so the mobile app header and navigation stay put.
+    const scrollArea = comparison.current.closest('.pl-page');
+    if (scrollArea) scrollArea.scrollTop += comparison.current.getBoundingClientRect().top - scrollArea.getBoundingClientRect().top - 12;
   };
   const personal = label(scope?.personal?.plan);
   const currentWorkspace = workspacePlan?.id === teamId ? workspacePlan : scope?.workspace;
