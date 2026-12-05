@@ -3,8 +3,10 @@ import { getServerUrl } from '../api.js';
 import { Icon, Modal } from '../components/ui.jsx';
 import './chat-wallpaper.css';
 
+const DEFAULT_WALLPAPER = 'agram-orbit';
 const OPTIONS = [
-  { id: 'plain', label: 'Plain', type: 'Default' },
+  { id: DEFAULT_WALLPAPER, label: 'Agram Orbit', type: 'Default · follows light and dark' },
+  { id: 'plain', label: 'Plain', type: 'No pattern' },
   { id: 'desk', label: 'Office hours', type: 'Work' },
   { id: 'study', label: 'Study notes', type: 'Learning' },
   { id: 'creative', label: 'Creative spark', type: 'Making' },
@@ -14,14 +16,14 @@ const OPTIONS = [
   { id: 'sage', label: 'Sage sketch', type: 'Sage green' },
   { id: 'teal', label: 'Deep teal', type: 'Dark teal' },
 ];
-const known = value => OPTIONS.some(option => option.id === value) ? value : 'plain';
+const known = value => OPTIONS.some(option => option.id === value) ? value : DEFAULT_WALLPAPER;
 
 // Chat IDs and account IDs are server-local. Include the server and workspace
 // scope so another signed-in person, workspace or self-hosted server stays plain.
 export function useChatWallpaper(accountId, workspace, chatId) {
   const key = `qc.chatWallpaper.v1:${JSON.stringify([getServerUrl(), accountId, workspace, chatId])}`;
   const read = () => {
-    try { return known(localStorage.getItem(key)); } catch { return 'plain'; }
+    try { return known(localStorage.getItem(key)); } catch { return DEFAULT_WALLPAPER; }
   };
   const [choice, setChoice] = useState(() => ({ key, value: read() }));
   useEffect(() => {
@@ -35,7 +37,7 @@ export function useChatWallpaper(accountId, workspace, chatId) {
     value = known(value);
     let persisted = true;
     try {
-      if (value === 'plain') localStorage.removeItem(key);
+      if (value === DEFAULT_WALLPAPER) localStorage.removeItem(key);
       else localStorage.setItem(key, value);
     } catch { persisted = false; }
     setChoice({ key, value });

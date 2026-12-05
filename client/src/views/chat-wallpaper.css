@@ -46,6 +46,34 @@
   mask-repeat: repeat;
   mask-position: center;
 }
+.wp-canvas[data-wallpaper='agram-orbit'] {
+  --wp-base: #eaf0f9;
+  --wp-orbit-opacity: .60;
+  --wp-mark-opacity: .15;
+}
+:root[data-theme='dark'] .wp-canvas[data-wallpaper='agram-orbit'] {
+  --wp-base: #08142c;
+  --wp-orbit-opacity: .48;
+  --wp-mark-opacity: .23;
+}
+.wp-canvas[data-wallpaper='agram-orbit']::before {
+  background: url('./chat-wallpaper-art/agram-orbit.svg') center / 378px 286px repeat;
+  mask-image: none;
+  opacity: var(--wp-orbit-opacity);
+}
+.wp-canvas[data-wallpaper='agram-orbit']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url('/logo.png') center / clamp(42px, 10vw, 98px) no-repeat;
+  opacity: var(--wp-mark-opacity);
+}
+.wp-thumb[data-wallpaper='agram-orbit']::before { background-size: 125px 95px; }
+.wp-thumb[data-wallpaper='agram-orbit']::after { background-size: 26px; opacity: .55; }
+.wp-preview[data-wallpaper='agram-orbit']::before { background-size: 260px 197px; }
+.wp-preview[data-wallpaper='agram-orbit']::after { background-size: 46px; opacity: .34; }
 .wp-thread-canvas {
   flex: 1;
   min-height: 0;
@@ -66,7 +94,7 @@
   margin-inline-start: 30px;
   padding: 3px 7px;
 }
-:root[data-contrast] .wp-thread-canvas::before { display: none; }
+:root[data-contrast] .wp-thread-canvas::before, :root[data-contrast] .wp-thread-canvas::after { display: none; }
 .wallpaper-dialog .wp-instructions, .wallpaper-dialog .wp-contrast-note { margin: 0; }
 .wallpaper-dialog .wp-contrast-note { display: none; }
 :root[data-contrast] .wallpaper-dialog .wp-contrast-note { display: block; }
@@ -127,7 +155,7 @@
   .wp-check { position: absolute; inset: 2px auto auto 2px; border: 1px solid var(--accent); }
 }
 @media (forced-colors: active) {
-  .wp-canvas::before { display: none; }
+  .wp-canvas::before, .wp-canvas::after { display: none; }
   .wp-option:has(:checked) { border-color: Highlight; }
   .wp-option:has(:focus-visible) { outline-color: Highlight; }
 }

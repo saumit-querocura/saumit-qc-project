@@ -67,15 +67,21 @@ test('chat wallpapers preview, scope, survive reload and stay out of the Android
   const open = () => page.getByRole('button', { name: 'Chat wallpaper' }).click();
 
   await go(direct);
-  await expect(canvas).toHaveAttribute('data-wallpaper', 'plain');
+  await expect(canvas).toHaveAttribute('data-wallpaper', 'agram-orbit');
+  await expect(canvas).toHaveCSS('background-color', 'rgb(234, 240, 249)');
+  expect(await canvas.evaluate(el => getComputedStyle(el, '::after').backgroundImage)).toContain('logo.png');
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+  await expect(canvas).toHaveCSS('background-color', 'rgb(8, 20, 44)');
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
   const composer = page.getByRole('textbox', { name: 'Message Theo' });
   await composer.fill('My message is still here after choosing a background.');
   await open();
-  await expect(popup.getByRole('radio', { name: 'Plain' })).toBeFocused();
+  await expect(popup.getByRole('radio', { name: 'Agram Orbit' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(popup.getByRole('radio', { name: 'Office hours' })).toBeChecked();
   await expect(popup.locator('.wp-preview')).toHaveAttribute('data-wallpaper', 'desk');
-  await expect(canvas).toHaveAttribute('data-wallpaper', 'plain');
+  await expect(canvas).toHaveAttribute('data-wallpaper', 'agram-orbit');
   await page.keyboard.press('Escape');
   await expect(popup).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Chat wallpaper' })).toBeFocused();
@@ -95,9 +101,9 @@ test('chat wallpapers preview, scope, survive reload and stay out of the Android
   await expect(canvas).toHaveAttribute('data-wallpaper', 'desk');
 
   await go(group);
-  await expect(canvas).toHaveAttribute('data-wallpaper', 'plain');
+  await expect(canvas).toHaveAttribute('data-wallpaper', 'agram-orbit');
   await open();
-  await expect(popup.getByRole('radio')).toHaveCount(9);
+  await expect(popup.getByRole('radio')).toHaveCount(10);
   const preview = popup.locator('.wp-preview');
   await popup.getByText('Night sky', { exact: true }).click();
   await expect(preview).toHaveAttribute('data-wallpaper', 'night');
@@ -121,10 +127,13 @@ test('chat wallpapers preview, scope, survive reload and stay out of the Android
   await popup.getByRole('button', { name: 'Use plain background' }).click();
   await expect(canvas).toHaveAttribute('data-wallpaper', 'plain');
 
-  await go(secondDirect, second);
+  await go(group);
   await expect(canvas).toHaveAttribute('data-wallpaper', 'plain');
+
+  await go(secondDirect, second);
+  await expect(canvas).toHaveAttribute('data-wallpaper', 'agram-orbit');
   await page.evaluate(token => localStorage.setItem('qc.token', token), peer.token);
   await go(direct);
   await expect(page.getByRole('textbox', { name: 'Message Mira' })).toBeVisible();
-  await expect(canvas).toHaveAttribute('data-wallpaper', 'plain');
+  await expect(canvas).toHaveAttribute('data-wallpaper', 'agram-orbit');
 });

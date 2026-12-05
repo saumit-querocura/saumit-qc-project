@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 378 286" fill="none">
+  <defs>
+    <linearGradient id="orbit" x1="0" y1="100%" x2="100%" y2="0%">
+      <stop stop-color="#23bddf"/><stop offset=".54" stop-color="#3b80ea"/><stop offset="1" stop-color="#9265f4"/>
+    </linearGradient>
+    <linearGradient id="arc" x1="0" y1="100%" x2="100%" y2="0%">
+      <stop stop-color="#23bddf" stop-opacity=".08"/><stop offset=".47" stop-color="#3a9cf2" stop-opacity=".67"/><stop offset="1" stop-color="#9265f4" stop-opacity=".19"/>
+    </linearGradient>
+  </defs>
+  <g stroke="url(#arc)" stroke-width="1.15">
+    <path d="M-48 144C-2 84 72 45 132 40c53-4 52 18 17 39-44 26-114 37-94 6 16-25 67-41 115-51M256-12c-76 35-145 76-115 88 31 12 95-26 118-62"/>
+    <path d="M65 308c26-50 133-122 218-134 53-8 67 12 34 32-26 16-73 22-76 8-2-11 26-27 52-32m10 41c48-30 87-43 112-39"/>
+    <path d="M-3 243c47-25 94-72 128-77m37-33c37-39 82-67 136-83 51-16 69-4 40 17-28 20-66 25-70 17-4-7 8-16 27-22m17 14c26-18 57-28 73-28" stroke-dasharray="2 6"/>
+    <path d="M335 291c12-19 29-34 59-51m-34-117c9-7 17-19 20-36"/>
+  </g>
+  <g stroke="url(#orbit)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity=".72">
+    <g transform="translate(35 42) rotate(-11)"><rect x="1" y="6" width="29" height="26" rx="5"/><path d="M1 15h29M8 2v9m14-9v9m-13 11h3m8 0h3m-14 5h3"/></g>
+    <g transform="translate(263 113) rotate(9)"><path d="M5 1h26a4 4 0 0 1 4 4v15a4 4 0 0 1-4 4H15L7 30v-6H5a4 4 0 0 1-4-4V5a4 4 0 0 1 4-4Z"/><circle cx="10" cy="13" r="1"/><circle cx="18" cy="13" r="1"/><circle cx="26" cy="13" r="1"/></g>
+    <g transform="translate(227 21)"><circle cx="15" cy="15" r="11"/><circle cx="15" cy="15" r="4"/><path d="M15 1v6m0 16v6M1 15h6m16 0h6"/></g>
+    <g transform="translate(80 206) rotate(7)"><rect x="1" y="2" width="29" height="29" rx="6"/><path d="m8 16 6 6 10-13"/></g>
+    <g transform="translate(315 238) rotate(-11)"><circle cx="15" cy="4" r="3"/><circle cx="4" cy="21" r="3"/><circle cx="26" cy="21" r="3"/><path d="m13 7-7 11m11-11 7 11m-17 3h16"/></g>
+    <g transform="translate(183 234) rotate(-8)"><path d="M2 23V12h5v11m5 0V7h6v16m5 0V2h5v21M0 23h31"/></g>
+    <g transform="translate(78 116) rotate(-8)"><path d="M18 30V2m0 2c6-5 10 5 17 0l-3 7-3 5c-6 3-8-5-11-1m-8 11c-6 1-9 3-9 5 0 3 7 5 17 5s17-2 17-5c0-2-3-4-10-5"/></g>
+  </g>
+  <g fill="url(#orbit)">
+    <circle cx="155" cy="41" r="2.3" opacity=".75"/><circle cx="335" cy="66" r="3" opacity=".80"/>
+    <circle cx="51" cy="208" r="2.7" opacity=".65"/><circle cx="237" cy="186" r="3.3" opacity=".7"/>
+    <circle cx="118" cy="170" r="1.6" opacity=".65"/>
+    <path d="M156 121q0 8 8 8-8 0-8 8 0-8-8-8 8 0 8-8Zm193 17q0 7 7 7-7 0-7 7 0-7-7-7 7 0 7-7ZM26 173q0 5 5 5-5 0-5 5 0-5-5-5 5 0 5-5Zm147 21q0 6 6 6-6 0-6 6 0-6-6-6 6 0 6-6Zm123-163q0 6 6 6-6 0-6 6 0-6-6-6 6 0 6-6Z" opacity=".57"/>
+  </g>
+</svg>
