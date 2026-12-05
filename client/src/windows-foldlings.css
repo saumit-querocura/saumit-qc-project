@@ -43,20 +43,10 @@
   :root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .home-foldling-stop:not(:empty) {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 54px;
-    padding-inline: 14px;
-    margin: 0 auto 16px;
-    border: 1px solid var(--workspace-edge);
-    border-radius: 13px;
-    background: linear-gradient(105deg, var(--surface), color-mix(in srgb, var(--accent) 7%, var(--surface)));
+    justify-content: center;
+    margin: 0 auto 12px;
   }
-  :root[data-windows-foldlings] .home-foldling-stop .foldling-perch { flex: 0 1 min(62%, 300px); }
-  :root[data-windows-foldlings] .home-foldling-stop .foldling-quote { inset-inline-start: auto; max-width: calc(100% - var(--windows-buddy-width) - 6px); }
-  :root[data-windows-foldlings] .foldling-stop-label { display: grid; gap: 2px; color: var(--text); }
-  :root[data-windows-foldlings] .foldling-stop-label small { font-size: calc(9px * var(--fs, 1)); letter-spacing: .11em; font-weight: 750; color: var(--muted); }
-  :root[data-windows-foldlings] .foldling-stop-label b { font-size: calc(12px * var(--fs, 1)); }
+  :root[data-windows-foldlings] .home-foldling-stop .foldling-perch { width:min(100%,300px); }
   :root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .workspace-shell .orbit-buddy-mobile { display: block; margin-inline: auto; }
   :root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .workspace-shell .orbit-buddy-fallback { display: none; }
   :root[data-windows-foldlings] .workspace-shell .empty-art .orbit-buddy { width: 112px; height: auto; }

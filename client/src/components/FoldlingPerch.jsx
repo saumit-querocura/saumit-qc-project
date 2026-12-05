@@ -32,6 +32,7 @@ const delay = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 const busyScene = () => document.documentElement.hasAttribute('data-phone-keyboard')
   || document.querySelector(EDITING)
   || Array.from(document.querySelectorAll(OBSTRUCTION)).some(el => el.getClientRects().length);
+const speechClearance = () => window.qcDesktop?.platform === 'win32' ? 106 : 84;
 const stageDocks = (extra = 0) => [...document.querySelectorAll('#main-content .view-enter [data-foldling-dock]')]
   .filter(el => fullyInView(el, el.querySelector('.foldling-perch') ? 0 : extra));
 const motionOK = () => window.matchMedia('(prefers-reduced-motion: no-preference) and (forced-colors:none)').matches
@@ -84,12 +85,12 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
       }
       // Only explicitly marked spots in this page count. Scrolled-away columns,
       // private chat text and controls are never eligible.
-      const docks = stageDocks(56);
+      const docks = stageDocks(speechClearance());
       const fresh = docks.filter(el => el.dataset.foldlingDock !== lastDock.current.get(view));
       const options = fresh.length ? fresh : docks;
       const dock = options.length ? options[delay(0, options.length - 1)] : null;
       const fallback = view === 'home' ? homePerch : header.current;
-      if (!dock && !fullyInView(fallback, 50)) { schedule(delay(9000, 14000)); return; }
+      if (!dock && !fullyInView(fallback, 54)) { schedule(delay(9000, 14000)); return; }
       if (dock) lastDock.current.set(view, dock.dataset.foldlingDock);
       previousBox.current = characterGroup.current?.getBoundingClientRect();
       setLanding(dock ? {view, dock} : null);
@@ -175,27 +176,25 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
 
   function moveVisitor({x, y, keyboard = false} = {}) {
     if (suspended || busyScene() || !canStageFoldlings()) return;
-    const choices = stageDocks(56).filter(el => el !== activeDock);
-    if (!choices.length) {
-      if (activeDock) {
-        const base = view === 'home' ? homePerch : header.current;
-        if (fullyInView(base, 52)) {
-          previousBox.current = characterGroup.current?.getBoundingClientRect();
-          restoreFocus.current = keyboard;
-          setLanding(null);
-        }
-      }
-      return;
-    }
+    const base = view === 'home' ? homePerch : header.current;
+    const present = activeDock || base;
+    const choices = [
+      ...(fullyInView(base, present === base ? 0 : 54) ? [base] : []),
+      ...stageDocks(speechClearance()),
+    ];
+    if (!choices.length) return;
     const distance = el => {
       const b = el.getBoundingClientRect();
       return Math.hypot(b.left + b.width / 2 - x, b.top + b.height / 2 - y);
     };
-    const target = x == null ? choices[0] : choices.sort((a,b) => distance(a)-distance(b))[0];
+    const target = x == null
+      ? choices[(choices.indexOf(present) + 1) % choices.length]
+      : choices.reduce((closest, el) => distance(el) < distance(closest) ? el : closest);
+    if (!target || target === present) return;
     previousBox.current = characterGroup.current?.getBoundingClientRect();
     restoreFocus.current = keyboard;
-    lastDock.current.set(view, target.dataset.foldlingDock);
-    setLanding({view,dock:target});
+    if (target !== base) lastDock.current.set(view, target.dataset.foldlingDock);
+    setLanding(target === base ? null : {view,dock:target});
     const line = visitorLine(view, visitor, lastLine.current);
     lastLine.current = line;
     setNote({view,line,id:++serial.current});
@@ -203,7 +202,16 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
   }
   function pointerDown(e) {
     if (e.button !== 0 || suspended) return;
-    dragStart.current = {x:e.clientX,y:e.clientY,id:e.pointerId,moving:false};
+    const box = characterGroup.current?.getBoundingClientRect();
+    if (!box) return;
+    const phoneBar = document.querySelector('.workspace-shell .phone-workspace');
+    const top = phoneBar?.getClientRects().length ? phoneBar.getBoundingClientRect().bottom : 0;
+    const tabbar = document.querySelector('.workspace-shell .tabbar');
+    const height = window.visualViewport?.height ?? innerHeight;
+    const bottom = tabbar?.getClientRects().length ? Math.min(height, tabbar.getBoundingClientRect().top) : height;
+    dragStart.current = {x:e.clientX,y:e.clientY,id:e.pointerId,moving:false,
+      minX:Math.min(0, 6-box.left), maxX:Math.max(0,(window.visualViewport?.width ?? innerWidth)-6-box.right),
+      minY:Math.min(0, top+6-box.top), maxY:Math.max(0,bottom-6-box.bottom)};
     e.currentTarget.setPointerCapture?.(e.pointerId);
   }
   function pointerMove(e) {
@@ -212,7 +220,7 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
     const x = e.clientX - start.x, y = e.clientY - start.y;
     if (!start.moving && Math.hypot(x,y) < 7) return;
     start.moving = true;
-    setOffset({x:Math.max(-180,Math.min(180,x)),y:Math.max(-180,Math.min(180,y))});
+    setOffset({x:Math.max(start.minX,Math.min(start.maxX,x)),y:Math.max(start.minY,Math.min(start.maxY,y))});
   }
   function pointerEnd(e, cancel = false) {
     const start = dragStart.current;

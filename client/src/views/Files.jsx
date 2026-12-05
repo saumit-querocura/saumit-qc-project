@@ -33,6 +33,7 @@ export default function Files() {
   const total = list.reduce((n, f) => n + f.size, 0);
   return (
     <div className="content files-page">
+      <FoldlingDock id="files-shelf" />
       <div className="files-bar">
         <div className="search-box"><Icon name="search" size={14} /><input aria-label="Search files and tasks" placeholder="Search files and tasks" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <div className="seg">{KINDS.map(([k, l]) => <button key={k} aria-pressed={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{l}</button>)}</div>
@@ -41,7 +42,7 @@ export default function Files() {
       {isAdmin && data?.quota > 0 && (
         <div className="storage-line"><span>Team storage: {fmtSize(data.used)} of {fmtSize(data.quota)}</span><span className="pb-track"><i style={{ width: `${Math.min(100, (data.used / data.quota) * 100)}%` }} /></span></div>
       )}
-      <FoldlingDock id="files-shelf" />
+      {data && !list.length && <FoldlingDock id="files-empty" />}
       {data === null ? <div className="skeleton-list">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div> : list.length ? (
         <div className="soft-panel files-list">
           <div className="fl-head"><span>{list.length} {list.length === 1 ? 'file' : 'files'} · {fmtSize(total)}</span></div>
@@ -66,10 +67,10 @@ export default function Files() {
         <div className="soft-panel empty-art">
           <span className="zero-art"><Icon name="paperclip" size={30} /></span>
           <b>{data.files.length ? 'No files match' : 'No files yet'}</b>
-          <FoldlingDock id="files-empty" />
           {data.files.length ? <button className="btn sm" onClick={() => { setQ(''); setKind('all'); setWhere('all'); }}>Clear filters</button> : <span>Attach documents to tasks (open a task → Documents) or send them in Messages. They all collect here.</span>}
         </div>
       )}
+      {list.length > 0 && <FoldlingDock id="files-tail" />}
     </div>
   );
 }

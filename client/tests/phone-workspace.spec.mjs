@@ -725,12 +725,16 @@ test('Follings move on tap, keyboard and drag, with unboxed balloons above their
     return { above: balloon.getBoundingClientRect().bottom <= char.getBoundingClientRect().top + 1,
       radius: parseFloat(getComputedStyle(balloon).borderTopLeftRadius),
       border: getComputedStyle(el.parentElement).borderTopWidth,
+      dockFill: getComputedStyle(el.parentElement).backgroundColor,
+      actorFill: getComputedStyle(char).backgroundColor,
       width: char.querySelector('svg').getBoundingClientRect().width };
   });
   expect(shape.above).toBeTruthy();
   expect(shape.radius).toBeGreaterThan(14);
   expect(shape.border).toBe('0px');
-  expect(shape.width).toBeGreaterThan(58);
+  expect(shape.width).toBeGreaterThanOrEqual(80);
+  expect(shape.dockFill).toBe('rgba(0, 0, 0, 0)');
+  expect(shape.actorFill).toBe('rgba(0, 0, 0, 0)');
   await mover.focus();
   await page.keyboard.press('Enter');
   await expect(perch).toHaveAttribute('data-foldling-position','files-empty');
@@ -741,5 +745,11 @@ test('Follings move on tap, keyboard and drag, with unboxed balloons above their
   await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:9});
   await page.mouse.up();
   await expect(perch).toHaveAttribute('data-foldling-position','files-shelf');
+
+  // A tap cycles through every available nook, including the original spot.
+  await mover.tap();
+  await expect(perch).toHaveAttribute('data-foldling-position','files-empty');
+  await mover.tap();
+  await expect(perch).toHaveAttribute('data-foldling-position','title');
   await expect(page.getByRole('textbox',{name:'Search files and tasks'})).toBeEnabled();
 });
