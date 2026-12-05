@@ -69,7 +69,7 @@ test('chat wallpapers preview, scope, survive reload and stay out of the Android
   await go(direct);
   await expect(canvas).toHaveAttribute('data-wallpaper', 'agram-orbit');
   await expect(canvas).toHaveCSS('background-color', 'rgb(234, 240, 249)');
-  expect(await canvas.evaluate(el => getComputedStyle(el, '::after').backgroundImage)).toContain('logo.png');
+  expect((await canvas.evaluate(el => getComputedStyle(el, '::after').backgroundImage)).match(/logo\.png/g)).toHaveLength(2);
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
   await expect(canvas).toHaveCSS('background-color', 'rgb(8, 20, 44)');
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
