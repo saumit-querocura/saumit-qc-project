@@ -5,7 +5,7 @@
 
   // Reveal sections as they enter the viewport without hiding content before JavaScript runs.
   if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    var reveal = document.querySelectorAll('.landing .section-intro, .landing .day-step, .landing .playground, .landing .section .card, .landing .cta-in');
+    var reveal = document.querySelectorAll('.landing .section-intro, .landing .playground, .landing .section .card, .landing .cta-in');
     var observer = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
         if (!entry.isIntersecting) return;
@@ -43,6 +43,14 @@
   // Feature tabs (ARIA tabs pattern: click, arrow keys, Home/End)
   document.querySelectorAll('[data-tabs]').forEach(function (root) {
     var tabs = Array.prototype.slice.call(root.querySelectorAll('[role="tab"]'));
+    var chapters = root.hasAttribute('data-chapters');
+    if (chapters) {
+      tabs.forEach(function (t) {
+        var panel = document.getElementById(t.getAttribute('aria-controls'));
+        panel.setAttribute('role', 'tabpanel');
+        panel.setAttribute('aria-labelledby', t.id);
+      });
+    }
     var show = function (tab, focus) {
       tabs.forEach(function (t) {
         var on = t === tab;
@@ -62,13 +70,24 @@
       });
     });
     document.querySelectorAll('[data-feature-link]').forEach(function (link) {
-      link.addEventListener('click', function () {
+      link.addEventListener('click', function (event) {
+        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         var tab = tabs.find(function (t) { return t.id === link.dataset.featureLink; });
-        if (tab) show(tab);
+        if (!tab) return;
+        event.preventDefault();
+        if (location.hash !== link.hash) history.pushState(null, '', link.hash);
+        show(tab);
+        tab.focus({ preventScroll: true });
+        root.scrollIntoView({ block: 'start' });
       });
     });
     var initial = tabs.find(function (t) { return '#' + t.getAttribute('aria-controls') === location.hash; });
     show(initial || tabs[0]);
+    if (chapters) root.querySelector('[role="tablist"]').hidden = false;
+    window.addEventListener('hashchange', function () {
+      var target = tabs.find(function (t) { return '#' + t.getAttribute('aria-controls') === location.hash; });
+      if (target) show(target);
+    });
   });
 
   // The local-only playground is an illustration, never connected to a team or API.

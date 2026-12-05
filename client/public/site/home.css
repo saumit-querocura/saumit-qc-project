@@ -118,3 +118,71 @@
 }
 .home-orbit .orbit-arrow { display: inline-block; flex: none; vertical-align: -.03em; }
 .home-orbit .hero-foot .orbit-arrow, .home-orbit .plan-path .orbit-arrow { color: var(--accent); }
+
+/* Field guide: the orbit is decorative; the product stays in the foreground. */
+.home-orbit .hero-stage { position: relative; isolation: isolate; overflow: clip; }
+.home-orbit .hero-orbits { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.home-orbit .hero { position: relative; }
+.home-orbit .hero .board-preview {
+  background: linear-gradient(145deg,#26385c,#141f3a 64%);
+  box-shadow: 0 32px 70px -38px #000, inset 0 1px #c3d2ff24;
+}
+.home-orbit .hero .board-crop:focus-visible { outline: 3px solid #b5f3ff; outline-offset: 3px; }
+.home-orbit .hero-foot {
+  border: 1px solid var(--line); border-radius: 14px;
+  background: var(--surface);
+}
+.home-orbit .hero-cta .btn { min-height: 46px; }
+
+.home-orbit .chapter-tabs[hidden], .home-orbit [data-chapter-panel][hidden] { display: none; }
+.home-orbit .chapter-tabs {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 2px; overflow: hidden;
+  padding: 3px; margin: 0 0 clamp(.7rem,1.6vw,1.25rem);
+  background: var(--line); border: 1px solid var(--line); border-radius: 15px;
+}
+.home-orbit .chapter-tabs button {
+  min-width: 0; min-height: 65px; border: 0; border-radius: 11px;
+  padding: clamp(.45rem,1.5vw,1rem) clamp(.45rem,2vw,1.55rem);
+  display: flex; align-items: center; gap: clamp(.55rem,1.6vw,1.3rem);
+  background: var(--surface); color: var(--ink); text-align: left;
+  cursor: pointer; font: inherit;
+}
+.home-orbit .chapter-tabs button:hover { background: var(--paper); }
+.home-orbit .chapter-tabs button[aria-selected=true] { background: #182947; color: #f4f7ff; }
+.home-orbit .chapter-tabs button:focus-visible { outline: 3px solid var(--accent); outline-offset: -4px; }
+.home-orbit .chapter-tabs button[aria-selected=true]:focus-visible { outline-color: #a9eaff; }
+.home-orbit .chapter-digit {
+  align-self: center; font-family: var(--display);
+  color: var(--accent); font-size: clamp(1.5rem,2.4vw,2.55rem); letter-spacing: -.055em; line-height: 1;
+}
+.home-orbit .chapter-time {
+  display: block; font-size: .72rem; font-variant-numeric: tabular-nums; color: var(--muted); letter-spacing: .08em;
+}
+.home-orbit .chapter-tabs strong { display: block; line-height: 1.15; }
+.home-orbit .chapter-tabs button[aria-selected=true] :is(.chapter-digit,.chapter-time) { color: #a9eaff; }
+.home-orbit .chapter-panels .day-step {
+  grid-template-columns: minmax(0,.76fr) minmax(0,1.25fr);
+  align-items: center; gap: clamp(1rem,4vw,4.4rem);
+  padding: clamp(1rem,3.5vw,3.55rem); margin: 0;
+  border: 1px solid var(--line); border-radius: 18px; background: var(--paper);
+}
+.home-orbit .chapter-panels .day-step + .day-step:not([role]) { margin-top: 1rem; }
+.home-orbit .chapter-panels .day-step[role=tabpanel] { margin-top: 0; }
+.home-orbit .chapter-panels .day-copy { order: 0; padding: 0; }
+.home-orbit .chapter-panels .day-copy h3 { max-width: 17ch; font-size: clamp(1.65rem,3.3vw,3.25rem); letter-spacing: -.046em; line-height: 1.06; }
+.home-orbit .chapter-panels .day-copy p:not(.step-index) { color: var(--body); max-width: 38ch; }
+.home-orbit .chapter-panels .day-copy a, .home-orbit .chapter-panels figure a { color: var(--accent); }
+.home-orbit .chapter-panels .day-step figure { order: 1; margin: 0; padding: .5rem; border-radius: 12px; background: var(--mount); border: 1px solid var(--line); }
+.home-orbit .chapter-panels figure a { display: block; border-radius: 8px; }
+.home-orbit .chapter-panels figure img { display: block; width: 100%; height: auto; aspect-ratio: 8/5; object-fit: cover; border-radius: 7px; }
+.home-orbit .chapter-panels figure figcaption { display: flex; justify-content: space-between; gap: .5rem; padding: .55rem .25rem .1rem; color: var(--muted); font-size: .73rem; font-weight: 800; letter-spacing: .04em; }
+@media (max-width: 44rem) {
+  .home-orbit .chapter-panels .day-step { grid-template-columns: minmax(0,1fr); }
+  .home-orbit .chapter-digit { display: none; }
+  .home-orbit .chapter-tabs strong { font-size: .83rem; }
+}
+@media (forced-colors: active) {
+  .home-orbit .chapter-tabs button[aria-selected=true] { outline: 2px solid Highlight; outline-offset: -3px; }
+}
+.home-orbit #features [data-tabs], .home-orbit [data-chapter-panel] { scroll-margin-top: 6rem; }

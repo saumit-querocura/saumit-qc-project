@@ -25,7 +25,8 @@ for (const colorScheme of ['light', 'dark']) {
       await expect(page.locator('#hero-img')).toHaveAttribute('src', /boarddark/);
       await expect.poll(() => page.locator('#hero-img').evaluate(el => el.complete && el.naturalWidth > 0)).toBe(true);
       await page.getByRole('button', { name: 'Light', exact: true }).click();
-      await page.getByRole('link', { name: /Explore messaging/ }).click();
+      await page.getByRole("tab", { name: /Get a decision/ }).click();
+      await page.getByRole('link', { name: 'Messages and calls', exact: true }).click();
       await expect(page.getByRole('tabpanel', { name: 'Messages' })).toBeVisible();
       await page.getByRole('tab', { name: 'Messages' }).focus();
       await page.keyboard.press('ArrowRight');
@@ -54,6 +55,8 @@ test('without JavaScript, content and navigation remain available', async ({ bro
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   await expect(page.locator('#p-chat')).toBeVisible();
   await expect(page.locator('#p-notes')).toBeVisible();
+  await expect(page.locator("[data-chapter-panel]:visible")).toHaveCount(3);
+  await expect(page.locator(".chapter-tabs")).toBeHidden();
   await page.close();
 });
 
@@ -172,3 +175,23 @@ for (const colorScheme of ['light', 'dark']) {
     await page.close();
   });
 }
+
+test('day walkthrough supports deep links, keyboard, and full-size previews', async ({ page }) => {
+  await page.goto(url + '#story-discuss');
+  const tour = page.getByRole('tablist', { name: 'A day in Agram' });
+  const discuss = tour.getByRole('tab', { name: /Get a decision/ });
+  await expect(discuss).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel', {name: /Get a decision/})).toBeVisible();
+  await discuss.focus();
+  await page.keyboard.press('End');
+  const handoff = tour.getByRole('tab', { name: /Pass it on/ });
+  await expect(handoff).toBeFocused();
+  await expect(page.locator('[data-chapter-panel]:visible')).toHaveCount(1);
+  const notes = page.getByRole('tabpanel', {name:/Pass it on/});
+  await expect(notes.getByRole('link', { name: 'Open full preview: Shared notebooks' })).toHaveAttribute('href', /notebook\.webp/);
+  await notes.getByRole('link', {name:'Shared notebooks', exact:true}).click();
+  await expect(page.getByRole('tab', {name:'Notebooks', exact:true})).toBeFocused();
+  await expect(page).toHaveURL(/#p-notes$/);
+  await page.evaluate(() => {location.hash = 'story-plan';});
+  await expect(tour.getByRole('tab', { name: /Pick a priority/ })).toHaveAttribute('aria-selected', 'true');
+});
