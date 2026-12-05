@@ -68,3 +68,8 @@
   .orbit-buddy.goal-buddy :is(.ob-ink, .ob-body, .ob-token, .ob-fold, .ob-cut) { stroke-width: 2.6; }
   .orbit-buddy.focus-buddy :is(.ob-body, .ob-ink) { stroke-width: 2.1; }
 }
+
+@media (max-width: 360px) {
+  .task-detail-drawer .drawer-actions { gap: 3px 2px; }
+  .task-detail-drawer .drawer-actions > .btn.sm { padding-inline: 6px; gap: 4px; }
+}

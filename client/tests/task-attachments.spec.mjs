@@ -96,6 +96,9 @@ test.describe('phone task creation', () => {
       expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.x + box.width).toBeLessThanOrEqual(321);
     }
+    const more = actions.getByRole('button', { name: 'More', exact: true });
+    const focus = actions.getByRole('button', { name: 'Focus', exact: true });
+    expect(Math.abs((await more.boundingBox()).y - (await focus.boundingBox()).y)).toBeLessThan(3);
     await drawer.locator('.drawer-b').evaluate(el => { el.scrollTop = 0; });
     await page.screenshot({ path: info.outputPath('agram-task-details-android.png'), animations: 'disabled' });
 
