@@ -72,7 +72,8 @@ for (const mode of ['light', 'dark']) {
     await expect(orbit).toHaveCSS('animation-play-state','running');
     await page.emulateMedia({reducedMotion:'reduce'});
     const defaultGradient = await styles(welcome,'backgroundImage');
-    expect(defaultGradient).toMatch(/linear-gradient\(118deg, rgb\(8, 27, 67\).*rgb\(20, 61, 130\).*rgb\(59, 45, 130\)/);
+    if (mobile) expect(defaultGradient).toMatch(/linear-gradient\(145deg, rgb\(8, 27, 67\)/);
+    else expect(defaultGradient).toMatch(/linear-gradient\(118deg, rgb\(8, 27, 67\).*rgb\(20, 61, 130\).*rgb\(59, 45, 130\)/);
     await expect(welcome.getByRole('progressbar',{name:'Daily progress'})).toHaveAttribute('aria-valuenow','0');
     const originalViewport = page.viewportSize();
     for (const width of [320, 390, 820, 1440]) {
@@ -157,6 +158,25 @@ for (const mode of ['light', 'dark']) {
       await go('Home');
       seen.home.add(await styles(welcome,'backgroundColor'));
       seen.gradient.add(await styles(welcome,'backgroundImage'));
+      if (mobile) {
+        const button = welcome.getByRole('button', { name: 'Plan my day' });
+        expect(await button.evaluate(el => {
+          const ctx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d');
+          const luma = color => {
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, 1, 1);
+            return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3)
+              .map(value => value / 255)
+              .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
+              .reduce((sum, value, i) => sum + value * [.2126, .7152, .0722][i], 0);
+          };
+          const style = getComputedStyle(el);
+          const pair = [luma(style.color), luma(style.backgroundColor)];
+          return (Math.max(...pair) + .05) / (Math.min(...pair) + .05);
+        }), `${label} mobile primary action contrast`).toBeGreaterThanOrEqual(4.5);
+      }
+
       if (label === (mobile ? 'Royal' : 'Forest')) await page.screenshot({path: info.outputPath('Agram-'+label+'.png'), animations:'disabled'});
       await go('Messages');
       await expect(page.locator('.chat-list')).toBeVisible();
