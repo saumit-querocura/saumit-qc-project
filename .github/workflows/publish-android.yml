@@ -14,7 +14,7 @@ concurrency:
 jobs:
   signed-apk:
     name: Build and verify the website installer
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/test/agram-android-fcm-candidate'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.meta.outputs.version }}
@@ -109,7 +109,7 @@ jobs:
   publish:
     name: Publish APK without changing the Windows update feed
     needs: signed-apk
-    if: github.ref == 'refs/heads/main'
+    if: ${{ false }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
