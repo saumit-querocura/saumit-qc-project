@@ -1,1 +1,93 @@
 .chat-status { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 12px; margin: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); text-align: center; }
+
+/* Decorative wallpaper never supplies the background of a text-bearing item.
+   Keep these pairs local to Messages; other workspace surfaces use their own theme. */
+:root .workspace-shell .chat, :root .wallpaper-dialog {
+  --chat-ink: #172537;
+  --chat-subtle: #41536b;
+  --chat-action: #164e80;
+  --chat-alert: #8a253a;
+  --chat-paper: #fbfcff;
+  --chat-wash: #edf2f9;
+  --chat-own: color-mix(in srgb, #ecf4fc 86%, var(--accent));
+  --chat-edge: #70849d;
+}
+:root[data-theme='dark'] .workspace-shell .chat, :root[data-theme='dark'] .wallpaper-dialog {
+  --chat-ink: #f2f6fb;
+  --chat-subtle: #bbcbe0;
+  --chat-action: #a9daff;
+  --chat-alert: #ffc1cd;
+  --chat-paper: #172338;
+  --chat-wash: #1e2e47;
+  --chat-own: color-mix(in srgb, #1a334e 84%, var(--accent));
+  --chat-edge: #8196b0;
+}
+
+.workspace-shell .chat-thread .ct-head,
+.workspace-shell .chat-thread .ct-compose { background: var(--chat-paper); color: var(--chat-ink); }
+.workspace-shell .chat .cl-item.on { color: var(--chat-ink); background: var(--chat-own); }
+.workspace-shell .chat .cl-item.on :is(.cl-prev,.cl-row small),
+.workspace-shell .chat-thread .ct-title small { color: var(--chat-subtle); }
+.workspace-shell .chat-thread .msg .bubble { color: var(--chat-ink); background: var(--chat-paper); }
+.workspace-shell .chat-thread .msg.mine .bubble { color: var(--chat-ink); background: var(--chat-own); }
+.workspace-shell .chat-thread .msg.pending .bubble { opacity: 1; }
+.workspace-shell .chat-thread .bubble a { color: var(--chat-action); }
+.workspace-shell .chat-thread :is(.ct-start,.msg-meta,.seen,.typing,.msg-call,.chat-status) {
+  color: var(--chat-ink);
+  background: var(--chat-paper);
+}
+.workspace-shell .chat-thread .ct-start .hint,
+.workspace-shell .chat-thread :is(.msg-meta small,.seen,.typing,.msg-call,.ct-editing,.fc-name small) { color: var(--chat-subtle); }
+.workspace-shell .chat-thread :is(.msg-err,.msg-call.missed) { color: var(--chat-alert); }
+.workspace-shell .chat-thread :is(.msg-meta,.seen) {
+  background: var(--chat-paper);
+  border-radius: 6px;
+  width: fit-content;
+  max-width: 100%;
+}
+.workspace-shell .chat-thread .msg-meta { padding: 2px 6px; }
+.workspace-shell .chat-thread :is(.ct-day span,.msg-reply-preview,.ct-replying,.fc-ext,.mention) {
+  background: var(--chat-wash);
+  color: var(--chat-ink);
+}
+.workspace-shell .chat-thread .msg-reply-preview { color: var(--chat-subtle); }
+.workspace-shell .chat-thread .bubble .mention { color: var(--chat-action); }
+.workspace-shell .chat-thread .file-chip,
+.workspace-shell .chat-thread .reactions button { background: var(--chat-paper); color: var(--chat-ink); }
+.workspace-shell .chat-thread .reactions button.mine { background: var(--chat-own); }
+.workspace-shell .chat-thread .ct-compose textarea {
+  background: var(--chat-paper);
+  color: var(--chat-ink);
+  border-color: var(--chat-edge);
+}
+.workspace-shell .chat-thread .ct-compose textarea::placeholder { color: var(--chat-subtle); opacity: 1; }
+.workspace-shell .chat-thread .ct-compose button.send-btn:not(:disabled) {
+  color: #fff;
+  background: #125582;
+  border-color: #125582;
+}
+:root[data-theme='dark'] .workspace-shell .chat-thread .ct-compose button.send-btn:not(:disabled) {
+  color: #0e2541;
+  background: #a9daff;
+  border-color: #a9daff;
+}
+
+:root .wallpaper-dialog :is(.wp-instructions,.wp-contrast-note,.wp-preview-label,.wp-copy small) { color: var(--chat-subtle); }
+:root .wallpaper-dialog :is(.wp-preview-label,.wp-sample,.wp-option) { background: var(--chat-paper); }
+:root .wallpaper-dialog :is(.wp-sample,.wp-copy) { color: var(--chat-ink); }
+:root .wallpaper-dialog :is(.wp-sample.mine,.wp-option:has(:checked)) { background: var(--chat-own); }
+:root .wallpaper-dialog :is(.wp-instructions,.wp-contrast-note) {
+  background: var(--chat-paper);
+  border-radius: 6px;
+  padding: 2px 5px;
+}
+
+@media (forced-colors: active) {
+  .workspace-shell .chat-thread :is(.bubble,.msg-meta,.ct-day span,textarea),
+  :root .wallpaper-dialog :is(.wp-option,.wp-sample) {
+    color: CanvasText;
+    background: Canvas;
+    border-color: CanvasText;
+  }
+  .workspace-shell .chat-thread .bubble a { color: LinkText; }
+}
