@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -129,3 +130,72 @@ test('members on a narrow phone can update personal access without switching the
   const details = await (await request.get(base + '/api/plans/me', { headers:{ ...auth, 'X-Team':String(team.id) } })).json();
   expect(details).toMatchObject({ personal:{ plan:'student' }, selection:{ may_change_workspace:false } });
 });
+
+async function prepareEnterprise(page,request,browserName='Enterprise test admin'){
+  const r=await request.post(base+'/api/auth/register',{data:{email:randomUUID()+'@example.test',name:browserName,password:'garden lime seven stones'}});
+  expect(r.status()).toBe(201);
+  const {token,user}=await r.json(), auth={Authorization:'Bearer '+token};
+  const t=await request.post(base+'/api/teams',{headers:auth,data:{name:'Atlas test workspace'}});
+  expect(t.status()).toBe(201);
+  const {team}=await t.json();
+  const headers={...auth,'X-Team':String(team.id)};
+  for(const [path, data] of [['/personal',{plan:'free'}],['/workspace',{plan:'enterprise'}]]){
+    const res=await request.patch(base+'/api/plans'+path,{headers,data});expect(res.ok()).toBeTruthy();
+  }
+  await page.addInitScript(({team,token,user,version})=>{
+    localStorage.setItem('qc.token',token);
+    localStorage.setItem('qc.team',String(team.id));
+    localStorage.setItem('qc.welcomed.'+user.id,'1');
+    localStorage.setItem('qc.seenVersion.'+user.id,version);
+    localStorage.setItem('qc.launchDone.'+team.id,'1');
+  },{team,token,user,version});
+  await page.goto(base+'/app');
+  await expect(page.locator('.sidebar')).toBeAttached();
+  await page.evaluate(()=>window.__setRoute({view:'settings'}));
+  return {headers,team};
+}
+
+for (const width of [390, 1440]) {
+  test('Enterprise admin drafts a reviewable blueprint at '+width,async ({page,request},info)=>{
+    await page.setViewportSize({width,height:900});
+    const {team,headers}=await prepareEnterprise(page,request);
+    const section=page.getByRole('region',{name:'Enterprise setup',exact:true});
+    await section.getByRole('button',{name:'Start Enterprise questionnaire'}).click();
+    await expect(section.getByRole('heading',{name:'Organisation',exact:true})).toBeFocused();
+    await section.getByLabel('Organisation name').fill('Atlas Digital');
+    await section.getByLabel('Industry').selectOption('technology');
+    await section.getByLabel('Employees who need Agram licences').fill('500');
+    await section.getByLabel('Organisation structure').selectOption('hierarchical');
+    await section.getByLabel('Hierarchy depth').selectOption('3-5');
+    await section.getByLabel('Branch or regional teams').check();
+    await section.getByLabel('Employee onboarding').selectOption('csv');
+    await section.getByRole('button',{name:'Continue',exact:true}).click();
+    await expect(section.getByRole('heading',{name:'Ways of working',exact:true})).toBeFocused();
+    for(const [name,value] of [['Workflow','approval'],['Reporting','executive'],['Branding','corporate'],['Authentication','microsoft'],['Migration','tasks'],['Infrastructure','dedicated'],['Account management','enhanced'],['Target launch','month']])
+      await section.getByLabel(name,{exact:true}).selectOption(value);
+    await section.getByRole('button',{name:'Continue',exact:true}).click();
+    await section.getByLabel('Jira',{exact:true}).check();
+    const jira=section.getByRole('group',{name:'Jira',exact:true});
+    await jira.getByLabel('System name or edition (optional)').fill('Jira Cloud');
+    await jira.getByLabel('Tasks',{exact:true}).check();
+    for(const [name,value] of [['Direction','two_way'],['Frequency','daily'],['API access available?','unsure'],['IT administrator available?','yes'],['Test environment available?','no'],['Existing data to migrate?','no']])
+      await jira.getByLabel(name,{exact:true}).selectOption(value);
+    await section.getByRole('button',{name:'Generate blueprint preview'}).click();
+    await expect(section.getByRole('heading',{name:'Review your blueprint'})).toBeFocused();
+    await expect(section.getByRole('heading',{name:'Atlas Digital'})).toBeVisible();
+    await expect(section.getByText('Decision: approve or return',{exact:false})).toBeVisible();
+    await section.getByText('Jira Pending authorisation',{exact:false}).click();
+    await expect(section.getByText('Arrange a test environment using sanitised data.')).toBeVisible();
+    await expect(section).toContainText('No pricing or billing has been applied.');
+    const downloadEvent=page.waitForEvent('download');
+    await section.getByRole('button',{name:'Download blueprint'}).click();
+    await expect((await downloadEvent).suggestedFilename()).toBe('agram-enterprise-blueprint.json');
+    expect(await section.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+    await section.screenshot({path:info.outputPath('enterprise-blueprint.png'),animations:'disabled'});
+    const boot=await request.get(base+'/api/bootstrap',{headers});expect((await boot.json()).team.name).toBe(team.name);
+    await section.getByRole('button',{name:'Edit answers'}).click();
+    await expect(section.getByLabel('Organisation name')).toHaveValue('Atlas Digital');
+    await section.getByLabel('Organisation structure').selectOption('flat');
+    await expect(section.getByLabel('Hierarchy depth')).toHaveCount(0);
+  });
+}

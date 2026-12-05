@@ -21,6 +21,7 @@ import auditReportRouter from './routes/audit-report.js';
 import taskFieldsRouter from './routes/task-fields.js';
 import capacityRouter from './routes/capacity.js';
 import taskWorkflowRouter from './routes/task-workflow.js';
+import enterpriseBlueprintRouter from './routes/enterprise-blueprint.js';
 import eventsRouter from './routes/events.js';
 import organizeRouter, { deliverAllReminders } from './routes/organize.js';
 import notebooksRouter from './routes/notebooks.js';
@@ -648,6 +649,7 @@ registerBulkOnboardingRecipient(app, { teamList, teamsOf, maxTeams: MAX_TEAMS_PE
 
 // ---- everything below runs inside the chosen team (X-Team header) -----------
 app.use('/api', teamScope);
+app.use('/api/enterprise-blueprint', enterpriseBlueprintRouter);
 app.use('/api/personal-insights', personalInsightsRouter);
 app.use('/api/admin/audit-report', auditReportRouter);
 app.use('/api/workload-capacity', capacityRouter);

@@ -16,6 +16,9 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.22': [
+    ['team', 'Enterprise admins can turn onboarding answers into a reviewable organisation blueprint'],
+  ],
   '2.17.21': [
     ['tag', 'Pricing now separates available features from planned capabilities'],
   ],
