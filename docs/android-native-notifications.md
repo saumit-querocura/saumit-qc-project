@@ -26,8 +26,12 @@ sessions cannot receive new pushes. Browser and desktop delivery are unchanged.
 3. Give a dedicated server service account the minimum permission to send FCM
    messages for that project (`cloudmessaging.messages.create`). Store its credential
    JSON in a private file readable only by the service user. Set
-   `QC_ANDROID_FCM_CREDENTIALS` to that file's path on the server and restart. Never
-   commit the file or include it in an APK, workflow artifact, or chat.
+   `QC_ANDROID_FCM_CREDENTIALS` to that file's path on the server. Never commit
+   the file or include it in an APK, workflow artifact, or chat. Credentials
+   alone leave native delivery off. Set `QC_ANDROID_FCM_ACCOUNTS` to a comma-separated
+   list of positive account IDs for a limited pilot, or leave it unset to keep
+   native registration and all sends off. Set to `all` only after device qualification.
+   Apply with a controlled server restart. This gate does not change web push.
 4. Without all four Android config values, the build does not switch to the new
    shell. The existing public release remains unchanged. Do not bump the public
    APK until the tests below pass on a configured candidate. Do not overwrite an
@@ -43,7 +47,9 @@ sessions cannot receive new pushes. Browser and desktop delivery are unchanged.
   show **Agram**, not Chrome. Then background or swipe away Agram (not Android
   Force stop), lock the phone, and send a message from a separate test account.
   Confirm one Agram alert and that tapping it opens the right conversation and
-  team. Repeat for reminders, calls and permission denial/re-enable.
+  team. From the separate test account, assign a task in the test workspace.
+  Confirm one Agram task alert and that tapping it opens the correct task/team.
+  Repeat for reminders, calls and permission denial/re-enable.
 - Test sign-out, revoked session, account switch, restart, and notification
   permission off. A queued push for a previous account must not display.
 - Install over the last official APK. Login may be needed once because the new

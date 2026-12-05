@@ -26,10 +26,20 @@ const config = (() => {
   console.error('Android push disabled: invalid Firebase service account configuration.');
   return null;
 })();
-export const androidPushReady = () => !!config && process.env.QC_PUSH !== 'off';
+// A configured sender does not enable delivery. Start with explicit account IDs
+// for device qualification; use "all" only after the pilot is verified.
+export function androidPushReady(userId) {
+  if (!config || process.env.QC_PUSH === 'off' || !Number.isSafeInteger(userId) || userId < 1) return false;
+  const scope = (process.env.QC_ANDROID_FCM_ACCOUNTS || '').trim();
+  if (scope === 'all') return true;
+  const ids = scope.split(',').map(id => id.trim());
+  return ids.every(id => /^[1-9]\d*$/.test(id)) && ids.includes(String(userId));
+}
+const sessionUser = accounts.prepare('SELECT user_id FROM sessions WHERE id = ?');
 
 export function registerAndroidPush(sid, token) {
-  if (!sid || typeof token !== 'string' || !/^[A-Za-z0-9_:.-]{20,1024}$/.test(token)) return null;
+  if (!sid || typeof token !== 'string' || !/^[A-Za-z0-9_:.-]{20,1024}$/.test(token) ||
+      !androidPushReady(sessionUser.get(sid)?.user_id)) return null;
   const previous = find.get(sid);
   if (previous?.token === token) return previous.binding;
   // An FCM installation may be re-used after sign-out. A fresh binding prevents
@@ -99,7 +109,7 @@ async function send(device, payload, ttl) {
 }
 
 export function sendAndroidPush(userId, payload, ttl = 3600) {
-  if (!androidPushReady()) return;
+  if (!androidPushReady(userId)) return;
   const devices = accounts.prepare(`
     SELECT d.* FROM android_push_devices d
     JOIN sessions s ON s.id = d.session_id WHERE s.user_id = ?
@@ -111,5 +121,6 @@ export function sendAndroidPush(userId, payload, ttl = 3600) {
 
 export async function testAndroidPush(sid) {
   const d = sid && find.get(sid);
-  return !!(androidPushReady() && d && await send(d, { kind: 'test', tag: 'agram-native-test' }, 60));
+  return !!(d && androidPushReady(sessionUser.get(sid)?.user_id) &&
+    await send(d, { kind: 'test', tag: 'agram-native-test' }, 60));
 }

@@ -439,7 +439,7 @@ app.patch('/api/me', async (req, res) => {
 
 // ---- push notifications (browser / installed web app, even when Agram is closed) ----
 app.put('/api/push/android', (req, res) => {
-  if (!androidPushReady()) return bad(res, 'Agram Android notifications are not configured yet', 503);
+  if (!androidPushReady(req.account.id)) return bad(res, 'Native Android notifications are not enabled for this account yet.', 503);
   const binding = registerAndroidPush(req.account.session_id, req.body?.token);
   return binding ? res.json({ binding }) : bad(res, 'Invalid Android registration');
 });

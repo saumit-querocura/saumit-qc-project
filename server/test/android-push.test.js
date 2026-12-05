@@ -8,6 +8,7 @@ import { join } from 'node:path';
 const dir = mkdtempSync(join(tmpdir(), 'agram-android-push-'));
 process.env.QC_DATA_DIR = dir;
 delete process.env.QC_PUSH;
+delete process.env.QC_ANDROID_FCM_ACCOUNTS;
 process.env.QC_ANDROID_FCM_CREDENTIALS = join(dir, 'test-only.json');
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 writeFileSync(process.env.QC_ANDROID_FCM_CREDENTIALS, JSON.stringify({
@@ -15,7 +16,7 @@ writeFileSync(process.env.QC_ANDROID_FCM_CREDENTIALS, JSON.stringify({
   private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
 }));
 const { accounts, closeAll } = await import('../src/db.js');
-const { registerAndroidPush, testAndroidPush, sendAndroidPush, nativeMessage } = await import('../src/android-push.js');
+const { androidPushReady, registerAndroidPush, testAndroidPush, sendAndroidPush, nativeMessage } = await import('../src/android-push.js');
 const { pushToUser } = await import('../src/push.js');
 const { stopHashing } = await import('../src/hashing.js');
 await import('../src/security.js');
@@ -30,6 +31,12 @@ test('native Android push sends only to the signed-in installation and no messag
   session.run('s3', other);
   const token = 'token-A'.repeat(9);
   const second = 'token-B'.repeat(9);
+  assert.equal(androidPushReady(user), false); // credentials alone do not enable notifications
+  assert.equal(registerAndroidPush('s1', token), null);
+  process.env.QC_ANDROID_FCM_ACCOUNTS = `${user},oops`;
+  assert.equal(androidPushReady(user), false);
+  process.env.QC_ANDROID_FCM_ACCOUNTS = String(user);
+  assert.equal(registerAndroidPush('s3', token), null);
   const binding = registerAndroidPush('s1', token);
   assert.equal(registerAndroidPush('s1', token), binding);
   assert.equal(registerAndroidPush('s2', 'bad'), null);
@@ -68,6 +75,18 @@ test('native Android push sends only to the signed-in installation and no messag
   assert.equal(sent.length, 2);
   assert.ok(sent.every(x => x.data.kind === 'assignment' && x.data.team_id === '7' &&
     x.data.task_id === '8' && !JSON.stringify(x).includes('Private')));
+  // Prior registrations are also gated if the pilot scope changes.
+  sent = [];
+  process.env.QC_ANDROID_FCM_ACCOUNTS = String(other);
+  assert.equal(await testAndroidPush('s1'), false);
+  sendAndroidPush(user, { kind: 'message' });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(sent, []);
+  process.env.QC_ANDROID_FCM_ACCOUNTS = 'all';
+  process.env.QC_PUSH = 'off';
+  assert.equal(androidPushReady(other), false);
+  assert.equal(await testAndroidPush('s1'), false);
+  delete process.env.QC_PUSH;
   const changed = registerAndroidPush('s3', token);
   assert.notEqual(changed, binding);
   assert.equal(await testAndroidPush('s1'), false); // token reassigned, previous account loses it
