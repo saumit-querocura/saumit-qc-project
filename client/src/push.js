@@ -1,14 +1,15 @@
 // Browser / installed web app: register for push so notifications and calls arrive even when Agram is closed.
 import { api, desktop } from './api.js';
+import { isNativeAndroid, registerNativeAndroid, clearNativeAndroid, askNativeAndroid } from './android-notifications.js';
 
 const b64 = (s) => { const pad = '='.repeat((4 - (s.length % 4)) % 4); const raw = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...raw].map((c) => c.charCodeAt(0))); };
-export const pushSupported = () => !desktop && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && (location.protocol === 'https:' || location.hostname === 'localhost');
+export const pushSupported = () => !desktop && !isNativeAndroid() && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && (location.protocol === 'https:' || location.hostname === 'localhost');
 
 /** The marker is UI/delivery preference only, not an authentication or origin decision. */
-export const isAndroidApp = () =>
+export const isAndroidApp = () => isNativeAndroid() || (
   !desktop && typeof window !== 'undefined' &&
   new URLSearchParams(window.location.search).get('source') === 'android-app' &&
-  !!window.matchMedia?.('(display-mode: standalone)').matches;
+  !!window.matchMedia?.('(display-mode: standalone)').matches);
 
 // Classification is routing preference only; sign-in and subscription ownership
 // are still decided by the server. Apple home-screen apps also need this.
@@ -40,6 +41,7 @@ export async function showPushNotification(title, payload) {
 }
 /** Safe to call often: registers the service worker and (if notifications are allowed) this device for push. */
 export async function enablePush() {
+  if (isNativeAndroid()) return (await registerNativeAndroid()) === 'granted';
   if (!pushSupported() || done) return false;
   try {
     const reg = await navigator.serviceWorker.register('./sw.js');
@@ -58,6 +60,7 @@ export async function enablePush() {
 
 /** Ask for notification permission, then register for push. */
 export async function askForNotifications() {
+  if (isNativeAndroid()) return askNativeAndroid();
   if (typeof Notification === 'undefined') return 'unsupported';
   const p = await Notification.requestPermission();
   if (p === 'granted') { done = false; await enablePush(); }
@@ -66,6 +69,7 @@ export async function askForNotifications() {
 
 /** Stop push on this device (when signing out). */
 export async function disablePush() {
+  if (isNativeAndroid()) return clearNativeAndroid();
   try {
     const reg = pushSupported() && await navigator.serviceWorker.getRegistration();
     const sub = reg && await reg.pushManager.getSubscription();

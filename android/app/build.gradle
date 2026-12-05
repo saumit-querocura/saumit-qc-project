@@ -14,15 +14,35 @@ def requiredEnv = { String name ->
     providers.environmentVariable(name).orNull ?: { throw new GradleException("Missing Android signing setting: ${name}") }()
 }
 
+def firebaseProject = providers.environmentVariable('AGRAM_FCM_PROJECT_ID').orElse('').get()
+def firebaseApp = providers.environmentVariable('AGRAM_FCM_APP_ID').orElse('').get()
+def firebaseSender = providers.environmentVariable('AGRAM_FCM_SENDER_ID').orElse('').get()
+def firebaseKey = providers.environmentVariable('AGRAM_FCM_API_KEY').orElse('').get()
+def firebaseReady = [firebaseProject, firebaseApp, firebaseSender, firebaseKey].every { it }
+if ([firebaseProject, firebaseApp, firebaseSender, firebaseKey].any { it } &&
+        !(firebaseReady && firebaseProject ==~ /[a-z][a-z0-9-]{4,29}/ &&
+        firebaseApp ==~ /1:[0-9]+:android:[0-9a-f]+/ && firebaseSender ==~ /[0-9]+/ &&
+        firebaseKey ==~ /[A-Za-z0-9_-]{20,100}/ && firebaseApp.startsWith("1:${firebaseSender}:"))) {
+    throw new GradleException("Invalid or incomplete Agram Firebase Android configuration")
+}
+
 android {
+    buildFeatures { buildConfig = true }
     namespace 'com.querocura.agram'
     compileSdk 36
     buildToolsVersion '36.0.0'
 
     defaultConfig {
         applicationId 'com.querocura.agram'
+        testInstrumentationRunner 'com.querocura.agram.NativeNotificationSmoke'
         minSdk 26
         targetSdk 36
+        buildConfigField 'boolean', 'NATIVE_SHELL', String.valueOf(firebaseReady)
+        buildConfigField 'boolean', 'NATIVE_PUSH', String.valueOf(firebaseReady)
+        buildConfigField 'String', 'FCM_PROJECT', '"' + firebaseProject + '"'
+        buildConfigField 'String', 'FCM_APP', '"' + firebaseApp + '"'
+        buildConfigField 'String', 'FCM_SENDER', '"' + firebaseSender + '"'
+        buildConfigField 'String', 'FCM_API_KEY', '"' + firebaseKey + '"'
         versionName appVersion
         versionCode major * 1000000 + minor * 1000 + patch
     }
@@ -40,6 +60,7 @@ android {
 
     buildTypes {
         debug {
+            if (providers.gradleProperty('agramNativeSmoke').orNull == 'true') buildConfigField 'boolean', 'NATIVE_SHELL', 'true'
             applicationIdSuffix '.preview'
             versionNameSuffix '-preview'
             resValue 'string', 'app_name', 'Agram Preview'
@@ -55,4 +76,7 @@ dependencies {
     // Align Kotlin transitive artifacts from Browser and its AndroidX dependencies.
     implementation platform('org.jetbrains.kotlin:kotlin-bom:2.2.0')
     implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+    implementation 'androidx.webkit:webkit:1.14.0'
+    implementation 'androidx.activity:activity:1.9.0'
+    implementation 'com.google.firebase:firebase-messaging:25.0.1'
 }
