@@ -33,6 +33,10 @@ if (!accounts.prepare('PRAGMA table_info(users)').all().some((c) => c.name === '
   accounts.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
   accounts.exec('UPDATE users SET email_verified = 1');
 }
+// Unlike email_verified, this records proof of inbox access, not migration or a no-mail fallback.
+if (!accounts.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'email_proven_at')) {
+  accounts.exec('ALTER TABLE users ADD COLUMN email_proven_at TEXT');
+}
 if (!accounts.prepare('PRAGMA table_info(teams)').all().some((c) => c.name === 'require_2fa')) accounts.exec('ALTER TABLE teams ADD COLUMN require_2fa INTEGER NOT NULL DEFAULT 0');
 
 // ---- the data key: encrypts secrets in the database and uploaded files on disk ------------------------------
@@ -196,7 +200,7 @@ function useEmailCode(userId, code) {
 /** Confirm the person's email address with the code sent to it. */
 export function verifyEmailCode(userId, code) {
   if (!useEmailCode(userId, code)) return false;
-  accounts.prepare('UPDATE users SET email_verified = 1 WHERE id = ?').run(userId);
+  accounts.prepare('UPDATE users SET email_verified = 1, email_proven_at = ? WHERE id = ?').run(new Date().toISOString(), userId);
   return true;
 }
 export const markEmailVerified = (userId) => accounts.prepare('UPDATE users SET email_verified = 1 WHERE id = ?').run(userId);
@@ -204,7 +208,7 @@ export const markEmailVerified = (userId) => accounts.prepare('UPDATE users SET 
 /** Turn on two-step sign-in by email, after a code sent to the person's own address was entered. */
 export function enableEmailTwoFactor(userId, code) {
   if (!useEmailCode(userId, code)) return false;
-  accounts.prepare('UPDATE users SET mfa_email = 1, email_verified = 1 WHERE id = ?').run(userId);
+  accounts.prepare('UPDATE users SET mfa_email = 1, email_verified = 1, email_proven_at = ? WHERE id = ?').run(new Date().toISOString(), userId);
   return true;
 }
 

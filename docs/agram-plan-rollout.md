@@ -62,11 +62,35 @@ neither deletes files nor rewrites historical role/XP data. Old clients should
 be updated to consume the new bootstrap fields and the disabled Journey
 response before advanced tiers are provisioned.
 
+## Personal workspace access
+
+Each account can create one owner-only Personal space from the workspace chooser.
+It cannot be invited into, and nothing reclassifies an existing workspace.
+Free Personal includes tasks, reminders, calendar, board, notebooks, Journey, and
+a local Focus timer. In a private Personal space, Personal Premium and verified
+Student unlock timeline, adding dependencies, and logging or starting tracked
+time. Downgrading preserves existing earned XP, stored time, and dependencies;
+the owner can stop an existing timer and remove old records.
+
+## Organization features in this release
+
+- Teams Pro, Business, and Enterprise: weekly availability and assigned-estimate
+  views in Insights, plus typed custom fields in the task drawer. Admin and
+  manager capacity edits and admin field definitions are role checked. Field
+  values survive plan changes; archived tasks and unknown estimates are handled
+  distinctly. Both features require an explicitly classified workspace.
+- Teams Pro and higher: a workspace admin can enable a rule to add an existing
+  label or set priority when a task moves to a specific status. Rules are
+  audited, apply only to future moves and pause during downgrades.
+- Business and Enterprise: bulk employee invitation preview, issuance, and
+  revocation in Settings. Individual codes expire after seven days, require
+  mailbox ownership, and add members only. Workspace admins share the codes;
+  Agram does not automatically mail the invitation list.
+
 ## Not yet entitled or launched
 
-The account plan model is not yet a separate one-person workspace onboarding
-flow. Personal view/automation limits, academic group limits, seat definitions,
-billing, custom fields, tier-specific storage/history windows, corporate
+Personal automation limits, academic group limits, seat definitions,
+billing, custom role templates, tier-specific storage/history windows, corporate
 provisioning, contractual support, and every unimplemented capability in the
 commercial roadmap still require independent implementation and qualification.
 Avoid claiming an entitlement is available simply because a proposed tier lists it.

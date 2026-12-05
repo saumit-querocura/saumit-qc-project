@@ -42,7 +42,7 @@ export function verifyToken(token) {
 
 export function publicUser(u) {
   if (!u) return null;
-  const { password_hash, token_version, totp_secret, totp_pending, totp_last_step, recovery_codes, totp_enabled, mfa_email, email_verified, session_id, ...rest } = u;
+  const { password_hash, token_version, totp_secret, totp_pending, totp_last_step, recovery_codes, totp_enabled, mfa_email, email_verified, email_proven_at, session_id, ...rest } = u;
   return { ...rest, active: rest.active === undefined ? true : !!rest.active, ...(email_verified !== undefined ? { email_verified: !!email_verified } : {}), ...(totp_enabled !== undefined ? { two_factor: !!(totp_enabled || mfa_email), two_factor_methods: twoFactorMethods(u), recovery_left: recoveryLeft(u) } : {}) };
 }
 

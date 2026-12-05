@@ -22,7 +22,7 @@ export function personalPlan(userId) {
   const plan = approvedStudent(userId) ? 'student'
     : (accounts.prepare('SELECT plan FROM account_plans WHERE user_id = ?').get(userId)?.plan ?? 'free');
   const premium = plan !== 'free';
-  return { plan, capabilities: { journey: true, time_tracking: premium, task_dependencies: premium } };
+  return { plan, capabilities: { journey: true, timeline: premium, time_tracking: premium, task_dependencies: premium } };
 }
 
 export function workspacePlan() {
@@ -37,6 +37,10 @@ export function workspacePlan() {
     capabilities: {
       journey: plan == null || plan === 'teams',
       workspace_branding: plan !== 'teams',
+      timeline: true,
+      custom_task_fields: ['teams-pro', 'business', 'enterprise'].includes(plan),
+      workload_capacity: ['teams-pro', 'business', 'enterprise'].includes(plan),
+      bulk_onboarding: plan === 'business' || plan === 'enterprise',
       time_tracking: true,
       task_dependencies: true,
     },

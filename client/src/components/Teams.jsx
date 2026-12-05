@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { EmployeeInviteForm } from './BulkOnboarding.jsx';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
 import { Icon, Modal } from './ui.jsx';
@@ -87,6 +88,11 @@ export function TeamGate({ onExit }) {
           </div>
         )}
         {mode === 'create' && <CreateTeamForm onCancel={() => setMode(null)} onDone={opened} create={createTeam} />}
+        {mode === "join" && !pending && <button className="btn ghost sm" onClick={() => setMode("employee")}>Use an employee invite</button>}
+        {mode === "employee" && <>
+          <EmployeeInviteForm onDone={opened} />
+          <button className="btn ghost sm" onClick={() => setMode("join")}>Back to other invites</button>
+        </>}
         {mode === 'join' && <JoinTeamForm initial={pending || ''} onCancel={back} join={joinTeam} onDone={(r) => {
           try { history.replaceState(null, '', location.pathname.replace(/\/join\/[0-9a-f]+/i, '/')); } catch { /* ignore */ }
           toast(r.already ? `You're already in ${r.team.name}` : `Welcome to ${r.team.name}!`, 'success');

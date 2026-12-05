@@ -73,7 +73,35 @@ test('personal spaces are owner-only, idempotent, and separate from existing tea
     name: 'Invitee', email: 'invitee@example.test', password: 'lantern blossom cedar', invite_code: privateCode,
   }, 403);
 
-  await req('POST', '/tasks', owner.token, space, { title: 'Private task', assignee_ids: [owner.user.id] }, 201);
+  const privateTask = await req('POST', '/tasks', owner.token, space, { title: 'Private task', assignee_ids: [owner.user.id] }, 201);
+  const blocker = await req('POST', '/tasks', owner.token, space, { title: 'Private blocker' }, 201);
+  const path = '/tasks/' + privateTask.id;
+  const addDependency = (status) => req('POST', path + '/dependencies', owner.token, space, { blocked_by_id: blocker.id }, status);
+  const logTime = (status) => req('POST', path + '/time', owner.token, space, { minutes: 35 }, status);
+  assert.equal(ownerBootstrap.workspace_plan.capabilities.timeline, false);
+  assert.equal((await addDependency(403)).reason, 'plan_required');
+  assert.equal((await logTime(403)).reason, 'plan_required');
+  assert.equal((await req('POST', path + '/timer/start', owner.token, space, {}, 403)).reason, 'plan_required');
+
+  accounts.prepare(`INSERT INTO account_plans (user_id, plan, updated_at) VALUES (?, 'personal', ?)
+    ON CONFLICT(user_id) DO UPDATE SET plan='personal'`).run(owner.user.id, new Date().toISOString());
+  assert.equal((await req('GET', '/bootstrap', owner.token, space)).workspace_plan.capabilities.timeline, true);
+  await addDependency(201);
+  await logTime(201);
+  await req('POST', path + '/timer/start', owner.token, space, {});
+  accounts.prepare("UPDATE account_plans SET plan='free' WHERE user_id=?").run(owner.user.id);
+  await req('POST', '/timer/stop', owner.token, space, {});
+  const afterDowngrade = await req('GET', path, owner.token, space);
+  assert.ok(afterDowngrade.time_entries.length >= 2, 'existing time logs survive a downgrade');
+  assert.equal(afterDowngrade.blocked_by_tasks[0].id, blocker.id, 'existing dependency survives a downgrade');
+  await req('DELETE', path + '/dependencies/' + blocker.id, owner.token, space, {});
+  await req('DELETE', path + '/time/' + afterDowngrade.time_entries[0].id, owner.token, space, {});
+  const expires = new Date(Date.now() + 86400000).toISOString();
+  accounts.prepare("INSERT INTO student_verifications (user_id,status,verified_until,submitted_at) VALUES (?,'approved',?,?)").run(owner.user.id, expires, new Date().toISOString());
+  assert.equal((await req('GET', '/bootstrap', owner.token, space)).workspace_plan.plan, 'student');
+  await logTime(201);
+  accounts.prepare("UPDATE student_verifications SET verified_until=? WHERE user_id=?").run(new Date(0).toISOString(),owner.user.id);
+  await logTime(403);
   await req('POST', '/tasks', owner.token, space, { title: 'Invalid assignee', assignee_ids: [outsider.user.id] }, 403);
   await req('POST', '/notebooks', owner.token, space, { title: 'Private notes', visibility: 'private' }, 201);
   await req('POST', '/events', owner.token, space, { title: 'Private event', starts_at: '2030-01-01T14:00', ends_at: '2030-01-01T14:30', attendee_ids: [] }, 201);
@@ -81,6 +109,8 @@ test('personal spaces are owner-only, idempotent, and separate from existing tea
   const bootstrap = await req('GET', '/bootstrap', owner.token, shared);
   assert.equal(bootstrap.team.kind, 'team');
   assert.equal(bootstrap.workspace_plan.plan, null);
+  const sharedTask = await req('POST', '/tasks', owner.token, shared, { title: 'Legacy time entry' }, 201);
+  await req('POST', '/tasks/' + sharedTask.id + '/time', owner.token, shared, { minutes: 15 }, 201);
   await req('POST', '/teams/join', outsider.token, null, { code: bootstrap.team.invite_code });
   for (const path of ['/bootstrap', '/tasks', '/events', '/notebooks', '/journey/me']) {
     assert.equal((await req('GET', path, outsider.token, space, undefined, 403)).reason, 'not_member');

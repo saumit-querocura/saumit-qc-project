@@ -7,11 +7,16 @@ import { chime, setFlag } from '../achievements.js';
 import { logoOf } from '../brand.js';
 import FocusMusic from './FocusMusic.jsx';
 
+import { allowsWorkspaceFeature } from '../plan-access.js';
+
 const SESSIONS = [25, 50];
 
 /** Full-screen, distraction-free focus session on one task. Time is tracked on the task. */
 export default function FocusMode({ id, onClose }) {
-  const { tasks, projects, timer, startTimer, stopTimer, updateTask, setOpenTaskId, me, announceAchievements, team } = useStore();
+  const store = useStore();
+  const { tasks, projects, timer, startTimer, stopTimer, updateTask, setOpenTaskId, me, announceAchievements, team } = store;
+  const canTrack = allowsWorkspaceFeature(store, 'time_tracking');
+  const stopTaskTimer = () => { if (canTrack || timer?.task_id === id) return stopTimer().catch(() => {}); };
   const task = tasks[id];
   const [minutes, setMinutes] = useState(() => { try { return Number(localStorage.getItem('qc.focusMinutes')) || 25; } catch { return 25; } });
   const [endsAt, setEndsAt] = useState(null);
@@ -48,7 +53,7 @@ export default function FocusMode({ id, onClose }) {
   useEffect(() => {
     if (!endsAt || finished || now < endsAt) return;
     setFinished(true);
-    stopTimer().catch(() => {});
+    stopTaskTimer();
     chime('achievement');
     setFlag(me.id, 'focus');
     announceAchievements();
@@ -56,7 +61,7 @@ export default function FocusMode({ id, onClose }) {
       if (window.qcDesktop?.notify) window.qcDesktop.notify({ title: 'Focus session complete', body: `Nice! ${minutes} minutes on “${task?.title}”. Take a short break.`, taskId: id });
       else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification('Focus session complete', { body: `${minutes} minutes on “${task?.title}”. Take a short break.` });
     } catch { /* ignore */ }
-  }, [now, endsAt, finished, minutes, task, id, stopTimer]);
+  }, [now, endsAt, finished, minutes, task, id, stopTimer, canTrack, timer?.task_id]);
 
   useEffect(() => {
     const k = (e) => { if (e.key === 'Escape') exit(); };
@@ -74,13 +79,13 @@ export default function FocusMode({ id, onClose }) {
   const start = () => {
     setFinished(false);
     setEndsAt(Date.now() + total);
-    if (timer?.task_id !== id) startTimer(id).catch(() => {});
+    if (canTrack && timer?.task_id !== id) startTimer(id).catch(() => {});
     started.current = true;
   };
-  const pause = () => { setEndsAt(null); stopTimer().catch(() => {}); };
-  const exit = () => { if (running) stopTimer().catch(() => {}); onClose(); };
+  const pause = () => { setEndsAt(null); stopTaskTimer(); };
+  const exit = () => { if (running) stopTaskTimer(); onClose(); };
   const done = async () => {
-    if (running || timer?.task_id === id) await stopTimer().catch(() => {});
+    if (running || timer?.task_id === id) await stopTaskTimer();
     await updateTask(id, { status: 'done' }).catch(() => {});
     onClose();
   };

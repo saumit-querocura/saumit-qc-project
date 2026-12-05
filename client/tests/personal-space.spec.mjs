@@ -35,3 +35,39 @@ test('create a private Personal space on a phone and switch between it and a tea
   await page.getByRole('button', { name: 'Personal space · Private' }).click();
   await expect(switcher).toBeVisible();
 });
+
+test('Free Personal keeps core views and Focus while withholding premium controls', async ({ page, request }) => {
+  await page.setViewportSize({width:390,height:834});
+  const response = await request.post(base + '/api/auth/register', { data: {
+    name: 'Focus Fixture', email: 'personal-' + randomUUID() + '@example.test', password: 'opal mantle fountain',
+  } });
+  const {token,user}=await response.json();
+  const auth={Authorization:'Bearer '+token};
+  const workspace=await request.post(base+'/api/teams/personal',{headers:auth,data:{}});
+  expect(workspace.status()).toBe(201);
+  const {team}=await workspace.json();
+  const taskResponse=await request.post(base+'/api/tasks',{headers:{...auth,'X-Team':String(team.id)},data:{title:'Write a private plan',assignee_ids:[user.id]}});
+  const task=await taskResponse.json();
+  await page.addInitScript(({token,user,team,version})=>{
+    localStorage.setItem('qc.token',token);localStorage.setItem('qc.team',String(team.id));
+    localStorage.setItem('qc.welcomed.'+user.id,'1');localStorage.setItem('qc.seenVersion.'+user.id,version);
+    localStorage.setItem('qc.launchDone.'+team.id,'1');
+  },{token,user,team,version});
+  await page.goto(base+'/app');
+  const nav=page.getByRole('navigation',{name:'Main',exact:true});
+  await nav.getByRole('button',{name:'My work',exact:true}).click();
+  await expect(page.getByRole('group',{name:'View',exact:true})).toBeVisible();
+  await expect(page.locator('button[title="Timeline view"]')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Calendar view',exact:true})).toBeVisible();
+  await page.goto(base+'/app?task='+task.id);
+  const drawer=page.getByRole('dialog',{name:'Task Write a private plan'});
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByTitle('Start timer')).toHaveCount(0);
+  const premiumRequests=[];
+  page.on('request',r=>{if(r.url().includes('/timer/start')) premiumRequests.push(r.url());});
+  await drawer.getByRole('button',{name:'Focus',exact:true}).click();
+  const focus=page.getByRole('dialog',{name:'Focus mode'});
+  await focus.getByRole('button',{name:'Start focusing'}).click();
+  await expect(focus.getByText('Stay with it')).toBeVisible();
+  expect(premiumRequests).toEqual([]);
+});

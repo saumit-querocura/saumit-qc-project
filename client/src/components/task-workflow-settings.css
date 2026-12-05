@@ -1,0 +1,11 @@
+.wf-body { display: grid; gap: 10px; }
+.wf-body p { margin: 0; }
+.wf-rule { border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.wf-rule > summary { cursor: pointer; padding: 10px 12px; }
+.wf-rule > summary > span { float: right; margin-inline-start: 8px; font-size: .8rem; color: var(--muted); }
+.wf-form { display: grid; justify-items: start; gap: 12px; padding: 4px 12px 12px; }
+.wf-fields { border: 0; margin: 0; padding: 0; min-width: 0; width: 100%; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit,minmax(min(145px,100%),1fr)); }
+.wf-fields select { width: 100%; min-width: 0; }
+.wf-toggle { align-self: end; min-height: 32px; display: flex; gap: 6px; align-items: center; }
+.wf-preview { overflow-wrap: anywhere; padding: 9px 11px; border-inline-start: 2px solid var(--accent); font-size: .86rem; }
+.wf-preview strong { display: block; margin-bottom: 3px; }
