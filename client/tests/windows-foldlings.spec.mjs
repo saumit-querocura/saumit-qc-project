@@ -233,8 +233,10 @@ test('Home animates a Folling between spots without adding a click-blocking laye
   await page.goto(base + '/app');
   const home=page.locator('[data-follings-home]');
   await expect(home.locator('[data-folling-nook=greeting]')).toBeVisible();
-  await page.clock.runFor(10000);
+  await expect(home.locator('[data-folling-nook=greeting] .home-folling-arrival')).toHaveAttribute('data-airborne', 'true');
   const runner=page.locator('.folling-travel-layer');
+  // Observe an actual departure, rather than assuming layout settled at t=0.
+  for (let i=0;i<24 && !await runner.count();i++) await page.clock.runFor(900);
   await expect(runner).toHaveCount(1);
   await expect(runner).toHaveCSS('pointer-events','none');
   const rider=runner.locator('.folling-traveler');
