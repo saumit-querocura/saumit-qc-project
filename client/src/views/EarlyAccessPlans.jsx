@@ -112,7 +112,11 @@ function PlanChoices({ plans, value, select, name, disabled }) {
 }
 
 export function EarlyAccessGate({ gate, onSaved, onSignOut }) {
-  const [plan, setPlan] = useState('free');
+  const existing = gate.snapshot?.personal?.plan;
+  const recommended = PERSONAL.some(option => option.id === existing) ? existing : 'free';
+  const [plan, setPlan] = useState(recommended);
+  // The gate can mount while the first check is still loading.
+  useEffect(() => setPlan(recommended), [recommended]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const heading = useRef(null);

@@ -35,6 +35,7 @@ test('real early-access signup chooses Student then switches account and workspa
   const workspace = await request.post(base + '/api/teams', { headers: auth, data: { name: 'Launch workspace' } });
   expect(workspace.status()).toBe(201);
   const { team } = await workspace.json();
+  execFileSync(process.execPath, ['--no-warnings', 'src/plan-operator.js', 'personal', String(user.id), 'personal'], { cwd, env });
   await page.addInitScript(({ id, teamId, version }) => {
     localStorage.setItem('qc.welcomed.' + id, '1');
     localStorage.setItem('qc.seenVersion.' + id, version);
@@ -57,6 +58,7 @@ test('real early-access signup chooses Student then switches account and workspa
   await signIn();
   const gate = page.getByRole('heading', { name:'Choose your personal plan' });
   await expect(gate).toBeVisible();
+  await expect(page.getByRole('radio', { name:/^Personal Premium / })).toBeChecked();
   await page.getByRole('radio', { name:/^Student / }).check();
   await page.getByRole('button', { name:'Continue with this plan' }).click();
 
