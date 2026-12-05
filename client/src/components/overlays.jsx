@@ -230,4 +230,130 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
 
 /** Ctrl+K command palette: jump to any task, view or action. */
 export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
-  const { taskList, setOpenTaskId, set
+  const { taskList, setOpenTaskId, setRoute, projectList, userList, users } = useStore();
+  const [q, setQ] = useState('');
+  const [hl, setHl] = useState(0);
+  // Messages, documents and task descriptions are searched on the server as you type
+  const [remote, setRemote] = useState(null);
+  useEffect(() => {
+    const s = q.trim();
+    if (s.length < 2) { setRemote(null); return undefined; }
+    const t = setTimeout(() => api(`/search?q=${encodeURIComponent(s)}`).then(setRemote).catch(() => {}), 200);
+    return () => clearTimeout(t);
+  }, [q]);
+  const items = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    const nav = [
+      { group: 'Actions', label: 'Create new task', icon: 'plus', run: () => onQuickAdd({}) },
+      { group: 'Actions', label: 'Toggle light / dark theme', icon: 'moon', run: toggleTheme },
+      { group: 'Go to', label: 'Home', icon: 'home', run: () => setRoute({ view: 'home' }) },
+      { group: 'Go to', label: 'My Day: plan today', icon: 'sun', run: () => setRoute({ view: 'myday' }) },
+      { group: 'Go to', label: 'My work', icon: 'user', run: () => setRoute({ view: 'my' }) },
+      { group: 'Go to', label: 'Team board', icon: 'board', run: () => setRoute({ view: 'all' }) },
+      { group: 'Go to', label: 'Insights', icon: 'flag', run: () => setRoute({ view: 'dashboard' }) },
+      { group: 'Go to', label: 'Inbox', icon: 'inbox', run: () => setRoute({ view: 'inbox' }) },
+      { group: 'Go to', label: 'Messages', icon: 'chat', run: () => setRoute({ view: 'messages' }) },
+      { group: 'Go to', label: 'Notebooks', icon: 'book', run: () => setRoute({ view: 'notebooks' }) },
+      { group: 'Go to', label: 'Files: every shared document', icon: 'paperclip', run: () => setRoute({ view: 'files' }) },
+      { group: 'Go to', label: 'Delegated: work I assigned', icon: 'sub', run: () => setRoute({ view: 'delegated' }) },
+      { group: 'Go to', label: 'Digest & standup notes', icon: 'activity', run: () => setRoute({ view: 'digest' }) },
+      { group: 'Go to', label: 'People', icon: 'team', run: () => setRoute({ view: 'team' }) },
+      { group: 'Go to', label: 'Settings', icon: 'settings', run: () => setRoute({ view: 'settings' }) },
+      { group: 'Go to', label: 'Help: how do I…?', icon: 'help', run: () => window.dispatchEvent(new Event('qc:help')) },
+      ...projectList.filter((p) => !p.archived).map((p) => ({ group: 'Projects', label: p.name, dot: p.color, run: () => setRoute({ view: 'project', id: p.id }) })),
+      ...userList.filter((u) => u.active).map((u) => ({ group: 'People', label: `${u.name}'s tasks`, user: u, run: () => setRoute({ view: 'person', id: u.id }) })),
+    ].filter((i) => !s || i.label.toLowerCase().includes(s));
+    const tasks = taskList
+      .filter((t) => !s || t.title.toLowerCase().includes(s) || `#${t.id}` === s || String(t.id) === s)
+      .sort((a, b) => (a.status === 'done') - (b.status === 'done') || b.updated_at.localeCompare(a.updated_at))
+      .slice(0, s ? 30 : 8)
+      .map((t) => ({ group: 'Tasks', label: t.title, task: t, run: () => setOpenTaskId(t.id) }));
+    const seen = new Set(tasks.map((t) => t.task.id));
+    const more = (remote?.tasks || []).filter((t) => !seen.has(t.id)).map((t) => ({ group: 'Tasks', label: t.title, task: t, hint: 'matched in the description', run: () => setOpenTaskId(t.id) }));
+    const msgs = (remote?.messages || []).map((m) => ({ group: 'Messages', icon: 'chat', label: `${users[m.user_id]?.name?.split(' ')[0] || 'Someone'}: ${m.body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1')}`, run: () => setRoute({ view: 'messages', id: m.conversation_id }) }));
+    const files = (remote?.files || []).map((f) => ({ group: 'Files', icon: 'paperclip', label: f.name, hint: f.task_title ? `on “${f.task_title}”` : 'in a chat', run: () => (f.task_id ? setOpenTaskId(f.task_id) : setRoute({ view: 'messages', id: f.conversation_id })) }));
+    const pages = (remote?.pages || []).map((p) => ({ group: 'Notebook pages', icon: 'book', label: `${p.icon || '📄'} ${p.title || 'Untitled'}`, hint: `${p.nb_icon} ${p.nb_title}`, run: () => setRoute({ view: 'notebooks', id: p.notebook_id, page: p.id }) }));
+    return s ? [...tasks, ...more, ...pages, ...msgs, ...files, ...nav] : [...nav.slice(0, 8), ...tasks];
+  }, [q, taskList, projectList, userList, onQuickAdd, setRoute, setOpenTaskId, toggleTheme, remote, users]);
+
+  useEffect(() => setHl(0), [q]);
+  const go = (i) => { onClose(); i.run(); };
+  let lastGroup = null;
+  return (
+    createPortal(
+    <div className="modal-wrap">
+      <div className="scrim" onClick={onClose} />
+      <div className="modal palette" role="dialog" aria-label="Command palette">
+        <input autoFocus className="input" placeholder="Search tasks, notes, messages, files, people or actions…" value={q} onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') onClose();
+            if (e.key === 'ArrowDown') { e.preventDefault(); setHl((h) => Math.min(h + 1, items.length - 1)); }
+            if (e.key === 'ArrowUp') { e.preventDefault(); setHl((h) => Math.max(h - 1, 0)); }
+            if (e.key === 'Enter' && items[hl]) go(items[hl]);
+          }} />
+        <div className="opts">
+          {items.map((i, idx) => {
+            const header = i.group !== lastGroup ? <div className="group">{i.group}</div> : null;
+            lastGroup = i.group;
+            return (
+              <div key={idx}>
+                {header}
+                <button className={`opt ${idx === hl ? 'hl' : ''}`} onMouseEnter={() => setHl(idx)} onClick={() => go(i)}
+                  ref={(el) => idx === hl && el?.scrollIntoView({ block: 'nearest' })}>
+                  {i.icon && <Icon name={i.icon} size={15} />}
+                  {i.dot && <i className="dot" style={{ background: i.dot }} />}
+                  {i.user && <Avatar user={i.user} size={20} />}
+                  {i.task && <i className="dot" style={{ background: STATUS[i.task.status].color, borderRadius: '50%' }} />}
+                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.label}</span>
+                  {i.task && <>
+                    <PriorityBadge priority={i.task.priority} showLabel={false} />
+                    <span className="hint">#{i.task.id}{i.task.assignee_ids[0] ? ` · ${users[i.task.assignee_ids[0]]?.name.split(' ')[0]}` : ''}</span>
+                  </>}
+                  {i.hint && <span className="hint" style={{ flex: 'none' }}>{i.hint}</span>}
+                </button>
+              </div>
+            );
+          })}
+          {!items.length && <div className="empty">Nothing found for “{q}”</div>}
+        </div>
+      </div>
+    </div>,
+    document.body,
+    )
+  );
+}
+
+export function ProjectModal({ project, onClose }) {
+  const { saveProject, deleteProject, isAdmin, setRoute, tasks } = useStore();
+  const [p, setP] = useState(project || { name: '', description: '', color: '#0e8f83' });
+  const save = async () => {
+    if (!p.name.trim()) return;
+    const out = await saveProject(p).catch(() => null);
+    if (out) { onClose(); if (!project) setRoute({ view: 'project', id: out.id }); }
+  };
+  return (
+    <Modal title={project ? 'Edit project' : 'New project'} onClose={onClose}
+      footer={<>
+        {project && <button className="btn" style={{ marginRight: 'auto' }} onClick={() => saveProject({ ...project, archived: !project.archived }).then(onClose)}><Icon name="archive" size={14} />{project.archived ? 'Restore' : 'Archive'}</button>}
+        {project && isAdmin && <button className="btn danger" onClick={async () => {
+          const count = Object.values(tasks).filter((t) => t.project_id === project.id).length;
+          const choice = await confirmDelete({
+            title: 'Delete this project permanently?',
+            what: project.name,
+            options: [
+              { value: 'keep', label: `Keep its ${count} task${count === 1 ? '' : 's'}`, hint: 'They stay in All tasks, without a project', removes: ['The project, its description and notes'] },
+              { value: 'all', label: `Delete its ${count} task${count === 1 ? '' : 's'} too`, hint: 'Everything in the project is erased', removes: ['The project, its description and notes', count === 1 ? 'Its task, with subtasks, comments, checklist and time' : `All ${count} tasks, with their subtasks, comments, checklists and time`] },
+            ],
+          });
+          if (choice) deleteProject(project.id, choice === 'all').then(() => { onClose(); setRoute({ view: 'all' }); }).catch(() => {});
+        }}>Delete</button>}
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn primary" onClick={save} disabled={!p.name.trim()}>{project ? 'Save' : 'Create project'}</button>
+      </>}>
+      <label className="field">Name<input autoFocus className="input" value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && save()} placeholder="e.g. Patient onboarding" /></label>
+      <label className="field">Description<textarea className="textarea" value={p.description} onChange={(e) => setP({ ...p, description: e.target.value })} placeholder="What is this project about?" /></label>
+      <div className="field">Colour<Swatches value={p.color} onChange={(color) => setP({ ...p, color })} /></div>
+    </Modal>
+  );
+}
+
