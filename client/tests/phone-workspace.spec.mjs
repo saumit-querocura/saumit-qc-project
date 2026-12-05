@@ -494,14 +494,16 @@ test('Foldlings visit quietly on phone pages, respect focus and keep a shared co
   const nav = page.getByRole('navigation', { name: 'Main', exact: true });
   const perch = page.locator('.foldling-perch');
   const quote = perch.locator('.foldling-quote');
+  await expect(page.locator('.home-foldling-stop [data-character-name=Veylo]')).toBeVisible();
   await nav.getByRole('button', { name: 'My work', exact: true }).tap();
-  await expect(perch.locator('[data-character=sprig]')).toBeVisible();
+  await expect(perch).toHaveAttribute('data-foldling-room', 'my');
+  await expect(perch.locator('[data-character=orbit]')).toBeVisible();
   await expect(quote).toHaveCount(0);
   const header = page.locator('.topbar');
   expect(await fits(page, '.list-panel > .empty')).toBeTruthy();
   const before = await header.evaluate(el => el.getBoundingClientRect().height);
   await page.clock.fastForward(12000);
-  await expect(quote).toContainText('Mimri');
+  await expect(quote).toContainText('Veylo');
   await expect(perch.locator('svg')).toHaveCSS('animation-name', 'foldling-gesture');
   expect(await header.evaluate(el => el.getBoundingClientRect().height)).toBeCloseTo(before, 0);
   expect(await fits(page, '.foldling-quote')).toBeTruthy();
@@ -512,7 +514,7 @@ test('Foldlings visit quietly on phone pages, respect focus and keep a shared co
   await expect(quote).toHaveCount(0);
   await page.keyboard.press('Escape');
   await nav.getByRole('button', { name: 'Messages' }).tap();
-  await expect(perch.locator('[data-character=pip]')).toBeVisible();
+  await expect(perch.locator('[data-character=orbit]')).toBeVisible();
   await page.clock.fastForward(15000);
   await expect(quote).toHaveCount(0);
 
@@ -523,12 +525,20 @@ test('Foldlings visit quietly on phone pages, respect focus and keep a shared co
   await search.blur();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.clock.fastForward(14000);
-  await expect(quote).toContainText('Pelliko');
+  await expect(quote).toBeVisible();
+  await expect(perch.locator('svg')).not.toHaveAttribute('data-character-name', 'Veylo');
   await expect(perch.locator('svg')).toHaveCSS('animation-name', 'none');
-  const pipLine = await quote.textContent();
-  await page.clock.fastForward(76000);
-  await expect(quote).toContainText('Pelliko');
-  await expect(quote).not.toHaveText(pipLine);
+  const firstVisitor = await perch.locator('svg').getAttribute('data-character-name');
+  const previousLine = await quote.locator('span').textContent();
+  await page.clock.fastForward(69000);
+  await expect(quote).toBeVisible();
+  await expect(perch.locator('svg')).not.toHaveAttribute('data-character-name', firstVisitor);
+  await expect(quote.locator('span')).not.toHaveText(previousLine);
+  // The second guest stays as we step into another room.
+  const carry = await perch.locator('svg').getAttribute('data-character-name');
+  await nav.getByRole('button', { name:'My work' }).tap();
+  await expect(perch.locator('svg')).toHaveAttribute('data-character-name', carry);
+  await expect(quote).toHaveCount(0);
   await page.setViewportSize({ width: 1250, height: 800 });
   await expect(perch).not.toBeVisible();
   await page.setViewportSize({ width: 320, height: 740 });
@@ -548,6 +558,8 @@ test('Foldling idle turns are visible-only, take turns and pause out of the way'
   await page.addInitScript(() => { Math.random = () => .9999; });
   await page.clock.install();
   await page.goto(base + '/app');
+  // Keep these animation-specific assertions scoped to the permanent board actors.
+  await page.addStyleTag({content:'.foldling-perch { display:none !important; }'});
   const nav = page.getByRole('navigation', { name: 'Main', exact: true });
   await nav.getByRole('button', { name: 'More' }).tap();
   await page.getByRole('dialog', { name: 'Explore workspace' }).getByRole('button', { name: 'Team board', exact: true }).tap();
@@ -584,12 +596,14 @@ test('Foldling portraits stay distinct in the actual phone workspace', async ({ 
   await page.setViewportSize({ width: 320, height: 740 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await init(page, request);
+  await page.addInitScript(() => { Math.random = () => .9999; });
+  await page.clock.install();
   await page.goto(base + '/app');
   const nav = page.getByRole('navigation', { name: 'Main', exact: true });
   const portraits = new Set();
   const silhouettes = new Set();
   async function face(name, stageName, bodyId) {
-    const avatar = page.locator(`.orbit-buddy[data-character=${name}]:visible`).first();
+    const avatar = page.locator(`.foldling-perch .orbit-buddy[data-character=${name}]:visible`).first();
     const visible = avatar.locator('.foldling-face');
     await expect(visible).toBeVisible();
     await expect(visible).toHaveAttribute('data-face', name);
@@ -607,21 +621,18 @@ test('Foldling portraits stay distinct in the actual phone workspace', async ({ 
     portraits.add(d);
     await expect(visible.locator('.foldling-cheek')).toHaveCount(2);
   }
-  const go = async label => {
-    await nav.getByRole('button', { name: 'More' }).tap();
-    await page.getByRole('dialog', { name: 'Explore workspace' }).getByRole('button', { name: label, exact: true }).tap();
-  };
   await nav.getByRole('button', { name:'My work' }).tap();
-  await face('sprig', 'Mimri', 'seed-coat');
-  await nav.getByRole('button', { name:'Messages' }).tap();
-  await face('pip', 'Pelliko', 'courier-suit');
-  await go('Events');
+  await page.clock.fastForward(12000);
+  await expect(page.locator('.foldling-quote')).toContainText('Veylo');
   await face('orbit', 'Veylo', 'moon-suit');
-  await go('Team board');
-  await face('stack', 'Brackit', 'book-jacket');
-  await expect(page.locator('.foldling-face[data-face=stack] .foldling-frames').first()).toBeVisible();
-  await go('Achievements');
-  await face('comet', 'Zivelle', 'ribbon-suit');
+  for (const [key, name, body] of [
+    ['comet', 'Zivelle', 'ribbon-suit'], ['stack', 'Brackit', 'book-jacket'],
+    ['pip', 'Pelliko', 'courier-suit'], ['sprig', 'Mimri', 'seed-coat']
+  ]) {
+    await page.clock.fastForward(69000);
+    await expect(page.locator('.foldling-quote')).toContainText(name);
+    await face(key, name, body);
+  }
   expect(portraits.size).toBe(5);
   expect(silhouettes.size).toBe(5);
 });
@@ -634,7 +645,8 @@ test('Brackit’s signature move runs separate body, eye and paper beats', async
   await page.goto(base + '/app');
   await page.getByRole('navigation', { name:'Main', exact:true }).getByRole('button', { name:'More' }).tap();
   await page.getByRole('dialog', { name:'Explore workspace' }).getByRole('button', { name:'Team board', exact:true }).tap();
-  const portrait = page.locator('.foldling-perch [data-character-name=Brackit]');
+  await page.addStyleTag({content:'.foldling-perch { display:none !important; }'});
+  const portrait = page.locator('.task-board-view [data-character-name=Brackit]:visible').first();
   await expect(portrait).toBeVisible();
   await portrait.evaluate(el => new Promise(resolve => {
     const observer = new IntersectionObserver(([entry]) => {

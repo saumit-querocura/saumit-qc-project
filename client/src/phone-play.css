@@ -253,3 +253,36 @@
     65% { transform: rotate(calc(-.35 * var(--fold-tilt))); }
   }
 }
+
+/* The same visitor has a proper place to land on Home without moving the greeting. */
+.home-foldling-stop { display:none; }
+.foldling-arrival { display:block; min-width:0; }
+@media (max-width:820px) and (min-height:550px) {
+  :root:not([data-no-playful],[data-simple]) .home-foldling-stop:not(:empty) {
+    display:flex;
+    min-height:52px;
+    align-items:center;
+    justify-content:flex-end;
+    padding-inline:11px;
+    gap:6px;
+    border:1px solid var(--line);
+    border-radius:13px;
+    background:linear-gradient(105deg, var(--surface), color-mix(in srgb,var(--accent) 7%,var(--surface)));
+  }
+  :root:not([data-no-playful],[data-simple]) .home-foldling-stop .foldling-perch { width:min(100%,260px); }
+  .home-foldling-stop .foldling-quote { inset-inline-start:auto; max-width:calc(100% - 51px); }
+  .home-foldling-stop .foldling-note .orbit-buddy { width:47px; }
+  .foldling-stop-label { flex:none; display:grid; gap:2px; color:var(--text); }
+  .foldling-stop-label small { font-size:calc(8px * var(--fs,1)); font-weight:750; letter-spacing:.11em; color:var(--muted); }
+  .foldling-stop-label b { font-size:calc(11px * var(--fs,1)); }
+}
+@media (max-width:820px) and (min-height:550px) and (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :root:not([data-reduce-motion],[data-no-playful],[data-simple]) .foldling-arrival {
+    animation: tiny-landing 420ms cubic-bezier(.19,.74,.29,1.11) both;
+  }
+}
+@keyframes tiny-landing {
+  0% { opacity:.18; transform:translate(6px,-3px); }
+  68% { opacity:1; transform:translate(-1px,1px); }
+  100% { opacity:1; transform:none; }
+}
