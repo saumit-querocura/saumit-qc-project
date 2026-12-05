@@ -60,11 +60,34 @@
 .sidebar .sidebar-foot {
   flex: none;
   margin: 0;
-  min-height: 50px;
-  gap: 6px;
+  display: grid;
+  gap: 5px;
   padding: 8px 2px 1px;
   border-color: var(--rail-rule);
 }
+.sidebar-settings {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--rail-rule);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sidebar-text);
+  font-size: calc(13px * var(--fs, 1));
+  font-weight: 600;
+  text-align: start;
+}
+.sidebar-settings > svg { flex: none; }
+.sidebar-settings:hover { background: var(--sidebar-hover); }
+.sidebar-settings[aria-current='page'] {
+  background: color-mix(in srgb, var(--studio-sun) 15%, var(--sidebar-bg));
+  box-shadow: inset 3px 0 var(--studio-sun);
+}
+.sidebar-settings[aria-current='page'] > svg { color: var(--studio-sun); }
+.sidebar-account { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .sidebar-profile { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 3px 4px; border: 0; border-radius: 8px; background: transparent; color: var(--sidebar-text); text-align: left; }
 .sidebar-profile:hover { background: var(--sidebar-hover); }
 .sidebar-profile .who b { color: var(--sidebar-text); }

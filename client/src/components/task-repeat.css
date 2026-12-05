@@ -1,0 +1,6 @@
+.rep-settings { display: grid; min-width: 0; gap: 6px; justify-items: start; }
+.rep-settings .prow { width: 100%; }
+.rep-editor { display: grid; gap: 8px; width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 9px; }
+.rep-editor input { width: 100%; min-width: 0; }
+.rep-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.rep-notice { margin: 0; overflow-wrap: anywhere; }

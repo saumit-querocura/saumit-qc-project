@@ -15,6 +15,7 @@ import { audit } from './services.js';
 import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dropFromTeam } from './realtime.js';
 import { hydrate, broadcastTask } from './services.js';
 import tasksRouter from './routes/tasks.js';
+import auditReportRouter from './routes/audit-report.js';
 import taskFieldsRouter from './routes/task-fields.js';
 import capacityRouter from './routes/capacity.js';
 import taskWorkflowRouter from './routes/task-workflow.js';
@@ -657,6 +658,7 @@ registerBulkOnboardingRecipient(app, { teamList, teamsOf, maxTeams: MAX_TEAMS_PE
 
 // ---- everything below runs inside the chosen team (X-Team header) -----------
 app.use('/api', teamScope);
+app.use('/api/admin/audit-report', auditReportRouter);
 app.use('/api/workload-capacity', capacityRouter);
 registerBulkOnboardingAdmin(app);
 

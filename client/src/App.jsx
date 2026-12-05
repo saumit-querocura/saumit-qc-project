@@ -440,12 +440,18 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
         <a className="nav-item website-link" href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Visit Agram website <span aria-hidden="true">↗</span></a>
       </nav>
       <div className="sidebar-foot">
-        <button className="sidebar-profile" onClick={() => setRoute({ view: 'settings' })} title="Settings" aria-label={`Settings for ${me.name}`}>
-          <Avatar user={me} size={32} />
-          <span className="who"><b>{me.name}</b><small>{me.role}</small></span>
+        <button type="button" className="sidebar-settings" aria-current={route.view === 'settings' ? 'page' : undefined}
+          onClick={() => setRoute({ view: 'settings' })}>
+          <Icon name="settings" size={17} /> <span>Settings</span>
         </button>
-        <button className="icon-btn-dark" onClick={toggleTheme} title="Toggle theme"><Icon name="moon" size={16} /></button>
-        <button className="icon-btn-dark" onClick={signOut} title="Sign out"><Icon name="logout" size={16} /></button>
+        <div className="sidebar-account">
+          <button className="sidebar-profile" onClick={() => setRoute({ view: 'settings' })} title="Open profile settings" aria-label={`Settings for ${me.name}`}>
+            <Avatar user={me} size={32} />
+            <span className="who"><b>{me.name}</b><small>{me.role}</small></span>
+          </button>
+          <button className="icon-btn-dark" onClick={toggleTheme} title="Toggle theme"><Icon name="moon" size={16} /></button>
+          <button className="icon-btn-dark" onClick={signOut} title="Sign out"><Icon name="logout" size={16} /></button>
+        </div>
       </div>
     </aside>
   );

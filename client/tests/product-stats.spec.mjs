@@ -133,7 +133,7 @@ test('product stats are private, show historical data honestly, and count websit
   },{token:stranger});
   expect(caps.allowed).toBe(false);
   await expect(otherPage.locator('.topbar').getByRole('button',{name:'Open product analytics'})).toHaveCount(0);
-  await otherPage.locator('.sidebar-foot').getByTitle('Settings',{exact:true}).last().click();
+  await otherPage.locator('.sidebar-foot').getByRole('button',{name:'Settings',exact:true}).click();
   await expect(otherPage.getByRole('button',{name:'Open product stats'})).toHaveCount(0);
   await otherPage.close();
 });

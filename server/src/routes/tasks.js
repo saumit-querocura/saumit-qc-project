@@ -5,6 +5,7 @@ import { allowedDelegates, assertDelegation, workspacePlan } from '../plans.js';
 import { awardTaskCompletion, awardTeamPlayer, awardDailyPlan, recordPausedCompletion, recordPausedFocus } from '../journey.js';
 import { sweepFiles } from './collab.js';
 import { applyTaskWorkflow } from '../task-workflow.js';
+import { nextWeeklyRepeat, validWeekInterval } from '../task-repeat.js';
 import {
   hydrate, getTask, getTaskDetail, logActivity, notify, taskAudience, setAssignees, setLabels,
   createsCycle, userName, extractMentions, addPeriod, broadcastTask, delegatorsOf,
@@ -15,7 +16,7 @@ const r = Router();
 const STATUSES = ['backlog', 'todo', 'in_progress', 'review', 'done'];
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 const STATUS_LABEL = { backlog: 'Backlog', todo: 'To do', in_progress: 'In progress', review: 'In review', done: 'Done' };
-const EDITABLE = ['archived_at', 'title', 'description', 'status', 'priority', 'project_id', 'parent_id', 'start_date', 'due_date', 'estimate_hours', 'recurrence', 'position', 'progress', 'start_time', 'due_time', 'due_reminders'];
+const EDITABLE = ['archived_at', 'title', 'description', 'status', 'priority', 'project_id', 'parent_id', 'start_date', 'due_date', 'estimate_hours', 'recurrence', 'repeat_weeks', 'position', 'progress', 'start_time', 'due_time', 'due_reminders'];
 /** Reminders before the deadline that people can switch on, in minutes before it. */
 export const DUE_REMINDERS = [240, 60, 30, 5];
 const cleanReminders = (v) => JSON.stringify([...new Set(v.map(Number))].sort((a, b) => b - a));
@@ -35,6 +36,9 @@ function validate(body, partial) {
   if ('status' in body && !STATUSES.includes(body.status)) return 'Unknown status';
   if ('priority' in body && !PRIORITIES.includes(body.priority)) return 'Unknown priority';
   if ('recurrence' in body && body.recurrence && !['daily', 'weekly', 'monthly', 'quarterly', 'yearly'].includes(body.recurrence)) return 'Unknown repeat option';
+  if (body.repeat_weeks != null && !validWeekInterval(body.repeat_weeks)) return 'Choose a whole interval from 2 to 52 weeks';
+  if (body.repeat_weeks != null && body.recurrence) return 'Choose either an interval or a basic repeat';
+
   for (const k of ['due_date', 'start_date']) {
     if (body[k] && !/^\d{4}-\d{2}-\d{2}$/.test(body[k])) return `Invalid ${k.replace('_', ' ')}`;
   }
@@ -46,6 +50,25 @@ function validate(body, partial) {
   if ('progress' in body && body.progress !== null && !(Number.isInteger(body.progress) && body.progress >= 0 && body.progress <= 100)) return 'Progress must be a whole number from 0 to 100';
   if ('due_reason' in body && String(body.due_reason || '').length > 500) return 'Keep the reason under 500 characters';
   if ('due_reminders' in body && !(Array.isArray(body.due_reminders) && body.due_reminders.length <= DUE_REMINDERS.length && body.due_reminders.every((m) => DUE_REMINDERS.includes(Number(m))))) return 'Choose reminders from 4 hours, 1 hour, 30 minutes or 5 minutes before the deadline';
+  return null;
+}
+
+// Settings updates opt into one repeat mode atomically. Leaving the old column
+// null prevents an older server from silently turning the interval into weekly repeats.
+function normalizeRepeat(body) {
+  if (body.repeat_weeks != null) body.recurrence = null;
+  else if ('recurrence' in body) body.repeat_weeks = null;
+}
+
+function repeatIssue(body, before = {}) {
+  if (body.repeat_weeks != null && !workspacePlan().capabilities.advanced_repeat) {
+    return { error: 'Custom intervals require Personal Premium, verified Student, or Teams Pro and above.', code: 403 };
+  }
+  const active = { ...before, ...body };
+  const scheduleEdited = ['repeat_weeks', 'start_date', 'due_date'].some(key => key in body);
+  if (active.repeat_weeks != null && scheduleEdited && !nextWeeklyRepeat(active, localDay())) {
+    return { error: 'Choose valid start and due dates that the repeating task can continue from.', code: 400 };
+  }
   return null;
 }
 
@@ -95,14 +118,17 @@ r.post('/', (req, res) => {
     const existing = db.prepare('SELECT id FROM tasks WHERE client_key = ?').get(clientKey);
     if (existing) return res.status(200).json(getTask(existing.id));
   }
+  normalizeRepeat(b);
+  const issue = repeatIssue(b);
+  if (issue) return bad(res, issue.error, issue.code);
   const status = b.status || 'todo';
   const maxPos = db.prepare('SELECT COALESCE(MAX(position), 0) p FROM tasks WHERE status = ?').get(status).p;
   const id = tx(() => {
-    const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, parent_id, creator_id, start_date, due_date, estimate_hours, recurrence, position, completed_at, client_key)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, parent_id, creator_id, start_date, due_date, estimate_hours, recurrence, position, completed_at, client_key, repeat_weeks)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       String(b.title).trim(), b.description || '', status, b.priority || 'medium', b.project_id || null, b.parent_id || null,
       req.user.id, b.start_date || null, b.due_date || null, b.estimate_hours ?? null, b.recurrence || null, maxPos + 1024,
-      status === 'done' ? now() : null, clientKey
+      status === 'done' ? now() : null, clientKey, b.repeat_weeks ?? null
     );
     const id = Number(info.lastInsertRowid);
     if (status === 'done') recordPausedCompletion(id);
@@ -147,6 +173,16 @@ r.post('/bulk', (req, res) => {
     const before = db.prepare('SELECT user_id FROM task_assignees WHERE task_id = ?');
     for (const id of ids) assertDelegation(changes.assignee_ids, req.user.id, before.all(Number(id)).map(x => x.user_id));
   }
+  normalizeRepeat(changes);
+  // Validate repeat schedule for every target before any writes (bulk otherwise
+  // skips failed tasks; a plan denial should not look like a successful update).
+  const getBefore = db.prepare('SELECT * FROM tasks WHERE id = ?');
+  for (const id of ids) {
+    const before = getBefore.get(Number(id));
+    if (!before) continue;
+    const issue = repeatIssue(changes, before);
+    if (issue) return bad(res, issue.error, issue.code);
+  }
   const results = ids.map((id) => applyPatch(Number(id), changes, req.user)).filter((x) => !x.error);
   remindersMayHaveChanged(changes);
   res.json(results.map((x) => x.task));
@@ -162,6 +198,8 @@ r.get('/:id', (req, res) => {
 function applyPatch(id, b, user) {
   const before = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
   if (!before) return { error: 'Task not found', code: 404 };
+  const issue = repeatIssue(b, before);
+  if (issue) return issue;
   const priorRisk = b.status === 'done' && before.status !== 'done' ? getTask(id)?.risk_score || 0 : 0;
 
   if (b.status === 'done' && before.status !== 'done') {
@@ -205,7 +243,7 @@ function applyPatch(id, b, user) {
     if ('progress' in b && (b.progress ?? null) !== (before.progress ?? null)) {
       logActivity(id, user.id, 'progress', { from: before.progress, to: b.progress });
     }
-    for (const k of ['title', 'status', 'priority', 'project_id', 'estimate_hours', 'recurrence', 'description']) {
+    for (const k of ['title', 'status', 'priority', 'project_id', 'estimate_hours', 'recurrence', 'repeat_weeks', 'description']) {
       if (k in b && (b[k] ?? null) !== (before[k] ?? null) && !(b[k] === '' && before[k] == null)) {
         logActivity(id, user.id, 'changed', { field: k, from: k === 'description' ? undefined : before[k], to: k === 'description' ? undefined : b[k] });
       }
@@ -244,18 +282,28 @@ function applyPatch(id, b, user) {
         }
         // Recurring task: spawn the next occurrence
         const cur = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
-        if (cur.recurrence) {
-          const base = cur.due_date || localDay();
-          const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, creator_id, start_date, due_date, estimate_hours, recurrence, position)
-            VALUES (?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?)`).run(cur.title, cur.description, cur.priority, cur.project_id, cur.creator_id,
-            cur.start_date ? addPeriod(cur.start_date, cur.recurrence) : null, addPeriod(base, cur.recurrence), cur.estimate_hours, cur.recurrence, cur.position);
+        let nextDates = null;
+        if (cur.repeat_weeks != null) {
+          const allowed = workspacePlan().capabilities.advanced_repeat;
+          nextDates = allowed ? nextWeeklyRepeat(cur, localDay()) : null;
+          if (!nextDates) logActivity(id, user.id, 'repeat_paused', { reason: allowed ? 'schedule' : 'plan', weeks: cur.repeat_weeks });
+        } else if (cur.recurrence) {
+          nextDates = {
+            startDate: cur.start_date ? addPeriod(cur.start_date, cur.recurrence) : null,
+            dueDate: addPeriod(cur.due_date || localDay(), cur.recurrence),
+          };
+        }
+        if (nextDates) {
+          const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, creator_id, start_date, due_date, estimate_hours, recurrence, position, repeat_weeks)
+            VALUES (?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(cur.title, cur.description, cur.priority, cur.project_id, cur.creator_id,
+            nextDates.startDate, nextDates.dueDate, cur.estimate_hours, cur.recurrence, cur.position, cur.repeat_weeks);
           spawned = Number(info.lastInsertRowid);
           // The next one keeps its times of day and its reminders
           db.prepare('UPDATE tasks SET start_time = ?, due_time = ?, due_reminders = ? WHERE id = ?').run(cur.start_time, cur.due_time, cur.due_reminders || '[]', spawned);
           const assignees = db.prepare('SELECT user_id FROM task_assignees WHERE task_id = ?').all(id).map((a) => a.user_id);
           setAssignees(spawned, allowedDelegates(assignees, user.id), user.id);
           setLabels(spawned, db.prepare('SELECT label_id FROM task_labels WHERE task_id = ?').all(id).map((l) => l.label_id));
-          db.prepare('UPDATE tasks SET recurrence = NULL WHERE id = ?').run(id);
+          db.prepare('UPDATE tasks SET recurrence = NULL, repeat_weeks = NULL WHERE id = ?').run(id);
           logActivity(spawned, user.id, 'created', { title: cur.title, recurring_from: id });
         }
       }
@@ -276,6 +324,7 @@ r.patch('/:id', (req, res) => {
   const err = validate(b, true);
   if (err) return bad(res, err);
   if ('due_reminders' in b) b.due_reminders = cleanReminders(b.due_reminders);
+  normalizeRepeat(b);
   const out = applyPatch(Number(req.params.id), b, req.user);
   if (out.error) return bad(res, out.error, out.code || 400);
   remindersMayHaveChanged(b);

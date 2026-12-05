@@ -16,6 +16,11 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.14': [
+    ['settings', 'Find Settings directly in the sidebar, with clearer sections for your account and workspace'],
+    ['clock', 'Set a custom repeat every 2–52 weeks on eligible plans'],
+    ['lock', 'Business and Enterprise admins can filter audit reports and download matching records'],
+  ],
   '2.17.13': [
     ['home', 'Create a private Personal space without joining a team'],
     ['activity', 'Teams Pro and above get weekly capacity, custom task fields, and status-triggered rules'],

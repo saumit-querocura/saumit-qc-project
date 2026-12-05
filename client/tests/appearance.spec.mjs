@@ -43,7 +43,7 @@ test('Light is the softer default, and choices follow the account without leakin
     return { ctx, page };
   }
   async function settings(page) {
-    await page.locator('.sidebar-foot').getByTitle('Settings',{exact:true}).last().click();
+    await page.locator('.sidebar-foot').getByRole('button',{name:'Settings',exact:true}).click();
     const mode = page.getByRole('group',{name:'Color mode'});
     await expect(mode).toBeVisible();
     return mode;
