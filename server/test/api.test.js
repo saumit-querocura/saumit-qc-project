@@ -755,50 +755,87 @@ test('schedule risk follows elapsed time and progress', async () => {
   assert.equal(ok.data.risk, null, 'work caught up with the elapsed schedule');
 });
 
-test('push: devices register, and people without Agram open get notified (messages, tasks, calls)', async () => {
+test('push: devices register, and people without Agram open get notified (messages, tasks, calls)', async (t) => {
   assert.match((await call('cy', 'GET', '/push/key', undefined, null)).data.key, /^[A-Za-z0-9_-]{60,}$/);
   assert.equal((await call('cy', 'POST', '/push/subscribe', { subscription: { endpoint: 'http://evil', keys: {} } }, null)).status, 400);
   assert.equal((await call('cy', 'POST', '/push/subscribe', { subscription: { endpoint: 'https://push.example.com/abc', keys: { p256dh: 'x', auth: 'y' } } }, null)).status, 200);
   const log = path.join(dataDir, 'push.log');
   fs.writeFileSync(log, '');
-  const pushed = () => fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
-  // Cy has nothing open: an assignment and a chat message both reach her as system notifications
-  await call('ada', 'POST', '/tasks', { title: 'Push me', assignee_ids: [ids.cy] });
-  const dm = (await call('ada', 'POST', '/conversations', { user_ids: [ids.cy] })).data;
-  await call('ada', 'POST', `/conversations/${dm.id}/messages`, { body: 'Are you there?' });
-  let got = pushed().filter((p) => p.userId === ids.cy);
-  assert.ok(got.some((p) => p.payload.kind === 'notification' && /Push me/.test(p.payload.body)));
-  assert.ok(got.some((p) => p.payload.kind === 'message' && p.payload.body === 'Are you there?' && p.payload.conversation_id === dm.id));
-  // With Agram open on this team, no push (the app shows it itself)
-  const ws = await new Promise((resolve) => { const w = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${tokens.cy}&team=${ids.team}`); w.onopen = () => resolve(w); });
-  fs.writeFileSync(log, '');
-  await call('ada', 'POST', `/conversations/${dm.id}/messages`, { body: 'Second one' });
-  assert.equal(pushed().filter((p) => p.userId === ids.cy).length, 0);
+  const pushed = () => fs.readFileSync(log, 'utf8').split('\n').slice(0, -1)
+    .filter(Boolean).map((line) => JSON.parse(line)).filter(p => p.userId === ids.cy);
+  const waitFor = async (find, description) => {
+    const deadline = Date.now() + 5000;
+    do {
+      const value = find();
+      if (value) return value;
+      await new Promise(resolve => setTimeout(resolve, 25));
+    } while (Date.now() < deadline);
+    assert.fail(`Timed out waiting for ${description}`);
+  };
+  const open = who => {
+    const inbox = [];
+    const socket = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${tokens[who]}&team=${ids.team}`);
+    socket.addEventListener('message', e => inbox.push(JSON.parse(e.data)));
+    t.after(() => socket.close());
+    return { inbox, socket };
+  };
+  const sentTask = async title => {
+    const r = await call('ada', 'POST', '/tasks', { title, assignee_ids: [ids.cy] });
+    assert.equal(r.status, 201, JSON.stringify(r.data));
+  };
+  // The write acknowledgment may arrive before notification side effects have completed.
+  await sentTask('Push me');
+  const dm = await call('ada', 'POST', '/conversations', { user_ids: [ids.cy] });
+  assert.ok(dm.status === 200 || dm.status === 201, JSON.stringify(dm.data));
+  const send = async body => {
+    const r = await call('ada', 'POST', `/conversations/${dm.data.id}/messages`, { body });
+    assert.equal(r.status, 201, JSON.stringify(r.data));
+    return r.data.id;
+  };
+  const messagePush = body => p => p.payload.kind === 'message' &&
+    p.payload.body === body && p.payload.conversation_id === dm.data.id;
+  const taskPush = title => p => p.payload.kind === 'notification' && p.payload.body.includes(title);
+
+  await send('Are you there?');
+  await waitFor(() => pushed().find(taskPush('Push me')), 'offline task push');
+  await waitFor(() => pushed().find(messagePush('Are you there?')), 'offline chat push');
+
+  // With Agram open on this team, realtime delivery replaces browser push.
+  const ada = open('ada');
+  const cyOnline = open('cy');
+  await waitFor(() => cyOnline.inbox.some(e => e.type === 'presence' && e.payload.online.includes(ids.cy)),
+    'recipient to be registered as online');
+  const second = await send('Second one');
+  await waitFor(() => cyOnline.inbox.some(e => e.type === 'message:new' && e.payload.id === second),
+    'online chat delivery');
+
   const phone = { endpoint: 'https://push.example.com/android', keys: { p256dh: 'x', auth: 'y' } };
   assert.equal((await call('cy', 'POST', '/push/subscribe', { subscription: phone, client_kind: 'android' }, null)).status, 200);
   // Opening the shared Agram site in Chrome does not demote the installed app's registration.
   assert.equal((await call('cy', 'POST', '/push/subscribe', { subscription: phone }, null)).status, 200);
-  await call('ada', 'POST', `/conversations/${dm.id}/messages`, { body: 'Reach the phone as well' });
-  await call('ada', 'POST', '/tasks', { title: 'Android assignment', assignee_ids: [ids.cy] });
-  const phonePush = pushed().filter((p) => p.userId === ids.cy);
-  assert.ok(phonePush.some(p => p.delivery === 'android' && p.payload.body === 'Reach the phone as well'));
-  assert.ok(phonePush.some(p => p.delivery === 'android' && p.payload.kind === 'notification' && p.payload.body.includes('Android assignment')));
+  await send('Reach the phone as well');
+  await sentTask('Android assignment');
+  await waitFor(() => pushed().find(p => p.delivery === 'android' && messagePush('Reach the phone as well')(p)),
+    'Android-only chat push');
+  await waitFor(() => pushed().find(p => p.delivery === 'android' && taskPush('Android assignment')(p)),
+    'Android-only task push');
+  assert.ok(!pushed().some(messagePush('Second one')), 'browser push is suppressed for the realtime message');
   assert.equal((await call('cy', 'POST', '/push/unsubscribe', { endpoint: phone.endpoint }, null)).status, 200);
-  ws.close();
-  await new Promise((r) => setTimeout(r, 200));
-  // A call rings her devices when the app is closed, and rings again the moment she opens it
-  fs.writeFileSync(log, '');
-  const ada = await new Promise((resolve) => { const w = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${tokens.ada}&team=${ids.team}`); w.onopen = () => resolve(w); });
-  ada.send(JSON.stringify({ type: 'call:start', call_id: 'push-call-0001', to: [ids.cy], video: false }));
-  await new Promise((r) => setTimeout(r, 300));
-  const ringPush = pushed().find((p) => p.userId === ids.cy && p.payload.kind === 'call');
-  assert.ok(ringPush, 'call pushed');
+
+  // Wait for server-confirmed disconnect, not an arbitrary sleep after closing a socket.
+  ada.inbox.length = 0;
+  cyOnline.socket.close();
+  await waitFor(() => ada.inbox.some(e => e.type === 'presence' && !e.payload.online.includes(ids.cy)),
+    'recipient to be registered as offline');
+  const callId = 'push-call-0001';
+  ada.socket.send(JSON.stringify({ type: 'call:start', call_id: callId, to: [ids.cy], video: false }));
+  const ringPush = await waitFor(() => pushed().find(p => p.payload.kind === 'call' && p.payload.call_id === callId),
+    'offline call push');
   assert.match(ringPush.payload.title, /Ada Admin is calling you/);
-  const cy = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${tokens.cy}&team=${ids.team}`);
-  const rang = await new Promise((resolve) => { cy.onmessage = (e) => { const m = JSON.parse(e.data); if (m.type === 'call:incoming') resolve(m.payload); }; setTimeout(() => resolve(null), 2000); });
-  assert.equal(rang?.call_id, 'push-call-0001', 'opening the app rings straight away');
-  ada.send(JSON.stringify({ type: 'call:leave', call_id: 'push-call-0001' }));
-  ada.close(); cy.close();
+  const cyReopened = open('cy');
+  await waitFor(() => cyReopened.inbox.some(e => e.type === 'call:incoming' && e.payload.call_id === callId),
+    'the incoming call to ring when the recipient reopens Agram');
+  ada.socket.send(JSON.stringify({ type: 'call:leave', call_id: callId }));
 });
 
 test('tasks can be due by a date and time, or run from one time to another', async () => {
