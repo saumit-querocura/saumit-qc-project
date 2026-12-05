@@ -33,6 +33,7 @@ win:
     - target: nsis
       arch: [x64]
 mac:
+  minimumSystemVersion: '13.0'
   category: public.app-category.productivity
   icon: build/icon.png
   hardenedRuntime: true

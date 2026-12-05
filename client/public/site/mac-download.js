@@ -6,7 +6,7 @@
   fetch(releaseURL, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(6000) })
     .then(response => response.ok ? response.json() : null)
     .then(release => {
-      if (!release || release.tag_name !== 'agram-macos' || release.draft !== false) return;
+      if (!release || release.tag_name !== 'agram-macos' || release.draft !== false || release.prerelease !== false) return;
       const version = /^Agram for Mac v(\d+\.\d+\.\d+)$/.exec(release.name)?.[1];
       if (!version || !Array.isArray(release.assets)) return;
       const files = ['arm64', 'x64'].map(arch => ({ arch, name: `Agram-mac-${version}-${arch}.dmg` }));

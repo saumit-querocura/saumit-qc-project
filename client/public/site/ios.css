@@ -1,0 +1,19 @@
+.ios-install .legal {
+  padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right));
+  padding-bottom: max(40px, env(safe-area-inset-bottom));
+}
+.ios-install .ios-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: clamp(14px, 4vw, 24px);
+  border: 1px solid #9eb7d6;
+  border-radius: 18px;
+  background: linear-gradient(132deg, #eef8f9, #edf2fd);
+}
+.ios-install .ios-card img { border-radius: 16px; }
+.ios-install .ios-card h2 { margin: 0 0 .25em; }
+.ios-install .ios-card p { margin: 0; overflow-wrap: anywhere; }
+.ios-install .ios-card > a { grid-column: 1 / -1; justify-self: start; min-height: 44px; }
+.ios-install .ios-steps li + li { margin-top: 9px; }
