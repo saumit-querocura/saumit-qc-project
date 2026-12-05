@@ -8,6 +8,7 @@ import ImportCsv from '../components/ImportCsv.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { InviteModal } from '../components/Launch.jsx';
 import { BulkOnboarding } from '../components/BulkOnboarding.jsx';
+import { EnterpriseBlueprint } from '../components/EnterpriseBlueprint.jsx';
 import { BrandingSettings, inviteFromUrl, inviteLink, parseInviteCode, TeamMark, TeamSettings, Wordmark } from '../components/Teams.jsx';
 import { appName, brandPreset, hasTeamPalette, PRODUCT } from '../brand.js';
 import { startCall } from '../components/Calls.jsx';
@@ -306,8 +307,10 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
 
   const personalSpace = team.kind === 'personal';
   const workspaceTitle = personalSpace ? 'Personal workspace' : 'Workspace';
+  const enterpriseSetup = isAdmin && !personalSpace && workspacePlan?.plan === 'enterprise';
   const groups = [
     ['plan-details', 'Plans & access', 'tag'],
+    ...(enterpriseSetup ? [['enterprise-setup', 'Enterprise setup', 'team']] : []),
     ['personal-settings', 'Personal', 'user'],
     ['workspace-tools', workspaceTitle, 'team'],
     ['account-security', 'Security', 'lock'],
@@ -332,6 +335,9 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         <SettingsGroup id="plan-details" title="Plans & access" icon="tag" description="Manage your personal plan and the plan for this workspace.">
           <SettingsPlans />
         </SettingsGroup>
+        {enterpriseSetup && <SettingsGroup id="enterprise-setup" title="Enterprise onboarding" icon="team" description="Draft how your organisation will work in Agram.">
+          <EnterpriseBlueprint key={me.id + ':' + team.id} teamId={team.id} workspaceName={team.name} />
+        </SettingsGroup>}
         <SettingsGroup id="personal-settings" title="Personal" icon="user" description="Make Agram work and feel the way you want.">
         <section className="panel">
           <div className="panel-h"><h2 className="h3" id="settings-profile" tabIndex={-1}>Your profile</h2></div>
