@@ -82,9 +82,11 @@ function WelcomeOrbit({ paused }) {
 
 /** The personal home: today's progress, what to do next, and the team's wins. */
 export default function Home({ onQuickAdd }) {
-  const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team, calendar, chatUnread } = useStore();
+  const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team, calendar, chatUnread, teamId, workspacePlan } = useStore();
   const [declining, setDeclining] = useState(null);
-  const [journey, setJourney] = useState(null);
+  const [journeyState, setJourney] = useState(null);
+  const journeyEnabled = workspacePlan?.capabilities?.journey !== false;
+  const journey = journeyEnabled && journeyState?.teamId === teamId ? journeyState.data : null;
   const [motionPaused, setMotionPaused] = useState(() => {
     try { return localStorage.getItem(MOTION_SETTING) === '1'; } catch { return false; }
   });
@@ -95,9 +97,12 @@ export default function Home({ onQuickAdd }) {
   };
   useEffect(() => {
     let active = true;
-    api('/journey/me').then((data) => { if (active) setJourney(data); }).catch(() => {});
+    if (!journeyEnabled) return;
+    api('/journey/me', { teamId }).then((data) => {
+      if (active) setJourney({ teamId, data: data.enabled !== false && Array.isArray(data.achievements) ? data : null });
+    }).catch(() => {});
     return () => { active = false; };
-  }, [me.id, taskList]);
+  }, [me.id, taskList, teamId, journeyEnabled]);
   const today = todayStr();
   const progress = useDailyProgress();
 

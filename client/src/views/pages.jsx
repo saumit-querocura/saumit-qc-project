@@ -228,18 +228,23 @@ function resizePhoto(file) {
 const ACCENTS = [['teal', '#087cc4', 'Agram'], ['violet', '#6b8050', 'Moss'], ['blue', '#2f7392', 'Blue'], ['coral', '#c65e4a', 'Coral'], ['amber', '#a77c33', 'Amber']];
 
 export function Achievements() {
-  const { taskList, me } = useStore();
-  const [journey, setJourney] = useState(null);
+  const { taskList, me, teamId, workspacePlan } = useStore();
+  const [journeyState, setJourney] = useState(null);
+  const response = journeyState?.teamId === teamId ? journeyState.data : null;
+  const disabled = workspacePlan?.capabilities?.journey === false || response?.enabled === false;
+  const journey = !disabled && Array.isArray(response?.achievements) ? response : null;
   useEffect(() => {
     let active = true;
-    const load = () => api('/journey/me').then((data) => { if (active) setJourney(data); }).catch(() => {});
+    if (workspacePlan?.capabilities?.journey === false) return;
+    const load = () => api('/journey/me', { teamId }).then((data) => { if (active) setJourney({ teamId, data }); }).catch(() => {});
     load();
     const interval = setInterval(load, 30000);
     return () => { active = false; clearInterval(interval); };
-  }, [me.id, taskList]);
+  }, [me.id, taskList, teamId, workspacePlan?.capabilities?.journey]);
   const st = useMemo(() => personalStats(taskList, me.id), [taskList, me.id]);
   const have = unlockedIds(me.id);
   const n = ACHIEVEMENTS.filter((a) => have[a.id]).length;
+  if (disabled) return <section className="panel achievements-panel"><div className="panel-h"><h2 className="h3">Journey is off in this workspace</h2></div><p className="panel-b muted">This workspace tracks delivery and collaboration without XP, levels or ranks.</p></section>;
   return (
     <section className="panel achievements-panel">
       <div className="panel-h"><h2 className="h3">Your achievements</h2><span className="muted small">{st.total} tasks done in total</span></div>
@@ -267,7 +272,7 @@ export function Achievements() {
 }
 
 export function Settings({ theme, setTheme, accent, setAccent }) {
-  const { me, team, isAdmin, canManage, updateMe, updateTeam, labelList, deleteLabel, createLabel, toast, signOut, templateList, deleteTemplate } = useStore();
+  const { me, team, isAdmin, canManage, updateMe, updateTeam, labelList, deleteLabel, createLabel, toast, signOut, templateList, deleteTemplate, setRoute, workspacePlan } = useStore();
   const [profile, setProfile] = useState({ name: me.name, title: me.title || '', color: me.color });
   const [pw, setPw] = useState({ current_password: '', new_password: '' });
   const [newLabel, setNewLabel] = useState({ name: '', color: '#7c6fdb' });
@@ -290,8 +295,16 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
             ['profile', 'Your profile'], ['preferences', 'Preferences'], ['password', 'Change password'],
             ['workspace', 'Team workspace'], ['connection', 'Data & connection'], ['security', 'Security'],
           ].map(([id, label]) => <button key={id} onClick={() => document.getElementById(`settings-${id}`)?.focus()}>{label}</button>)}
+          <button onClick={() => setRoute({ view:'plans' })}>Plans &amp; access</button>
         </nav>
         <div className="settings-grid">
+        <section className="panel">
+          <div className="panel-h"><h2 className="h3">Plans &amp; access</h2><span className="tag accent">Early access</span></div>
+          <div className="panel-b" style={{ display:'flex', flexWrap:'wrap', alignItems:'center', justifyContent:'space-between', gap:12 }}>
+            <p className="hint" style={{ margin:0 }}>See your personal and workspace plans, prices, and what each plan includes.</p>
+            <button className="btn" onClick={() => setRoute({ view:'plans' })}><Icon name="tag" size={16} /> Compare Agram plans</button>
+          </div>
+        </section>
         <section className="panel">
           <div className="panel-h"><h2 className="h3" id="settings-profile" tabIndex={-1}>Your profile</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
@@ -411,7 +424,12 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         )}
 
         <TeamSettings />
-        {isAdmin && <BrandingSettings />}
+        {isAdmin && (workspacePlan?.capabilities?.workspace_branding === false
+          ? <section className="panel"><div className="panel-h"><h2 className="h3">Workspace branding</h2></div><div className="panel-b">
+              <p className="hint">Editing your team’s logo and palette is part of Teams Pro, Business and Enterprise. Existing branding is preserved.</p>
+              <button className="btn sm" onClick={() => setRoute({ view:'plans' })}>See branding in plans</button>
+            </div></section>
+          : <BrandingSettings />)}
         <StarterSettings />
         <EmailSettings />
         <CallSettings />

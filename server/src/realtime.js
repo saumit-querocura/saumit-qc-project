@@ -4,6 +4,7 @@ import { accounts, currentTeamId, now } from './db.js';
 import { handleCallMessage, leaveAllCalls, ringAgain } from './calls.js';
 import { relayTyping } from './routes/collab.js';
 import { inTeam } from './db.js';
+import { workspacePlan } from './plans.js';
 
 const clients = new Map(); // ws -> { userId, teamId }: each window watches one team
 let wssRef = null;
@@ -21,6 +22,7 @@ export function attachRealtime(server) {
   // handles them; without this one they would crash the process.
   wss.on('error', () => {});
   wssRef = wss;
+  const lastPlan = new Map();
   wss.on('connection', (ws, req) => {
     const url = new URL(req.url, 'http://x');
     const token = url.searchParams.get('token');
@@ -29,6 +31,9 @@ export function attachRealtime(server) {
     const teamId = resolveTeamId(user.id, url.searchParams.get('team'));
     if (teamAccess(user.id, teamId).error) return ws.close(4003, 'not a member of this team');
     clients.set(ws, { userId: user.id, teamId, token, crossTeamChat: url.searchParams.get('cross_team_chat') === '1' });
+    const plan = inTeam(teamId, workspacePlan);
+    if (!lastPlan.has(teamId)) lastPlan.set(teamId, plan.plan);
+    send(ws, { type: 'workspace:plan', payload: plan });
     accounts.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), user.id);
     broadcastPresence(teamId);
     ringAgain(user.id, teamId); // opened from a call notification: ring here straight away
@@ -62,6 +67,21 @@ export function attachRealtime(server) {
       if (!ws.isAlive) { ws.terminate(); continue; }
       ws.isAlive = false;
       ws.ping();
+    }
+    // CLI changes run outside this process. Check only connected workspaces at
+    // the existing heartbeat; all server-side capability checks take effect on write.
+    const teamIds = new Set([...clients.values()].map(c => c.teamId));
+    for (const id of lastPlan.keys()) if (!teamIds.has(id)) lastPlan.delete(id);
+    for (const id of teamIds) {
+      try {
+        const next = inTeam(id, workspacePlan);
+        if (next.plan === lastPlan.get(id)) continue;
+        lastPlan.set(id, next.plan);
+        for (const [ws, c] of clients) {
+          if (c.teamId !== id) continue;
+          if (verifyToken(c.token) && !teamAccess(c.userId, id).error) send(ws, { type: 'workspace:plan', payload: next });
+        }
+      } catch { /* workspace was removed or temporarily unavailable */ }
     }
   }, 30000);
   wss.on('close', () => clearInterval(iv));

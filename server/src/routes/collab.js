@@ -15,7 +15,10 @@ import { getTask, logActivity, broadcastTask, notify, extractMentions, hydrate, 
 import { journeyFor } from '../journey.js';
 
 const r = Router();
-r.get('/journey/me', (req, res) => res.json(journeyFor(req.user.id)));
+r.get('/journey/me', (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.json(journeyFor(req.user.id));
+});
 const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
 const MB = 1024 * 1024;
 const MAX_FILE = Number(process.env.QC_MAX_FILE_MB || 25) * MB;

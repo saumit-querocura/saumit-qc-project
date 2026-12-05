@@ -1,0 +1,165 @@
+import { useEffect, useRef, useState } from 'react';
+import { api } from '../api.js';
+import { useStore } from '../store.jsx';
+import { Icon } from '../components/ui.jsx';
+import { PLANS, PLAN_COMPARISON } from '../plan-catalog.js';
+import './plans.css';
+
+const label = (id) => PLANS.find((plan) => plan.id === id)?.name;
+const rupees = new Intl.NumberFormat('en-IN', { style:'currency', currency:'INR', maximumFractionDigits:0 });
+const terms = { month: 'Monthly', year: 'Annual' };
+
+export function usePlanScope(teamId, accountId) {
+  const key = `${accountId}:${teamId || ''}`;
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    let active = true;
+    let latest = 0;
+    const load = async () => {
+      const request = ++latest;
+      try {
+        const data = await api('/plans/me', { teamId, retries: 0, teamEvents: false });
+        if (active && request === latest) setResult({ key, data });
+      } catch { if (active && request === latest) setResult({ key, data: null }); }
+    };
+    const onVisible = () => { if (!document.hidden) void load(); };
+    void load();
+    const timer = setInterval(onVisible, 30000);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('qc:student-verification-changed', onVisible);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('qc:student-verification-changed', onVisible);
+    };
+  }, [key, teamId]);
+  return result?.key === key ? result.data : undefined;
+}
+
+function Price({ plan, term }) {
+  const annual = term === 'year';
+  const amount = annual ? plan.annual : plan.monthly;
+  if (amount === null) return <div className="pl-price"><strong>Custom quote</strong><span>When billing launches</span></div>;
+  if (amount === 0) return <div className="pl-price"><strong>{rupees.format(0)}</strong><span>{plan.id === 'student' ? 'After verification' : 'Free forever'}</span></div>;
+  const unit = plan.group === 'workspace' ? 'seat' : 'person';
+  return <div className="pl-price"><strong>{rupees.format(amount)}</strong><span>per {unit} / {annual ? 'year' : 'month'}</span></div>;
+}
+
+function StudentStatus({ verification }) {
+  if (verification?.enabled || ['approved', 'pending'].includes(verification?.status)) return <button className="btn pl-verify" onClick={() => window.dispatchEvent(new Event('qc:verify-student'))}>
+    <Icon name="file" size={16} /> {verification.status === 'pending' ? 'View verification status' : verification.status === 'approved' ? 'Manage verified Student access' : 'Verify student enrollment'}
+  </button>;
+  return <p className="pl-student-note"><Icon name="lock" size={15} /> Student verification isn’t available on this server yet.</p>;
+}
+
+function PlanCard({ plan, term, scope, verification }) {
+  const active = plan.group === 'workspace' ? scope?.workspace?.plan === plan.id : scope?.personal?.plan === plan.id;
+  return <article className="pl-card" data-plan={plan.id} data-tone={plan.tone} aria-labelledby={`pl-${plan.id}`}>
+    <div className="pl-card-top"><span className="pl-icon"><Icon name={plan.icon} size={21} /></span>
+      {active ? <span className="pl-status">Current plan</span>
+        : plan.id === 'free' ? <span className="pl-status">Always free</span>
+        : plan.id === 'student' ? <span className="pl-status">Student access</span>
+        : <span className="pl-status pl-offer-badge">Temporarily free</span>}
+    </div>
+    <h3 id={`pl-${plan.id}`}>{plan.name}</h3>
+    <p className="pl-card-focus">{plan.focus}</p>
+    <p className="pl-description">{plan.intro}</p>
+    <Price plan={plan} term={term} />
+    {plan.monthly !== 0 && <p className="pl-rate-note">{plan.monthly === null ? '₹0 on features available in early access' : `${term === 'year' ? 'Proposed annual rate' : 'Standard monthly rate'} · ₹0 during early access`}</p>}
+    <div className="pl-card-line" />
+    <h4>Core plan coverage</h4>
+    <ul className="pl-features">{plan.features.map(item => <li key={item}><Icon name="check" size={15} /><span>{item}</span></li>)}</ul>
+    {plan.roadmap.length > 0 && <details className="pl-roadmap">
+      <summary><Icon name="clock" size={15} /> Planned or pending details <Icon name="down" size={14} /></summary>
+      <ul>{plan.roadmap.map(item => <li key={item}>{item}</li>)}</ul>
+    </details>}
+    {plan.id === 'student' && <StudentStatus verification={verification} />}
+  </article>;
+}
+
+export default function Plans() {
+  const { me, team, teamId, setRoute, workspacePlan } = useStore();
+  const scope = usePlanScope(teamId, me.id);
+  const [term, setTerm] = useState('month');
+  const [verification, setVerification] = useState(null);
+  const comparison = useRef(null);
+  useEffect(() => {
+    let active = true;
+    const load = () => api('/student/verification', { teamId: null, retries: 0, teamEvents: false })
+      .then(data => { if (active) setVerification(data); }).catch(() => { if (active) setVerification(null); });
+    void load();
+    window.addEventListener('qc:student-verification-changed', load);
+    const onVisible = () => { if (!document.hidden) void load(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      active = false;
+      window.removeEventListener('qc:student-verification-changed', load);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [me.id]);
+  const compare = () => {
+    if (!comparison.current) return;
+    comparison.current.open = true;
+    comparison.current.querySelector('summary')?.focus();
+  };
+  const personal = label(scope?.personal?.plan);
+  const currentWorkspace = workspacePlan?.id === teamId ? workspacePlan : scope?.workspace;
+  const workspace = label(currentWorkspace?.plan) || (currentWorkspace ? 'Existing workspace' : null);
+  const cardScope = { ...scope, workspace: currentWorkspace };
+  return <div className="content pl-page">
+    <section className="pl-hero" aria-labelledby="pl-heading">
+      <div className="pl-hero-content">
+        <span className="pl-eyebrow"><Icon name="sparkle" size={16} /> Agram early access</span>
+        <h2 id="pl-heading">Room to work.<br />Room to grow.</h2>
+        <p>Start with your own day, or bring a whole organization into focus. All plans are free for a limited time where their features are available.</p>
+        <div className="pl-hero-actions">
+          <button className="btn" onClick={compare}>Compare plans <Icon name="down" size={15} /></button>
+          <span><Icon name="lock" size={15} /> No card. No automatic charges.</span>
+        </div>
+      </div>
+      <div className="pl-orbit" aria-hidden="true"><i /><i /><i /><span>₹0</span></div>
+    </section>
+
+    <section className="pl-scope" aria-label="Your current access">
+      <div><span><Icon name="user" /> Your personal plan</span><strong>{personal || (scope === undefined ? 'Checking access…' : 'Not confirmed')}</strong></div>
+      <div><span><Icon name="team" /> {team?.name || 'Current workspace'}</span><strong>{workspace || (scope === undefined ? 'Checking access…' : 'Not confirmed')}</strong></div>
+      <button className="btn sm pl-settings-back" onClick={() => setRoute({ view:'settings' })}><Icon name="settings" size={14} /> Settings</button>
+    </section>
+
+    <section className="pl-listing" aria-labelledby="pl-list-title">
+      <div className="pl-section-heading">
+        <div><span className="pl-section-kicker">Find your fit</span><h2 id="pl-list-title">Seven ways to work.</h2></div>
+        <div className="pl-billing" role="group" aria-label="Displayed price term">
+          {Object.entries(terms).map(([value, name]) => <button key={value} type="button" aria-pressed={term === value}
+            onClick={() => setTerm(value)}>{name}{value === 'year' && <small>Proposed</small>}</button>)}
+        </div>
+      </div>
+      <p className="pl-terms">Prices show standard INR rates after the offer, not what you pay today. Annual rates are proposed. Billing terms, taxes and final usage allowances are not yet set. Coverage describes what each plan is designed to include. This page doesn’t switch your plan or start a subscription.</p>
+      {[['personal','Make time for your work'], ['workspace','Bring a team into focus']].map(([group, title]) => <section key={group} className="pl-family" aria-labelledby={`pl-family-${group}`}>
+        <div className="pl-family-head"><Icon name={group === 'personal' ? 'user' : 'team'} size={17} />
+          <h3 id={`pl-family-${group}`}>{title}</h3><span>{group === 'personal' ? 'Personal & study' : 'Workspaces & organizations'}</span>
+        </div>
+        <div className={`pl-grid pl-grid-${group}`}>{PLANS.filter(plan => plan.group === group).map(plan =>
+          <PlanCard key={plan.id} plan={plan} term={term} scope={cardScope} verification={verification} />)}</div>
+      </section>)}
+    </section>
+    <details ref={comparison} className="pl-comparison">
+      <summary>Compare plan coverage <Icon name="down" size={18} /></summary>
+      <p>See intended coverage across plans. Marked items are planned or still being defined, not available entitlements. Scroll the table on phones.</p>
+      <div className="pl-table-scroll" tabIndex={0} role="region" aria-label="Scrollable comparison of all seven plans">
+        <table><caption className="pl-sr">All seven Agram plans and their feature coverage</caption>
+          <thead><tr><th scope="col">Feature</th>{PLANS.map(plan => <th scope="col" key={plan.id}>{plan.name}</th>)}</tr></thead>
+          <tbody>{PLAN_COMPARISON.map(([feature, cells, note]) => <tr key={feature}><th scope="row">{feature}{note && <small>{note}</small>}</th>
+            {cells.map((value, i) => <td key={i} className={value === 'Not included' ? 'pl-not-included' : ''}>{value === 'Not included' ? <><span aria-hidden="true">—</span><span className="pl-sr">{value}</span></> : value}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
+    </details>
+    <div className="pl-assurances">
+      <section><Icon name="lock" size={19} /><div><h3>Safety isn’t an upgrade</h3><p>Encryption, account protection, accessibility, personal export, account deletion and team permissions stay core.</p></div></section>
+      <section><Icon name="star" size={19} /><div><h3>Different ways to track progress</h3><p>XP and levels belong in Free Personal, Student, Personal Premium and Teams. Teams Pro, Business and Enterprise use delivery and collaboration metrics instead.</p></div></section>
+      <section><Icon name="team" size={19} /><div><h3>Team permissions still apply</h3><p>Task delegation stays inside the selected team. Both people must be active members, and admin or lead roles in that team do not receive delegated tasks.</p></div></section>
+      <section><Icon name="plus" size={19} /><div><h3>Extra capacity is optional</h3><p>Storage and meeting capacity packs, and future AI usage, are being explored. Limits and prices are not set.</p></div></section>
+    </div>
+  </div>;
+}

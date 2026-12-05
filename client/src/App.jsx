@@ -15,6 +15,7 @@ import { CommandPalette, ProjectModal, QuickAdd } from './components/overlays.js
 import TasksView from './views/TasksView.jsx';
 import Dashboard from './views/Dashboard.jsx';
 import Home from './views/Home.jsx';
+import Plans from './views/Plans.jsx';
 import Delegated from './views/Delegated.jsx';
 import MyDay from './views/MyDay.jsx';
 import ProjectOverview from './views/ProjectOverview.jsx';
@@ -139,6 +140,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
     digest: ['Digest', 'Summaries, standups and what needs attention'],
     team: ['People', 'Everyone in this team'],
     settings: ['Settings', ''],
+    plans: ['Plans & access', 'For you and your workspace'],
     project: [projects[route.id]?.name, projects[route.id]?.description],
     person: [users[route.id] ? `${users[route.id].name}${route.id === me.id ? ' (you)' : ''}` : '', users[route.id]?.title || 'Assigned tasks'],
   }[route.view] || [''];
@@ -154,6 +156,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   else if (route.view === 'notebooks') body = <Notebooks />;
   else if (route.view === 'team') body = <Team onQuickAdd={openQuickAdd} />;
   else if (route.view === 'digest') body = <Digest />;
+  else if (route.view === 'plans') body = <Plans />;
   else if (route.view === 'settings') body = <Settings theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />;
   else if (route.view === 'dashboard') body = <Dashboard onQuickAdd={openQuickAdd} />;
   else if (route.view === 'achievements') body = <div className="content"><Achievements /></div>;
@@ -233,7 +236,7 @@ const PHONE_SECTIONS = [
 
 /** Phone controls, using the same routes, permissions and theme as the desktop rail. */
 function TabBar({ onNewTask, onNewEvent }) {
-  const { route, setRoute, unread, chatUnread, projectList } = useStore();
+  const { route, setRoute, unread, chatUnread, projectList, workspacePlan } = useStore();
   const [sheet, setSheet] = useState(null);
   const closeButton = useRef(null);
   const launcher = useRef(null);
@@ -277,7 +280,7 @@ function TabBar({ onNewTask, onNewEvent }) {
           <button onClick={() => { close(false); onNewEvent(); }}><i><Icon name="calendar" size={20} /></i><span><strong>New event</strong><small>Put time on the team calendar</small></span><Icon name="chevron" size={14} /></button>
         </div> : <div className="phone-menu">
           {PHONE_SECTIONS.map(([label, links]) => <section className="phone-menu-section" key={label}>
-            <h3>{label}</h3><div className="phone-menu-grid">{links.map(([v, i, l]) =>
+            <h3>{label}</h3><div className="phone-menu-grid">{links.filter(([v]) => v !== 'achievements' || workspacePlan?.capabilities?.journey !== false).map(([v, i, l]) =>
               <button key={v} aria-current={route.view === v ? 'page' : undefined} onClick={() => go(v)}>
                 <Icon name={i} size={18} /><span>{l}</span>{v === 'inbox' && badge(unread)}
               </button>)}</div>
@@ -287,6 +290,7 @@ function TabBar({ onNewTask, onNewEvent }) {
           </div></section>}
           <section className="phone-menu-section"><h3>Account &amp; support</h3><div className="phone-menu-grid">
             <button onClick={() => go('settings')}><Icon name="settings" size={18} /><span>Settings</span></button>
+            <button aria-current={route.view === 'plans' ? 'page' : undefined} onClick={() => go('plans')}><Icon name="tag" size={18} /><span>Plans &amp; access</span></button>
             <button onClick={() => { close(false); window.dispatchEvent(new Event('qc:help')); }}><Icon name="help" size={18} /><span>Help</span></button>
             <a href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Agram website ↗</a>
           </div></section>
@@ -349,7 +353,7 @@ function scopePreset(route, me) {
 }
 
 function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEvent }) {
-  const { route, setRoute, me, unread, chatUnread, taskList, projectList, viewList, canManage, signOut } = useStore();
+  const { route, setRoute, me, unread, chatUnread, taskList, projectList, viewList, canManage, signOut, workspacePlan } = useStore();
   const myOpen = taskList.filter((t) => t.assignee_ids.includes(me.id) && t.status !== 'done').length;
   const delegatedWaiting = taskList.filter((t) => t.status !== 'done' && t.assignments?.some((a) => a.assigned_by === me.id && a.user_id !== me.id && a.state === 'pending')).length;
   const projectCounts = useMemo(() => {
@@ -386,7 +390,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
         {item('my', 'user', 'My work', myOpen)}
         {item('delegated', 'sub', 'Delegated', delegatedWaiting)}
         {item('declined', 'inbox', 'Declined tasks')}
-        {item('achievements', 'star', 'Achievements')}
+        {workspacePlan?.capabilities?.journey !== false && item('achievements', 'star', 'Achievements')}
 
         <div className="nav-section">Team</div>
         {item('all', 'board', 'Team board')}

@@ -1,0 +1,40 @@
+// Agram Pricing & Feature Plans, 05 Dec 2026. These describe plan coverage,
+// not the capabilities actually granted to a user by the team server.
+export const PLANS = [
+  { id: 'free', name: 'Free Personal', group: 'personal', monthly: 0, annual: 0, icon: 'checklist', tone: 'mint', focus: 'The everyday essentials', intro: 'A simple place to plan your day and make progress at your own pace.',
+    features: ['Unlimited personal tasks, reminders and alarms', 'List, calendar and Kanban views', 'Basic notebooks and schedule risk', 'Agram Journey achievements, XP and levels'], roadmap: ['Plan-specific file storage and notebook history limits'] },
+  { id: 'student', name: 'Student', group: 'personal', monthly: 0, annual: 0, icon: 'book', tone: 'blue', focus: 'For verified students', intro: 'Premium personal tools for coursework, deadlines and your next big project.',
+    features: ['Personal Premium features at no charge after verification', 'Timeline, time tracking and advanced notebooks', 'Personal productivity tools and customization', 'Agram Journey achievements, XP and levels'], roadmap: ['Small academic groups and their usage limits', 'Enrollment verification and renewal'] },
+  { id: 'personal', name: 'Personal Premium', group: 'personal', monthly: 99, annual: 950, icon: 'sparkle', tone: 'violet', focus: 'More control over your time', intro: 'Build richer plans, see how you spend your time, and make Agram feel like yours.',
+    features: ['Everything in Free Personal', 'Timeline, task dependencies and time tracking', 'Advanced notebooks, personal analytics and risk tools', 'Premium themes and customization'], roadmap: ['Advanced recurring-task automation', 'Additional storage and extended history allowances'] },
+  { id: 'teams', name: 'Teams', group: 'workspace', monthly: 149, annual: 1430, icon: 'team', tone: 'mint', focus: 'A shared place to get things done', intro: 'Keep small teams aligned without sending work across a dozen apps.',
+    features: ['Messaging, announcements and group calls', 'Shared workspaces, task delegation and notebooks', 'Basic team reporting', 'Personal productivity tools and Agram Journey'], roadmap: ['Nested-team structure and usage limits'] },
+  { id: 'teams-pro', name: 'Teams Pro', group: 'workspace', monthly: 249, annual: 2390, icon: 'activity', tone: 'blue', focus: 'Coordinate more complex work', intro: 'Bring workload, reporting and team workflows together as your work grows.',
+    features: ['Teams collaboration and workspace branding', 'Advanced dashboards', 'Delivery-focused workspace without XP, levels or ranks'], roadmap: ['Workload and capacity management', 'Workflow automation and advanced integrations', 'Custom task fields and extended meetings'] },
+  { id: 'business', name: 'Business', group: 'workspace', monthly: 399, annual: 3830, icon: 'board', tone: 'violet', focus: 'Run work across departments', intro: 'Coordinate larger organizations while keeping administrative control in one place.',
+    features: ['The Teams Pro collaboration foundation', 'Delivery-focused workspace without XP, levels or ranks'], roadmap: ['Bulk employee onboarding and advanced hierarchy administration', 'Centralized administration and custom role templates', 'Department reporting and advanced audits'] },
+  { id: 'enterprise', name: 'Enterprise', group: 'workspace', monthly: null, annual: null, icon: 'lock', tone: 'navy', focus: 'For complex organizations', intro: 'A work system shaped around your deployment, governance and support needs.',
+    features: ['The Business collaboration foundation', 'Delivery-focused workspace without XP, levels or ranks'], roadmap: ['Enterprise SSO, automated provisioning and integrations', 'Custom retention and dedicated infrastructure options', 'Migration support, dedicated account support and service guarantees'] },
+];
+
+const I = 'Included', B = 'Basic', A = 'Advanced', L = 'Limited', N = 'Not included';
+export const PLAN_COMPARISON = [
+  ['Tasks, alarms and core views', [I,I,I,I,I,I,I]],
+  ['Notebooks and version history', [B,A,A,A,A,A,A]],
+  ['Timeline and time tracking', [N,I,I,I,I,I,I]],
+  ['Risk analytics', [B,A,A,A,A,A,A]],
+  ['Personal analytics and customization', [B,A,A,A,A,A,A]],
+  ['Dependencies and recurring automation', [B,A,A,A,A,A,A], 'Advanced automation planned'],
+  ['Agram Journey XP and levels', [I,I,I,I,N,N,N]],
+  ['Workspaces and delegation', [N,L,N,I,I,I,I], 'Student group limits pending'],
+  ['Messaging and shared notebooks', [N,L,N,I,I,I,I], 'Student group limits pending'],
+  ['Group calls', [N,L,N,I,A,A,A], 'Extended capacity planned'],
+  ['Team reporting', [N,L,N,B,A,A,A], 'Some advanced reporting planned'],
+  ['Workload and dashboards', [N,N,N,N,I,I,I], 'Capacity management planned'],
+  ['Team automation and integrations', [N,N,N,N,I,I,I], 'Planned'],
+  ['Custom fields and branding', [N,N,N,N,I,I,I], 'Custom fields planned'],
+  ['Bulk onboarding and role templates', [N,N,N,N,N,I,I], 'Planned'],
+  ['Department reporting and advanced audits', [N,N,N,N,N,I,I], 'Planned'],
+  ['SSO, provisioning and custom retention', [N,N,N,N,N,N,I], 'Planned'],
+  ['Dedicated support and deployment', [N,N,N,N,N,N,I], 'Planned'],
+];

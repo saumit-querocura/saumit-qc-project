@@ -29,11 +29,13 @@ import { startI18n } from './i18n.js';
 import { StoreProvider } from './store.jsx';
 import App from './App.jsx';
 import ReminderAlarm from './components/ReminderAlarm.jsx';
+import StudentVerificationLayer from './components/StudentVerification.jsx';
 
 createRoot(document.getElementById('root')).render(
   <StoreProvider>
     <App />
     <ReminderAlarm />
+    <StudentVerificationLayer />
   </StoreProvider>
 );
 startI18n();

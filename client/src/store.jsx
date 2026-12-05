@@ -12,7 +12,7 @@ export const useStore = () => useContext(Ctx);
 const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
 
 const initial = {
-  loaded: false, me: null, team: {}, users: {}, projects: {}, labels: {}, tasks: {},
+  loaded: false, me: null, team: {}, workspacePlan: null, users: {}, projects: {}, labels: {}, tasks: {},
   online: [], timer: null, unread: 0, notifications: null, connected: false, activity: [], templates: {}, views: {},
   conversations: {},
 };
@@ -20,8 +20,9 @@ const initial = {
 function reducer(s, a) {
   switch (a.type) {
     case 'calendar': return { ...s, calendar: a.calendar };
+    case 'workspace:plan': return { ...s, workspacePlan: a.plan };
     case 'boot':
-      return { ...s, loaded: true, calendar: a.data.calendar || { work_days: [1, 2, 3, 4, 5], holidays: [] }, me: a.data.me, team: a.data.team, users: byId(a.data.users), projects: byId(a.data.projects),
+      return { ...s, loaded: true, calendar: a.data.calendar || { work_days: [1, 2, 3, 4, 5], holidays: [] }, me: a.data.me, team: a.data.team, workspacePlan: a.data.workspace_plan || null, users: byId(a.data.users), projects: byId(a.data.projects),
         labels: byId(a.data.labels), tasks: byId(a.tasks), online: a.data.online, timer: a.data.timer, unread: a.data.unread, templates: byId(a.data.templates || []), views: byId(a.data.views || []) };
     case 'reset': return initial;
     case 'conversations': return { ...s, conversations: byId(a.list) };
@@ -289,7 +290,7 @@ export function StoreProvider({ children }) {
     if (!authed) return;
     try {
       const q = new URLSearchParams(location.search);
-      const t = { team: q.get('team'), chat: q.get('chat'), task: q.get('task'), call: q.get('call'), page: q.get('page'), event: q.get('event'), view: ['inbox','digest'].includes(q.get('view')) ? q.get('view') : null };
+      const t = { team: q.get('team'), chat: q.get('chat'), task: q.get('task'), call: q.get('call'), page: q.get('page'), event: q.get('event'), view: ['inbox','digest','plans'].includes(q.get('view')) ? q.get('view') : null };
       if (t.team || t.chat || t.task || t.call || t.page || t.event || t.view) {
         ['team', 'chat', 'task', 'call', 'page', 'event', 'view'].forEach((k) => q.delete(k));
         history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : ''));
@@ -308,7 +309,7 @@ export function StoreProvider({ children }) {
     else if (t.page) setRoute({ view: 'notebooks', page: Number(t.page) });
     else if (t.task) setOpenTaskId(Number(t.task));
     else if (t.event) setRoute({ view: 'events', id: Number(t.event) });
-    else if (['inbox', 'digest'].includes(t.view)) setRoute({ view: t.view });
+    else if (['inbox', 'digest', 'plans'].includes(t.view)) setRoute({ view: t.view });
     // (a call rings by itself as soon as this window connects)
   });
 
@@ -448,6 +449,7 @@ export function StoreProvider({ children }) {
       else if (type === 'view:updated') dispatch({ type: 'view', view: payload });
       else if (type === 'view:deleted') dispatch({ type: 'view:deleted', id: payload.id });
       else if (type === 'team:updated') dispatch({ type: 'team', team: payload });
+      else if (type === 'workspace:plan' && Number(payload?.id) === teamIdRef.current) dispatch({ type: 'workspace:plan', plan: payload });
       else if (type === 'team:calendar') dispatch({ type: 'calendar', calendar: payload });
       else if (type === 'activity') dispatch({ type: 'activity', entry: payload });
       else if (type === 'notification') {
@@ -517,7 +519,7 @@ export function StoreProvider({ children }) {
   /** Celebrate any newly earned achievement (computed on this device). */
   const announceAchievements = useCallback(() => {
     const st = stateRef.current;
-    if (!st.me) return;
+    if (!st.me || st.workspacePlan?.capabilities?.journey === false) return;
     for (const a of checkAchievements(personalStats(Object.values(st.tasks), st.me.id), st.me.id)) {
       chime('achievement');
       celebrate();
