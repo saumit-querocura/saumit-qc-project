@@ -59,17 +59,29 @@ test('Personal Premium opens real insight deadlines and Free keeps basic Insight
   const fixture = await request.get(base + '/api/personal-insights', { headers });
   expect(fixture.ok()).toBeTruthy();
   const { deadlines } = await fixture.json();
-  const due = await request.post(base + '/api/tasks', { headers, data: { title: 'Return library book', due_date: deadlines.from } });
+  const tomorrow = new Date(Date.parse(deadlines.from + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);
+  const due = await request.post(base + '/api/tasks', { headers, data: { title: 'Return library book', due_date: tomorrow, estimate_hours: 1 } });
   expect(due.status()).toBe(201);
   const { id } = await due.json();
   const time = await request.post(base + '/api/tasks/' + id + '/time', { headers, data: { minutes: 20 } });
   expect(time.status()).toBe(201);
 
+  const now = Date.now();
+  const wall = (hours) => new Date(now + (hours * 60 + 330) * 60000).toISOString();
+  const start = wall(-8), end = wall(1);
+  const risky = await request.post(base + '/api/tasks', { headers, data: {
+    title: 'Prepare meetup slides', start_date: start.slice(0, 10), start_time: start.slice(11, 16),
+    due_date: end.slice(0, 10), due_time: end.slice(11, 16), estimate_hours: 2,
+  } });
+  expect(risky.status()).toBe(201);
+  const missing = await request.post(base + '/api/tasks', { headers, data: { title: 'Unscheduled draft' } });
+  expect(missing.status()).toBe(201);
+
   await openWorkspace(page, owner, team);
   await insightsOnPhone(page);
   const cards = page.getByRole('region', { name: 'Personal insights' });
   await expect(cards.getByText('20 min', { exact: true })).toBeVisible();
-  await expect(cards.getByText(/Asia\/Kolkata/)).toBeVisible();
+  await expect(cards.getByText(/Asia\/Kolkata.*including today/)).toBeVisible();
   await expect(cards.getByRole('button', { name: '7 days' })).toHaveAttribute('aria-pressed', 'true');
   const loadMonth = page.waitForResponse((response) => response.url().endsWith('/api/personal-insights?days=30'));
   await cards.getByRole('button', { name: '30 days' }).click();
@@ -79,8 +91,15 @@ test('Personal Premium opens real insight deadlines and Free keeps basic Insight
   const width = await cards.evaluate((el) => ({ view: el.clientWidth, scroll: el.scrollWidth }));
   expect(width.scroll).toBeLessThanOrEqual(width.view + 1);
 
-  await cards.getByRole('button', { name: /Return library book/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Task Return library book' })).toBeVisible();
+  const risk = cards.getByRole('region', { name: 'Schedule risk' });
+  await expect(risk.getByText(/not a prediction of whether you'll finish|not a prediction of whether you’ll finish/)).toBeHidden();
+  await risk.getByText('How schedule pressure works').click();
+  await expect(risk.getByText(/not a prediction of whether/)).toBeVisible();
+  await expect(risk.getByRole('button', { name: /Unscheduled draft.*Add a due date.*Add an estimate/ })).toBeVisible();
+  const pressure = risk.getByRole('button', { name: /Prepare meetup slides.*pressure.*status estimate/ });
+  await expect(pressure).toBeVisible();
+  await pressure.click();
+  await expect(page.getByRole('dialog', { name: 'Task Prepare meetup slides' })).toBeVisible();
 
   plan('free');
   await page.reload();

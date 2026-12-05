@@ -1,6 +1,8 @@
 import { accounts, currentTeam, currentTeamId, db, inTeam, now } from './db.js';
 
 export const PERSONAL_PLANS = Object.freeze(['free', 'personal']);
+export const EARLY_ACCESS_PERSONAL_PLANS = Object.freeze([...PERSONAL_PLANS, 'student']);
+export const planSelectionEnabled = () => process.env.QC_EARLY_ACCESS_PLAN_SELECTION === 'on';
 export const WORKSPACE_PLANS = Object.freeze(['teams', 'teams-pro', 'business', 'enterprise']);
 
 accounts.exec(`
@@ -8,6 +10,11 @@ accounts.exec(`
     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     plan TEXT NOT NULL CHECK (plan IN ('free', 'personal')),
     updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS early_access_plan_choices (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    plan TEXT NOT NULL CHECK (plan IN ('free', 'personal', 'student')),
+    selected_at TEXT NOT NULL
   );
 `);
 
@@ -19,8 +26,10 @@ function approvedStudent(userId) {
 }
 
 export function personalPlan(userId) {
-  const plan = approvedStudent(userId) ? 'student'
-    : (accounts.prepare('SELECT plan FROM account_plans WHERE user_id = ?').get(userId)?.plan ?? 'free');
+  const selected = accounts.prepare('SELECT plan FROM early_access_plan_choices WHERE user_id = ?').get(userId)?.plan;
+  const effectiveChoice = selected === 'student' && !planSelectionEnabled() ? null : selected;
+  const plan = effectiveChoice ?? (approvedStudent(userId) ? 'student'
+    : (accounts.prepare('SELECT plan FROM account_plans WHERE user_id = ?').get(userId)?.plan ?? 'free'));
   const premium = plan !== 'free';
   return { plan, capabilities: { journey: true, timeline: premium, time_tracking: premium, task_dependencies: premium, advanced_repeat: premium, personal_insights: premium } };
 }
@@ -52,13 +61,46 @@ export function workspacePlan() {
 export const journeyEnabled = () => workspacePlan().capabilities.journey;
 export const offer = Object.freeze({ mode: 'early-access', billing: false, ends_at: null });
 
-// Only a trusted host operator can change these records. Workspace membership,
-// including administrator roles, never grants entitlement mutation.
+export function requiresPersonalPlanChoice(userId) {
+  return planSelectionEnabled() && !accounts.prepare('SELECT 1 FROM early_access_plan_choices WHERE user_id = ?').get(userId);
+}
+
+function writeBaseline(userId, plan) {
+  accounts.prepare(`INSERT INTO account_plans (user_id, plan, updated_at) VALUES (?, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET plan = excluded.plan, updated_at = excluded.updated_at`).run(userId, plan, now());
+}
+
+function changePersonalPlan(fn) {
+  accounts.exec('BEGIN IMMEDIATE');
+  try {
+    fn();
+    accounts.exec('COMMIT');
+  } catch (error) {
+    accounts.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+// Trusted host provisioning stays independent of self-selection and verification.
 export function setPersonalPlan(userId, plan) {
   if (!PERSONAL_PLANS.includes(plan)) throw new Error('Personal plan must be free or personal; Student requires verified enrollment');
   if (!Number.isSafeInteger(userId) || !accounts.prepare('SELECT 1 FROM users WHERE id = ?').get(userId)) throw new Error('Unknown account ID');
-  accounts.prepare(`INSERT INTO account_plans (user_id, plan, updated_at) VALUES (?, ?, ?)
-    ON CONFLICT(user_id) DO UPDATE SET plan = excluded.plan, updated_at = excluded.updated_at`).run(userId, plan, now());
+  changePersonalPlan(() => {
+    writeBaseline(userId, plan);
+    accounts.prepare('DELETE FROM early_access_plan_choices WHERE user_id = ?').run(userId);
+  });
+  return personalPlan(userId);
+}
+
+// Only records the authenticated person's plan choice. Student early access does
+// not write any verification record, request evidence, or change account security.
+export function selectPersonalPlan(userId, plan) {
+  if (!planSelectionEnabled() || !EARLY_ACCESS_PERSONAL_PLANS.includes(plan)) throw new Error('This early-access plan choice is unavailable');
+  changePersonalPlan(() => {
+    if (PERSONAL_PLANS.includes(plan)) writeBaseline(userId, plan);
+    accounts.prepare(`INSERT INTO early_access_plan_choices (user_id, plan, selected_at) VALUES (?, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET plan = excluded.plan, selected_at = excluded.selected_at`).run(userId, plan, now());
+  });
   return personalPlan(userId);
 }
 

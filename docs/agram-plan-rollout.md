@@ -75,7 +75,7 @@ the owner can stop an existing timer and remove old records.
 Personal Premium and verified Student also have private Insights for the last
 7 or 30 local calendar days. Counts and time come from existing completed tasks
 and finished time logs; upcoming and overdue lists point to actual tasks.
-Free Personal keeps its basic Insights and no Personal metric reads team data.
+Personal Insights also explains deadline pressure from real elapsed time and progress, and flags missing planning details. It is not a predicted completion date. Free Personal keeps its basic Insights and no Personal metric reads team data.
 
 ## Organization features in this release
 
@@ -99,3 +99,31 @@ billing, custom role templates, tier-specific storage/history windows, corporate
 provisioning, contractual support, and every unimplemented capability in the
 commercial roadmap still require independent implementation and qualification.
 Avoid claiming an entitlement is available simply because a proposed tier lists it.
+
+## Early access: self-service, not billing
+
+Set `QC_EARLY_ACCESS_PLAN_SELECTION=on` for an installed build with the new picker.
+One free choice is required in the app when an account has no explicit choice.
+Anyone signed in can choose their own Free Personal, Personal Premium, or
+Student plan. Only an active admin can choose Teams, Teams Pro, Business, or
+Enterprise for the workspace they are administering. Upgrades never grant a
+team role or bypass email confirmation, two-step sign-in, or membership policy.
+
+Student is a provisional product entitlement in this mode, not completed
+verification. Photo capture is disabled while self-service early access is on.
+Turning off self-service stops provisional Student entitlement without deleting
+existing manual approvals or submitted records. Existing stored work and
+workspace membership are kept on all plan changes. No payment details or
+subscription are created by either chooser.
+
+### One-time sign-out safety gate
+
+The rollout does not itself end sessions. The separate operator utility
+`node server/src/early-access-session-reset.js --preview` reports anonymous
+totals for the existing absolute `QC_DATA_DIR`, without revoking sessions.
+Only consider its apply command after the picker is live and a test account can
+re-authenticate. Older clients treat the next unauthorized response as sign-out
+and clear their device's queued offline writes. Before using it, confirm a
+maintenance window and make sure users have synced work on every device.
+The one-time command never changes passwords, team roles, or stored tasks and
+does not revoke any fresh sessions created after it completes.

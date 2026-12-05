@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { accounts, accountSetting, db, inTeam } from './db.js';
 import { createSession, sessionAlive, recoveryLeft, twoFactorMethods } from './security.js';
 import { resetAvailable } from './mail.js';
+import { sessionEpoch } from './early-access-reauth.js';
 
 // The signing key is prepared once (turning the text secret into a key on every request is wasted work)
 let keyFor = null, key = null;
@@ -16,7 +17,8 @@ const secret = () => {
 // Each sign-in is a session (a device): it can be seen and signed out from Settings → Security.
 export function signToken(account, req = null) {
   const sid = createSession(account.id, req);
-  return jwt.sign({ sub: account.id, tv: account.token_version || 0, sid }, secret(), { expiresIn: '30d' });
+  const epoch = sessionEpoch();
+  return jwt.sign({ sub: account.id, tv: account.token_version || 0, sid, ...(epoch ? { ea: epoch } : {}) }, secret(), { expiresIn: '30d' });
 }
 /** The session id inside a token (for "this device"). */
 export function sessionOf(token) { try { return jwt.verify(token, secret()).sid || null; } catch { return null; } }
@@ -31,7 +33,7 @@ export function verifyToken(token) {
   try {
     const payload = jwt.verify(token, secret());
     const account = accounts.prepare('SELECT * FROM users WHERE id = ?').get(payload.sub);
-    if (!account || (payload.tv || 0) !== (account.token_version || 0) || payload.p) return null;
+    if (!account || (payload.tv || 0) !== (account.token_version || 0) || payload.p || (payload.ea || '') !== sessionEpoch()) return null;
     // Signed out from Settings → Security (tokens from before sessions existed have no sid)
     if (payload.sid && !sessionAlive(payload.sid, account.id)) return null;
     return payload.sid ? Object.assign(account, { session_id: payload.sid }) : account;

@@ -717,8 +717,21 @@ export function StoreProvider({ children }) {
     setAuthed(true);
   }, [chooseTeam]);
 
+  // Refresh live entitlements without remounting the workspace or its drafts.
+  const syncPlanSnapshot = useCallback(snapshot => {
+    const active = teamIdRef.current;
+    const token = getToken(), server = getServerUrl();
+    if (!active || !token) return;
+    const publish = workspace => {
+      if (token === getToken() && server === getServerUrl() && active === teamIdRef.current && workspace?.id === active) {
+        dispatch({ type: 'workspace:plan', plan: workspace });
+      }
+    };
+    if (snapshot.workspace?.id === active) publish(snapshot.workspace);
+    else api('/plans/me', { teamId: active, retries: 0, teamEvents: false }).then(data => publish(data.workspace)).catch(() => {});
+  }, []);
   const value = {
-    ...s, activeAlarm: authed ? activeAlarm : null, alarmCount: alarms.length, testAlarm, dismissAlarm, snoozeAlarm, openAlarmTask: (n) => { dismissAlarm(n.key); setFocusTaskId(null); if (n.task_id) openTarget({ team: n.team_id, task: n.task_id }); else if (n.link?.startsWith('event:')) openTarget({ team: n.team_id, event: Number(n.link.slice(6)) }); }, authed, signedIn, signOut, needs2fa, needsVerify, setNeedsVerify, outboxCount, savedOffline, teamId, teams, chooseTeam, loadTeams, setTeams, teamNotice, announceAchievements, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, ...actions,
+    ...s, syncPlanSnapshot, activeAlarm: authed ? activeAlarm : null, alarmCount: alarms.length, testAlarm, dismissAlarm, snoozeAlarm, openAlarmTask: (n) => { dismissAlarm(n.key); setFocusTaskId(null); if (n.task_id) openTarget({ team: n.team_id, task: n.task_id }); else if (n.link?.startsWith('event:')) openTarget({ team: n.team_id, event: Number(n.link.slice(6)) }); }, authed, signedIn, signOut, needs2fa, needsVerify, setNeedsVerify, outboxCount, savedOffline, teamId, teams, chooseTeam, loadTeams, setTeams, teamNotice, announceAchievements, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, ...actions,
     taskList: useMemo(() => Object.values(s.tasks), [s.tasks]),
     userList: useMemo(() => Object.values(s.users).sort((a, b) => a.name.localeCompare(b.name)), [s.users]),
     projectList: useMemo(() => Object.values(s.projects).sort((a, b) => a.name.localeCompare(b.name)), [s.projects]),

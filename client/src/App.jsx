@@ -16,6 +16,7 @@ import TasksView from './views/TasksView.jsx';
 import Dashboard from './views/Dashboard.jsx';
 import Home from './views/Home.jsx';
 import Plans from './views/Plans.jsx';
+import { EarlyAccessGate, useAccountPlanGate } from './views/EarlyAccessPlans.jsx';
 import Delegated from './views/Delegated.jsx';
 import MyDay from './views/MyDay.jsx';
 import ProjectOverview from './views/ProjectOverview.jsx';
@@ -52,10 +53,13 @@ export default function App() {
   // An invite link opened while already signed in: offer to join that team first.
   // (only when already signed in at load; sign-up and sign-in from an invite link join the team themselves)
   const [joining, setJoining] = useState(() => !!store.authed && !!inviteFromUrl());
+  const planGate = useAccountPlanGate({ authed: store.authed, secure: !store.needsVerify && !store.needs2fa, teamId: store.teamId });
   if (!store.authed) return <><Login /><Toasts /><ConfirmDeleteHost /></>;
   if (store.needsVerify) return <><VerifyEmail /><Toasts /></>;
-  if (!store.teamId || joining) return <><TeamGate onExit={store.teamId ? () => setJoining(false) : null} /><Toasts /><ConfirmDeleteHost /></>;
   if (store.needs2fa) return <><NeedsTwoFactor /><Toasts /></>;
+  if (planGate.status !== 'ready') return <><EarlyAccessGate gate={planGate} onSignOut={store.signOut}
+    onSaved={snapshot => { planGate.accepted(snapshot); store.syncPlanSnapshot(snapshot); }} /><Toasts /></>;
+  if (!store.teamId || joining) return <><TeamGate onExit={store.teamId ? () => setJoining(false) : null} /><Toasts /><ConfirmDeleteHost /></>;
   if (!store.loaded) return <><Connecting /><Toasts /></>;
   return <Shell theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />;
 }

@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { Icon } from '../components/ui.jsx';
 import { PLANS, PLAN_COMPARISON } from '../plan-catalog.js';
+import { EarlyAccessControls } from './EarlyAccessPlans.jsx';
 import './plans.css';
 
 const label = (id) => PLANS.find((plan) => plan.id === id)?.name;
@@ -12,15 +13,15 @@ const terms = { month: 'Monthly', year: 'Annual' };
 export function usePlanScope(teamId, accountId) {
   const key = `${accountId}:${teamId || ''}`;
   const [result, setResult] = useState(null);
+  const latest = useRef(0);
   useEffect(() => {
     let active = true;
-    let latest = 0;
     const load = async () => {
-      const request = ++latest;
+      const request = ++latest.current;
       try {
         const data = await api('/plans/me', { teamId, retries: 0, teamEvents: false });
-        if (active && request === latest) setResult({ key, data });
-      } catch { if (active && request === latest) setResult({ key, data: null }); }
+        if (active && request === latest.current) setResult({ key, data });
+      } catch { if (active && request === latest.current) setResult({ key, data: null }); }
     };
     const onVisible = () => { if (!document.hidden) void load(); };
     void load();
@@ -34,14 +35,15 @@ export function usePlanScope(teamId, accountId) {
       window.removeEventListener('qc:student-verification-changed', onVisible);
     };
   }, [key, teamId]);
-  return result?.key === key ? result.data : undefined;
+  const accept = data => { latest.current++; setResult({ key, data }); };
+  return [result?.key === key ? result.data : undefined, accept];
 }
 
-function Price({ plan, term }) {
+function Price({ plan, term, selectable }) {
   const annual = term === 'year';
   const amount = annual ? plan.annual : plan.monthly;
   if (amount === null) return <div className="pl-price"><strong>Custom quote</strong><span>When billing launches</span></div>;
-  if (amount === 0) return <div className="pl-price"><strong>{rupees.format(0)}</strong><span>{plan.id === 'student' ? 'After verification' : 'Free forever'}</span></div>;
+  if (amount === 0) return <div className="pl-price"><strong>{rupees.format(0)}</strong><span>{plan.id === 'student' ? (selectable ? 'During early access' : 'After verification') : 'Free forever'}</span></div>;
   const unit = plan.group === 'workspace' ? 'seat' : 'person';
   return <div className="pl-price"><strong>{rupees.format(amount)}</strong><span>per {unit} / {annual ? 'year' : 'month'}</span></div>;
 }
@@ -53,38 +55,48 @@ function StudentStatus({ verification }) {
   return <p className="pl-student-note"><Icon name="lock" size={15} /> Student verification isn’t available on this server yet.</p>;
 }
 
-function PlanCard({ plan, term, scope, verification }) {
+function PlanCard({ plan, term, scope, verification, selectable }) {
   const active = plan.group === 'workspace' ? scope?.workspace?.plan === plan.id : scope?.personal?.plan === plan.id;
   return <article className="pl-card" data-plan={plan.id} data-tone={plan.tone} aria-labelledby={`pl-${plan.id}`}>
     <div className="pl-card-top">
       <span className="pl-icon" aria-hidden="true"><Icon name={plan.icon} size={18} /></span>
       {active && <span className="pl-status pl-current">Current plan</span>}
       {!active && plan.id === 'free' && <span className="pl-status">Always free</span>}
-      {!active && plan.id === 'student' && <span className="pl-status">Verified students</span>}
+      {!active && plan.id === 'student' && <span className="pl-status">{selectable ? 'For students' : 'Verified students'}</span>}
       {!active && plan.monthly !== 0 && <span className="pl-status pl-offer-badge">Temporarily free</span>}
     </div>
     <h3 id={`pl-${plan.id}`}>{plan.name}</h3>
     <p className="pl-description">{plan.intro}</p>
-    <Price plan={plan} term={term} />
+    <Price plan={plan} term={term} selectable={selectable} />
     {plan.monthly !== 0 && <p className="pl-rate-note">{plan.monthly === null ? '₹0 on features available in early access' : `${term === 'year' ? 'Proposed annual rate' : 'Standard monthly rate'} · ₹0 during early access`}</p>}
     <div className="pl-card-line" />
     <h4>What’s included</h4>
-    <ul className="pl-features">{plan.features.map(item => <li key={item}><Icon name="check" size={15} /><span>{item}</span></li>)}</ul>
+    <ul className="pl-features">{plan.features.map(item => <li key={item}><Icon name="check" size={15} /><span>{selectable && plan.id === 'student' && item === 'Personal Premium features at no charge after verification' ? 'Personal Premium features at no charge during early access' : item}</span></li>)}</ul>
     {plan.roadmap.length > 0 && <details className="pl-roadmap">
       <summary><Icon name="clock" size={15} /> Planned or pending details <Icon name="down" size={14} /></summary>
-      <ul>{plan.roadmap.map(item => <li key={item}>{item}</li>)}</ul>
+      <ul>{plan.roadmap.filter(item => !selectable || item !== 'Enrollment verification and renewal').map(item => <li key={item}>{item}</li>)}</ul>
     </details>}
-    {plan.id === 'student' && <StudentStatus verification={verification} />}
+    {plan.id === 'student' && (selectable ? <p className="pl-student-note">No student ID or photo required during early access.</p> : <StudentStatus verification={verification} />)}
   </article>;
 }
 
 export default function Plans() {
-  const { me, team, teamId, setRoute, workspacePlan } = useStore();
-  const scope = usePlanScope(teamId, me.id);
+  const { me, team, teamId, setRoute, workspacePlan, isAdmin, syncPlanSnapshot } = useStore();
+  const [scope, acceptScope] = usePlanScope(teamId, me.id);
+  const selectable = scope?.selection?.enabled === true;
+  const apply = snapshot => {
+    const scoped = snapshot.workspace ? snapshot : {
+      ...snapshot, workspace: scope?.workspace,
+      selection: { ...snapshot.selection, may_change_workspace: scope?.selection?.may_change_workspace === true },
+    };
+    acceptScope(scoped);
+    syncPlanSnapshot(snapshot);
+  };
   const [term, setTerm] = useState('month');
   const [verification, setVerification] = useState(null);
   const comparison = useRef(null);
   useEffect(() => {
+    if (scope === undefined || selectable) return;
     let active = true;
     const load = () => api('/student/verification', { teamId: null, retries: 0, teamEvents: false })
       .then(data => { if (active) setVerification(data); }).catch(() => { if (active) setVerification(null); });
@@ -97,7 +109,7 @@ export default function Plans() {
       window.removeEventListener('qc:student-verification-changed', load);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [me.id]);
+  }, [me.id, scope === undefined, selectable]);
   const compare = () => {
     if (!comparison.current) return;
     comparison.current.open = true;
@@ -130,6 +142,7 @@ export default function Plans() {
       <button className="btn sm pl-settings-back" onClick={() => setRoute({ view:'settings' })}><Icon name="settings" size={14} /> Settings</button>
     </section>
 
+    <EarlyAccessControls scope={scope} team={team} teamId={teamId} isAdmin={isAdmin} onSaved={apply} />
     <section className="pl-listing" aria-labelledby="pl-list-title">
       <div className="pl-section-heading">
         <div><span className="pl-section-kicker">THE PLAN COLLECTION</span><h2 id="pl-list-title">Choose what fits.</h2></div>
@@ -138,13 +151,13 @@ export default function Plans() {
             onClick={() => setTerm(value)}>{name}{value === 'year' && <small>Proposed</small>}</button>)}
         </div>
       </div>
-      <p className="pl-terms">Prices are shown in INR after the offer. Annual rates are proposed; billing terms, taxes and final usage allowances aren’t set. This page doesn’t switch your plan or start a subscription.</p>
+      <p className="pl-terms">Prices are shown in INR after the offer. Annual rates are proposed; billing terms, taxes and final usage allowances aren’t set. {selectable ? 'Choosing a plan doesn’t start a subscription.' : 'This page doesn’t switch your plan or start a subscription.'}</p>
       {[['personal','Personal plans'], ['workspace','Workspace plans']].map(([group, title]) => <section key={group} className="pl-family" aria-labelledby={`pl-family-${group}`}>
         <div className="pl-family-head"><Icon name={group === 'personal' ? 'user' : 'team'} size={17} />
           <h3 id={`pl-family-${group}`}>{title}</h3><span>{group === 'personal' ? 'For yourself or your studies' : 'For teams and organizations'}</span>
         </div>
         <div className={`pl-grid pl-grid-${group}`}>{PLANS.filter(plan => plan.group === group).map(plan =>
-          <PlanCard key={plan.id} plan={plan} term={term} scope={cardScope} verification={verification} />)}</div>
+          <PlanCard key={plan.id} plan={plan} term={term} scope={cardScope} verification={verification} selectable={selectable} />)}</div>
       </section>)}
     </section>
     <details ref={comparison} className="pl-comparison">

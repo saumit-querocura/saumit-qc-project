@@ -96,7 +96,7 @@ const router = express.Router();
 export default router;
 const deny = (res, status, error) => res.status(status).json({error});
 const allowedReviewer = a => !!(a.session_id && a.email_verified && a.totp_enabled && reviewers.includes(a.email?.toLowerCase()));
-const enabled = () => Boolean(proofDb && process.env.QC_STUDENT_VERIFICATION === 'on' && reviewers.length && retention && validity);
+const enabled = () => Boolean(process.env.QC_EARLY_ACCESS_PLAN_SELECTION !== 'on' && proofDb && process.env.QC_STUDENT_VERIFICATION === 'on' && reviewers.length && retention && validity);
 const requireEnabled = (_req,res,next) => enabled() ? next() : deny(res, 503, 'Student verification is not open yet.');
 const applyLimit = new Map();
 const reviewLimit = new Map();
