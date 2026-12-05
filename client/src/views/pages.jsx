@@ -104,7 +104,7 @@ export function Inbox() {
       {!list.length && (
         <div className="soft-panel empty-art">
           <span className="zero-art orbit-buddy-fallback"><Icon name="inbox" size={30} /></span>
-          <OrbitBuddy className="orbit-buddy-mobile" kind={filter === 'unread' ? 'done' : 'mail'} />
+          <OrbitBuddy className="orbit-buddy-mobile" kind="mail" />
           <b>{filter === 'unread' ? "You're all caught up" : 'Nothing here yet'}</b>
           <span>When someone assigns you a task, mentions you or nudges you, it shows up here.</span>
         </div>
