@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { nextFollingsScene, talkToFolling, askFollingsPeer, choices } from '../src/components/follings-conversation.js';
 import { isWindowsFoldlingDesktop } from '../src/components/foldling-surface.js';
 
 const base = process.env.AGRAM_TEST_URL || 'http://127.0.0.1:4174';
@@ -154,11 +155,20 @@ test('all five Follings float on Home and trade lines, including with the user',
   await page.clock.runFor(4200);
   await expect(bubble).toHaveAttribute('data-speaker', 'sprig');
   await page.clock.runFor(4200);
-  await expect(bubble).toContainText('you’d like to float with us');
+  await expect(bubble).toContainText('Come sit with us?');
   await last.click();
-  await expect(stage.getByRole('status')).toContainText('I almost did a backflip');
+  await expect(stage.getByRole('status')).toContainText('practising my calm entrance');
   await expect(bubble).toHaveAttribute('data-speaker', 'comet');
   await expect(stage.locator('.foldling-family-bubble')).toHaveCount(1);
+  const prompts = stage.getByRole('group', { name: 'Join the Follings conversation' });
+  await prompts.getByRole('button', { name: 'A small next step' }).click();
+  await expect(stage.getByRole('status')).toContainText('smallest bit you can finish');
+  await expect(prompts.getByRole('button', { name: 'A small next step' })).toHaveAttribute('aria-pressed', 'true');
+  await prompts.getByRole('button', { name: 'Ask another Folling' }).click();
+  await expect(bubble).toHaveAttribute('data-speaker', 'orbit');
+  await expect(stage.getByRole('status')).toContainText('leave a little space around that step');
+  await prompts.getByRole('button', { name: 'Done chatting' }).click();
+  await expect(prompts).toHaveCount(0);
   await page.getByRole('button', { name: 'Search anything' }).click();
   await expect(last).toBeDisabled();
   await expect(bubble).toHaveCount(0);
@@ -176,7 +186,32 @@ test('Home family fits a narrow phone and stays still with reduced motion', asyn
     nodes.map(n => ({ left: n.getBoundingClientRect().left, right: n.getBoundingClientRect().right, motion: getComputedStyle(n.querySelector('.foldling-family-flight')).animationName })));
   expect(actors.every((b, i) => b.left >= 0 && b.right <= 320 && b.motion === 'none' && (!i || actors[i-1].right <= b.left))).toBe(true);
   await stage.getByRole('button', { name: 'Say hi to Brackit' }).click();
-  await expect(stage.getByRole('status')).toContainText('the good bit');
+  await expect(stage.getByRole('status')).toContainText('the good page');
   await page.evaluate(() => document.documentElement.setAttribute('data-no-playful', ''));
   await expect(stage).toBeHidden();
+});
+
+
+test('Follings conversations stay on topic and never invent progress', () => {
+  expect(nextFollingsScene(null, {hasDue:true})).toBe('start');
+  expect(nextFollingsScene(null, {hasProgress:true})).toBe('progress');
+  for (const context of [{}, {hasDue:true}]) {
+    let cursor;
+    for (let i = 0; i < 20; ++i) {
+      const next = nextFollingsScene(cursor, context);
+      expect(next).not.toBe('progress');
+      expect(next).not.toBe(cursor);
+      cursor = next;
+    }
+  }
+  for (const {id: topic} of choices) {
+    const replies = ['orbit', 'sprig', 'pip', 'stack', 'comet'].map(character => talkToFolling(character, topic));
+    expect(new Set(replies.map(reply => reply.words)).size).toBe(5);
+    for (const reply of replies) {
+      const peer = askFollingsPeer(reply);
+      expect(peer.topic).toBe(reply.topic);
+      expect(peer.character).not.toBe(reply.character);
+      expect(peer.words).not.toBe(reply.words);
+    }
+  }
 });

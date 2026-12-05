@@ -218,7 +218,7 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
           </div>
         </div>
       </section>
-      <FoldlingFamily paused={motionPaused} suspended={foldlingsSuspended || !!declining} />
+      <FoldlingFamily hasDue={dueToday > 0} hasProgress={n > 0} paused={motionPaused} suspended={foldlingsSuspended || !!declining} />
       <section className="home-glance" aria-labelledby="home-glance-title">
         <h2 id="home-glance-title">At a glance</h2>
         <div className="home-glance-links">

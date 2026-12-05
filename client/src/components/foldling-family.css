@@ -123,3 +123,18 @@
   48% { transform: translateY(2%) rotate(1deg); }
   72% { transform: translateY(-1.2%); }
 }
+.foldling-family-choices { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem; padding: .55rem .15rem 0; }
+.foldling-family-choices button {
+  min-height: 44px;
+  padding: .2rem .68rem;
+  border: 1px solid var(--line-strong, currentColor);
+  border-radius: 999px;
+  background: var(--family-paper);
+  color: var(--family-ink);
+  font: inherit;
+  font-size: .8rem;
+  cursor: pointer;
+}
+.foldling-family-choices button[hidden] { display: none; }
+.foldling-family-choices button[aria-pressed=true] { border-color: currentColor; text-decoration: underline; }
+.foldling-family-choices button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
