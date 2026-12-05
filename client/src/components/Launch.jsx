@@ -16,6 +16,9 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.25': [
+    ['star', 'Find Follings in more rooms on desktop and phone, and see a different little landing for each character'],
+  ],
   '2.17.24': [
     ['star', 'Meet the Follings: larger, unboxed companions you can move around the workspace'],
     ['home', 'A new Android welcome and a clearer, touch-friendly workspace'],
