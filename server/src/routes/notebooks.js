@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { db, now, tx, purgeWal } from '../db.js';
 import { sendToUserInTeam } from '../realtime.js';
 import { notify } from '../services.js';
+import { workspacePlan } from '../plans.js';
 import { saveUpload, upload, filePath } from './collab.js';
 
 const r = Router();
@@ -12,6 +13,30 @@ const COVERS = ['aurora', 'sunset', 'ocean', 'forest', 'candy', 'peach', 'midnig
 const MAX_CONTENT = 2_000_000; // characters of page JSON (images are stored as files, not inside)
 const VERSION_EVERY_MS = 10 * 60e3;
 const KEEP_VERSIONS = 60;
+const EXTRA_HISTORY_BYTES = 12 * 1024 * 1024;
+
+const historyPlan = () => {
+  const { notebook_checkpoints, notebook_history_limit } = workspacePlan().capabilities;
+  return { checkpoints: !!notebook_checkpoints, limit: notebook_history_limit || KEEP_VERSIONS };
+};
+
+/** Preserve the existing free history and bound the additional paid snapshots. A
+ * plan change does not delete anything. An older history rolls forward at its
+ * previous length; new extra slots require an eligible plan. */
+function keepVersion(p, userId, plan = historyPlan()) {
+  const n = db.prepare('SELECT COUNT(*) n FROM notebook_page_versions WHERE page_id = ?').get(p.id).n;
+  const id = Number(db.prepare('INSERT INTO notebook_page_versions (page_id,title,content,user_id) VALUES (?,?,?,?)')
+    .run(p.id, p.title, p.content, userId).lastInsertRowid);
+  const count = Math.min(180, Math.max(plan.limit, n));
+  const allowance = db.prepare(`SELECT id, LENGTH(CAST(content AS BLOB)) AS bytes
+    FROM notebook_page_versions WHERE page_id=? ORDER BY id DESC LIMIT ? OFFSET ?`)
+    .all(p.id, Math.max(0, count - KEEP_VERSIONS), KEEP_VERSIONS);
+  let bytes = 0, retained = KEEP_VERSIONS;
+  for (const entry of allowance) { bytes += entry.bytes; if (bytes > EXTRA_HISTORY_BYTES) break; retained++; }
+  db.prepare('DELETE FROM notebook_page_versions WHERE page_id = ? AND id NOT IN (SELECT id FROM notebook_page_versions WHERE page_id = ? ORDER BY id DESC LIMIT ?)')
+    .run(p.id, p.id, retained);
+  return id;
+}
 
 const isAdmin = (u) => u.role === 'admin';
 const cleanIcon = (v, fallback) => { const s = String(v ?? '').trim(); return s && [...s].length <= 4 && s.length <= 16 ? s : fallback; };
@@ -275,8 +300,7 @@ r.patch('/pages/:id', (req, res) => {
   // Keep a version for history: when someone else edits, or every 10 minutes of editing
   const lastV = db.prepare('SELECT * FROM notebook_page_versions WHERE page_id = ? ORDER BY id DESC LIMIT 1').get(p.id);
   if (changed && !lock && p.text.trim() && (!lastV || lastV.user_id !== p.updated_by || Date.now() - Date.parse(lastV.created_at) > VERSION_EVERY_MS)) {
-    db.prepare('INSERT INTO notebook_page_versions (page_id, title, content, user_id) VALUES (?, ?, ?, ?)').run(p.id, p.title, p.content, p.updated_by);
-    db.prepare('DELETE FROM notebook_page_versions WHERE page_id = ? AND id NOT IN (SELECT id FROM notebook_page_versions WHERE page_id = ? ORDER BY id DESC LIMIT ?)').run(p.id, p.id, KEEP_VERSIONS);
+    keepVersion(p, p.updated_by);
   }
   db.prepare('UPDATE notebook_pages SET title = ?, icon = ?, cover = ?, content = ?, text = ?, locked = ?, version = version + ?, updated_by = ?, updated_at = ? WHERE id = ?').run(
     title, 'icon' in b ? (b.icon ? cleanIcon(b.icon, p.icon) : null) : p.icon, 'cover' in b ? (COVERS.includes(b.cover) ? b.cover : null) : p.cover,
@@ -362,15 +386,41 @@ r.post('/pages/:id/favourite', (req, res) => {
 });
 
 // ---- history ----------------------------------------------------------------
+r.get('/pages/:id/history-options', (req, res) => {
+  const x = loadPage(req, res);
+  if (!x) return;
+  const plan = historyPlan();
+  res.json({ ...plan, checkpoints: plan.checkpoints && canEdit(x.a) && !x.p.locked });
+});
+r.post('/pages/:id/versions', (req, res) => {
+  const x = loadPage(req, res, true);
+  if (!x) return;
+  const { p } = x, plan = historyPlan();
+  if (p.locked) return bad(res, 'Unlock this page permanently before keeping readable history', 409);
+  if (!plan.checkpoints) return bad(res, 'Manual checkpoints require an advanced notebook plan', 403);
+  if (!Number.isInteger(req.body?.base_version) || req.body.base_version !== p.version) {
+    return bad(res, 'This page changed. Reopen history before capturing it.', 409);
+  }
+  if (!p.title.trim() && !p.text.trim() && !imagesIn(JSON.parse(p.content)).size) {
+    return bad(res, 'Add something to the page before saving a checkpoint');
+  }
+  const last = db.prepare('SELECT id,title,content FROM notebook_page_versions WHERE page_id=? ORDER BY id DESC LIMIT 1').get(p.id);
+  if (last?.title === p.title && last.content === p.content) return res.json({ id:last.id, reused:true });
+  const id = tx(() => keepVersion(p, req.user.id, plan));
+  res.status(201).json({ id, reused:false });
+});
+
 r.get('/pages/:id/versions', (req, res) => {
   const x = loadPage(req, res);
   if (!x) return;
+  if (x.p.locked) return res.json([]);
   const rows = db.prepare('SELECT id, title, user_id, created_at, LENGTH(content) size FROM notebook_page_versions WHERE page_id = ? ORDER BY id DESC').all(x.p.id);
   res.json(rows);
 });
 r.get('/pages/:id/versions/:vid', (req, res) => {
   const x = loadPage(req, res);
   if (!x) return;
+  if (x.p.locked) return bad(res, 'Readable history is not available for locked pages', 404);
   const v = db.prepare('SELECT * FROM notebook_page_versions WHERE id = ? AND page_id = ?').get(Number(req.params.vid), x.p.id);
   if (!v) return bad(res, 'Version not found', 404);
   res.json({ ...v, content: JSON.parse(v.content) });
@@ -381,9 +431,16 @@ r.post('/pages/:id/versions/:vid/restore', (req, res) => {
   const { p, nb } = x;
   const v = db.prepare('SELECT * FROM notebook_page_versions WHERE id = ? AND page_id = ?').get(Number(req.params.vid), p.id);
   if (!v) return bad(res, 'Version not found', 404);
-  // The current text is kept as a version too, so a restore can be undone
-  db.prepare('INSERT INTO notebook_page_versions (page_id, title, content, user_id) VALUES (?, ?, ?, ?)').run(p.id, p.title, p.content, p.updated_by);
-  db.prepare('UPDATE notebook_pages SET title = ?, content = ?, text = ?, version = version + 1, updated_by = ?, updated_at = ? WHERE id = ?').run(v.title, v.content, plain(JSON.parse(v.content)), req.user.id, now(), p.id);
+  if (p.locked) return bad(res, 'Locked pages cannot restore readable history', 409);
+  if (req.body?.base_version != null && req.body.base_version !== p.version) {
+    return bad(res, 'This page changed. Reopen history before restoring.', 409);
+  }
+  // Save the current page and restore atomically so the change can be undone.
+  tx(() => {
+    keepVersion(p, p.updated_by);
+    db.prepare('UPDATE notebook_pages SET title = ?, content = ?, text = ?, version = version + 1, updated_by = ?, updated_at = ? WHERE id = ?').run(v.title, v.content, plain(JSON.parse(v.content)), req.user.id, now(), p.id);
+    touch(nb.id);
+  });
   const next = db.prepare('SELECT * FROM notebook_pages WHERE id = ?').get(p.id);
   tell(nb, 'notebook:page', { id: p.id, notebook_id: nb.id, version: next.version, by: req.user.id, title: next.title, icon: next.icon }, req.user.id);
   res.json(pageOut(next, req.user.id));

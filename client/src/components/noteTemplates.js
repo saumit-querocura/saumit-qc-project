@@ -107,6 +107,31 @@ export const TEMPLATES = [
       ),
     }),
   },
+  {
+    key: 'research', name: 'Research brief', icon: '🔎', hint: 'Question, sources, evidence and open gaps',
+    make: () => ({
+      title: 'Research brief',
+      content: doc(h(2, 'Question'), p(''), h(2, 'What we found'), ul('', ''),
+        h(2, 'Sources'), table([['Source', 'Evidence', 'Caveat'], ['', '', '']]),
+        h(2, 'Open questions'), todo('')),
+    }),
+  },
+  {
+    key: 'decision', name: 'Decision record', icon: '⚖️', hint: 'Record the options, the call, and why',
+    make: () => ({
+      title: 'Decision record',
+      content: doc(h(2, 'Context'), p(''), h(2, 'Options considered'), table([['Option', 'Upside', 'Trade-off'], ['', '', '']]),
+        h(2, 'Decision and rationale'), p(''), h(2, 'What would change our minds?'), ul(''), h(2, 'Follow-through'), todo('')),
+    }),
+  },
+  {
+    key: 'handover', name: 'Team handover', icon: '🤝', hint: 'Pass on ownership, deadlines, and blockers',
+    make: () => ({
+      title: 'Team handover',
+      content: doc(h(2, 'Current status'), p(''), h(2, 'Open work'), table([['What', 'Owner', 'Due'], ['', '', '']]),
+        h(2, 'Blockers and contacts'), ul(''), h(2, 'First steps for the next owner'), todo('', '')),
+    }),
+  },
 ];
 
 export const COVERS = {
