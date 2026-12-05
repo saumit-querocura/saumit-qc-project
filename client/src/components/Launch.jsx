@@ -16,6 +16,9 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.23': [
+    ['team', 'Save and approve Enterprise blueprints, then apply only your reviewed starter labels'],
+  ],
   '2.17.22': [
     ['team', 'Enterprise admins can turn onboarding answers into a reviewable organisation blueprint'],
   ],
