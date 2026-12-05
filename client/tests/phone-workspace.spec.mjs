@@ -278,6 +278,7 @@ test('phone conversation filters and keyboard-safe search do not change desktop'
   await expect(buddy).toBeVisible();
   await expect(buddy).toHaveAttribute('aria-hidden', 'true');
   await expect(buddy).toHaveCSS('animation-name', 'none');
+  await expect(filters.getByRole('button', { name: 'Unread' })).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: info.outputPath('agram-play-messages.png'), animations: 'disabled', style: '* { -webkit-tap-highlight-color: transparent !important; }' });
   await chats.getByRole('textbox', { name: 'Search chats' }).fill('no matching name');
   await expect(chats.getByText('No chats match')).toBeVisible();
@@ -370,6 +371,35 @@ test('the phone workspace keeps real priorities and the main dock within reach',
   await expect(page.locator('.empty-art .orbit-buddy-mobile')).toBeVisible();
   await page.setViewportSize({ width: 390, height: 840 });
   await page.screenshot({ path: info.outputPath('agram-play-goal.png'), animations: 'disabled' });
+
+  await page.getByRole('button', { name: 'Plan my day' }).tap();
+  const planBuddy = page.locator('.orbit-buddy[data-buddy="plan"]');
+  await expect(planBuddy).toBeVisible();
+  await expect(page.getByText('Nothing planned yet')).toBeVisible();
+  await page.locator('.myday-grid > section').screenshot({ path: info.outputPath('agram-warm-my-day.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: 'See suggestions' }).tap();
+  await expect(page.getByRole('heading', { name: 'Suggestions', exact: true })).toBeFocused();
+
+  await nav.getByRole('button', { name: 'More' }).tap();
+  await page.getByRole('dialog', { name: 'Explore workspace' }).getByRole('button', { name: 'Inbox', exact: true }).tap();
+  await expect(page.locator('.empty-art .orbit-buddy[data-buddy="mail"]')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Open settings' }).tap();
+  const preference = page.getByRole('checkbox', { name: /Playful details/ });
+  await expect(preference).toBeChecked();
+  await preference.uncheck();
+  await expect(page.locator('html')).toHaveAttribute('data-no-playful', '');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-no-playful', '');
+  await nav.getByRole('button', { name: 'Home', exact: true }).tap();
+  await page.getByRole('button', { name: 'Plan my day' }).tap();
+  await expect(planBuddy).toBeHidden();
+  await page.setViewportSize({ width: 320, height: 650 });
+  expect(await page.locator('.myday-head').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await expect(page.getByRole('button', { name: 'See suggestions' })).toBeVisible();
+  await expect(page.locator('.empty-art .orbit-buddy-fallback')).toBeVisible();
+  await expect(page.getByText('Nothing planned yet')).toBeVisible();
+
 });
 
 test('phone board status controls track scrolling and open the right task', async ({ page, request }, info) => {

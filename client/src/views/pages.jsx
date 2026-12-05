@@ -1,3 +1,4 @@
+import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { api, BUILT_IN_SERVER, desktop, getServerUrl, setServerUrl, setToken } from '../api.js';
@@ -102,7 +103,8 @@ export function Inbox() {
       ))}
       {!list.length && (
         <div className="soft-panel empty-art">
-          <span className="zero-art"><Icon name="inbox" size={30} /></span>
+          <span className="zero-art orbit-buddy-fallback"><Icon name="inbox" size={30} /></span>
+          <OrbitBuddy className="orbit-buddy-mobile" kind={filter === 'unread' ? 'done' : 'mail'} />
           <b>{filter === 'unread' ? "You're all caught up" : 'Nothing here yet'}</b>
           <span>When someone assigns you a task, mentions you or nudges you, it shows up here.</span>
         </div>

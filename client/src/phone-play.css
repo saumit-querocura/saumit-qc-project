@@ -24,11 +24,11 @@
 .orbit-buddy .ob-shadow { fill: var(--buddy-ink); opacity: .16; }
 
 @media (max-width: 820px) {
-  .workspace-shell .orbit-buddy-fallback,
-  .workspace-shell .chat-list-empty .orbit-buddy-fallback { display: none; }
+  :root:not([data-no-playful]) .workspace-shell .orbit-buddy-fallback,
+  :root:not([data-no-playful]) .workspace-shell .chat-list-empty .orbit-buddy-fallback { display: none; }
   .orbit-buddy-mobile { display: block; margin-inline: auto; }
-  .home .empty-art .orbit-buddy { width: 104px; height: auto; }
-  .workspace-shell .chat-list-empty:has(.orbit-buddy) { min-height: 145px; }
+  .empty-art .orbit-buddy { width: 104px; height: auto; }
+  :root:not([data-no-playful]) .workspace-shell .chat-list-empty:has(.orbit-buddy) { min-height: 145px; }
   .chat-list-empty .orbit-buddy { width: 82px; height: auto; }
   .task-board-view .board .column-empty { padding: 6px 2px 10px; }
   .board .board-empty-phone { display: grid; justify-items: center; gap: 2px; }
@@ -59,8 +59,9 @@
 }
 @media (max-width: 820px) and (max-height: 470px) {
   .workspace-shell .chat-list-empty .orbit-buddy { display: none; }
-  .workspace-shell .chat-list-empty:has(.orbit-buddy) { min-height: 0; }
+  :root:not([data-no-playful]) .workspace-shell .chat-list-empty:has(.orbit-buddy) { min-height: 0; }
   .fm .focus-buddy { display: none; }
+  :root:not([data-no-playful]) .workspace-shell .chat-list-empty .orbit-buddy-fallback { display: grid; }
 }
 @media (max-width: 820px) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   :root:not([data-reduce-motion]) :is(.goal-buddy, .focus-buddy) { animation: buddy-arrive 400ms ease-out both; }
@@ -76,4 +77,35 @@
     --buddy-token: Canvas;
     --buddy-blush: GrayText;
   }
+}
+
+/* Turning details off keeps the ordinary icons, messages and task controls. */
+:root[data-no-playful] .orbit-buddy { display: none; }
+
+@media (max-width: 820px) {
+  /* Give filters an explicit pressed state instead of letting the platform tint
+     the entire WebView button, including its label. */
+  .workspace-shell .phone-chat-filters button {
+    -webkit-tap-highlight-color: transparent;
+  }
+  .workspace-shell .phone-chat-filters button[aria-pressed=true] {
+    color: var(--text);
+    background: var(--phone-accent-glass);
+  }
+  .workspace-shell .phone-chat-filters button:active { background: var(--accent-soft); }
+  .workspace-shell .phone-chat-filters button:focus-visible { outline-offset: -2px; }
+}
+
+.myday-suggestions-link { display: none; }
+@media (max-width: 820px) {
+  .workspace-shell .myday-head { gap: 12px; }
+  .workspace-shell .myday-meters { min-width: 0; flex: 1 1 100%; }
+  .workspace-shell .myday-grid { gap: 12px; }
+  .workspace-shell .myday-suggestions-link {
+    display: inline-flex;
+    min-height: 44px;
+    margin-block-start: 3px;
+  }
+  .workspace-shell .myday-grid aside :is(.search-box, .add-btn) { min-height: 44px; }
+  .workspace-shell .myday-grid aside h2 { scroll-margin-block: 12px; }
 }

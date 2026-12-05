@@ -24,6 +24,11 @@ export default function OrbitBuddy({ kind = 'rest', className = '' }) {
           <circle className="ob-token" cx="84" cy="33" r="12" />
           <path className="ob-ink" d="m78 33 4 4 7-8" />
         </>
+      ) : kind === 'plan' ? (
+        <g transform="rotate(8 85 34)">
+          <rect className="ob-token" x="75" y="21" width="21" height="25" rx="4" />
+          <path className="ob-ink" d="M80 19v6m10-6v6m-10 7 2 2 4-4m-6 9h10" />
+        </g>
       ) : (
         <path className="ob-token" d="M81 22l2.8 7.7L92 32l-8.2 3.1L81 43l-2.8-7.9L70 32l8.2-2.3z" />
       )}

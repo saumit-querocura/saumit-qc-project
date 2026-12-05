@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import OrbitBuddy from '../components/OrbitBuddy.jsx';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { useDailyProgress } from './Home.jsx';
 import { dueInfo, fmtMinutes, PRIORITY, sortTasks, todayStr } from '../lib.js';
@@ -16,6 +17,12 @@ export default function MyDay() {
   const [items, setItems] = useState(null);
   const [drag, setDrag] = useState(null);
   const [q, setQ] = useState('');
+  const suggestionsHeading = useRef(null);
+  const openSuggestions = () => {
+    const heading = suggestionsHeading.current;
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: 'start' });
+  };
 
   const load = useCallback(() => getMyDay(day).then((r) => setItems(r.items)).catch(() => setItems([])), [getMyDay, day]);
   useEffect(() => { load(); }, [load]);
@@ -72,7 +79,7 @@ export default function MyDay() {
           <p className="eyebrow" style={{ color: 'var(--accent)' }}>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           <h2>{planned.length ? (done === planned.length ? 'Everything planned is done 🎉' : `${moved} of ${planned.length} moved forward today`) : 'Plan your day'}</h2>
           {planned.length > 0 && done < planned.length && <p className="muted small" style={{ margin: '2px 0 0' }}>{done} finished · {moved >= Math.min(3, planned.length) ? 'daily goal reached 🎯' : `move ${Math.min(3, planned.length) - moved} more forward for your daily goal`}</p>}
-          <p className="muted" style={{ margin: '4px 0 0' }}>{planned.length ? 'Drag to put things in order. Unfinished tasks move to tomorrow automatically.' : 'Pick the few things that matter today. Suggestions are on the right.'}</p>
+          <p className="muted" style={{ margin: '4px 0 0' }}>{planned.length ? 'Drag to put things in order. Unfinished tasks move to tomorrow automatically.' : 'Pick the few things that matter today.'}</p>
         </div>
         <div className="myday-meters">
           <div className="meter">
@@ -119,15 +126,17 @@ export default function MyDay() {
             </ul>
           ) : (
             <div className="empty-art">
-              <span className="zero-art"><Icon name="sun" size={30} /></span>
+              <span className="zero-art orbit-buddy-fallback"><Icon name="sun" size={30} /></span>
+              <OrbitBuddy className="orbit-buddy-mobile" kind="plan" />
               <b>Nothing planned yet</b>
-              <span>Add 3–5 tasks from the suggestions. Small, clear plans get done.</span>
+              <span>Pick one task from Suggestions to get started.</span>
+              <button className="btn sm myday-suggestions-link" onClick={openSuggestions}>See suggestions <Icon name="chevron" size={13} /></button>
             </div>
           )}
         </section>
 
         <aside className="soft-panel">
-          <header className="soft-h"><h2>Suggestions</h2></header>
+          <header className="soft-h"><h2 ref={suggestionsHeading} tabIndex={-1}>Suggestions</h2></header>
           <div className="search-box" style={{ marginBottom: 10 }}>
             <Icon name="search" size={14} />
             <input placeholder="Find any task to add…" value={q} onChange={(e) => setQ(e.target.value)} />
