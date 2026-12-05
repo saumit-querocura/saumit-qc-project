@@ -37,6 +37,11 @@ public final class LaunchActivity extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         launchUrl = safeAppUrl(getIntent().getData());
+        if (BuildConfig.NATIVE_SHELL) {
+            startActivity(new Intent(this, NativeActivity.class).setData(launchUrl));
+            finish();
+            return;
+        }
         String provider = isTrustedChrome() ? CHROME : CustomTabsClient.getPackageName(this, null);
         if (provider == null) {
             openBrowser();

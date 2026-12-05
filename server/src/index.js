@@ -33,6 +33,7 @@ import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, s
 import { awardFocusSession } from './journey.js';
 
 import { androidAssetLinks } from './android-app-links.js';
+import { androidPushReady, registerAndroidPush, removeAndroidPush, testAndroidPush } from './android-push.js';
 import { createProductStats, githubDownloads } from './product-stats.js';
 
 const productStats = createProductStats(accounts);
@@ -426,6 +427,21 @@ app.patch('/api/me', async (req, res) => {
 });
 
 // ---- push notifications (browser / installed web app, even when Agram is closed) ----
+app.put('/api/push/android', (req, res) => {
+  if (!androidPushReady()) return bad(res, 'Agram Android notifications are not configured yet', 503);
+  const binding = registerAndroidPush(req.account.session_id, req.body?.token);
+  return binding ? res.json({ binding }) : bad(res, 'Invalid Android registration');
+});
+app.delete('/api/push/android', (req, res) => {
+  removeAndroidPush(req.account.session_id);
+  res.json({ ok: true });
+});
+app.post('/api/push/android/test', rateLimit, async (req, res) => (
+  await testAndroidPush(req.account.session_id)
+    ? res.json({ ok: true })
+    : bad(res, 'Could not send to this installation. Check Agram notifications and try again.', 503)
+));
+
 app.get('/api/push/key', (_req, res) => res.json({ key: vapidPublicKey() }));
 app.post('/api/push/subscribe', (req, res) => (saveSubscription(req.account.id, req.body?.subscription, req.body?.client_kind) ? res.json({ ok: true }) : bad(res, 'Invalid push subscription')));
 app.post('/api/push/unsubscribe', (req, res) => { removeSubscription(req.account.id, req.body?.endpoint); res.json({ ok: true }); });
