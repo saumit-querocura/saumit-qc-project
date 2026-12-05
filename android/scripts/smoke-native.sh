@@ -6,10 +6,18 @@ test_apk="${3:-}"
 adb install -r "$apk"
 adb shell am force-stop "$app"
 adb shell am start -W -n "$app/com.querocura.agram.LaunchActivity"
+# Android can abbreviate the class only when it is inside the application package.
+full="$app/com.querocura.agram.NativeActivity"
+short=""
+if [[ "$app" == com.querocura.agram ]]; then short="$app/.NativeActivity"; fi
 ready=false
 for _ in {1..30}; do
   foreground=$(adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true)
-  if grep -Fq "$app/com.querocura.agram.NativeActivity" <<< "$foreground"; then ready=true; break; fi
+  if awk -F '[[:space:]{}]+' -v full="$full" -v short="$short" '
+    { for (i = 1; i <= NF; i++)
+        if ($i == full || (short != "" && $i == short)) found = 1 }
+    END { exit !found }
+  ' <<< "$foreground"; then ready=true; break; fi
   sleep 1
 done
 [[ "$ready" == true ]] || { printf '%s\n' "$foreground"; exit 1; }
