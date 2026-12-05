@@ -65,6 +65,8 @@ test('native Android push sends only to the signed-in installation and no messag
   assert.equal(await testAndroidPush('s3'), false);
   unregistered = false;
   assert.equal(await testAndroidPush('s3'), false); // unregistered no longer stored
+  assert.deepEqual(nativeMessage({ kind: 'notification', event_type: 'assigned', task_id: 8, title: 'Private' }, binding),
+    { kind: 'assignment', binding, task_id: '8' });
   assert.deepEqual(nativeMessage({ kind: 'bad', view: 'x ;', link: 'event:43' }, binding),
     { kind: 'notification', binding, link: 'event:43' });
 });

@@ -44,7 +44,8 @@ export function removeAndroidPush(sid) {
 }
 
 export function nativeMessage(payload, binding) {
-  const kind = ['call', 'message', 'reminder', 'test'].includes(payload.kind) ? payload.kind : 'notification';
+  const kind = payload.event_type === 'assigned' ? 'assignment'
+    : ['call', 'message', 'reminder', 'test'].includes(payload.kind) ? payload.kind : 'notification';
   const data = { kind, binding };
   for (const key of ['team_id', 'call_id', 'conversation_id', 'task_id', 'view', 'tag']) {
     const value = String(payload[key] ?? '');

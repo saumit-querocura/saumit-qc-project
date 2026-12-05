@@ -34,6 +34,7 @@ public final class NativePushService extends FirebaseMessagingService {
         switch (kind) {
             case "message": title = "New message"; action = "Open chat"; channel = "messages"; break;
             case "call": title = "Incoming call"; action = "Open call"; channel = "calls"; break;
+            case "assignment": title = "New task for you"; action = "Open task"; channel = "tasks"; break;
             case "reminder": title = "Agram reminder"; action = "View reminder"; channel = "reminders"; break;
             case "test": title = "Agram test notification"; action = "Open Agram"; channel = "activity"; break;
             default: title = "New Agram activity"; action = "View activity"; channel = "activity";
