@@ -406,6 +406,32 @@ test('the phone workspace keeps real priorities and the main dock within reach',
   await expect(page.locator('.empty-art .orbit-buddy-fallback')).toBeVisible();
   await expect(page.getByText('Nothing planned yet')).toBeVisible();
 
+  const plannedTitles = ['Draft the outline', 'Review the final slides'];
+  for (const title of plannedTitles) {
+    const entry = await request.post(base + '/api/tasks', {
+      headers: teamHeaders, data: { title, assignee_ids: [appBootstrap.me.id] }
+    });
+    expect(entry.ok()).toBeTruthy();
+    const added = await request.post(base + '/api/my-day', {
+      headers: teamHeaders, data: { day: ymd, task_id: (await entry.json()).id }
+    });
+    expect(added.ok()).toBeTruthy();
+  }
+  await page.goto(base + '/app');
+  await page.getByRole('button', { name: 'Plan my day' }).tap();
+  const rowTitles = page.locator('.plan-list .plan-title');
+  await expect(rowTitles).toHaveText(plannedTitles);
+  await page.getByRole('button', { name: 'Reorder tasks' }).tap();
+  const earlier = page.getByRole('button', { name: 'Move Review the final slides earlier' });
+  expect((await earlier.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await earlier.tap();
+  await expect(rowTitles).toHaveText([...plannedTitles].reverse());
+  await expect(earlier).toHaveAttribute('aria-disabled', 'true');
+  expect(await page.locator('.myday .plan-list').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.goto(base + '/app');
+  await page.getByRole('button', { name: 'Plan my day' }).tap();
+  await expect(rowTitles).toHaveText([...plannedTitles].reverse());
+
 });
 
 test('phone board status controls track scrolling and open the right task', async ({ page, request }, info) => {

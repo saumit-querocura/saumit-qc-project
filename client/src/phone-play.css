@@ -124,3 +124,55 @@
   .workspace-shell .myday-grid aside :is(.search-box, .add-btn) { min-height: 44px; }
   .workspace-shell .myday-grid aside h2 { scroll-margin-block: 12px; }
 }
+
+/* Folded planes, paper creases, and the recurring clock notches make up the cast. */
+.orbit-buddy .ob-fold, .orbit-buddy .ob-cut {
+  stroke: var(--buddy-ink);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.orbit-buddy .ob-fold { fill: color-mix(in srgb, var(--buddy-fill) 72%, var(--buddy-ink)); }
+.orbit-buddy .ob-cut { fill: var(--surface); }
+.orbit-buddy .ob-marks {
+  fill: none;
+  stroke: var(--buddy-ink);
+  stroke-width: 1.45;
+  stroke-linecap: round;
+}
+:root[data-contrast] .orbit-buddy .ob-marks { stroke-width: 2; }
+@media (forced-colors: active) {
+  .orbit-buddy :is(.ob-fold, .ob-cut) { fill: Canvas; }
+}
+
+.myday-reorder-toggle, .myday-move-controls { display: none; }
+.myday .plan-title.task-link { text-align: start; }
+@media (max-width: 820px) {
+  .myday .myday-reorder-toggle { display: inline-flex; min-height: 44px; margin-inline-start: auto; }
+  .myday .myday-reorder-toggle[aria-pressed=true] { color: var(--accent); background: var(--phone-accent-glass); }
+  .myday .plan-list { grid-template-columns: minmax(0, 1fr); }
+  .myday .plan-item {
+    display: grid;
+    grid-template-columns: 16px 22px minmax(0, 1fr) auto 44px 44px;
+    align-items: center;
+    min-width: 0;
+    gap: 4px;
+    padding-inline-end: 6px;
+  }
+  .myday .plan-item .grip { display: none; }
+  .myday .plan-item .plan-title, .myday .plan-meta :is(.tag, .chip, .risk-badge) { white-space: normal; overflow-wrap: anywhere; }
+  .myday .plan-item > .icon-btn { grid-column: 6; }
+  .myday .plan-item > .focus-mini { grid-column: 5; }
+  .myday .plan-item > :is(.icon-btn, .focus-mini) { width: 44px; height: 44px; }
+  .myday .myday-move-controls {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: end;
+    gap: 5px;
+    padding-block-start: 4px;
+    border-block-start: 1px solid var(--line);
+  }
+  .myday .myday-move-controls button { min-height: 44px; }
+  .myday .myday-move-controls button:first-child svg { transform: rotate(-90deg); }
+  .myday .myday-move-controls button:last-child svg { transform: rotate(90deg); }
+  .myday .myday-move-controls button[aria-disabled=true] { opacity: .55; cursor: default; }
+}
