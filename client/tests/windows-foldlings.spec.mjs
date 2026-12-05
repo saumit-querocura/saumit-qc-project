@@ -149,15 +149,17 @@ test('Follings live in existing Home sections and let you join their conversatio
   const greeting = home.getByRole('button', { name: 'The Follings: Say hi to Veylo' });
   await expect(greeting.locator('.foldling-air')).toHaveCSS('animation-name', 'living-hover');
   await greeting.click();
-  await expect(greeting).toHaveAttribute('aria-expanded', 'true');
+  await expect(greeting).toHaveAttribute('aria-pressed', 'true');
   const discussion = home.locator('[data-folling-chat=greeting]');
-  await discussion.getByRole('button', { name: 'Spark an idea' }).click();
-  await expect(discussion.getByRole('status', { name: 'Follings reply' })).toContainText('audience were a friend');
-  await discussion.getByRole('button', { name: 'Ask another Folling' }).click();
-  await expect(discussion.getByRole('status', { name: 'Follings reply' })).toContainText('Keep the cuttings');
-  await discussion.getByRole('button', { name: 'Done chatting' }).click();
+  await expect(discussion.getByRole('status', { name: 'Follings reply' })).toContainText('one orbit up');
+  await expect(discussion.getByRole('button')).toHaveCount(0);
+  await page.clock.runFor(6000);
+  const peer = home.locator('[data-folling-chat=glance]');
+  await expect(peer.getByRole('status', { name: 'Follings reply' })).toContainText('best light');
   await expect(greeting).toBeFocused();
-  await expect(discussion).toHaveCount(0);
+  await page.clock.runFor(6000);
+  await expect(greeting).toHaveAttribute('aria-pressed', 'false');
+  await expect(home.getByRole('status', { name: 'Follings reply' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Search anything' }).click();
   await expect(greeting).toBeDisabled();
 });
@@ -283,26 +285,26 @@ test('Follings anticipate, vary their steps, and come to a weighted stop', () =>
   }
 });
 
-test('premium Follings chat groups its controls without phone overflow', async ({ page, request }, info) => {
+test('Folling speech stays small without controls and can be dismissed by keyboard', async ({ page, request }, info) => {
   await page.setViewportSize({width:375,height:840});
   await page.emulateMedia({reducedMotion:'reduce'});
   await seed(page,request,false);
   await page.goto(base + '/app');
-  await page.locator('[data-folling-nook=greeting] button').click();
+  const greeting=page.locator('[data-folling-nook=greeting] button');
+  await greeting.focus();
+  await greeting.press('Enter');
   const chat=page.locator('[data-folling-chat=greeting]');
-  await expect(chat.locator('.folling-topics button')).toHaveCount(6);
-  await chat.getByRole('button',{name:'Tell me a story'}).click();
-  await expect(chat.locator('[aria-pressed=true]')).toHaveText('Tell me a story');
-  await expect(chat.getByRole('button',{name:'Ask another Folling'})).toBeVisible();
-  const fit=await chat.locator('button').evaluateAll(nodes=>nodes.every(n=>{
+  await expect(chat.getByRole('status',{name:'Follings reply'})).toBeVisible();
+  await expect(chat.getByRole('button')).toHaveCount(0);
+  const fit=await chat.locator('.home-folling-quote').evaluate(n=>{
     const b=n.getBoundingClientRect();
-    return b.left>=0 && b.right<=innerWidth && b.height>=44;
-  }));
+    return b.left>=0 && b.right<=innerWidth;
+  });
   expect(fit).toBeTruthy();
-  await chat.screenshot({path:info.outputPath('Follings - Premium Chat.png'), animations:'disabled'});
-  await page.screenshot({path:info.outputPath('Agram - Premium Home.png'), animations:'disabled'});
+  await chat.screenshot({path:info.outputPath('Follings - Natural Conversation.png'), animations:'disabled'});
   await page.emulateMedia({forcedColors:'active'});
   await expect(chat.getByRole('status',{name:'Follings reply'})).toBeVisible();
-  await chat.getByRole('button',{name:'Done chatting'}).click();
-  await expect(page.locator('[data-folling-nook=greeting] button')).toBeFocused();
+  await greeting.press('Escape');
+  await expect(chat).toHaveCount(0);
+  await expect(greeting).toBeFocused();
 });

@@ -1,7 +1,7 @@
 import { useCallback, createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import OrbitBuddy from './OrbitBuddy.jsx';
 import { FOLDLING_CAST } from './foldling-cast.js';
-import { askFollingsPeer, choices, FOLLINGS_LABEL, follingsBeat, nextFollingsScene, talkToFolling } from './follings-conversation.js';
+import { askFollingsPeer, FOLLINGS_LABEL, follingsBeat, nextFollingsScene, talkToFolling } from './follings-conversation.js';
 import './foldling-family.css';
 import './follings-premium.css';
 import FoldlingJourney, { journeyGeometry } from './FoldlingJourney.jsx';
@@ -25,6 +25,22 @@ export default function FoldlingFamily({ children, paused, suspended, hasDue, ha
   const [journey, setJourney] = useState(null);
   const moving = motion && !paused && !suspended;
   const engaged = !!reply;
+
+  // Keep the lead long enough to read, then give the other character their own turn.
+  // Never scroll the page, move focus or open a separate chat to show it.
+  useEffect(() => {
+    if (!reply) return;
+    const duration = Math.max(5200, Math.min(9500, reply.words.length * 65));
+    const timer = setTimeout(() => {
+      setReply(current => {
+        if (!current || current !== reply) return current;
+        if (!current.follow) return null;
+        const nook = visibleNooks.find(id => spots[id] === current.follow.character);
+        return nook ? { ...current.follow, nook, owner: current.owner, at: current.at } : null;
+      });
+    }, duration);
+    return () => clearTimeout(timer);
+  }, [reply, spots, visibleNooks]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -100,18 +116,14 @@ export default function FoldlingFamily({ children, paused, suspended, hasDue, ha
   const state = useMemo(() => ({
     spots, visibleNooks, moving, suspended, enabled, reply, journey,
     line: moving && !engaged ? line : null,
-    talk(id, character, topic = null) {
+    talk(id, character) {
       cancel();
-      setReply({ ...talkToFolling(character, topic), nook: id, at: Date.now() });
+      const current = talkToFolling(character, moving ? line?.topic : null);
+      const listener = line?.listener && line.listener !== character ? line.listener : current.peer;
+      const follow = moving && listener ? askFollingsPeer({ ...current, peer: listener }) : null;
+      setReply({ ...current, follow, nook: id, owner: id, at: Date.now() });
     },
-    peer(id, current) {
-      setReply({ ...askFollingsPeer(current), nook: id, at: Date.now() });
-      rootRef.current?.querySelector(`[data-folling-chat="${id}"] .folling-chat-end`)?.focus({ preventScroll:true });
-    },
-    done(id) {
-      rootRef.current?.querySelector(`[data-folling-nook="${id}"] button`)?.focus({ preventScroll:true });
-      setReply(null);
-    },
+    done() { setReply(null); },
   }), [spots, visibleNooks, moving, suspended, enabled, reply, line, engaged, journey, cancel]);
 
   return <div ref={rootRef} className="content home" data-follings-home>
@@ -137,8 +149,9 @@ export function FoldlingNook({ id }) {
   const speaking = family.reply?.character === character || family.line?.character === character;
   return <span className="home-folling-nook" data-folling-nook={id} data-folling-character={character} data-departed={family.journey?.from === id ? '' : undefined}>
     <button className="home-folling-button" type="button" disabled={family.suspended || !family.enabled || family.journey?.from === id}
-      aria-label={`${FOLLINGS_LABEL}: Say hi to ${name}`} aria-expanded={family.reply?.nook === id}
-      onClick={() => family.reply?.nook === id ? family.done(id) : family.talk(id, character, family.line?.topic || null)}>
+      aria-label={`${FOLLINGS_LABEL}: Say hi to ${name}`} aria-pressed={family.reply?.owner === id}
+      onKeyDown={event => { if (family.reply && event.key === 'Escape') { event.stopPropagation(); family.done(); } }}
+      onClick={() => family.reply?.owner === id ? family.done() : family.talk(id, character)}>
       <span className="home-folling-arrival" key={character} data-airborne={airborne}>
         <svg className="home-folling-trace" viewBox="0 0 36 24" fill="none" aria-hidden="true">
           <path d={signatures[character]} stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
@@ -159,19 +172,8 @@ export function FoldlingChat({ id }) {
   if (!words || !family.enabled) return null;
   const name = FOLDLING_CAST[words.character].name;
   return <div className="home-folling-chat" data-speaker={words.character} data-folling-chat={id} data-ambient={!reply ? '' : undefined}
-    onKeyDown={event => { if (reply && event.key === 'Escape') { event.stopPropagation(); family.done(id); } }}>
+    >
     <p className="home-folling-quote" role={reply ? 'status' : undefined} aria-label={reply ? 'Follings reply' : undefined}
       aria-hidden={reply ? undefined : true}><strong>{name}</strong><span>{words.words}</span></p>
-    {reply && <div className="home-folling-options" role="group" aria-label="Join the Follings conversation">
-      <div className="folling-conversation-caption" aria-hidden="true">Keep the conversation going</div>
-      <div className="folling-topics">
-        {choices.map(choice => <button key={choice.id} type="button" aria-pressed={reply.topic === choice.id}
-          onClick={() => family.talk(id, reply.character, choice.id)}>{choice.label}</button>)}
-      </div>
-      <div className="folling-conversation-actions">
-        {reply.topic && reply.peer && <button type="button" className="folling-peer" onClick={() => family.peer(id, reply)}>Ask another Folling</button>}
-        <button className="folling-chat-end" type="button" onClick={() => family.done(id)}>Done chatting</button>
-      </div>
-    </div>}
   </div>;
 }

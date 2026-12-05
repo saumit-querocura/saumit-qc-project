@@ -169,6 +169,14 @@ export function talkToFolling(character, topic = null) {
   return { character, topic, words: wider[topic]?.[character][0] ?? voices[character][topic || 'hello'], peer: peers[character][topic === 'laugh' ? 1 : 0] };
 }
 
+const asides = {
+  orbit: 'Scoot over a little. There’s room for one more in this orbit.',
+  sprig: 'I saved you the spot with the best light.',
+  pip: 'Oh, hi! I was halfway through delivering a biscuit. It got complicated.',
+  stack: 'Come sit. I’ll put the book down for a minute.',
+  comet: 'Hi! I was just trying to see how quietly I could land.',
+};
+
 export function askFollingsPeer(reply) {
-  return { character: reply.peer, topic: reply.topic, words: wider[reply.topic]?.[reply.peer][1] ?? follow[reply.peer][reply.topic], peer: null };
+  return { character: reply.peer, topic: reply.topic, words: wider[reply.topic]?.[reply.peer][1] ?? follow[reply.peer]?.[reply.topic] ?? asides[reply.peer], peer: null };
 }

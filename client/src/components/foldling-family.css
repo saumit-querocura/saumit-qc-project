@@ -34,13 +34,6 @@
 .home-folling-quote strong { margin-inline-end:.22em; }
 .home-folling-chat[data-folling-chat=greeting] .home-folling-quote { color:#f4fbff; background:#102543; border-color:#5285a3; }
 .home-folling-chat[data-ambient] .home-folling-quote { margin-inline-start:auto; }
-.home-folling-options { display:flex; align-items:center; flex-wrap:wrap; gap:.32rem; padding-top:.25rem; }
-.home-folling-options button {
-  font:inherit; font-size:.76rem; padding:.28rem .62rem; min-height:44px; border:1px solid var(--line-strong);
-  background:var(--surface); color:var(--text); cursor:pointer; border-radius:999px;
-}
-.home-folling-options button:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
-.home-folling-options button[aria-pressed=true] { border-color:currentColor; text-decoration:underline; }
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
   .home-folling-arrival[data-airborne=true] { animation: folling-nook-arrive .68s cubic-bezier(.2,.8,.28,1) both; }
 }
