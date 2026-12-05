@@ -16,6 +16,11 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.12': [
+    ['star', 'Compare all seven Agram plans in the app and on the website'],
+    ['check', 'Available early-access features are temporarily free, with no automatic billing'],
+    ['team', 'Workspace plan rules keep Journey XP out of Teams Pro, Business and Enterprise'],
+  ],
   '2.17.11': [
     ['home', 'A clearer Android Home, bottom navigation, and chat filters'],
     ['inbox', 'Task assignments can reach your phone even when Agram is open on Windows'],

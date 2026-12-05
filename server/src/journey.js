@@ -1,4 +1,5 @@
 import { db, getSetting, localDay, teamTimeZone, zonedTime } from './db.js';
+import { journeyEnabled } from './plans.js';
 
 export const XP_BY_PRIORITY = { low: 10, medium: 20, high: 35, urgent: 50 };
 export const RARITY_XP = { common: 25, uncommon: 50, rare: 100, epic: 150, legendary: 250 };
@@ -42,8 +43,9 @@ const localDate = (iso) => {
   const field = (name) => parts.find((p) => p.type === name).value;
   return `${field('year')}-${field('month')}-${field('day')}`;
 };
-const award = (userId, key, kind, amount, sourceId = null, detail = {}) => db.prepare('INSERT OR IGNORE INTO xp_events (user_id, award_key, kind, source_id, amount, detail) VALUES (?, ?, ?, ?, ?, ?)').run(userId, key, kind, sourceId, amount, JSON.stringify(detail)).changes > 0;
+const award = (userId, key, kind, amount, sourceId = null, detail = {}) => journeyEnabled() && db.prepare('INSERT OR IGNORE INTO xp_events (user_id, award_key, kind, source_id, amount, detail) VALUES (?, ?, ?, ?, ?, ?)').run(userId, key, kind, sourceId, amount, JSON.stringify(detail)).changes > 0;
 function unlock(userId, id) {
+  if (!journeyEnabled()) return false;
   const achievement = ACHIEVEMENTS.find((item) => item.id === id);
   if (!achievement || !db.prepare('INSERT OR IGNORE INTO achievement_unlocks (user_id, achievement_id) VALUES (?, ?)').run(userId, id).changes) return false;
   award(userId, `achievement:${id}`, 'achievement', RARITY_XP[achievement.rarity], null, { achievement_id: id });
@@ -90,8 +92,20 @@ function completionMilestones(userId) {
   if (streak >= 5 && started) award(userId, `streak:${started}:${Math.floor(streak / 5)}`, 'streak', 50);
 }
 
-/** Called inside the task update transaction; first completion is the only rewarded one. */
+// These markers represent ineligibility, never an award or a completed milestone.
+export function recordPausedCompletion(taskId) {
+  if (journeyEnabled()) return false;
+  db.prepare('INSERT OR IGNORE INTO journey_paused_tasks (task_id) VALUES (?)').run(taskId);
+  return true;
+}
+
+export function recordPausedFocus(entryId) {
+  if (!journeyEnabled()) db.prepare('INSERT OR IGNORE INTO journey_paused_focus (entry_id) VALUES (?)').run(entryId);
+}
+
+/** Called inside the task update transaction; a completion in a paused tier stays non-rewardable. */
 export function awardTaskCompletion(task, userId, preRisk = 0) {
+  if (recordPausedCompletion(task.id) || db.prepare('SELECT 1 FROM journey_paused_tasks WHERE task_id = ?').get(task.id)) return;
   const eligible = db.prepare("SELECT 1 FROM task_assignees WHERE task_id = ? AND user_id = ? AND state = 'accepted'").get(task.id, userId);
   const hasAssignees = db.prepare('SELECT 1 FROM task_assignees WHERE task_id = ? LIMIT 1').get(task.id);
   if (!eligible && (hasAssignees || task.creator_id !== userId)) return;
@@ -112,12 +126,14 @@ export function awardTaskCompletion(task, userId, preRisk = 0) {
 
 export function awardTeamPlayer(userId, addedIds) { if (addedIds.some((id) => id !== userId)) unlock(userId, 'team'); }
 export function awardDailyPlan(taskId) {
+  if (!journeyEnabled()) return;
   for (const { user_id: userId, day } of db.prepare('SELECT DISTINCT user_id, day FROM my_day WHERE task_id = ? AND day = ?').all(taskId, localDay())) {
-    const counts = db.prepare("SELECT COUNT(*) total, SUM(t.status = 'done') done FROM my_day m JOIN tasks t ON t.id = m.task_id WHERE m.user_id = ? AND m.day = ?").get(userId, day);
+    const counts = db.prepare("SELECT COUNT(*) total, SUM(t.status = 'done') done FROM my_day m JOIN tasks t ON t.id = m.task_id WHERE m.user_id = ? AND m.day = ? AND NOT EXISTS (SELECT 1 FROM journey_paused_tasks p WHERE p.task_id = m.task_id)").get(userId, day);
     if (counts.total >= 2 && counts.done === counts.total && award(userId, `plan:${day}`, 'daily_plan', 20, null, { day })) unlock(userId, 'plan');
   }
 }
 export function awardFocusSession(userId, entryId) {
+  if (!journeyEnabled() || db.prepare('SELECT 1 FROM journey_paused_focus WHERE entry_id = ?').get(entryId)) return false;
   const entry = db.prepare('SELECT * FROM time_entries WHERE id = ? AND user_id = ? AND ended_at IS NOT NULL').get(entryId, userId);
   if (!entry || Date.parse(entry.ended_at) - Date.parse(entry.started_at) < 25 * 60_000) return false;
   if (!award(userId, `focus:${entry.id}`, 'focus_session', 10, entry.id, { minutes: Math.floor((Date.parse(entry.ended_at) - Date.parse(entry.started_at)) / 60_000) })) return true;
@@ -129,10 +145,11 @@ export function awardFocusSession(userId, entryId) {
 }
 
 export function journeyFor(userId) {
+  if (!journeyEnabled()) return { enabled: false };
   const xp = db.prepare('SELECT COALESCE(SUM(amount), 0) xp FROM xp_events WHERE user_id = ?').get(userId).xp;
   const completions = db.prepare("SELECT detail, created_at FROM xp_events WHERE user_id = ? AND kind = 'task_complete' ORDER BY id").all(userId).map((e) => ({ ...e, detail: JSON.parse(e.detail) }));
   const unlocked = Object.fromEntries(db.prepare('SELECT achievement_id, unlocked_at FROM achievement_unlocks WHERE user_id = ?').all(userId).map((e) => [e.achievement_id, e.unlocked_at]));
   const earned = ACHIEVEMENTS.filter((a) => !a.secret || unlocked[a.id]).map((a) => ({ ...a, unlocked_at: unlocked[a.id] || null }));
   const onTime = completions.filter((e) => e.detail.on_time).length;
-  return { xp, ...levelForXp(xp), tasks_done: completions.length, on_time: onTime, on_time_rate: completions.length ? Math.round(onTime / completions.length * 100) : 0, streak: workdayStreak(userId, completions).streak, achievements: earned, recent: db.prepare('SELECT kind, amount, created_at, detail FROM xp_events WHERE user_id = ? ORDER BY id DESC LIMIT 12').all(userId).map((e) => ({ ...e, detail: JSON.parse(e.detail) })) };
+  return { enabled: true, xp, ...levelForXp(xp), tasks_done: completions.length, on_time: onTime, on_time_rate: completions.length ? Math.round(onTime / completions.length * 100) : 0, streak: workdayStreak(userId, completions).streak, achievements: earned, recent: db.prepare('SELECT kind, amount, created_at, detail FROM xp_events WHERE user_id = ? ORDER BY id DESC LIMIT 12').all(userId).map((e) => ({ ...e, detail: JSON.parse(e.detail) })) };
 }

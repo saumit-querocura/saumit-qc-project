@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { db, now, tx, localDay, purgeWal, setTeamNext, currentTeamId } from '../db.js';
 import { broadcast } from '../realtime.js';
-import { awardTaskCompletion, awardTeamPlayer, awardDailyPlan } from '../journey.js';
+import { allowedDelegates, assertDelegation } from '../plans.js';
+import { awardTaskCompletion, awardTeamPlayer, awardDailyPlan, recordPausedCompletion, recordPausedFocus } from '../journey.js';
 import { sweepFiles } from './collab.js';
 import {
   hydrate, getTask, getTaskDetail, logActivity, notify, taskAudience, setAssignees, setLabels,
@@ -29,6 +30,7 @@ function validate(body, partial) {
     if (!body.title || !String(body.title).trim()) return 'A task needs a title';
     if (String(body.title).length > 300) return 'Title is too long';
   }
+  if ('assignee_ids' in body && !Array.isArray(body.assignee_ids)) return 'Choose a list of assignees';
   if ('status' in body && !STATUSES.includes(body.status)) return 'Unknown status';
   if ('priority' in body && !PRIORITIES.includes(body.priority)) return 'Unknown priority';
   if ('recurrence' in body && body.recurrence && !['daily', 'weekly', 'monthly', 'quarterly', 'yearly'].includes(body.recurrence)) return 'Unknown repeat option';
@@ -102,6 +104,7 @@ r.post('/', (req, res) => {
       status === 'done' ? now() : null, clientKey
     );
     const id = Number(info.lastInsertRowid);
+    if (status === 'done') recordPausedCompletion(id);
     if (b.start_time || b.due_time) db.prepare('UPDATE tasks SET start_time = ?, due_time = ? WHERE id = ?').run(b.start_time || null, b.due_time || null, id);
     if (b.due_reminders?.length) db.prepare('UPDATE tasks SET due_reminders = ? WHERE id = ?').run(cleanReminders(b.due_reminders), id);
     const { added } = setAssignees(id, b.assignee_ids || [], req.user.id);
@@ -139,6 +142,10 @@ r.post('/bulk', (req, res) => {
   const err = validate(changes, true);
   if (err) return bad(res, err);
   if ('due_reminders' in changes) changes.due_reminders = cleanReminders(changes.due_reminders);
+  if (changes.assignee_ids) {
+    const before = db.prepare('SELECT user_id FROM task_assignees WHERE task_id = ?');
+    for (const id of ids) assertDelegation(changes.assignee_ids, req.user.id, before.all(Number(id)).map(x => x.user_id));
+  }
   const results = ids.map((id) => applyPatch(Number(id), changes, req.user)).filter((x) => !x.error);
   remindersMayHaveChanged(changes);
   res.json(results.map((x) => x.task));
@@ -245,7 +252,7 @@ function applyPatch(id, b, user) {
           // The next one keeps its times of day and its reminders
           db.prepare('UPDATE tasks SET start_time = ?, due_time = ?, due_reminders = ? WHERE id = ?').run(cur.start_time, cur.due_time, cur.due_reminders || '[]', spawned);
           const assignees = db.prepare('SELECT user_id FROM task_assignees WHERE task_id = ?').all(id).map((a) => a.user_id);
-          setAssignees(spawned, assignees, user.id);
+          setAssignees(spawned, allowedDelegates(assignees, user.id), user.id);
           setLabels(spawned, db.prepare('SELECT label_id FROM task_labels WHERE task_id = ?').all(id).map((l) => l.label_id));
           db.prepare('UPDATE tasks SET recurrence = NULL WHERE id = ?').run(id);
           logActivity(spawned, user.id, 'created', { title: cur.title, recurring_from: id });
@@ -304,6 +311,7 @@ r.post('/:id/transfer', (req, res) => {
   const allowed = from === req.user.id || t.creator_id === req.user.id || ['admin', 'manager'].includes(req.user.role)
     || db.prepare('SELECT 1 FROM task_assignees WHERE task_id = ? AND user_id = ? AND assigned_by = ?').get(id, from, req.user.id);
   if (!allowed) return bad(res, 'Only the person doing it, whoever assigned it, or a manager can transfer this task', 403);
+  assertDelegation([to], req.user.id);
   const fromName = userName(from);
   tx(() => {
     setAssignees(id, [...current.filter((u) => u !== from && u !== to), to], req.user.id);
@@ -487,7 +495,8 @@ r.post('/:id/timer/start', (req, res) => {
   tx(() => {
     const running = db.prepare('SELECT * FROM time_entries WHERE user_id = ? AND ended_at IS NULL').all(req.user.id);
     running.forEach((e) => db.prepare('UPDATE time_entries SET ended_at = ? WHERE id = ?').run(now(), e.id));
-    db.prepare('INSERT INTO time_entries (task_id, user_id, started_at) VALUES (?, ?, ?)').run(id, req.user.id, now());
+    const entry = db.prepare('INSERT INTO time_entries (task_id, user_id, started_at) VALUES (?, ?, ?)').run(id, req.user.id, now());
+    recordPausedFocus(Number(entry.lastInsertRowid));
     running.forEach((e) => broadcastTask(e.task_id));
   });
   const t = db.prepare('SELECT status FROM tasks WHERE id = ?').get(id);

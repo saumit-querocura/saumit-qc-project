@@ -32,7 +32,7 @@ test('a version 13 workspace keeps existing task attachments and gets retry keys
   } finally { v13.close(); }
 
   const upgraded = storage.teamDb(team);
-  assert.equal(upgraded.prepare("PRAGMA user_version").get().user_version, 14);
+  assert.equal(upgraded.prepare("PRAGMA user_version").get().user_version, 15);
   assert.deepEqual({ ...upgraded.prepare('SELECT name, size, stored, upload_key FROM attachments WHERE id = 3').get() },
     { name: 'brief.txt', size: 5, stored: 'existing-encrypted-file', upload_key: null });
   const insert = upgraded.prepare("INSERT INTO attachments (task_id, user_id, name, size, stored, upload_key) VALUES (2, 1, 'notes.txt', 5, ?, 'retry-key')");

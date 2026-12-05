@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
 import { openTeamCount, currentTeamId, DATA_DIR, getSetting, setSetting } from './db.js';
 import { db, accounts, now, localDay, tx, purgeWal, sqlLocal, inTeam, currentTeam, refreshCurrentTeam, newInviteCode, isValidTimeZone, serverTimeZone, teamDb, teamDbPath, closeTeamDb, closeAll, forEachTeam, allTeamIds } from './db.js';
-import { signToken, publicUser, requireAuth, requireRole, teamScope, teamAccess, signTicket, verifyTicket, emailCheckRequired, emailUnverified, VERIFY_ERROR } from './auth.js';
+import { signToken, publicUser, requireAuth, requireRole, teamScope, teamAccess, requestedTeamId, signTicket, verifyTicket, emailCheckRequired, emailUnverified, VERIFY_ERROR } from './auth.js';
 import { passwordProblem, isNewDevice, listSessions, endSession, endAllSessions, pruneSessions, beginTotp, confirmTotp, checkSecondFactor, disableTotp, regenerateRecovery, twoFactorOn, twoFactorMethods, newEmailCode, enableEmailTwoFactor, verifyEmailCode, markEmailVerified } from './security.js';
 import { audit } from './services.js';
 import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dropFromTeam } from './realtime.js';
@@ -30,9 +30,11 @@ import { hashPassword, verifyPassword, DUMMY_HASH, stopHashing } from './hashing
 import { vapidPublicKey, saveSubscription, removeSubscription } from './push.js';
 import { notify } from './services.js';
 import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, startDigestScheduler, digestChanged } from './digest.js';
-import { awardFocusSession } from './journey.js';
+import { awardFocusSession, recordPausedCompletion } from './journey.js';
+import { allowedDelegates, DelegationPolicyError, journeyEnabled, offer, personalPlan, workspacePlan } from './plans.js';
 
 import { androidAssetLinks } from './android-app-links.js';
+import studentVerification, { eraseStudentEvidence, sweepStudentEvidence, closeStudentEvidence, studentVerificationSummary } from './student-verification.js';
 import { createProductStats, githubDownloads } from './product-stats.js';
 
 const productStats = createProductStats(accounts);
@@ -345,6 +347,7 @@ app.post('/api/auth/2fa', rateLimit, (req, res) => {
 
 // ---- signed in: the person's own account and their teams ---------------------
 app.use('/api', requireAuth);
+app.use('/api/student', studentVerification);
 
 // Fair use on a shared server: generous per-person limit so one runaway script can't slow everyone down
 const API_WINDOW = 60e3, API_MAX = Number(process.env.QC_API_PER_MINUTE || 600);
@@ -462,6 +465,7 @@ app.delete('/api/me', async (req, res) => {
       removeMember(t.id, a.id, erase);
     });
   }
+  eraseStudentEvidence(a.id);
   accounts.prepare('DELETE FROM users WHERE id = ?').run(a.id); // push devices and reset links go with it
   accounts.exec('PRAGMA wal_checkpoint(TRUNCATE)');
   res.json({ ok: true });
@@ -476,7 +480,7 @@ app.get('/api/me/export', (req, res) => {
   const a = req.account;
   if (Date.now() - (lastExport.get(a.id) || 0) < 60e3) return bad(res, 'Please wait a minute before downloading your data again', 429);
   lastExport.set(a.id, Date.now());
-  const account = publicUser(a);
+  const account = { ...publicUser(a), student_verification: studentVerificationSummary(a.id) };
   const all = (sql, ...p) => { try { return db.prepare(sql).all(...p); } catch { return []; } };
   const teams = teamsOf(a.id).map((t) => inTeam(t.id, () => {
     const me = db.prepare('SELECT id, name, email, title, role, active, created_at FROM users WHERE id = ?').get(a.id);
@@ -593,6 +597,20 @@ app.post('/api/me/2fa/recovery-codes', async (req, res) => {
 });
 app.get('/api/teams', (req, res) => res.json(teamList(req.account.id)));
 
+app.get('/api/plans/me', (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  const id = requestedTeamId(req);
+  const access = id ? teamAccess(req.account.id, id) : null;
+  if (id && access?.error && (req.headers['x-team'] || req.query.team)) {
+    return res.status(access.code).json({ error: access.error, reason: access.reason });
+  }
+  res.json({
+    personal: personalPlan(req.account.id),
+    workspace: id && !access?.error ? inTeam(id, workspacePlan) : null,
+    offer,
+  });
+});
+
 app.post('/api/teams', (req, res) => {
   if (emailUnverified(req.account.id)) return res.status(VERIFY_ERROR.code).json({ error: VERIFY_ERROR.error, reason: VERIFY_ERROR.reason });
   const { name, timezone, brand } = req.body || {};
@@ -631,6 +649,7 @@ app.get('/api/bootstrap', (req, res) => {
   res.json({
     me: publicUser(req.user),
     team: { ...teamPublic(team), ...(isAdmin ? { invite_code: team.invite_code } : {}) },
+    workspace_plan: workspacePlan(),
     teams: teamList(req.user.id),
     users: db.prepare('SELECT * FROM users ORDER BY name').all().map(publicUser),
     projects: db.prepare('SELECT * FROM projects ORDER BY archived, name').all(),
@@ -653,6 +672,9 @@ app.patch('/api/team', requireRole('admin'), (req, res) => {
   if (timezone !== undefined && !isValidTimeZone(timezone)) return bad(res, 'Unknown time zone');
   let nextBrand = JSON.parse(t.brand || '{}');
   if (brand !== undefined) {
+    if (!workspacePlan().capabilities.workspace_branding) {
+      return res.status(403).json({ error: 'Workspace branding is included in Teams Pro and above', reason: 'plan_required' });
+    }
     try { nextBrand = cleanBrand({ ...nextBrand, ...brand }, true); } catch (e) { return bad(res, e.message); }
   }
   accounts.prepare('UPDATE teams SET name = ?, brand = ?, timezone = ?, invite_code = ? WHERE id = ?').run(
@@ -721,6 +743,7 @@ function addStarter(key, user, lang) {
       const due = when ? nextDue(when) : dueIn === null ? null : localDay(dueIn);
       const id = Number(db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, creator_id, due_date, recurrence, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(title, st.note || EXAMPLE_NOTE[lang] || EXAMPLE_NOTE.en, status, priority, projectId, user.id, due, when?.recurrence || null, (i + 1) * 1024).lastInsertRowid);
+      if (status === 'done') recordPausedCompletion(id);
       db.prepare("INSERT INTO task_assignees (task_id, user_id, assigned_by, state, responded_at) VALUES (?, ?, ?, 'accepted', ?)").run(id, user.id, user.id, now());
       checklist.forEach((text, j) => db.prepare('INSERT INTO checklist_items (task_id, text, position) VALUES (?, ?, ?)').run(id, text, j));
       db.prepare('INSERT INTO activity (task_id, user_id, type, data) VALUES (?, ?, ?, ?)').run(id, user.id, 'created', JSON.stringify({ title, starter: key }));
@@ -924,7 +947,7 @@ app.post('/api/timer/stop', (req, res) => {
     awardFocusSession(req.user.id, e.id);
   }));
   running.forEach((e) => broadcastTask(e.task_id));
-  res.json({ ok: true, focus_awarded: running.some((e) => db.prepare("SELECT 1 FROM xp_events WHERE user_id = ? AND award_key = ?").get(req.user.id, `focus:${e.id}`)) });
+  res.json({ ok: true, focus_awarded: journeyEnabled() && running.some((e) => db.prepare("SELECT 1 FROM xp_events WHERE user_id = ? AND award_key = ?").get(req.user.id, `focus:${e.id}`)) });
 });
 
 // ---- notifications --------------------------------------------------------
@@ -1020,11 +1043,14 @@ app.post('/api/import', requireRole('admin', 'manager'), (req, res) => {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(title.slice(0, 300), String(r.description || '').slice(0, 10000), st, prio(r.priority), projectId, req.user.id,
         date(r.due), date(r.start), Number(r.estimate) || null, (i + 1) * 1024, st === 'done' ? now() : null);
       const id = Number(info.lastInsertRowid);
-      const assignees = String(r.assignee || '').split(/[;,]/).map(findUser).filter(Boolean);
+      if (st === 'done') recordPausedCompletion(id);
+      const requested = [...new Set(String(r.assignee || '').split(/[;,]/).map(findUser).filter(Boolean))];
+      const assignees = allowedDelegates(requested, req.user.id);
+      if (assignees.length < requested.length) skipped.push({ row: i + 2, reason: 'Restricted assignee was not added' });
       // Imported work is treated as already agreed, so it doesn't flood people with acceptance requests.
       assignees.forEach((u) => db.prepare("INSERT OR IGNORE INTO task_assignees (task_id, user_id, assigned_by, state) VALUES (?, ?, ?, 'accepted')").run(id, u, req.user.id));
       String(r.labels || '').split(/[;,]/).map((x) => x.trim()).filter(Boolean).forEach((l) => db.prepare('INSERT OR IGNORE INTO task_labels (task_id, label_id) VALUES (?, ?)').run(id, labelId(l)));
-      if (r.assignee && !assignees.length) skipped.push({ row: i + 2, reason: `no team member matches “${r.assignee}” (task imported unassigned)` });
+      if (r.assignee && !requested.length) skipped.push({ row: i + 2, reason: `no team member matches “${r.assignee}” (task imported unassigned)` });
       newIds.push(id);
       created++;
     });
@@ -1164,6 +1190,7 @@ if (fs.existsSync(clientDist)) {
 }
 
 app.use((err, _req, res, _next) => {
+  if (err instanceof DelegationPolicyError) return res.status(403).json({ error: err.message, reason: 'delegation_policy' });
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'The request was not valid JSON' });
   if (err.type === 'entity.too.large') return res.status(413).json({ error: 'That request is too large' });
   console.error(err);
@@ -1178,6 +1205,8 @@ const timers = [];
 if (process.env.QC_DIGEST !== 'off') timers.push(startDigestScheduler());
 if (process.env.QC_BACKUPS !== 'off') timers.push(startBackupSchedule());
 pruneSessions();
+sweepStudentEvidence();
+timers.push(setInterval(sweepStudentEvidence, 5 * 60e3));
 timers.push(setInterval(pruneSessions, 6 * 3600e3));
 timers.push(setInterval(() => forEachTeam(sweepFiles), 3600e3));
 timers.push(setInterval(deliverAllReminders, Number(process.env.QC_REMINDER_INTERVAL_MS) || 30e3));
@@ -1190,7 +1219,7 @@ function shutdown(signal) {
   console.log(`${signal} received, shutting down…`);
   timers.forEach(clearInterval);
   closeRealtime();
-  const done = () => { stopHashing(); closeAll(); };
+  const done = () => { stopHashing(); closeStudentEvidence(); closeAll(); };
   // Inside the desktop app (host mode) the app decides when to exit; standalone we exit ourselves.
   const embedded = !!process.versions.electron;
   return new Promise((resolve) => {
