@@ -47,13 +47,11 @@ test('Windows renderer shares roaming, remarks, empty-state art and Tivetti with
   await page.clock.install();
   await page.goto(base + '/app');
   await expect(page.locator('html')).toHaveAttribute('data-windows-foldlings', '');
-  const home = page.locator('.home-foldling-stop');
+  const home = page.getByRole('region', { name: 'The Follings' });
   await expect(home).toBeVisible();
-  const cast = home.locator('[data-character-name]').first();
-  await expect(cast).toHaveAttribute('data-character-name', 'Veylo');
-  await expect(home).toHaveCSS('border-top-width', '0px');
+  await expect(home.locator('[data-character-name]')).toHaveCount(5);
   await expect(home).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  expect((await home.locator('.folling-move svg').boundingBox()).width).toBeGreaterThanOrEqual(104);
+  await expect(page.locator('.foldling-perch')).toHaveCount(0);
   const nav = page.getByRole('navigation', { name: 'Workspace' });
   await nav.getByRole('button', { name: 'My work' }).click();
   const perch = page.locator('.room-foldling-stop .foldling-perch');
@@ -70,12 +68,11 @@ test('Windows renderer shares roaming, remarks, empty-state art and Tivetti with
   await expect(perch.locator('.cast-left-foot')).toHaveCSS('animation-name', 'soft-plant');
   await expect(page.locator('.topbar .foldling-perch')).toHaveCount(0);
   await expect(perch).toHaveAttribute('data-foldling-position','my-work-trail');
-  const insideViewport = await perch.evaluate(el => {
+  await expect.poll(() => perch.evaluate(el => {
     const char = el.querySelector('.folling-move').getBoundingClientRect();
     const toolbar = document.querySelector('.topbar').getBoundingClientRect();
     return char.top >= toolbar.bottom && char.bottom <= innerHeight && char.width >= 104;
-  });
-  expect(insideViewport).toBe(true);
+  })).toBe(true);
   await page.clock.fastForward(3800);
   const inside = page.locator('[data-foldling-dock=list-shelf] .foldling-perch');
   await expect(inside.locator('.foldling-quote')).toContainText('Veylo');
@@ -117,7 +114,7 @@ test('wide browser gets a single roaming visitor without native Windows capabili
   await expect(page.locator('.home-hero')).toBeVisible();
   await expect(page.locator('html')).not.toHaveAttribute('data-windows-foldlings');
   await expect(page.locator('html')).toHaveAttribute('data-wide-foldlings', '');
-  await expect(page.locator('.home-foldling-stop .folling-move')).toBeVisible();
+  await expect(page.locator('.foldling-family-actor:visible')).toHaveCount(5);
   const nav = page.getByRole('navigation', { name:'Workspace' });
   const mover = page.locator('.foldling-perch .folling-move');
   for (const [name, room] of [['My work','my'],['Files','files'],['People','team'],['Events','events']]) {
@@ -131,4 +128,55 @@ test('wide browser gets a single roaming visitor without native Windows capabili
   await expect(page.locator('html')).not.toHaveAttribute('data-wide-foldlings');
   await expect(page.locator('.topbar .foldling-perch')).toBeVisible();
   await expect(page.locator('.foldling-perch:visible')).toHaveCount(1);
+});
+
+
+test('all five Follings float on Home and trade lines, including with the user', async ({ page, request }) => {
+  await seed(page, request, false);
+  await page.clock.install();
+  await page.goto(base + '/app');
+  const stage = page.getByRole('region', { name: 'The Follings' });
+  await stage.scrollIntoViewIfNeeded();
+  await expect(stage).toHaveAttribute('data-moving', 'true');
+  for (const name of ['Veylo','Mimri','Pelliko','Brackit','Zivelle']) {
+    await expect(stage.getByRole('button', { name: 'Say hi to ' + name })).toBeVisible();
+  }
+  const first = stage.getByRole('button', { name: 'Say hi to Veylo' });
+  const last = stage.getByRole('button', { name: 'Say hi to Zivelle' });
+  const firstFlight = first.locator('.foldling-family-flight');
+  const lastFlight = last.locator('.foldling-family-flight');
+  await expect(firstFlight).toHaveCSS('animation-name', 'foldling-family-float');
+  expect(await firstFlight.evaluate(el => getComputedStyle(el).animationDuration)).not.toEqual(await lastFlight.evaluate(el => getComputedStyle(el).animationDuration));
+  const bubble = stage.locator('.foldling-family-bubble');
+  await page.clock.runFor(2500);
+  await expect(bubble).toHaveAttribute('data-speaker', 'orbit');
+  await expect(bubble).toContainText('Mimri');
+  await page.clock.runFor(4200);
+  await expect(bubble).toHaveAttribute('data-speaker', 'sprig');
+  await page.clock.runFor(4200);
+  await expect(bubble).toContainText('you’d like to float with us');
+  await last.click();
+  await expect(stage.getByRole('status')).toContainText('I almost did a backflip');
+  await expect(bubble).toHaveAttribute('data-speaker', 'comet');
+  await expect(stage.locator('.foldling-family-bubble')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Search anything' }).click();
+  await expect(last).toBeDisabled();
+  await expect(bubble).toHaveCount(0);
+});
+
+test('Home family fits a narrow phone and stays still with reduced motion', async ({ page, request }) => {
+  await page.setViewportSize({ width: 320, height: 670 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seed(page, request, false);
+  await page.goto(base + '/app');
+  const stage = page.getByRole('region', { name: 'The Follings' });
+  await stage.scrollIntoViewIfNeeded();
+  await expect(stage.locator('.foldling-family-actor:visible')).toHaveCount(5);
+  const actors = await stage.locator('.foldling-family-actor').evaluateAll(nodes =>
+    nodes.map(n => ({ left: n.getBoundingClientRect().left, right: n.getBoundingClientRect().right, motion: getComputedStyle(n.querySelector('.foldling-family-flight')).animationName })));
+  expect(actors.every((b, i) => b.left >= 0 && b.right <= 320 && b.motion === 'none' && (!i || actors[i-1].right <= b.left))).toBe(true);
+  await stage.getByRole('button', { name: 'Say hi to Brackit' }).click();
+  await expect(stage.getByRole('status')).toContainText('the good bit');
+  await page.evaluate(() => document.documentElement.setAttribute('data-no-playful', ''));
+  await expect(stage).toBeHidden();
 });

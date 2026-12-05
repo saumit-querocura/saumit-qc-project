@@ -76,7 +76,6 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   const [palette, setPalette] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const [help, setHelp] = useState(false);
-  const [homePerch, setHomePerch] = useState(null);
   const [roomPerch, setRoomPerch] = useState(null);
   const [wideFoldlings, setWideFoldlings] = useState(isWideFoldlingStage);
   useEffect(() => {
@@ -169,6 +168,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
 
   let body;
   const projectTab = route.tab || 'tasks';
+  const foldlingsSuspended = !!(openTaskId || focusTaskId || quickAdd || palette || projectModal || shortcuts || help);
   const foldlingRoom = route.view === 'notebooks' && (route.id || route.page) ? null : route.view;
   const useRoomPerch = wideFoldlings && foldlingRoom !== 'home' && canWanderIn(foldlingRoom);
   const roomNook = ['team', 'digest', 'archived', 'declined', 'person', 'saved'].includes(foldlingRoom) ? foldlingRoom + '-margin' : null;
@@ -189,7 +189,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   else if (route.view === 'archived') body = <TaskCollection kind="archived" />;
   else if (route.view === 'delegated') body = <Delegated onQuickAdd={openQuickAdd} />;
   else if (route.view === 'myday') body = <MyDay />;
-  else body = <Home onQuickAdd={openQuickAdd} foldlingDock={setHomePerch} />;
+  else body = <Home onQuickAdd={openQuickAdd} foldlingsSuspended={foldlingsSuspended} />;
 
   return (
     <div className="app workspace-shell">
@@ -216,7 +216,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
               </h1>}
               {header[1] && <div className="sub">{header[1]}</div>}
             </div>
-            <FoldlingPerch homePerch={homePerch} roomPerch={useRoomPerch ? roomPerch : undefined} view={foldlingRoom} suspended={!!(openTaskId || focusTaskId || quickAdd || palette || projectModal || shortcuts || help)} />
+            <FoldlingPerch roomPerch={useRoomPerch ? roomPerch : undefined} view={foldlingRoom} suspended={foldlingsSuspended} />
           </div>
           {route.view === 'project' && projects[route.id] && (
             <div className="seg page-tabs">

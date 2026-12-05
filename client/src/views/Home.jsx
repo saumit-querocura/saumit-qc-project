@@ -1,4 +1,4 @@
-import FoldlingDock from '../components/FoldlingDock.jsx';
+import FoldlingFamily from '../components/FoldlingFamily.jsx';
 import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -84,7 +84,7 @@ function WelcomeOrbit({ paused }) {
 }
 
 /** The personal home: today's progress, what to do next, and the team's wins. */
-export default function Home({ onQuickAdd, foldlingDock }) {
+export default function Home({ onQuickAdd, foldlingsSuspended }) {
   const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team, calendar, chatUnread, teamId, workspacePlan } = useStore();
   const [declining, setDeclining] = useState(null);
   const [journeyState, setJourney] = useState(null);
@@ -218,7 +218,7 @@ export default function Home({ onQuickAdd, foldlingDock }) {
           </div>
         </div>
       </section>
-      <div className="home-foldling-stop" ref={foldlingDock} />
+      <FoldlingFamily paused={motionPaused} suspended={foldlingsSuspended || !!declining} />
       <section className="home-glance" aria-labelledby="home-glance-title">
         <h2 id="home-glance-title">At a glance</h2>
         <div className="home-glance-links">
@@ -239,7 +239,6 @@ export default function Home({ onQuickAdd, foldlingDock }) {
           </button>
         </div>
       </section>
-      <FoldlingDock id="home-glance" />
       {pending.length > 0 && (
         <section className="soft-panel incoming">
           <header className="soft-h"><h2>New for you</h2><span className="muted">{pending.length} waiting for your answer</span></header>
@@ -349,7 +348,6 @@ export default function Home({ onQuickAdd, foldlingDock }) {
             ) : <p className="muted small" style={{ margin: 0 }}>Every task you move forward today shows up here: a ticked step, updated progress, time logged or a finished task.</p>}
           </section>
 
-          <FoldlingDock id="home-week" />
           <YourWeek />
           <section className="soft-panel">
             <header className="soft-h"><h2>Team wins</h2><button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => setRoute({ view: 'digest' })}>Digest <Icon name="chevron" size={13} /></button></header>
