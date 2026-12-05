@@ -307,3 +307,39 @@ test.describe('mobile sign-in arrival', () => {
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   });
 });
+
+test('the phone workspace keeps real priorities and the main dock within reach', async ({ page, request }, info) => {
+  const { teamHeaders } = await init(page, request);
+  await page.addInitScript(() => {
+    localStorage.setItem('qc.welcomeMotionPaused', '1');
+  });
+  const appBootstrap = await (await request.get(base + '/api/bootstrap', { headers: teamHeaders })).json();
+  const today = new Date();
+  const ymd = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
+  const taskTitle = 'Review the launch brief';
+  const task = await request.post(base + '/api/tasks', {
+    headers: teamHeaders,
+    data: { title: taskTitle, assignee_ids: [appBootstrap.me.id], due_date: ymd }
+  });
+  expect(task.ok()).toBeTruthy();
+  await page.goto(base + '/app');
+  const nav = page.getByRole('navigation', { name: 'Main', exact: true });
+  await expect(nav.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.home-hero .lede')).toHaveText('1 task is due today.');
+  await expect(page.getByRole('progressbar', { name: 'Daily progress' })).toBeVisible();
+  await expect(page.getByRole('button', { name: taskTitle })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('agram-workspace-home.png'), animations: 'disabled' });
+
+  await page.setViewportSize({ width: 320, height: 650 });
+  const glance = page.getByRole('region', { name: 'At a glance' });
+  expect(await glance.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await fits(page, '.tabbar')).toBe(true);
+  await glance.getByRole('button', { name: /Messages/ }).tap();
+  await expect(nav.getByRole('button', { name: 'Messages', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('button', { name: 'Groups', exact: true })).toBeVisible();
+  await nav.getByRole('button', { name: 'More' }).tap();
+  const menu = page.getByRole('dialog', { name: 'Explore workspace' });
+  await expect(menu.getByRole('heading', { name: 'Account & support' })).toBeVisible();
+  await menu.getByRole('button', { name: 'Close' }).tap();
+  await expect(nav.getByRole('button', { name: 'More' })).toBeFocused();
+});
