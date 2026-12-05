@@ -11,6 +11,8 @@ const OPTIONS = [
   { id: 'night', label: 'Night sky', type: 'After hours' },
   { id: 'grid', label: 'Soft grid', type: 'Subtle' },
   { id: 'dots', label: 'Quiet dots', type: 'Subtle' },
+  { id: 'sage', label: 'Sage sketch', type: 'Sage green' },
+  { id: 'teal', label: 'Deep teal', type: 'Dark teal' },
 ];
 const known = value => OPTIONS.some(option => option.id === value) ? value : 'plain';
 

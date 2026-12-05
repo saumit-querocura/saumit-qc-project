@@ -23,6 +23,16 @@
   --wp-art: radial-gradient(circle, #000 1px, transparent 1.5px);
   --wp-ink: color-mix(in srgb, var(--wp-tone) 19%, var(--wp-base));
 }
+.wp-canvas[data-wallpaper='sage'] {
+  --wp-base: #607a76;
+  --wp-ink: #aec6b7;
+  --wp-art: url('./chat-wallpaper-art/sage.svg');
+}
+.wp-canvas[data-wallpaper='teal'] {
+  --wp-base: #0b363b;
+  --wp-ink: #82a9a9;
+  --wp-art: url('./chat-wallpaper-art/teal.svg');
+}
 .wp-canvas[data-wallpaper='plain'] { --wp-base: var(--bg); }
 .wp-canvas:not([data-wallpaper='plain'])::before {
   content: '';
