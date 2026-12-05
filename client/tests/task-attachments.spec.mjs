@@ -30,8 +30,21 @@ const file = (name, contents) => ({ name, mimeType: 'text/plain', buffer: Buffer
 test.describe('phone task creation', () => {
   test.use({ viewport: { width: 320, height: 700 }, hasTouch: true, isMobile: true });
 
-  test('attach files in New task, retry after a lost upload response without duplicating anything', async ({ page, request }) => {
+  test('attach files in New task, retry after a lost upload response without duplicating anything', async ({ page, request }, info) => {
     const headers = await start(page, request);
+    await page.addInitScript(() => {
+      const visual = new EventTarget();
+      let keyboardHeight = 0;
+      Object.defineProperties(visual, {
+        height: { get: () => window.innerHeight - keyboardHeight },
+        scale: { get: () => 1 },
+      });
+      Object.defineProperty(window, 'visualViewport', { configurable: true, value: visual });
+      window.resizeTaskViewportForTest = amount => {
+        keyboardHeight = amount;
+        visual.dispatchEvent(new Event('resize'));
+      };
+    });
     await page.goto(base + '/app');
     await page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('button', { name: 'Create', exact: true }).tap();
     await page.getByRole('dialog', { name: 'Create', exact: true }).getByRole('button', { name: /New task/ }).tap();
@@ -72,6 +85,39 @@ test.describe('phone task creation', () => {
     const notes = detail.attachments.find(a => a.name === 'notes.txt');
     expect(await (await request.get(`${base}/api/attachments/${notes.id}`, { headers })).text()).toBe('Second document');
     expect(counts).toEqual({ 'brief.txt': 1, 'notes.txt': 2 });
+
+    const drawer = page.getByRole('dialog', { name: 'Task Review attached briefs' });
+    const close = drawer.getByRole('button', { name: 'Close task' });
+    const actions = drawer.getByRole('group', { name: 'Task actions' });
+    const complete = drawer.getByRole('button', { name: 'Mark complete' });
+    for (const control of [close, complete, actions.getByRole('button', { name: 'Focus', exact: true })]) {
+      const box = await control.boundingBox();
+      // Chromium's transformed bounds can report 43.999996 for a 44px control.
+      const geometryEpsilon = 0.01;
+      expect(box.width + geometryEpsilon).toBeGreaterThanOrEqual(44);
+      expect(box.height + geometryEpsilon).toBeGreaterThanOrEqual(44);
+      expect(box.x + box.width).toBeLessThanOrEqual(321);
+    }
+    const more = actions.getByRole('button', { name: 'More', exact: true });
+    const focus = actions.getByRole('button', { name: 'Focus', exact: true });
+    expect(Math.abs((await more.boundingBox()).y - (await focus.boundingBox()).y)).toBeLessThan(3);
+    await drawer.locator('.drawer-b').evaluate(el => { el.scrollTop = 0; });
+    await page.screenshot({ path: info.outputPath('agram-task-details-android.png'), animations: 'disabled' });
+
+    const title = drawer.getByRole('textbox', { name: 'Task title', exact: true });
+    await title.tap();
+    await page.evaluate(() => window.resizeTaskViewportForTest(400));
+    await expect(page.locator('html')).toHaveAttribute('data-phone-keyboard', '');
+    await expect(actions).toBeHidden();
+    await expect(close).toBeVisible();
+    expect((await close.boundingBox()).y).toBeLessThan(50);
+    await expect(title).toBeFocused();
+    await title.blur();
+    await page.evaluate(() => window.resizeTaskViewportForTest(0));
+    await expect(actions).toBeVisible();
+    await close.tap();
+    await expect(drawer).toBeHidden();
+
   });
 });
 
