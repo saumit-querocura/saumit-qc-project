@@ -81,3 +81,7 @@
   .plan-launch{max-width:34rem}
   .plan-table-wrap tr>:first-child { width:8.35rem; min-width:8.35rem; max-width:8.35rem; overflow-wrap:anywhere; }
 }
+
+.plan-card .plan-roadmap { color:var(--muted); font-size:.88rem; margin:.1rem 0 1rem; }
+.plan-roadmap strong { color:var(--ink); }
+.plan-table-wrap td[data-level=P] { color:var(--muted); font-weight:650; }

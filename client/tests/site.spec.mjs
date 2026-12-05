@@ -195,3 +195,16 @@ test('day walkthrough supports deep links, keyboard, and full-size previews', as
   await page.evaluate(() => {location.hash = 'story-plan';});
   await expect(tour.getByRole('tab', { name: /Pick a priority/ })).toHaveAttribute('aria-selected', 'true');
 });
+
+test('pricing distinguishes available tiers from unreleased features and matches the app catalog', async ({ page }) => {
+  const { PLAN_COMPARISON } = await import('../src/plan-catalog.js');
+  await page.goto(url.replace('home.html', 'pricing.html'));
+  const enterprise = page.getByRole('article', { name:'Enterprise', exact:true });
+  await expect(enterprise.locator('.plan-roadmap')).toContainText('Planned, not available yet: Enterprise SSO');
+  await expect(enterprise.locator('ul')).not.toContainText('SSO');
+  const table = page.getByRole('table', { name:'Plan feature comparison' });
+  for (const [feature, statuses] of PLAN_COMPARISON) {
+    const row = table.getByRole('row').filter({ has:page.getByRole('rowheader', {name:feature,exact:true}) });
+    await expect(row.getByRole('cell')).toHaveText(statuses);
+  }
+});

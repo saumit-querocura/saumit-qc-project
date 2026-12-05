@@ -156,3 +156,5 @@
 @media (forced-colors:active) {
   .pl-card:has(.pl-current),.pl-billing button[aria-pressed=true] { border:2px solid Highlight; }
 }
+
+.pl-table-scroll .pl-planned { color:var(--pl-muted); font-weight:650; }
