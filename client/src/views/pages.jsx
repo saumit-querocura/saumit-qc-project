@@ -424,7 +424,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         )}
 
         <TeamSettings />
-        {isAdmin && (workspacePlan?.capabilities?.workspace_branding === false
+        {isAdmin && team.kind !== 'personal' && (workspacePlan?.capabilities?.workspace_branding === false
           ? <section className="panel"><div className="panel-h"><h2 className="h3">Workspace branding</h2></div><div className="panel-b">
               <p className="hint">Editing your team’s logo and palette is part of Teams Pro, Business and Enterprise. Existing branding is preserved.</p>
               <button className="btn sm" onClick={() => setRoute({ view:'plans' })}>See branding in plans</button>
@@ -434,7 +434,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         <EmailSettings />
         <CallSettings />
 
-        {isAdmin && (
+        {isAdmin && team.kind !== 'personal' && (
           <section className="panel">
             <div className="panel-h"><h2 className="h3">Invites & morning brief</h2><span className="role-badge admin">admin</span></div>
             <div className="panel-b" style={{ display: 'grid', gap: 16 }}>

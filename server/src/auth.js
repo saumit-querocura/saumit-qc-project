@@ -79,7 +79,7 @@ export const VERIFY_ERROR = { error: 'Please confirm your email address first: e
 export function teamAccess(accountId, teamId) {
   if (!teamId) return { error: 'Choose a team first', code: 400, reason: 'no_team' };
   if (emailUnverified(accountId)) return VERIFY_ERROR;
-  const member = accounts.prepare('SELECT 1 FROM memberships WHERE team_id = ? AND user_id = ?').get(teamId, accountId);
+  const member = accounts.prepare("SELECT 1 FROM memberships m JOIN teams t ON t.id = m.team_id WHERE m.team_id = ? AND m.user_id = ? AND (t.kind = 'team' OR t.created_by = m.user_id)").get(teamId, accountId);
   if (!member) return { error: 'You are not a member of this team', code: 403, reason: 'not_member' };
   const user = inTeam(teamId, () => db.prepare('SELECT * FROM users WHERE id = ?').get(accountId));
   if (!user) return { error: 'You are not a member of this team', code: 403, reason: 'not_member' };

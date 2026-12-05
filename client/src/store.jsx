@@ -661,6 +661,7 @@ export function StoreProvider({ children }) {
         toast('Removed from the team');
       },
       async createTeam(body) { return run(api('/teams', { method: 'POST', body: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...body } })); },
+      async createPersonalSpace() { return run(api('/teams/personal', { method: 'POST', body: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } })); },
       async joinTeam(code) { return run(api('/teams/join', { method: 'POST', body: { code } })); },
       async leaveTeam() { const r = await run(api('/team/leave', { method: 'POST' })); toast('You left the team'); return r; },
       async deleteTeam(confirmName) { return run(api('/team', { method: 'DELETE', body: { confirm_name: confirmName } })); },

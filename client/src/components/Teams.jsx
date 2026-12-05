@@ -37,13 +37,20 @@ export function TeamMark({ team, size = 34, dark: forceDark }) {
 
 /** Shown after sign-in when no team is open: pick one, create one, or join with an invite. */
 export function TeamGate({ onExit }) {
-  const { teams, chooseTeam, loadTeams, signOut, teamNotice, createTeam, joinTeam, toast } = useStore();
+  const { teams, chooseTeam, loadTeams, signOut, teamNotice, createTeam, createPersonalSpace, joinTeam, toast } = useStore();
   const [mode, setMode] = useState(null);
+  const [creatingPersonal, setCreatingPersonal] = useState(false);
+  const [personalError, setPersonalError] = useState('');
   const pending = inviteFromUrl();
   useEffect(() => { if (pending) setMode('join'); }, [pending]);
   const list = teams || [];
   const clearUrl = () => { try { history.replaceState(null, '', location.pathname.replace(/\/join\/[0-9a-f]+/i, '/')); } catch { /* ignore */ } };
   const opened = (r) => { loadTeams().catch(() => {}); chooseTeam(r.team.id); onExit?.(); };
+  const createPersonal = async () => {
+    setCreatingPersonal(true); setPersonalError('');
+    try { opened(await createPersonalSpace()); } catch (error) { setPersonalError(error.message); }
+    finally { setCreatingPersonal(false); }
+  };
   const back = () => { if (onExit && pending) { clearUrl(); onExit(); } else setMode(null); };
 
   return (
@@ -51,16 +58,17 @@ export function TeamGate({ onExit }) {
       <div className="gate-card">
         <div className="gate-head">
           <img src={DEFAULT_LOGO} alt="" />
-          <div><h2>{list.length ? 'Choose a team' : `Welcome to ${PRODUCT}`}</h2><p className="hint">{list.length ? 'You can switch any time from the sidebar.' : 'Create a team for your company or group, or join one you were invited to.'}</p></div>
+          <div><h2>{list.length ? 'Choose a workspace' : `Welcome to ${PRODUCT}`}</h2><p className="hint">{list.length ? 'You can switch any time from the sidebar.' : 'Keep your own work private, or collaborate in a team workspace.'}</p></div>
         </div>
         {teamNotice && <div className="error-text">{teamNotice}</div>}
+        {personalError && <div className="error-text" role="alert">{personalError}</div>}
         {teams === null && <div className="skeleton" style={{ height: 64 }} />}
         {list.length > 0 && (
           <div className="team-list">
             {list.map((t) => (
-              <button key={t.id} className="team-row" onClick={() => chooseTeam(t.id)} disabled={!t.active}>
+              <button key={t.id} className="team-row" onClick={() => { chooseTeam(t.id); onExit?.(); }} disabled={!t.active}>
                 <TeamMark team={t} size={40} />
-                <span className="tr-text"><b>{t.name}</b><small>{t.active ? `${t.role === 'admin' ? 'Admin' : t.role === 'manager' ? 'Manager' : 'Member'} · ${t.members} ${t.members === 1 ? 'person' : 'people'}` : 'Access paused by an admin'}</small></span>
+                <span className="tr-text"><b>{t.name}</b><small>{t.active ? (t.kind === 'personal' ? 'Private · Only you' : `${t.role === 'admin' ? 'Admin' : t.role === 'manager' ? 'Manager' : 'Member'} · ${t.members} ${t.members === 1 ? 'person' : 'people'}`) : 'Access paused by an admin'}</small></span>
                 {t.unread + t.chat_unread > 0 && <span className="count hot">{t.unread + t.chat_unread}</span>}
                 <Icon name="chevron" size={14} />
               </button>
@@ -69,6 +77,11 @@ export function TeamGate({ onExit }) {
         )}
         {!mode && (
           <div className="gate-actions">
+            {teams !== null && !list.some((t) => t.kind === 'personal') && (
+              <button className="host-choice" disabled={creatingPersonal} onClick={createPersonal}>
+                <Icon name="lock" size={20} /><div><b>{creatingPersonal ? 'Creating Personal space…' : 'Create my Personal space'}</b><span>Your own tasks, calendar, notebooks and Journey. Only you can open it.</span></div>
+              </button>
+            )}
             <button className="host-choice" onClick={() => setMode('create')}><Icon name="plus" size={20} /><div><b>Create a new team</b><span>For your company, department, club or project. You become its admin and can give it your own logo and colours.</span></div></button>
             <button className="host-choice" onClick={() => setMode('join')}><Icon name="link" size={20} /><div><b>Join a team</b><span>Paste the invite link or code someone sent you.</span></div></button>
           </div>
@@ -80,7 +93,7 @@ export function TeamGate({ onExit }) {
           opened(r);
         }} />}
         <div className="gate-foot">
-          {onExit && <button className="btn ghost sm" onClick={() => { clearUrl(); onExit(); }}>Back to my team</button>}
+          {onExit && <button className="btn ghost sm" onClick={() => { clearUrl(); onExit(); }}>Back to my workspace</button>}
           <button className="btn ghost sm" onClick={signOut}><Icon name="logout" size={13} /> Sign out</button>
         </div>
       </div>
@@ -206,9 +219,9 @@ export function TeamSwitcher({ compact = false }) {
   const menuId = compact ? 'phone-team-list-menu' : 'team-list-menu';
   return (
     <div className={compact ? "team-switch team-switch-compact" : "team-switch"} ref={ref}>
-      <button className="brand" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={open ? menuId : undefined} title={compact ? "Switch workspace" : "View all teams"}>
+      <button className="brand" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={open ? menuId : undefined} title="Switch workspace">
         <TeamMark team={team} size={compact ? 32 : 36} />
-        {compact ? <span className="phone-workspace-copy"><small>Workspace</small><strong>{team.name}</strong></span> : <div className="brand-text">
+        {compact ? <span className="phone-workspace-copy"><small>{team.kind === 'personal' ? 'Private workspace' : 'Workspace'}</small><strong>{team.name}</strong></span> : <div className="brand-text">
           <div className={`brand-name${brand.logo && !brand.app_name ? ' brand-name-team' : ''}`}>{brand.app_name || (brand.logo ? team.name : <Wordmark />)}</div>
           <div className="brand-team" title={brand.tagline || undefined}>{brand.tagline || (brand.app_name || !brand.logo ? team.name : 'Workspace')}</div>
         </div>}
@@ -217,10 +230,10 @@ export function TeamSwitcher({ compact = false }) {
       </button>
       {open && (
         <div className="ts-menu" id={menuId}>
-          <div className="ts-label">Your teams</div>
+          <div className="ts-label">Your workspaces</div>
           {(teams || []).map((t) => (
             <button key={t.id} className={`ts-item ${t.id === teamId ? 'on' : ''}`} disabled={!t.active} onClick={() => { setOpen(false); if (t.id !== teamId) chooseTeam(t.id); }}>
-              <TeamMark team={t} size={26} /><span className="ts-item-name">{t.name}</span>
+              <TeamMark team={t} size={26} /><span className="ts-item-name">{t.name}{t.kind === 'personal' ? ' · Private' : ''}</span>
               {(t.unread + t.chat_unread > 0 || t.id === teamId) && <span className="ts-item-indicators">
                 {t.unread + t.chat_unread > 0 && <span className="team-unread" aria-label={`${t.unread + t.chat_unread} new updates`}>{t.unread + t.chat_unread} new</span>}
                 {t.id === teamId && <Icon name="check" size={13} />}
@@ -228,7 +241,7 @@ export function TeamSwitcher({ compact = false }) {
             </button>
           ))}
           <div className="ts-sep" />
-          <button className="ts-item" onClick={() => { setOpen(false); chooseTeam(null); }}><span className="ts-plus"><Icon name="plus" size={13} /></span><span className="ts-item-name">Create or join a team</span></button>
+          <button className="ts-item" onClick={() => { setOpen(false); chooseTeam(null); }}><span className="ts-plus"><Icon name="plus" size={13} /></span><span className="ts-item-name">{(teams || []).some((t) => t.kind === 'personal') ? 'Create or join a team' : 'Add a workspace'}</span></button>
         </div>
       )}
     </div>
@@ -243,28 +256,29 @@ export function TeamSettings() {
   const [name, setName] = useState(team.name);
   const [tz, setTz] = useState(team.timezone);
   const [del, setDel] = useState(false);
+  const personal = team.kind === 'personal';
   const leave = async () => {
     if (!(await confirmDelete({ title: `Leave ${team.name}?`, what: team.name, removes: ['You lose access to its tasks and projects until someone invites you again', 'Your tasks there stay, unassigned from you'], confirmLabel: 'Leave team', backupNote: false }))) return;
     await leaveTeam().catch(() => null) && (await loadTeams().catch(() => {}), chooseTeam(null));
   };
   return (
     <section className="panel">
-      <div className="panel-h"><h2 className="h3">Team</h2><span className="hint">{userList.filter((u) => u.active).length} people</span></div>
+      <div className="panel-h"><h2 className="h3">{personal ? 'Personal space' : 'Team'}</h2><span className="hint">{personal ? 'Private · Only you' : `${userList.filter((u) => u.active).length} people`}</span></div>
       <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
         {isAdmin ? (
           <>
             <div style={{ display: 'flex', gap: 10, alignItems: 'end', flexWrap: 'wrap' }}>
-              <label className="field" style={{ flex: 1, minWidth: 220 }}>Team name<input className="input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} /></label>
+              <label className="field" style={{ flex: 1, minWidth: 220 }}>{personal ? 'Workspace name' : 'Team name'}<input className="input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} /></label>
               <label className="field" style={{ flex: 1, minWidth: 220 }}>Time zone <span className="hint" style={{ fontWeight: 500 }}>(for “today”, due dates and the morning brief)</span>
                 <select className="input" value={tz} onChange={(e) => setTz(e.target.value)}>{ZONES.map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}</select>
               </label>
-              <button className="btn primary" disabled={!name.trim() || (name === team.name && tz === team.timezone)} onClick={() => updateTeam({ name, timezone: tz }).then(() => { loadTeams().catch(() => {}); toast('Team updated', 'success'); }).catch(() => {})}>Save</button>
+              <button className="btn primary" disabled={!name.trim() || (name === team.name && tz === team.timezone)} onClick={() => updateTeam({ name, timezone: tz }).then(() => { loadTeams().catch(() => {}); toast('Workspace updated', 'success'); }).catch(() => {})}>Save</button>
             </div>
           </>
         ) : <span className="hint">{team.name} · time zone {team.timezone?.replace(/_/g, ' ')}</span>}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn sm" onClick={leave}><Icon name="logout" size={13} /> Leave team</button>
-          {isAdmin && <button className="btn sm danger" onClick={() => setDel(true)}><Icon name="trash" size={13} /> Delete team…</button>}
+          {!personal && <button className="btn sm" onClick={leave}><Icon name="logout" size={13} /> Leave team</button>}
+          {isAdmin && <button className="btn sm danger" onClick={() => setDel(true)}><Icon name="trash" size={13} /> {personal ? 'Delete Personal space…' : 'Delete team…'}</button>}
         </div>
       </div>
       {del && <DeleteTeamModal team={team} onClose={() => setDel(false)} run={async (confirm) => { await deleteTeam(confirm); toast(`${team.name} was deleted`); await loadTeams().catch(() => {}); chooseTeam(null); }} />}
@@ -276,11 +290,11 @@ function DeleteTeamModal({ team, onClose, run }) {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   return (
-    <Modal title="Delete this team permanently?" onClose={onClose} footer={<>
+    <Modal title={team.kind === 'personal' ? 'Delete this Personal space permanently?' : 'Delete this team permanently?'} onClose={onClose} footer={<>
       <button className="btn ghost" onClick={onClose}>Cancel</button>
-      <button className="btn danger solid" disabled={typed !== team.name || busy} onClick={() => { setBusy(true); run(typed).catch(() => setBusy(false)); }}><Icon name="trash" size={13} /> Delete team</button>
+      <button className="btn danger solid" disabled={typed !== team.name || busy} onClick={() => { setBusy(true); run(typed).catch(() => setBusy(false)); }}><Icon name="trash" size={13} /> {team.kind === 'personal' ? 'Delete Personal space' : 'Delete team'}</button>
     </>}>
-      <div className="cd-list"><span>This erases, for everyone:</span><ul><li>Every task, project, comment, file of time logged and template in {team.name}</li><li>All of its backups</li><li>Everyone's access to it (their accounts and other teams stay)</li></ul></div>
+      <div className="cd-list"><span>{team.kind === 'personal' ? 'This permanently erases your workspace data:' : 'This erases, for everyone:'}</span><ul><li>Every task, project, comment, file of time logged and template in {team.name}</li><li>All of its backups</li><li>Your account and other workspaces stay</li></ul></div>
       <label className="field">Type <b>{team.name}</b> to confirm<input className="input" value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus /></label>
       <p className="cd-warn"><Icon name="trash" size={13} /> This cannot be undone or recovered.</p>
     </Modal>
