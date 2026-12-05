@@ -163,9 +163,11 @@ export default function Home({ onQuickAdd }) {
   const overdue = activeTasks.filter((t) => dueInfo(t)?.overdue).length;
   const dueToday = activeTasks.filter((t) => t.due_date === today).length;
   const atRisk = activeTasks.filter((t) => t.risk === 'at_risk').length;
-  const mood = n >= DAILY_GOAL ? `Daily goal reached: you moved ${n} tasks forward. Brilliant work!`
-    : n ? `You've moved ${n} ${n === 1 ? 'task' : 'tasks'} forward. ${DAILY_GOAL - n} more for your daily goal.`
-    : upNext.length ? 'Move 3 tasks forward today: tick a step, update progress or finish one.' : 'Your plate is clear.';
+  const mood = overdue ? `Start with ${overdue === 1 ? 'the overdue task' : `${overdue} overdue tasks`} below.`
+    : atRisk ? `${atRisk} ${atRisk === 1 ? 'task is' : 'tasks are'} behind schedule.`
+    : n >= DAILY_GOAL ? 'You reached your daily goal.'
+    : dueToday ? `${dueToday} ${dueToday === 1 ? 'task is' : 'tasks are'} due today.`
+    : upNext.length ? 'Nothing due today. Pick up where you left off.' : 'Nothing due today.';
 
   const ease = useEase();
   const [easeAsked, setEaseAsked] = useState(() => { try { return localStorage.getItem(`qc.easeAsked.${me.id}`) === '1'; } catch { return true; } });
@@ -187,14 +189,14 @@ export default function Home({ onQuickAdd }) {
             </button>
           </div>
           <h1 id="home-welcome-title"><span className="welcome-greeting">{greet}</span><span className="welcome-name">{me.name.split(' ')[0]}.</span></h1>
-          <p className="lede">{mood}{overdue ? ` ${overdue} ${overdue === 1 ? 'thing is' : 'things are'} overdue; start there.` : atRisk ? ` ${atRisk} ${atRisk === 1 ? 'task is' : 'tasks are'} behind the planned pace.` : ''}</p>
+          <p className="lede">{mood}</p>
           {(() => {
             const today = todayStr();
             const off = offDay(calendar, today);
             const next = nextHoliday(calendar, today);
             const inDays = next ? Math.round((new Date(`${next.date}T00:00:00`) - new Date(`${today}T00:00:00`)) / 86400e3) : null;
-            if (off) return <p className="tip holiday-tip">🎉 Today is {off}: a day off for the team. Enjoy it!</p>;
-            if (next && inDays <= 21) return <p className="tip holiday-tip">🪔 {`Next holiday: ${next.name}, ${new Date(`${next.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} (${inDays === 1 ? 'tomorrow' : `in ${inDays} days`})`}</p>;
+            if (off) return <p className="tip holiday-tip">Team day off · {off}</p>;
+            if (next && inDays <= 21) return <p className="tip holiday-tip">{`Next holiday: ${next.name}, ${new Date(`${next.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} (${inDays === 1 ? 'tomorrow' : `in ${inDays} days`})`}</p>;
             return null;
           })()}
           <div className="home-actions">
@@ -295,7 +297,7 @@ export default function Home({ onQuickAdd }) {
               <div className="empty-art">
                 <Sunrise />
                 <b>Nothing waiting on you</b>
-                <span>Enjoy the calm, or grab something from the team board.</span>
+                <span>Open the team board to see what’s in motion.</span>
                 <button className="btn sm" onClick={() => setRoute({ view: 'all' })}>Open team board</button>
               </div>
             )}
