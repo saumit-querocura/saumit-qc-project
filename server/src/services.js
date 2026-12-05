@@ -2,6 +2,7 @@ import { db, now } from './db.js';
 import { broadcast, sendToUser } from './realtime.js';
 import { currentTeam } from './db.js';
 import { pushToUser } from './push.js';
+import { assertDelegation } from './plans.js';
 import { taskRisk } from './risk.js';
 
 const placeholders = (n) => Array(n).fill('?').join(',');
@@ -130,6 +131,7 @@ export function taskAudience(taskId) {
 export function setAssignees(taskId, userIds, actorId) {
   const before = db.prepare('SELECT user_id FROM task_assignees WHERE task_id = ?').all(taskId).map((r) => r.user_id);
   const next = [...new Set((userIds || []).map(Number))];
+  assertDelegation(next, actorId, before);
   const added = next.filter((u) => !before.includes(u));
   const removed = before.filter((u) => !next.includes(u));
   const del = db.prepare('DELETE FROM task_assignees WHERE task_id = ? AND user_id = ?');
