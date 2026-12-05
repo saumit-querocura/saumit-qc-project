@@ -117,7 +117,7 @@ export function notify(userIds, { actorId, taskId, type, message, link = null })
     });
     // Not in Agram right now? A system notification on their phone or computer instead.
     const title = { assigned: 'New task for you', mention: 'You were mentioned', nudge: 'Friendly nudge', deadline: 'Deadline changed', reminder: 'Reminder', digest: 'Your morning brief', declined: 'Task declined', accepted: 'Task accepted', status: 'Task update', notebook: 'Shared with you' }[type] || 'Agram';
-    pushToUser(uid, { kind: type === 'reminder' ? 'reminder' : 'notification', title: `${title} · ${team?.name || 'Agram'}`, body: message, team_id: team?.id, task_id: taskId, link, view: type === 'digest' ? 'digest' : 'inbox', tag: `n-${team?.id}-${Number(info.lastInsertRowid)}` });
+    pushToUser(uid, { kind: type === 'reminder' ? 'reminder' : 'notification', ...(type === 'assigned' ? { event_type: 'assigned' } : {}), title: `${title} · ${team?.name || 'Agram'}`, body: message, team_id: team?.id, task_id: taskId, link, view: type === 'digest' ? 'digest' : 'inbox', tag: `n-${team?.id}-${Number(info.lastInsertRowid)}` });
   }
 }
 

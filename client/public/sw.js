@@ -2,7 +2,7 @@
 // and opens the right place when one is clicked.
 // It also keeps the app itself on this device, so Agram opens without internet (your work comes from
 // the copy the app saves; changes wait in its outbox). The team's data (/api) is never cached here.
-const SHELL = 'xf-shell-v4';
+const SHELL = 'xf-shell-v5';
 const appClient = (win) => {
   const url = new URL(win.url);
   return url.origin === self.location.origin && ['/app', '/index.html'].includes(url.pathname);
@@ -60,13 +60,13 @@ self.addEventListener('push', (event) => {
     await self.registration.showNotification(p.title || 'Agram', {
       body: p.body || '',
       tag: p.tag,
-      renotify: p.delivery !== 'android',
+      renotify: !['android', 'phone'].includes(p.delivery),
       icon: './icons/icon-192.png',
       badge: './icons/icon-192.png',
       requireInteraction: call || reminder, // persistent fallback where the OS supports it
       vibrate: call ? [400, 200, 400, 200, 400, 200, 400] : reminder ? [350, 180, 350] : [120],
       data: p,
-      actions: call ? [{ action: 'answer', title: 'Answer' }] : p.kind === 'message' ? [{ action: 'reply', title: 'Open chat' }] : [],
+      actions: call ? [{ action: 'answer', title: 'Answer' }] : p.kind === 'message' ? [{ action: 'reply', title: 'Open chat' }] : p.event_type === 'assigned' ? [{ action: 'open-task', title: 'Open task' }] : [],
     });
   })());
 });

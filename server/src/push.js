@@ -35,13 +35,14 @@ export function saveSubscription(userId, sub, clientKind) {
   const p256dh = String(sub?.keys?.p256dh || '');
   const auth = String(sub?.keys?.auth || '');
   if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000 || !p256dh || !auth) return false;
-  const kind = clientKind === 'android' ? 'android' : 'browser';
+  const kind = ['android', 'phone'].includes(clientKind) ? clientKind : 'browser';
   // Chrome and its installed TWA may share this subscription. A browser tab for the
   // same account shouldn't undo delivery to a device registered by the installed app.
   accounts.prepare(`INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, client_kind) VALUES (?, ?, ?, ?, ?)
     ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh,
       auth = excluded.auth, client_kind = CASE
         WHEN push_subscriptions.user_id = excluded.user_id AND push_subscriptions.client_kind = 'android' THEN 'android'
+        WHEN push_subscriptions.user_id = excluded.user_id AND push_subscriptions.client_kind = 'phone' AND excluded.client_kind = 'browser' THEN 'phone'
         ELSE excluded.client_kind END`).run(userId, endpoint, p256dh, auth, kind);
   // Keep the newest 10 devices per person
   accounts.prepare('DELETE FROM push_subscriptions WHERE user_id = ? AND id NOT IN (SELECT id FROM push_subscriptions WHERE user_id = ? ORDER BY id DESC LIMIT 10)').run(userId, userId);
@@ -55,16 +56,18 @@ export function pushToUser(userId, payload, { always = false, ttl = 86400, urgen
   if (process.env.QC_PUSH === 'off') return;
   const mobileOnly = androidOnly || (!always && isUserConnected(userId, teamId));
   const subs = mobileOnly
-    ? accounts.prepare("SELECT * FROM push_subscriptions WHERE user_id = ? AND client_kind = 'android'").all(userId)
+    ? accounts.prepare("SELECT * FROM push_subscriptions WHERE user_id = ? AND (client_kind = 'android' OR (? = 1 AND client_kind = 'phone'))")
+        .all(userId, Number(!androidOnly && payload.event_type === 'assigned'))
     : accounts.prepare('SELECT * FROM push_subscriptions WHERE user_id = ?').all(userId);
   if (process.env.QC_PUSH_TEST_LOG) {
     if (!mobileOnly || subs.length) appendFileSync(process.env.QC_PUSH_TEST_LOG,
-      `${JSON.stringify({ userId, payload, ...(mobileOnly ? { delivery: 'android' } : {}) })}\n`);
+      `${JSON.stringify({ userId, payload, targets: [...new Set(subs.map(s => s.client_kind))],
+        ...(mobileOnly && subs.some(s => s.client_kind === 'android') ? { delivery: 'android' } : {}) })}\n`);
     return;
   }
   for (const s of subs) {
     const body = JSON.stringify({ ...payload, body: String(payload.body || '').slice(0, 400),
-      ...(s.client_kind === 'android' ? { delivery: 'android' } : {}) });
+      ...(s.client_kind !== 'browser' ? { delivery: s.client_kind } : {}) });
     webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: ttl, urgency, ...(/^[A-Za-z0-9_-]{1,32}$/.test(payload.topic || '') ? { topic: payload.topic } : {}) })
       .catch((e) => {
         // The browser unsubscribed or the device is gone: forget it
