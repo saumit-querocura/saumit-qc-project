@@ -6,6 +6,7 @@ import { api, desktop, getServerUrl } from './api.js';
 import { useAppearance } from './appearance.js';
 import { fmtMinutes } from './lib.js';
 import { Avatar, Icon, Modal, Toasts } from './components/ui.jsx';
+import FoldlingPerch from './components/FoldlingPerch.jsx';
 import TaskDrawer from './components/TaskDrawer.jsx';
 import FocusMode from './components/FocusMode.jsx';
 import { ShortcutsSheet } from './components/Guides.jsx';
@@ -181,18 +182,21 @@ function Shell({ theme, setTheme, accent, setAccent }) {
           <button className="icon-btn phone-profile" aria-label="Open settings" onClick={() => setRoute({ view: 'settings' })}><Avatar user={me} size={29} /></button>
         </div>
         <header className={`topbar ${route.view === 'home' || (route.view === 'notebooks' && route.id) ? 'bare' : ''} ${route.view === 'notebooks' && route.id ? 'nb-topbar' : ''}`}>
-          <div style={{ minWidth: 0 }}>
-            {route.view === 'home' && <div className="workspace-location"><Icon name="home" size={16} /><span className="workspace-name" title={team.name}>{team.name}</span><Icon name="chevron" size={11} /><b>Home</b></div>}
-            {(header[0] || route.view === 'project' || route.view === 'person') && <h1>
-              {route.view === 'project' && projects[route.id] && <i className="dot" style={{ background: projects[route.id].color, width: 12, height: 12 }} />}
-              {route.view === 'person' && users[route.id] && <Avatar user={users[route.id]} size={28} showPresence />}
-              {header[0]}
-              {route.view === 'project' && projects[route.id] && (
-                <button className="icon-btn" title="Edit project" onClick={() => setProjectModal(projects[route.id])}><Icon name="edit" size={14} /></button>
-              )}
-              {route.view === 'saved' && views[route.id] && <SavedViewMenu view={views[route.id]} />}
-            </h1>}
-            {header[1] && <div className="sub">{header[1]}</div>}
+          <div className="topbar-heading" style={{ minWidth: 0 }}>
+            <div className="topbar-title">
+              {route.view === 'home' && <div className="workspace-location"><Icon name="home" size={16} /><span className="workspace-name" title={team.name}>{team.name}</span><Icon name="chevron" size={11} /><b>Home</b></div>}
+              {(header[0] || route.view === 'project' || route.view === 'person') && <h1>
+                {route.view === 'project' && projects[route.id] && <i className="dot" style={{ background: projects[route.id].color, width: 12, height: 12 }} />}
+                {route.view === 'person' && users[route.id] && <Avatar user={users[route.id]} size={28} showPresence />}
+                {header[0]}
+                {route.view === 'project' && projects[route.id] && (
+                  <button className="icon-btn" title="Edit project" onClick={() => setProjectModal(projects[route.id])}><Icon name="edit" size={14} /></button>
+                )}
+                {route.view === 'saved' && views[route.id] && <SavedViewMenu view={views[route.id]} />}
+              </h1>}
+              {header[1] && <div className="sub">{header[1]}</div>}
+            </div>
+            <FoldlingPerch view={route.view} suspended={!!(openTaskId || focusTaskId || quickAdd || palette || projectModal || shortcuts || help)} />
           </div>
           {route.view === 'project' && projects[route.id] && (
             <div className="seg page-tabs">

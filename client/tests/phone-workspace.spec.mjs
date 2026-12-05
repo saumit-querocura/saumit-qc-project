@@ -376,7 +376,7 @@ test('the phone workspace keeps real priorities and the main dock within reach',
   await page.screenshot({ path: info.outputPath('agram-play-goal.png'), animations: 'disabled' });
 
   await page.getByRole('button', { name: 'Plan my day' }).tap();
-  const planBuddy = page.locator('.orbit-buddy[data-buddy="plan"]');
+  const planBuddy = page.locator('.empty-art .orbit-buddy[data-buddy="plan"]');
   await expect(planBuddy).toBeVisible();
   await expect(planBuddy).toHaveAttribute('data-character', 'sprig');
   await expect(page.locator('.myday-head')).not.toContainText('Planned work');
@@ -484,4 +484,60 @@ test('phone board status controls track scrolling and open the right task', asyn
   await expect(lanes.getByRole('button', { name: /In progress 1/ })).toBeVisible();
   await page.setViewportSize({ width: 1366, height: 800 });
   await expect(lanes).toBeHidden();
+});
+
+test('Foldlings visit quietly on phone pages, respect focus and keep a shared cooldown', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await init(page, request);
+  await page.clock.install();
+  await page.goto(base + '/app');
+  const nav = page.getByRole('navigation', { name: 'Main', exact: true });
+  const perch = page.locator('.foldling-perch');
+  const quote = perch.locator('.foldling-quote');
+  await nav.getByRole('button', { name: 'My work', exact: true }).tap();
+  await expect(perch.locator('[data-character=sprig]')).toBeVisible();
+  await expect(quote).toHaveCount(0);
+  const header = page.locator('.topbar');
+  expect(await fits(page, '.list-panel > .empty')).toBeTruthy();
+  const before = await header.evaluate(el => el.getBoundingClientRect().height);
+  await page.clock.fastForward(12000);
+  await expect(quote).toContainText('Sprig');
+  await expect(perch.locator('svg')).toHaveCSS('animation-name', 'foldling-gesture');
+  expect(await header.evaluate(el => el.getBoundingClientRect().height)).toBeCloseTo(before, 0);
+  expect(await fits(page, '.foldling-quote')).toBeTruthy();
+  await page.screenshot({ path: info.outputPath('agram-foldlings-on-my-work.png'), animations: 'disabled' });
+
+  await page.getByRole('button', { name: 'Search workspace' }).tap();
+  await expect(perch).not.toBeVisible();
+  await expect(quote).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await nav.getByRole('button', { name: 'Messages' }).tap();
+  await expect(perch.locator('[data-character=pip]')).toBeVisible();
+  await page.clock.fastForward(15000);
+  await expect(quote).toHaveCount(0);
+
+  const search = page.locator('.cl-head input').first();
+  await search.focus();
+  await page.clock.fastForward(80000);
+  await expect(quote).toHaveCount(0);
+  await search.blur();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.fastForward(14000);
+  await expect(quote).toContainText('Pip');
+  await expect(perch.locator('svg')).toHaveCSS('animation-name', 'none');
+  const pipLine = await quote.textContent();
+  await page.clock.fastForward(76000);
+  await expect(quote).toContainText('Pip');
+  await expect(quote).not.toHaveText(pipLine);
+  await page.setViewportSize({ width: 1250, height: 800 });
+  await expect(perch).not.toBeVisible();
+  await page.setViewportSize({ width: 320, height: 740 });
+
+  await page.getByRole('button', { name: 'Open settings' }).tap();
+  const off = page.getByRole('checkbox', { name: /Playful details/ });
+  await off.uncheck();
+  await nav.getByRole('button', { name: 'My work', exact: true }).tap();
+  await expect(perch).not.toBeVisible();
+  await page.clock.fastForward(90000);
+  await expect(quote).toHaveCount(0);
 });

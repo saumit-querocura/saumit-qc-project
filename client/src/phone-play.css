@@ -176,3 +176,80 @@
   .myday .myday-move-controls button:last-child svg { transform: rotate(90deg); }
   .myday .myday-move-controls button[aria-disabled=true] { opacity: .55; cursor: default; }
 }
+
+/* A perch in the title row, not a toast: it never sits over actual work. */
+.foldling-perch { display: none; }
+@media (max-width: 820px) and (min-height: 550px) {
+  :root:not([data-no-playful], [data-simple]) .topbar-heading:has(> .foldling-perch) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, clamp(124px, 44%, 170px));
+    align-items: center;
+    gap: 8px;
+    min-height: calc(66px * var(--fs, 1));
+  }
+  :root:not([data-no-playful], [data-simple]) .foldling-perch {
+    display: block;
+    min-width: 0;
+    pointer-events: none;
+  }
+  .foldling-note {
+    position: relative;
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    justify-content: end;
+  }
+  .foldling-note .orbit-buddy { width: clamp(38px, 10vw, 47px); height: auto; margin: 0; opacity: .72; }
+  .foldling-note[data-speaking] .orbit-buddy { opacity: 1; }
+  .foldling-note .orbit-buddy :is(.ob-ink, .ob-body, .ob-token, .ob-fold, .ob-cut) { stroke-width: 2.25; }
+  .foldling-quote {
+    display: grid;
+    min-width: 0;
+    position: absolute;
+    inset-inline: 0 calc(clamp(38px, 10vw, 47px) + 4px);
+    padding: 4px 6px;
+    border: 1px solid var(--line);
+    border-radius: 9px 9px 3px 9px;
+    background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+    color: var(--text);
+    font-size: calc(11px * var(--fs, 1));
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  .foldling-quote b { font-weight: 800; }
+  :root[data-phone-keyboard] .foldling-perch,
+  :root:has([role=dialog], [role=alertdialog], :is(input, textarea, select, [contenteditable]:not([contenteditable="false"])):focus) .foldling-perch {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root:not([data-reduce-motion]) .foldling-note[data-speaking] .foldling-quote {
+    animation: foldling-say 260ms ease-out both;
+  }
+  :root:not([data-reduce-motion]) .foldling-note[data-speaking] .orbit-buddy {
+    transform-origin: 50% 85%;
+    animation: foldling-gesture 810ms cubic-bezier(.26,.7,.38,1) both;
+    --fold-hop: -5px;
+    --fold-tilt: -7deg;
+  }
+  :root:not([data-reduce-motion]) .foldling-note[data-speaking] .orbit-buddy[data-character=sprig] { --fold-hop: -3px; --fold-tilt: 9deg; }
+  :root:not([data-reduce-motion]) .foldling-note[data-speaking] .orbit-buddy[data-character=stack] { --fold-hop: -2px; --fold-tilt: -5deg; }
+  :root:not([data-reduce-motion]) .foldling-note[data-speaking] .orbit-buddy[data-character=comet] { --fold-hop: -7px; --fold-tilt: 8deg; }
+  :root:not([data-reduce-motion]) .foldling-note[data-speaking] .orbit-buddy[data-character=pip] { animation-name: foldling-flutter; }
+  @keyframes foldling-flutter {
+    0%, 100% { transform: none; }
+    23% { transform: translate(-2px, -5px) rotate(-8deg); }
+    51% { transform: translateY(-1px) rotate(4deg); }
+    72% { transform: translateY(-3px) rotate(-5deg); }
+  }
+  @keyframes foldling-say {
+    from { opacity: 0; transform: translateX(4px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes foldling-gesture {
+    0%, 100% { transform: none; }
+    32% { transform: translateY(var(--fold-hop)) rotate(var(--fold-tilt)); }
+    65% { transform: rotate(calc(-.35 * var(--fold-tilt))); }
+  }
+}
