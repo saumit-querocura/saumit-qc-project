@@ -1,0 +1,137 @@
+/* Mobile arrival uses the same Orbit art as the app's brand, without a blocking intro. */
+.auth-arrival { width: 100%; min-width: 0; }
+.auth-orbit, .auth-language-globe, .auth-language-chevron { display: none; }
+
+@media (max-width: 820px) {
+  .auth {
+    --arrival-navy: #0b1437;
+    --arrival-mist: #cad8f4;
+    background: radial-gradient(ellipse at 84% 30%, #32205f 0%, transparent 57%),
+      radial-gradient(ellipse at 10% 36%, #133459 0%, transparent 51%), var(--arrival-navy);
+  }
+  .auth-form {
+    grid-template-rows: auto auto 1fr;
+    align-content: start;
+    align-items: start;
+    gap: 15px;
+    padding: 0 max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    overflow-wrap: anywhere;
+  }
+  .auth-arrival { max-width: 480px; }
+  .auth-tools {
+    justify-content: space-between;
+    padding: calc(4px + env(safe-area-inset-top, 0px)) 2px 5px;
+    gap: 10px;
+    border-radius: 0;
+    border-block-end: 1px solid #a8cbff2c;
+    color: #f2f6ff;
+    background: none;
+  }
+  .auth-mobile-brand {
+    margin: 0;
+    font: 700 calc(21px * var(--fs, 1))/1.15 var(--display);
+    letter-spacing: -.035em;
+  }
+  .auth-language {
+    position: relative;
+    max-width: 55%;
+  }
+  .auth-tools .auth-language .input {
+    appearance: none;
+    color: #f2f6ff;
+    background: #202b51;
+    border: 1px solid #7284ae;
+    border-radius: 999px;
+    min-height: 44px;
+    max-width: 100%;
+    padding: 0 32px 0 34px;
+    font-size: max(13px, calc(13px * var(--fs, 1)));
+    font-weight: 700;
+  }
+  .auth-language .input option { background: #202b51; color: #f2f6ff; }
+  .auth-language-globe, .auth-language-chevron {
+    display: block;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    color: #badbff;
+  }
+  .auth-language-globe { left: 11px; }
+  .auth-language-chevron {
+    right: 12px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    width: 6px; height: 6px;
+    transform: translateY(-70%) rotate(45deg);
+  }
+  .auth-tools .auth-language .input:focus { box-shadow: none; }
+  .auth-tools .auth-language .input:focus-visible,
+  .auth-foot a:focus-visible { outline: 2px solid #7de3ff; outline-offset: 2px; }
+
+  .auth-orbit { display: grid; justify-items: center; gap: 0; padding: 3px 0 0; }
+  .auth-orbit-mark {
+    display: grid;
+    place-items: center;
+    position: relative;
+    width: min(100%, 320px);
+    height: clamp(74px, 13dvh, 122px);
+    background: radial-gradient(ellipse at 50% 51%, #57c4ff36 0%, transparent 57%);
+  }
+  .auth-orbit-mark > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .auth-orbit-track { fill: none; stroke: #73a4f4; stroke-width: 1; opacity: .52; }
+  .auth-orbit-track-dashed { stroke: #b4a3ff; stroke-dasharray: 2 5; opacity: .64; }
+  .auth-orbit-mark .team-mark { z-index: 1; }
+  .auth-orbit-mark > img { z-index: 1; width: clamp(58px, 17vw, 78px); height: auto; filter: drop-shadow(0 5px 18px #51b7fd45); }
+  .auth-orbit > p { margin: 0; color: var(--arrival-mist); font-size: calc(13px * var(--fs, 1)); font-weight: 700; letter-spacing: .035em; }
+
+  .auth-card {
+    width: min(440px, 100%);
+    gap: 12px;
+    padding: clamp(15px, 4.5vw, 24px);
+    border-radius: 22px;
+    border-color: color-mix(in srgb, var(--text) 15%, var(--surface));
+    box-shadow: 0 16px 38px -23px #02071c;
+  }
+  .auth-card h2 { font-size: calc(clamp(27px, 7.6vw, 34px) * var(--fs, 1)); line-height: 1.1; margin: 0; }
+  .auth-card .input { background: var(--surface-2); border-color: var(--line-strong); border-radius: 12px; width: 100%; }
+  .auth-card .btn.primary {
+    min-height: 48px;
+    border-radius: 12px;
+    color: #fff;
+    background: linear-gradient(110deg, #104bb3, #4c31a4);
+    border-color: #244abb;
+    box-shadow: 0 7px 15px -8px #12356a;
+  }
+  .auth-card .btn.primary:active { background: #263a9c; }
+  .auth-card > .link-btn { min-height: 44px; margin-block: -5px; }
+  .auth-card .auth-switch button { display: inline; max-width: 100%; white-space: normal; }
+  .auth-foot { align-self: end; flex-wrap: wrap; gap: 2px 20px; }
+  .auth-foot a { color: var(--arrival-mist); display: inline-grid; align-items: center; min-height: 44px; }
+
+  .phone-workspace {
+    background: radial-gradient(ellipse at 82% 0%, color-mix(in srgb, var(--sidebar-text) 10%, transparent), transparent 56%),
+      var(--sidebar-gradient, linear-gradient(110deg, transparent, transparent)) var(--sidebar-bg);
+    border-block-end-color: color-mix(in srgb, var(--sidebar-text) 22%, var(--sidebar-bg));
+  }
+  .phone-workspace .team-switch .brand {
+    min-height: 48px;
+    padding-inline: 8px;
+    gap: 8px;
+    background: color-mix(in srgb, var(--sidebar-text) 7%, transparent);
+    border-color: color-mix(in srgb, var(--sidebar-text) 25%, transparent);
+  }
+  .phone-workspace > .icon-btn { border-color: color-mix(in srgb, var(--sidebar-text) 23%, transparent); border-radius: 14px; }
+  .phone-workspace .phone-profile { border-radius: 50%; }
+
+  :root[data-phone-keyboard] .auth-orbit { display: none; }
+}
+@media (max-width: 820px) and (max-height: 500px) {
+  .auth-orbit { display: none; }
+}
+@media (max-width: 820px) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduce-motion]) .auth-orbit-mark > svg { animation: arrival-orbit 620ms ease-out both; }
+  :root:not([data-reduce-motion]) .auth-orbit-mark img { animation: arrival-mark 520ms cubic-bezier(.2,.7,.3,1) both; }
+}
+@keyframes arrival-orbit { from { opacity: .25; transform: scale(.90) rotate(-6deg); } to { opacity: 1; transform: none; } }
+@keyframes arrival-mark { from { opacity: .65; transform: translateY(5px) scale(.92); } to { opacity: 1; transform: none; } }

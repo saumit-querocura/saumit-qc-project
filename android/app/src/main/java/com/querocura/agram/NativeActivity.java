@@ -16,6 +16,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
 import androidx.webkit.JavaScriptReplyProxy;
@@ -57,7 +58,14 @@ public final class NativeActivity extends ComponentActivity {
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
-        web.setOnApplyWindowInsetsListener((v, insets) -> {
+        // Draw our own backdrop behind the transparent system bars on edge-to-edge Android.
+        // Inset the container, not the web document, so the keyboard resizes the actual viewport.
+        FrameLayout shell = new FrameLayout(this);
+        shell.setBackgroundColor(getColor(R.color.agram_system_bar));
+        web.setBackgroundColor(getColor(R.color.agram_system_bar));
+        shell.addView(web, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        shell.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
                     | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
@@ -155,8 +163,8 @@ public final class NativeActivity extends ComponentActivity {
                     }
                 } catch (Exception ignored) { /* malformed or unrelated messages are not commands */ }
             });
-        setContentView(web);
-        web.requestApplyInsets();
+        setContentView(shell);
+        shell.requestApplyInsets();
         open(getIntent());
     }
 

@@ -278,3 +278,32 @@ test('phone conversation filters and keyboard-safe search do not change desktop'
   await expect(filters).toBeHidden();
   await expect(chats.getByRole('button', { name: /Riya Joshi/ })).toBeVisible();
 });
+
+test.describe('mobile sign-in arrival', () => {
+  test.use({ viewport: { width: 320, height: 635 }, reducedMotion: 'reduce' });
+
+  test('compact sign-in stays readable, scrolls and keeps recovery reachable', async ({ page }, info) => {
+    await page.goto(base + '/app');
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+    await expect(page.locator('.auth-orbit')).toBeVisible();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(page.locator('.auth-orbit-mark img')).toHaveCSS('animation-name', 'none');
+    const locale = page.getByRole('combobox', { name: 'Language' });
+    await expect(locale).toHaveCSS('color', 'rgb(242, 246, 255)');
+    await expect(locale).toHaveCSS('background-color', 'rgb(32, 43, 81)');
+    expect(await fits(page, '.auth-tools')).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await page.screenshot({ path: info.outputPath('agram-android-sign-in.png'), animations: 'disabled', fullPage: true });
+
+    await page.setViewportSize({ width: 320, height: 360 });
+    await expect(page.locator('.auth-orbit')).toBeHidden();
+    await page.getByLabel('Email', { exact: true }).fill('tester@test.invalid');
+    await page.getByRole('button', { name: 'Forgot password?' }).tap();
+    await expect(page.getByRole('button', { name: 'Back to sign in' })).toBeVisible();
+    await page.getByRole('button', { name: 'Back to sign in' }).tap();
+    await page.getByRole('button', { name: 'Create an account' }).tap();
+    await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).tap();
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  });
+});
