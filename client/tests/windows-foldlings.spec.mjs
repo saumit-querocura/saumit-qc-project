@@ -282,3 +282,27 @@ test('Follings anticipate, vary their steps, and come to a weighted stop', () =>
     expect(Math.abs(rest.left.y)+Math.abs(rest.right.y)+Math.abs(rest.gaze)).toBe(0);
   }
 });
+
+test('premium Follings chat groups its controls without phone overflow', async ({ page, request }, info) => {
+  await page.setViewportSize({width:375,height:840});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await seed(page,request,false);
+  await page.goto(base + '/app');
+  await page.locator('[data-folling-nook=greeting] button').click();
+  const chat=page.locator('[data-folling-chat=greeting]');
+  await expect(chat.locator('.folling-topics button')).toHaveCount(6);
+  await chat.getByRole('button',{name:'Tell me a story'}).click();
+  await expect(chat.locator('[aria-pressed=true]')).toHaveText('Tell me a story');
+  await expect(chat.getByRole('button',{name:'Ask another Folling'})).toBeVisible();
+  const fit=await chat.locator('button').evaluateAll(nodes=>nodes.every(n=>{
+    const b=n.getBoundingClientRect();
+    return b.left>=0 && b.right<=innerWidth && b.height>=44;
+  }));
+  expect(fit).toBeTruthy();
+  await chat.screenshot({path:info.outputPath('Follings - Premium Chat.png'), animations:'disabled'});
+  await page.screenshot({path:info.outputPath('Agram - Premium Home.png'), animations:'disabled'});
+  await page.emulateMedia({forcedColors:'active'});
+  await expect(chat.getByRole('status',{name:'Follings reply'})).toBeVisible();
+  await chat.getByRole('button',{name:'Done chatting'}).click();
+  await expect(page.locator('[data-folling-nook=greeting] button')).toBeFocused();
+});

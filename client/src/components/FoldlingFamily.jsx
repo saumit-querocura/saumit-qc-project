@@ -3,6 +3,7 @@ import OrbitBuddy from './OrbitBuddy.jsx';
 import { FOLDLING_CAST } from './foldling-cast.js';
 import { askFollingsPeer, choices, FOLLINGS_LABEL, follingsBeat, nextFollingsScene, talkToFolling } from './follings-conversation.js';
 import './foldling-family.css';
+import './follings-premium.css';
 import FoldlingJourney, { journeyGeometry } from './FoldlingJourney.jsx';
 
 const FamilyContext = createContext(null);
@@ -157,15 +158,20 @@ export function FoldlingChat({ id }) {
   const words = family.suspended ? null : reply || ambient;
   if (!words || !family.enabled) return null;
   const name = FOLDLING_CAST[words.character].name;
-  return <div className="home-folling-chat" data-folling-chat={id} data-ambient={!reply ? '' : undefined}
+  return <div className="home-folling-chat" data-speaker={words.character} data-folling-chat={id} data-ambient={!reply ? '' : undefined}
     onKeyDown={event => { if (reply && event.key === 'Escape') { event.stopPropagation(); family.done(id); } }}>
     <p className="home-folling-quote" role={reply ? 'status' : undefined} aria-label={reply ? 'Follings reply' : undefined}
-      aria-hidden={reply ? undefined : true}><strong>{name}</strong> {words.words}</p>
+      aria-hidden={reply ? undefined : true}><strong>{name}</strong><span>{words.words}</span></p>
     {reply && <div className="home-folling-options" role="group" aria-label="Join the Follings conversation">
-      {choices.map(choice => <button key={choice.id} type="button" aria-pressed={reply.topic === choice.id}
-        onClick={() => family.talk(id, reply.character, choice.id)}>{choice.label}</button>)}
-      {reply.topic && reply.peer && <button type="button" onClick={() => family.peer(id, reply)}>Ask another Folling</button>}
-      <button className="folling-chat-end" type="button" onClick={() => family.done(id)}>Done chatting</button>
+      <div className="folling-conversation-caption" aria-hidden="true">Keep the conversation going</div>
+      <div className="folling-topics">
+        {choices.map(choice => <button key={choice.id} type="button" aria-pressed={reply.topic === choice.id}
+          onClick={() => family.talk(id, reply.character, choice.id)}>{choice.label}</button>)}
+      </div>
+      <div className="folling-conversation-actions">
+        {reply.topic && reply.peer && <button type="button" className="folling-peer" onClick={() => family.peer(id, reply)}>Ask another Folling</button>}
+        <button className="folling-chat-end" type="button" onClick={() => family.done(id)}>Done chatting</button>
+      </div>
     </div>}
   </div>;
 }
