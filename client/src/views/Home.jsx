@@ -83,7 +83,7 @@ function WelcomeOrbit({ paused }) {
 }
 
 /** The personal home: today's progress, what to do next, and the team's wins. */
-export default function Home({ onQuickAdd }) {
+export default function Home({ onQuickAdd, foldlingDock }) {
   const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team, calendar, chatUnread, teamId, workspacePlan } = useStore();
   const [declining, setDeclining] = useState(null);
   const [journeyState, setJourney] = useState(null);
@@ -217,6 +217,7 @@ export default function Home({ onQuickAdd }) {
           </div>
         </div>
       </section>
+      <div className="home-foldling-stop" ref={foldlingDock} aria-hidden="true" />
       <section className="home-glance" aria-labelledby="home-glance-title">
         <h2 id="home-glance-title">At a glance</h2>
         <div className="home-glance-links">

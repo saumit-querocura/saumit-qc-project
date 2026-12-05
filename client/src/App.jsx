@@ -73,6 +73,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   const [palette, setPalette] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const [help, setHelp] = useState(false);
+  const [homePerch, setHomePerch] = useState(null);
   useEffect(() => { const h = () => setHelp(true); window.addEventListener('qc:help', h); return () => window.removeEventListener('qc:help', h); }, []);
   const [projectModal, setProjectModal] = useState(null);
   const toggleTheme = useCallback(() => setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'), [setTheme]);
@@ -169,7 +170,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   else if (route.view === 'archived') body = <TaskCollection kind="archived" />;
   else if (route.view === 'delegated') body = <Delegated onQuickAdd={openQuickAdd} />;
   else if (route.view === 'myday') body = <MyDay />;
-  else body = <Home onQuickAdd={openQuickAdd} />;
+  else body = <Home onQuickAdd={openQuickAdd} foldlingDock={setHomePerch} />;
 
   return (
     <div className="app workspace-shell">
@@ -196,7 +197,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
               </h1>}
               {header[1] && <div className="sub">{header[1]}</div>}
             </div>
-            <FoldlingPerch view={route.view} suspended={!!(openTaskId || focusTaskId || quickAdd || palette || projectModal || shortcuts || help)} />
+            <FoldlingPerch homePerch={homePerch} view={route.view === 'notebooks' && (route.id || route.page) ? null : route.view} suspended={!!(openTaskId || focusTaskId || quickAdd || palette || projectModal || shortcuts || help)} />
           </div>
           {route.view === 'project' && projects[route.id] && (
             <div className="seg page-tabs">
