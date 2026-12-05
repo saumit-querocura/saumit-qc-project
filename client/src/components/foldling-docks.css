@@ -5,8 +5,8 @@
   :root:not([data-no-playful],[data-simple]) .foldling-header-space,
   :root:not([data-no-playful],[data-simple]) .foldling-page-dock { display:flex; }
 }
-:root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .foldling-header-space,
-:root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .foldling-page-dock { display:flex; }
+:root:is([data-windows-foldlings],[data-wide-foldlings]):not([data-no-playful],[data-simple]) .foldling-header-space,
+:root:is([data-windows-foldlings],[data-wide-foldlings]):not([data-no-playful],[data-simple]) .foldling-page-dock { display:flex; }
 
 .foldling-header-space {
   align-items:center;
@@ -32,14 +32,14 @@
 .foldling-page-dock-compact { width:min(100%,208px); margin-block:3px; }
 :root .foldling-page-dock .foldling-perch { width:100%; min-width:0; }
 :root[data-phone-keyboard] .foldling-page-dock:not(:empty),
-:root:has([role=dialog],[role=alertdialog],.chat.has-open,:is(input,textarea,select,[contenteditable]:not([contenteditable="false"])):focus) .foldling-page-dock:not(:empty) {
+:root:has([role=dialog],[role=alertdialog],.chat.has-open,:is(input:not([type=checkbox],[type=radio],[type=button],[type=submit]),textarea,[contenteditable]:not([contenteditable="false"])):focus) .foldling-page-dock:not(:empty) {
   visibility:hidden;
 }
 
 @media (max-width:820px) and (min-height:550px) {
   :root:not([data-no-playful],[data-simple]) .workspace-shell .home-foldling-stop:empty { display:block; min-height:24px; }
 }
-:root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .workspace-shell .home-foldling-stop:empty { display:block; min-height:24px; }
+:root:is([data-windows-foldlings],[data-wide-foldlings]):not([data-no-playful],[data-simple]) .workspace-shell .home-foldling-stop:empty { display:block; min-height:24px; }
 
 /* The landing lane is just whitespace. Only the speech balloon has a surface. */
 :root .foldling-page-dock:not(:empty),
@@ -54,9 +54,9 @@
 :root .foldling-perch {
   --folling-size:clamp(76px, 21vw, 94px);
 }
-:root[data-windows-foldlings] .foldling-perch { --folling-size:104px; }
+:root:is([data-windows-foldlings],[data-wide-foldlings]) .foldling-perch { --folling-size:104px; }
 :root .foldling-header-space .foldling-perch { --folling-size:70px; }
-:root[data-windows-foldlings] .foldling-header-space .foldling-perch { --folling-size:80px; }
+:root:is([data-windows-foldlings],[data-wide-foldlings]) .foldling-header-space .foldling-perch { --folling-size:80px; }
 :root .foldling-perch .foldling-note {
   display:flex;
   flex-direction:column;
@@ -132,3 +132,27 @@
 .folling-move:focus-visible {outline:2px dashed var(--accent);outline-offset:1px;}
 
 :root .folling-move:is(:hover,:active,:focus) { background:transparent; box-shadow:none; }
+
+/* Desktop arrivals sit in content, never in the crowded title bar. */
+.room-foldling-stop { display:none; }
+:root:is([data-windows-foldlings],[data-wide-foldlings]):not([data-no-playful],[data-simple]) .room-foldling-stop {
+  display:flex;
+  justify-content:center;
+  width:min(calc(100% - 24px), 300px);
+  min-height:32px;
+  margin:0 auto;
+  border:0;
+  background:none;
+  pointer-events:none;
+}
+:root:is([data-windows-foldlings],[data-wide-foldlings]) .room-foldling-stop .foldling-perch { width:100%; }
+
+/* Wide workspaces have different landing spots without covering the tools. */
+:root[data-wide-foldlings] .room-foldling-stop:is([data-stage-room=files],[data-stage-room=notebooks],[data-stage-room=archived]) {
+  margin-inline-start:clamp(12px, 4vw, 48px);
+  margin-inline-end:auto;
+}
+:root[data-wide-foldlings] .room-foldling-stop:is([data-stage-room=events],[data-stage-room=inbox],[data-stage-room=team]) {
+  margin-inline-start:auto;
+  margin-inline-end:clamp(12px, 4vw, 48px);
+}

@@ -2,11 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FOLDLING_CAST } from './foldling-cast.js';
 import { canWanderIn, nextVisitor, visitorLine } from './foldling-wander.js';
-import { canStageFoldlings, FOLDLING_MOBILE_STAGE } from './foldling-surface.js';
+import { canStageFoldlings, FOLDLING_MOBILE_STAGE, FOLDLING_WIDE_STAGE, isWideFoldlingStage } from './foldling-surface.js';
 import OrbitBuddy from './OrbitBuddy.jsx';
 import './foldling-docks.css';
 
-const EDITING = ':is(input, textarea, select, [contenteditable]:not([contenteditable="false"])):focus';
+const EDITING = ':is(input:not([type=checkbox],[type=radio],[type=button],[type=submit]), textarea, [contenteditable]:not([contenteditable="false"])):focus';
 const OBSTRUCTION = '[role="dialog"], [role="alertdialog"], .chat.has-open';
 function fullyInView(node, headroom = 0) {
   if (!node?.isConnected || !node.getClientRects().length) return false;
@@ -32,15 +32,17 @@ const delay = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 const busyScene = () => document.documentElement.hasAttribute('data-phone-keyboard')
   || document.querySelector(EDITING)
   || Array.from(document.querySelectorAll(OBSTRUCTION)).some(el => el.getClientRects().length);
-const speechClearance = () => window.qcDesktop?.platform === 'win32' ? 106 : 84;
+const speechClearance = () => isWideFoldlingStage() ? 106 : 84;
 const stageDocks = (extra = 0) => [...document.querySelectorAll('#main-content .view-enter [data-foldling-dock]')]
   .filter(el => fullyInView(el, el.querySelector('.foldling-perch') ? 0 : extra));
 const motionOK = () => window.matchMedia('(prefers-reduced-motion: no-preference) and (forced-colors:none)').matches
   && !document.documentElement.hasAttribute('data-reduce-motion');
 
 /** One roaming visitor for the shell; it follows navigation without following user data. */
-export default function FoldlingPerch({ view, suspended, homePerch }) {
-  const eligible = canWanderIn(view) && (view !== 'home' || !!homePerch);
+export default function FoldlingPerch({ view, suspended, homePerch, roomPerch }) {
+  const usesPagePerch = view === 'home' || roomPerch !== undefined;
+  const pagePerch = view === 'home' ? homePerch : roomPerch;
+  const eligible = canWanderIn(view) && (!usesPagePerch || !!pagePerch);
   const [note, setNote] = useState(null);
   const [landing, setLanding] = useState(null);
   const lastDock = useRef(new Map());
@@ -62,7 +64,7 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
 
   useEffect(() => {
     if (!eligible || suspended) return;
-    const phone = window.matchMedia(FOLDLING_MOBILE_STAGE);
+    const stages = [FOLDLING_MOBILE_STAGE,FOLDLING_WIDE_STAGE].map(q => window.matchMedia(q));
     const root = document.documentElement;
     let timer;
     const clear = () => clearTimeout(timer);
@@ -89,7 +91,7 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
       const fresh = docks.filter(el => el.dataset.foldlingDock !== lastDock.current.get(view));
       const options = fresh.length ? fresh : docks;
       const dock = options.length ? options[delay(0, options.length - 1)] : null;
-      const fallback = view === 'home' ? homePerch : header.current;
+      const fallback = usesPagePerch ? pagePerch : header.current;
       if (!dock && !fullyInView(fallback, 54)) { schedule(delay(9000, 14000)); return; }
       if (dock) lastDock.current.set(view, dock.dataset.foldlingDock);
       previousBox.current = characterGroup.current?.getBoundingClientRect();
@@ -115,18 +117,18 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
       if (event.target.matches(EDITING) || event.target.closest(OBSTRUCTION)) setNote(null);
     }
     restart();
-    phone.addEventListener('change', restart);
+    stages.forEach(stage => stage.addEventListener('change', restart));
     window.addEventListener('qc:ease', restart);
     document.addEventListener('visibilitychange', restart);
     document.addEventListener('focusin', editing);
     return () => {
       clear();
-      phone.removeEventListener('change', restart);
+      stages.forEach(stage => stage.removeEventListener('change', restart));
       window.removeEventListener('qc:ease', restart);
       document.removeEventListener('visibilitychange', restart);
       document.removeEventListener('focusin', editing);
     };
-  }, [view, eligible, suspended, homePerch]);
+  }, [view, eligible, suspended, usesPagePerch, pagePerch]);
 
   useEffect(() => {
     if (!note) return;
@@ -176,7 +178,7 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
 
   function moveVisitor({x, y, keyboard = false} = {}) {
     if (suspended || busyScene() || !canStageFoldlings()) return;
-    const base = view === 'home' ? homePerch : header.current;
+    const base = usesPagePerch ? pagePerch : header.current;
     const present = activeDock || base;
     const choices = [
       ...(fullyInView(base, present === base ? 0 : 54) ? [base] : []),
@@ -197,7 +199,7 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
     setLanding(target === base ? null : {view,dock:target});
     const line = visitorLine(view, visitor, lastLine.current);
     lastLine.current = line;
-    setNote({view,line,id:++serial.current});
+    setNote({view,line,id:++serial.current,manualAt:Date.now()});
     nextAfter.current = Date.now() + delay(43000, 68000);
   }
   function pointerDown(e) {
@@ -235,7 +237,7 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
   }
 
   const ornament = (
-    <span className="foldling-perch" data-foldling-room={view} data-foldling-position={activeDock?.dataset.foldlingDock || (view === 'home' ? 'home-trail' : 'title')}>
+    <span className="foldling-perch" data-foldling-room={view} data-foldling-position={activeDock?.dataset.foldlingDock || (view === 'home' ? 'home-trail' : usesPagePerch ? (view === 'my' ? 'my-work-trail' : view + '-arrival') : 'title')}>
       <span className="foldling-arrival" key={view}>
         <span className="foldling-note" ref={characterGroup} data-speaking={speaking ? '' : undefined}
           data-dragging={offset ? '' : undefined}
@@ -245,15 +247,15 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
             onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd}
             onPointerCancel={e => pointerEnd(e,true)}
             onClick={e => { if (!skipClick.current) moveVisitor({keyboard:e.detail === 0}); }}>
-            <OrbitBuddy kind={buddy.kind} still={suspended || !!offset} greeting={speaking} />
+            <OrbitBuddy kind={buddy.kind} still={suspended || !!offset} greeting={speaking} reactionKey={speaking ? note.manualAt : undefined} />
           </button>
         </span>
       </span>
     </span>
   );
   const docked = activeDock ? createPortal(ornament, activeDock) : null;
-  if (view === 'home') return <>
-    {!activeDock && createPortal(ornament, homePerch)}
+  if (usesPagePerch) return <>
+    {!activeDock && createPortal(ornament, pagePerch)}
     {docked}
   </>;
   return <span className="foldling-header-space" ref={header}>

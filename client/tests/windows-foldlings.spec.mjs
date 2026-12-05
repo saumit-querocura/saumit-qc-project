@@ -1,11 +1,19 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { isWindowsFoldlingDesktop } from '../src/components/foldling-surface.js';
 
 const base = process.env.AGRAM_TEST_URL || 'http://127.0.0.1:4174';
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
 test.use({ viewport: { width: 980, height: 740 } });
+
+test('packaged Windows surface can identify itself before the platform bridge is available', () => {
+  const navigator = { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Electron/45.6.1' };
+  expect(isWindowsFoldlingDesktop({ navigator, location: { protocol:'file:' } })).toBe(true);
+  expect(isWindowsFoldlingDesktop({ navigator, location: { protocol:'https:' } })).toBe(false);
+  expect(isWindowsFoldlingDesktop({ navigator, location: { protocol:'file:' }, qcDesktop: {platform:'darwin'} })).toBe(false);
+});
 
 async function seed(page, request, windows) {
   const created = await request.post(base + '/api/auth/register', {
@@ -48,21 +56,26 @@ test('Windows renderer shares roaming, remarks, empty-state art and Tivetti with
   expect((await home.locator('.folling-move svg').boundingBox()).width).toBeGreaterThanOrEqual(104);
   const nav = page.getByRole('navigation', { name: 'Workspace' });
   await nav.getByRole('button', { name: 'My work' }).click();
-  const perch = page.locator('.topbar .foldling-perch');
+  const perch = page.locator('.room-foldling-stop .foldling-perch');
   await expect(perch).toBeVisible();
   await expect(perch.locator('[data-character-name]').first()).toHaveAttribute('data-character-name', 'Veylo');
   await expect(perch.locator('.foldling-air')).toHaveCSS('animation-name', 'living-hover');
+  const group = page.getByRole('combobox', { name: /Group/ });
+  await group.focus();
+  await expect(perch.locator('.folling-move')).toBeVisible();
+  await group.blur();
   await page.clock.runFor(8700);
   await expect(perch.locator('[data-prop=bulb]')).toBeVisible();
   await expect(perch.locator('.cast-right-hand')).toHaveCSS('animation-name', 'hold-and-reach');
   await expect(perch.locator('.cast-left-foot')).toHaveCSS('animation-name', 'soft-plant');
-  const layout = await page.locator('.topbar').evaluate(el => {
-    const perch = el.querySelector('.foldling-perch').getBoundingClientRect();
-    const search = el.querySelector('.search-trigger').getBoundingClientRect();
-    return { end: perch.right, search: search.left, width: el.scrollWidth, client: el.clientWidth };
+  await expect(page.locator('.topbar .foldling-perch')).toHaveCount(0);
+  await expect(perch).toHaveAttribute('data-foldling-position','my-work-trail');
+  const insideViewport = await perch.evaluate(el => {
+    const char = el.querySelector('.folling-move').getBoundingClientRect();
+    const toolbar = document.querySelector('.topbar').getBoundingClientRect();
+    return char.top >= toolbar.bottom && char.bottom <= innerHeight && char.width >= 104;
   });
-  expect(layout.end).toBeLessThanOrEqual(layout.search);
-  expect(layout.width).toBeLessThanOrEqual(layout.client + 1);
+  expect(insideViewport).toBe(true);
   await page.clock.fastForward(3800);
   const inside = page.locator('[data-foldling-dock=list-shelf] .foldling-perch');
   await expect(inside.locator('.foldling-quote')).toContainText('Veylo');
@@ -98,12 +111,24 @@ test('Windows renderer shares roaming, remarks, empty-state art and Tivetti with
   await expect(page.locator('.board-empty-desktop').first()).toBeVisible();
 });
 
-test('ordinary wide browser does not gain Windows renderer perches', async ({ page, request }) => {
+test('wide browser gets a single roaming visitor without native Windows capabilities', async ({ page, request }) => {
   await seed(page, request, false);
   await page.goto(base + '/app');
   await expect(page.locator('.home-hero')).toBeVisible();
   await expect(page.locator('html')).not.toHaveAttribute('data-windows-foldlings');
-  await expect(page.locator('.home-foldling-stop')).not.toBeVisible();
-  await page.getByRole('navigation', { name: 'Workspace' }).getByRole('button', { name: 'My work' }).click();
-  await expect(page.locator('.topbar .foldling-perch')).not.toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-wide-foldlings', '');
+  await expect(page.locator('.home-foldling-stop .folling-move')).toBeVisible();
+  const nav = page.getByRole('navigation', { name:'Workspace' });
+  const mover = page.locator('.foldling-perch .folling-move');
+  for (const [name, room] of [['My work','my'],['Files','files'],['People','team'],['Events','events']]) {
+    await nav.getByRole('button',{name,exact:true}).click();
+    await expect(page.locator('.room-foldling-stop .foldling-perch')).toHaveAttribute('data-foldling-room',room);
+    await expect(mover).toBeVisible();
+    await expect(page.locator('.foldling-perch:visible')).toHaveCount(1);
+  }
+  // The same visitor follows the breakpoint, without leaving a second copy.
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.locator('html')).not.toHaveAttribute('data-wide-foldlings');
+  await expect(page.locator('.topbar .foldling-perch')).toBeVisible();
+  await expect(page.locator('.foldling-perch:visible')).toHaveCount(1);
 });

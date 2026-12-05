@@ -41,7 +41,7 @@ export function EaseSettings() {
         <Toggle k="font" e={e} icon="🔤" title="Very readable font" hint="Letters that are hard to mix up (like I, l and 1). Helps with dyslexia and tired eyes." />
         <Toggle k="targets" e={e} icon="👆" title="Bigger buttons" hint="Larger buttons and boxes, easier to tap on a phone or click with a mouse." />
         <Toggle k="motion" e={e} icon="🧘" title="Less motion" hint="Turns off animations, confetti and moving effects." />
-        <Toggle k="playful" e={e} title="Playful details" hint="Show the Follings, their speech balloons and Tivetti’s welcome-tour moves." />
+        <Toggle k="playful" e={e} title="Playful details" hint={e.simple ? "Playful details are hidden while Simple mode is on. Turn off Simple mode to see the Follings." : "Show the Follings, their speech balloons and Tivetti’s welcome-tour moves."} />
         <Toggle k="underline" e={e} icon="🔗" title="Underline links" hint="So links stand out without relying on colour." />
         <div className="ease-preview" aria-live="polite">
           <b>Preview:</b> Call the CA about the GST return before Friday. <a href="#ease" onClick={(ev) => ev.preventDefault()}>A link</a>

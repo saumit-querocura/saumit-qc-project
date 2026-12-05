@@ -1,0 +1,56 @@
+/* One quiet character-specific follow-through, after a deliberate move.
+   This wrapper leaves the rig, breathing, speech and movement transforms independent. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root:not([data-reduce-motion], [data-simple], [data-no-playful], [data-phone-keyboard]):not(:has(
+    [role=dialog], [role=alertdialog], .chat.has-open,
+    :is(input,textarea,select,[contenteditable]:not([contenteditable="false"])):focus
+  )) {
+    .foldling-land[data-landing] {
+      transform-box: view-box;
+      transform-origin: 55px 80px;
+    }
+    [data-landing=loose-orbit] { animation: foldling-land-orbit 860ms both; }
+    [data-landing=leaf-salute] { animation: foldling-land-leaf 900ms both; }
+    [data-landing=parcel-catch] { animation: foldling-land-parcel 760ms both; }
+    [data-landing=folio-tidy] { animation: foldling-land-folio 840ms both; }
+    [data-landing=star-hop] { animation: foldling-land-star 940ms both; }
+    [data-landing=leaf-salute] .cast-leaf { transform-box: fill-box; transform-origin: bottom center; animation: foldling-leaf-flick 900ms both; }
+    [data-landing=parcel-catch] .cast-satchel { transform-box: fill-box; transform-origin: center; animation: foldling-catch-satchel 760ms both; }
+  }
+}
+@keyframes foldling-land-orbit {
+  17% { transform: translateY(3px) rotate(-7deg) scale(1.07,.91); }
+  42% { transform: translate(3px,-2px) rotate(9deg); }
+  69% { transform: translate(-1px,1px) rotate(-3deg); }
+}
+@keyframes foldling-land-leaf {
+  22% { transform: translateY(3px) scale(1.1,.92); }
+  46%, 55% { transform: translateY(-2px) rotate(-7deg) scale(.96,1.06); }
+  79% { transform: rotate(2deg); }
+}
+@keyframes foldling-leaf-flick {
+  29% { transform: rotate(10deg); }
+  55% { transform: rotate(-15deg); }
+  74% { transform: rotate(5deg); }
+}
+@keyframes foldling-land-parcel {
+  24% { transform: translate(3px,3px) rotate(9deg) scale(1.04,.94); }
+  53% { transform: translate(-1px,-3px) rotate(-8deg); }
+  79% { transform: translateY(1px) rotate(2deg); }
+}
+@keyframes foldling-catch-satchel {
+  30% { transform: translateY(-5px) rotate(-12deg); }
+  55% { transform: translateY(1px) rotate(4deg); }
+}
+@keyframes foldling-land-folio {
+  15% { transform: translate(3px,2px) rotate(5deg); }
+  37% { transform: translate(-2px,1px) rotate(-5deg); }
+  64% { transform: translateY(-2px) scale(.98,1.03); }
+  83% { transform: translateY(1px); }
+}
+@keyframes foldling-land-star {
+  15% { transform: translateY(3px) rotate(-8deg) scale(1.06,.90); animation-timing-function: ease-out; }
+  37% { transform: translate(3px,-9px) rotate(13deg); animation-timing-function: ease-in; }
+  59% { transform: translate(2px,2px) rotate(-4deg) scale(1.06,.95); }
+  76% { transform: translateY(-2px) rotate(3deg); }
+}

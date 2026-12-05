@@ -13,6 +13,12 @@ const ROOM_LINES = {
   dashboard: ['I like the little milestones.', 'Tiny progress adds up.', 'Look how far we’ve come.'],
   achievements: ['Little wins leave trails.', 'Tiny cheer incoming!', 'Even sparks deserve a moment.'],
   delegated: ['Good things travel in teams.', 'A little cheer for teamwork.', 'Teamwork looks good on you.'],
+  team: ['I brought enough tiny waves for everyone.', 'One wave each. No queue, please.', 'A little hello goes a long way.'],
+  digest: ['I’m here for the short version.', 'I call this my reading corner.', 'I’m saving a quiet spot.'],
+  archived: ['A little room for yesterday.', 'I’ll keep this corner tidy.', 'Done things deserve a small bow.'],
+  declined: ['It’s okay to leave a little space.', 'I brought a quiet wave.', 'A pause is nice sometimes.'],
+  person: ['I’m just here to wave.', 'This is a nice spot to visit.', 'There’s room for a tiny hello.'],
+  saved: ['I bookmarked this little spot.', 'Some corners are worth keeping.', 'Back in a favourite place.'],
 };
 
 const CAST_LINES = {
