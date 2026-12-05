@@ -1,3 +1,4 @@
+import FoldlingDock from '../components/FoldlingDock.jsx';
 import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
@@ -101,6 +102,7 @@ export function Inbox() {
           </div>
         </section>
       ))}
+      <FoldlingDock id="inbox-landing" />
       {!list.length && (
         <div className="soft-panel empty-art">
           <span className="zero-art orbit-buddy-fallback"><Icon name="inbox" size={30} /></span>
@@ -264,6 +266,7 @@ export function Achievements() {
         <span className="achievement-count" aria-label={`${n} of ${ACHIEVEMENTS.length} achievements earned`}>{n}<small>/{ACHIEVEMENTS.length}</small></span>
         <div><strong>{n ? 'Look what you made happen.' : 'Every step counts.'}</strong><p>{n ? 'Your milestones grow with the work you do.' : 'Your first milestone will appear here when you earn it.'}</p></div>
       </div>
+      <FoldlingDock id="achievement-shelf" />
       <div className="panel-b badges">
         {ACHIEVEMENTS.map((a) => (
           <div key={a.id} className={`badge-tile ${have[a.id] ? 'on' : ''}`} title={have[a.id] ? `Unlocked ${new Date(have[a.id]).toLocaleDateString()}` : 'Not unlocked yet'}>

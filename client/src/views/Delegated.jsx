@@ -1,3 +1,4 @@
+import FoldlingDock from '../components/FoldlingDock.jsx';
 import { useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { dueInfo, sortTasks, timeAgo } from '../lib.js';
@@ -57,6 +58,7 @@ export default function Delegated({ onQuickAdd }) {
         </div>
       )}
 
+      <FoldlingDock id="delegated-corner" />
       <div className="deleg-groups">
         {groups.map(({ uid, list }) => (
           <section key={uid} className="soft-panel">

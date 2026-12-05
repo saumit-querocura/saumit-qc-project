@@ -1,7 +1,7 @@
 /* Keep the native Windows stage on the same renderer and art as the phone.
    Only its placement and scale are different; ordinary wide web is unchanged. */
 @media (min-width: 821px), (max-height: 549px) {
-  :root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .topbar-heading:has(> .foldling-perch) {
+  :root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .topbar-heading:has(> .foldling-header-space) {
     --windows-perch-space: clamp(138px, 15vw, 186px);
     display: grid;
     grid-template-columns: minmax(0, auto) var(--windows-perch-space);
@@ -70,11 +70,11 @@
 }
 @media (min-width: 821px) and (max-width: 1180px) {
   /* Native minimum window width is 980px. Preserve room for the page controls. */
-  :root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .topbar:has(.foldling-perch) .search-trigger {
+  :root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .topbar:has(.foldling-header-space) .search-trigger {
     min-width: 38px;
     justify-content: center;
   }
-  :root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .topbar:has(.foldling-perch) .search-trigger :is(.st-label,.kbd) { display: none; }
+  :root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .topbar:has(.foldling-header-space) .search-trigger :is(.st-label,.kbd) { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   :root[data-windows-foldlings]:not([data-reduce-motion],[data-no-playful],[data-simple]) .foldling-arrival {

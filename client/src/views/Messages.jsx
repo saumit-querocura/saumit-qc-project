@@ -1,3 +1,4 @@
+import FoldlingDock from '../components/FoldlingDock.jsx';
 import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { VoiceButton, addSpoken } from '../components/Voice.jsx';
@@ -106,6 +107,7 @@ export default function Messages() {
               </span>
             </button>
           ))}
+          {!open && chatListStatus === 'ready' && !term && <FoldlingDock id="conversation-list" compact />}
           {chatListStatus === 'error' && <div className="chat-status" role="status"><span>Could not refresh chats</span><button className="btn sm" onClick={refreshChats}>Retry chats</button></div>}
           {!list.length && chatListStatus === 'loading' && <p className="chat-status hint" role="status">Loading chats…</p>}
           {!list.length && chatListStatus === 'ready' && <div className="chat-empty chat-list-empty" role="status">

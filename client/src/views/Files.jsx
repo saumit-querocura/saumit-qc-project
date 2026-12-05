@@ -1,3 +1,4 @@
+import FoldlingDock from '../components/FoldlingDock.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { api, downloadFile } from '../api.js';
@@ -40,6 +41,7 @@ export default function Files() {
       {isAdmin && data?.quota > 0 && (
         <div className="storage-line"><span>Team storage: {fmtSize(data.used)} of {fmtSize(data.quota)}</span><span className="pb-track"><i style={{ width: `${Math.min(100, (data.used / data.quota) * 100)}%` }} /></span></div>
       )}
+      <FoldlingDock id="files-shelf" />
       {data === null ? <div className="skeleton-list">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div> : list.length ? (
         <div className="soft-panel files-list">
           <div className="fl-head"><span>{list.length} {list.length === 1 ? 'file' : 'files'} · {fmtSize(total)}</span></div>
@@ -64,6 +66,7 @@ export default function Files() {
         <div className="soft-panel empty-art">
           <span className="zero-art"><Icon name="paperclip" size={30} /></span>
           <b>{data.files.length ? 'No files match' : 'No files yet'}</b>
+          <FoldlingDock id="files-empty" />
           {data.files.length ? <button className="btn sm" onClick={() => { setQ(''); setKind('all'); setWhere('all'); }}>Clear filters</button> : <span>Attach documents to tasks (open a task → Documents) or send them in Messages. They all collect here.</span>}
         </div>
       )}

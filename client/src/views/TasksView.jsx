@@ -1,3 +1,4 @@
+import FoldlingDock from '../components/FoldlingDock.jsx';
 import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { holidayOn, offDay } from '../holidays.js';
@@ -176,6 +177,7 @@ function Board({ tasks, onQuickAdd }) {
                 <span className="board-empty-desktop">Drop tasks here</span>
                 <span className="board-empty-phone"><OrbitBuddy kind="board" />No tasks in this column</span>
               </div>}
+              <FoldlingDock id={`lane-${s.id}`} compact />
               <button className="add-inline" onClick={() => onQuickAdd({ status: s.id })}><Icon name="plus" size={14} /> Add task</button>
             </div>
           </div>
@@ -275,6 +277,7 @@ function ListView({ tasks, filters, setFilters, defaultGroup }) {
           </tbody>
         </table>
       </div> : <div className="panel list-panel"><div className="empty"><b>No tasks match</b>Try clearing filters or add a new task.</div></div>}
+      <FoldlingDock id="list-shelf" />
       {sel.length > 0 && (
         <div className="bulkbar">
           <b>{sel.length} selected</b>
@@ -511,6 +514,7 @@ function Timeline({ tasks }) {
             })}
           </div>
         ))}
+        <FoldlingDock id="timeline-tail" />
         {!groups.length && <div className="empty"><b>Nothing scheduled</b>Give tasks a start or due date to see them on the timeline.</div>}
       </div>
     </div>

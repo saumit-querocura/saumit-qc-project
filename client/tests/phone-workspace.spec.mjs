@@ -507,6 +507,8 @@ test('Foldlings visit quietly on phone pages, respect focus and keep a shared co
   const before = await header.evaluate(el => el.getBoundingClientRect().height);
   await page.clock.fastForward(12000);
   await expect(quote).toContainText('Veylo');
+  await expect(perch).toHaveAttribute('data-foldling-position', 'list-shelf');
+  await expect(page.locator('.topbar .foldling-perch')).toHaveCount(0);
   await expect(perch.locator('svg')).toHaveCSS('animation-name', 'foldling-gesture');
   await expect(perch.locator('.foldling-air')).toHaveCSS('animation-name', 'living-hover');
   expect(await header.evaluate(el => el.getBoundingClientRect().height)).toBeCloseTo(before, 0);
@@ -670,4 +672,34 @@ test('Brackit’s signature move runs separate body, eye and paper beats', async
   await expect(active.locator('.face-pupil-track').first()).toHaveCSS('animation-name', 'catch-the-prop');
   await expect(active.locator('.flair-tabs')).toHaveCSS('animation-name', 'tabs-tilt');
   await expect(active.locator('.cast-head')).toHaveCSS('animation-name', 'keep-balance');
+});
+
+test('Foldlings choose different visible in-page nooks without sitting on the controls', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 390, height: 1040 });
+  await init(page, request);
+  await page.addInitScript(() => { Math.random = () => .9999; });
+  await page.clock.install();
+  await page.goto(base + '/app');
+  const nav = page.getByRole('navigation', { name: 'Main', exact:true });
+  await nav.getByRole('button', { name: 'More' }).tap();
+  await page.getByRole('dialog', { name:'Explore workspace' }).getByRole('button', { name:'Files', exact:true }).tap();
+  const perch = page.locator('.foldling-perch');
+  await expect(perch).toHaveAttribute('data-foldling-position','title');
+  await expect(page.getByText('No files yet', { exact:true })).toBeVisible();
+  await expect(page.locator('[data-foldling-dock=files-empty]')).toBeVisible();
+  await page.clock.runFor(12400);
+  await expect(perch).toHaveAttribute('data-foldling-position', /^files-(empty|shelf)$/);
+  const firstNook = await perch.getAttribute('data-foldling-position');
+  await expect(perch.locator('.foldling-quote')).toBeVisible();
+  await expect(page.getByRole('textbox',{name:'Search files and tasks'})).toBeVisible();
+  await expect(await fits(page,'.foldling-quote')).toBeTruthy();
+  await page.screenshot({path:info.outputPath('agram-foldlings-files-nook.png'),animations:'disabled'});
+
+  await page.clock.fastForward(69000);
+  await expect(perch).toHaveAttribute('data-foldling-position', firstNook === 'files-empty' ? 'files-shelf' : 'files-empty');
+  await expect(perch.locator('.foldling-quote')).toBeVisible();
+  // Keyboard focus and dialog never gets an overlapping talking character.
+  await page.getByRole('textbox',{name:'Search files and tasks'}).focus();
+  await expect(perch.locator('.foldling-quote')).toHaveCount(0);
+  await expect(perch).not.toBeVisible();
 });
