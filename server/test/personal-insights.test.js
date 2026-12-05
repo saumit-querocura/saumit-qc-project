@@ -119,6 +119,46 @@ test('private Personal insights count real task deadlines and clipped logs for e
   assert.equal(month.tracked_seconds, 6600);
   assert.equal(month.logged_sessions, 3);
 
+  const asOf = Date.now();
+  const scheduled = (startOffset, dueOffset) => {
+    const wall = (hours) => iso(asOf + (hours * 60 + 330) * 60000);
+    return { start_date: wall(startOffset).slice(0, 10), start_time: wall(startOffset).slice(11, 16),
+      due_date: wall(dueOffset).slice(0, 10), due_time: wall(dueOffset).slice(11, 16) };
+  };
+  const risky = await task(personal, { title: 'Late plan without effort estimate', ...scheduled(-8, 1), checklist: ['Open one', 'Open two'] });
+  const ahead = await task(personal, { title: 'Due soon with progress', ...scheduled(-8, 1), estimate_hours: 0 });
+  await req('PATCH', '/tasks/' + ahead.id, owner.token, personal, { progress: 100 });
+  const todayOverdue = await task(personal, { title: 'Timed deadline has passed', ...scheduled(-8, -1), estimate_hours: 0 });
+  const watch = await task(personal, { title: 'Watch plan', ...scheduled(-2, 6), estimate_hours: 0 });
+  sql.prepare("UPDATE tasks SET start_date = ?, start_time = '23:00' WHERE id = ?")
+    .run(date(8), dueNow.id);
+  const invalid = await task(personal, { title: 'Unusable future schedule', due_date: date(6), estimate_hours: 0 });
+  sql.prepare("UPDATE tasks SET start_date = ?, start_time = '23:00' WHERE id = ?")
+    .run(date(7), invalid.id);
+  const report = (await read(owner, personal)).schedule_risk;
+  assert.ok(report.counts.open > 8);
+  assert.equal(report.counts.open,
+    report.counts.overdue + report.counts.at_risk + report.counts.watch + report.counts.on_track + report.counts.needs_dates);
+  assert.equal(report.counts.missing_due_date, 1);
+  assert.equal(report.counts.invalid_schedule, 2);
+  assert.ok(report.counts.missing_estimate > 1);
+  const risk = report.at_risk_tasks.find((row) => row.id === risky.id);
+  assert.ok(risk.score > 87 && risk.score < 91);
+  assert.equal(risk.level, 'critical');
+  assert.equal(risk.progress_pct, 0);
+  assert.equal(risk.progress_source, 'checklist');
+  assert.equal(risk.missing_estimate, true);
+  assert.equal(risk.uses_creation_time, false);
+  assert.ok(report.counts.watch >= 1);
+  assert.ok(report.counts.on_track >= 1);
+  assert.ok(report.counts.overdue >= 8);
+  assert.ok(report.overdue_tasks.every((row) => row.id !== risky.id));
+  assert.equal(report.overdue_tasks.length, 5);
+  assert.equal(report.gap_tasks.length, 5);
+  assert.ok(report.gap_tasks.some((row) => row.id === invalid.id && row.invalid_schedule));
+  assert.ok(!report.gap_tasks.some((row) => [ahead.id, watch.id, todayOverdue.id].includes(row.id)));
+  assert.doesNotMatch(JSON.stringify(report), /Archived|Company-only|Open one|Open two/);
+
   op('personal', String(owner.user.id), 'free');
   assert.equal((await read(owner, personal, '', 403)).reason, 'plan_required');
   assert.ok((await req('GET', '/dashboard', owner.token, personal)).byStatus);

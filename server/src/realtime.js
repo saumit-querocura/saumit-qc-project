@@ -1,5 +1,6 @@
 import { WebSocketServer } from 'ws';
 import { verifyToken, teamAccess, resolveTeamId } from './auth.js';
+import { sessionEpoch } from './early-access-reauth.js';
 import { accounts, currentTeamId, now } from './db.js';
 import { handleCallMessage, leaveAllCalls, ringAgain } from './calls.js';
 import { relayTyping } from './routes/collab.js';
@@ -30,7 +31,7 @@ export function attachRealtime(server) {
     if (!user) return ws.close(4001, 'unauthorized');
     const teamId = resolveTeamId(user.id, url.searchParams.get('team'));
     if (teamAccess(user.id, teamId).error) return ws.close(4003, 'not a member of this team');
-    clients.set(ws, { userId: user.id, teamId, token, crossTeamChat: url.searchParams.get('cross_team_chat') === '1' });
+    clients.set(ws, { userId: user.id, teamId, token, epoch: sessionEpoch(), crossTeamChat: url.searchParams.get('cross_team_chat') === '1' });
     const plan = inTeam(teamId, workspacePlan);
     if (!lastPlan.has(teamId)) lastPlan.set(teamId, plan.plan);
     send(ws, { type: 'workspace:plan', payload: plan });
@@ -49,6 +50,7 @@ export function attachRealtime(server) {
     });
     // Windows only send call signalling over the socket; everything else goes through the REST API.
     ws.on('message', (raw) => {
+      if (!currentSession(ws)) return;
       if (raw.length > 120_000) return;
       let msg;
       try { msg = JSON.parse(raw); } catch { return; }
@@ -64,6 +66,7 @@ export function attachRealtime(server) {
   });
   const iv = setInterval(() => {
     for (const ws of wss.clients) {
+      if (!currentSession(ws)) continue;
       if (!ws.isAlive) { ws.terminate(); continue; }
       ws.isAlive = false;
       ws.ping();
@@ -88,8 +91,15 @@ export function attachRealtime(server) {
   return wss;
 }
 
+function currentSession(ws) {
+  const client = clients.get(ws);
+  if (!client || client.epoch === sessionEpoch()) return true;
+  if (ws.readyState === 1) ws.close(4001, 'early-access-reset');
+  return false;
+}
+
 function send(ws, msg) {
-  if (ws.readyState === 1) ws.send(JSON.stringify(msg));
+  if (ws.readyState === 1 && currentSession(ws)) ws.send(JSON.stringify(msg));
 }
 
 /** Send an event to everyone currently looking at this team (the team of the current request). */

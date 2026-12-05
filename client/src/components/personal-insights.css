@@ -20,3 +20,17 @@
 .personal-insights-list time { display: inline-flex; align-items: center; gap: 4px; }
 .personal-insights details summary { cursor: pointer; }
 .personal-insights details p { margin-top: 6px; }
+
+.personal-risk { display: grid; gap: 10px; border-block-start: 1px solid var(--line); padding-block-start: 14px; min-width: 0; }
+.personal-risk-header { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; }
+.personal-risk-header h3 { font-size: 1rem; margin-bottom: 3px; }
+.personal-risk-counts, .personal-risk-lanes { display: grid; gap: 8px; margin: 0; }
+.personal-risk-counts { grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr)); }
+.personal-risk-lanes { grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr)); }
+.personal-risk-lane { border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; min-width: 0; overflow-wrap: anywhere; }
+.personal-risk-lane h4 { margin: 0 0 5px; font-size: 0.88rem; }
+.personal-risk-lane > p { margin-block: 3px; }
+.personal-risk-lane ul { margin: 0; padding: 0; list-style: none; }
+.personal-risk-lane li + li { border-block-start: 1px solid var(--line); }
+.personal-risk-lane button { display: grid; gap: 3px; width: 100%; white-space: normal; justify-content: start; text-align: left; min-width: 0; }
+.personal-risk-reason { display: grid; overflow-wrap: anywhere; }

@@ -9,12 +9,13 @@ import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
 import { openTeamCount, currentTeamId, DATA_DIR, getSetting, setSetting } from './db.js';
 import { db, accounts, now, localDay, tx, purgeWal, sqlLocal, inTeam, currentTeam, refreshCurrentTeam, newInviteCode, isValidTimeZone, serverTimeZone, teamDb, teamDbPath, closeTeamDb, closeAll, forEachTeam, allTeamIds } from './db.js';
-import { signToken, publicUser, requireAuth, requireRole, teamScope, teamAccess, requestedTeamId, signTicket, verifyTicket, emailCheckRequired, emailUnverified, VERIFY_ERROR } from './auth.js';
+import { signToken, publicUser, requireAuth, requireRole, teamScope, teamAccess, signTicket, verifyTicket, emailCheckRequired, emailUnverified, VERIFY_ERROR } from './auth.js';
 import { passwordProblem, isNewDevice, listSessions, endSession, endAllSessions, pruneSessions, beginTotp, confirmTotp, checkSecondFactor, disableTotp, regenerateRecovery, twoFactorOn, twoFactorMethods, newEmailCode, enableEmailTwoFactor, verifyEmailCode, markEmailVerified } from './security.js';
 import { audit } from './services.js';
 import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dropFromTeam } from './realtime.js';
 import { hydrate, broadcastTask } from './services.js';
 import tasksRouter from './routes/tasks.js';
+import earlyAccessPlansRouter from './routes/early-access-plans.js';
 import personalInsightsRouter from './routes/personal-insights.js';
 import auditReportRouter from './routes/audit-report.js';
 import taskFieldsRouter from './routes/task-fields.js';
@@ -36,7 +37,7 @@ import { vapidPublicKey, saveSubscription, removeSubscription } from './push.js'
 import { notify } from './services.js';
 import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, startDigestScheduler, digestChanged } from './digest.js';
 import { awardFocusSession, recordPausedCompletion } from './journey.js';
-import { allowedDelegates, DelegationPolicyError, journeyEnabled, offer, personalPlan, workspacePlan } from './plans.js';
+import { allowedDelegates, DelegationPolicyError, journeyEnabled, workspacePlan, planSelectionEnabled } from './plans.js';
 import { registerBulkOnboardingAdmin, registerBulkOnboardingRecipient, revokeBulkInviteForMember, sweepBulkInvites } from './bulk-onboarding.js';
 
 import { androidAssetLinks } from './android-app-links.js';
@@ -125,7 +126,7 @@ app.get('/api/health', (req, res) => {
   // Older desktop apps on the office network look for one team here; report the only team when a server has just one.
   // Never to the public internet: a stranger opening the website must not learn the team's name.
   const only = teams === 1 && !publicAddress(req) ? accounts.prepare('SELECT * FROM teams LIMIT 1').get() : null;
-  res.json({ ok: true, app: 'x-factor', version: VERSION, multi_team: true, cloud: CLOUD, password_reset: resetAvailable(), teams,
+  res.json({ ok: true, app: 'x-factor', version: VERSION, multi_team: true, cloud: CLOUD, password_reset: resetAvailable(), teams, early_access_plan_selection: planSelectionEnabled(),
     ...(process.env.QC_DEBUG_STATS === '1' ? { open_teams: openTeamCount(), rss_mb: Math.round(process.memoryUsage().rss / 1e6) } : {}), team: only?.name || null, team_id: only?.uid || null, needs_setup: false });
 });
 
@@ -603,19 +604,7 @@ app.post('/api/me/2fa/recovery-codes', async (req, res) => {
 });
 app.get('/api/teams', (req, res) => res.json(teamList(req.account.id)));
 
-app.get('/api/plans/me', (req, res) => {
-  res.setHeader('Cache-Control', 'private, no-store');
-  const id = requestedTeamId(req);
-  const access = id ? teamAccess(req.account.id, id) : null;
-  if (id && access?.error && (req.headers['x-team'] || req.query.team)) {
-    return res.status(access.code).json({ error: access.error, reason: access.reason });
-  }
-  res.json({
-    personal: personalPlan(req.account.id),
-    workspace: id && !access?.error ? inTeam(id, workspacePlan) : null,
-    offer,
-  });
-});
+app.use('/api/plans', earlyAccessPlansRouter);
 
 app.post('/api/teams', (req, res) => {
   if (emailUnverified(req.account.id)) return res.status(VERIFY_ERROR.code).json({ error: VERIFY_ERROR.error, reason: VERIFY_ERROR.reason });
