@@ -8,6 +8,7 @@ import { Avatar, AvatarStack, Icon, Modal } from '../components/ui.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { startCall } from '../components/Calls.jsx';
 import { setFlag } from '../achievements.js';
+import { ChatWallpaperPicker, useChatWallpaper } from './ChatWallpaper.jsx';
 import './messages.css';
 
 const MAX_CALL = 8;
@@ -115,7 +116,7 @@ export default function Messages() {
           </div>}
         </div>
       </aside>
-      {open ? <Thread key={`${teamId}:${open.id}`} c={open} /> : (
+      {open ? <Thread key={`${me.id}:${teamId}:${open.id}`} c={open} /> : (
         <div className="chat-empty">
           <span className="zero-art"><Icon name="chat" size={30} /></span>
           <b>Messages</b>
@@ -154,10 +155,17 @@ function NewChatModal({ onClose }) {
 }
 
 function Thread({ c }) {
-  const { users, me, subscribe, markChatRead, setRoute, toast, isAdmin, userList, createTask, setOpenTaskId, conversations, teamId, savedOffline } = useStore();
+  const { users, me, subscribe, markChatRead, setRoute, toast, isAdmin, userList, createTask, setOpenTaskId, conversations, teamId, team, savedOffline } = useStore();
   const [typing, setTyping] = useState({}); // userId -> until
   const [mention, setMention] = useState(null); // { q, start }
   const composer = useRef(null);
+  const wallpaperLauncher = useRef(null);
+  const [wallpaperOpen, setWallpaperOpen] = useState(false);
+  const [wallpaper, saveWallpaper] = useChatWallpaper(me.id, team?.uid || teamId, c.id);
+  const closeWallpaper = useCallback(() => {
+    setWallpaperOpen(false);
+    wallpaperLauncher.current?.focus({ preventScroll: true });
+  }, []);
   const lastTyped = useRef(0);
   const reads = conversations[c.id]?.reads || c.reads || {};
   const [msgs, setMsgs] = useState([]);
@@ -388,7 +396,10 @@ function Thread({ c }) {
         {c.kind !== 'direct' && <AvatarStack ids={c.member_ids} size={24} max={5} />}
         {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: false })} title="Voice call" aria-label="Voice call"><Icon name="phone" size={17} /> <span className="ct-call-label">Call</span></button>}
         {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: true })} title="Video call" aria-label="Video call"><Icon name="video" size={17} /></button>}
+        <button type="button" ref={wallpaperLauncher} className="icon-btn wp-launch" title="Chat wallpaper" aria-label="Chat wallpaper"
+          aria-haspopup="dialog" aria-expanded={wallpaperOpen} onClick={() => setWallpaperOpen(true)}><Icon name="image" size={18} /></button>
       </header>
+      <div className="wp-thread-canvas wp-canvas" data-wallpaper={wallpaper}>
       <div className="ct-body" ref={scroller} onScroll={onScroll}>
         {historyStatus === 'loading' && !msgs.length && <div className="skeleton-list">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>}
         {(historyStatus === 'error' || historyStatus === 'cached') && <div className="chat-status" role="status">
@@ -414,6 +425,7 @@ function Thread({ c }) {
           </div>
         ))}
         {typingNames.length > 0 && <div className="typing"><span className="dots"><i /><i /><i /></span> {typingNames.join(', ')} {typingNames.length === 1 ? 'is' : 'are'} typing…</div>}
+      </div>
       </div>
       <footer className="ct-compose">
         {mention && matches.length > 0 && (
@@ -445,6 +457,10 @@ function Thread({ c }) {
           <button className="btn primary send-btn" disabled={savingEdit || !text.trim() || text.trim().length > MAX_MESSAGE_LENGTH} onClick={submit} title="Send message" aria-label="Send"><Icon name="send" size={16} /></button>
         </div>
       </footer>
+      {wallpaperOpen && <ChatWallpaperPicker value={wallpaper} onClose={closeWallpaper} onApply={value => {
+        if (!saveWallpaper(value)) toast('Wallpaper changed for now. This browser could not save it.', 'error');
+        closeWallpaper();
+      }} />}
       {drag && <div className="drop-hint"><Icon name="paperclip" size={22} /> Drop files to send them to {title}</div>}
     </section>
   );

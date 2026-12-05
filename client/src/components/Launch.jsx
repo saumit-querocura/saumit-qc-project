@@ -16,6 +16,10 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.15': [
+    ['image', 'Give each chat its own wallpaper without changing what anyone else sees'],
+    ['activity', 'Private Personal Insights shows your completions, logged time, and upcoming deadlines on eligible plans'],
+  ],
   '2.17.14': [
     ['settings', 'Find Settings directly in the sidebar, with clearer sections for your account and workspace'],
     ['clock', 'Set a custom repeat every 2–52 weeks on eligible plans'],
