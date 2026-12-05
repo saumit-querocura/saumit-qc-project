@@ -207,16 +207,24 @@ r.delete('/templates/:id', (req, res) => {
 
 /** Create a real task (with checklist and subtasks) from a template. */
 r.post('/templates/:id/use', (req, res) => {
+  const o = req.body || {};
+  const clientKey = o.client_key ? String(o.client_key).slice(0, 80) : null;
+  if (clientKey) {
+    const existing = db.prepare('SELECT id, creator_id FROM tasks WHERE client_key = ?').get(clientKey);
+    if (existing) {
+      if (existing.creator_id !== req.user.id) return bad(res, 'Task creation key already in use', 409);
+      return res.json(getTask(existing.id));
+    }
+  }
   const tpl = db.prepare('SELECT * FROM templates WHERE id = ?').get(Number(req.params.id));
   if (!tpl) return bad(res, 'Template not found', 404);
   const d = JSON.parse(tpl.data);
-  const o = req.body || {};
   const title = String(o.title || d.title || tpl.name).trim();
   const due = o.due_date || (Number.isInteger(d.due_in_days) ? localDay(d.due_in_days) : null);
   const id = tx(() => {
     const pos = db.prepare("SELECT COALESCE(MAX(position), 0) + 1024 p FROM tasks WHERE status = 'todo'").get().p;
-    const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, creator_id, due_date, estimate_hours, recurrence, position)
-      VALUES (?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?)`).run(title, d.description || '', d.priority || 'medium', o.project_id ?? d.project_id ?? null, req.user.id, due, d.estimate_hours ?? null, d.recurrence || null, pos);
+    const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, creator_id, due_date, estimate_hours, recurrence, position, client_key)
+      VALUES (?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?)`).run(title, d.description || '', d.priority || 'medium', o.project_id ?? d.project_id ?? null, req.user.id, due, d.estimate_hours ?? null, d.recurrence || null, pos, clientKey);
     const id = Number(info.lastInsertRowid);
     setLabels(id, d.label_ids || []);
     (d.checklist || []).forEach((text, i) => db.prepare('INSERT INTO checklist_items (task_id, text, position) VALUES (?, ?, ?)').run(id, text, i));

@@ -77,11 +77,13 @@ export async function api(path, { method = 'GET', body, raw, retries, teamId = g
 const authHeaders = () => ({ ...(getToken() ? { Authorization: 'Bearer ' + getToken() } : {}), ...(getTeamId() ? { 'X-Team': String(getTeamId()) } : {}) });
 
 /** Upload a file (raw body) with progress. Resolves with the server's JSON reply. */
-export function uploadFile(path, file, onProgress) {
+export function uploadFile(path, file, onProgress, { clientKey, teamId = getTeamId() } = {}) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', getServerUrl() + '/api' + path);
-    Object.entries(authHeaders()).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+    if (getToken()) xhr.setRequestHeader('Authorization', 'Bearer ' + getToken());
+    if (teamId) xhr.setRequestHeader('X-Team', String(teamId));
+    if (clientKey) xhr.setRequestHeader('X-Upload-Key', clientKey);
     xhr.setRequestHeader('Content-Type', 'application/octet-stream');
     xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name || 'file'));
     xhr.setRequestHeader('X-File-Type', file.type || 'application/octet-stream');
