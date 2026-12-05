@@ -43,7 +43,9 @@ test('Windows renderer shares roaming, remarks, empty-state art and Tivetti with
   await expect(home).toBeVisible();
   const cast = home.locator('[data-character-name]').first();
   await expect(cast).toHaveAttribute('data-character-name', 'Veylo');
-  // The wide native Home dock is deliberately smaller than the welcome hero.
+  await expect(home).toHaveCSS('border-top-width', '0px');
+  await expect(home).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  expect((await home.locator('.folling-move svg').boundingBox()).width).toBeGreaterThanOrEqual(104);
   const nav = page.getByRole('navigation', { name: 'Workspace' });
   await nav.getByRole('button', { name: 'My work' }).click();
   const perch = page.locator('.topbar .foldling-perch');
