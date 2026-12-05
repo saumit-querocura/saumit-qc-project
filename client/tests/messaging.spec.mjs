@@ -289,3 +289,74 @@ test('a private Windows notification opens or replies to the right team without 
 
   } finally { await other.close(); }
 });
+
+test('finds a group by member, lands on unread history and keeps replies when switching chats', async ({page, request}) => {
+  await page.setViewportSize({width:1200, height:680});
+  const reg = async name => {
+    const res = await request.post(base+'/api/auth/register',{data:{name,email:randomUUID()+'@test.invalid',password:'silver willow orange'}});
+    expect(res.status()).toBe(201);
+    return res.json();
+  };
+  const owner = await reg('Inbox tester');
+  const other = await reg('Riya Joshi');
+  const third = await reg('Jules Park');
+  const auth = token => ({Authorization:'Bearer '+token});
+  const team = (await (await request.post(base+'/api/teams',{headers:auth(owner.token),data:{name:'Inbox Studio'}})).json()).team;
+  const headers = token => ({...auth(token),'X-Team':String(team.id)});
+  const {team:{invite_code:code}} = await (await request.get(base+'/api/bootstrap',{headers:headers(owner.token)})).json();
+  for (const person of [other,third]) {
+    expect((await request.post(base+'/api/teams/join',{headers:auth(person.token),data:{code}})).ok()).toBeTruthy();
+  }
+  const create = await request.post(base+'/api/conversations',{headers:headers(owner.token),data:{name:'Release crew',user_ids:[other.user.id,third.user.id]}});
+  expect(create.ok()).toBeTruthy();
+  const group = await create.json();
+  const target = base+'/api/conversations/'+group.id+'/messages';
+  const post = async (body, reply_to_id) => {
+    const res=await request.post(target,{headers:headers(other.token),data:{body,reply_to_id}});
+    expect(res.status()).toBe(201);
+    return res.json();
+  };
+  const earlier = await post('Already caught up');
+  const seen = await request.post(base+'/api/conversations/'+group.id+'/read',{headers:headers(owner.token),data:{last_id:earlier.id}});
+  expect(seen.ok()).toBeTruthy();
+  const original = await post('First unread note');
+  for(let n=0;n<20;n++) await post('Release follow-up '+n);
+  const final = await post('Final reply',original.id);
+  await installFixtureSession(page,{token:owner.token,teamId:team.id,userId:owner.user.id});
+  await page.goto(base+'/app');
+  await page.locator('[data-tour="nav-messages"]').click();
+  const chats=page.getByRole('complementary',{name:'Conversations'});
+  const search=chats.getByRole('textbox',{name:'Search chats'});
+  await chats.getByRole('button',{name:/^Unread/}).click();
+  await expect(chats.getByRole('button',{name:/Release crew/})).toBeVisible();
+  await expect(chats.getByRole('button',{name:/Everyone/})).toHaveCount(0);
+  await search.fill('joshi release');
+  await search.press('Enter');
+  const thread=page.locator('.chat-thread');
+  await expect(thread.getByText('Unread when you opened this chat')).toBeInViewport();
+  await expect(thread.getByText('First unread note',{exact:true})).toBeInViewport();
+  await thread.getByRole('button',{name:'Jump to latest'}).click();
+  await expect(thread.locator('[data-chat-message="'+final.id+'"]')).toBeInViewport();
+  await thread.getByRole('button',{name:'Jump to original message'}).click();
+  await expect(thread.locator('[data-chat-message="'+original.id+'"]')).toBeFocused();
+
+  const composer = thread.getByRole('textbox',{name:'Message Release crew'});
+  await thread.locator('[data-chat-message="'+original.id+'"]').getByRole('button',{name:'Reply to message'}).click();
+  await composer.fill('A draft for Release crew only');
+  await chats.getByRole('button',{name:'Clear chat search'}).click();
+  await chats.getByRole('button',{name:/^Unread/}).click();
+  await chats.getByRole('button',{name:/Everyone/}).click();
+  await expect(thread.getByRole('textbox',{name:'Message Everyone'})).toHaveValue('');
+  await expect(chats.getByText('Draft:',{exact:true})).toBeVisible();
+  await page.locator('[data-tour="nav-my"]').click();
+  await page.locator('[data-tour="nav-messages"]').click();
+  await chats.getByRole('button',{name:/Release crew/}).click();
+  await expect(composer).toHaveValue('A draft for Release crew only');
+  await expect(thread.locator('.ct-replying')).toContainText('First unread note');
+  const sent = page.waitForResponse(r=>r.url()===target && r.request().method()==='POST');
+  await composer.press('Enter');
+  const message=await (await sent).json();
+  expect(message.reply_to_id).toBe(original.id);
+  await expect(composer).toHaveValue('');
+  await expect(thread.locator('[data-chat-message="'+message.id+'"]')).toContainText('A draft for Release crew only');
+});

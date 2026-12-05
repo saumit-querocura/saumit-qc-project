@@ -69,6 +69,8 @@ export default function App() {
 }
 
 function Shell({ theme, setTheme, accent, setAccent }) {
+  // Unsent chat text follows navigation, but stays in the signed-in app's memory.
+  const chatDrafts = useRef(new Map());
   const { route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, me, team, users, projects, views, connected } = useStore();
   const [quickAdd, setQuickAdd] = useState(null);
   const [eventDraft, setEventDraft] = useState(null);
@@ -175,7 +177,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   if (route.view === 'project' && projects[route.id] && projectTab === 'overview') body = <ProjectOverview project={projects[route.id]} onQuickAdd={openQuickAdd} />;
   else if (scope) body = <TasksView key={scope.key} scope={scope} defaultView={route.view === 'my' ? 'list' : 'board'} defaultGroup={route.view === 'my' || route.view === 'person' ? 'due' : 'status'} onQuickAdd={(p) => openQuickAdd({ ...scopePreset(route, me), ...p })} />;
   else if (route.view === 'inbox') body = <Inbox />;
-  else if (route.view === 'messages') body = <Messages />;
+  else if (route.view === 'messages') body = <Messages drafts={chatDrafts.current} />;
   else if (route.view === 'events') body = <Events draft={eventDraft} onDraftUsed={() => setEventDraft(null)} />;
   else if (route.view === 'files') body = <Files />;
   else if (route.view === 'notebooks') body = <Notebooks />;

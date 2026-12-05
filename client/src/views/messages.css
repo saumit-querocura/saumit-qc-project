@@ -91,3 +91,51 @@
   }
   .workspace-shell .chat-thread .bubble a { color: LinkText; }
 }
+
+/* Chat flow controls use the solid chat palette over every wallpaper. */
+.chat-clear-query,.desktop-unread-toggle,.ct-jump-latest {
+  color:var(--chat-ink, var(--text)); font:inherit; cursor:pointer;
+}
+.chat-clear-query {
+  display:grid; place-items:center; flex:none; border:0; background:transparent;
+  border-radius:.45rem; min-width:30px; min-height:32px; padding:0;
+}
+.desktop-unread-toggle {
+  display:block; width:fit-content; max-width:100%; margin:.45rem .75rem 0; border:1px solid var(--chat-edge);
+  border-radius:.65rem; background:var(--chat-paper); min-height:34px; padding:.2rem .65rem;
+  font-size:.78rem; font-weight:700; text-align:start;
+}
+.desktop-unread-toggle[aria-pressed=true] { box-shadow:inset 0 -2px var(--accent); }
+.chat-draft-label { color:var(--chat-action); font-weight:750; }
+.chat-thread .wp-thread-canvas { position:relative; }
+.ct-unread-mark {
+  display:flex; align-items:center; gap:.5em; flex:none;
+  margin:.35rem 0; font-size:calc(.75rem * var(--fs,1)); font-weight:750;
+}
+.ct-unread-mark::before,.ct-unread-mark::after { content:''; height:1px; flex:1 1 .5rem; background:var(--chat-edge); }
+.ct-unread-mark span,.ct-jump-latest {
+  color:var(--chat-ink); background:var(--chat-paper); border:1px solid var(--chat-edge);
+  border-radius:1rem; padding:.3rem .62rem; text-align:center;
+}
+.ct-jump-latest {
+  display:inline-flex; align-items:center; gap:.4rem; position:absolute; inset:auto 1rem .55rem auto;
+  z-index:1; min-height:44px; max-width:calc(100% - 2rem); font-size:.8rem; font-weight:750;
+}
+.ct-jump-latest svg { rotate:90deg; flex:none; }
+.workspace-shell .chat-thread .reply-jump {
+  appearance:none; width:100%; min-height:28px; text-align:start; cursor:pointer; font-family:inherit;
+  border-block:0; border-inline-end:0;
+}
+.workspace-shell .chat-thread .reply-jump:hover { color:var(--chat-action); text-decoration:underline; }
+.chat-jump-target .bubble { outline:2px solid var(--chat-action); outline-offset:2px; }
+@media(max-width:820px) {
+  .desktop-unread-toggle { display:none; }
+  .chat-clear-query { min-width:44px; min-height:44px; margin-inline-end:-6px; }
+  .workspace-shell .chat-thread .reply-jump { min-height:44px; }
+}
+@media(forced-colors:active) {
+  .ct-unread-mark span,.ct-jump-latest,.desktop-unread-toggle,.workspace-shell .chat-thread .reply-jump {
+    background:Canvas; color:CanvasText; border:1px solid CanvasText;
+  }
+  .chat-jump-target .bubble,.desktop-unread-toggle[aria-pressed=true] { outline:2px solid Highlight; }
+}
