@@ -1,6 +1,6 @@
 # Agram for macOS
 
-Agram ships two native disk images: Apple silicon (arm64) and Intel (x64). The app connects to the same hosted Agram service as Windows. First release uses manual updates; it does not use the Windows updater, change the Windows download URL, or require importing the Windows certificate.
+Agram ships two native disk images: Apple silicon (arm64) and Intel (x64). Both require macOS 13 Ventura or later on a compatible Mac. The app connects to the same hosted Agram service as Windows. First release uses manual updates; it does not use the Windows updater, change the Windows download URL, or require importing the Windows certificate.
 
 ## Build and test
 
@@ -32,6 +32,8 @@ A maintainer with access to the QueroCura Apple Developer account and repository
 
 Never paste a private key into a chat or commit it. See Apple's [Developer ID guidance](https://developer.apple.com/developer-id/) and [notarization documentation](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution/).
 
-From Actions, run **Build macOS app (Agram)** on **main** with **publish** checked. It signs both apps, notarizes and staples the apps and disk images, and verifies the Developer ID team, Gatekeeper and startup on both architectures. No unsigned artifact is promoted. The stable Mac release is intentionally never marked GitHub's latest release; Windows keeps using `releases/latest` and its existing update feed.
+From Actions, run **Build macOS app (Agram)** on **main** with **publish** checked and the exact main version entered. Preflight rejects the wrong branch, version, or missing secret names before signing. It signs both apps, notarizes and staples the apps and disk images, and verifies the Developer ID team, Gatekeeper and startup on both architectures. No unsigned artifact is promoted. The stable Mac release is intentionally never marked GitHub's latest release; Windows keeps using `releases/latest` and its existing update feed.
 
 The website's `/mac.html` page only exposes links once the approved release advertises a full matching pair. Keep the Mac release title in the form `Agram for Mac vX.Y.Z`. If the signing secrets are missing or any check fails, use the web app while the public installer remains unavailable.
+
+On macOS 14 Sonoma or newer, open Agram in Safari and choose **File → Add to Dock** to install the web app without a native installer. [Apple’s setup instructions](https://support.apple.com/en-in/104996) cover this option.

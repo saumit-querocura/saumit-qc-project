@@ -22,6 +22,7 @@ plist="$app/Contents/Info.plist"
 bin="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$plist")"
 [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$plist")" = "$version" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$plist")" = 'com.querocura.xfactor' ]]
+[[ "$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' "$plist")" = '13.0' ]]
 /usr/libexec/PlistBuddy -c 'Print NSCameraUsageDescription' "$plist"
 /usr/libexec/PlistBuddy -c 'Print NSMicrophoneUsageDescription' "$plist"
 lipo "$bin" -verify_arch "$machine"

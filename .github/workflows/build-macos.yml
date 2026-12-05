@@ -8,11 +8,50 @@ on:
         description: Sign, notarize and publish both Mac installers (main only)
         type: boolean
         default: false
+      version:
+        description: Exact current version to publish (required when publish is checked)
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 jobs:
+  release-preflight:
+    name: Validate Mac publication prerequisites
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check exact version and required secret names without printing values
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          MAC_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          MAC_CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          MAC_NOTARY_KEY_BASE64: ${{ secrets.MAC_NOTARY_KEY_BASE64 }}
+          MAC_NOTARY_KEY_ID: ${{ secrets.MAC_NOTARY_KEY_ID }}
+          MAC_NOTARY_ISSUER_ID: ${{ secrets.MAC_NOTARY_ISSUER_ID }}
+          MAC_APPLE_TEAM_ID: ${{ secrets.MAC_APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo '::error::Mac publication must run from main.'
+            exit 1
+          fi
+          version="$(node -p 'require("./desktop/package.json").version')"
+          if [[ "$RELEASE_VERSION" != "$version" || "$version" != "$(node -p 'require("./client/package.json").version')" || "$version" != "$(node -p 'require("./server/package.json").version')" ]]; then
+            echo '::error::Enter the exact current Agram version from main; desktop, client and server must match.'
+            exit 1
+          fi
+          missing=()
+          for name in MAC_CSC_LINK MAC_CSC_KEY_PASSWORD MAC_NOTARY_KEY_BASE64 MAC_NOTARY_KEY_ID MAC_NOTARY_ISSUER_ID MAC_APPLE_TEAM_ID; do
+            if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            printf '::error::Configure these repository secrets before a Mac release: %s\n' "${missing[*]}"
+            exit 1
+          fi
+
   smoke:
     name: Package and launch (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
@@ -49,7 +88,7 @@ jobs:
 
   signed:
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
-    needs: smoke
+    needs: [smoke, release-preflight]
     name: Sign and notarize (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     strategy:

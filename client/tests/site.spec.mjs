@@ -91,12 +91,12 @@ test('Mac page waits for a matching published installer for each architecture', 
     const name = `Agram-mac-9.8.7-${arch}.dmg`;
     return {name, state:'uploaded', size:100000, browser_download_url:root+name};
   };
-  const valid = {name:'Agram for Mac v9.8.7', tag_name:'agram-macos', draft:false, assets:[asset('arm64'),asset('x64')]};
+  const valid = {name:'Agram for Mac v9.8.7', tag_name:'agram-macos', draft:false, prerelease:false, assets:[asset('arm64'),asset('x64')]};
   let mode = 'absent';
   await page.route(endpoint, route => {
     if (mode === 'absent') return route.fulfill({status:404, json:{}});
     const assets = mode === 'partial' ? [asset('arm64')] : mode === 'untrusted' ? [asset('arm64'), {...asset('x64'),browser_download_url:'https://example.invalid/dmg'}] : valid.assets;
-    return route.fulfill({status:200,json:{...valid,assets}});
+    return route.fulfill({status:200,json:{...valid,prerelease:mode === 'prerelease',assets}});
   });
   await page.goto(url);
   await expect(page.getByRole('link',{name:/Windows Download installer/})).toHaveAttribute('href', /releases\/latest\/download\/Agram-Setup\.exe$/);
@@ -108,11 +108,13 @@ test('Mac page waits for a matching published installer for each architecture', 
     await checked;
   };
   const downloads = page.locator('#mac-installers');
-  for (const state of ['absent','partial','untrusted']) {
+  for (const state of ['absent','partial','untrusted','prerelease']) {
     await load(state);
     await expect(downloads).toBeHidden();
     await expect(page.getByRole('status')).toHaveText(/once published/);
   }
+  await expect(page.getByText('macOS 13 Ventura or later', { exact:true })).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Add Agram to your Dock now'})).toBeVisible();
   await load('signed');
   await expect(page.getByRole('status')).toContainText('Apple-notarized');
   await expect(page.getByRole('link',{name:'Download for Apple silicon'})).toHaveAttribute('href',asset('arm64').browser_download_url);

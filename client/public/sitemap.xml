@@ -17,6 +17,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://agram.querocura.com/ios.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://agram.querocura.com/privacy.html</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>yearly</changefreq>
