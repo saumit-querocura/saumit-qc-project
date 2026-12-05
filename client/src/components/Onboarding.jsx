@@ -72,9 +72,11 @@ export function PageTip({ view }) {
   if (!tip || hidden) return null;
   const [icon, title, text] = tip;
   return (
-    <div className="page-tip" role="note">
+    <div className="page-tip" data-tip-view={view} role="note">
       <span className="pt-icon"><Icon name={icon} size={16} /></span>
-      <div><b>{title}</b><span>{text}</span></div>
+      <div><b>{title}</b><span className="pt-default-copy">{text}</span>
+        {view === 'all' && <span className="pt-board-phone">Swipe or tap a status to jump between columns. Open a task to move it.</span>}
+      </div>
       <button className="btn sm" onClick={() => { mark(key); setHidden(true); }}>Got it</button>
       {team && null}
     </div>

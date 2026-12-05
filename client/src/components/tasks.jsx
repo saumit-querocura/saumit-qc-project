@@ -140,7 +140,7 @@ export function FilterBar({ filters, setFilters, children, hide = [] }) {
         </span>
       ))}
       {filters.hideDone && <span className="filter-chip">Hiding done<button onClick={() => setFilters({ ...filters, hideDone: false })} aria-label="Show done"><Icon name="close" size={11} /></button></span>}
-      <span style={{ flex: 1 }} />
+      <span className="filterbar-spacer" style={{ flex: 1 }} />
       {children}
     </div>
   );
