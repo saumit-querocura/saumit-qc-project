@@ -5,7 +5,7 @@
   :root:not([data-reduce-motion], [data-simple], [data-no-playful], [data-phone-keyboard])
   .orbit-buddy[data-routine] .ob-figure {
     transform-box: view-box;
-    transform-origin: 54px 68px;
+    transform-origin: 55px 79px;
     animation: var(--fold-act, none) var(--fold-routine-time) both;
   }
   [data-routine=orbit-waltz] { --fold-act: orbit-waltz; }
@@ -24,7 +24,7 @@
   [data-routine=stack-nap] { --nap-angle: 5deg; --nap-sink: 3px; }
   [data-routine=comet-nap] { --nap-angle: -13deg; --nap-sink: 2px; }
 
-  [data-routine=sprig-stretch] .ob-leaf { transform-origin: 54px 39px; animation: leaf-unfurl var(--fold-routine-time) both; }
+  [data-routine=sprig-stretch] .ob-leaf { transform-origin: 54px 21px; animation: leaf-unfurl var(--fold-routine-time) both; }
   [data-routine=pip-delivery] .ob-letter { animation: letter-present var(--fold-routine-time) both; }
   [data-routine=stack-straighten] .ob-folio { animation: folio-settle var(--fold-routine-time) both; }
   [data-routine=comet-spark] .ob-marks { animation: a-spark var(--fold-routine-time) both; }
