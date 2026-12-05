@@ -1,0 +1,48 @@
+/* Soft light on thick origami planes, with separate ink, iris and highlight layers. */
+.orbit-buddy {
+  --cast-ink: color-mix(in srgb, var(--buddy-ink) 69%, var(--text));
+  --cast-aura: color-mix(in srgb, var(--buddy-ink) 27%, var(--surface));
+  --cast-shell: color-mix(in srgb, var(--buddy-ink) 39%, var(--surface));
+  --cast-magenta: color-mix(in srgb, var(--studio-coral) 58%, var(--surface));
+}
+.orbit-buddy[data-character] .ob-body { fill: var(--cast-body); stroke: var(--cast-ink); }
+.orbit-buddy[data-character] .ob-token,
+.orbit-buddy[data-character] .ob-fold { fill: var(--cast-facet); stroke: var(--cast-ink); }
+.cast-paper-light { stop-color: color-mix(in srgb,var(--surface) 70%,#effcff); }
+.cast-paper-mid { stop-color: var(--cast-aura); }
+.cast-paper-deep { stop-color: var(--cast-shell); }
+.cast-fold-edge { stop-color: color-mix(in srgb,var(--buddy-ink) 20%,#fff); }
+.cast-fold-mid { stop-color: var(--cast-aura); }
+.cast-fold-deep { stop-color: color-mix(in srgb,var(--buddy-ink) 57%,var(--surface)); }
+.face-plane-light { stop-color: color-mix(in srgb,var(--buddy-ink) 8%,#fffcf6); }
+.face-plane-mid { stop-color: color-mix(in srgb,var(--buddy-ink) 21%,#fff4ec); }
+.face-plane-shadow { stop-color: color-mix(in srgb,var(--buddy-ink) 43%,#f0dfdb); }
+.face-iris-light { stop-color: color-mix(in srgb,var(--buddy-ink) 42%,#e4faff); }
+.face-iris-mid { stop-color: color-mix(in srgb,var(--buddy-ink) 70%,#344c95); }
+.orbit-buddy .foldling-face { stroke: #283953; }
+.orbit-buddy .face-plane { stroke: var(--cast-ink); stroke-width: 1.35; }
+.orbit-buddy .face-plane-depth { fill: var(--cast-ink); opacity: .26; stroke: none; }
+.orbit-buddy .face-rim { stroke: #fff; opacity: .77; stroke-width: 1.2; }
+.orbit-buddy .face-freckle { stroke: #934b63; stroke-width: 1.25; opacity: .75; }
+.orbit-buddy .foldling-cheek { fill: var(--cast-magenta); opacity: .72; stroke: none; }
+.orbit-buddy .foldling-brows { stroke-width: 1.55; }
+.orbit-buddy .face-sclera { stroke: #364864; stroke-width: .92; }
+.orbit-buddy .face-eye-socket { fill: #23395c; opacity: .3; stroke: none; }
+.orbit-buddy .face-iris { stroke: #223653; stroke-width: .8; }
+.orbit-buddy .face-pupil { fill: #10213b; stroke: none; }
+.orbit-buddy .face-catchlight { fill: white; stroke: none; }
+.orbit-buddy .face-catchlight.secondary { opacity: .7; }
+.orbit-buddy .face-twinkle { fill: #fff0ba; stroke: none; opacity: .9; }
+.orbit-buddy .face-lash { stroke: #3e5d56; stroke-width: 1; }
+.orbit-buddy .face-mouth { stroke-width: 1.55; }
+.orbit-buddy .face-open { fill: #422347; stroke: #452b4e; stroke-width: 1.35; }
+.orbit-buddy .face-tongue { stroke: #f68fab; stroke-width: 1.45; }
+.orbit-buddy .face-lid { stroke-width: 1.85; }
+.orbit-buddy .foldling-frames { stroke: #435275; stroke-width: 1.35; opacity: .95; }
+@media (forced-colors: active) {
+  .orbit-buddy[data-character] :is(.ob-body,.ob-fold,.ob-token,.face-plane,.face-sclera) { fill: Canvas; stroke: CanvasText; }
+  .orbit-buddy :is(.face-rim,.face-eye-socket,.face-freckle,.foldling-cheek) { display: none; }
+  .orbit-buddy :is(.face-pupil,.face-iris,.face-open) { fill: CanvasText; stroke: CanvasText; }
+  .orbit-buddy :is(.face-mouth,.face-lid,.foldling-brows,.foldling-frames) { stroke: CanvasText; }
+  .orbit-buddy .face-catchlight { fill: Canvas; }
+}

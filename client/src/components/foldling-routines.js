@@ -11,27 +11,32 @@ export const ROUTINES = {
   orbit: [
     ['orbit-waltz', 1570, 'delighted'], ['orbit-peek', 1020, 'surprised'],
     ['orbit-sneeze', 1320, 'surprised'], ['orbit-halo', 1740, 'delighted'],
-    ['orbit-bow', 1230, 'blink'], ['orbit-doubletake', 1100, 'surprised'], ['orbit-nap', 5150, 'sleepy'],
+    ['orbit-bow', 1230, 'blink'], ['orbit-doubletake', 1100, 'surprised'],
+    ['orbit-moon', 1880, 'surprised'], ['orbit-nap', 5150, 'sleepy'],
   ],
   sprig: [
     ['sprig-shuffle', 1390, 'delighted'], ['sprig-stretch', 1540, 'blink'],
     ['sprig-dew', 1610, 'surprised'], ['sprig-heart', 1500, 'delighted'],
-    ['sprig-wiggle', 1270, 'delighted'], ['sprig-bashful', 1420, 'blink'], ['sprig-nap', 5700, 'sleepy'],
+    ['sprig-wiggle', 1270, 'delighted'], ['sprig-bashful', 1420, 'blink'],
+    ['sprig-curtain', 1880, 'surprised'], ['sprig-nap', 5700, 'sleepy'],
   ],
   pip: [
     ['pip-skip', 1160, 'delighted'], ['pip-delivery', 1440, 'delighted'],
     ['pip-boop', 1650, 'surprised'], ['pip-stamp', 1460, 'delighted'],
-    ['pip-curtsy', 1050, 'blink'], ['pip-tip-toe', 1420, 'surprised'], ['pip-nap', 4850, 'sleepy'],
+    ['pip-curtsy', 1050, 'blink'], ['pip-tip-toe', 1420, 'surprised'],
+    ['pip-return', 1990, 'delighted'], ['pip-nap', 4850, 'sleepy'],
   ],
   stack: [
     ['stack-two-step', 1700, 'delighted'], ['stack-straighten', 1280, 'blink'],
     ['stack-hat', 1810, 'delighted'], ['stack-page', 1490, 'surprised'],
-    ['stack-glasses', 1300, 'blink'], ['stack-heel-tap', 1100, 'delighted'], ['stack-nap', 5700, 'sleepy'],
+    ['stack-glasses', 1300, 'blink'], ['stack-heel-tap', 1100, 'delighted'],
+    ['stack-tabs', 1730, 'surprised'], ['stack-nap', 5700, 'sleepy'],
   ],
   comet: [
     ['comet-loop', 1380, 'delighted'], ['comet-spark', 980, 'surprised'],
     ['comet-five', 1480, 'delighted'], ['comet-tail', 1620, 'delighted'],
-    ['comet-somersault', 1480, 'surprised'], ['comet-curtsy', 1240, 'blink'], ['comet-nap', 5300, 'sleepy'],
+    ['comet-somersault', 1480, 'surprised'], ['comet-curtsy', 1240, 'blink'],
+    ['comet-rosette', 2030, 'delighted'], ['comet-nap', 5300, 'sleepy'],
   ],
 };
 

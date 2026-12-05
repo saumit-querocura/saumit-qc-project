@@ -1,4 +1,6 @@
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
+import { FOLDLING_CAST } from './foldling-cast.js';
+import './foldling-cinematic.css';
 import { useFoldlingRoutine } from './foldling-routines.js';
 import './foldling-routines.css';
 import { FoldlingFace, FoldlingFlair } from './FoldlingDetails.jsx';
@@ -17,8 +19,6 @@ function Orbit() {
       <path className="ob-body" d="M46 14q7-5 13 1l22 26-14 24H37L23 47Z" />
       <path className="ob-token" d="m53 15 28 26-20 3-14-17-15 14-9 6 23-33q4-3 7 1Z" />
       <path className="ob-fold" d="m37 65 12-15 12-6 6 21Z" />
-      <path className="ob-cut" d="M38 42 47 31 57 43l-10 9Z" />
-      <circle className="ob-token" cx="65" cy="38" r="7" />
       <path className="ob-orbit ob-orbit-front" d="M9 51c-4 5-1 8 7 8 8 1 19 0 28-2" />
       <path className="ob-marks" d="M83 24l6-4m-3 10 6-1M35 70h10m17 0h8" />
     </>
@@ -45,7 +45,6 @@ function Pip() {
       <path className="ob-body" d="m23 53 14-25 25-10 15 9 15 1-14 21-3 13-21 2-21-3Z" />
       <path className="ob-token" d="m37 28 24-10 16 9 15 1-23 12-18-7-17 8Z" />
       <path className="ob-fold" d="M23 53 40 39l29 1-15 24-21-3Z" />
-      <path className="ob-cut" d="m68 35 18-4-8 11-10 4Z" />
       <path className="ob-body ob-letter" d="m35 37 17 5-4 12-17-4Z" />
       <path className="ob-orbit ob-letter" d="m35 39 6 7 9-3" />
       <path className="ob-orbit" d="M25 61 13 65m15 1-9 4" />
@@ -62,7 +61,6 @@ function Stack() {
       <path className="ob-body" d="m36 35 32-8 18 8 3 22-15 11-33-1-10-12Z" />
       <path className="ob-token" d="m36 35 17 9 33-9-18-8Z" />
       <path className="ob-fold" d="m41 67 12-23 5 22Z" />
-      <path className="ob-cut" d="m58 46 19-5 2 12-18 5Z" />
       <path className="ob-ink" d="M44 67l-3 5h7m27-5 3 5h6" />
       <path className="ob-marks" d="m89 37 9-5m-7 11 7-2m-18 21 4-3m-54-7-6 2" />
     </>
@@ -75,7 +73,6 @@ function Comet() {
       <path className="ob-body" d="m20 49 15-11 17 10 28-28 16 8-22 31-18 8-22-8-12 7 5-12Z" />
       <path className="ob-token" d="m52 48 28-28 16 8-28 21-12 18-7-12Z" />
       <path className="ob-fold" d="m20 49 15-11 17 10-3 7-15-2-7 1Z" />
-      <path className="ob-cut" d="m62 49 14-10 3 8-10 10Z" />
       <path className="ob-marks" d="m81 11 2 4m5-7 1 6m6-2-1 6M17 43l-8 5m11 12-11 5m75-15 7-4" />
     </>
   );
@@ -86,12 +83,25 @@ const DRAWING = { rest: Orbit, plan: Sprig, mail: Pip, board: Stack, done: Comet
 export default function OrbitBuddy({ kind = 'rest', className = '', still = false, greeting = false }) {
   const Drawing = DRAWING[kind] || Orbit;
   const character = CHARACTER[kind] || CHARACTER.rest;
+  const artId = 'fold-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const ref = useRef(null);
   const routine = useFoldlingRoutine(ref, character, still);
   return (
-    <svg ref={ref} className={`orbit-buddy ${className}`} data-buddy={kind} data-character={character} data-routine={routine?.name}
-      style={routine ? { '--fold-routine-time': `${routine.duration}ms` } : undefined}
+    <svg ref={ref} className={`orbit-buddy ${className}`} data-buddy={kind} data-character={character} data-character-name={FOLDLING_CAST[character].name} data-routine={routine?.name}
+      style={{
+        '--cast-body': `url(#${artId}-base)`,
+        '--cast-facet': `url(#${artId}-fold)`,
+        '--fold-routine-time': routine ? `${routine.duration}ms` : undefined,
+      }}
       viewBox="0 0 112 83" width="112" height="83" fill="none" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id={artId+'-base'} x2=".78" y2="1">
+          <stop className="cast-paper-light" /><stop offset=".54" className="cast-paper-mid" /><stop offset="1" className="cast-paper-deep" />
+        </linearGradient>
+        <linearGradient id={artId+'-fold'} x1=".13" x2=".8" y2="1">
+          <stop className="cast-fold-edge" /><stop offset=".36" className="cast-fold-mid" /><stop offset="1" className="cast-fold-deep" />
+        </linearGradient>
+      </defs>
       <ellipse className="ob-shadow" cx="54" cy="76" rx="29" ry="3" />
       <g className="ob-figure">
         <Drawing />

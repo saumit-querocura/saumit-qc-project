@@ -501,7 +501,7 @@ test('Foldlings visit quietly on phone pages, respect focus and keep a shared co
   expect(await fits(page, '.list-panel > .empty')).toBeTruthy();
   const before = await header.evaluate(el => el.getBoundingClientRect().height);
   await page.clock.fastForward(12000);
-  await expect(quote).toContainText('Sprig');
+  await expect(quote).toContainText('Mimri');
   await expect(perch.locator('svg')).toHaveCSS('animation-name', 'foldling-gesture');
   expect(await header.evaluate(el => el.getBoundingClientRect().height)).toBeCloseTo(before, 0);
   expect(await fits(page, '.foldling-quote')).toBeTruthy();
@@ -523,11 +523,11 @@ test('Foldlings visit quietly on phone pages, respect focus and keep a shared co
   await search.blur();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.clock.fastForward(14000);
-  await expect(quote).toContainText('Pip');
+  await expect(quote).toContainText('Pelliko');
   await expect(perch.locator('svg')).toHaveCSS('animation-name', 'none');
   const pipLine = await quote.textContent();
   await page.clock.fastForward(76000);
-  await expect(quote).toContainText('Pip');
+  await expect(quote).toContainText('Pelliko');
   await expect(quote).not.toHaveText(pipLine);
   await page.setViewportSize({ width: 1250, height: 800 });
   await expect(perch).not.toBeVisible();
@@ -587,10 +587,16 @@ test('Foldling portraits stay distinct in the actual phone workspace', async ({ 
   await page.goto(base + '/app');
   const nav = page.getByRole('navigation', { name: 'Main', exact: true });
   const portraits = new Set();
-  async function face(name) {
+  async function face(name, stageName) {
     const visible = page.locator(`.orbit-buddy[data-character=${name}]:visible .foldling-face`).first();
     await expect(visible).toBeVisible();
     await expect(visible).toHaveAttribute('data-face', name);
+    const avatar = visible.locator('..').locator('..');
+    await expect(avatar).toHaveAttribute('data-character-name', stageName);
+    await expect(visible.locator('.face-iris')).toHaveCount(2);
+    await expect(visible.locator('.face-catchlight')).toHaveCount(4);
+    const paint = await visible.locator('.face-iris').first().getAttribute('fill');
+    expect(paint).toMatch(/^url\(#cast-/);
     const d = await visible.locator('.foldling-eyes').getAttribute('d');
     expect(d).toBeTruthy();
     portraits.add(d);
@@ -601,15 +607,41 @@ test('Foldling portraits stay distinct in the actual phone workspace', async ({ 
     await page.getByRole('dialog', { name: 'Explore workspace' }).getByRole('button', { name: label, exact: true }).tap();
   };
   await nav.getByRole('button', { name:'My work' }).tap();
-  await face('sprig');
+  await face('sprig', 'Mimri');
   await nav.getByRole('button', { name:'Messages' }).tap();
-  await face('pip');
+  await face('pip', 'Pelliko');
   await go('Events');
-  await face('orbit');
+  await face('orbit', 'Veylo');
   await go('Team board');
-  await face('stack');
+  await face('stack', 'Brackit');
   await expect(page.locator('.foldling-face[data-face=stack] .foldling-frames').first()).toBeVisible();
   await go('Achievements');
-  await face('comet');
+  await face('comet', 'Zivelle');
   expect(portraits.size).toBe(5);
+});
+
+test('Brackit’s signature move runs separate body, eye and paper beats', async ({ page, request }) => {
+  await init(page, request);
+  // Each cast member's eighth take is a nap; seed the seventh, a signature act.
+  await page.addInitScript(() => { Math.random = () => .84; });
+  await page.clock.install();
+  await page.goto(base + '/app');
+  await page.getByRole('navigation', { name:'Main', exact:true }).getByRole('button', { name:'More' }).tap();
+  await page.getByRole('dialog', { name:'Explore workspace' }).getByRole('button', { name:'Team board', exact:true }).tap();
+  const portrait = page.locator('.foldling-perch [data-character-name=Brackit]');
+  await expect(portrait).toBeVisible();
+  await portrait.evaluate(el => new Promise(resolve => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.intersectionRatio < .65) return;
+      observer.disconnect();
+      resolve();
+    }, { threshold: .65 });
+    observer.observe(el);
+  }));
+  await page.clock.runFor(8500);
+  const active = page.locator('[data-routine=stack-tabs]');
+  await expect(active).toHaveCount(1);
+  await expect(active.locator('.ob-figure')).toHaveCSS('animation-name', 'brackit-balance');
+  await expect(active.locator('.face-pupil-track').first()).toHaveCSS('animation-name', 'catch-the-prop');
+  await expect(active.locator('.flair-tabs')).toHaveCSS('animation-name', 'tabs-tilt');
 });
