@@ -548,7 +548,8 @@ test('Foldlings visit quietly on phone pages, respect focus and keep a shared co
   await expect(perch.locator('svg')).toHaveAttribute('data-character-name', carry);
   await expect(quote).toHaveCount(0);
   await page.setViewportSize({ width: 1250, height: 800 });
-  await expect(perch).not.toBeVisible();
+  await expect(page.locator('.room-foldling-stop .foldling-perch')).toBeVisible();
+  await expect(perch.locator('svg')).toHaveAttribute('data-character-name', carry);
   await page.setViewportSize({ width: 320, height: 740 });
 
   await page.getByRole('button', { name: 'Open settings' }).tap();
@@ -719,6 +720,12 @@ test('Follings move on tap, keyboard and drag, with unboxed balloons above their
   await mover.tap();
   await expect(perch).toHaveAttribute('data-foldling-position','files-shelf');
   await expect(perch.locator('.foldling-quote')).toBeVisible();
+  await page.clock.runFor(375);
+  const landing = perch.locator('.foldling-land');
+  await expect(landing).toHaveAttribute('data-landing','loose-orbit');
+  await expect(landing).toHaveCSS('animation-name','foldling-land-orbit');
+  await page.clock.runFor(1050);
+  await expect(landing).not.toHaveAttribute('data-landing');
   const shape = await perch.evaluate(el => {
     const balloon = el.querySelector('.foldling-quote');
     const char = el.querySelector('.folling-move');
@@ -749,7 +756,10 @@ test('Follings move on tap, keyboard and drag, with unboxed balloons above their
   // A tap cycles through every available nook, including the original spot.
   await mover.tap();
   await expect(perch).toHaveAttribute('data-foldling-position','files-empty');
+  await page.emulateMedia({reducedMotion:'reduce'});
   await mover.tap();
   await expect(perch).toHaveAttribute('data-foldling-position','title');
+  await page.clock.runFor(375);
+  await expect(landing).not.toHaveAttribute('data-landing');
   await expect(page.getByRole('textbox',{name:'Search files and tasks'})).toBeEnabled();
 });

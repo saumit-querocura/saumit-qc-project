@@ -1,28 +1,27 @@
-/* Keep the native Windows stage on the same renderer and art as the phone.
-   Only its placement and scale are different; ordinary wide web is unchanged. */
+/* Use the same roaming cast on Windows, desktop browsers, and phones. */
 @media (min-width: 821px), (max-height: 549px) {
-  :root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .topbar-heading:has(> .foldling-header-space) {
+  :root:is([data-windows-foldlings],[data-wide-foldlings]):not([data-no-playful],[data-simple]) .topbar-heading:has(> .foldling-header-space) {
     --windows-perch-space: clamp(138px, 15vw, 186px);
     display: grid;
     grid-template-columns: minmax(0, auto) var(--windows-perch-space);
     align-items: center;
     gap: clamp(8px, 1.2vw, 18px);
   }
-  :root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .foldling-perch {
+  :root:is([data-windows-foldlings],[data-wide-foldlings]):not([data-no-playful],[data-simple]) .foldling-perch {
     --windows-buddy-width: 54px;
     display: block;
     min-width: 0;
     pointer-events: none;
   }
-  :root[data-windows-foldlings] .foldling-note {
+  :root:is([data-windows-foldlings],[data-wide-foldlings]) .foldling-note {
     position: relative;
     display: flex;
     align-items: center;
     justify-content: end;
   }
-  :root[data-windows-foldlings] .foldling-note .orbit-buddy { width: var(--windows-buddy-width); height: auto; opacity: .78; }
-  :root[data-windows-foldlings] .foldling-note[data-speaking] .orbit-buddy { opacity: 1; }
-  :root[data-windows-foldlings] .foldling-quote {
+  :root:is([data-windows-foldlings],[data-wide-foldlings]) .foldling-note .orbit-buddy { width: var(--windows-buddy-width); height: auto; opacity: .78; }
+  :root:is([data-windows-foldlings],[data-wide-foldlings]) .foldling-note[data-speaking] .orbit-buddy { opacity: 1; }
+  :root:is([data-windows-foldlings],[data-wide-foldlings]) .foldling-quote {
     position: absolute;
     inset-inline: 0 calc(var(--windows-buddy-width) + 6px);
     display: grid;
@@ -36,17 +35,17 @@
     line-height: 1.17;
     overflow-wrap: anywhere;
   }
-  :root[data-windows-foldlings] .foldling-quote b { font-weight: 800; }
-  :root[data-windows-foldlings]:has([role=dialog], [role=alertdialog], .chat.has-open, :is(input:not([type=checkbox],[type=radio],[type=button],[type=submit]),textarea,[contenteditable]:not([contenteditable="false"])):focus) .foldling-perch {
+  :root:is([data-windows-foldlings],[data-wide-foldlings]) .foldling-quote b { font-weight: 800; }
+  :root:is([data-windows-foldlings],[data-wide-foldlings]):has([role=dialog], [role=alertdialog], .chat.has-open, :is(input:not([type=checkbox],[type=radio],[type=button],[type=submit]),textarea,[contenteditable]:not([contenteditable="false"])):focus) .foldling-perch {
     visibility: hidden;
   }
-  :root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .home-foldling-stop:not(:empty) {
+  :root:is([data-windows-foldlings],[data-wide-foldlings]):not([data-no-playful],[data-simple]) .home-foldling-stop:not(:empty) {
     display: flex;
     align-items: center;
     justify-content: center;
     margin: 0 auto 12px;
   }
-  :root[data-windows-foldlings] .home-foldling-stop .foldling-perch { width:min(100%,300px); }
+  :root:is([data-windows-foldlings],[data-wide-foldlings]) .home-foldling-stop .foldling-perch { width:min(100%,300px); }
   :root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .workspace-shell .orbit-buddy-mobile { display: block; margin-inline: auto; }
   :root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .workspace-shell .orbit-buddy-fallback { display: none; }
   :root[data-windows-foldlings] .workspace-shell .empty-art .orbit-buddy { width: 112px; height: auto; }
