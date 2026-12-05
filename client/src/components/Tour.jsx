@@ -33,7 +33,6 @@ export function AppTour() {
   const [i, setI] = useState(() => { try { return localStorage.getItem(key) ? -1 : 0; } catch { return -1; } });
   const steps = useMemo(() => buildSteps({ isAdmin, canManage, teams: teams?.length || 1, app: appName(team.brand), team }), [isAdmin, canManage, teams, team]);
   const [rect, setRect] = useState(null);
-  const [replay, setReplay] = useState(0);
   const [practice, setPractice] = useState('');
   const [cardHeight, setCardHeight] = useState(340);
   const [, setFrame] = useState(0);
@@ -66,7 +65,7 @@ export function AppTour() {
   }, [i, loaded]);
 
   useEffect(() => {
-    const start = () => { returnFocus.current = document.activeElement; setOpenTaskId(null); setReplay(0); setI(0); };
+    const start = () => { returnFocus.current = document.activeElement; setOpenTaskId(null); setI(0); };
     window.addEventListener('qc:tour', start);
     return () => window.removeEventListener('qc:tour', start);
   }, [setOpenTaskId]);
@@ -146,14 +145,14 @@ export function AppTour() {
     <div className="tour-layer" role="dialog" aria-modal="true" aria-labelledby="tivetti-tour-title">
       {rect ? <div className="tour-spot" style={{ left: rect.x - pad, top: rect.y - pad, width: rect.w + pad * 2, height: rect.h + pad * 2 }} /> : <div className="tour-dim" />}
       <div className={`tour-card guide-card ${rect ? '' : 'center'}`} ref={cardRef} style={{ left: pos.left, top: pos.top, width: card.w, '--tour-max-h': `${Math.max(100, vh - 24)}px` }}>
-        <TourGuide index={i} last={step.last} replay={replay} onReplay={() => setReplay(n => n + 1)} />
+        <TourGuide index={i} last={step.last} cheering={step.practice && practice === 'create'} />
         <small>{`Stop ${i + 1} of ${steps.length}`}</small>
         <h3 id="tivetti-tour-title" ref={heading} tabIndex={-1}>{step.title}</h3>
         <p>{step.text}</p>
         {step.practice && <div className="tivetti-practice" role="group" aria-labelledby="tivetti-practice-label">
           <b id="tivetti-practice-label">Tiny rehearsal: where would you start a new task?</b>
           <div>
-            <button type="button" className="btn sm" onClick={() => { setPractice('create'); setReplay(n => n + 1); }}>Create</button>
+            <button type="button" className="btn sm" onClick={() => setPractice('create')}>Create</button>
             <button type="button" className="btn sm" onClick={() => setPractice('messages')}>Messages</button>
           </div>
           <p role="status">{practice === 'create' ? 'You found it! Create opens the task form. Nothing was added.' : practice === 'messages' ? 'Messages is for chatting. Try Create for a new task.' : 'Just practice. Neither button changes your workspace.'}</p>

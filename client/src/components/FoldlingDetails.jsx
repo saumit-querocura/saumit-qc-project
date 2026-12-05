@@ -66,7 +66,7 @@ export function FoldlingFace({ character, pose = 'rest' }) {
         <g key={x} transform={`translate(${x} ${y}) rotate(${tilt})`}>
           {closed ? <path className="face-lid" d={`M${-rx*.78} .5q${rx*.76} ${ry*.8} ${rx*1.56} -.55`} />
             : <g transform={delighted ? 'translate(0 1.15) scale(1 .87)' : wide ? 'scale(1.04 1.12)' : undefined}>
-              <ellipse className="face-eye-socket" rx={rx+.25} ry={ry+.55} cy=".55" />
+              <g className="face-eye-open"><ellipse className="face-eye-socket" rx={rx+.25} ry={ry+.55} cy=".55" />
               <ellipse className="face-sclera" fill={`url(#${id}-eye)`} rx={rx} ry={ry} />
               <g className="face-pupil-track"><g transform={`translate(${spec.gaze[0]} ${spec.gaze[1]})`}>
                 <ellipse className="face-iris" fill={`url(#${id}-iris)`} rx={rx*.66} ry={ry*.73} />
@@ -75,7 +75,7 @@ export function FoldlingFace({ character, pose = 'rest' }) {
                 <circle className="face-catchlight secondary" cx={rx*.23} cy={ry*.24} r={rx*.105} />
               </g></g>
               {character === 'comet' && i === 1 && <path className="face-twinkle" d="M1-4.2l.65 1.45 1.45.65-1.45.65L1 0l-.65-1.45-1.45-.65 1.45-.65Z" />}
-              {character === 'sprig' && i === 1 && <path className="face-lash" d="M4.4-5.1l1.1-1.6m0 3.1 1.8-1.05" />}
+              {character === 'sprig' && i === 1 && <path className="face-lash" d="M4.4-5.1l1.1-1.6m0 3.1 1.8-1.05" />}</g>
             </g>}
           {character === 'stack' && <rect className="foldling-frames" x={-rx-1.25} y={-ry-1.2} width={2*rx+2.5} height={2*ry+2.4} rx="2.65" />}
         </g>

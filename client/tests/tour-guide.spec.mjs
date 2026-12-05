@@ -34,17 +34,14 @@ test('Tivetti leads a responsive, keyboard-friendly welcome tour', async ({ page
   await expect(headline).toBeFocused();
   await expect(guide).toContainText('Tivetti');
   await expect(guide).toHaveAttribute('data-beat', 'twirl');
-  const replay = sheet.getByRole('button', { name: /Replay Tivetti/ });
-  const original = await guide.locator('.tivetti-dance').elementHandle();
-  await replay.focus();
-  await page.keyboard.press('Enter');
-  await expect(headline).toHaveText(/Welcome to/);
-  expect(await original.evaluate(el => el.isConnected)).toBe(false);
-  await expect(replay).toBeFocused();
+  await expect(sheet.getByRole('button', { name: /replay/i })).toHaveCount(0);
+  await expect(guide.locator('.tivetti-breath')).toHaveCSS('animation-name', 'tivetti-breath');
+  await expect(guide.locator('.tivetti-breath')).toHaveCSS('animation-iteration-count', 'infinite');
+  await expect(guide.locator('.tivetti-eyes')).toHaveCSS('animation-name', 'tivetti-blink');
   await page.keyboard.press('Shift+Tab');
   await expect(sheet.getByRole('button', { name: 'Start the tour' })).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(replay).toBeFocused();
+  await expect(sheet.getByRole('button', { name: 'Skip tour' })).toBeFocused();
   await page.screenshot({ path: info.outputPath('tivetti-welcome.png'), animations: 'disabled' });
 
   await page.keyboard.press('ArrowRight');
@@ -58,9 +55,10 @@ test('Tivetti leads a responsive, keyboard-friendly welcome tour', async ({ page
   await expect(practice.getByRole('status')).toContainText('Try Create');
   await practice.getByRole('button', { name: 'Create' }).tap();
   await expect(practice.getByRole('status')).toContainText('Nothing was added');
+  await expect(guide).toHaveAttribute('data-beat', 'rise');
   await expect(headline).toHaveText('Create and assign tasks');
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(replay).not.toBeVisible();
+  await expect(guide.locator('.tivetti-breath')).toHaveCSS('animation-name', 'none');
   await expect(guide.locator('.tivetti-actor')).toHaveCSS('animation-name', 'none');
 
   await page.locator('html').evaluate(el => el.setAttribute('data-no-playful', ''));
