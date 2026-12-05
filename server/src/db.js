@@ -525,7 +525,7 @@ export const teamDbPath = (teamId) => path.join(TEAMS_DIR, `${Number(teamId)}.db
 const MAX_OPEN = Number(process.env.QC_OPEN_TEAMS || 500);
 // Bump whenever initTeamSchema changes. Version 14 adds task attachment retry keys.
 // Older v12 files can also be missing messages.reply_to_id.
-const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 16;
 export function teamDb(teamId) {
   const id = Number(teamId);
   let d = pool.get(id);

@@ -41,7 +41,7 @@ test('an existing v12 workspace gets its missing chat reply column without losin
 
   const upgraded = storage.teamDb(teamId);
   assert.equal(upgraded.prepare('PRAGMA table_info(messages)').all().find(c => c.name === 'reply_to_id')?.type, 'INTEGER');
-  assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, 15);
+  assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, storage.SCHEMA_VERSION);
   const get = id => ({ ...upgraded.prepare('SELECT conversation_id, user_id, body, client_key, reply_to_id FROM messages WHERE id = ?').get(id) });
   assert.deepEqual(get(9), { conversation_id: 3, user_id: 1, body: 'Message saved before the upgrade', client_key: 'original-message-key', reply_to_id: null });
   const result = upgraded.prepare('INSERT INTO messages (conversation_id, user_id, kind, body, data, client_key, reply_to_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
