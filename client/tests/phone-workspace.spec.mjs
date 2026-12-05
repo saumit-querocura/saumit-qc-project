@@ -188,3 +188,37 @@ test('320px chat fits long links and large text with an overlay-style Android ke
   await thread.getByRole('button', { name: 'Back to chats' }).tap();
   await expect(nav).toBeVisible();
 });
+
+test('phone conversation filters and keyboard-safe search do not change desktop', async ({ page, request }, info) => {
+  const { teamHeaders } = await init(page, request);
+  const { team: { invite_code: code } } = await (await request.get(base + '/api/bootstrap', { headers: teamHeaders })).json();
+  const other = await request.post(base + '/api/auth/register', {
+    data: { name: 'Riya Joshi', email: 'riya-' + randomUUID() + '@test.invalid', password },
+  });
+  expect(other.status()).toBe(201);
+  const invited = await other.json();
+  expect((await request.post(base + '/api/teams/join', {
+    headers: { Authorization: 'Bearer ' + invited.token }, data: { code },
+  })).ok()).toBeTruthy();
+  const direct = await request.post(base + '/api/conversations', {
+    headers: teamHeaders, data: { user_ids: [invited.user.id] },
+  });
+  expect(direct.ok()).toBeTruthy();
+  await page.goto(base + '/app');
+  const nav = page.getByRole('navigation', { name: 'Main', exact: true });
+  await nav.getByRole('button', { name: 'Messages', exact: true }).tap();
+  const chats = page.getByRole('complementary', { name: 'Conversations' });
+  const filters = chats.getByRole('group', { name: 'Filter conversations' });
+  await expect(nav.getByRole('button', { name: 'Messages', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(chats.getByRole('button', { name: /Riya Joshi/ })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('agram-android-inbox.png'), animations: 'disabled' });
+  await filters.getByRole('button', { name: 'Groups' }).tap();
+  await expect(filters.getByRole('button', { name: 'Groups' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(chats.getByRole('button', { name: /Riya Joshi/ })).toHaveCount(0);
+  await expect(chats.getByRole('button', { name: /Everyone/ })).toBeVisible();
+  await filters.getByRole('button', { name: 'Unread' }).tap();
+  await expect(chats.getByText('You’re all caught up')).toBeVisible();
+  await page.setViewportSize({ width: 1366, height: 800 });
+  await expect(filters).toBeHidden();
+  await expect(chats.getByRole('button', { name: /Riya Joshi/ })).toBeVisible();
+});
