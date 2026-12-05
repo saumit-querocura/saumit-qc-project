@@ -1,0 +1,101 @@
+.foldling-family-cast {
+  position: relative;
+  container-type: inline-size;
+  padding-top: clamp(.45rem, 2vw, 1.1rem);
+  padding-bottom: .2rem;
+}
+.foldling-room-art {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  align-items: end;
+  justify-items: center;
+  pointer-events: none;
+  opacity: .7;
+  --room-wall: color-mix(in srgb, var(--surface) 75%, var(--accent, #74a4b2));
+  --room-line: color-mix(in srgb, var(--text) 45%, var(--surface));
+  --room-sky: color-mix(in srgb, var(--surface) 62%, #78aacc);
+  --room-sun: color-mix(in srgb, var(--surface) 60%, #eabb78);
+  --room-leaf: color-mix(in srgb, var(--surface) 52%, #529882);
+  --room-floor: color-mix(in srgb, var(--surface) 80%, var(--text));
+}
+.foldling-room-art svg { width: 100%; max-width: 10rem; max-height: 100%; align-self: end; margin-bottom: .95rem; }
+.foldling-room-art .foldling-room-sofa { max-width: 14rem; }
+.foldling-room-art .foldling-room-window { margin-bottom: 1.2rem; }
+.foldling-family-spot {
+  position: relative;
+  grid-column: var(--room-slot);
+  grid-row: 1;
+  z-index: 1;
+  --gait: .43s;
+  --step-x: 4px;
+  --step-up: -3px;
+  --pitch: 3deg;
+}
+.foldling-family-spot[data-family-member=orbit] { --gait:.52s; --step-up:-2px; --pitch:2deg; }
+.foldling-family-spot[data-family-member=sprig] { --gait:.44s; --step-up:-4px; --pitch:4deg; }
+.foldling-family-spot[data-family-member=pip] { --gait:.36s; --step-up:-4px; --pitch:5deg; }
+.foldling-family-spot[data-family-member=stack] { --gait:.6s; --step-up:-2px; --pitch:2deg; }
+.foldling-family-spot[data-family-member=comet] { --gait:.42s; --step-up:-6px; --pitch:6deg; }
+.foldling-room-path { display: block; width: 100%; pointer-events: none; }
+.foldling-room-places {
+  display: grid; grid-template-columns: repeat(3, 1fr); width: min(100%, 54rem); margin-inline: auto;
+  padding-top: .15rem; gap: .3rem;
+}
+.foldling-room-places button {
+  color: var(--family-ink);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  min-height: 44px;
+  font: inherit;
+  font-size: .73rem;
+  text-underline-offset: .14em;
+  cursor: pointer;
+}
+.foldling-room-places button:hover, .foldling-room-places button:focus-visible { text-decoration: underline; }
+.foldling-room-places button:focus-visible { outline: 2px solid currentColor; }
+.foldling-room-places button[aria-disabled=true] { cursor: wait; }
+.foldling-family-bubble[data-speaking-slot] { --speaker-margin: auto; --speaker-end: auto; --speaker-x: 50%; }
+.foldling-family-bubble[data-speaking-slot="0"] { --speaker-margin: 0; --speaker-x: 18%; }
+.foldling-family-bubble[data-speaking-slot="1"] { --speaker-margin: 10%; --speaker-x: 34%; }
+.foldling-family-bubble[data-speaking-slot="3"] { --speaker-end: 10%; --speaker-x: 66%; }
+.foldling-family-bubble[data-speaking-slot="4"] { --speaker-end: 0; --speaker-x: 82%; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .foldling-family[data-moving=true] .foldling-family-spot[data-walking] .foldling-room-path { animation: folling-cross-room var(--room-travel-time) both; }
+  .foldling-family[data-moving=true] [data-walking] .foldling-family-flight { animation: none; }
+  .foldling-family[data-moving=true] [data-walking] .foldling-air {
+    transform-origin: 56px 76px; animation: folling-weight-shift var(--gait) ease-in-out infinite;
+  }
+  .foldling-family[data-moving=true] [data-walking] :is(.cast-left-foot,.cast-right-foot) {
+    transform-box: fill-box; transform-origin: center center; animation: folling-footstep var(--gait) ease-in-out infinite;
+  }
+  .foldling-family[data-moving=true] [data-walking] .cast-right-foot { animation-delay: calc(var(--gait) * -.5); }
+  .foldling-family[data-moving=true] [data-walking] :is(.cast-left-hand,.cast-right-hand) {
+    transform-box: fill-box; transform-origin: center top; animation: folling-arm-swing var(--gait) ease-in-out infinite;
+  }
+  .foldling-family[data-moving=true] [data-walking] .cast-left-hand { animation-delay: calc(var(--gait) * -.5); }
+  .foldling-family-spot[data-walking=lead] { z-index: 3; }
+  .foldling-family-spot[data-walking=give-way] { z-index: 2; }
+}
+@keyframes folling-cross-room {
+  0% { transform: translateX(calc(var(--room-lanes) * 20cqw)); animation-timing-function: cubic-bezier(.31,.05,.42,1); }
+  51% { transform: translate(calc(var(--room-lanes) * 10cqw), var(--room-lane-arc)); animation-timing-function: cubic-bezier(.43,.07,.23,1); }
+  92% { transform: translate(0, -.12rem); }
+  100% { transform: none; }
+}
+@keyframes folling-footstep {
+  0%,100% { transform: translateX(calc(var(--step-x) * var(--room-facing) * -.7)); }
+  33% { transform: translate(calc(var(--step-x) * var(--room-facing)), var(--step-up)); }
+  61% { transform: translateX(calc(var(--step-x) * var(--room-facing) * .7)); }
+}
+@keyframes folling-arm-swing {
+  0%,100% { transform: rotate(7deg); }
+  50% { transform: rotate(-9deg); }
+}
+@keyframes folling-weight-shift {
+  0%,100% { transform: translateY(0) rotate(0); }
+  24%,74% { transform: translateY(-2px) rotate(calc(var(--pitch) * var(--room-facing))); }
+  51% { transform: scaleY(.97); }
+}
