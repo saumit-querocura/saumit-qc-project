@@ -311,7 +311,7 @@ export default function Home({ onQuickAdd }) {
             </section>
           )}
 
-          <LaunchChecklist />
+          {team.kind !== 'personal' && <LaunchChecklist />}
           <GettingStarted onQuickAdd={onQuickAdd} />
         </div>
 

@@ -61,6 +61,19 @@ for (const [col, ddl] of [['next_reminder_at', 'INTEGER NOT NULL DEFAULT 0'], ['
   if (!accounts.prepare('PRAGMA table_info(teams)').all().some((c) => c.name === col)) accounts.exec(`ALTER TABLE teams ADD COLUMN ${col} ${ddl}`);
 }
 accounts.exec('CREATE INDEX IF NOT EXISTS idx_teams_next_reminder ON teams(next_reminder_at); CREATE INDEX IF NOT EXISTS idx_teams_next_digest ON teams(next_digest_at);');
+// Add an explicit kind without reclassifying any existing workspace.
+if (!accounts.prepare('PRAGMA table_info(teams)').all().some((c) => c.name === 'kind')) {
+  accounts.exec("ALTER TABLE teams ADD COLUMN kind TEXT NOT NULL DEFAULT 'team' CHECK(kind IN ('team','personal'))");
+}
+accounts.exec(`
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_personal_workspace_owner ON teams(created_by) WHERE kind = 'personal';
+  CREATE TRIGGER IF NOT EXISTS personal_workspace_member_insert BEFORE INSERT ON memberships
+  WHEN EXISTS (SELECT 1 FROM teams WHERE id = NEW.team_id AND kind = 'personal' AND created_by IS NOT NEW.user_id)
+  BEGIN SELECT RAISE(ABORT, 'Personal workspace membership is owner-only'); END;
+  CREATE TRIGGER IF NOT EXISTS personal_workspace_member_update BEFORE UPDATE OF team_id, user_id ON memberships
+  WHEN EXISTS (SELECT 1 FROM teams WHERE id = NEW.team_id AND kind = 'personal' AND created_by IS NOT NEW.user_id)
+  BEGIN SELECT RAISE(ABORT, 'Personal workspace membership is owner-only'); END;
+`);
 export const NEVER = 8.64e15;
 export const teamsDue = (col, at = Date.now()) => accounts.prepare(`SELECT id FROM teams WHERE ${col === 'digest' ? 'next_digest_at' : 'next_reminder_at'} <= ? ORDER BY id`).all(at).map((t) => t.id);
 export const setTeamNext = (col, teamId, at) => accounts.prepare(`UPDATE teams SET ${col === 'digest' ? 'next_digest_at' : 'next_reminder_at'} = ? WHERE id = ?`).run(Math.round(at), teamId);

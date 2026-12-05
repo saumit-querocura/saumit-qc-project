@@ -1,4 +1,4 @@
-import { accounts, currentTeamId, db, inTeam, now } from './db.js';
+import { accounts, currentTeam, currentTeamId, db, inTeam, now } from './db.js';
 
 export const PERSONAL_PLANS = Object.freeze(['free', 'personal']);
 export const WORKSPACE_PLANS = Object.freeze(['teams', 'teams-pro', 'business', 'enterprise']);
@@ -26,6 +26,11 @@ export function personalPlan(userId) {
 }
 
 export function workspacePlan() {
+  if (currentTeam()?.kind === 'personal') {
+    const entitlement = personalPlan(currentTeam().created_by);
+    return { id: currentTeamId(), kind: 'personal', plan: entitlement.plan,
+      capabilities: { ...entitlement.capabilities, workspace_branding: false } };
+  }
   const plan = db.prepare('SELECT plan FROM workspace_plan WHERE singleton = 1').get()?.plan ?? null;
   return {
     id: currentTeamId(), plan,
@@ -59,8 +64,9 @@ export function getWorkspacePlanByUid(uid) {
 
 export function setWorkspacePlanByUid(uid, plan) {
   if (plan !== null && !WORKSPACE_PLANS.includes(plan)) throw new Error('Unknown workspace plan');
-  const team = accounts.prepare('SELECT id, uid FROM teams WHERE uid = ?').get(uid);
+  const team = accounts.prepare('SELECT id, uid, kind FROM teams WHERE uid = ?').get(uid);
   if (!team) throw new Error('Unknown workspace UID');
+  if (team.kind === 'personal') throw new Error('Personal spaces use the owner’s account plan');
   return inTeam(team.id, () => {
     // The same team SQLite file serializes a switch with task and focus writes.
     db.exec('BEGIN IMMEDIATE');
@@ -95,6 +101,7 @@ export class DelegationPolicyError extends Error {
 // In the current role model, the workspace lead role is manager.
 export function allowedDelegates(userIds, actorId, existing = []) {
   const next = [...new Set((userIds || []).map(Number))];
+  if (currentTeam()?.kind === 'personal') return next.filter(id => id === actorId);
   const plan = workspacePlan().plan;
   if (!plan) return next;
   const local = db.prepare("SELECT 1 FROM users WHERE id = ? AND active = 1 AND role = 'member'");

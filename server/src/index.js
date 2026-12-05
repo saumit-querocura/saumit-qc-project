@@ -183,7 +183,7 @@ app.get('/api/ops/status', (req, res) => {
 });
 
 const MAX_TEAMS_PER_PERSON = Number(process.env.QC_MAX_TEAMS || 25);
-const teamsOf = (userId) => accounts.prepare(`SELECT t.*, m.last_opened FROM memberships m JOIN teams t ON t.id = m.team_id WHERE m.user_id = ? ORDER BY COALESCE(m.last_opened, m.joined_at) DESC`).all(userId);
+const teamsOf = (userId) => accounts.prepare(`SELECT t.*, m.last_opened FROM memberships m JOIN teams t ON t.id = m.team_id WHERE m.user_id = ? AND (t.kind = 'team' OR t.created_by = m.user_id) ORDER BY COALESCE(m.last_opened, m.joined_at) DESC`).all(userId);
 /** The person's teams with their role and unread count in each (for the team switcher). */
 function teamList(userId) {
   return teamsOf(userId).map((t) => {
@@ -208,10 +208,10 @@ function addMember(teamId, account, role = 'member') {
   });
 }
 
-function createTeam(account, { name, timezone, brand }) {
+function createTeam(account, { name, timezone, brand, kind = 'team' }) {
   const tz = isValidTimeZone(timezone) ? timezone : serverTimeZone();
-  const info = accounts.prepare('INSERT INTO teams (uid, name, invite_code, brand, timezone, created_by) VALUES (?, ?, ?, ?, ?, ?)').run(
-    crypto.randomUUID(), String(name).trim().slice(0, 60), newInviteCode(), JSON.stringify(cleanBrand(brand || {})), tz, account.id);
+  const info = accounts.prepare('INSERT INTO teams (uid, name, invite_code, brand, timezone, created_by, kind) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+    crypto.randomUUID(), String(name).trim().slice(0, 60), newInviteCode(), JSON.stringify(cleanBrand(brand || {})), tz, account.id, kind);
   const id = Number(info.lastInsertRowid);
   teamDb(id); // create its database file
   addMember(id, account, 'admin');
@@ -220,7 +220,7 @@ function createTeam(account, { name, timezone, brand }) {
 
 const findTeamByCode = (code) => {
   const c = String(code || '').trim().toUpperCase().replace(/[^0-9A-F]/g, '');
-  return c ? accounts.prepare('SELECT * FROM teams WHERE invite_code = ?').get(c) : null;
+  return c ? accounts.prepare("SELECT * FROM teams WHERE invite_code = ? AND kind = 'team'").get(c) : null;
 };
 
 // See which team an invite belongs to (its name and look) before signing up or joining.
@@ -615,17 +615,26 @@ app.post('/api/teams', (req, res) => {
   if (emailUnverified(req.account.id)) return res.status(VERIFY_ERROR.code).json({ error: VERIFY_ERROR.error, reason: VERIFY_ERROR.reason });
   const { name, timezone, brand } = req.body || {};
   if (!String(name || '').trim()) return bad(res, 'Give your team a name');
-  if (teamsOf(req.account.id).length >= MAX_TEAMS_PER_PERSON) return bad(res, `You can be in up to ${MAX_TEAMS_PER_PERSON} teams`);
+  if (teamsOf(req.account.id).filter((t) => t.kind === 'team').length >= MAX_TEAMS_PER_PERSON) return bad(res, `You can be in up to ${MAX_TEAMS_PER_PERSON} teams`);
   const t = createTeam(req.account, { name, timezone, brand });
   if (STARTERS[req.body?.starter]) inTeam(t.id, () => addStarter(req.body.starter, db.prepare('SELECT * FROM users WHERE id = ?').get(req.account.id), req.body.lang));
   res.status(201).json({ team: teamList(req.account.id).find((x) => x.id === t.id), teams: teamList(req.account.id) });
+});
+
+// Idempotent: repeat taps and existing users find the same private home.
+app.post('/api/teams/personal', (req, res) => {
+  if (emailUnverified(req.account.id)) return res.status(VERIFY_ERROR.code).json({ error: VERIFY_ERROR.error, reason: VERIFY_ERROR.reason });
+  const existing = accounts.prepare("SELECT * FROM teams WHERE kind = 'personal' AND created_by = ?").get(req.account.id);
+  const t = existing || createTeam(req.account, { name: 'Personal space', timezone: req.body?.timezone, kind: 'personal' });
+  const teams = teamList(req.account.id);
+  res.status(existing ? 200 : 201).json({ team: teams.find((x) => x.id === t.id), teams });
 });
 
 app.post('/api/teams/join', rateLimit, (req, res) => {
   if (emailUnverified(req.account.id)) return res.status(VERIFY_ERROR.code).json({ error: VERIFY_ERROR.error, reason: VERIFY_ERROR.reason });
   const t = findTeamByCode(req.body?.code);
   if (!t) return bad(res, 'That invite code is not valid. Ask the team for a new link.', 404);
-  if (teamsOf(req.account.id).length >= MAX_TEAMS_PER_PERSON) return bad(res, `You can be in up to ${MAX_TEAMS_PER_PERSON} teams`);
+  if (teamsOf(req.account.id).filter((t) => t.kind === 'team').length >= MAX_TEAMS_PER_PERSON) return bad(res, `You can be in up to ${MAX_TEAMS_PER_PERSON} teams`);
   const already = accounts.prepare('SELECT 1 FROM memberships WHERE team_id = ? AND user_id = ?').get(t.id, req.account.id);
   if (!already) { addMember(t.id, req.account); inTeam(t.id, () => audit(req, 'member.joined', { user: req.account.name, via: 'invite' })); }
   else {
@@ -648,7 +657,7 @@ app.get('/api/bootstrap', (req, res) => {
   const team = currentTeam();
   res.json({
     me: publicUser(req.user),
-    team: { ...teamPublic(team), ...(isAdmin ? { invite_code: team.invite_code } : {}) },
+    team: { ...teamPublic(team), ...(isAdmin && team.kind === 'team' ? { invite_code: team.invite_code } : {}) },
     workspace_plan: workspacePlan(),
     teams: teamList(req.user.id),
     users: db.prepare('SELECT * FROM users ORDER BY name').all().map(publicUser),
@@ -667,7 +676,8 @@ app.get('/api/bootstrap', (req, res) => {
 app.patch('/api/team', requireRole('admin'), (req, res) => {
   const t = currentTeam();
   const { name, brand, timezone, regenerate_invite, require_2fa } = req.body || {};
-  if (name !== undefined && !String(name).trim()) return bad(res, 'The team needs a name');
+  if (t.kind === 'personal' && regenerate_invite) return bad(res, 'Personal spaces do not have invitations', 403);
+  if (name !== undefined && !String(name).trim()) return bad(res, 'The workspace needs a name');
   if (require_2fa && !twoFactorOn(req.account)) return bad(res, 'Turn on two-step sign-in for yourself first (Settings → Security), so you are not locked out.');
   if (timezone !== undefined && !isValidTimeZone(timezone)) return bad(res, 'Unknown time zone');
   let nextBrand = JSON.parse(t.brand || '{}');
@@ -691,7 +701,7 @@ app.patch('/api/team', requireRole('admin'), (req, res) => {
   const fresh = refreshCurrentTeam();
   if (timezone) digestChanged(t.id);
   broadcast('team:updated', teamPublic(fresh));
-  res.json({ ...teamPublic(fresh), invite_code: fresh.invite_code });
+  res.json({ ...teamPublic(fresh), ...(fresh.kind === 'team' ? { invite_code: fresh.invite_code } : {}) });
 });
 
 // ---- the team's working days and holidays (India: many teams work Monday to Saturday) -----------------------
@@ -761,6 +771,7 @@ app.post('/api/team/starter', requireRole('admin', 'manager'), (req, res) => {
 /** Leave this team. The last admin must hand over first (or delete the team). */
 app.post('/api/team/leave', (req, res) => {
   const t = currentTeam();
+  if (t.kind === 'personal') return bad(res, 'Switch workspaces to close your Personal space', 403);
   const admins = db.prepare("SELECT COUNT(*) c FROM users WHERE role = 'admin' AND active = 1 AND id <> ?").get(req.user.id).c;
   const others = db.prepare('SELECT COUNT(*) c FROM users WHERE active = 1 AND id <> ?').get(req.user.id).c;
   if (req.user.role === 'admin' && !admins && others) return bad(res, 'Make someone else an admin before you leave, so the team is not left without one');
