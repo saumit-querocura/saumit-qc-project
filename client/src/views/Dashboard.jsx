@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { fmtMinutes, STATUSES, timeAgo } from '../lib.js';
+import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
 import { DueChip } from '../components/tasks.jsx';
 import { describeActivity } from '../components/TaskDrawer.jsx';
 import { Avatar, Icon, PriorityBadge } from '../components/ui.jsx';
@@ -48,7 +49,7 @@ export default function Dashboard({ onQuickAdd }) {
                 <PriorityBadge priority={t.priority} showLabel={false} />
                 <span className="t">{t.title}</span>
                 {projects[t.project_id] && <span className="hint">{projects[t.project_id].name}</span>}
-                <DueChip task={t} />
+                <DueChip task={t} /> <TaskRiskBadge task={t} />
               </div>
             )) : <div className="empty"><b>You're all caught up</b>Nothing is assigned to you right now.</div>}
           </div>

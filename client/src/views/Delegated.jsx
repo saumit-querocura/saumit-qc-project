@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { dueInfo, sortTasks, timeAgo } from '../lib.js';
+import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
 import { DueChip } from '../components/tasks.jsx';
 import { Avatar, Icon, PriorityBadge, StatusPill } from '../components/ui.jsx';
 import { NudgeButton, useWorkload } from '../components/assign.jsx';
@@ -76,7 +77,7 @@ export default function Delegated({ onQuickAdd }) {
                     <span className="dl-meta">
                       {a.state === 'pending' && t.status !== 'done' ? <span className="tag warn">Waiting to accept · sent {timeAgo(a.assigned_at)}</span> : <StatusPill status={t.status} />}
                       {t.is_blocked && <span className="tag danger"><Icon name="lock" size={11} /> Blocked</span>}
-                      <DueChip task={t} />
+                      <DueChip task={t} /> <TaskRiskBadge task={t} />
                       {t.deadline_changes > 0 && t.status !== 'done' && <span className="moved-badge" title="Open the task to see who moved it and why"><Icon name="calendar" size={10} />deadline moved{t.deadline_changes > 1 ? ` ×${t.deadline_changes}` : ''}</span>}
                     </span>
                     {t.status !== 'done' && t.progress_pct > 0 && <span className="plan-progress" title={`${t.progress_pct}% done`}><i style={{ width: `${t.progress_pct}%` }} /></span>}

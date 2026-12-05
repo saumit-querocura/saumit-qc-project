@@ -107,3 +107,65 @@ test('Personal Premium opens real insight deadlines and Free keeps basic Insight
   await expect(page.getByRole('heading', { name: 'My focus' })).toBeVisible();
   await expect(cards).toHaveCount(0);
 });
+
+test('Free workspaces show canonical schedule risk, missing dates and completed states across tasks', async ({ page, request }) => {
+  const registered = await request.post(base + '/api/auth/register', { data: {
+    name: 'Task Risk Owner', email: 'task-risk-owner@example.test', password: 'violet willow copper',
+  } });
+  expect(registered.status()).toBe(201);
+  const owner = await registered.json();
+  const auth = { Authorization: 'Bearer ' + owner.token };
+  const { team } = await (await request.post(base + '/api/teams/personal', { headers: auth, data: { timezone: 'UTC' } })).json();
+  const headers = { ...auth, 'X-Team': String(team.id) };
+  const now = Date.now();
+  const day = (offset) => new Date(now + offset * 86400000).toISOString().slice(0, 10);
+  const create = async (data) => {
+    const result = await request.post(base + '/api/tasks', { headers, data });
+    expect(result.status()).toBe(201);
+    return result.json();
+  };
+  const pressure = await create({ title: 'Risky rehearsal', status: 'todo', start_date: day(-24), due_date: day(4) });
+  const safe = await create({ title: 'Later activity', start_date: day(4), due_date: day(6) });
+  const noDates = await create({ title: 'No schedule yet' });
+  const done = await create({ title: 'Past milestone', status: 'done', due_date: day(-4) });
+  const late = await create({ title: 'Late assignment', start_date: day(-6), due_date: day(-4) });
+  expect(pressure.risk_score).toBeGreaterThan(80);
+  expect(safe.risk_score).toBe(0);
+  expect(late.risk_score).toBe(100);
+  expect((await request.get(base + '/api/personal-insights', { headers })).status()).toBe(403);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem('qc.theme', 'dark'));
+  await openWorkspace(page, owner, team);
+  await page.getByRole('button', { name: 'Team board See work across this team' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  const board = page.locator('.board');
+  const label = (task) => board.locator(`[data-task="${task.id}"] .task-risk-badge`);
+  await expect(label(pressure)).toHaveText(/Risk 8[0-9](\.\d)?%/);
+  await expect(label(pressure)).toHaveAttribute('data-risk-tone', 'critical');
+  await expect(label(safe)).toHaveText('Risk 0%');
+  await expect(label(noDates)).toHaveText('Risk: no due date');
+  await expect(label(done)).toHaveText('Completed');
+  await expect(label(late)).toHaveText('Risk 100%');
+  await expect(label(late)).toHaveAttribute('data-risk-tone', 'overdue');
+  const rgb = (style) => style.match(/\d+/g).map(Number);
+  const luminance = (s) => rgb(s).map((v) => v / 255).reduce((sum, v, i) => {
+    const linear = v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    return sum + linear * [0.2126, 0.7152, 0.0722][i];
+  }, 0);
+  for (const task of [pressure, safe, noDates, late]) {
+    const pair = await label(task).evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [style.color, style.backgroundColor];
+    });
+    const [a, b] = pair.map(luminance);
+    expect((Math.max(a, b) + .05) / (Math.min(a, b) + .05)).toBeGreaterThanOrEqual(4.5);
+  }
+  await board.getByRole('button', { name: pressure.title, exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: 'Task Risky rehearsal' });
+  await expect(drawer.getByText(/not a failure probability/)).toBeVisible();
+  await drawer.getByRole('button', { name: /^Close/ }).click();
+  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'List' }).click();
+  await expect(page.getByRole('row').filter({ hasText: noDates.title })).toContainText('Risk: no due date');
+  await expect(page.getByRole('row').filter({ hasText: done.title })).toContainText('Completed');
+});

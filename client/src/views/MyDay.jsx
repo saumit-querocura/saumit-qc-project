@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { useDailyProgress } from './Home.jsx';
 import { dueInfo, fmtMinutes, PRIORITY, sortTasks, todayStr } from '../lib.js';
+import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
 import { DueChip } from '../components/tasks.jsx';
 import { Check, Icon, PriorityBadge } from '../components/ui.jsx';
 import { setFlag } from '../achievements.js';
@@ -91,7 +92,6 @@ export default function MyDay() {
           {items === null ? <div className="skeleton-list">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div> : planned.length ? (
             <ul className="plan-list">
               {planned.map(({ task: t, carried }, i) => {
-                const d = dueInfo(t);
                 return (
                   <li key={t.id} draggable className={`plan-item ${t.status === 'done' ? 'done' : ''} ${drag === t.id ? 'dragging' : ''}`} style={{ '--p': PRIORITY[t.priority].color }}
                     onDragStart={() => setDrag(t.id)} onDragEnd={() => setDrag(null)} onDragOver={(e) => e.preventDefault()} onDrop={() => drop(t.id)}
@@ -103,7 +103,7 @@ export default function MyDay() {
                       <span className="plan-title">{t.title}</span>
                       <span className="plan-meta">
                         {carried && <span className="tag">↻ from yesterday</span>}
-                        {d && <DueChip task={t} />}
+                        <DueChip task={t} /><TaskRiskBadge task={t} />
                         {projects[t.project_id] && <span className="tag plain"><i className="dot" style={{ background: projects[t.project_id].color }} />{projects[t.project_id].name}</span>}
                         {t.estimate_hours ? <span className="tag plain"><Icon name="clock" size={11} /> {t.estimate_hours}h{t.tracked_minutes ? ` · ${fmtMinutes(t.tracked_minutes)} done` : ''}</span> : null}
                         {t.status !== 'done' && movedToday.has(t.id) && <span className="tag accent">↑ moved forward today</span>}
@@ -138,6 +138,7 @@ export default function MyDay() {
                 <button className="add-btn" onClick={() => add(t.id)} title="Add to today"><Icon name="plus" size={14} stroke={2.6} /></button>
                 <div onClick={() => setOpenTaskId(t.id)} className="sg-body">
                   <span className="sg-title">{t.title}</span>
+                  <TaskRiskBadge task={t} />
                   {reason && <span className={`sg-reason ${/Overdue|Urgent/.test(reason) ? 'hot' : ''}`}>{reason}</span>}
                 </div>
                 <PriorityBadge priority={t.priority} showLabel={false} />

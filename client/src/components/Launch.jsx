@@ -16,6 +16,12 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.19': [
+    ['tag', 'Choose your plan directly in Settings → Plans & access'],
+    ['home', 'See how Agram works and compare all seven plans from the redesigned homepage'],
+    ['activity', 'See the schedule-risk score on your tasks without opening Insights'],
+    ['calendar', 'A clearer way to schedule and review events'],
+  ],
   '2.17.18': [
     ['tag', 'Choose and change your Agram plan free during early access'],
     ['lock', 'Student early access requires no proof; your sign-in protection stays on'],

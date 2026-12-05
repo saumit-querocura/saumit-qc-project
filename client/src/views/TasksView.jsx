@@ -15,6 +15,7 @@ function dueBucket(t) {
   if (t.due_date <= addDays(today, 7)) return 'week';
   return 'later';
 }
+import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
 import { DueChip, FilterBar, TaskCard } from '../components/tasks.jsx';
 import { Avatar, AvatarStack, Check, Icon, LabelChip, PriorityBadge, StatusPill } from '../components/ui.jsx';
 import { SaveViewModal } from '../components/organize.jsx';
@@ -199,6 +200,7 @@ function ListView({ tasks, filters, setFilters, defaultGroup }) {
                         {t.is_blocked && <span className="chip blocked"><Icon name="lock" size={11} /> Blocked</span>}
                         {t.label_ids.slice(0, 3).map((id) => <LabelChip key={id} label={labels[id]} />)}
                       </div>
+                      <div className="task-list-risk"><TaskRiskBadge task={t} /></div>
                     </td>
                     <td><StatusPill status={t.status} /></td>
                     <td><PriorityBadge priority={t.priority} /></td>
@@ -313,11 +315,11 @@ function CalendarView({ tasks, onQuickAdd }) {
               {holidayOn(calendar, d) && <span className="hol-tag" title={holidayOn(calendar, d).name}>🎉 {holidayOn(calendar, d).name}</span>}
               {items.slice(0, 4).map((t) => (
                 <button
-                  type="button" key={t.id} className={`ev ${t.status === 'done' ? 'done' : ''}`} draggable
+                  type="button" key={t.id} className={`ev task-cal-event ${t.status === 'done' ? 'done' : ''}`} draggable
                   style={{ '--c': projects[t.project_id]?.color || PRIORITY[t.priority].color }}
                   onDragStart={(e) => e.dataTransfer.setData('text/plain', String(t.id))}
                   onClick={() => setOpenTaskId(t.id)} onDoubleClick={(e) => e.stopPropagation()} title={t.title}
-                >{t.title}</button>
+                ><span className="task-cal-title">{t.title}</span><TaskRiskBadge task={t} compact /></button>
               ))}
               {dayEvents.slice(0, 2).map((event) => <div key={`event-${event.id}`} className="ev calendar-event" title={`${event.starts_at.slice(11, 16)} ${event.title}`}>{event.starts_at.slice(11, 16)} {event.title}</div>)}
               {items.length > 4 && <span className="more">+{items.length - 4} more</span>}
@@ -431,6 +433,7 @@ function Timeline({ tasks }) {
                   <button type="button" className="tl-label-col" onClick={() => setOpenTaskId(t.id)} title={t.title}>
                     <StatusDot status={t.status} />
                     <span className={`tl-title ${t.status === 'done' ? 'done' : ''}`}>{t.title}</span>
+                    <TaskRiskBadge task={t} compact />
                     {t.assignee_ids[0] && <Avatar user={users[t.assignee_ids[0]]} size={20} />}
                   </button>
                   <div className="tl-track">

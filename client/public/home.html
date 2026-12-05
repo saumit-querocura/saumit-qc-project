@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agram: tasks, chat, calls and notebooks for teams in India</title>
-<meta name="description" content="Agram brings your team's tasks, chat, video calls and notebooks into one fast, private app. Works in Hindi and English, offline, on Windows and in any browser.">
+<meta name="description" content="Agram brings your team's tasks, chat, video calls and notebooks into one fast, private app. Use Agram in Hindi or English, on Windows, Android and the web.">
 <link rel="canonical" href="https://agram.querocura.com/">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#071f48">
@@ -33,6 +33,7 @@
 <link rel="preload" href="/site/fonts/manrope-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/site/img/board.webp?v=studio2" as="image" type="image/webp" fetchpriority="high">
 <link rel="stylesheet" href="/site/site.css?v=studio2">
+<link rel="stylesheet" href="/site/home.css?v=orbit1">
 <script src="/site/site.js?v=studio2" defer></script>
 
 <script type="application/ld+json">
@@ -59,7 +60,7 @@
       "@type": "SoftwareApplication",
       "@id": "https://agram.querocura.com/#app",
       "name": "Agram",
-      "description": "Tasks, chat, video calls and notebooks for teams, in one app. Works in Hindi and English, offline, on Windows and in any browser.",
+      "description": "Tasks, chat, video calls and notebooks for teams, in one app. Use Agram in Hindi or English, on Windows, Android and the web.",
       "url": "https://agram.querocura.com/",
       "applicationCategory": "BusinessApplication",
       "applicationSubCategory": "Team collaboration",
@@ -89,10 +90,10 @@
       "@id": "https://agram.querocura.com/#faq",
       "mainEntity": [
         { "@type": "Question", "name": "Does Agram work in Hindi?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Everyone can choose Hindi or English for the interface in Settings, and voice typing understands both Hindi and Indian English." } },
-        { "@type": "Question", "name": "Can my team use Agram on phones?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Agram works in any modern phone browser and can be added to the home screen like an app, with notifications for messages, tasks and calls." } },
+        { "@type": "Question", "name": "Can my team use Agram on phones?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Use Agram in your phone browser or get the Android app from our download page. Browser notifications depend on your device and permissions." } },
         { "@type": "Question", "name": "Does Agram work without internet?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Agram keeps a copy of your team's work on your device, so it opens offline. Changes you make offline are sent automatically when the connection is back." } },
         { "@type": "Question", "name": "Will video calls work from an office network?", "acceptedAnswer": { "@type": "Answer", "text": "Calls connect directly when they can. When an office firewall or mobile network blocks that, Agram routes the call through a relay, including over port 443, which most firewalls allow." } },
-        { "@type": "Question", "name": "How is our data protected?", "acceptedAnswer": { "@type": "Answer", "text": "Two-step sign-in, a list of signed-in devices, an audit log for admins, uploaded files encrypted on the server with AES-256-GCM, and notebook pages you can lock with end-to-end encryption. People can download or delete their data at any time, in line with India's DPDP Act." } },
+        { "@type": "Question", "name": "How is our data protected?", "acceptedAnswer": { "@type": "Answer", "text": "Two-step sign-in, a list of signed-in devices, an audit log for admins, uploaded files encrypted on the server with AES-256-GCM, and notebook pages you can lock with end-to-end encryption. People can download or delete their data at any time." } },
         { "@type": "Question", "name": "Can Agram remind people before a deadline?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. On any task with a due date, choose reminders 4 hours, 1 hour, 30 minutes or 5 minutes before it, or any mix. Everyone assigned gets them in Agram and as phone and computer notifications. Move the deadline and the reminders move with it." } },
         { "@type": "Question", "name": "How do I invite my team?", "acceptedAnswer": { "@type": "Answer", "text": "Create a team and share its invite link by email or WhatsApp. People join in a minute, and admins choose who can manage tasks and settings." } }
       ]
@@ -101,7 +102,7 @@
 }
 </script>
 </head>
-<body class="landing">
+<body class="landing home-orbit">
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="nav" id="top">
@@ -113,10 +114,8 @@
     <nav class="nav-links" aria-label="Main">
       <a href="#features">Features</a>
       <a href="#day">How it works</a>
-      <a href="#india">Made for India</a>
-      <a href="#pricing">Pricing</a>
-      <a href="#security">Security</a>
-      <a href="#faq">FAQ</a>
+      <a href="#pricing">Plans</a>
+      <a href="#download">Download</a>
     </nav>
     <div class="nav-cta">
       <a class="btn sign-in" href="/app">Sign in</a>
@@ -125,45 +124,28 @@
     </div>
   </div>
   <div class="mobile-menu" id="mobile-menu" hidden>
-    <a href="#features">Features</a><a href="#day">How it works</a><a href="#india">Made for India</a><a href="#pricing">Pricing</a><a href="#security">Security</a><a href="#faq">FAQ</a>
+    <a href="#features">Features</a><a href="#day">How it works</a><a href="#pricing">Plans</a><a href="#download">Download</a>
     <a class="btn primary" href="/app?signup=1">Get started</a>
   </div>
 </header>
 
 <main id="main">
-  <section class="hero wrap" aria-labelledby="hero-title">
+  <section class="hero-stage" aria-labelledby="hero-title">
+    <div class="hero wrap">
     <div class="hero-copy">
-      <p class="hero-index"><span class="brand-stroke" aria-hidden="true"></span> The team workspace by QueroCura</p>
+      <p class="hero-index"><span class="brand-stroke" aria-hidden="true"></span> THE WORKSPACE BY QUEROCURA</p>
       <h1 id="hero-title">Bring everything<br><em>into focus.</em></h1>
       <div class="hero-intro">
-        <p class="lead">Less chasing. More doing. One shared space for the tasks, conversations and ideas that move your team forward.</p>
+        <p class="lead">Plan what’s next, talk it through, and keep the decisions. Tasks, chat, calls and notebooks in one workspace, for you or your whole team.</p>
         <div>
           <div class="hero-cta">
-            <a class="btn primary" href="/app?signup=1">Start your team <span aria-hidden="true">↗</span></a>
-            <a class="btn secondary" href="/app">Open Agram</a>
+            <a class="btn primary" href="/app?signup=1">Get started free <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a>
+            <a class="btn secondary" href="#features">Explore the workspace</a>
           </div>
-          <p class="platforms"><a href="./android.html">Get Agram for Android</a> · Windows &amp; web · English &amp; हिन्दी</p>
+          <p class="platforms"><span aria-hidden="true"></span> Early access is free. No automatic billing.</p>
         </div>
       </div>
     </div>
-    <section class="playground" id="playground" aria-labelledby="play-title" hidden>
-      <div class="play-top">
-        <div><p class="play-kicker"><span aria-hidden="true">✳</span> A little moment of focus</p><h2 id="play-title">Make work move.</h2><p class="play-intro">Try a tiny project. Move the tasks forward and see the whole team come together.</p></div>
-        <div class="play-meter"><div class="play-meter-label"><span>Project progress</span><strong id="play-count">0 / 3 done</strong></div><progress id="play-progress" value="0" max="3" aria-label="Sample project progress">0 of 3</progress></div>
-      </div>
-      <div class="play-board" aria-label="Interactive sample project">
-        <section class="play-column" aria-labelledby="play-todo"><h3 id="play-todo"><i aria-hidden="true"></i> To do <span data-count="0">2</span></h3><div class="play-stack" data-stage="0">
-          <article class="play-task" data-task="brief" data-stage-value="0"><span class="play-tag tag-blue">Planning</span><h4>Shape the launch brief</h4><p>Agree on the big idea.</p><div class="play-task-foot"><span class="play-person"><span class="play-avatar avatar-blue" aria-hidden="true">A</span> Anika</span><button type="button" class="play-move" aria-label="Move Shape the launch brief to In progress">Start <span aria-hidden="true">→</span></button></div></article>
-          <article class="play-task" data-task="design" data-stage-value="0"><span class="play-tag tag-violet">Design</span><h4>Sketch the landing page</h4><p>Make the first impression count.</p><div class="play-task-foot"><span class="play-person"><span class="play-avatar avatar-violet" aria-hidden="true">R</span> Ravi</span><button type="button" class="play-move" aria-label="Move Sketch the landing page to In progress">Start <span aria-hidden="true">→</span></button></div></article>
-        </div><p class="play-empty" hidden>Ready for the next idea.</p></section>
-        <section class="play-column" aria-labelledby="play-doing"><h3 id="play-doing"><i aria-hidden="true"></i> In progress <span data-count="1">1</span></h3><div class="play-stack" data-stage="1">
-          <article class="play-task" data-task="notes" data-stage-value="1"><span class="play-tag tag-cyan">Team</span><h4>Share the meeting notes</h4><p>Keep everyone in the loop.</p><div class="play-task-foot"><span class="play-person"><span class="play-avatar avatar-cyan" aria-hidden="true">M</span> Mira</span><button type="button" class="play-move" aria-label="Move Share the meeting notes to Done">Finish <span aria-hidden="true">✓</span></button></div></article>
-        </div><p class="play-empty" hidden>Room to focus.</p></section>
-        <section class="play-column" aria-labelledby="play-done"><h3 id="play-done"><i aria-hidden="true"></i> Done <span data-count="2">0</span></h3><div class="play-stack" data-stage="2"></div><p class="play-empty">The best part of the day is waiting.</p></section>
-      </div>
-      <div class="play-bottom"><p id="play-status" role="status" aria-live="polite">A small start makes a big difference.</p><button type="button" class="play-reset">Reset demo <span aria-hidden="true">↻</span></button></div>
-      <p class="play-disclaimer">A playful sample, not a live team. Nothing is saved or sent.</p>
-    </section>
     <figure class="board-preview">
       <div class="preview-mast">
         <div class="preview-caption"><span class="preview-dot" aria-hidden="true"></span><span>Agram / Team workspace</span></div>
@@ -175,36 +157,23 @@
       <a class="board-crop" href="/site/img/board.webp?v=studio2" aria-label="Open the full team board preview">
         <img id="hero-img" src="/site/img/board.webp?v=studio2" width="1600" height="1000" fetchpriority="high" alt="Example Agram team board with tasks arranged by status">
       </a>
-      <figcaption><span>Inside the real workspace</span><span>Example workspace · Explore the full preview ↗</span></figcaption>
+      <figcaption><span>The Agram task board</span><span>Example project · Open full preview <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></figcaption>
     </figure>
-    <nav class="hero-foot" aria-label="Explore the workspace"><a href="#p-tasks" data-feature-link="t-tasks">Tasks <span aria-hidden="true">↗</span></a><a href="#p-chat" data-feature-link="t-chat">Conversations <span aria-hidden="true">↗</span></a><a href="#p-notes" data-feature-link="t-notes">Knowledge <span aria-hidden="true">↗</span></a><a href="#p-insights" data-feature-link="t-insights">Team visibility <span aria-hidden="true">↗</span></a></nav>
-  </section>
-
-  <section class="section day-section" id="day" aria-labelledby="day-title">
-    <div class="wrap">
-      <div class="section-intro"><p class="section-number">01 / A day in Agram</p><div><h2 id="day-title">From the first thought<br>to the final handoff.</h2><p class="sub">Follow an everyday piece of work through the workspace, without losing the context along the way.</p></div></div>
-      <div class="day-story">
-        <article class="day-step">
-          <div class="day-copy"><p class="step-index">01 / Plan</p><h3>Begin with clarity.</h3><p>Review new assignments, choose what matters today and see what needs attention.</p><a href="#p-tasks" data-feature-link="t-tasks">Explore task management <span aria-hidden="true">↗</span></a></div>
-          <figure><img src="/site/img/home.webp?v=studio2" width="1600" height="1000" loading="lazy" decoding="async" alt="Example Agram Home screen showing daily tasks and upcoming work"></figure>
-        </article>
-        <article class="day-step">
-          <div class="day-copy"><p class="step-index">02 / Discuss</p><h3>Keep the conversation close.</h3><p>Share files, talk with the team or turn a message into a task when it becomes actionable.</p><a href="#p-chat" data-feature-link="t-chat">Explore messaging <span aria-hidden="true">↗</span></a></div>
-          <figure><img src="/site/img/chat.webp?v=studio2" width="1600" height="1000" loading="lazy" decoding="async" alt="Example team conversation in Agram"></figure>
-        </article>
-        <article class="day-step">
-          <div class="day-copy"><p class="step-index">03 / Remember</p><h3>Leave a record worth keeping.</h3><p>Capture decisions in a shared notebook, with checklists and version history for the next person.</p><a href="#p-notes" data-feature-link="t-notes">Explore notebooks <span aria-hidden="true">↗</span></a></div>
-          <figure><img src="/site/img/notebook.webp?v=studio2" width="1600" height="1000" loading="lazy" decoding="async" alt="Example collaborative notebook in Agram"></figure>
-        </article>
-      </div>
     </div>
   </section>
+
+  <nav class="hero-foot wrap" aria-label="Explore the workspace">
+    <a href="#p-tasks" data-feature-link="t-tasks"><span class="orbit-link-label"><small aria-hidden="true">01 / PLAN</small> Tasks</span><svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a>
+    <a href="#p-chat" data-feature-link="t-chat"><span class="orbit-link-label"><small aria-hidden="true">02 / CONNECT</small> Conversations</span><svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a>
+    <a href="#p-notes" data-feature-link="t-notes"><span class="orbit-link-label"><small aria-hidden="true">03 / KEEP</small> Notebooks</span><svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a>
+    <a href="#p-insights" data-feature-link="t-insights"><span class="orbit-link-label"><small aria-hidden="true">04 / SEE</small> Insights</span><svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a>
+  </nav>
 
   <!-- FEATURES -->
   <section class="section" id="features">
     <div class="wrap">
 
-      <div class="section-intro"><p class="section-number">02 / The toolkit</p><div><h2>One workspace.<br>Different ways to work.</h2><p class="sub">Explore the tools your team uses every day.</p></div></div>
+      <div class="section-intro"><p class="section-number">01 / The toolkit</p><div><h2>One workspace.<br>Different ways to work.</h2><p class="sub">Explore the tools your team uses every day.</p></div></div>
 
       <div class="tabs" data-tabs>
         <div class="tablist" role="tablist" aria-label="Features">
@@ -232,11 +201,11 @@
         <div class="panel" role="tabpanel" id="p-chat" aria-labelledby="t-chat">
           <div class="panel-text">
             <h3>Chat and calls, right next to the work</h3>
-            <p>Group chats and direct messages with reactions, files and @mentions. Start a voice or video call from any chat, share your screen, and it connects even through strict office networks.</p>
+            <p>Group chats and direct messages with reactions, files and @mentions. Start a voice or video call from any chat, share your screen, with relay support for restricted office networks.</p>
             <ul class="ticks">
               <li>HD video, a data saver for mobile networks, screen sharing</li>
               <li>Voice typing in Hindi and Indian English</li>
-              <li>Notifications for messages and calls, even when Agram is closed</li>
+              <li>Message and call notifications on supported devices</li>
               <li>Search across every chat, task and file</li>
             </ul>
           </div>
@@ -274,15 +243,56 @@
     </div>
   </section>
 
+  <section class="section day-section" id="day" aria-labelledby="day-title">
+    <div class="wrap">
+      <div class="section-intro"><p class="section-number">02 / A day in Agram</p><div><h2 id="day-title">From the first thought<br>to the final handoff.</h2><p class="sub">Follow an everyday piece of work through the workspace, without losing the context along the way.</p></div></div>
+      <div class="day-story">
+        <article class="day-step">
+          <div class="day-copy"><p class="step-index">01 / Plan</p><h3>Begin with clarity.</h3><p>Review new assignments, choose what matters today and see what needs attention.</p><a href="#p-tasks" data-feature-link="t-tasks">Explore task management <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></div>
+          <figure><img src="/site/img/home.webp?v=studio2" width="1600" height="1000" loading="lazy" decoding="async" alt="Example Agram Home screen showing daily tasks and upcoming work"></figure>
+        </article>
+        <article class="day-step">
+          <div class="day-copy"><p class="step-index">02 / Discuss</p><h3>Keep the conversation close.</h3><p>Share files, talk with the team or turn a message into a task when it becomes actionable.</p><a href="#p-chat" data-feature-link="t-chat">Explore messaging <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></div>
+          <figure><img src="/site/img/chat.webp?v=studio2" width="1600" height="1000" loading="lazy" decoding="async" alt="Example team conversation in Agram"></figure>
+        </article>
+        <article class="day-step">
+          <div class="day-copy"><p class="step-index">03 / Remember</p><h3>Leave a record worth keeping.</h3><p>Capture decisions in a shared notebook, with checklists and version history for the next person.</p><a href="#p-notes" data-feature-link="t-notes">Explore notebooks <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></div>
+          <figure><img src="/site/img/notebook.webp?v=studio2" width="1600" height="1000" loading="lazy" decoding="async" alt="Example collaborative notebook in Agram"></figure>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <div class="demo-stage wrap">
+    <section class="playground" id="playground" aria-labelledby="play-title" hidden>
+      <div class="play-top">
+        <div><p class="play-kicker"><span aria-hidden="true">✳</span> A little moment of focus</p><h2 id="play-title">Make work move.</h2><p class="play-intro">Try a tiny project. Move the tasks forward and see the whole team come together.</p></div>
+        <div class="play-meter"><div class="play-meter-label"><span>Project progress</span><strong id="play-count">0 / 3 done</strong></div><progress id="play-progress" value="0" max="3" aria-label="Sample project progress">0 of 3</progress></div>
+      </div>
+      <div class="play-board" aria-label="Interactive sample project">
+        <section class="play-column" aria-labelledby="play-todo"><h3 id="play-todo"><i aria-hidden="true"></i> To do <span data-count="0">2</span></h3><div class="play-stack" data-stage="0">
+          <article class="play-task" data-task="brief" data-stage-value="0"><span class="play-tag tag-blue">Planning</span><h4>Shape the launch brief</h4><p>Agree on the big idea.</p><div class="play-task-foot"><span class="play-person"><span class="play-avatar avatar-blue" aria-hidden="true">A</span> Anika</span><button type="button" class="play-move" aria-label="Move Shape the launch brief to In progress">Start <span aria-hidden="true">→</span></button></div></article>
+          <article class="play-task" data-task="design" data-stage-value="0"><span class="play-tag tag-violet">Design</span><h4>Sketch the landing page</h4><p>Make the first impression count.</p><div class="play-task-foot"><span class="play-person"><span class="play-avatar avatar-violet" aria-hidden="true">R</span> Ravi</span><button type="button" class="play-move" aria-label="Move Sketch the landing page to In progress">Start <span aria-hidden="true">→</span></button></div></article>
+        </div><p class="play-empty" hidden>Ready for the next idea.</p></section>
+        <section class="play-column" aria-labelledby="play-doing"><h3 id="play-doing"><i aria-hidden="true"></i> In progress <span data-count="1">1</span></h3><div class="play-stack" data-stage="1">
+          <article class="play-task" data-task="notes" data-stage-value="1"><span class="play-tag tag-cyan">Team</span><h4>Share the meeting notes</h4><p>Keep everyone in the loop.</p><div class="play-task-foot"><span class="play-person"><span class="play-avatar avatar-cyan" aria-hidden="true">M</span> Mira</span><button type="button" class="play-move" aria-label="Move Share the meeting notes to Done">Finish <span aria-hidden="true">✓</span></button></div></article>
+        </div><p class="play-empty" hidden>Room to focus.</p></section>
+        <section class="play-column" aria-labelledby="play-done"><h3 id="play-done"><i aria-hidden="true"></i> Done <span data-count="2">0</span></h3><div class="play-stack" data-stage="2"></div><p class="play-empty">The best part of the day is waiting.</p></section>
+      </div>
+      <div class="play-bottom"><p id="play-status" role="status" aria-live="polite">A small start makes a big difference.</p><button type="button" class="play-reset">Reset demo <span aria-hidden="true">↻</span></button></div>
+      <p class="play-disclaimer">A playful sample, not a live team. Nothing is saved or sent.</p>
+    </section>
+  </div>
+
   <!-- WHAT'S NEW -->
   <section class="section news" id="new" aria-labelledby="new-h">
     <div class="wrap">
 
       <div class="section-intro"><p class="section-number">03 / Product journal</p><div><h2 id="new-h">Always getting better.</h2><p class="sub">Recent improvements to the way Agram works. Updates are available through the Windows app and your team server.</p></div></div>
       <div class="grid news-grid">
-        <article class="card news-card"><h3>Reminders before a deadline</h3><p>Pick 4 hours, 1 hour, 30 minutes or 5 minutes before, in any mix. Everyone assigned is reminded on their phone and computer, and the reminders follow the deadline if it moves.</p></article>
-        <article class="card news-card"><h3>Calls that connect from anywhere</h3><p>Several call relays at once, with automatic switch-over, a privacy option that routes every call through the relay, and a one-click test that says exactly what's wrong.</p></article>
-        <article class="card news-card"><h3>Privacy from the first click</h3><p>Visitors never see your team's name, a named Grievance Officer answers within 30 days, and task lists now fit every phone screen.</p></article>
+        <article class="card news-card"><p class="journal-tag">01 / PERSONAL</p><h3>Know why a deadline is at risk</h3><p>Personal Insights explains what puts a task at risk, including overdue work, missing estimates and progress lagging behind the time available.</p></article>
+        <article class="card news-card"><p class="journal-tag">02 / MESSAGES</p><h3>Make each chat yours</h3><p>Try Agram Orbit, pick another wallpaper or keep it plain. Chat backgrounds respect high contrast mode.</p></article>
+        <article class="card news-card"><p class="journal-tag">03 / EARLY ACCESS</p><h3>Switch plans in Settings</h3><p>Choose your personal plan under Plans &amp; access. Workspace admins can choose a plan for their workspace, with no automatic billing.</p></article>
       </div>
     </div>
   </section>
@@ -335,7 +345,7 @@
         <article class="card glass"><h3>Encrypted files</h3><p>Every uploaded file is encrypted on the server with AES-256-GCM, and backups are encrypted before they leave it.</p></article>
         <article class="card glass"><h3>Locked pages</h3><p>Lock a notebook page with a passphrase. It's encrypted on your device, so not even the server can read it.</p></article>
         <article class="card glass"><h3>Devices &amp; audit log</h3><p>See and sign out signed-in devices, get an email on a new sign-in, and let admins review every security change.</p></article>
-        <article class="card glass"><h3>DPDP Act ready</h3><p>Download all your data or delete your account at any time. A named Grievance Officer answers within 30 days.</p></article>
+        <article class="card glass"><h3>Control your data</h3><p>Export your data or delete your account in Settings. See the <a href="/privacy.html">privacy policy</a> for details.</p></article>
         <article class="card glass"><h3>Signed updates</h3><p>The Windows app checks every update's digital signature before installing it.</p></article>
       </div>
       <p class="fine"><a href="/privacy.html">Read our privacy policy</a></p>
@@ -368,10 +378,10 @@
     <div class="wrap narrow">
       <h2>Common questions</h2>
       <details><summary>Does Agram work in Hindi?</summary><p>Yes. Everyone can choose Hindi or English for the interface in Settings, and voice typing understands both Hindi and Indian English.</p></details>
-      <details><summary>Can my team use Agram on phones?</summary><p>Yes. Agram works in any modern phone browser and can be added to the home screen like an app, with notifications for messages, tasks and calls.</p></details>
+      <details><summary>Can my team use Agram on phones?</summary><p>Yes. Use Agram in your phone browser or <a href="./android.html">get the Android app</a>. Browser notifications depend on your device and permissions.</p></details>
       <details><summary>Does Agram work without internet?</summary><p>Yes. Agram keeps a copy of your team's work on your device, so it opens offline. Changes you make offline are sent automatically when the connection is back.</p></details>
       <details><summary>Will video calls work from an office network?</summary><p>Calls connect directly when they can. When an office firewall or mobile network blocks that, Agram routes the call through a relay, including over port 443, which most firewalls allow.</p></details>
-      <details><summary>How is our data protected?</summary><p>Two-step sign-in, a list of signed-in devices, an audit log for admins, uploaded files encrypted on the server with AES-256-GCM, and notebook pages you can lock with end-to-end encryption. People can download or delete their data at any time, in line with India's DPDP Act.</p></details>
+      <details><summary>How is our data protected?</summary><p>Two-step sign-in, a list of signed-in devices, an audit log for admins, uploaded files encrypted on the server with AES-256-GCM, and notebook pages you can lock with end-to-end encryption. People can download or delete their data at any time.</p></details>
       <details><summary>Can Agram remind people before a deadline?</summary><p>Yes. On any task with a due date, choose reminders 4 hours, 1 hour, 30 minutes or 5 minutes before it, or any mix. Everyone assigned gets them in Agram and as phone and computer notifications. Move the deadline and the reminders move with it.</p></details>
       <details><summary>How do I invite my team?</summary><p>Create a team and share its invite link by email or WhatsApp. People join in a minute, and admins choose who can manage tasks and settings.</p></details>
     </div>
@@ -381,40 +391,34 @@
   <section class="pricing-section section" id="pricing" aria-labelledby="pricing-title">
     <div class="wrap">
       <div class="pricing-heading">
-        <div><p class="kicker">Agram for every kind of momentum</p><h2 id="pricing-title">Find your way to <em>work beautifully.</em></h2><p>Explore seven plans, from free personal planning to dedicated enterprise options.</p></div>
-        <span class="pricing-status"><span aria-hidden="true"></span> Temporarily free for a limited time</span>
+        <div><p class="kicker">05 / A plan that fits</p><h2 id="pricing-title">Your pace. <em>Your plan.</em></h2><p>Start on your own or bring the whole team. Explore what each plan includes, then choose in Agram.</p></div>
+        <span class="pricing-status"><span aria-hidden="true"></span> Free during early access</span>
       </div>
-      <div class="pricing-grid">
-        <article class="pricing-card pricing-students">
-          <div class="pricing-card-top"><span class="pricing-number">01 / LEARN</span><span class="pricing-mark" aria-hidden="true">✳</span></div>
-          <div class="pricing-card-body"><p class="pricing-eyebrow">For the curious minds</p><h3>Agram for<br>Students</h3><p>Give ideas, deadlines and group projects one bright place to grow.</p></div>
-          <div class="pricing-card-foot"><span>₹0 for verified students</span><span class="pricing-arrow" aria-hidden="true">↗</span></div>
+      <div class="plan-overview">
+        <article class="plan-path">
+          <p class="journal-tag">01 / PERSONAL WORKSPACE</p>
+          <h3>Find your own rhythm.</h3><p>From everyday planning and schoolwork to a private workspace with deeper insights.</p>
+          <ul aria-label="Personal plans"><li><a href="/pricing.html#free">Free <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></li><li><a href="/pricing.html#student">Student <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></li><li><a href="/pricing.html#premium">Personal Premium <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></li></ul>
         </article>
-        <article class="pricing-card pricing-teams">
-          <div class="pricing-card-top"><span class="pricing-number">02 / CREATE</span><span class="pricing-mark" aria-hidden="true">✦</span></div>
-          <div class="pricing-card-body"><p class="pricing-eyebrow">For the close-knit crew</p><h3>Agram for<br>Teams</h3><p>Keep the conversation, the plan and the next step together.</p></div>
-          <div class="pricing-card-foot"><span>Reference price: from ₹149 / seat / month</span><span class="pricing-arrow" aria-hidden="true">↗</span></div>
-        </article>
-        <article class="pricing-card pricing-business">
-          <div class="pricing-card-top"><span class="pricing-number">03 / GROW</span><span class="pricing-mark" aria-hidden="true">✳</span></div>
-          <div class="pricing-card-body"><p class="pricing-eyebrow">For the bigger picture</p><h3>Agram for<br>Business</h3><p>Bring people and priorities into view as your work grows.</p></div>
-          <div class="pricing-card-foot"><span>Reference price: ₹399 / seat / month</span><span class="pricing-arrow" aria-hidden="true">↗</span></div>
+        <article class="plan-path">
+          <p class="journal-tag">02 / TEAM WORKSPACE</p>
+          <h3>Bring everyone into focus.</h3><p>Start with shared tasks and chats, then add tools for planning and managing more complex work.</p>
+          <ul aria-label="Workspace plans"><li><a href="/pricing.html#teams">Teams <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></li><li><a href="/pricing.html#pro">Teams Pro <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></li><li><a href="/pricing.html#business">Business <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></li><li><a href="/pricing.html#enterprise">Enterprise <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></li></ul>
         </article>
       </div>
-      <p class="pricing-note">Available features are free during early access. No automatic billing. <a href="/pricing.html">Compare all seven plans <span aria-hidden="true">↗</span></a></p>
+      <p class="pricing-note">Available features are temporarily free. Student requires no proof during early access. No automatic billing. <a href="/pricing.html#compare">Compare all seven plans <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a></p>
     </div>
   </section>
 
   <!-- CTA -->
-  <section class="cta">
+  <section class="cta" id="download" aria-labelledby="download-title">
     <div class="wrap cta-in">
-      <h2>Good work starts<br>with a little focus.</h2>
-      <p>Create your workspace. Invite your people. Make it yours.</p>
-      <div class="hero-cta center">
-        <a class="btn primary" href="/app?signup=1">Start your team</a>
-        <a class="btn secondary" href="https://github.com/saumit-querocura/saumit-qc-project/releases/latest/download/Agram-Setup.exe" rel="nofollow">Download for Windows</a>
-        <a class="btn secondary" href="./android.html">Download for Android</a>
-        <a class="btn secondary" href="./mac.html">macOS downloads</a>
+      <div class="download-heading"><p class="kicker light">06 / TAKE AGRAM WITH YOU</p><h2 id="download-title">Pick up where<br>you left off.</h2><p>Work in your browser or get Agram for your device.</p></div>
+      <div class="download-grid">
+        <a href="/app"><strong>Web</strong><span>Open in your browser <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></a>
+        <a href="https://github.com/saumit-querocura/saumit-qc-project/releases/latest/download/Agram-Setup.exe" rel="nofollow"><strong>Windows</strong><span>Download installer <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></a>
+        <a href="./android.html"><strong>Android</strong><span>View APK download <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></a>
+        <a href="./mac.html"><strong>macOS</strong><span>Check availability <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></a>
       </div>
     </div>
   </section>
@@ -429,7 +433,10 @@
     <nav aria-label="Footer">
       <a href="/app">Sign in</a>
       <a href="/pricing.html">Pricing</a>
-      <a href="./android.html">Android download</a>
+      <a href="#download">Download</a>
+      <a href="#india">Made for India</a>
+      <a href="#security">Security</a>
+      <a href="#faq">FAQ</a>
       <a href="/privacy.html">Privacy policy</a>
       <a href="/terms.html">Terms of service</a>
       <a href="mailto:grievance@querocura.com">Grievance Officer</a>

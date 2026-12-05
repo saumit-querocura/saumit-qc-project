@@ -11,8 +11,11 @@ for (const colorScheme of ['light', 'dark']) {
       await page.goto(url);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Bring everything.*into focus/s);
       await expect(page.locator('.day-step')).toHaveCount(3);
-      await expect(page.locator('.pricing-card')).toHaveCount(3);
-      await expect(page.getByText('Temporarily free for a limited time')).toBeVisible();
+      const plans = page.locator('#pricing');
+      await expect(plans.getByRole('list', { name: 'Personal plans' }).getByRole('link')).toHaveCount(3);
+      await expect(plans.getByRole('list', { name: 'Workspace plans' }).getByRole('link')).toHaveCount(4);
+      await expect(plans.getByText('Free during early access', { exact: true })).toBeVisible();
+      await expect(plans.getByText(/Student requires no proof during early access/)).toBeVisible();
       await page.evaluate(async () => { await document.fonts.ready; });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
       expect(overflow).toBe(false);
@@ -33,6 +36,7 @@ for (const colorScheme of ['light', 'dark']) {
         await expect(menu).toHaveAttribute('aria-expanded', 'true');
         await page.keyboard.press('Escape');
         await expect(menu).toHaveAttribute('aria-expanded', 'false');
+        await expect(menu).toBeFocused();
       }
       expect(errors).toEqual([]);
       if (width === 390 || width === 1440) {
@@ -92,11 +96,11 @@ test('Mac page waits for a matching published installer for each architecture', 
     return route.fulfill({status:200,json:{...valid,assets}});
   });
   await page.goto(url);
-  await expect(page.getByRole('link',{name:'Download for Windows'})).toHaveAttribute('href', /releases\/latest\/download\/Agram-Setup\.exe$/);
+  await expect(page.getByRole('link',{name:/Windows Download installer/})).toHaveAttribute('href', /releases\/latest\/download\/Agram-Setup\.exe$/);
   const load = async (next) => {
     mode = next;
     const checked = page.waitForResponse(endpoint);
-    if (next === 'absent') await page.getByRole('link',{name:'macOS downloads'}).click();
+    if (next === 'absent') await page.getByRole('link',{name:/macOS Check availability/}).click();
     else await page.reload();
     await checked;
   };
@@ -119,7 +123,7 @@ for (const [width, colorScheme] of [[320, 'dark'], [1440, 'light']]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme, reducedMotion: 'reduce' });
     await page.goto(url);
     await page.getByRole('link', { name: /Compare all seven plans/ }).click();
-    await expect(page).toHaveURL(/\/pricing\.html$/);
+    await expect(page).toHaveURL(/\/pricing\.html#compare$/);
     await expect(page.locator('.plan-card')).toHaveCount(7);
     for (const [plan, price] of [['Free Personal','₹0'], ['Student','₹0'], ['Personal Premium','₹99'], ['Teams','₹149'], ['Teams Pro','₹249'], ['Business','₹399'], ['Enterprise','Custom quote']]) {
       await expect(page.getByRole('article', { name: plan, exact: true }).locator('.plan-price strong')).toHaveText(price);

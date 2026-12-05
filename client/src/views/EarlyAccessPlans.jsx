@@ -101,12 +101,15 @@ export function useAccountPlanGate({ authed, secure, teamId }) {
   return { status: state?.status || 'loading', message: state?.message, snapshot: state?.snapshot, retry, accepted };
 }
 
-function PlanChoices({ plans, value, select, name, disabled }) {
+function PlanChoices({ plans, value, select, name, disabled, current, legend = 'Choose a personal plan' }) {
   return <fieldset className="pa-choices" disabled={disabled}>
-    <legend className="sr-only">Choose {name}</legend>
+    <legend className="sr-only">{legend}</legend>
     {plans.map(plan => <label className="pa-choice" key={plan.id}>
       <input type="radio" name={name} value={plan.id} checked={value === plan.id} onChange={() => select(plan.id)} />
-      <span><strong>{plan.name}</strong><small>{INTRO[plan.id]}</small></span>
+      <span>
+        <span className="pa-choice-name"><strong>{plan.name}</strong>{current === plan.id && <span className="pa-saved-marker" aria-hidden="true">Current</span>}</span>
+        <small>{INTRO[plan.id]}</small>
+      </span>
     </label>)}
   </fieldset>;
 }
@@ -171,18 +174,24 @@ function PlanChange({ kind, current, teamId, onSaved }) {
     setError('');
     setStatus('');
     try {
+      const token = getToken(), server = getServerUrl();
       const snapshot = await api(`/plans/${kind}`, { method: 'PATCH', teamId: isWork ? teamId : null, retries: 0, body: { plan: choice } });
+      if (token !== getToken() || server !== getServerUrl()) return;
       if ((isWork ? snapshot.workspace?.plan : snapshot.personal?.plan) !== choice) throw new Error('The server did not confirm your choice. Please try again.');
-      onSaved(snapshot);
+      onSaved(snapshot, kind);
       setStatus('Plan saved.');
     } catch (e) { setError(e.message); }
     finally { setSaving(false); }
   }
   return <details className="pa-change">
-    <summary>{isWork ? 'Change workspace plan' : 'Change personal plan'} <Icon name="down" size={15} /></summary>
+    <summary>
+      <span className="pa-change-mark" aria-hidden="true"><Icon name={isWork ? 'team' : 'user'} size={19} /></span>
+      <span>{isWork ? 'Change workspace plan' : 'Change personal plan'}<small>{isWork ? 'Applies to this workspace' : 'Applies to your account'}</small></span>
+      <Icon name="down" size={16} className="pa-change-arrow" />
+    </summary>
     <form onSubmit={submit} aria-busy={saving}>
       <p>{isWork ? 'The new plan changes which features are available to everyone in this workspace. Saved work isn’t deleted.' : 'This plan follows your account. It doesn’t change your team’s plan or anyone else’s access.'}</p>
-      <PlanChoices plans={plans} value={choice} select={plan => { if (!saving) { setChoice(plan); setError(''); setStatus(''); } }} name={`change-${kind}-plan`} disabled={saving} />
+      <PlanChoices plans={plans} current={value} value={choice} select={plan => { if (!saving) { setChoice(plan); setError(''); setStatus(''); } }} name={`change-${kind}-plan`} disabled={saving} legend={isWork ? 'Choose a workspace plan' : 'Choose a personal plan'} />
       {error && <p role="alert" className="pa-error">{error}</p>}
       <div className="pa-actions">
         <button className="btn" type="submit" disabled={saving || !choice || choice === value}>{saving ? 'Saving…' : isWork ? 'Save workspace plan' : 'Save personal plan'}</button>
@@ -194,10 +203,13 @@ function PlanChange({ kind, current, teamId, onSaved }) {
 
 export function EarlyAccessControls({ scope, team, teamId, isAdmin, onSaved }) {
   if (!scope?.selection?.enabled) return null;
-  return <section className="pa-controls" aria-labelledby="pa-change-title">
-    <div><h2 id="pa-change-title">Manage your plans</h2><p>Changes are free during early access. Planned features are not unlocked by switching.</p></div>
+  return <section className="pa-controls" aria-label="Manage your plans">
+    <p className="pa-controls-note">Available features are free during early access. Switching doesn’t unlock planned features.</p>
     <PlanChange kind="personal" current={scope.personal?.plan} onSaved={onSaved} />
     {isAdmin && team?.kind !== 'personal' && scope.selection.may_change_workspace === true && scope.workspace?.id === teamId &&
       <PlanChange key={teamId} kind="workspace" current={scope.workspace?.plan} teamId={teamId} onSaved={onSaved} />}
+    {team?.kind !== 'personal' && scope.workspace?.kind !== 'personal' && scope.workspace?.id === teamId
+      && !(isAdmin && scope.selection.may_change_workspace === true)
+      && <p className="pa-controls-note"><Icon name="lock" size={15} /> Only workspace admins can change the workspace plan.</p>}
   </section>;
 }
