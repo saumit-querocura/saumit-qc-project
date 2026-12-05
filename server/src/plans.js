@@ -22,7 +22,7 @@ export function personalPlan(userId) {
   const plan = approvedStudent(userId) ? 'student'
     : (accounts.prepare('SELECT plan FROM account_plans WHERE user_id = ?').get(userId)?.plan ?? 'free');
   const premium = plan !== 'free';
-  return { plan, capabilities: { journey: true, timeline: premium, time_tracking: premium, task_dependencies: premium, advanced_repeat: premium } };
+  return { plan, capabilities: { journey: true, timeline: premium, time_tracking: premium, task_dependencies: premium, advanced_repeat: premium, personal_insights: premium } };
 }
 
 export function workspacePlan() {

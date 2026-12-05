@@ -5,6 +5,7 @@ import { DueChip } from '../components/tasks.jsx';
 import { describeActivity } from '../components/TaskDrawer.jsx';
 import { Avatar, Icon, PriorityBadge } from '../components/ui.jsx';
 import WorkloadCapacity from '../components/WorkloadCapacity.jsx';
+import PersonalInsights from '../components/PersonalInsights.jsx';
 
 export default function Dashboard({ onQuickAdd }) {
   const { api, me, users, tasks, projects, setOpenTaskId, setRoute, activity, loadActivity, subscribe, workspacePlan } = useStore();
@@ -30,6 +31,7 @@ export default function Dashboard({ onQuickAdd }) {
 
   return (
     <div className="content">
+      {workspacePlan?.kind === 'personal' && workspacePlan.capabilities?.personal_insights && <PersonalInsights key={workspacePlan.id} teamId={workspacePlan.id} />}
       <div className="stats">
         <Tile label="Open team tasks" value={open} sub={`${total} total`} onClick={() => setRoute({ view: 'all' })} />
         <Tile label="In progress" value={d.byStatus.in_progress || 0} sub={`${d.byStatus.review || 0} in review`} color="var(--amber)" onClick={() => setRoute({ view: 'all' })} />

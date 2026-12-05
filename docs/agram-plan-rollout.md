@@ -72,6 +72,11 @@ Student unlock timeline, adding dependencies, and logging or starting tracked
 time. Downgrading preserves existing earned XP, stored time, and dependencies;
 the owner can stop an existing timer and remove old records.
 
+Personal Premium and verified Student also have private Insights for the last
+7 or 30 local calendar days. Counts and time come from existing completed tasks
+and finished time logs; upcoming and overdue lists point to actual tasks.
+Free Personal keeps its basic Insights and no Personal metric reads team data.
+
 ## Organization features in this release
 
 - Teams Pro, Business, and Enterprise: weekly availability and assigned-estimate
