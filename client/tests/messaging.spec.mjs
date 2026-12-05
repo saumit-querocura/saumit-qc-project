@@ -339,6 +339,10 @@ test('finds a group by member, lands on unread history and keeps replies when sw
   await expect(thread.locator('[data-chat-message="'+final.id+'"]')).toBeInViewport();
   await thread.getByRole('button',{name:'Jump to original message'}).click();
   await expect(thread.locator('[data-chat-message="'+original.id+'"]')).toBeFocused();
+  await thread.getByRole('button',{name:'Back to reply'}).click();
+  await expect(thread.locator('[data-chat-message="'+final.id+'"]').getByRole('button',{name:'Jump to original message'})).toBeFocused();
+  await expect(thread.getByText('First unread note',{exact:true})).not.toBeInViewport();
+  await thread.getByRole('button',{name:'Jump to original message'}).click();
 
   const composer = thread.getByRole('textbox',{name:'Message Release crew'});
   await thread.locator('[data-chat-message="'+original.id+'"]').getByRole('button',{name:'Reply to message'}).click();
@@ -359,4 +363,28 @@ test('finds a group by member, lands on unread history and keeps replies when sw
   expect(message.reply_to_id).toBe(original.id);
   await expect(composer).toHaveValue('');
   await expect(thread.locator('[data-chat-message="'+message.id+'"]')).toContainText('A draft for Release crew only');
+
+  // Keep the real reply payload, but simulate its original being older than
+  // the loaded page. This must not fetch, scroll or lose the current reply.
+  await page.route(target, async route => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const response = await route.fetch();
+    await route.fulfill({ response, json:(await response.json()).filter(m => m.id !== original.id) });
+  });
+  await page.setViewportSize({width:320,height:680});
+  await thread.getByRole('button',{name:'Back to chats'}).click();
+  await chats.getByRole('button',{name:/Release crew/}).click();
+  const preview = thread.locator('[data-chat-message="'+message.id+'"]').getByRole('button',{name:'Preview earlier message'});
+  await expect(preview).toBeVisible();
+  await expect(thread.locator('[data-chat-message="'+original.id+'"]')).toHaveCount(0);
+  const scrollTop = await thread.locator('.ct-body').evaluate(el => el.scrollTop);
+  await preview.click();
+  const quote = page.getByRole('dialog',{name:'Earlier message'});
+  await expect(quote.getByText('First unread note',{exact:true})).toBeVisible();
+  await expect(quote.getByRole('button',{name:'Close',exact:true})).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(quote).toHaveCount(0);
+  await expect(preview).toBeFocused();
+  expect(await thread.locator('.ct-body').evaluate(el=>el.scrollTop)).toBe(scrollTop);
+
 });

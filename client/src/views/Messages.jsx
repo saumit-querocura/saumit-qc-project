@@ -201,6 +201,7 @@ function Thread({ c, draft, saveDraft }) {
   const [historyStatus, setHistoryStatus] = useState('loading');
   const historyRequest = useRef(false);
   const olderRequest = useRef(false);
+  const scrollNavigation = useRef(0);
   const [more, setMore] = useState(true);
   const [pending, setPending] = useState([]); // { key, body, file, progress, error, queued }
   const [replying, setReplying] = useState(() => draft()?.reply || null);
@@ -224,6 +225,9 @@ function Thread({ c, draft, saveDraft }) {
   const firstPositioned = useRef(false);
   const [awayFromLatest, setAwayFromLatest] = useState(false);
   const [highlighted, setHighlighted] = useState(null);
+  const [returnPoint, setReturnPoint] = useState(null);
+  const [quoteSource, setQuoteSource] = useState(null);
+  const quoteClose = useRef(null);
   const voiceAppend = useRef(null);
   const fileInput = useRef(null);
   useEffect(() => {
@@ -341,18 +345,34 @@ function Thread({ c, draft, saveDraft }) {
   const unreadMessage = entryUnread.current == null ? null
     : msgs.find(m => m.id > entryUnread.current && m.user_id !== me.id)?.id ?? null;
   const nearLatest = el => el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  const rowFor = id => scroller.current?.querySelector(`[data-chat-message="${id}"]`);
+  const quote = quoteSource == null ? null : msgs.find(m => m.id === quoteSource)?.reply;
+  useLayoutEffect(() => { if (quoteSource != null) quoteClose.current?.focus({ preventScroll:true }); }, [quoteSource]);
+  const closeQuote = () => {
+    const source = quoteSource;
+    setQuoteSource(null);
+    requestAnimationFrame(() => {
+      const target = rowFor(source)?.querySelector('.reply-jump') || scroller.current;
+      target?.focus({ preventScroll:true });
+    });
+  };
   const jumpLatest = () => {
     const el = scroller.current;
     if (!el) return;
+    scrollNavigation.current++;
     atBottom.current = true;
     el.scrollTop = el.scrollHeight;
     setAwayFromLatest(false);
     setHighlighted(null);
+    setReturnPoint(null);
     el.focus({ preventScroll:true });
   };
-  const jumpToOriginal = id => {
-    const el = scroller.current, row = el?.querySelector(`[data-chat-message="${id}"]`);
-    if (!el || !row) return;
+  const openOriginal = (id, sourceId) => {
+    const el = scroller.current, row = rowFor(id), source = rowFor(sourceId);
+    if (!el) return;
+    if (!row) { setQuoteSource(sourceId); return; }
+    scrollNavigation.current++;
+    setReturnPoint({ sourceId, scroll:el.scrollTop, top:source ? source.getBoundingClientRect().top - el.getBoundingClientRect().top : null });
     atBottom.current = false;
     el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - 12;
     const latest = nearLatest(el);
@@ -360,6 +380,19 @@ function Thread({ c, draft, saveDraft }) {
     setAwayFromLatest(!latest);
     setHighlighted(id);
     row.focus({ preventScroll:true });
+  };
+  const backToReply = () => {
+    const el = scroller.current, source = rowFor(returnPoint?.sourceId);
+    if (!el || !returnPoint) return;
+    scrollNavigation.current++;
+    el.scrollTop = source && returnPoint.top != null
+      ? el.scrollTop + source.getBoundingClientRect().top - el.getBoundingClientRect().top - returnPoint.top
+      : returnPoint.scroll;
+    atBottom.current = nearLatest(el);
+    setAwayFromLatest(!atBottom.current);
+    setHighlighted(null);
+    setReturnPoint(null);
+    (source?.querySelector('.reply-jump') || source || el).focus({ preventScroll:true });
   };
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -381,11 +414,13 @@ function Thread({ c, draft, saveDraft }) {
     atBottom.current = nearLatest(el);
     setAwayFromLatest(!atBottom.current);
     if (el.scrollTop < 60 && more && historyStatus === 'ready' && msgs.length && !olderRequest.current) {
-      const h = el.scrollHeight;
+      const h = el.scrollHeight, before = el.scrollTop, navigation = scrollNavigation.current;
       olderRequest.current = true;
       try {
         await load(msgs[0].id);
-        requestAnimationFrame(() => { el.scrollTop = el.scrollHeight - h; });
+        requestAnimationFrame(() => {
+          if (navigation === scrollNavigation.current) el.scrollTop = before + el.scrollHeight - h;
+        });
       } catch { toast('Could not load older messages. Scroll up to retry.', 'error'); }
       finally { olderRequest.current = false; }
     }
@@ -507,7 +542,8 @@ function Thread({ c, draft, saveDraft }) {
           <Fragment key={r.key}>
             {r.m.id === unreadMessage && <div className="ct-unread-mark" data-chat-unread><span>Unread when you opened this chat</span></div>}
             <MessageRow m={r.m} grouped={r.grouped && r.m.id !== unreadMessage} users={users} me={me}
-              highlighted={r.m.id === highlighted} onJumpReply={r.m.reply && messageIds.has(r.m.reply.id) ? () => jumpToOriginal(r.m.reply.id) : null}
+              highlighted={r.m.id === highlighted} originalInView={r.m.reply && messageIds.has(r.m.reply.id)}
+              onJumpReply={r.m.reply ? () => openOriginal(r.m.reply.id, r.m.id) : null}
               onReact={(e) => react(r.m, e)} onTask={() => toTask(r.m)}
               onReply={() => { if (savingEdit) return; setEditError(''); changeReply(r.m); composer.current?.focus(); }}
               seen={r.m.id === lastMineId ? seenText : null}
@@ -527,7 +563,10 @@ function Thread({ c, draft, saveDraft }) {
         ))}
         {typingNames.length > 0 && <div className="typing"><span className="dots"><i /><i /><i /></span> {typingNames.join(', ')} {typingNames.length === 1 ? 'is' : 'are'} typing…</div>}
       </div>
-      {awayFromLatest && <button className="ct-jump-latest" type="button" onClick={jumpLatest}>Jump to latest <Icon name="chevron" size={14} /></button>}
+      {(returnPoint || awayFromLatest) && <div className="ct-jump-controls">
+        {returnPoint && <button className="ct-jump-latest" type="button" onClick={backToReply}>Back to reply</button>}
+        {awayFromLatest && <button className="ct-jump-latest ct-jump-to-end" type="button" onClick={jumpLatest}>Jump to latest <Icon name="chevron" size={14} /></button>}
+      </div>}
       </div>
       <footer className="ct-compose">
         {mention && matches.length > 0 && (
@@ -559,6 +598,14 @@ function Thread({ c, draft, saveDraft }) {
           <button className="btn primary send-btn" disabled={savingEdit || !text.trim() || text.trim().length > MAX_MESSAGE_LENGTH} onClick={submit} title="Send message" aria-label="Send"><Icon name="send" size={16} /></button>
         </div>
       </footer>
+      {quoteSource != null && <Modal title="Earlier message" onClose={closeQuote} closeRef={quoteClose} trapFocus className="ct-quote-modal"
+        footer={<button className="btn primary" type="button" onClick={closeQuote}>Back to conversation</button>}>
+        {quote ? <section className="ct-quote-detail" aria-label="Original message">
+          <div className="ct-quote-sender"><Avatar user={users[quote.user_id]} size={30} /><strong>{users[quote.user_id]?.name || 'Former member'}</strong></div>
+          <div className="ct-quote-body">{quote.kind === 'file' ? <>Attachment: {quote.body}</>
+            : renderMentions(quote.body, users).map((part,i) => typeof part === 'string' ? <Linkify key={i} text={part} /> : <span key={i}>@{part.mention}</span>)}</div>
+        </section> : <p className="hint">The original message is no longer available.</p>}
+      </Modal>}
       {wallpaperOpen && <ChatWallpaperPicker value={wallpaper} onClose={closeWallpaper} onApply={value => {
         if (!saveWallpaper(value)) toast('Wallpaper changed for now. This browser could not save it.', 'error');
         closeWallpaper();
@@ -568,7 +615,7 @@ function Thread({ c, draft, saveDraft }) {
   );
 }
 
-function MessageRow({ highlighted, onJumpReply, m, grouped, users, me, onEdit, onDelete, canDelete, onReact, onTask, onReply, seen }) {
+function MessageRow({ highlighted, originalInView, onJumpReply, m, grouped, users, me, onEdit, onDelete, canDelete, onReact, onTask, onReply, seen }) {
   const [picking, setPicking] = useState(false);
   const [phoneActions, setPhoneActions] = useState(false);
   const collapse = (callback) => {
@@ -596,7 +643,7 @@ function MessageRow({ highlighted, onJumpReply, m, grouped, users, me, onEdit, o
         <div className="bubble">
           {(m.reply_to_id || m.reply) && (() => {
             const quote = m.reply ? `${users[m.reply.user_id]?.name || 'Former member'}: ${m.reply.kind === 'file' ? '📎 ' : ''}${m.reply.body}` : 'Original message deleted';
-            return onJumpReply ? <button className="msg-reply-preview reply-jump" type="button" onClick={onJumpReply} aria-label="Jump to original message">↳ {quote}</button>
+            return onJumpReply ? <button className="msg-reply-preview reply-jump" type="button" onClick={onJumpReply} aria-label={originalInView ? 'Jump to original message' : 'Preview earlier message'}>↳ {quote}</button>
               : <span className="msg-reply-preview">↳ {quote}</span>;
           })()}
           {m.kind === 'file' && m.file ? <FileView file={m.file} /> : m.kind === 'file' ? <span className="hint">File removed</span>

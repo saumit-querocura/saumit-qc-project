@@ -117,11 +117,15 @@
   color:var(--chat-ink); background:var(--chat-paper); border:1px solid var(--chat-edge);
   border-radius:1rem; padding:.3rem .62rem; text-align:center;
 }
-.ct-jump-latest {
-  display:inline-flex; align-items:center; gap:.4rem; position:absolute; inset:auto 1rem .55rem auto;
-  z-index:1; min-height:44px; max-width:calc(100% - 2rem); font-size:.8rem; font-weight:750;
+.ct-jump-controls {
+  position:absolute; inset:auto .7rem .55rem .7rem; z-index:1;
+  display:flex; flex-wrap:wrap; gap:.35rem; justify-content:flex-end; pointer-events:none;
 }
-.ct-jump-latest svg { rotate:90deg; flex:none; }
+.ct-jump-latest {
+  display:inline-flex; align-items:center; gap:.4rem; min-height:44px; max-width:100%;
+  font-size:.8rem; font-weight:750; pointer-events:auto;
+}
+.ct-jump-to-end svg { rotate:90deg; flex:none; }
 .workspace-shell .chat-thread .reply-jump {
   appearance:none; width:100%; min-height:28px; text-align:start; cursor:pointer; font-family:inherit;
   border-block:0; border-inline-end:0;
@@ -138,4 +142,15 @@
     background:Canvas; color:CanvasText; border:1px solid CanvasText;
   }
   .chat-jump-target .bubble,.desktop-unread-toggle[aria-pressed=true] { outline:2px solid Highlight; }
+}
+
+.ct-quote-sender { display:flex; align-items:center; gap:.6rem; margin-block-end:.65rem; overflow-wrap:anywhere; }
+.ct-quote-body {
+  white-space:pre-wrap; overflow-wrap:anywhere; max-height:min(44vh,22rem); overflow:auto;
+  padding:.75rem; color:var(--text); background:var(--surface-2); border:1px solid var(--line); border-radius:.65rem;
+}
+.ct-quote-body a { color:var(--accent); text-decoration:underline; }
+@media(forced-colors:active) {
+  .ct-quote-body { background:Canvas; color:CanvasText; border-color:CanvasText; }
+  .ct-quote-body a { color:LinkText; }
 }
