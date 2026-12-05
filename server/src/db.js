@@ -454,6 +454,22 @@ function initTeamSchema(d) {
     unlocked_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
     PRIMARY KEY (user_id, achievement_id)
   );`);
+  d.exec(`CREATE TABLE IF NOT EXISTS workspace_plan (
+    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+    plan TEXT CHECK (plan IN ('teams','teams-pro','business','enterprise'))
+  );
+  CREATE TABLE IF NOT EXISTS workspace_plan_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    previous_plan TEXT,
+    next_plan TEXT,
+    changed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE TABLE IF NOT EXISTS journey_paused_tasks (
+    task_id INTEGER PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE
+  );
+  CREATE TABLE IF NOT EXISTS journey_paused_focus (
+    entry_id INTEGER PRIMARY KEY REFERENCES time_entries(id) ON DELETE CASCADE
+  );`);
   d.exec(`CREATE TABLE IF NOT EXISTS event_reminders_sent (
     event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
     minutes INTEGER NOT NULL,
@@ -471,7 +487,7 @@ export const teamDbPath = (teamId) => path.join(TEAMS_DIR, `${Number(teamId)}.db
 const MAX_OPEN = Number(process.env.QC_OPEN_TEAMS || 500);
 // Bump whenever initTeamSchema changes. Version 14 adds task attachment retry keys.
 // Older v12 files can also be missing messages.reply_to_id.
-const SCHEMA_VERSION = 14;
+const SCHEMA_VERSION = 15;
 export function teamDb(teamId) {
   const id = Number(teamId);
   let d = pool.get(id);

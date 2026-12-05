@@ -208,6 +208,7 @@ r.delete('/templates/:id', (req, res) => {
 /** Create a real task (with checklist and subtasks) from a template. */
 r.post('/templates/:id/use', (req, res) => {
   const o = req.body || {};
+  if ('assignee_ids' in o && !Array.isArray(o.assignee_ids)) return bad(res, 'Choose a list of assignees');
   const clientKey = o.client_key ? String(o.client_key).slice(0, 80) : null;
   if (clientKey) {
     const existing = db.prepare('SELECT id, creator_id FROM tasks WHERE client_key = ?').get(clientKey);
