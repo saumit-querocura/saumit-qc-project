@@ -1,79 +1,84 @@
-/** Original Agram characters for quiet or completed states. Copy carries the meaning. */
+/** Agram's Foldlings: paper-fold silhouettes with little clock notches.
+ * These are decorative; the UI text carries all state and action.
+ */
 const CHARACTER = { rest: 'orbit', plan: 'sprig', mail: 'pip', board: 'stack', done: 'comet' };
 
-function Face({ x, y, happy = false }) {
-  return (
-    <g transform={`translate(${x} ${y})`}>
-      <ellipse className="ob-blush" cx="-11" cy="7" rx="3.1" ry="1.6" />
-      <ellipse className="ob-blush" cx="11" cy="7" rx="3.1" ry="1.6" />
-      <path className="ob-ink" d={happy ? 'M-9 1q2.5-5 5 0m8 0q2.5-5 5 0' : 'M-7 0v2m14-2v2'} />
-      <path className="ob-ink" d="M-3 7q3 4 6 0" />
-    </g>
-  );
-}
-
 function Orbit() {
+  // A scout built around the negative space of a folded A, with one offset lens.
   return (
     <>
-      <path className="ob-orbit" d="M17 48c-8 6-11 10-9 14 3 6 24 4 47-4s40-20 38-26c-1-4-10-5-19-3" />
-      <circle className="ob-body" cx="47" cy="39" r="23" />
-      <path className="ob-light" d="M30 31c3-7 8-10 14-11" />
-      <Face x={47} y={38} />
-      <path className="ob-orbit ob-orbit-front" d="M8 62c3 6 24 4 47-4 8-3 16-6 22-10" />
-      <path className="ob-token" d="M86 23l2.4 6.6L95 32l-6.6 2.4L86 41l-2.4-6.6L77 32l6.6-2.4z" />
+      <path className="ob-orbit" d="M16 59c-8 0-11-3-7-8 8-9 38-15 68-13 20 1 29 5 26 11-4 7-32 12-57 12" />
+      <path className="ob-body" d="M46 14q7-5 13 1l22 26-14 24H37L23 47Z" />
+      <path className="ob-token" d="m53 15 28 26-20 3-14-17-15 14-9 6 23-33q4-3 7 1Z" />
+      <path className="ob-fold" d="m37 65 12-15 12-6 6 21Z" />
+      <path className="ob-cut" d="M38 42 47 31 57 43l-10 9Z" />
+      <path className="ob-ink" d="M43 43h4l1-3" />
+      <circle className="ob-token" cx="65" cy="38" r="7" />
+      <path className="ob-ink" d="M62 38h5m-2-2v4m-9 12 4 2 3-3" />
+      <path className="ob-orbit ob-orbit-front" d="M9 51c-4 5-1 8 7 8 8 1 19 0 28-2" />
+      <path className="ob-marks" d="M83 24l6-4m-3 10 6-1M35 70h10m17 0h8" />
     </>
   );
 }
-
 function Sprig() {
+  // A day planner that unfolds out of a seed-shaped page, not a face on a flowerpot.
   return (
     <>
-      <path className="ob-orbit" d="M51 39c1-9 3-16 7-22" />
-      <path className="ob-token" d="M54 28c1-11 8-17 19-17-1 11-8 16-19 17Z" />
-      <path className="ob-token" d="M52 31c-9 0-16-6-17-17 11 1 17 7 17 17Z" />
-      <path className="ob-body" d="M29 39h45l-4 20c-1 5-4 8-9 8H42c-5 0-8-3-9-8l-4-20Z" />
-      <rect className="ob-token" x="26" y="34" width="51" height="10" rx="5" />
-      <Face x={51} y={51} />
-      <path className="ob-orbit" d="M81 57q8 4 10-4m-66 1q-7 3-11-2" />
+      <path className="ob-body" d="M54 39 28 22l-9 22 16 19 19 4 25-8 13-27-22-6Z" />
+      <path className="ob-fold" d="m54 39-26-17 4 27 22 18Z" />
+      <path className="ob-token" d="m54 39 16-13 22 6-23 15-15 20Z" />
+      <path className="ob-fold" d="M48 37c-12-2-15-13-11-24 12 2 19 12 16 25Z" />
+      <path className="ob-token" d="M54 40c0-13 9-22 22-24-1 13-11 23-22 24Z" />
+      <path className="ob-light" d="M55 37l13-14m-19 11-8-14" />
+      <path className="ob-ink" d="M62 49q2-3 4-1m5-3q2-3 4-1m-10 9q4 2 7-3" />
+      <path className="ob-marks" d="m83 48 5-4m-8 12 4-3m-58 0-4-5M60 18v-6" />
+      <path className="ob-blush" d="m58 53 4-2 1 3-4 2Z" />
     </>
   );
 }
-
 function Pip() {
+  // A folded courier with a side-facing visor and a tucked letter in its shoulder.
   return (
     <>
-      <path className="ob-orbit" d="M12 43h14m-9 9h9m65 3h9m-4 7h5" />
-      <g transform="rotate(-9 56 44)">
-        <rect className="ob-body" x="27" y="27" width="57" height="36" rx="10" />
-        <path className="ob-orbit ob-orbit-front" d="m30 34 19 11a13 13 0 0 0 13 0l19-11" />
-        <Face x={56} y={51} />
-        <path className="ob-token" d="M78 27c1-5 7-5 8 0 3-3 8 0 6 4-2 3-8 5-8 5s-8-5-6-9Z" />
-      </g>
+      <path className="ob-body" d="m23 53 14-25 25-10 15 9 15 1-14 21-3 13-21 2-21-3Z" />
+      <path className="ob-token" d="m37 28 24-10 16 9 15 1-23 12-18-7-17 8Z" />
+      <path className="ob-fold" d="M23 53 40 39l29 1-15 24-21-3Z" />
+      <path className="ob-cut" d="m68 35 18-4-8 11-10 4Z" />
+      <path className="ob-ink" d="m75 37 3 1 3-2m-13 12 4 1 3-2" />
+      <path className="ob-body" d="m35 37 17 5-4 12-17-4Z" />
+      <path className="ob-orbit" d="m35 39 6 7 9-3M25 61 13 65m15 1-9 4" />
+      <path className="ob-marks" d="m24 30-12 2m13 4-7 1m73 8 7-2" />
+      <path className="ob-blush" d="m73 47 3-1 1 3-3 1Z" />
     </>
   );
 }
-
 function Stack() {
+  // A tiny archivist carrying two loose folios, grounded on uneven paper feet.
   return (
     <>
-      <rect className="ob-token" x="40" y="22" width="39" height="43" rx="8" transform="rotate(9 59 44)" />
-      <rect className="ob-body" x="28" y="25" width="42" height="44" rx="8" transform="rotate(-7 49 47)" />
-      <rect className="ob-token" x="38" y="20" width="22" height="10" rx="5" />
-      <path className="ob-orbit" d="m36 37 3 3 5-6m8 3h8" />
-      <Face x={48} y={49} />
-      <path className="ob-orbit" d="M21 54q-7-2-8-7m70 3q7-2 10-8" />
+      <path className="ob-token" d="M24 30 47 22l16 7-23 7Z" />
+      <path className="ob-fold" d="m19 39 21-8 20 8-22 9Z" />
+      <path className="ob-body" d="m36 35 32-8 18 8 3 22-15 11-33-1-10-12Z" />
+      <path className="ob-token" d="m36 35 17 9 33-9-18-8Z" />
+      <path className="ob-fold" d="m41 67 12-23 5 22Z" />
+      <path className="ob-cut" d="m58 46 19-5 2 12-18 5Z" />
+      <path className="ob-ink" d="M64 49h2m5-2 3 2m-6 9 4-1M44 67l-3 5h7m27-5 3 5h6" />
+      <path className="ob-marks" d="m89 37 9-5m-7 11 7-2m-18 21 4-3m-54-7-6 2" />
+      <path className="ob-blush" d="m60 55 4-1v3l-4 1Z" />
     </>
   );
 }
-
 function Comet() {
+  // A rising check-ribbon; split tails and a lit notch mark the three-step finish.
   return (
     <>
-      <path className="ob-orbit" d="M13 50l16-5m-13 15 20-7m-11 14 17-7" />
-      <path className="ob-body" d="M62 14c2-3 6-2 7 1l5 12 13 1c4 0 6 4 3 7L80 45l3 13c1 4-3 7-6 5l-12-7-12 7c-3 2-7-1-6-5l3-13-10-10c-3-3-1-7 3-7l13-1 6-13Z" />
-      <Face x={65} y={39} happy />
-      <path className="ob-token" d="M30 24l2 4 4 1-4 2-2 4-2-4-4-2 4-1z" />
-      <path className="ob-orbit" d="M96 49v8m-4-4h8" />
+      <path className="ob-body" d="m20 49 15-11 17 10 28-28 16 8-22 31-18 8-22-8-12 7 5-12Z" />
+      <path className="ob-token" d="m52 48 28-28 16 8-28 21-12 18-7-12Z" />
+      <path className="ob-fold" d="m20 49 15-11 17 10-3 7-15-2-7 1Z" />
+      <path className="ob-cut" d="m62 49 14-10 3 8-10 10Z" />
+      <path className="ob-ink" d="m68 47 2 2 4-6m-23 12 4 2 4-4" />
+      <path className="ob-marks" d="m81 11 2 4m5-7 1 6m6-2-1 6M17 43l-8 5m11 12-11 5m75-15 7-4" />
+      <path className="ob-blush" d="m54 50 3-2 2 2-4 2Z" />
     </>
   );
 }
@@ -85,10 +90,8 @@ export default function OrbitBuddy({ kind = 'rest', className = '' }) {
   return (
     <svg className={`orbit-buddy ${className}`} data-buddy={kind} data-character={CHARACTER[kind] || CHARACTER.rest}
       viewBox="0 0 112 83" width="112" height="83" fill="none" aria-hidden="true" focusable="false">
-      <ellipse className="ob-shadow" cx="53" cy="74" rx="29" ry="4" />
+      <ellipse className="ob-shadow" cx="54" cy="76" rx="29" ry="3" />
       <Drawing />
-      <path className="ob-orbit" d="M94 13v8m-4-4h8M18 25v6m-3-3h6" />
-      <circle className="ob-blush" cx="100" cy="62" r="2.5" />
     </svg>
   );
 }
