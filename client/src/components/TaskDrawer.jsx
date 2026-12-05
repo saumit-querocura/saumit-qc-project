@@ -100,38 +100,42 @@ export default function TaskDrawer({ id, onClose }) {
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <div className="drawer" role="dialog" aria-label={`Task ${t.title}`}>
+      <div className="drawer task-detail-drawer" role="dialog" aria-label={`Task ${t.title}`}>
         <div className="drawer-h">
-          <div className="crumbs">
-            {projects[t.project_id] && <><i className="dot" style={{ background: projects[t.project_id].color }} />{projects[t.project_id].name}<Icon name="chevron" size={12} /></>}
-            {detail?.parent && <><button className="btn ghost sm" onClick={() => setOpenTaskId(detail.parent.id)}>{detail.parent.title}</button><Icon name="chevron" size={12} /></>}
-            <span>#{t.id}</span>
+          <div className="drawer-context">
+            <div className="crumbs">
+              {projects[t.project_id] && <><i className="dot" style={{ background: projects[t.project_id].color }} />{projects[t.project_id].name}<Icon name="chevron" size={12} /></>}
+              {detail?.parent && <><button className="btn ghost sm" onClick={() => setOpenTaskId(detail.parent.id)}>{detail.parent.title}</button><Icon name="chevron" size={12} /></>}
+              <span>#{t.id}</span>
+            </div>
+            <button className="icon-btn task-close" title="Close (Esc)" aria-label="Close task" onClick={onClose}><Icon name="close" /></button>
           </div>
-          {t.status !== 'done' && <button className="btn sm focus-btn" onClick={() => setFocusTaskId(id)} title="Work on this in focus mode (F)"><Icon name="bolt" size={13} /> Focus</button>}
-          {(canTrackTime || running) && <button className={`icon-btn ${running ? 'live' : ''}`} onClick={() => (running ? stopTimer() : startTimer(id))} title={running ? 'Stop timer' : 'Start timer'}>
-            <Icon name={running ? 'stop' : 'clock'} size={16} />
-          </button>}
-          {t.status !== 'done' && <button className="btn ghost sm" title="Add to My Day" onClick={() => addToMyDay(id, todayStr()).catch(() => {})}><Icon name="sun" size={14} /> My Day</button>}
-          <RemindButton task={t} />
-          <NudgeButton task={t} className="btn ghost sm" />
-          <MoreMenu items={[
-            ...(canTransfer ? [{ label: 'Transfer to someone else…', icon: 'transfer', run: () => setTransfer(true) }] : []),
-            { label: t.archived_at ? 'Restore task' : 'Archive task', icon: 'archive', run: () => updateTask(id, { archived_at: !t.archived_at }).then(() => { if (!t.archived_at) onClose(); }).catch((e) => toast(e.message, 'error')) },
-            { label: 'Save as template', icon: 'copy', run: () => setSavingTpl(true) },
-            { label: 'Copy task number', icon: 'link', run: () => { navigator.clipboard?.writeText(`#${t.id} ${t.title}`); toast('Copied'); } },
-            ...(canDelete ? [{ label: 'Delete task', icon: 'trash', danger: true, run: async () => {
-              const n = (k, one, many) => (k ? `${k} ${k === 1 ? one : many}` : null);
-              const removes = [
-                n(detail?.subtasks?.length, 'subtask', 'subtasks'),
-                n(detail?.checklist?.length, 'checklist item', 'checklist items'),
-                n(detail?.comments?.length, 'comment', 'comments'),
-                n(detail?.time_entries?.length, 'time entry', 'time entries'),
-                'its history, reminders and notifications',
-              ].filter(Boolean);
-              if (await confirmDelete({ title: 'Delete this task permanently?', what: `#${t.id} ${t.title}`, removes })) deleteTask(id).then(onClose).catch(() => {});
-            } }] : []),
-          ]} />
-          <button className="icon-btn" title="Close (Esc)" onClick={onClose}><Icon name="close" /></button>
+          <div className="drawer-actions" role="group" aria-label="Task actions">
+            {t.status !== 'done' && <button className="btn sm focus-btn" onClick={() => setFocusTaskId(id)} title="Work on this in focus mode (F)"><Icon name="bolt" size={13} /> Focus</button>}
+            {(canTrackTime || running) && <button className={`icon-btn ${running ? 'live' : ''}`} onClick={() => (running ? stopTimer() : startTimer(id))} title={running ? 'Stop timer' : 'Start timer'}>
+              <Icon name={running ? 'stop' : 'clock'} size={16} />
+            </button>}
+            {t.status !== 'done' && <button className="btn ghost sm" title="Add to My Day" onClick={() => addToMyDay(id, todayStr()).catch(() => {})}><Icon name="sun" size={14} /> My Day</button>}
+            <RemindButton task={t} />
+            <NudgeButton task={t} className="btn ghost sm" />
+            <MoreMenu items={[
+              ...(canTransfer ? [{ label: 'Transfer to someone else…', icon: 'transfer', run: () => setTransfer(true) }] : []),
+              { label: t.archived_at ? 'Restore task' : 'Archive task', icon: 'archive', run: () => updateTask(id, { archived_at: !t.archived_at }).then(() => { if (!t.archived_at) onClose(); }).catch((e) => toast(e.message, 'error')) },
+              { label: 'Save as template', icon: 'copy', run: () => setSavingTpl(true) },
+              { label: 'Copy task number', icon: 'link', run: () => { navigator.clipboard?.writeText(`#${t.id} ${t.title}`); toast('Copied'); } },
+              ...(canDelete ? [{ label: 'Delete task', icon: 'trash', danger: true, run: async () => {
+                const n = (k, one, many) => (k ? `${k} ${k === 1 ? one : many}` : null);
+                const removes = [
+                  n(detail?.subtasks?.length, 'subtask', 'subtasks'),
+                  n(detail?.checklist?.length, 'checklist item', 'checklist items'),
+                  n(detail?.comments?.length, 'comment', 'comments'),
+                  n(detail?.time_entries?.length, 'time entry', 'time entries'),
+                  'its history, reminders and notifications',
+                ].filter(Boolean);
+                if (await confirmDelete({ title: 'Delete this task permanently?', what: `#${t.id} ${t.title}`, removes })) deleteTask(id).then(onClose).catch(() => {});
+              } }] : []),
+            ]} />
+          </div>
         </div>
 
         <div className="drawer-b">

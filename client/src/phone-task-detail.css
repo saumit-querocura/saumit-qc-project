@@ -1,0 +1,70 @@
+/* Preserve the desktop toolbar; on phones keep context and close separate from tools. */
+.task-detail-drawer .drawer-context, .task-detail-drawer .drawer-actions { display: contents; }
+.task-detail-drawer .task-close { order: 5; }
+
+@media (max-width: 820px) {
+  .workspace-shell .task-detail-drawer .drawer-h {
+    display: grid;
+    gap: 5px;
+    padding: 3px clamp(12px, 4vw, 20px) 7px;
+    background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+    border-block-end-color: var(--phone-rule);
+    flex: none;
+  }
+  .task-detail-drawer .drawer-context {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 7px;
+    border-block-end: 1px solid var(--phone-rule);
+  }
+  .task-detail-drawer .drawer-h .crumbs {
+    flex: 1;
+    padding-block: 4px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .task-detail-drawer .drawer-context .crumbs button { max-width: 100%; white-space: normal; }
+  .task-detail-drawer .task-close {
+    flex: 0 0 44px;
+    height: 44px;
+    color: var(--text);
+    border-radius: 10px;
+  }
+  .task-detail-drawer .drawer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 5px;
+    min-width: 0;
+  }
+  .task-detail-drawer .drawer-actions :is(.btn, .icon-btn) { min-height: 44px; border-radius: 9px; }
+  .task-detail-drawer .drawer-actions .icon-btn { min-width: 44px; }
+  .task-detail-drawer .drawer-actions .focus-btn { border: 1px solid var(--phone-rule); }
+  .task-detail-drawer .drawer-b { min-height: 0; }
+  .task-detail-drawer .drawer-main { padding-block-start: 13px; }
+  .task-detail-drawer .title-row { align-items: center; gap: 9px; }
+  .task-detail-drawer .title-row .check { min-width: 44px; min-height: 44px; margin-top: 0; }
+  .task-detail-drawer .title-row .title-edit { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+  .task-detail-drawer .prop-strip {
+    gap: 6px;
+    margin-block-start: 10px;
+  }
+  .task-detail-drawer .prop-strip :is(.strip-btn, .btn) {
+    min-height: 44px;
+    max-width: 100%;
+    flex-wrap: wrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-radius: 9px;
+  }
+  .task-detail-drawer .prop-strip :is(.picker-wrap, .assignee-chip, .strip-btn > span) { min-width: 0; max-width: 100%; }
+  .task-detail-drawer .prop-strip .strip-btn.pick:focus-within { outline: 2px solid var(--accent); }
+  .task-detail-drawer .prop-strip .strip-btn.date > svg { flex-shrink: 0; }
+  :root[data-phone-keyboard] .task-detail-drawer .drawer-actions { display: none; }
+
+  /* The tiny milestone badges need the silhouette, not all of the field-guide lines. */
+  .orbit-buddy.goal-buddy :is(.ob-marks, .ob-light, .ob-shadow) { display: none; }
+  .orbit-buddy.goal-buddy :is(.ob-ink, .ob-body, .ob-token, .ob-fold, .ob-cut) { stroke-width: 2.6; }
+  .orbit-buddy.focus-buddy :is(.ob-body, .ob-ink) { stroke-width: 2.1; }
+}
