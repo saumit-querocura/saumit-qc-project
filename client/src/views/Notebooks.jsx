@@ -1,3 +1,4 @@
+import FoldlingDock from '../components/FoldlingDock.jsx';
 // Notebooks: personal, shared with chosen people, or for the whole team.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
@@ -59,6 +60,7 @@ function NotebookHome({ data, reload }) {
         <input className="input sm" aria-label="Find a notebook…" placeholder="Find a notebook…" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 240 }} />
         <button className="btn primary" onClick={() => setCreating(true)}><Icon name="plus" size={16} /> New notebook</button>
       </div>
+      <FoldlingDock id="notebook-shelf" />
       {!data ? <div className="hint">Loading…</div> : (
         <div className="nb-grid">
           {list.map((n) => (

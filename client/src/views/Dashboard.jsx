@@ -1,3 +1,4 @@
+import FoldlingDock from '../components/FoldlingDock.jsx';
 import { useEffect, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { fmtMinutes, STATUSES, timeAgo } from '../lib.js';
@@ -40,6 +41,7 @@ export default function Dashboard({ onQuickAdd }) {
         <Tile label="Completed (14 days)" value={d.trend.reduce((a, x) => a + x.completed, 0)} sub={`${d.trend.reduce((a, x) => a + x.created, 0)} created`} color="var(--teal)" />
       </div>
 
+      <FoldlingDock id="insights-between-cards" />
       <div className="grid-2">
         <div className="panel">
           <div className="panel-h"><h2 className="h3">My focus</h2><button className="btn ghost sm" onClick={() => setRoute({ view: 'my' })}>View all <Icon name="chevron" size={13} /></button></div>

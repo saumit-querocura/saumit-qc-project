@@ -54,9 +54,6 @@ test('Windows renderer shares roaming, remarks, empty-state art and Tivetti with
   await expect(perch.locator('[data-prop=bulb]')).toBeVisible();
   await expect(perch.locator('.cast-right-hand')).toHaveCSS('animation-name', 'hold-and-reach');
   await expect(perch.locator('.cast-left-foot')).toHaveCSS('animation-name', 'soft-plant');
-  await page.clock.fastForward(3800);
-  await expect(perch.locator('.foldling-quote')).toBeVisible();
-  await expect(perch.locator('.foldling-quote')).toContainText('Veylo');
   const layout = await page.locator('.topbar').evaluate(el => {
     const perch = el.querySelector('.foldling-perch').getBoundingClientRect();
     const search = el.querySelector('.search-trigger').getBoundingClientRect();
@@ -64,10 +61,15 @@ test('Windows renderer shares roaming, remarks, empty-state art and Tivetti with
   });
   expect(layout.end).toBeLessThanOrEqual(layout.search);
   expect(layout.width).toBeLessThanOrEqual(layout.client + 1);
+  await page.clock.fastForward(3800);
+  const inside = page.locator('[data-foldling-dock=list-shelf] .foldling-perch');
+  await expect(inside.locator('.foldling-quote')).toContainText('Veylo');
+  await expect(inside).toBeVisible();
+  await expect(perch).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('windows-foldlings-perch.png'), animations: 'disabled' });
 
   await page.getByRole('button', { name: 'Search anything' }).click();
-  await expect(perch).not.toBeVisible();
+  await expect(inside).not.toBeVisible();
   await page.keyboard.press('Escape');
   await nav.getByRole('button', { name: 'Team board' }).click();
   const stack = page.locator('.board-empty-phone .orbit-buddy').first();
@@ -90,6 +92,7 @@ test('Windows renderer shares roaming, remarks, empty-state art and Tivetti with
   await nav.getByRole('button', { name: 'Team board' }).click();
   await expect(perch).not.toBeVisible();
   await expect(stack).not.toBeVisible();
+  await expect(page.locator('[data-foldling-dock]:visible')).toHaveCount(0);
   await expect(page.locator('.board-empty-desktop').first()).toBeVisible();
 });
 

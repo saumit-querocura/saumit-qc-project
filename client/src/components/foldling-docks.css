@@ -1,0 +1,58 @@
+.foldling-header-space,.foldling-page-dock { display:none; }
+
+/* The perch is a shelf in page flow, never a layer over task text or controls. */
+@media (max-width:820px) and (min-height:550px) {
+  :root:not([data-no-playful],[data-simple]) .foldling-header-space,
+  :root:not([data-no-playful],[data-simple]) .foldling-page-dock { display:flex; }
+}
+:root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .foldling-header-space,
+:root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .foldling-page-dock { display:flex; }
+
+.foldling-header-space {
+  align-items:center;
+  width:100%;
+  /* Hold the title layout steady even when a character settles lower on the page. */
+  min-height:calc(48px * var(--fs,1));
+  pointer-events:none;
+}
+.foldling-header-space > .foldling-perch { width:100%; }
+
+.foldling-page-dock {
+  position:relative;
+  box-sizing:border-box;
+  align-items:center;
+  justify-content:center;
+  min-width:0;
+  min-height:calc(50px * var(--fs,1));
+  width:min(100%,310px);
+  margin:8px auto 5px;
+  padding:4px 8px;
+  border-radius:11px;
+  pointer-events:none;
+}
+.foldling-page-dock-compact { width:min(100%,208px); margin-block:3px; }
+.foldling-page-dock:empty::after {
+  content:"";
+  width:48px;
+  height:1px;
+  border-radius:3px;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 19%,var(--line)),transparent);
+}
+.foldling-page-dock:not(:empty) {
+  border:1px solid var(--line);
+  background:linear-gradient(102deg,var(--surface),color-mix(in srgb,var(--accent) 8%,var(--surface)));
+}
+:root .foldling-page-dock .foldling-perch { width:100%; min-width:0; }
+:root .foldling-page-dock .foldling-note { position:relative; min-height:40px; justify-content:center; gap:7px; }
+:root .foldling-page-dock .foldling-note .orbit-buddy { width:47px; margin-inline:0; }
+:root .foldling-page-dock .foldling-note .foldling-quote {
+  position:static;
+  min-width:0;
+  max-width:calc(100% - 54px);
+  text-align:start;
+}
+:root .foldling-page-dock .foldling-quote b { font:inherit; font-weight:800; }
+:root[data-phone-keyboard] .foldling-page-dock:not(:empty),
+:root:has([role=dialog],[role=alertdialog],.chat.has-open,:is(input,textarea,select,[contenteditable]:not([contenteditable="false"])):focus) .foldling-page-dock:not(:empty) {
+  visibility:hidden;
+}

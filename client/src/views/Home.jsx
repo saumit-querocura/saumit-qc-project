@@ -1,3 +1,4 @@
+import FoldlingDock from '../components/FoldlingDock.jsx';
 import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -238,6 +239,7 @@ export default function Home({ onQuickAdd, foldlingDock }) {
           </button>
         </div>
       </section>
+      <FoldlingDock id="home-glance" />
       {pending.length > 0 && (
         <section className="soft-panel incoming">
           <header className="soft-h"><h2>New for you</h2><span className="muted">{pending.length} waiting for your answer</span></header>
@@ -347,6 +349,7 @@ export default function Home({ onQuickAdd, foldlingDock }) {
             ) : <p className="muted small" style={{ margin: 0 }}>Every task you move forward today shows up here: a ticked step, updated progress, time logged or a finished task.</p>}
           </section>
 
+          <FoldlingDock id="home-week" />
           <YourWeek />
           <section className="soft-panel">
             <header className="soft-h"><h2>Team wins</h2><button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => setRoute({ view: 'digest' })}>Digest <Icon name="chevron" size={13} /></button></header>

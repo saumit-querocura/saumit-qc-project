@@ -1,3 +1,4 @@
+import FoldlingDock from '../components/FoldlingDock.jsx';
 import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
@@ -170,6 +171,7 @@ export default function MyDay() {
               <button className="btn sm myday-suggestions-link" onClick={openSuggestions}>See suggestions <Icon name="chevron" size={13} /></button>
             </div>
           )}
+          <FoldlingDock id="plan-bench" />
         </section>
 
         <aside className="soft-panel">
@@ -178,6 +180,7 @@ export default function MyDay() {
             <Icon name="search" size={14} />
             <input placeholder="Find any task to add…" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
+          <FoldlingDock id="suggestion-nook" />
           <ul className="suggest-list">
             {(q ? search.map((t) => ({ t, reason: null })) : suggestions).map(({ t, reason }) => (
               <li key={t.id}>

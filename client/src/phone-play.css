@@ -180,7 +180,7 @@
 /* A perch in the title row, not a toast: it never sits over actual work. */
 .foldling-perch { display: none; }
 @media (max-width: 820px) and (min-height: 550px) {
-  :root:not([data-no-playful], [data-simple]) .topbar-heading:has(> .foldling-perch) {
+  :root:not([data-no-playful], [data-simple]) .topbar-heading:has(> .foldling-header-space) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, clamp(124px, 44%, 170px));
     align-items: center;
