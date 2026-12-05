@@ -5,6 +5,7 @@ import { useStore } from '../store.jsx';
 import { api } from '../api.js';
 import { timeAgo } from '../lib.js';
 import { Icon, Modal } from './ui.jsx';
+import AuditReport from './AuditReport.jsx';
 
 const saveText = (name, text) => {
   const a = document.createElement('a');
@@ -231,7 +232,7 @@ const detailText = (e) => {
 
 /** Admins: require two-step sign-in, and see who changed what. */
 export function TeamSecurity() {
-  const { team, toast, updateTeam } = useStore();
+  const { team, toast, updateTeam, workspacePlan } = useStore();
   const [log, setLog] = useState(null);
   const [more, setMore] = useState(true);
   const load = (before) => api(`/admin/audit${before ? `?before=${before}` : ''}`).then((l) => { setLog((x) => (before ? [...(x || []), ...l] : l)); setMore(l.length === 100); }).catch(() => setLog([]));
@@ -262,6 +263,7 @@ export function TeamSecurity() {
             </div>
           )}
         </div>
+        {workspacePlan?.capabilities?.advanced_audit && <AuditReport key={team.id} teamId={team.id} />}
       </div>
     </section>
   );

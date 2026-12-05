@@ -11,11 +11,12 @@ import { todayStr } from '../lib.js';
 import { confirmDelete } from './ConfirmDelete.jsx';
 import { DeadlineModal, Documents, DeadlineHistory, ProgressBlock, TransferModal } from './TaskExtras.jsx';
 import CustomTaskFields from './CustomTaskFields.jsx';
+import TaskRepeat from './TaskRepeat.jsx';
 import { DueReminders, ScheduleEditor } from './Schedule.jsx';
 import { offDay } from '../holidays.js';
 import { allowsWorkspaceFeature } from '../plan-access.js';
 
-const FIELD_LABEL = { title: 'title', status: 'status', priority: 'priority', due_date: 'due date', project_id: 'project', estimate_hours: 'estimate', recurrence: 'repeat', description: 'description' };
+const FIELD_LABEL = { title: 'title', status: 'status', priority: 'priority', due_date: 'due date', project_id: 'project', estimate_hours: 'estimate', recurrence: 'repeat', repeat_weeks: 'repeat interval', description: 'description' };
 
 export default function TaskDrawer({ id, onClose }) {
   const store = useStore();
@@ -276,13 +277,8 @@ export default function TaskDrawer({ id, onClose }) {
                 <span>{fmtMinutes(t.tracked_minutes)} of {t.estimate_hours}h</span>
               </div>
             )}
-            <div className="prow">
-              <span>Repeat</span>
-              <select className="bare-input" aria-label="Repeat" value={t.recurrence || ''} onChange={(e) => set({ recurrence: e.target.value || null })}>
-                <option value="">Never</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Every 3 months</option><option value="yearly">Yearly</option>
-              </select>
-            </div>
-            {t.recurrence && <span className="hint">The next copy is created when this one is completed.</span>}
+            <TaskRepeat key={id} task={t} enabled={store.workspacePlan?.id === store.team?.id && store.workspacePlan?.capabilities?.advanced_repeat === true}
+              onChange={changes => updateTask(id, changes)} />
             <div className="side-meta">
               <span><Avatar user={users[t.creator_id]} size={18} /> Created by {users[t.creator_id]?.name.split(' ')[0] || 'someone'} · {timeAgo(t.created_at)}</span>
               <span>Updated {timeAgo(t.updated_at)}</span>
@@ -594,6 +590,7 @@ function describe(a, users, projects) {
     case 'progress': return d.to == null ? 'went back to measuring progress from the checklist' : `set progress to ${d.to}%`;
     case 'checklist_done': return `ticked “${d.text}”`;
     case 'file_added': return `added the document “${d.name}”`;
+    case 'repeat_paused': return d.reason === 'plan' ? 'completed this task without creating a repeat because the plan does not support custom intervals' : 'completed this task without creating a repeat because the next date is outside the supported range';
     case 'workflow_rule': {
       const effects = [d.priority && `set priority to ${PRIORITY[d.priority.to]?.label || d.priority.to}`, d.label && `added “${d.label}”`].filter(Boolean);
       return `triggered a workflow that ${effects.join(' and ')}`;
@@ -606,6 +603,7 @@ function describe(a, users, projects) {
         if (v == null || v === '') return 'none';
         if (d.field === 'status') return STATUS[v]?.label;
         if (d.field === 'priority') return PRIORITY[v]?.label;
+        if (d.field === 'repeat_weeks') return `every ${v} weeks`;
         if (d.field === 'project_id') return projects[v]?.name || 'a project';
         return String(v);
       };

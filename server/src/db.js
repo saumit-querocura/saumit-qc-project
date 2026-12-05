@@ -421,6 +421,7 @@ function initTeamSchema(d) {
   // Reminders before a task's deadline: which ones are on (minutes before: 240, 60, 30, 5) and which were sent.
   // Sent ones are kept per deadline, so moving the deadline brings its reminders back.
   addColumn('tasks', 'due_reminders', "due_reminders TEXT NOT NULL DEFAULT '[]'");
+  addColumn('tasks', 'repeat_weeks', "repeat_weeks INTEGER CHECK (repeat_weeks IS NULL OR (typeof(repeat_weeks) = 'integer' AND repeat_weeks BETWEEN 2 AND 52))");
   d.exec(`CREATE TABLE IF NOT EXISTS due_reminders_sent (
     task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
     minutes INTEGER NOT NULL,

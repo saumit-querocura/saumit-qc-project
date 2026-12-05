@@ -19,6 +19,7 @@ import TaskWorkflowSettings from '../components/TaskWorkflowSettings.jsx';
 import { CallSettings, DeleteAccount, EmailSettings, MyData, StarterSettings } from '../components/Onboarding.jsx';
 import { getLang, languages, setLang } from '../i18n.js';
 import { ACHIEVEMENTS, personalStats, setSound, soundOn, unlockedIds, chime } from '../achievements.js';
+import './settings-page.css';
 
 // ---------------------------------------------------------------------------
 const NOTIF_TONE = { assigned: 'violet', mention: 'blue', comment: 'blue', status: 'teal', unblocked: 'teal', digest: 'navy', nudge: 'amber', accepted: 'teal', declined: 'coral', test: 'navy' };
@@ -273,6 +274,19 @@ export function Achievements() {
   );
 }
 
+function SettingsGroup({ id, title, description, icon, children }) {
+  return <section className="settings-group" aria-labelledby={`settings-${id}`}>
+    <header className="settings-group-header">
+      <span className="settings-group-icon" aria-hidden="true"><Icon name={icon} size={20} /></span>
+      <div>
+        <h2 id={`settings-${id}`} tabIndex={-1}>{title}</h2>
+        <p>{description}</p>
+      </div>
+    </header>
+    <div className="settings-group-body">{children}</div>
+  </section>;
+}
+
 export function Settings({ theme, setTheme, accent, setAccent }) {
   const { me, team, isAdmin, canManage, updateMe, updateTeam, labelList, deleteLabel, createLabel, toast, signOut, templateList, deleteTemplate, setRoute, workspacePlan } = useStore();
   const [profile, setProfile] = useState({ name: me.name, title: me.title || '', color: me.color });
@@ -289,24 +303,32 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
     a.click();
   };
 
+  const personalSpace = team.kind === 'personal';
+  const workspaceTitle = personalSpace ? 'Personal workspace' : 'Workspace';
+  const groups = [
+    ['personal-settings', 'Personal', 'user'],
+    ['workspace-tools', workspaceTitle, 'team'],
+    ['account-security', 'Security', 'lock'],
+    ['data-devices', 'Data & devices', 'download'],
+    ['plan-details', 'Plans & access', 'tag'],
+  ];
+  const jump = id => {
+    const heading = document.getElementById(`settings-${id}`);
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: 'start' });
+  };
+
   return (
-    <div className="content">
+    <div className="content settings-page">
       <div className="settings-layout">
         <nav className="settings-index" aria-label="Settings sections">
-          {[
-            ['profile', 'Your profile'], ['preferences', 'Preferences'], ['password', 'Change password'],
-            ['workspace', 'Team workspace'], ['connection', 'Data & connection'], ['security', 'Security'],
-          ].map(([id, label]) => <button key={id} onClick={() => document.getElementById(`settings-${id}`)?.focus()}>{label}</button>)}
-          <button onClick={() => setRoute({ view:'plans' })}>Plans &amp; access</button>
+          <span className="settings-index-caption">On this page</span>
+          {groups.map(([id, label, icon]) => <button type="button" key={id} onClick={() => jump(id)}>
+            <Icon name={icon} size={16} /><span>{label}</span>
+          </button>)}
         </nav>
         <div className="settings-grid">
-        <section className="panel">
-          <div className="panel-h"><h2 className="h3">Plans &amp; access</h2><span className="tag accent">Early access</span></div>
-          <div className="panel-b" style={{ display:'flex', flexWrap:'wrap', alignItems:'center', justifyContent:'space-between', gap:12 }}>
-            <p className="hint" style={{ margin:0 }}>See your personal and workspace plans, prices, and what each plan includes.</p>
-            <button className="btn" onClick={() => setRoute({ view:'plans' })}><Icon name="tag" size={16} /> Compare Agram plans</button>
-          </div>
-        </section>
+        <SettingsGroup id="personal-settings" title="Personal" icon="user" description="Make Agram work and feel the way you want.">
         <section className="panel">
           <div className="panel-h"><h2 className="h3" id="settings-profile" tabIndex={-1}>Your profile</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
@@ -350,8 +372,8 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
               <select className="input sm" value={getLang()} onChange={(e) => setLang(e.target.value)} data-no-tr>{Object.entries(languages).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
             </label>
             <div className="appearance-look">
-              <div><b>Workspace look</b><span className="hint">{brandPreset(team.brand)?.name || 'Custom'} · Set by team admins</span></div>
-              {isAdmin && <button type="button" className="btn sm" onClick={() => {
+              <div><b>{personalSpace ? 'Workspace colours' : 'Workspace look'}</b><span className="hint">{brandPreset(team.brand)?.name || 'Custom'}{!personalSpace && ' · Set by team admins'}</span></div>
+              {isAdmin && !personalSpace && workspacePlan?.capabilities?.workspace_branding !== false && <button type="button" className="btn sm" onClick={() => {
                 const target = document.getElementById('settings-branding');
                 target?.focus({ preventScroll: true });
                 target?.scrollIntoView({ block: 'start' });
@@ -369,21 +391,10 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         </section>
 
         <NotificationSettings />
-        <ProductStatsSettings />
+        </SettingsGroup>
 
-        <section className="panel">
-          <div className="panel-h"><h2 className="h3" id="settings-password" tabIndex={-1}>Change password</h2></div>
-          <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
-            <div className="field-row">
-              <label className="field">Current password<input type="password" className="input" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></label>
-              <label className="field">New password<input type="password" className="input" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} placeholder="At least 8 characters" /></label>
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button className="btn" disabled={!pw.current_password || pw.new_password.length < 8} onClick={() => updateMe(pw).then(() => { setPw({ current_password: '', new_password: '' }); toast('Password changed', 'success'); }).catch(() => {})}>Update password</button>
-              <button className="btn ghost" title="For example if a laptop or phone was lost" onClick={() => { if (confirm('Sign out of Agram on every other computer and phone? This one stays signed in.')) api('/me/sign-out-everywhere', { method: 'POST' }).then((r) => { setToken(r.token); toast('Signed out everywhere else', 'success'); }).catch((e) => toast(e.message, 'error')); }}>Sign out of all other devices</button>
-            </div>
-          </div>
-        </section>
+        <SettingsGroup id="workspace-tools" title={workspaceTitle} icon="team"
+          description={personalSpace ? 'Labels, templates and working days for your private space.' : 'Tools and preferences for this workspace.'}>
 
         <section className="panel">
           <div className="panel-h"><h2 className="h3" id="settings-workspace" tabIndex={-1}>Labels</h2></div>
@@ -397,7 +408,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
               {!labelList.length && <span className="hint">No labels yet.</span>}
             </div>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-              <input className="input sm" placeholder="New label" value={newLabel.name} onChange={(e) => setNewLabel({ ...newLabel, name: e.target.value })} />
+              <input className="input sm" aria-label="New label" placeholder="New label" value={newLabel.name} onChange={(e) => setNewLabel({ ...newLabel, name: e.target.value })} />
               <Swatches value={newLabel.color} onChange={(color) => setNewLabel({ ...newLabel, color })} />
               <button className="btn sm" disabled={!newLabel.name.trim()} onClick={() => createLabel(newLabel.name.trim(), newLabel.color).then(() => setNewLabel({ ...newLabel, name: '' }))}>Add label</button>
             </div>
@@ -460,12 +471,36 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
 
         {isAdmin && workspacePlan?.capabilities?.bulk_onboarding &&
           <BulkOnboarding key={team.id} teamId={team.id} teamName={team.name} />}
+        {isAdmin && <CalendarSettings />}
+
+        </SettingsGroup>
+
+        <SettingsGroup id="account-security" title="Account security" icon="lock" description="Manage passwords, sign-ins and account recovery.">
+        <section className="panel">
+          <div className="panel-h"><h2 className="h3" id="settings-password" tabIndex={-1}>Change password</h2></div>
+          <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
+            <div className="field-row">
+              <label className="field">Current password<input type="password" autoComplete="current-password" className="input" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></label>
+              <label className="field">New password<input type="password" autoComplete="new-password" className="input" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} placeholder="At least 8 characters" /></label>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn" disabled={!pw.current_password || pw.new_password.length < 8} onClick={() => updateMe(pw).then(() => { setPw({ current_password: '', new_password: '' }); toast('Password changed', 'success'); }).catch(() => {})}>Update password</button>
+              <button className="btn ghost" title="For example if a laptop or phone was lost" onClick={() => { if (confirm('Sign out of Agram on every other computer and phone? This one stays signed in.')) api('/me/sign-out-everywhere', { method: 'POST' }).then((r) => { setToken(r.token); toast('Signed out everywhere else', 'success'); }).catch((e) => toast(e.message, 'error')); }}>Sign out of all other devices</button>
+            </div>
+          </div>
+        </section>
+
+        <div id="settings-security" tabIndex={-1}><SecuritySettings /></div>
+        {isAdmin && <TeamSecurity />}
+        </SettingsGroup>
+
+        <SettingsGroup id="data-devices" title="Data & devices" icon="download" description="Find exports, data controls and connection settings.">
+        <MyData />
         <UpdateSettings />
         <HostingSettings />
-        {isAdmin && <CalendarSettings />}
         {isAdmin && <BackupSettings />}
         {canManage && <ImportCsv />}
-
+        <ProductStatsSettings />
         <section className="panel">
           <div className="panel-h"><h2 className="h3" id="settings-connection" tabIndex={-1}>Data & connection</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
@@ -477,10 +512,18 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
             </div>
           </div>
         </section>
-        <div id="settings-security" tabIndex={-1}><SecuritySettings /></div>
-        {isAdmin && <TeamSecurity />}
-        <MyData />
         <DeleteAccount />
+        </SettingsGroup>
+
+        <SettingsGroup id="plan-details" title="Plans & access" icon="tag" description="Know what is included in your current plan.">
+        <section className="panel">
+          <div className="panel-h"><h2 className="h3">Agram plans</h2><span className="tag accent">Early access</span></div>
+          <div className="panel-b" style={{ display:'flex', flexWrap:'wrap', alignItems:'center', justifyContent:'space-between', gap:12 }}>
+            <p className="hint" style={{ margin:0 }}>See your personal and workspace plans, prices, and what each plan includes.</p>
+            <button className="btn" onClick={() => setRoute({ view:'plans' })}><Icon name="tag" size={16} /> Compare Agram plans</button>
+          </div>
+        </section>
+        </SettingsGroup>
         </div>
       </div>
     </div>
