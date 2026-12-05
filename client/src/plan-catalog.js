@@ -2,11 +2,11 @@
 // not the capabilities actually granted to a user by the team server.
 export const PLANS = [
   { id: 'free', name: 'Free Personal', group: 'personal', monthly: 0, annual: 0, icon: 'checklist', tone: 'mint', focus: 'The everyday essentials', intro: 'A simple place to plan your day and make progress at your own pace.',
-    features: ['Unlimited personal tasks, reminders and alarms', 'List, calendar and Kanban views', 'Basic notebooks and schedule risk', 'Agram Journey achievements, XP and levels'], roadmap: ['Plan-specific file storage and notebook history limits'] },
+    features: ['Unlimited personal tasks, reminders and alarms', 'List, calendar and Kanban views', 'Basic notebooks and schedule risk', 'Agram Journey achievements, XP and levels'], roadmap: ['Plan-specific file storage allowances'] },
   { id: 'student', name: 'Student', group: 'personal', monthly: 0, annual: 0, icon: 'book', tone: 'blue', focus: 'For verified students', intro: 'Premium personal tools for coursework, deadlines and your next big project.',
     features: ['Personal Premium features at no charge after verification', 'Timeline, time tracking and advanced notebooks', 'Personal productivity tools and customization', 'Agram Journey achievements, XP and levels'], roadmap: ['Small academic groups and their usage limits', 'Enrollment verification and renewal'] },
   { id: 'personal', name: 'Personal Premium', group: 'personal', monthly: 99, annual: 950, icon: 'sparkle', tone: 'violet', focus: 'More control over your time', intro: 'Build richer plans, see how you spend your time, and make Agram feel like yours.',
-    features: ['Everything in Free Personal', 'Timeline, task dependencies and time tracking', 'Advanced notebooks, personal analytics and risk tools', 'Premium themes and customization', 'Custom weekly task repeats'], roadmap: ['Additional storage and extended history allowances'] },
+    features: ['Everything in Free Personal', 'Timeline, task dependencies and time tracking', 'Advanced notebooks, personal analytics and risk tools', 'Premium themes and customization', 'Custom weekly task repeats'], roadmap: ['Additional file storage allowances'] },
   { id: 'teams', name: 'Teams', group: 'workspace', monthly: 149, annual: 1430, icon: 'team', tone: 'mint', focus: 'A shared place to get things done', intro: 'Keep small teams aligned without sending work across a dozen apps.',
     features: ['Messaging, announcements and group calls', 'Shared workspaces, task delegation and notebooks', 'Basic team reporting', 'Custom weekly repeats and Agram Journey'], roadmap: ['Nested-team structure and usage limits'] },
   { id: 'teams-pro', name: 'Teams Pro', group: 'workspace', monthly: 249, annual: 2390, icon: 'activity', tone: 'blue', focus: 'Coordinate more complex work', intro: 'Bring workload, reporting and team workflows together as your work grows.',
@@ -21,7 +21,8 @@ const I = 'Included', B = 'Basic', A = 'Advanced', N = 'Not included', P = 'Plan
 export const PLAN_COMPARISON = [
   ['Tasks, alarms and core views', [I,I,I,I,I,I,I]],
   ['Notebooks', [B,A,A,A,A,A,A]],
-  ['Plan-specific storage and notebook history allowances', [P,P,P,P,P,P,P]],
+  ['Notebook checkpoints and extended history', [N,I,I,I,I,I,I], 'Basic automatic history and restore remain on Free Personal'],
+  ['Plan-specific file storage allowances', [P,P,P,P,P,P,P]],
   ['Nested team administration', [N,N,N,P,P,P,P]],
   ['Timeline and time tracking', [N,I,I,I,I,I,I]],
   ['Risk analytics', [B,A,A,A,A,A,A]],
