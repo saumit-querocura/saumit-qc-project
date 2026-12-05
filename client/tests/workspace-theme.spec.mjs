@@ -109,7 +109,7 @@ for (const mode of ['light', 'dark']) {
           await page.getByRole('dialog',{name:'Explore workspace'}).getByRole('button',{name:label,exact:true}).click();
         }
       } else if (label === 'Settings') {
-        await page.locator('.sidebar-foot').getByTitle('Settings', {exact:true}).last().click();
+        await page.locator('.sidebar-foot').getByRole('button',{name:'Settings',exact:true}).click();
       } else {
         await page.locator('.sidebar').getByRole('button',{name:label,exact:true}).click();
       }
@@ -295,7 +295,7 @@ test('long team and task labels wrap, and the greeting follows the current team 
   expect(await fits(taskLabel,true)).toBe(true);
   await page.setViewportSize({width:1200,height:850});
 
-  await page.locator('.sidebar-foot').getByTitle('Settings',{exact:true}).click();
+  await page.locator('.sidebar-foot').getByRole('button',{name:'Settings',exact:true}).click();
   await page.getByRole('button',{name:'Change workspace look'}).click();
   const settings = page.locator('#settings-branding');
   await settings.locator('input[type=file]').first().setInputFiles({
