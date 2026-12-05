@@ -16,6 +16,10 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.17': [
+    ['chat', 'Clearer message text, links, timestamps, and composer hints on every chat wallpaper'],
+    ['tag', 'A cleaner pricing page and in-app comparison, with the same prices and plans'],
+  ],
   '2.17.16': [
     ['image', 'Agram Orbit is the new chat default and follows light or dark mode'],
     ['check', 'Choose a different wallpaper or Plain for any conversation'],

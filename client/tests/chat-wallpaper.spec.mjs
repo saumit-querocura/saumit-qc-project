@@ -23,6 +23,36 @@ test.afterAll(async () => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
+async function textContrast(locator, pseudo = null) {
+  return locator.evaluate((el, pseudo) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 1;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    const pixel = (color) => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = 'transparent';
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      return [...ctx.getImageData(0, 0, 1, 1).data];
+    };
+    const fg = pixel(getComputedStyle(el, pseudo).color);
+    if (fg[3] !== 255 || (pseudo && Number(getComputedStyle(el, pseudo).opacity) !== 1)) return 0;
+    let bg = null;
+    for (let node = el; node; node = node.parentElement) {
+      const candidate = pixel(getComputedStyle(node).backgroundColor);
+      if (candidate[3] === 255) { bg = candidate; break; }
+      // A translucent layer would need compositing rather than just skipping it.
+      if (candidate[3] !== 0) return 0;
+    }
+    if (!bg) return 0;
+    const lum = ([r, g, b]) => [r, g, b].map(x => x / 255)
+      .map(x => x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)
+      .reduce((v, x, i) => v + x * [0.2126, 0.7152, 0.0722][i], 0);
+    const [low, high] = [lum(fg), lum(bg)].sort((a, b) => a - b);
+    return (high + 0.05) / (low + 0.05);
+  }, pseudo);
+}
+
 test('chat wallpapers preview, scope, survive reload and stay out of the Android composer', async ({ page, request }) => {
   const register = async name => {
     const response = await request.post(base + '/api/auth/register', { data: { name, email: name.toLowerCase() + '@example.test', password: 'violet willow copper' } });
@@ -45,6 +75,15 @@ test('chat wallpapers preview, scope, survive reload and stay out of the Android
     return res.json();
   };
   const direct = await createChat({ user_ids: [peer.user.id] });
+  const path = base + '/api/conversations/' + direct.id + '/messages';
+  const received = await request.post(path, {
+    headers: { ...auth(peer), 'X-Team': String(team.id) }, data: { body: 'Read the draft at https://example.test' },
+  });
+  expect(received.status()).toBe(201);
+  const receivedMessage = await received.json();
+  expect((await request.post(path, {
+    headers, data: { body: 'Thanks, I will review it.', reply_to_id: receivedMessage.id },
+  })).status()).toBe(201);
   const group = await createChat({ user_ids: [peer.user.id, colleague.user.id], name: 'Launch group' });
   const { team: second } = await (await request.post(base + '/api/teams', { headers: auth(owner), data: { name: 'Other Studio' } })).json();
   const { team: secondBoot } = await (await request.get(base + '/api/bootstrap', { headers: { ...auth(owner), 'X-Team': String(second.id) } })).json();
@@ -72,8 +111,25 @@ test('chat wallpapers preview, scope, survive reload and stay out of the Android
   expect((await canvas.evaluate(el => getComputedStyle(el, '::after').backgroundImage)).match(/logo\.png/g)).toHaveLength(2);
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
   await expect(canvas).toHaveCSS('background-color', 'rgb(8, 20, 44)');
-  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
   const composer = page.getByRole('textbox', { name: 'Message Theo' });
+  for (const mode of ['light', 'dark']) {
+    await page.evaluate(mode => document.documentElement.setAttribute('data-theme', mode), mode);
+    const pairs = [
+      ['incoming message', page.locator('.msg:not(.mine) .bubble').first()],
+      ['message link', page.getByRole('link', { name: 'https://example.test' })],
+      ['outgoing message', page.locator('.msg.mine .bubble').first()],
+      ['quoted reply', page.locator('.msg-reply-preview').first()],
+      ['sender metadata', page.locator('.msg-meta small').first()],
+      ['date marker', page.locator('.ct-day span').first()],
+      ['chat heading', page.locator('.ct-title small')],
+      ['composer placeholder', composer, '::placeholder'],
+    ];
+    for (const [label, element, pseudo] of pairs) {
+      await expect(element).toBeVisible();
+      expect(await textContrast(element, pseudo), mode + ' ' + label).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
   await composer.fill('My message is still here after choosing a background.');
   await open();
   await expect(popup.getByRole('radio', { name: 'Agram Orbit' })).toBeFocused();

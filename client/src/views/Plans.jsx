@@ -56,19 +56,19 @@ function StudentStatus({ verification }) {
 function PlanCard({ plan, term, scope, verification }) {
   const active = plan.group === 'workspace' ? scope?.workspace?.plan === plan.id : scope?.personal?.plan === plan.id;
   return <article className="pl-card" data-plan={plan.id} data-tone={plan.tone} aria-labelledby={`pl-${plan.id}`}>
-    <div className="pl-card-top"><span className="pl-icon"><Icon name={plan.icon} size={21} /></span>
-      {active ? <span className="pl-status">Current plan</span>
-        : plan.id === 'free' ? <span className="pl-status">Always free</span>
-        : plan.id === 'student' ? <span className="pl-status">Student access</span>
-        : <span className="pl-status pl-offer-badge">Temporarily free</span>}
+    <div className="pl-card-top">
+      <span className="pl-icon" aria-hidden="true"><Icon name={plan.icon} size={18} /></span>
+      {active && <span className="pl-status pl-current">Current plan</span>}
+      {!active && plan.id === 'free' && <span className="pl-status">Always free</span>}
+      {!active && plan.id === 'student' && <span className="pl-status">Verified students</span>}
+      {!active && plan.monthly !== 0 && <span className="pl-status pl-offer-badge">Temporarily free</span>}
     </div>
     <h3 id={`pl-${plan.id}`}>{plan.name}</h3>
-    <p className="pl-card-focus">{plan.focus}</p>
     <p className="pl-description">{plan.intro}</p>
     <Price plan={plan} term={term} />
     {plan.monthly !== 0 && <p className="pl-rate-note">{plan.monthly === null ? '₹0 on features available in early access' : `${term === 'year' ? 'Proposed annual rate' : 'Standard monthly rate'} · ₹0 during early access`}</p>}
     <div className="pl-card-line" />
-    <h4>Core plan coverage</h4>
+    <h4>What’s included</h4>
     <ul className="pl-features">{plan.features.map(item => <li key={item}><Icon name="check" size={15} /><span>{item}</span></li>)}</ul>
     {plan.roadmap.length > 0 && <details className="pl-roadmap">
       <summary><Icon name="clock" size={15} /> Planned or pending details <Icon name="down" size={14} /></summary>
@@ -101,24 +101,27 @@ export default function Plans() {
   const compare = () => {
     if (!comparison.current) return;
     comparison.current.open = true;
-    comparison.current.querySelector('summary')?.focus();
+    comparison.current.querySelector('summary')?.focus({ preventScroll: true });
+    // Scroll only the Plans area so the mobile app header and navigation stay put.
+    const scrollArea = comparison.current.closest('.pl-page');
+    if (scrollArea) scrollArea.scrollTop += comparison.current.getBoundingClientRect().top - scrollArea.getBoundingClientRect().top - 12;
   };
   const personal = label(scope?.personal?.plan);
   const currentWorkspace = workspacePlan?.id === teamId ? workspacePlan : scope?.workspace;
-  const workspace = label(currentWorkspace?.plan) || (currentWorkspace ? 'Existing workspace' : null);
+  const workspace = currentWorkspace?.kind === 'personal' ? 'Private workspace' : label(currentWorkspace?.plan) || (currentWorkspace ? 'Existing workspace' : null);
   const cardScope = { ...scope, workspace: currentWorkspace };
   return <div className="content pl-page">
     <section className="pl-hero" aria-labelledby="pl-heading">
       <div className="pl-hero-content">
-        <span className="pl-eyebrow"><Icon name="sparkle" size={16} /> Agram early access</span>
-        <h2 id="pl-heading">Room to work.<br />Room to grow.</h2>
-        <p>Start with your own day, or bring a whole organization into focus. All plans are free for a limited time where their features are available.</p>
+        <span className="pl-eyebrow">AGRAM EARLY ACCESS</span>
+        <h2 id="pl-heading">A plan for the way you work.</h2>
+        <p>From your own day to a whole organization. All plans are temporarily free where their features are available.</p>
         <div className="pl-hero-actions">
           <button className="btn" onClick={compare}>Compare plans <Icon name="down" size={15} /></button>
           <span><Icon name="lock" size={15} /> No card. No automatic charges.</span>
         </div>
       </div>
-      <div className="pl-orbit" aria-hidden="true"><i /><i /><i /><span>₹0</span></div>
+      <div className="pl-offer-panel"><span>INTRODUCTORY OFFER</span><strong>₹0 today</strong><p>Limited-time early access</p></div>
     </section>
 
     <section className="pl-scope" aria-label="Your current access">
@@ -129,16 +132,16 @@ export default function Plans() {
 
     <section className="pl-listing" aria-labelledby="pl-list-title">
       <div className="pl-section-heading">
-        <div><span className="pl-section-kicker">Find your fit</span><h2 id="pl-list-title">Seven ways to work.</h2></div>
+        <div><span className="pl-section-kicker">THE PLAN COLLECTION</span><h2 id="pl-list-title">Choose what fits.</h2></div>
         <div className="pl-billing" role="group" aria-label="Displayed price term">
           {Object.entries(terms).map(([value, name]) => <button key={value} type="button" aria-pressed={term === value}
             onClick={() => setTerm(value)}>{name}{value === 'year' && <small>Proposed</small>}</button>)}
         </div>
       </div>
-      <p className="pl-terms">Prices show standard INR rates after the offer, not what you pay today. Annual rates are proposed. Billing terms, taxes and final usage allowances are not yet set. Coverage describes what each plan is designed to include. This page doesn’t switch your plan or start a subscription.</p>
-      {[['personal','Make time for your work'], ['workspace','Bring a team into focus']].map(([group, title]) => <section key={group} className="pl-family" aria-labelledby={`pl-family-${group}`}>
+      <p className="pl-terms">Prices are shown in INR after the offer. Annual rates are proposed; billing terms, taxes and final usage allowances aren’t set. This page doesn’t switch your plan or start a subscription.</p>
+      {[['personal','Personal plans'], ['workspace','Workspace plans']].map(([group, title]) => <section key={group} className="pl-family" aria-labelledby={`pl-family-${group}`}>
         <div className="pl-family-head"><Icon name={group === 'personal' ? 'user' : 'team'} size={17} />
-          <h3 id={`pl-family-${group}`}>{title}</h3><span>{group === 'personal' ? 'Personal & study' : 'Workspaces & organizations'}</span>
+          <h3 id={`pl-family-${group}`}>{title}</h3><span>{group === 'personal' ? 'For yourself or your studies' : 'For teams and organizations'}</span>
         </div>
         <div className={`pl-grid pl-grid-${group}`}>{PLANS.filter(plan => plan.group === group).map(plan =>
           <PlanCard key={plan.id} plan={plan} term={term} scope={cardScope} verification={verification} />)}</div>
@@ -146,7 +149,7 @@ export default function Plans() {
     </section>
     <details ref={comparison} className="pl-comparison">
       <summary>Compare plan coverage <Icon name="down" size={18} /></summary>
-      <p>See intended coverage across plans. Marked items are planned or still being defined, not available entitlements. Scroll the table on phones.</p>
+      <p>Compare what each plan is designed to include. Items marked as planned or pending aren’t available yet. On phones, swipe the table to see more plans.</p>
       <div className="pl-table-scroll" tabIndex={0} role="region" aria-label="Scrollable comparison of all seven plans">
         <table><caption className="pl-sr">All seven Agram plans and their feature coverage</caption>
           <thead><tr><th scope="col">Feature</th>{PLANS.map(plan => <th scope="col" key={plan.id}>{plan.name}</th>)}</tr></thead>

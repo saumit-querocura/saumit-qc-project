@@ -133,3 +133,38 @@ for (const [width, colorScheme] of [[320, 'dark'], [1440, 'light']]) {
     await page.close();
   });
 }
+
+for (const colorScheme of ['light', 'dark']) {
+  test('pricing typography stays readable and comparison keeps feature labels in ' + colorScheme, async ({ browser }) => {
+    const page = await browser.newPage({ viewport: { width: 320, height: 800 }, colorScheme });
+    await page.goto(url.replace('home.html', 'pricing.html'));
+    const ratios = await page.evaluate(() => {
+      function rgb(value) { return value.match(/[\d.]+/g).slice(0, 3).map(Number); }
+      function luminance(value) {
+        return rgb(value).map(c => c / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)
+          .reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0);
+      }
+      return [['.plans-hero h1',' .plans-hero'], ['.plans-hero h1 em','.plans-hero'],
+        ['.plan-launch p:last-child','.plan-launch'], ['.plan-primary','.plan-primary'],
+        ['.plan-secondary','.plan-card'], ['.plan-card .btn.primary','.plan-card .btn.primary'],
+        ['.plan-card .btn.secondary','.plan-card#student'], ['.plan-table-wrap tbody th','.plan-table-wrap tbody th'],
+        ['.plan-table-wrap td[data-level="A"]','.plans-compare']].map(([text, container]) => {
+        const fg = luminance(getComputedStyle(document.querySelector(text)).color);
+        const bg = luminance(getComputedStyle(document.querySelector(container)).backgroundColor);
+        return { text, ratio: (Math.max(fg, bg) + .05) / (Math.min(fg, bg) + .05) };
+      });
+    });
+    for (const { text, ratio } of ratios) expect(ratio, text).toBeGreaterThanOrEqual(4.5);
+    await page.getByRole('link', { name: 'Compare plans' }).click();
+    await expect(page).toHaveURL(/#compare$/);
+    const region = page.getByRole('region', { name: /Plan feature comparison/ });
+    await region.focus();
+    await expect(region).toBeFocused();
+    const label = region.locator('tbody th').first();
+    const before = await label.evaluate(el => el.getBoundingClientRect().left);
+    await region.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+    expect(await label.evaluate(el => el.getBoundingClientRect().left)).toBeCloseTo(before, 0);
+    expect(await region.evaluate(el => el.scrollLeft)).toBeGreaterThan(200);
+    await page.close();
+  });
+}

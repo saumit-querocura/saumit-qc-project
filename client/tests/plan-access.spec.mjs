@@ -110,10 +110,86 @@ test.describe('mobile', () => {
     await page.evaluate(() => document.documentElement.style.setProperty('--fs','1.35'));
     await page.getByRole('button', { name:'Compare plans' }).tap();
     await expect(page.getByRole('table')).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
     expect(await page.locator('.pl-table-scroll').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
     expect(await page.evaluate(() => document.querySelector('.pl-page').getBoundingClientRect().right <= innerWidth)).toBe(true);
     await assertHeroNotClipped(page);
   await page.locator('.pl-page').evaluate(el => { el.scrollTop = 0; });
     await page.screenshot({ path:info.outputPath('agram-plans-phone.png') });
   });
+});
+
+test('plan type, terms, prices and controls meet AA in light and dark modes', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1420, height: 1024 });
+  await one(page, request);
+  await page.route('**/api/student/verification', route => route.fulfill({ json:{ enabled:true, reviewer:false, status:'pending' } }));
+  await page.goto(base + '/app?view=plans');
+  const plans = page.locator('.pl-page');
+  await expect(plans).toBeVisible();
+  await expect(plans.getByRole('button', { name:'View verification status' })).toBeVisible();
+  await plans.getByRole('button', { name:'Compare plans' }).click();
+  await expect(plans.getByRole('table')).toBeVisible();
+  await plans.locator('.pl-roadmap summary').first().click();
+  const selectors = [
+    '.pl-hero h2', '.pl-eyebrow', '.pl-hero-content > p', '.pl-hero-actions > span', '.pl-hero button',
+    '.pl-offer-panel strong', '.pl-offer-panel > span', '.pl-offer-panel > p',
+    '.pl-scope > div span', '.pl-scope strong', '.pl-scope button',
+    '.pl-section-kicker', '.pl-section-heading h2', '.pl-billing button', '.pl-billing button small', '.pl-terms',
+    '.pl-family-head h3', '.pl-family-head > span', '.pl-card h3', '.pl-status', '.pl-description',
+    '.pl-price strong', '.pl-price span', '.pl-rate-note', '.pl-card h4', '.pl-features li span',
+    '.pl-roadmap summary', '.pl-roadmap[open] li', '.pl-verify', '.pl-comparison > summary',
+    '.pl-comparison > p', '.pl-table-scroll th', '.pl-table-scroll td', '.pl-table-scroll small',
+    '.pl-assurances h3', '.pl-assurances p',
+  ];
+  const measure = () => plans.evaluate((el, selectors) => {
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const pixel = style => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = style;
+      ctx.fillRect(0, 0, 1, 1);
+      return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+    };
+    const over = (top, bottom) => {
+      const alpha = top[3] / 255;
+      return top.map((c, i) => i === 3 ? 255 : c * alpha + bottom[i] * (1 - alpha));
+    };
+    const light = rgb => rgb.slice(0, 3).map(c => {
+      const v = c / 255;
+      return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+    }).reduce((total, channel, i) => total + channel * [.2126, .7152, .0722][i], 0);
+    const contrast = (a, b) => {
+      const x = light(a), y = light(b);
+      return (Math.max(x,y) + .05) / (Math.min(x,y) + .05);
+    };
+    function background(node) {
+      const layers = [];
+      for (let p = node; p; p = p.parentElement) {
+        const layer = pixel(getComputedStyle(p).backgroundColor);
+        layers.unshift(layer);
+        if (layer[3] === 255) break;
+      }
+      return layers.reduce((base, layer) => over(layer, base), [255,255,255,255]);
+    }
+    const hero = el.querySelector('.pl-hero');
+    const brightestHero = over([255,255,255,Math.round(.19 * 255)], background(hero));
+    return selectors.flatMap(selector => [...el.querySelectorAll(selector)]
+      .filter(node => node.getClientRects().length)
+      .map(node => {
+        const fg = pixel(getComputedStyle(node).color);
+        const bg = background(node);
+        const ratio = contrast(over(fg, bg), bg);
+        // Hero texture is ≤19% accent at its brightest. Check even white at that
+        // opacity for text on top of that dark surface, not just the solid base.
+        const directHeroCopy = node.closest('.pl-hero-content') && node.tagName !== 'BUTTON';
+        const value = directHeroCopy ? Math.min(ratio, contrast(over(fg, brightestHero), brightestHero)) : ratio;
+        return { element: selector, text: node.textContent.trim().slice(0, 36), value };
+      }));
+  }, selectors);
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(theme => document.documentElement.setAttribute('data-theme', theme), theme);
+    const ratios = await measure();
+    expect(ratios.length).toBeGreaterThan(100);
+    expect(ratios.filter(row => row.value < 4.5), theme).toEqual([]);
+    test.info().annotations.push({ type: 'minimum contrast: ' + theme, description: Math.min(...ratios.map(row => row.value)).toFixed(2) + ':1' });
+  }
 });
