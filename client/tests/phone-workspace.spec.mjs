@@ -343,3 +343,50 @@ test('the phone workspace keeps real priorities and the main dock within reach',
   await menu.getByRole('button', { name: 'Close' }).tap();
   await expect(nav.getByRole('button', { name: 'More' })).toBeFocused();
 });
+
+test('phone board status controls track scrolling and open the right task', async ({ page, request }, info) => {
+  const { teamHeaders } = await init(page, request);
+  await page.setViewportSize({ width: 360, height: 790 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const labels = ['Prepare the launch brief', 'Review final copy', 'Ship the Android update', 'Send the handover notes'];
+  const { me } = await (await request.get(base + '/api/bootstrap', { headers: teamHeaders })).json();
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  const due = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  for (const [i, status] of ['todo', 'in_progress', 'done', 'todo'].entries()) {
+    expect((await request.post(base + '/api/tasks', {
+      headers: teamHeaders, data: { title: labels[i], status, due_date: due, assignee_ids: [me.id] }
+    })).ok()).toBeTruthy();
+  }
+  await page.goto(base + '/app');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).tap();
+  await page.getByRole('dialog', { name: 'Explore workspace' }).getByRole('button', { name: 'Team board' }).tap();
+  const board = page.locator('.board');
+  const lanes = page.getByRole('group', { name: 'Board status columns' });
+  await expect(lanes.getByRole('button', { name: /Backlog 0/ })).toHaveAttribute('aria-current', 'true');
+
+  const todo = lanes.getByRole('button', { name: /To do 2/ });
+  await todo.tap();
+  await expect(todo).toHaveAttribute('aria-current', 'true');
+  const todoLane = page.getByRole('region', { name: 'To do', exact: true });
+  const quickAdd = todoLane.getByTitle('Add to To do');
+  expect((await quickAdd.boundingBox()).width).toBeGreaterThanOrEqual(44);
+  const search = page.getByRole('textbox', { name: 'Search tasks' });
+  expect((await search.boundingBox()).width).toBeGreaterThan(120);
+  await page.screenshot({ path: info.outputPath('agram-android-team-board.png'), animations: 'disabled' });
+
+  const done = lanes.getByRole('button', { name: /^Done 1$/ });
+  await done.tap();
+  await expect(done).toHaveAttribute('aria-current', 'true');
+  await page.getByRole('region', { name: 'Done', exact: true }).getByRole('button', { name: labels[2] }).tap();
+  await expect(page.getByRole('dialog', { name: `Task ${labels[2]}` })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await board.evaluate(el => { el.scrollLeft = 0; });
+  await expect(lanes.getByRole('button', { name: /Backlog 0/ })).toHaveAttribute('aria-current', 'true');
+
+  await page.getByRole('textbox', { name: 'Search tasks' }).fill('final copy');
+  await expect(lanes.getByRole('button', { name: /To do 0/ })).toBeVisible();
+  await expect(lanes.getByRole('button', { name: /In progress 1/ })).toBeVisible();
+  await page.setViewportSize({ width: 1366, height: 800 });
+  await expect(lanes).toBeHidden();
+});

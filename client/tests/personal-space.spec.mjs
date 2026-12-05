@@ -58,7 +58,7 @@ test('Free Personal keeps core views and Focus while withholding premium control
   await nav.getByRole('button',{name:'My work',exact:true}).click();
   await expect(page.getByRole('group',{name:'View',exact:true})).toBeVisible();
   await expect(page.locator('button[title="Timeline view"]')).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'Calendar view',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Calendar',exact:true})).toBeVisible();
   await page.goto(base+'/app?task='+task.id);
   const drawer=page.getByRole('dialog',{name:'Task Write a private plan'});
   await expect(drawer).toBeVisible();
