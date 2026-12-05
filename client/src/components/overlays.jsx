@@ -1,8 +1,9 @@
+import './task-attachments.css';
 import { createPortal } from 'react-dom';
 import { VoiceButton, addSpoken } from './Voice.jsx';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
-import { api } from '../api.js';
+import { api, getTeamId, getToken, newKey, uploadFile } from '../api.js';
 import { parseQuickAdd, PRIORITY, STATUS, STATUSES, dueInfo } from '../lib.js';
 import { Avatar, Icon, LabelChip, Modal, Picker, PriorityBadge, StatusPill, Swatches, useUserOptions, priorityOptions } from './ui.jsx';
 import { confirmDelete } from './ConfirmDelete.jsx';
@@ -20,6 +21,12 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
   const userOptions = useUserOptions();
   const [status, setStatus] = useState(preset.status || 'todo');
   const [busy, setBusy] = useState(false);
+  const [attachments, setAttachments] = useState([]);
+  const [createdTask, setCreatedTask] = useState(null);
+  const [formError, setFormError] = useState('');
+  const fileInput = useRef(null);
+  const submitting = useRef(false);
+  const draft = useRef(null);
   const [more, setMore] = useState(false);
   const [prio, setPrio] = useState(preset.priority || null);
   const [when, setWhen] = useState({ start_date: preset.start_date || null, start_time: null, due_date: preset.due_date || null, due_time: null });
@@ -46,29 +53,116 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
     assign_note: note.trim() || undefined,
   };
   const othersAssigned = data.assignee_ids.filter((u) => u !== me.id);
+  const addFiles = (files) => {
+    setFormError(files.some((file) => !file.size) ? 'Empty files weren’t added.' : '');
+    const selected = files.filter((file) => file.size).map((file) => ({ file, key: newKey() }));
+    setAttachments((current) => [...current, ...selected]);
+  };
+  const finish = (t, keepOpen) => {
+    if (keepOpen) {
+      draft.current = null;
+      setCreatedTask(null);
+      setAttachments([]);
+      setFormError('');
+      setText(''); setDesc(''); setNote(''); setPicked(null); setPrio(preset.priority || null);
+      setWhen({ start_date: null, start_time: null, due_date: preset.due_date || null, due_time: null, touched: false });
+    } else {
+      onClose();
+      if (more || createdTask) setOpenTaskId(t.id);
+    }
+  };
   const submit = async (keepOpen) => {
-    if (natural.kind === 'event') { onEvent?.(text); return; }
-    if ((!data.title.trim() && !tpl) || busy || !reminderValid || !timeValid) return;
+    if (submitting.current) return;
+    if (!createdTask && natural.kind === 'event') {
+      if (!attachments.length) onEvent?.(text);
+      return;
+    }
+    if (!createdTask && ((!data.title.trim() && !tpl) || !reminderValid || !timeValid)) return;
+    if (!createdTask && attachments.length && navigator.onLine === false) {
+      setFormError('Reconnect to create this task with documents, or remove them to create the task offline.');
+      return;
+    }
+    submitting.current = true;
     setBusy(true);
+    setFormError('');
+    const session = getToken();
+    const teamId = getTeamId();
+    const ownsTask = () => getTeamId() === teamId && getToken() === session;
     try {
-      const t = tpl
-        ? await createFromTemplate(tpl.id, { title: data.title.trim() || undefined, assignee_ids: data.assignee_ids, project_id: data.project_id ?? undefined, due_date: data.due_date || undefined })
-        : await createTask(data);
-      if (natural.kind === 'reminder') {
-        try { await api('/reminders', { method: 'POST', body: { task_id: t.id, remind_at: reminderInstant.toISOString() } }); }
-        catch (error) { toast(`Task created, but its alarm could not be set: ${error.message}`, 'error'); onClose(); return; }
+      let t = createdTask;
+      if (!t) {
+        const key = draft.current ??= newKey();
+        t = tpl
+          ? await createFromTemplate(tpl.id, { title: data.title.trim() || undefined, assignee_ids: data.assignee_ids, project_id: data.project_id ?? undefined, due_date: data.due_date || undefined, client_key: key }, teamId)
+          : await createTask(data, { clientKey: key, onlineOnly: attachments.length > 0, teamId });
+        if (!ownsTask()) return;
+        if (attachments.length) setCreatedTask(t);
+        if (natural.kind === 'reminder') {
+          try { await api('/reminders', { method: 'POST', teamId, body: { task_id: t.id, remind_at: reminderInstant.toISOString() } }); }
+          catch (error) { toast(`Task created, but its alarm could not be set: ${error.message}`, 'error'); }
+        }
       }
-      if (keepOpen) { setText(''); setDesc(''); setNote(''); setPicked(null); setPrio(preset.priority || null); setWhen({ start_date: null, start_time: null, due_date: preset.due_date || null, due_time: null, touched: false }); } else { onClose(); if (!keepOpen && more) setOpenTaskId(t.id); }
-    } catch { /* toast shown */ } finally { setBusy(false); }
+      const pending = attachments.filter((item) => !item.saved);
+      let failures = 0;
+      const mark = (key, patch) => setAttachments((items) => items.map((item) => item.key === key ? { ...item, ...patch } : item));
+      for (const item of pending) {
+        if (!ownsTask()) return;
+        mark(item.key, { error: '', progress: 0 });
+        try {
+          await uploadFile(`/tasks/${t.id}/attachments`, item.file, (progress) => mark(item.key, { progress }), { clientKey: item.key, teamId });
+          mark(item.key, { saved: true, progress: null });
+        } catch (error) {
+          failures += 1;
+          mark(item.key, { error: error.message, progress: null });
+        }
+      }
+      if (!ownsTask()) return;
+      if (failures) {
+        setFormError('The task was created. Retry the documents that didn’t upload, or open the task now.');
+      } else {
+        if (pending.length) toast(pending.length === 1 ? 'Document attached' : `${pending.length} documents attached`, 'success');
+        finish(t, keepOpen);
+      }
+    } catch (error) {
+      // Task creation failures also have the usual toast. Keep the draft and any selected files.
+      setFormError(error.message);
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
   };
   const due = data.due_date && dueInfo({ ...data, status: 'todo' });
+  const documents = (
+      <section className="qa-docs" aria-label="Task documents" aria-busy={busy}>
+        <div className="qa-docs-header">
+          <div><strong>Documents</strong><div className="hint">{natural.kind === 'event' && !createdTask && attachments.length ? 'Remove the documents before continuing as an event.' : 'Add files to this task.'}</div></div>
+          <button className="btn sm" type="button" disabled={busy || (!createdTask && natural.kind === 'event')} onClick={() => fileInput.current?.click()}>
+            <Icon name="paperclip" size={15} /> Attach files
+          </button>
+          <input ref={fileInput} aria-label="Task document files" type="file" multiple hidden disabled={busy}
+            onChange={(e) => { addFiles([...e.target.files]); e.target.value = ''; }} />
+        </div>
+        {attachments.length > 0 && <ul className="qa-docs-list">
+          {attachments.map(({ key, file, saved, progress, error }) => <li key={key}>
+            <Icon name={saved ? 'check' : 'paperclip'} size={15} />
+            <span><b>{file.name}</b><small className={error ? 'qa-docs-error' : 'hint'}>{error || (saved ? 'Attached' : progress != null ? `Uploading ${Math.round(progress * 100)}%` : 'Ready to attach')}</small></span>
+            {!saved && <button className="icon-btn" type="button" aria-label={`Remove ${file.name}`} disabled={busy} onClick={() => setAttachments((items) => items.filter((item) => item.key !== key))}><Icon name="close" size={14} /></button>}
+          </li>)}
+        </ul>}
+      </section>
+  );
   return (
-    <Modal title="New task" onClose={onClose} wide
-      footer={<>
+    <Modal title={createdTask ? 'Task created' : 'New task'} onClose={() => { if (!submitting.current) onClose(); }} wide
+      footer={createdTask ? <>
+        <button className="btn" disabled={busy} onClick={() => { onClose(); setOpenTaskId(createdTask.id); }}>Open task</button>
+        <button className="btn primary" disabled={busy || !attachments.some((item) => !item.saved)} onClick={() => submit(false)}>{busy ? 'Uploading…' : 'Retry files'}</button>
+      </> : <>
         <span className="hint" style={{ marginRight: 'auto', alignSelf: 'center' }}>Enter to create · Shift+Enter to create another</span>
-        <button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn primary" disabled={(!data.title.trim() && !tpl && natural.kind !== 'event') || busy || !reminderValid || !timeValid} onClick={() => submit(false)}>{natural.kind === 'event' ? 'Continue as event' : tpl ? `Create from “${tpl.name}”` : natural.kind === 'reminder' ? 'Create reminder' : 'Create task'}</button>
+        <button className="btn" disabled={busy} onClick={onClose}>Cancel</button>
+        <button className="btn primary" disabled={(!data.title.trim() && !tpl && natural.kind !== 'event') || busy || !reminderValid || !timeValid || (natural.kind === 'event' && attachments.length > 0)} onClick={() => submit(false)}>{busy ? 'Creating…' : natural.kind === 'event' ? 'Continue as event' : tpl ? `Create from “${tpl.name}”` : natural.kind === 'reminder' ? 'Create reminder' : 'Create task'}</button>
       </>}>
+      {formError && <p className="qa-docs-error" role="alert">{formError}</p>}
+      {createdTask ? <><strong>{createdTask.title}</strong>{documents}</> : <fieldset className="qa-form" disabled={busy}>
       {templateList.length > 0 && (
         <div className="tpl-row">
           <span className="muted small">From a template:</span>
@@ -100,6 +194,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
         {data.project_id && <span className="chip"><i className="dot" style={{ background: projects[data.project_id]?.color }} /> {projects[data.project_id]?.name}</span>}
         {data.estimate_hours && <span className="chip"><Icon name="clock" size={11} /> {data.estimate_hours}h</span>}
       </div>
+      {documents}
       <div className="syntax adv">
         <span><code>@name</code> assign</span><span><code>#label</code></span><span><code>!high</code> / <code>!urgent</code></span>
         <span><code>^today</code> <code>^fri</code> <code>^3d</code> <code>^2026-12-24</code></span><span><code>+project</code></span><span><code>~2h</code> estimate</span>
@@ -128,6 +223,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(e.shiftKey); } }} />
         </label>
       )}
+      </fieldset>}
     </Modal>
   );
 }

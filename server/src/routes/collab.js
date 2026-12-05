@@ -64,9 +64,15 @@ r.post('/tasks/:id/attachments', upload, (req, res) => {
   const id = Number(req.params.id);
   const t = getTask(id);
   if (!t) return bad(res, 'Task not found', 404);
+  const uploadKey = req.get('X-Upload-Key') || null;
+  if (uploadKey && !/^[a-zA-Z0-9-]{1,80}$/.test(uploadKey)) return bad(res, 'Invalid upload key');
+  if (uploadKey) {
+    const saved = db.prepare('SELECT * FROM attachments WHERE task_id = ? AND user_id = ? AND upload_key = ?').get(id, req.user.id, uploadKey);
+    if (saved) return res.json(attachmentOut(saved));
+  }
   const f = saveUpload(req);
   if (f.error) return bad(res, f.error, f.code);
-  const info = db.prepare('INSERT INTO attachments (task_id, user_id, name, mime, size, stored) VALUES (?, ?, ?, ?, ?, ?)').run(id, req.user.id, f.name, f.mime, f.size, f.stored);
+  const info = db.prepare('INSERT INTO attachments (task_id, user_id, name, mime, size, stored, upload_key) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, req.user.id, f.name, f.mime, f.size, f.stored, uploadKey);
   logActivity(id, req.user.id, 'file_added', { name: f.name });
   broadcastTask(id);
   res.status(201).json(attachmentOut(db.prepare('SELECT * FROM attachments WHERE id = ?').get(Number(info.lastInsertRowid))));

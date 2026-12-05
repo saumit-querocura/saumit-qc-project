@@ -532,28 +532,28 @@ export function StoreProvider({ children }) {
   const actions = useMemo(() => {
     const run = async (p) => { try { return await p; } catch (e) { toast(e.message, 'error'); throw e; } };
     return {
-      async createTask(data) {
+      async createTask(data, { clientKey = newKey(), onlineOnly = false, teamId = teamIdRef.current } = {}) {
         const labelIds = [...(data.label_ids || [])];
         for (const name of data.label_names || []) {
-          const l = await run(api('/labels', { method: 'POST', body: { name } }));
+          const l = await run(api('/labels', { method: 'POST', body: { name }, teamId }));
           dispatch({ type: 'label', label: l });
           labelIds.push(l.id);
         }
         const { label_names, ...rest } = data;
-        const body = { ...rest, label_ids: labelIds, client_key: newKey() };
+        const body = { ...rest, label_ids: labelIds, client_key: clientKey };
         try {
-          const t = await api('/tasks', { method: 'POST', body });
+          const t = await api('/tasks', { method: 'POST', body, teamId });
           dispatch({ type: 'task', task: t });
           return t;
         } catch (e) {
-          if (!isNetworkError(e)) { toast(e.message, 'error'); throw e; }
+          if (onlineOnly || !isNetworkError(e)) { toast(e.message, 'error'); throw e; }
           // Offline: show it straight away and create it on the server when the connection is back
           const st = stateRef.current;
           const temp = { id: -Date.now(), title: body.title, description: body.description || '', status: body.status || 'todo', priority: body.priority || 'medium', project_id: body.project_id || null, parent_id: body.parent_id || null,
             due_date: body.due_date || null, start_date: body.start_date || null, due_time: body.due_time || null, start_time: body.start_time || null, assignee_ids: body.assignee_ids || [], label_ids: labelIds, assignments: [], blocked_by: [],
             creator_id: st.me.id, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), subtask_total: 0, subtask_done: 0, checklist_total: 0, checklist_done: 0, comment_count: 0, offline: true };
           dispatch({ type: 'task', task: temp });
-          await queue({ team: teamIdRef.current, method: 'POST', path: '/tasks', body, kind: 'task-create', ref: temp.id, label: `new task “${body.title}”` });
+          await queue({ team: teamId, method: 'POST', path: '/tasks', body, kind: 'task-create', ref: temp.id, label: `new task “${body.title}”` });
           savedOffline();
           return temp;
         }
@@ -631,7 +631,7 @@ export function StoreProvider({ children }) {
       // Templates
       async saveTemplate(name, fromTaskId) { const t = await run(api('/templates', { method: 'POST', body: { name, from_task_id: fromTaskId } })); dispatch({ type: 'template', template: t }); toast(`Saved template “${name}”`, 'success'); return t; },
       async deleteTemplate(id) { await run(api(`/templates/${id}`, { method: 'DELETE' })); dispatch({ type: 'template:deleted', id }); },
-      async useTemplate(id, overrides) { const t = await run(api(`/templates/${id}/use`, { method: 'POST', body: overrides })); dispatch({ type: 'task', task: t }); return t; },
+      async useTemplate(id, overrides, teamId = teamIdRef.current) { const t = await run(api(`/templates/${id}/use`, { method: 'POST', body: overrides, teamId })); dispatch({ type: 'task', task: t }); return t; },
       // Saved views
       async saveView(name, config, shared) { const v = await run(api('/views', { method: 'POST', body: { name, config, shared } })); dispatch({ type: 'view', view: v }); toast(`Saved view “${name}”`, 'success'); return v; },
       async deleteView(id) { await run(api(`/views/${id}`, { method: 'DELETE' })); dispatch({ type: 'view:deleted', id }); },

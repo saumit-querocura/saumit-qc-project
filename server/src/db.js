@@ -383,6 +383,8 @@ function initTeamSchema(d) {
 
   addColumn('messages', 'reply_to_id', 'reply_to_id INTEGER');
   addColumn('attachments', 'page_id', 'page_id INTEGER REFERENCES notebook_pages(id) ON DELETE CASCADE');
+  addColumn('attachments', 'upload_key', 'upload_key TEXT');
+  d.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_task_upload_key ON attachments(task_id, user_id, upload_key) WHERE upload_key IS NOT NULL');
   // Security events admins can review (who changed what, when)
   d.exec(`CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -467,9 +469,9 @@ const als = new AsyncLocalStorage();
 export const teamDbPath = (teamId) => path.join(TEAMS_DIR, `${Number(teamId)}.db`);
 // With thousands of teams, keep only the most recently used databases open; the rest reopen on demand.
 const MAX_OPEN = Number(process.env.QC_OPEN_TEAMS || 500);
-// Bump whenever initTeamSchema changes (new tables or columns). Version 12 did
-// not always have messages.reply_to_id, so existing v12 files need to run it again.
-const SCHEMA_VERSION = 13;
+// Bump whenever initTeamSchema changes. Version 14 adds task attachment retry keys.
+// Older v12 files can also be missing messages.reply_to_id.
+const SCHEMA_VERSION = 14;
 export function teamDb(teamId) {
   const id = Number(teamId);
   let d = pool.get(id);
