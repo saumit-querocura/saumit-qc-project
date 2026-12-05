@@ -16,6 +16,11 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.13': [
+    ['home', 'Create a private Personal space without joining a team'],
+    ['activity', 'Teams Pro and above get weekly capacity, custom task fields, and status-triggered rules'],
+    ['team', 'Business and Enterprise workspace admins can issue verified bulk employee invitations'],
+  ],
   '2.17.12': [
     ['star', 'Compare all seven Agram plans in the app and on the website'],
     ['check', 'Available early-access features are temporarily free, with no automatic billing'],

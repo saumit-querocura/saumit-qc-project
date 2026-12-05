@@ -15,6 +15,9 @@ import { audit } from './services.js';
 import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dropFromTeam } from './realtime.js';
 import { hydrate, broadcastTask } from './services.js';
 import tasksRouter from './routes/tasks.js';
+import taskFieldsRouter from './routes/task-fields.js';
+import capacityRouter from './routes/capacity.js';
+import taskWorkflowRouter from './routes/task-workflow.js';
 import eventsRouter from './routes/events.js';
 import organizeRouter, { deliverAllReminders } from './routes/organize.js';
 import notebooksRouter from './routes/notebooks.js';
@@ -32,6 +35,7 @@ import { notify } from './services.js';
 import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, startDigestScheduler, digestChanged } from './digest.js';
 import { awardFocusSession, recordPausedCompletion } from './journey.js';
 import { allowedDelegates, DelegationPolicyError, journeyEnabled, offer, personalPlan, workspacePlan } from './plans.js';
+import { registerBulkOnboardingAdmin, registerBulkOnboardingRecipient, revokeBulkInviteForMember, sweepBulkInvites } from './bulk-onboarding.js';
 
 import { androidAssetLinks } from './android-app-links.js';
 import studentVerification, { eraseStudentEvidence, sweepStudentEvidence, closeStudentEvidence, studentVerificationSummary } from './student-verification.js';
@@ -649,8 +653,12 @@ app.post('/api/teams/:id/open', (req, res) => {
   res.json({ ok: true });
 });
 
+registerBulkOnboardingRecipient(app, { teamList, teamsOf, maxTeams: MAX_TEAMS_PER_PERSON, addMember, twoFactorOn });
+
 // ---- everything below runs inside the chosen team (X-Team header) -----------
 app.use('/api', teamScope);
+app.use('/api/workload-capacity', capacityRouter);
+registerBulkOnboardingAdmin(app);
 
 app.get('/api/bootstrap', (req, res) => {
   const isAdmin = req.user.role === 'admin';
@@ -803,6 +811,8 @@ function destroyCurrentTeam() {
 
 /** Remove a person from this team. Their own account, and their other teams, are untouched. */
 function removeMember(teamId, userId, deleteComments) {
+  // A still-unused onboarding code must not restore access after removal or leaving.
+  revokeBulkInviteForMember(teamId, db.prepare("SELECT email FROM users WHERE id = ?").get(userId)?.email);
   const touched = db.prepare('SELECT DISTINCT task_id FROM task_assignees WHERE user_id = ?').all(userId).map((r) => r.task_id);
   tx(() => {
     if (deleteComments) db.prepare('DELETE FROM comments WHERE user_id = ?').run(userId);
@@ -942,6 +952,8 @@ app.get('/api/tasks/:id/summary', (req, res) => {
 
 // ---- tasks ----------------------------------------------------------------
 app.use('/api/tasks', tasksRouter);
+app.use('/api/task-fields', taskFieldsRouter);
+app.use('/api/task-workflows', taskWorkflowRouter);
 app.use('/api/events', eventsRouter);
 app.use('/api', organizeRouter);
 app.use('/api', collabRouter);
@@ -1218,6 +1230,8 @@ if (process.env.QC_BACKUPS !== 'off') timers.push(startBackupSchedule());
 pruneSessions();
 sweepStudentEvidence();
 timers.push(setInterval(sweepStudentEvidence, 5 * 60e3));
+sweepBulkInvites();
+timers.push(setInterval(sweepBulkInvites, 60 * 60e3));
 timers.push(setInterval(pruneSessions, 6 * 3600e3));
 timers.push(setInterval(() => forEachTeam(sweepFiles), 3600e3));
 timers.push(setInterval(deliverAllReminders, Number(process.env.QC_REMINDER_INTERVAL_MS) || 30e3));

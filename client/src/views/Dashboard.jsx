@@ -4,9 +4,10 @@ import { fmtMinutes, STATUSES, timeAgo } from '../lib.js';
 import { DueChip } from '../components/tasks.jsx';
 import { describeActivity } from '../components/TaskDrawer.jsx';
 import { Avatar, Icon, PriorityBadge } from '../components/ui.jsx';
+import WorkloadCapacity from '../components/WorkloadCapacity.jsx';
 
 export default function Dashboard({ onQuickAdd }) {
-  const { api, me, users, tasks, projects, setOpenTaskId, setRoute, activity, loadActivity, subscribe } = useStore();
+  const { api, me, users, tasks, projects, setOpenTaskId, setRoute, activity, loadActivity, subscribe, workspacePlan } = useStore();
   const [d, setD] = useState(null);
   useEffect(() => {
     let t;
@@ -95,6 +96,8 @@ export default function Dashboard({ onQuickAdd }) {
           </div>
         </div>
       </div>
+
+      {workspacePlan?.capabilities?.workload_capacity && <WorkloadCapacity key={workspacePlan.id} />}
 
       {d.projects.length > 0 && (
         <div className="panel">

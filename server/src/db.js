@@ -115,6 +115,13 @@ function initTeamSchema(d) {
     last_seen TEXT
   );
 
+  CREATE TABLE IF NOT EXISTS workload_capacity (
+    week_of TEXT NOT NULL,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    hours REAL NOT NULL CHECK (hours >= 0 AND hours <= 168),
+    PRIMARY KEY (week_of, user_id)
+  );
+
   CREATE TABLE IF NOT EXISTS projects (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -483,6 +490,12 @@ function initTeamSchema(d) {
   CREATE TABLE IF NOT EXISTS journey_paused_focus (
     entry_id INTEGER PRIMARY KEY REFERENCES time_entries(id) ON DELETE CASCADE
   );`);
+  d.exec(`CREATE TABLE IF NOT EXISTS task_workflow_rules (
+    status TEXT NOT NULL PRIMARY KEY CHECK (status IN ('backlog','todo','in_progress','review','done')),
+    enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
+    label_id INTEGER REFERENCES labels(id) ON DELETE SET NULL,
+    priority TEXT CHECK (priority IN ('low','medium','high','urgent'))
+  )`);
   d.exec(`CREATE TABLE IF NOT EXISTS event_reminders_sent (
     event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
     minutes INTEGER NOT NULL,

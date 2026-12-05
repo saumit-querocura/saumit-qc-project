@@ -10,8 +10,10 @@ import { RemindButton, SaveTemplateModal } from './organize.jsx';
 import { todayStr } from '../lib.js';
 import { confirmDelete } from './ConfirmDelete.jsx';
 import { DeadlineModal, Documents, DeadlineHistory, ProgressBlock, TransferModal } from './TaskExtras.jsx';
+import CustomTaskFields from './CustomTaskFields.jsx';
 import { DueReminders, ScheduleEditor } from './Schedule.jsx';
 import { offDay } from '../holidays.js';
+import { allowsWorkspaceFeature } from '../plan-access.js';
 
 const FIELD_LABEL = { title: 'title', status: 'status', priority: 'priority', due_date: 'due date', project_id: 'project', estimate_hours: 'estimate', recurrence: 'repeat', description: 'description' };
 
@@ -19,6 +21,7 @@ export default function TaskDrawer({ id, onClose }) {
   const store = useStore();
   const { tasks, users, labels, projects, labelList, projectList, me, updateTask, deleteTask, createTask, createLabel, setOpenTaskId, setFocusTaskId, addToMyDay, subscribe, timer, startTimer, stopTimer, canManage, toast } = store;
   const task = tasks[id];
+  const canTrackTime = allowsWorkspaceFeature(store, 'time_tracking');
   const [detail, setDetail] = useState(null);
   const [tab, setTab] = useState('comments');
   const [show, setShow] = useState({});
@@ -103,9 +106,9 @@ export default function TaskDrawer({ id, onClose }) {
             <span>#{t.id}</span>
           </div>
           {t.status !== 'done' && <button className="btn sm focus-btn" onClick={() => setFocusTaskId(id)} title="Work on this in focus mode (F)"><Icon name="bolt" size={13} /> Focus</button>}
-          <button className={`icon-btn ${running ? 'live' : ''}`} onClick={() => (running ? stopTimer() : startTimer(id))} title={running ? 'Stop timer' : 'Start timer'}>
+          {(canTrackTime || running) && <button className={`icon-btn ${running ? 'live' : ''}`} onClick={() => (running ? stopTimer() : startTimer(id))} title={running ? 'Stop timer' : 'Start timer'}>
             <Icon name={running ? 'stop' : 'clock'} size={16} />
-          </button>
+          </button>}
           {t.status !== 'done' && <button className="btn ghost sm" title="Add to My Day" onClick={() => addToMyDay(id, todayStr()).catch(() => {})}><Icon name="sun" size={14} /> My Day</button>}
           <RemindButton task={t} />
           <NudgeButton task={t} className="btn ghost sm" />
@@ -175,6 +178,7 @@ export default function TaskDrawer({ id, onClose }) {
             {t.due_date && t.status !== 'done' && <DueReminders compact value={t.due_reminders || []} dueDate={t.due_date} dueTime={t.due_time} onChange={(due_reminders) => set({ due_reminders })} />}
             <ProgressBlock task={t} onSet={(progress) => set({ progress })} />
             <DeadlineHistory detail={detail} users={users} />
+            {id > 0 && store.workspacePlan?.capabilities?.custom_task_fields && <CustomTaskFields key={`${store.teamId}:${id}`} taskId={id} offline={offline} />}
 
             <PendingBanner task={t} />
             {t.is_blocked && (
@@ -430,7 +434,9 @@ function InlineAdd({ placeholder, onAdd, autoFocus }) {
 }
 
 function Dependencies({ task, detail, reload }) {
-  const { taskList, setOpenTaskId, toast } = useStore();
+  const store = useStore();
+  const { taskList, setOpenTaskId, toast, setRoute } = store;
+  const canAdd = allowsWorkspaceFeature(store, 'task_dependencies');
   const options = useMemo(() => taskList.filter((x) => x.id !== task.id && !task.blocked_by.some((b) => b.id === x.id))
     .map((x) => ({ value: x.id, label: `#${x.id} ${x.title}`, icon: <i className="dot" style={{ background: STATUS[x.status].color, borderRadius: '50%' }} /> })), [taskList, task]);
   const add = (bid) => api(`/tasks/${task.id}/dependencies`, { method: 'POST', body: { blocked_by_id: bid } }).then(reload).catch((e) => toast(e.message, 'error'));
@@ -441,9 +447,10 @@ function Dependencies({ task, detail, reload }) {
     <div className="section">
       <div className="section-h">
         <Icon name="link" size={15} /><h3 className="h4">Dependencies</h3><span className="spacer" />
-        <Picker options={options} value={null} onChange={add} placeholder="Search tasks…" align="right" renderButton={() => <button className="btn ghost sm"><Icon name="plus" size={13} /> Blocked by…</button>} />
+        {canAdd ? <Picker options={options} value={null} onChange={add} placeholder="Search tasks…" align="right" renderButton={() => <button className="btn ghost sm"><Icon name="plus" size={13} /> Blocked by…</button>} /> : <button className="btn ghost sm" onClick={() => { setOpenTaskId(null); setRoute({view:'plans'}); }}>Compare plans</button>}
       </div>
-      {!blockedBy.length && !blocking.length && <div className="hint">No dependencies. Add tasks that must be finished before this one.</div>}
+      {!canAdd && <p className="hint">Adding dependencies is available on Personal Premium and verified Student plans.</p>}
+      {canAdd && !blockedBy.length && !blocking.length && <div className="hint">No dependencies. Add tasks that must be finished before this one.</div>}
       {blockedBy.map((b) => (
         <div key={b.id} className={`sub-row ${b.status === 'done' ? 'done' : ''}`} onClick={() => setOpenTaskId(b.id)}>
           <Icon name="lock" size={13} style={{ color: b.status === 'done' ? 'var(--teal)' : 'var(--coral)' }} />
@@ -587,6 +594,10 @@ function describe(a, users, projects) {
     case 'progress': return d.to == null ? 'went back to measuring progress from the checklist' : `set progress to ${d.to}%`;
     case 'checklist_done': return `ticked “${d.text}”`;
     case 'file_added': return `added the document “${d.name}”`;
+    case 'workflow_rule': {
+      const effects = [d.priority && `set priority to ${PRIORITY[d.priority.to]?.label || d.priority.to}`, d.label && `added “${d.label}”`].filter(Boolean);
+      return `triggered a workflow that ${effects.join(' and ')}`;
+    }
     case 'file_removed': return `removed the document “${d.name}”`;
     case 'changed': {
       const f = FIELD_LABEL[d.field] || d.field;
@@ -621,7 +632,9 @@ function Activity({ detail }) {
 }
 
 function TimeLog({ id, detail, task, reload }) {
-  const { users, toast, me } = useStore();
+  const store = useStore();
+  const { users, toast, me } = store;
+  const canLog = allowsWorkspaceFeature(store, 'time_tracking');
   const [mins, setMins] = useState('');
   if (!detail) return <div className="hint">Loading…</div>;
   const log = () => {
@@ -631,8 +644,10 @@ function TimeLog({ id, detail, task, reload }) {
   return (
     <div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-        <input className="input sm" placeholder="e.g. 45 or 1.5h" value={mins} onChange={(e) => setMins(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && log()} />
-        <button className="btn sm" onClick={log} disabled={!parseFloat(mins)}>Log time</button>
+        {canLog ? <>
+          <input className="input sm" placeholder="e.g. 45 or 1.5h" value={mins} onChange={(e) => setMins(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && log()} />
+          <button className="btn sm" onClick={log} disabled={!parseFloat(mins)}>Log time</button>
+        </> : <span className="hint">Time tracking is available on Personal Premium and verified Student plans.</span>}
         <span className="hint" style={{ alignSelf: 'center' }}>Total {fmtMinutes(task.tracked_minutes)}</span>
       </div>
       {detail.time_entries.map((e) => {
@@ -650,7 +665,7 @@ function TimeLog({ id, detail, task, reload }) {
           </div>
         );
       })}
-      {!detail.time_entries.length && <div className="hint">No time logged yet. Start the timer or log time manually.</div>}
+      {!detail.time_entries.length && <div className="hint">{canLog ? 'No time logged yet. Start the timer or log time manually.' : 'No prior time entries.'}</div>}
     </div>
   );
 }

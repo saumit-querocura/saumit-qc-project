@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { holidayOn, offDay } from '../holidays.js';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
+import { allowsWorkspaceFeature } from '../plan-access.js';
 import { addDays, applyFilters, parseDate, PRIORITIES, PRIORITY, sortTasks, STATUS, STATUSES, toDateStr, todayStr } from '../lib.js';
 
 const DUE_BUCKETS = [['overdue', 'Overdue'], ['today', 'Today'], ['week', 'This week'], ['later', 'Later'], ['none', 'No due date'], ['done', 'Done']];
@@ -24,7 +25,9 @@ const safeSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } 
 
 /** Board / List / Calendar over a scope of tasks (all, mine, a project). */
 export default function TasksView({ scope, defaultView = 'board', defaultGroup = 'status', onQuickAdd }) {
-  const { taskList, me } = useStore();
+  const store = useStore();
+  const { taskList, me, setRoute } = store;
+  const timelineAllowed = allowsWorkspaceFeature(store, 'timeline');
   const key = `qc.view.${scope.key}`;
   const [filters, setFiltersState] = useState(() => ({ view: defaultView, hideDone: false, ...(scope.initial || {}), ...(scope.initial ? {} : safeGet(key) || {}) }));
   const [saving, setSaving] = useState(false);
@@ -32,18 +35,20 @@ export default function TasksView({ scope, defaultView = 'board', defaultGroup =
 
   const scoped = useMemo(() => taskList.filter(scope.filter), [taskList, scope]);
   const visible = useMemo(() => applyFilters(scoped, filters, me.id), [scoped, filters, me.id]);
-  const view = filters.view || defaultView;
+  const requestedView = filters.view || defaultView;
+  const view = requestedView === 'timeline' && !timelineAllowed ? 'list' : requestedView;
 
   return (
     <div className="content flush">
       <FilterBar filters={filters} setFilters={setFilters} hide={scope.hide || []}>
         {!scope.initial && <button className="btn ghost sm adv" onClick={() => setSaving(true)} title="Save these filters as a view in the sidebar"><Icon name="star" size={13} /> Save view</button>}
         <div className="seg view-seg" role="group" aria-label="View">
-          {[['board', 'Board'], ['list', 'List'], ['calendar', 'Calendar'], ['timeline', 'Timeline']].map(([v, l]) => (
+          {[['board', 'Board'], ['list', 'List'], ['calendar', 'Calendar'], ...(timelineAllowed ? [['timeline', 'Timeline']] : [])].map(([v, l]) => (
             <button key={v} aria-pressed={view === v} className={`${view === v ? 'on' : ''} ${v === 'timeline' ? 'adv' : ''}`} onClick={() => setFilters({ ...filters, view: v })} title={`${l} view`}><Icon name={v} size={14} /><span>{l}</span></button>
           ))}
         </div>
       </FilterBar>
+      {!timelineAllowed && requestedView === 'timeline' && <div className="content"><span className="hint">Timeline is available on Personal Premium and verified Student plans. Your tasks are shown as a list.</span> <button className="btn ghost sm" onClick={() => setRoute({view:'plans'})}>Compare plans</button></div>}
       {view === 'board' && <Board tasks={visible} onQuickAdd={onQuickAdd} />}
       {view === 'list' && <ListView tasks={visible} filters={filters} setFilters={setFilters} defaultGroup={defaultGroup} />}
       {view === 'calendar' && <CalendarView tasks={visible} onQuickAdd={onQuickAdd} />}

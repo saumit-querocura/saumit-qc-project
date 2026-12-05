@@ -1,0 +1,41 @@
+.custom-fields {
+  display: grid;
+  gap: .75rem;
+  margin-block: .85rem;
+  padding: .8rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+  background: var(--panel, transparent);
+}
+.custom-fields header, .custom-fields-actions, .custom-fields-management li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+.custom-fields strong, .custom-fields p, .custom-fields label, .custom-fields output { overflow-wrap: anywhere; min-width: 0; }
+.custom-fields p, .custom-fields small { margin: 0; color: var(--muted); font-size: .82rem; }
+.custom-fields small { display: block; }
+.custom-fields .custom-fields-error { color: var(--danger, #b33754); }
+.custom-fields-values, .custom-fields-management, .custom-fields-form { display: grid; gap: .55rem; min-width: 0; }
+.custom-fields-management ul { list-style: none; padding: 0; margin: 0; }
+.custom-fields-management li, .custom-fields-row { border-top: 1px solid var(--line); padding-top: .55rem; }
+.custom-fields-management li { margin-top: .55rem; }
+.custom-fields-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); align-items: center; gap: .5rem; }
+.custom-fields-actions { justify-content: flex-start; }
+.custom-fields-actions > :is(input, select) { flex: 1 1 7rem; }
+.custom-fields :is(input, textarea, select) {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  color: inherit;
+  background: var(--surface, transparent);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: .45rem .55rem;
+  font: inherit;
+}
+.custom-fields :is(input, textarea, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (max-width: 480px) { .custom-fields-row { grid-template-columns: minmax(0, 1fr); } }

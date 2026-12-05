@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { db, now, tx, localDay, purgeWal, setTeamNext, currentTeamId } from '../db.js';
 import { broadcast } from '../realtime.js';
-import { allowedDelegates, assertDelegation } from '../plans.js';
+import { allowedDelegates, assertDelegation, workspacePlan } from '../plans.js';
 import { awardTaskCompletion, awardTeamPlayer, awardDailyPlan, recordPausedCompletion, recordPausedFocus } from '../journey.js';
 import { sweepFiles } from './collab.js';
+import { applyTaskWorkflow } from '../task-workflow.js';
 import {
   hydrate, getTask, getTaskDetail, logActivity, notify, taskAudience, setAssignees, setLabels,
   createsCycle, userName, extractMentions, addPeriod, broadcastTask, delegatorsOf,
@@ -258,6 +259,8 @@ function applyPatch(id, b, user) {
           logActivity(spawned, user.id, 'created', { title: cur.title, recurring_from: id });
         }
       }
+      // The rule affects only the task that actually moved, not a new recurring copy.
+      applyTaskWorkflow(id, b.status, user.id);
     }
   });
   const task = broadcastTask(id);
@@ -468,8 +471,16 @@ r.delete('/:id/comments/:cid', (req, res) => {
   res.json({ ok: true });
 });
 
+// Restrict new premium actions only in an explicitly Personal workspace. Dates,
+// prior time and dependencies can still be read or removed on downgrade.
+const personalFeature = (flag, label) => (_req, res, next) => {
+  const scope = workspacePlan();
+  if (scope.kind !== 'personal' || scope.capabilities[flag]) return next();
+  return res.status(403).json({ reason: 'plan_required', feature: flag, error: `${label} is available on Personal Premium and verified Student plans.` });
+};
+
 // ---- dependencies ---------------------------------------------------------
-r.post('/:id/dependencies', (req, res) => {
+r.post('/:id/dependencies', personalFeature('task_dependencies', 'Adding task dependencies'), (req, res) => {
   const id = Number(req.params.id);
   const blocker = Number(req.body?.blocked_by_id);
   if (!blocker || blocker === id) return bad(res, 'Pick a different task');
@@ -490,7 +501,7 @@ r.delete('/:id/dependencies/:bid', (req, res) => {
 });
 
 // ---- time tracking --------------------------------------------------------
-r.post('/:id/timer/start', (req, res) => {
+r.post('/:id/timer/start', personalFeature('time_tracking', 'Time tracking'), (req, res) => {
   const id = Number(req.params.id);
   tx(() => {
     const running = db.prepare('SELECT * FROM time_entries WHERE user_id = ? AND ended_at IS NULL').all(req.user.id);
@@ -515,7 +526,7 @@ r.delete('/:id/time/:entryId', (req, res) => {
   res.json({ ok: true });
 });
 
-r.post('/:id/time', (req, res) => {
+r.post('/:id/time', personalFeature('time_tracking', 'Time tracking'), (req, res) => {
   const id = Number(req.params.id);
   const minutes = Number(req.body?.minutes);
   if (!minutes || minutes <= 0 || minutes > 24 * 60) return bad(res, 'Enter between 1 minute and 24 hours');
