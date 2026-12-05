@@ -3,7 +3,7 @@ import { kvSet, isNetworkError, loadSnapshot, saveSnapshot, queue, flushOutbox, 
 import { api, connectRealtime, desktop, getServerUrl, getTeamId, getToken, newKey, setServerUrl, setTeamId, setToken } from './api.js';
 import { celebrate, cheer, lastPointer } from './celebrate.js';
 import { checkAchievements, chime, personalStats } from './achievements.js';
-import { disablePush, enablePush, isAndroidApp, showPushNotification } from './push.js';
+import { disablePush, enablePush, isAndroidApp, isPhonePushClient, showPushNotification } from './push.js';
 import { alarmKey, addAlarm, removeAlarm, snoozeAlarm as postponeAlarm, nextAlarm, recentReminder } from './alarm-state.js';
 
 const Ctx = createContext(null);
@@ -371,7 +371,7 @@ export function StoreProvider({ children }) {
         const last = Number(localStorage.getItem(key) || 0);
         const fresh = list.filter((n) => n.type !== 'reminder' && !n.read && n.id > last).reverse();
         if (last && fresh.length) {
-          if (fresh.length <= 3) fresh.forEach((n) => showSystemNotification(n, () => n.task_id && setOpenTaskId(n.task_id)));
+          if (fresh.length <= 3) fresh.forEach((n) => showSystemNotification({ ...n, team_id: bootTeam }, () => n.task_id && setOpenTaskId(n.task_id)));
           else showSystemNotification({ type: 'summary', message: `You have ${fresh.length} new updates: assignments, mentions and more. Open your Inbox to catch up.` }, () => setRoute({ view: 'inbox' }));
         }
         if (list[0]) localStorage.setItem(key, String(Math.max(last, list[0].id)));
@@ -397,7 +397,8 @@ export function StoreProvider({ children }) {
       if (type === 'notification' && payload.team_id && payload.team_id !== teamIdRef.current) {
         loadTeams().catch(() => {});
         if (payload.type === 'reminder') queueReminder(payload);
-        else showSystemNotification({ ...payload, message: `${payload.team_name}: ${payload.message}` }, () => chooseTeam(payload.team_id));
+        else showSystemNotification({ ...payload, message: `${payload.team_name}: ${payload.message}` },
+          () => openTarget({ team: payload.team_id, task: payload.task_id }));
         return;
       }
       // Someone is calling me in another of my teams: offer to switch (the call rings there on arrival)
@@ -733,11 +734,12 @@ function showSystemNotification(n, onClick) {
   const title = n.title || { reminder: 'Reminder', digest: 'Your morning brief', assigned: 'New task for you', mention: 'You were mentioned', nudge: 'Friendly nudge', declined: 'Task declined', accepted: 'Task accepted', test: `${document.title.split(' · ')[0] || 'Agram'} notifications`, message: 'New message', deadline: 'Deadline changed', call: 'Incoming call' }[n.type] || document.title.split(' · ')[0] || 'Agram';
   if (desktop?.notify) return desktop.notify({ title, body: n.message, taskId: n.task_id, view: n.type === 'digest' ? 'digest' : n.type === 'summary' ? 'inbox' : n.type === 'message' ? 'messages' : null });
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  if (!isAndroidApp() && document.hasFocus() && !['test', 'message'].includes(n.type)) return;
+  if (!isAndroidApp() && document.hasFocus() && !(n.type === 'assigned' && isPhonePushClient()) && !['test', 'message'].includes(n.type)) return;
   const kind = ['message', 'call', 'reminder'].includes(n.type) ? n.type : 'notification';
   const tag = n.conversation_id ? `chat-${n.team_id}-${n.conversation_id}`
     : n.call_id ? `call-${n.call_id}` : n.id ? `n-${n.team_id}-${n.id}` : '';
-  const payload = { kind, body:n.message, tag, call_id:n.call_id, team_id:n.team_id,
+  const payload = { kind, ...(n.type === 'assigned' ? { event_type: 'assigned' } : {}),
+    body:n.message, tag, call_id:n.call_id, team_id:n.team_id,
     conversation_id:n.conversation_id, task_id:n.task_id, link:n.link,
     view:n.type === 'digest' ? 'digest' : 'inbox' };
   void showPushNotification(title, payload).then(shown => {
