@@ -1,3 +1,4 @@
+import OrbitBuddy from './OrbitBuddy.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
@@ -112,7 +113,7 @@ export default function FocusMode({ id, onClose }) {
             <defs><linearGradient id="focusGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="var(--studio-teal)" /><stop offset="1" stopColor="var(--studio-sun)" /></linearGradient></defs>
           </svg>
           <div className="fm-time">
-            {finished ? <><b>Done!</b><span>Take a 5-minute break</span></> : <><b>{String(mm).padStart(2, '0')}:{String(ss).padStart(2, '0')}</b><span>{running ? 'Stay with it' : 'Ready when you are'}</span></>}
+            {finished ? <><OrbitBuddy kind="done" className="orbit-buddy-mobile focus-buddy" /><b>Done!</b><span>Take a 5-minute break</span></> : <><b>{String(mm).padStart(2, '0')}:{String(ss).padStart(2, '0')}</b><span>{running ? 'Stay with it' : 'Ready when you are'}</span></>}
           </div>
         </div>
 

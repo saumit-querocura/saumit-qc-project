@@ -67,7 +67,15 @@ test('Free Personal keeps core views and Focus while withholding premium control
   page.on('request',r=>{if(r.url().includes('/timer/start')) premiumRequests.push(r.url());});
   await drawer.getByRole('button',{name:'Focus',exact:true}).click();
   const focus=page.getByRole('dialog',{name:'Focus mode'});
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install();
+  await focus.getByRole('button',{name:'25 min',exact:true}).click();
   await focus.getByRole('button',{name:'Start focusing'}).click();
   await expect(focus.getByText('Stay with it')).toBeVisible();
+  await expect(focus.locator('.focus-buddy')).toHaveCount(0);
+  await page.clock.fastForward(1_501_000);
+  await expect(focus.getByText('Take a 5-minute break')).toBeVisible();
+  await expect(focus.locator('.focus-buddy')).toBeVisible();
+  await expect(focus.locator('.focus-buddy')).toHaveCSS('animation-name', 'none');
   expect(premiumRequests).toEqual([]);
 });
