@@ -146,6 +146,9 @@ test('Follings live in existing Home sections and let you join their conversatio
   await expect(home.getByRole('group', { name: 'Living room destinations' })).toHaveCount(0);
   await page.clock.runFor(2800);
   await expect(home.locator('[data-folling-chat=greeting]')).toContainText('Mimri');
+  const listener = home.locator('[data-folling-nook=glance] .home-folling-arrival');
+  await expect(listener).toHaveAttribute('data-listening', '');
+  await expect(listener.locator('.folling-attention')).toHaveCSS('animation-name','folling-listen');
   const greeting = home.getByRole('button', { name: 'The Follings: Say hi to Veylo' });
   await expect(greeting.locator('.foldling-air')).toHaveCSS('animation-name', 'living-hover');
   await greeting.click();
@@ -153,6 +156,7 @@ test('Follings live in existing Home sections and let you join their conversatio
   const discussion = home.locator('[data-folling-chat=greeting]');
   await expect(discussion.getByRole('status', { name: 'Follings reply' })).toContainText('one orbit up');
   await expect(discussion.getByRole('button')).toHaveCount(0);
+  await expect(listener).toHaveAttribute('data-listening', '');
   await page.clock.runFor(6000);
   const peer = home.locator('[data-folling-chat=glance]');
   await expect(peer.getByRole('status', { name: 'Follings reply' })).toContainText('best light');
@@ -296,6 +300,10 @@ test('Folling speech stays small without controls and can be dismissed by keyboa
   const chat=page.locator('[data-folling-chat=greeting]');
   await expect(chat.getByRole('status',{name:'Follings reply'})).toBeVisible();
   await expect(chat.getByRole('button')).toHaveCount(0);
+  await expect(page.locator('.tabbar')).toHaveCSS('background-image', /^linear-gradient/);
+  await expect(page.locator('.phone-workspace')).toBeVisible();
+  await expect(page.locator('.home-folling-arrival[data-listening]')).toHaveCount(0);
+  await expect(greeting.locator('.folling-attention')).toHaveCSS('animation-name', 'none');
   const fit=await chat.locator('.home-folling-quote').evaluate(n=>{
     const b=n.getBoundingClientRect();
     return b.left>=0 && b.right<=innerWidth;
@@ -307,4 +315,19 @@ test('Folling speech stays small without controls and can be dismissed by keyboa
   await greeting.press('Escape');
   await expect(chat).toHaveCount(0);
   await expect(greeting).toBeFocused();
+});
+
+test('shared chrome finish keeps workspace navigation usable outside Home', async ({ page, request }) => {
+  await page.setViewportSize({width: 1152, height: 820});
+  await seed(page, request, false);
+  await page.goto(base + '/app');
+  const nav = page.getByRole('navigation', { name: 'Workspace' });
+  await nav.getByRole('button', {name:'Messages'}).click();
+  const active = nav.getByRole('button', {name:'Messages'});
+  await expect(active).toHaveAttribute('aria-current', 'page');
+  await expect(active).toHaveCSS('background-image', /^linear-gradient/);
+  await expect(page.locator('.topbar')).toHaveCSS('background-image', /^linear-gradient/);
+  await page.emulateMedia({forcedColors:'active'});
+  await expect(active).toHaveAttribute('aria-current','page');
+  await expect(active).toHaveCSS('background-image','none');
 });

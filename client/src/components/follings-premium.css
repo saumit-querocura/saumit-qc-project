@@ -77,3 +77,25 @@
   .home-folling-chat .home-folling-quote { background:Canvas; color:CanvasText; border:1px solid CanvasText; }
   .home-folling-nook .home-folling-arrival::before { display:none; }
 }
+
+/* A listener acknowledges from their own perch without changing the layout. */
+.folling-attention { display:block; transform-origin:50% 82%; }
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  .home-folling-arrival[data-listening] .folling-attention {
+    animation:folling-listen 1.24s cubic-bezier(.2,.65,.3,1) both;
+  }
+  .home-folling-chat[data-ambient] .home-folling-quote {
+    animation:folling-speech-arrive .26s cubic-bezier(.2,.7,.3,1) both;
+  }
+}
+@keyframes folling-listen {
+  0% { transform:none; }
+  28% { transform:translateY(1px) rotate(var(--attention-lean)); }
+  49% { transform:translateY(-.8px) rotate(calc(var(--attention-lean) * .5)); }
+  69% { transform:rotate(calc(var(--attention-lean) * .82)); }
+  100% { transform:rotate(calc(var(--attention-lean) * .45)); }
+}
+@keyframes folling-speech-arrive {
+  from { opacity:.68; transform:translateY(2px); }
+  to { opacity:1; transform:none; }
+}

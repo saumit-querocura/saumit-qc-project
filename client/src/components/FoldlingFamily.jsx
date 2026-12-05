@@ -146,18 +146,26 @@ export function FoldlingNook({ id }) {
   const { name, kind } = FOLDLING_CAST[character];
   const visible = family.visibleNooks.includes(id);
   const airborne = family.moving && visible;
-  const speaking = family.reply?.character === character || family.line?.character === character;
+  const dialogue = family.reply || family.line;
+  const speakerNook = dialogue && nookIds.find(nook => family.spots[nook] === dialogue.character);
+  const addressee = dialogue?.follow?.character ?? dialogue?.listener;
+  const speaking = dialogue?.character === character;
+  const listening = airborne && !!addressee && addressee === character &&
+    speakerNook && family.visibleNooks.includes(speakerNook) && !family.journey;
+  const lean = { greeting: 1, glance: 1, workspace: 1, summary: -1, wins: -1 }[id];
   return <span className="home-folling-nook" data-folling-nook={id} data-folling-character={character} data-departed={family.journey?.from === id ? '' : undefined}>
     <button className="home-folling-button" type="button" disabled={family.suspended || !family.enabled || family.journey?.from === id}
       aria-label={`${FOLLINGS_LABEL}: Say hi to ${name}`} aria-pressed={family.reply?.owner === id}
       onKeyDown={event => { if (family.reply && event.key === 'Escape') { event.stopPropagation(); family.done(); } }}
       onClick={() => family.reply?.owner === id ? family.done() : family.talk(id, character)}>
-      <span className="home-folling-arrival" key={character} data-airborne={airborne}>
+      <span className="home-folling-arrival" key={character} data-airborne={airborne} data-listening={listening ? '' : undefined}>
         <svg className="home-folling-trace" viewBox="0 0 36 24" fill="none" aria-hidden="true">
           <path d={signatures[character]} stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        <OrbitBuddy kind={kind} still={!airborne} greeting={speaking}
-          reactionKey={family.reply?.character === character ? family.reply.at : undefined} />
+        <span className="folling-attention" style={listening ? { '--attention-lean': `${lean * 5}deg` } : undefined}>
+          <OrbitBuddy kind={kind} still={!airborne} greeting={speaking}
+            reactionKey={family.reply?.character === character ? family.reply.at : undefined} />
+        </span>
       </span>
     </button>
     {id === 'greeting' && <span className="home-folling-label" aria-hidden="true">{FOLLINGS_LABEL}</span>}
