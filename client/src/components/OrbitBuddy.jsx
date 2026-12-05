@@ -3,6 +3,7 @@ import { FOLDLING_CAST } from './foldling-cast.js';
 import './foldling-cinematic.css';
 import { FoldlingBody } from './FoldlingBodies.jsx';
 import './foldling-bodies.css';
+import './foldling-living.css';
 import { useFoldlingRoutine } from './foldling-routines.js';
 import './foldling-routines.css';
 import { FoldlingFace, FoldlingFlair } from './FoldlingDetails.jsx';
@@ -17,9 +18,9 @@ export default function OrbitBuddy({ kind = 'rest', className = '', still = fals
   const character = CHARACTER[kind] || CHARACTER.rest;
   const artId = 'fold-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const ref = useRef(null);
-  const routine = useFoldlingRoutine(ref, character, still);
+  const { routine, living } = useFoldlingRoutine(ref, character, still);
   return (
-    <svg ref={ref} className={`orbit-buddy ${className}`} data-buddy={kind} data-character={character} data-character-name={FOLDLING_CAST[character].name} data-routine={routine?.name}
+    <svg ref={ref} className={`orbit-buddy ${className}`} data-buddy={kind} data-character={character} data-character-name={FOLDLING_CAST[character].name} data-routine={routine?.name} data-living={living ? '' : undefined}
       style={{
         '--cast-body': `url(#${artId}-base)`,
         '--cast-facet': `url(#${artId}-fold)`,
@@ -43,11 +44,11 @@ export default function OrbitBuddy({ kind = 'rest', className = '', still = fals
         </radialGradient>
       </defs>
       <ellipse className="cast-ground-shadow" cx="56" cy="87" rx="32" ry="5.2" />
-      <g className="ob-figure">
+      <g className="foldling-air"><g className="ob-figure">
         <FoldlingBody character={character}>
           <FoldlingFace character={character} pose={greeting ? 'delighted' : routine?.pose} />
         </FoldlingBody>
-      </g>
+      </g></g>
       <FoldlingFlair character={character} />
       <g className="ob-dream" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M82 23h8l-8 7h8" /><path d="M95 10h11l-11 9h11" />

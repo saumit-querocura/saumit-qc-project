@@ -90,7 +90,7 @@ export default function FoldlingPerch({ view, suspended, homePerch }) {
       <span className="foldling-arrival" key={view}>
         <span className="foldling-note" key={speaking ? note.id : 0} data-speaking={speaking ? '' : undefined}>
           {speaking && <span className="foldling-quote"><b>{buddy.name}</b><span>{note.line}</span></span>}
-          <OrbitBuddy kind={buddy.kind} still={speaking || suspended} greeting={speaking} />
+          <OrbitBuddy kind={buddy.kind} still={suspended} greeting={speaking} />
         </span>
       </span>
     </span>

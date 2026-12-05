@@ -47,6 +47,7 @@ const lastByCharacter = new Map();
 
 export function useFoldlingRoutine(ref, character, still) {
   const [routine, setRoutine] = useState(null);
+  const [living, setLiving] = useState(false);
   useEffect(() => {
     const actor = ref.current;
     if (!actor || still || !window.IntersectionObserver) return;
@@ -90,6 +91,7 @@ export function useFoldlingRoutine(ref, character, still) {
     }
     function restart() {
       cancel();
+      setLiving(qualifies());
       schedule(waits(4500, 8500));
     }
     function editing(event) {
@@ -114,8 +116,9 @@ export function useFoldlingRoutine(ref, character, still) {
       document.removeEventListener('focusin', editing);
       window.removeEventListener('qc:ease', restart);
       cancel();
+      setLiving(false);
     };
   }, [character, ref, still]);
 
-  return still ? null : routine;
+  return { routine: still ? null : routine, living: !still && living };
 }

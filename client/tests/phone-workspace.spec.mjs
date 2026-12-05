@@ -498,6 +498,9 @@ test('Foldlings visit quietly on phone pages, respect focus and keep a shared co
   await nav.getByRole('button', { name: 'My work', exact: true }).tap();
   await expect(perch).toHaveAttribute('data-foldling-room', 'my');
   await expect(perch.locator('[data-character=orbit]')).toBeVisible();
+  await expect(perch.locator('.foldling-air')).toHaveCSS('animation-name', 'living-hover');
+  await expect(perch.locator('.foldling-air')).toHaveCSS('animation-iteration-count', 'infinite');
+  await expect(perch.locator('.face-eye-open').first()).toHaveCSS('animation-name', 'living-blink');
   await expect(quote).toHaveCount(0);
   const header = page.locator('.topbar');
   expect(await fits(page, '.list-panel > .empty')).toBeTruthy();
@@ -505,6 +508,7 @@ test('Foldlings visit quietly on phone pages, respect focus and keep a shared co
   await page.clock.fastForward(12000);
   await expect(quote).toContainText('Veylo');
   await expect(perch.locator('svg')).toHaveCSS('animation-name', 'foldling-gesture');
+  await expect(perch.locator('.foldling-air')).toHaveCSS('animation-name', 'living-hover');
   expect(await header.evaluate(el => el.getBoundingClientRect().height)).toBeCloseTo(before, 0);
   expect(await fits(page, '.foldling-quote')).toBeTruthy();
   await page.screenshot({ path: info.outputPath('agram-foldlings-on-my-work.png'), animations: 'disabled' });
@@ -520,6 +524,7 @@ test('Foldlings visit quietly on phone pages, respect focus and keep a shared co
 
   const search = page.locator('.cl-head input').first();
   await search.focus();
+  await expect(perch.locator('.foldling-air')).toHaveCSS('animation-play-state', 'paused');
   await page.clock.fastForward(80000);
   await expect(quote).toHaveCount(0);
   await search.blur();
@@ -528,6 +533,7 @@ test('Foldlings visit quietly on phone pages, respect focus and keep a shared co
   await expect(quote).toBeVisible();
   await expect(perch.locator('svg')).not.toHaveAttribute('data-character-name', 'Veylo');
   await expect(perch.locator('svg')).toHaveCSS('animation-name', 'none');
+  await expect(perch.locator('.foldling-air')).toHaveCSS('animation-name', 'none');
   const firstVisitor = await perch.locator('svg').getAttribute('data-character-name');
   const previousLine = await quote.locator('span').textContent();
   await page.clock.fastForward(69000);
@@ -581,6 +587,7 @@ test('Foldling idle turns are visible-only, take turns and pause out of the way'
   await expect(acting).toHaveCount(1);
   await expect(sleep.locator('.foldling-face')).toHaveAttribute('data-expression', 'sleepy');
   await expect(sleep.locator('.ob-figure')).toHaveCSS('animation-name', 'foldling-nap');
+  await expect(sleep.locator('.foldling-air')).toHaveCSS('animation-name', 'living-book');
   await page.locator('.task-board-view input').first().focus();
   await expect(acting).toHaveCount(0);
   await page.clock.fastForward(28000);
