@@ -48,10 +48,21 @@ const preview = (m, users, me) => {
   return who + m.body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1');
 };
 
+const PHONE_CHAT_FILTERS = [['all', 'All'], ['unread', 'Unread'], ['groups', 'Groups']];
+const PHONE_LAYOUT = '(max-width: 820px)';
+
 export default function Messages() {
   const { route, setRoute, conversationList, conversations, users, me, teamId, loadConversations } = useStore();
   const [newChat, setNewChat] = useState(false);
   const [q, setQ] = useState('');
+  const [filter, setFilter] = useState('all');
+  useEffect(() => {
+    const phone = window.matchMedia(PHONE_LAYOUT);
+    const resetOnWide = () => { if (!phone.matches) setFilter('all'); };
+    phone.addEventListener('change', resetOnWide);
+    return () => phone.removeEventListener('change', resetOnWide);
+  }, []);
+  useEffect(() => { setFilter('all'); setQ(''); }, [teamId]);
   const [chatListStatus, setChatListStatus] = useState('loading');
   const refreshChats = useCallback(async () => {
     setChatListStatus('loading');
@@ -63,15 +74,25 @@ export default function Messages() {
   useEffect(() => { refreshChats(); }, [refreshChats]);
   const openId = route.id || null;
   const open = conversations[openId];
-  const list = conversationList.filter((c) => !q.trim() || chatTitle(c, users, me).toLowerCase().includes(q.trim().toLowerCase()));
+  const term = q.trim().toLowerCase();
+  const list = conversationList.filter(c =>
+    (filter !== 'unread' || Number(c.unread) > 0) &&
+    (filter !== 'groups' || c.kind !== 'direct') &&
+    (!term || chatTitle(c, users, me).toLowerCase().includes(term)));
+  const resetFilters = () => { setQ(''); setFilter('all'); };
   const unreadChats = conversationList.filter(c => Number(c.unread) > 0).length;
   return (
     <div className={`chat ${open ? 'has-open' : ''}`}>
       <aside className="chat-list" aria-label="Conversations">
-        <div className="phone-chat-note"><span>Your conversations</span>{unreadChats > 0 && <b>{unreadChats} unread</b>}</div>
+        <div className="phone-chat-note"><span>Your conversations</span><b>{unreadChats ? `${unreadChats} unread` : 'All caught up'}</b></div>
         <div className="cl-head">
           <div className="search-box"><Icon name="search" size={14} /><input aria-label="Search chats" placeholder="Search chats" value={q} onChange={(e) => setQ(e.target.value)} /></div>
           <button className="btn sm primary" onClick={() => setNewChat(true)} title="New chat" aria-label="New chat"><Icon name="plus" size={16} /> New</button>
+        </div>
+        <div className="phone-chat-filters" role="group" aria-label="Filter conversations">
+          {PHONE_CHAT_FILTERS.map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>
+          ))}
         </div>
         <div className="cl-items">
           {list.map((c) => (
@@ -85,7 +106,13 @@ export default function Messages() {
           ))}
           {chatListStatus === 'error' && <div className="chat-status" role="status"><span>Could not refresh chats</span><button className="btn sm" onClick={refreshChats}>Retry chats</button></div>}
           {!list.length && chatListStatus === 'loading' && <p className="chat-status hint" role="status">Loading chats…</p>}
-          {!list.length && chatListStatus === 'ready' && <div className="chat-empty"><span className="hint">{q ? 'No chats match.' : 'No chats yet.'}</span>{q && <button className="btn sm" onClick={() => setQ('')}>Clear search</button>}</div>}
+          {!list.length && chatListStatus === 'ready' && <div className="chat-empty chat-list-empty" role="status">
+            <span className="zero-art"><Icon name={filter === 'unread' && !term ? 'check' : 'chat'} size={21} /></span>
+            <b>{term ? 'No chats match' : filter === 'unread' ? 'You’re all caught up' : filter === 'groups' ? 'No groups yet' : 'No chats yet'}</b>
+            {term || filter !== 'all'
+              ? <button className="btn sm" onClick={resetFilters}>{filter === 'all' ? 'Clear search' : 'Show all chats'}</button>
+              : <button className="btn sm" onClick={() => setNewChat(true)}>Start a chat</button>}
+          </div>}
         </div>
       </aside>
       {open ? <Thread key={`${teamId}:${open.id}`} c={open} /> : (

@@ -256,7 +256,7 @@ function TabBar({ onNewTask, onNewEvent }) {
   const badge = (n) => n > 0 && <span className="badge" aria-label={`${n} unread`}>{n > 99 ? '99+' : n}</span>;
   const tab = (view, icon, label, n) => (
     <button className={route.view === view ? 'on' : ''} aria-current={route.view === view ? 'page' : undefined} onClick={() => go(view)}>
-      <Icon name={icon} size={21} /><span>{label}</span>{badge(n)}
+      <span className="phone-tab-icon"><Icon name={icon} size={20} /></span><span className="phone-tab-label">{label}</span>{badge(n)}
     </button>
   );
   const moreActive = !['home', 'my', 'messages'].includes(route.view);
@@ -266,9 +266,9 @@ function TabBar({ onNewTask, onNewEvent }) {
       <nav className="tabbar" aria-label="Main" inert={sheet ? true : undefined}>
         {tab('home', 'home', 'Home')}
         {tab('messages', 'chat', 'Messages', chatUnread)}
-        <button className="add" onClick={(e) => show(e, 'create')} aria-label="Create"><span className="plus"><Icon name="plus" size={22} stroke={2.4} /></span></button>
+        <button className="add" onClick={(e) => show(e, 'create')} aria-label="Create" aria-haspopup="dialog" aria-expanded={sheet === 'create'}><span className="plus"><Icon name="plus" size={22} stroke={2.4} /></span></button>
         {tab('my', 'user', 'My work')}
-        <button aria-expanded={sheet === 'more'} className={moreActive ? 'on' : ''} onClick={(e) => show(e, 'more')}><Icon name="more" size={21} /><span>More</span>{badge(unread)}</button>
+        <button aria-haspopup="dialog" aria-expanded={sheet === 'more'} className={moreActive ? 'on' : ''} onClick={(e) => show(e, 'more')}><span className="phone-tab-icon"><Icon name="more" size={20} /></span><span className="phone-tab-label">More</span>{badge(unread)}</button>
       </nav>
       {sheet && <Modal title={sheet === 'create' ? 'Create' : 'Explore workspace'} onClose={close}
         className="phone-sheet" closeRef={closeButton} trapFocus>
