@@ -1,9 +1,10 @@
 # Chat wallpapers
 
 Open a direct or group conversation in **Messages**, then choose the picture
-icon in its header. The picker previews eight wallpaper patterns and the original
-plain background. Changes only apply after choosing **Apply wallpaper** or
-**Use plain background**. The latter clears the saved choice for that chat.
+icon in its header. The picker previews eight alternative patterns plus the Agram Orbit default
+and the original plain background. Orbit follows light or dark mode. Changes only apply after choosing **Apply wallpaper** or
+**Use plain background**. Plain stays plain, even after reloading or switching theme. Select Orbit to
+return that conversation to the app default.
 
 Preferences are stored on this device for each account, workspace and
 conversation. Nothing is added to messages or shared with other members.
