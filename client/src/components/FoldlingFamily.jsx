@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import OrbitBuddy from './OrbitBuddy.jsx';
 import { FOLDLING_CAST } from './foldling-cast.js';
 import { askFollingsPeer, choices, FOLLINGS_LABEL, follingsBeat, nextFollingsScene, talkToFolling } from './follings-conversation.js';
 import './foldling-family.css';
+import FoldlingJourney, { journeyGeometry } from './FoldlingJourney.jsx';
 
 const FamilyContext = createContext(null);
 const initial = { greeting: 'orbit', glance: 'sprig', workspace: 'pip', summary: 'stack', wins: 'comet' };
@@ -20,6 +21,7 @@ export default function FoldlingFamily({ children, paused, suspended, hasDue, ha
   const [line, setLine] = useState(null);
   const [reply, setReply] = useState(null);
   const [cycle, setCycle] = useState(0);
+  const [journey, setJourney] = useState(null);
   const moving = motion && !paused && !suspended;
   const engaged = !!reply;
 
@@ -55,7 +57,7 @@ export default function FoldlingFamily({ children, paused, suspended, hasDue, ha
   }, []);
 
   useEffect(() => {
-    if (!moving || engaged) { setLine(null); return; }
+    if (!moving || engaged || journey) { setLine(null); return; }
     const { scene, beat } = readiness.current;
     const id = beat === 0 ? nextFollingsScene(scene, { hasDue, hasProgress }) : scene;
     const timer = setTimeout(() => {
@@ -65,27 +67,40 @@ export default function FoldlingFamily({ children, paused, suspended, hasDue, ha
     }, cycle === 0 ? 2300 : beat === 0 ? 11600 : 4700);
     const hush = beat === 0 ? setTimeout(() => setLine(null), 5200) : undefined;
     return () => { clearTimeout(timer); clearTimeout(hush); };
-  }, [moving, engaged, cycle, hasDue, hasProgress]);
+  }, [moving, engaged, cycle, hasDue, hasProgress, journey]);
+
+  const cancel = useCallback(() => setJourney(null), []);
+  const finish = useCallback(({ from, to, character }) => {
+    if (from !== to) setSpots(old => ({ ...old, [from]: old[to], [to]: character }));
+    setJourney(null);
+  }, []);
+  const startTrip = useCallback((from, to) => {
+    if (!moving || !rootRef.current || journey) return false;
+    const path = journeyGeometry(rootRef.current,from,to);
+    if (!path) return false;
+    setJourney({ path, from, to, character:spots[from] });
+    return true;
+  }, [moving, journey, spots]);
 
   useEffect(() => {
-    if (!moving || engaged || visibleNooks.length < 2) return;
+    if (!moving || engaged || journey || visibleNooks.length === 0) return;
     const timer = setInterval(() => {
       const focused = document.activeElement;
       if (focused?.closest('[data-folling-nook]') || focused?.matches('input, textarea, [contenteditable=true]')) return;
       const first = passes.current++ % visibleNooks.length;
-      const a = visibleNooks[first], b = visibleNooks[(first + 1) % visibleNooks.length];
-      // Pass between the perches with a soft departure/arrival, never a
-      // floating hit target or a character crossing an actual task control.
-      setSpots(old => ({ ...old, [a]: old[b], [b]: old[a] }));
-    }, 24000);
+      const a = visibleNooks[first];
+      if (!visibleNooks.slice(first + 1).concat(visibleNooks.slice(0, first)).some(b => startTrip(a,b))) startTrip(a,a);
+    }, 9500 + (passes.current % 3) * 1800);
     return () => clearInterval(timer);
-  }, [moving, engaged, visibleNooks]);
+  }, [moving, engaged, visibleNooks, journey, startTrip]);
 
+  useEffect(() => { if (!moving) cancel(); }, [moving,cancel]);
   useEffect(() => { if (suspended || !enabled) setReply(null); }, [suspended, enabled]);
   const state = useMemo(() => ({
-    spots, visibleNooks, moving, suspended, enabled, reply,
+    spots, visibleNooks, moving, suspended, enabled, reply, journey,
     line: moving && !engaged ? line : null,
     talk(id, character, topic = null) {
+      cancel();
       setReply({ ...talkToFolling(character, topic), nook: id, at: Date.now() });
     },
     peer(id, current) {
@@ -96,10 +111,11 @@ export default function FoldlingFamily({ children, paused, suspended, hasDue, ha
       rootRef.current?.querySelector(`[data-folling-nook="${id}"] button`)?.focus({ preventScroll:true });
       setReply(null);
     },
-  }), [spots, visibleNooks, moving, suspended, enabled, reply, line, engaged]);
+  }), [spots, visibleNooks, moving, suspended, enabled, reply, line, engaged, journey, cancel]);
 
   return <div ref={rootRef} className="content home" data-follings-home>
     <FamilyContext.Provider value={state}>{children}</FamilyContext.Provider>
+    {journey && moving && <FoldlingJourney journey={journey} onFinish={finish} onCancel={cancel} />}
   </div>;
 }
 
@@ -118,8 +134,8 @@ export function FoldlingNook({ id }) {
   const visible = family.visibleNooks.includes(id);
   const airborne = family.moving && visible;
   const speaking = family.reply?.character === character || family.line?.character === character;
-  return <span className="home-folling-nook" data-folling-nook={id} data-folling-character={character}>
-    <button className="home-folling-button" type="button" disabled={family.suspended || !family.enabled}
+  return <span className="home-folling-nook" data-folling-nook={id} data-folling-character={character} data-departed={family.journey?.from === id ? '' : undefined}>
+    <button className="home-folling-button" type="button" disabled={family.suspended || !family.enabled || family.journey?.from === id}
       aria-label={`${FOLLINGS_LABEL}: Say hi to ${name}`} aria-expanded={family.reply?.nook === id}
       onClick={() => family.reply?.nook === id ? family.done(id) : family.talk(id, character, family.line?.topic || null)}>
       <span className="home-folling-arrival" key={character} data-airborne={airborne}>

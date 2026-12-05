@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { journeyFrame, planFollingJourney } from '../src/components/follings-journey.js';
 import { nextFollingsScene, talkToFolling, askFollingsPeer, choices } from '../src/components/follings-conversation.js';
 import { isWindowsFoldlingDesktop } from '../src/components/foldling-surface.js';
 
@@ -205,4 +206,42 @@ test('Follings conversations stay on topic and never invent progress', () => {
       expect(peer.words).not.toBe(reply.words);
     }
   }
+});
+
+
+test('Follings travel through a real arc, with a protected traveling bubble', () => {
+  const area={left:0,right:360,top:0,bottom:650};
+  const blocked={left:50,right:315,top:170,bottom:230};
+  const trip=planFollingJourney({x:310,y:110,size:42},{x:310,y:330,size:44},area,[blocked]);
+  expect(trip).not.toBeNull();
+  const frames=Array.from({length:81},(_,i)=>journeyFrame(trip,trip.duration*i/80));
+  expect(frames[0]).toMatchObject({x:310,y:110,visible:true,done:false});
+  expect(frames.at(-1)).toMatchObject({x:310,y:330,visible:true,done:true});
+  expect(frames.some(f=>f.x !== 310 && f.visible)).toBeTruthy();
+  expect(frames.some(f=>!f.visible)).toBeTruthy();
+  expect(frames.some(f=>f.bubble)).toBeTruthy();
+  for (const f of frames.filter(f=>f.bubble)) {
+    expect(f.bx+63<=blocked.left || f.bx-63>=blocked.right || f.by+14<=blocked.top || f.by-14>=blocked.bottom).toBeTruthy();
+  }
+});
+
+test('Home animates a Folling between spots without adding a click-blocking layer', async ({ page, request }) => {
+  await page.setViewportSize({width:1280,height:1000});
+  await seed(page,request,false);
+  await page.clock.install();
+  await page.goto(base + '/app');
+  const home=page.locator('[data-follings-home]');
+  await expect(home.locator('[data-folling-nook=greeting]')).toBeVisible();
+  await page.clock.runFor(10000);
+  const runner=page.locator('.folling-travel-layer');
+  await expect(runner).toHaveCount(1);
+  await expect(runner).toHaveCSS('pointer-events','none');
+  const rider=runner.locator('.folling-traveler');
+  const first=await rider.evaluate(el=>el.style.transform);
+  await page.clock.runFor(350);
+  expect(await rider.evaluate(el=>el.style.transform)).not.toBe(first);
+  await expect(rider.locator('.cast-left-foot')).toHaveCSS('animation-name','folling-step-foot');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(runner).toHaveCount(0);
+  await expect(home.locator('[data-folling-nook]')).toHaveCount(5);
 });
