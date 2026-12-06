@@ -298,6 +298,8 @@ function Btn({ e, cmd, args, active, activeArgs, title, children, disabled, clas
 function Pop({ label, title, children, className = '' }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
+  const trigger = useRef(null);
+  const menuId = useId();
   useEffect(() => {
     if (!open) return undefined;
     const h = (ev) => { if (!ref.current?.contains(ev.target)) setOpen(false); };
@@ -305,9 +307,15 @@ function Pop({ label, title, children, className = '' }) {
     return () => document.removeEventListener('mousedown', h);
   }, [open]);
   return (
-    <span className={`nb-pop ${className}`} ref={ref}>
-      <button type="button" className={`nb-tb-btn ${open ? 'on' : ''}`} title={title} aria-label={title} onMouseDown={(ev) => ev.preventDefault()} onClick={() => setOpen(!open)}>{label}</button>
-      {open && <div className="nb-pop-menu" onClick={(ev) => { if (ev.target.closest('[data-close]')) setOpen(false); }}>{children}</div>}
+    <span className={`nb-pop ${className}`} ref={ref} onKeyDown={(event) => {
+      if (event.key !== 'Escape' || !open) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      trigger.current?.focus();
+    }}>
+      <button type="button" className={`nb-tb-btn ${open ? 'on' : ''}`} ref={trigger} title={title} aria-label={title} aria-expanded={open} aria-controls={open ? menuId : undefined} onMouseDown={(ev) => ev.preventDefault()} onClick={() => setOpen(!open)}>{label}</button>
+      {open && <div id={menuId} className="nb-pop-menu" onClick={(ev) => { if (ev.target.closest('[data-close]')) setOpen(false); }}>{children}</div>}
     </span>
   );
 }
@@ -365,7 +373,7 @@ function Toolbar({ editor, onImage }) {
       <Btn e={editor} cmd="toggleBold" active="bold" title="Bold (Ctrl B)"><b>B</b></Btn>
       <Btn e={editor} cmd="toggleItalic" active="italic" title="Italic (Ctrl I)"><i>I</i></Btn>
       <button type="button" ref={moreButton} className="nb-tb-btn nb-extra-toggle" aria-label="More formatting" aria-expanded={more} aria-controls={moreId}
-        onMouseDown={e=>e.preventDefault()} onClick={()=>setMore(!more)}><Icon name="more" size={20} /></button>
+        onMouseDown={e=>e.preventDefault()} onClick={()=>setMore(!more)}><Icon name="more" size={18} /><span>More</span></button>
       <div id={moreId} ref={moreTools} className="nb-extra-tools" data-open={more}
         onKeyDown={e=>{ if(e.key==='Escape' && more) { e.preventDefault(); e.stopPropagation(); setMore(false); moreButton.current?.focus(); } }}>
         <Btn e={editor} className="nb-redo-mobile" cmd="redo" title="Redo (Ctrl Y)" disabled={!editor.can().redo()}>↷</Btn>
