@@ -1,6 +1,6 @@
 // The notebook page editor (TipTap): a sticky toolbar, a bubble menu on selected text,
 // "/" for blocks, "@" for people, callouts, images, tables and checklists.
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { EditorContent, Extension, Node, NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, mergeAttributes, useEditor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
@@ -288,9 +288,9 @@ function SuggestPopup({ s, onPick }) {
   );
 }
 
-function Btn({ e, cmd, args, active, activeArgs, title, children, disabled }) {
+function Btn({ e, cmd, args, active, activeArgs, title, children, disabled, className = '' }) {
   return (
-    <button type="button" className={`nb-tb-btn ${active && e.isActive(active, activeArgs) ? 'on' : ''}`} title={title} aria-label={title} disabled={disabled}
+    <button type="button" className={`nb-tb-btn ${active && e.isActive(active, activeArgs) ? 'on' : ''} ${className}`} title={title} aria-label={title} disabled={disabled}
       onMouseDown={(ev) => ev.preventDefault()} onClick={() => e.chain().focus()[cmd](args).run()}>{children}</button>
   );
 }
@@ -339,12 +339,22 @@ function LinkButton({ editor }) {
 }
 
 function Toolbar({ editor, onImage }) {
+  const [more, setMore] = useState(false);
+  const moreId = useId();
+  const moreButton = useRef(null);
+  const moreTools = useRef(null);
+  useEffect(() => {
+    if (!more) return;
+    const outside = e => { if (!moreButton.current?.contains(e.target) && !moreTools.current?.contains(e.target)) setMore(false); };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [more]);
   const block = editor.isActive('heading', { level: 1 }) ? 'Heading 1' : editor.isActive('heading', { level: 2 }) ? 'Heading 2' : editor.isActive('heading', { level: 3 }) ? 'Heading 3' : editor.isActive('codeBlock') ? 'Code' : 'Text';
   const inTable = editor.isActive('table');
   return (
     <div className="nb-toolbar" role="toolbar" aria-label="Formatting">
       <Btn e={editor} cmd="undo" title="Undo (Ctrl Z)" disabled={!editor.can().undo()}>↶</Btn>
-      <Btn e={editor} cmd="redo" title="Redo (Ctrl Y)" disabled={!editor.can().redo()}>↷</Btn>
+      <Btn e={editor} className="nb-redo-desktop" cmd="redo" title="Redo (Ctrl Y)" disabled={!editor.can().redo()}>↷</Btn>
       <i className="nb-sep" />
       <Pop className="nb-style" title="Text style" label={<span className="nb-style-label">{block} <Icon name="down" size={11} /></span>}>
         {[['Text', (c) => c.setParagraph()], ['Heading 1', (c) => c.setHeading({ level: 1 })], ['Heading 2', (c) => c.setHeading({ level: 2 })], ['Heading 3', (c) => c.setHeading({ level: 3 })], ['Code', (c) => c.toggleCodeBlock()]].map(([n, f]) => (
@@ -354,6 +364,11 @@ function Toolbar({ editor, onImage }) {
       <i className="nb-sep" />
       <Btn e={editor} cmd="toggleBold" active="bold" title="Bold (Ctrl B)"><b>B</b></Btn>
       <Btn e={editor} cmd="toggleItalic" active="italic" title="Italic (Ctrl I)"><i>I</i></Btn>
+      <button type="button" ref={moreButton} className="nb-tb-btn nb-extra-toggle" aria-label="More formatting" aria-expanded={more} aria-controls={moreId}
+        onMouseDown={e=>e.preventDefault()} onClick={()=>setMore(!more)}><Icon name="more" size={20} /></button>
+      <div id={moreId} ref={moreTools} className="nb-extra-tools" data-open={more}
+        onKeyDown={e=>{ if(e.key==='Escape' && more) { e.preventDefault(); e.stopPropagation(); setMore(false); moreButton.current?.focus(); } }}>
+        <Btn e={editor} className="nb-redo-mobile" cmd="redo" title="Redo (Ctrl Y)" disabled={!editor.can().redo()}>↷</Btn>
       <Btn e={editor} cmd="toggleUnderline" active="underline" title="Underline (Ctrl U)"><u>U</u></Btn>
       <Btn e={editor} cmd="toggleStrike" active="strike" title="Strikethrough"><s>S</s></Btn>
       <ColorMenu editor={editor} />
@@ -382,6 +397,7 @@ function Toolbar({ editor, onImage }) {
           </Pop>
         </>
       )}
+      </div>
     </div>
   );
 }

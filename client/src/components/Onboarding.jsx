@@ -56,10 +56,9 @@ const TIPS = {
   all: ['board', 'The team board', 'Use Overdue, Blocked or In review to focus the board. Drag a card or use its Move control to change columns.'],
   myday: ['sun', 'Plan your day', 'Add the few tasks you want to move forward today. Your daily goal is to move 3 tasks forward; finishing is great, but any real step counts.'],
   delegated: ['sub', 'Work you handed out', 'Everything you assigned to others: who has accepted, what is waiting, what is at risk, and deadlines that moved (open a task to see why).'],
-  notebooks: ['book', 'Notes that look great', 'Make a notebook just for you, for a few people, or for the whole team. In a page, type / for headings, checklists, callouts, tables and images, and @ to mention someone.'],
+  notebooks: ['book', 'Notes that look great', 'Type / to insert a block or @ to mention someone.'],
   files: ['paperclip', 'Every document in one place', 'Files from tasks and chats collect here. Click where a file was shared to jump to its task or conversation.'],
   inbox: ['inbox', 'Your inbox', 'Assignments, mentions, deadline changes and reminders land here. Click one to open it; clear old ones whenever you like.'],
-  digest: ['activity', 'Summaries for you', 'A daily overview of what the team did, what is overdue and what is at risk. Copy it into email or chat in one click.'],
   team: ['team', 'Your teammates', 'See everyone’s workload, assign them a task, message them, or start a call.'],
 };
 /** A short explanation the first time someone opens a page. */

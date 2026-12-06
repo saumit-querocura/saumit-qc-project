@@ -453,7 +453,7 @@ function PageView({ id, nb, canEdit, reloadNb, onDeleted }) {
       )}
       <div className="nb-page-inner">
         <div className="nb-page-top">
-          <span className="nb-crumbs">{nb.icon} {nb.title}{page.parent_id && nb.pages.find((p) => p.id === page.parent_id) ? ` › ${nb.pages.find((p) => p.id === page.parent_id).title || 'Untitled'}` : ''}</span>
+          <span className="nb-crumbs" title={nb.title}>{nb.icon} {nb.title}{page.parent_id && nb.pages.find((p) => p.id === page.parent_id) ? ` › ${nb.pages.find((p) => p.id === page.parent_id).title || 'Untitled'}` : ''}</span>
           <span className={`nb-save s-${status}`} role="status">{{ saving: 'Saving…', saved: canEdit ? '✓ Saved' : 'View only', error: 'Offline: will save when back', conflict: 'Not saved: see above' }[status]}</span>
           <span className="spacer" />
           {toc.length >= 2 && <Contents toc={toc} />}
