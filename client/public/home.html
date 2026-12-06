@@ -31,10 +31,10 @@
 
 <link rel="preload" href="/site/fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/site/fonts/manrope-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/site/img/board.webp?v=2180" as="image" type="image/webp" fetchpriority="high">
+<link rel="preload" as="image" type="image/webp" fetchpriority="high" imagesrcset="/site/img/board-640.webp?v=2180 640w, /site/img/board-960.webp?v=2180 960w, /site/img/board.webp?v=2180 1600w" imagesizes="(max-width: 480px) calc(100vw - 54px), (max-width: 863px) min(83vw, 680px), min(51vw, 655px)">
 <link rel="stylesheet" href="/site/site.css?v=studio2">
 <link rel="stylesheet" href="/site/home.css?v=field1">
-<script src="/site/site.js?v=field1" defer></script>
+<script src="/site/site.js?v=responsive1" defer></script>
 
 <script type="application/ld+json">
 {
@@ -161,12 +161,12 @@
       <div class="preview-mast">
         <div class="preview-caption"><span class="preview-dot" aria-hidden="true"></span><span>Agram / Team workspace</span></div>
         <div class="theme-switch" role="group" aria-label="Board preview theme">
-          <button type="button" data-theme-img="/site/img/board.webp?v=2180" aria-pressed="true">Light</button>
-          <button type="button" data-theme-img="/site/img/boarddark.webp?v=2180" aria-pressed="false">Dark</button>
+          <button type="button" data-theme-img="/site/img/board.webp?v=2180" data-theme-srcset="/site/img/board-640.webp?v=2180 640w, /site/img/board-960.webp?v=2180 960w, /site/img/board.webp?v=2180 1600w" aria-pressed="true">Light</button>
+          <button type="button" data-theme-img="/site/img/boarddark.webp?v=2180" data-theme-srcset="/site/img/boarddark-640.webp?v=2180 640w, /site/img/boarddark-960.webp?v=2180 960w, /site/img/boarddark.webp?v=2180 1600w" aria-pressed="false">Dark</button>
         </div>
       </div>
       <a class="board-crop" href="/site/img/board.webp?v=2180" aria-label="Open the full team board preview">
-        <img id="hero-img" src="/site/img/board.webp?v=2180" width="1600" height="1000" fetchpriority="high" alt="Example Agram team board with tasks arranged by status">
+        <img id="hero-img" src="/site/img/board.webp?v=2180" srcset="/site/img/board-640.webp?v=2180 640w, /site/img/board-960.webp?v=2180 960w, /site/img/board.webp?v=2180 1600w" sizes="(max-width: 480px) calc(100vw - 54px), (max-width: 863px) min(83vw, 680px), min(51vw, 655px)" width="1600" height="1000" fetchpriority="high" alt="Example Agram team board with tasks arranged by status">
       </a>
       <figcaption><span>01 / The team board</span><span>Open full preview <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></figcaption>
     </figure>
@@ -206,7 +206,7 @@
               <li>Time tracking and at-risk warnings before deadlines slip</li>
             </ul>
           </div>
-          <img src="/site/img/board.webp?v=2180" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram team board showing owners, due dates and blocked tasks">
+          <img src="/site/img/board.webp?v=2180" srcset="/site/img/board-640.webp?v=2180 640w, /site/img/board-960.webp?v=2180 960w, /site/img/board.webp?v=2180 1600w" sizes="(max-width: 480px) calc(100vw - 54px), (max-width: 863px) min(83vw, 680px), min(51vw, 655px)" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram team board showing owners, due dates and blocked tasks">
         </div>
 
         <div class="panel" role="tabpanel" id="p-chat" aria-labelledby="t-chat">
@@ -436,6 +436,7 @@
       <li><a href="/small-team-project-management.html">Set up a project board for a small team</a></li>
       <li><a href="/turn-chat-into-tasks.html">Turn a chat message into an assigned task</a></li>
       <li><a href="/campus-event-planning.html">Plan a campus club event</a></li>
+      <li><a href="/weekly-team-planning-template.html">Download a weekly team planning template</a></li>
     </ul>
   </section>
   <section class="cta" id="download" aria-labelledby="download-title">

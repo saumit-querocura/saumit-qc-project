@@ -1,0 +1,29 @@
+WEEKLY TEAM PLAN
+Week of:
+Team / project:
+
+MONDAY — OUTCOMES
+1. By Friday, we will:
+2. By Friday, we will:
+3. By Friday, we will:
+Not doing this week:
+
+HANDOFFS
+Task | Owner | Due | Depends on | Done when
+[Task] | [One person] | [Day/time] | [Dependency or none] | [Visible result]
+[Task] | [One person] | [Day/time] | [Dependency or none] | [Visible result]
+[Task] | [One person] | [Day/time] | [Dependency or none] | [Visible result]
+
+WEDNESDAY — UNBLOCK
+Blocked item:
+What or who is needed:
+Who follows up, and by when:
+
+FRIDAY — REVIEW
+Done:
+Moved (new owner and date):
+Dropped (why):
+One decision to keep:
+One change for next week:
+
+Guide: https://agram.querocura.com/weekly-team-planning-template.html
