@@ -118,6 +118,14 @@ export default function Home({ onQuickAdd, foldlingsSuspended, theme }) {
     <FoldlingFamily hasDue={dueToday > 0} hasProgress={n > 0} paused={motionPaused} suspended={foldlingsSuspended || !!declining}
       moment={follingMoment}>
       <section className="home-hero" aria-labelledby="home-welcome-title">
+        <svg className="home-engraving" aria-hidden="true" viewBox="0 0 306 222" fill="none" focusable="false">
+          <g transform="rotate(-29 169 111)" stroke="currentColor">
+            <ellipse cx="169" cy="111" rx="139" ry="49" />
+            <ellipse cx="169" cy="111" rx="117" ry="35" />
+            <ellipse cx="169" cy="111" rx="93" ry="21" />
+            <circle cx="274" cy="80" r="4.5" fill="currentColor" stroke="none" />
+          </g>
+        </svg>
         <div className="home-hero-copy">
           <div className="welcome-meta">
             <img key={welcomeLogo} className="welcome-brand-mark" src={welcomeLogo} alt="" width={56} height={42}
@@ -174,7 +182,7 @@ export default function Home({ onQuickAdd, foldlingsSuspended, theme }) {
             <header className="soft-h">
               <h2 id="home-priorities-title">Up next</h2>
               <span className="muted">{mine.filter((t) => t.status !== 'done').length} open</span>
-              <button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => setRoute({ view: 'my' })}>All my work <Icon name="chevron" size={13} /></button>
+              <button className="btn ghost sm home-all-work" onClick={() => setRoute({ view: 'my' })}>All my work <Icon name="chevron" size={13} /></button>
             </header>
             {upNext.length ? (
               <ul className="focus-list">
