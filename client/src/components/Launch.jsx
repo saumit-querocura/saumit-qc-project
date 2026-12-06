@@ -21,6 +21,7 @@ const CHANGES = {
     ['check', 'Quick add keeps “for November” and “from Monday” in your title instead of guessing a date, and a date you pick yourself never changes the title'],
     ['settings', 'Calmer screens: low schedule risk is quiet text, section headings without coloured bars, and screens that load faster'],
     ['star', 'A brighter, quieter look: work sits on clean white sheets, schedule risk only stands out when it’s serious, and dark mode uses calm greys instead of cyan'],
+    ['plus', 'A lighter New task window: typing shortcuts fold away, files are one button, and dialogs float on a soft shadow'],
     ['phone', 'On phones, task lists read as tidy rows and long chat messages keep their menu in reach. On wide screens, the Follings sit in the title bar instead of over your work'],
   ],
   '2.17.29': [

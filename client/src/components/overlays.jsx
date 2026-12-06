@@ -136,7 +136,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
   };
   const due = data.due_date && dueInfo({ ...data, status: 'todo' });
   const documents = (
-      <section className="qa-docs" aria-label="Task documents" aria-busy={busy}>
+      <section className="qa-docs" aria-label="Task documents" aria-busy={busy} data-empty={attachments.length ? undefined : ''}>
         <div className="qa-docs-header">
           <div><strong>Documents</strong><div className="hint">{natural.kind === 'event' && !createdTask && attachments.length ? 'Remove the documents before continuing as an event.' : 'Add files to this task.'}</div></div>
           <button className="btn sm" type="button" disabled={busy || (!createdTask && natural.kind === 'event')} onClick={() => fileInput.current?.click()}>
@@ -210,10 +210,13 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
         <button className="btn ghost sm" onClick={() => setMore(!more)}>{more ? 'Hide description' : 'Add description'}</button>
       </div>
       {documents}
-      {!source && <div className="syntax adv">
-        <span><code>@name</code> assign</span><span><code>#label</code></span><span><code>!high</code> / <code>!urgent</code></span>
-        <span><code>^today</code> <code>^fri</code> <code>^3d</code> <code>^2026-12-24</code></span><span><code>+project</code></span><span><code>~2h</code> estimate</span>
-      </div>}
+      {!source && <details className="syntax-help adv">
+        <summary>Typing shortcuts</summary>
+        <div className="syntax">
+          <span><code>@name</code> assign</span><span><code>#label</code></span><span><code>!high</code> / <code>!urgent</code></span>
+          <span><code>^today</code> <code>^fri</code> <code>^3d</code> <code>^2026-12-24</code></span><span><code>+project</code></span><span><code>~2h</code> estimate</span>
+        </div>
+      </details>}
       <div className="urgency-row">
         <span>Urgency</span>
         <Picker options={priorityOptions} value={data.priority} onChange={(v) => setPrio(v)}

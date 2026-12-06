@@ -115,3 +115,74 @@
   box-shadow: -24px 0 48px -28px rgba(10, 20, 40, .28);
 }
 :root[data-theme='dark'] .workspace-shell .drawer.task-detail-drawer { box-shadow: -24px 0 48px -24px rgba(0, 0, 0, .6); }
+
+/* ---- 11. Empty Folling landing spots don't hold the page open -------------
+   On wide screens an unoccupied dock is a thin lane (still a drop target); it
+   grows to full height only when a Folling lands in it. */
+@media (min-width: 821px) {
+  :root:is([data-windows-foldlings],[data-wide-foldlings]) .foldling-page-dock:empty {
+    min-height: 10px; margin-block: 0; padding-block: 0;
+  }
+}
+
+/* ---- 12. Workload bars: one solid colour, a hairline gap between segments - */
+:root .workspace-shell .load-bar { height: 6px; gap: 2px; background: var(--sunken); }
+:root .workspace-shell .load-bar i { border-radius: 3px; }
+
+/* ---- 13. Empty states are an invitation, not a grey box -------------------- */
+:root .workspace-shell :is(.myday .empty-art, .empty-art.soft-panel) {
+  background: transparent; border: 1px dashed var(--app-rule); border-radius: var(--app-panel);
+  box-shadow: none; padding-block: clamp(22px, 4vw, 36px);
+}
+:root .workspace-shell :is(.myday, .empty-art.soft-panel) .empty-art .zero-art, :root .workspace-shell .empty-art.soft-panel .zero-art { background: var(--app-recess); color: var(--accent); }
+
+/* ---- 14. Quick add: the form first, the reference card on request ---------- */
+.syntax-help > summary {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer;
+  color: var(--muted); font-size: calc(.78rem * var(--fs, 1)); font-weight: 650; list-style: none;
+}
+.syntax-help > summary::-webkit-details-marker { display: none; }
+.syntax-help > summary::before {
+  content: ''; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  rotate: -45deg; transition: rotate .15s ease;
+}
+.syntax-help[open] > summary::before { rotate: 45deg; }
+.syntax-help > summary:hover { color: var(--text); }
+.syntax-help > .syntax { padding-block: 4px 2px; }
+/* No files yet: just the button, on the page surface. */
+:root .qa-docs[data-empty] { border: 0; background: transparent; padding: 0; }
+:root .qa-docs[data-empty] .qa-docs-header { justify-content: flex-start; }
+:root .qa-docs[data-empty] .qa-docs-header > div { display: none; }
+:root .qa-docs[data-empty] .qa-docs-header .btn { min-height: 36px; }
+@media (prefers-reduced-motion: reduce) { .syntax-help > summary::before { transition: none; } }
+/* The schedule is part of the form: a hairline frame on the dialog surface. */
+:root .modal .schedule:not(.compact), :root [role=dialog] .schedule:not(.compact) {
+  background: transparent; border: 1px solid var(--app-rule, var(--line)); box-shadow: none;
+}
+:root :is(.modal, [role=dialog]) .schedule .sched-mode { background: var(--app-recess, var(--sunken)); }
+
+/* ---- 15. Hover is a lift you feel, not a colour change you notice ---------- */
+@media (hover: hover) {
+  :root .workspace-shell .board .card:not(.selected) { transition: border-color .15s ease, box-shadow .15s ease; }
+  :root .workspace-shell .board .card:not(.selected):hover {
+    border-color: color-mix(in srgb, var(--text) 26%, var(--surface));
+    box-shadow: 0 1px 2px rgba(10, 20, 40, .05), 0 4px 12px -6px rgba(10, 20, 40, .16);
+  }
+  :root[data-theme='dark'] .workspace-shell .board .card:not(.selected):hover { box-shadow: 0 4px 14px -6px rgba(0, 0, 0, .6); }
+  :root .workspace-shell table tbody tr:not(.group-h) { transition: background-color .12s ease; }
+  :root .workspace-shell table tbody tr:not(.group-h):hover > td { background: var(--app-recess); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .workspace-shell .board .card, :root .workspace-shell table tbody tr { transition: none; }
+}
+
+/* ---- 16. Dialogs float on a soft shadow; no coloured ledge underneath ----- */
+:root :is(.modal, .events-modal, .gate-card) {
+  background: var(--surface); border: 1px solid var(--app-rule, var(--line));
+  box-shadow: 0 1px 2px rgba(10, 20, 40, .06), 0 24px 64px -20px rgba(10, 20, 40, .32);
+}
+:root[data-theme='dark'] :is(.modal, .events-modal, .gate-card) { box-shadow: 0 0 0 1px rgba(255, 255, 255, .03), 0 24px 64px -16px rgba(0, 0, 0, .7); }
+/* One frame around the search, and it lights up as a whole when focused. */
+:root .palette-query { background: var(--surface); border: 1px solid var(--app-rule, var(--line)); }
+:root .palette-query:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+:root .palette-query .input, :root .palette-query .input:focus, :root .palette-query .input:focus-visible { outline: none; box-shadow: none; }

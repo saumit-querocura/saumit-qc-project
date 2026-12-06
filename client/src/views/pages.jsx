@@ -231,7 +231,7 @@ export function Team({ onQuickAdd }) {
               <div className="load">
                 <div className="load-bar" title={`${st.open} open, ${st.overdue} overdue`}>
                   <i style={{ width: `${(st.overdue / maxOpen) * 100}%`, background: 'var(--coral)' }} />
-                  <i style={{ width: `${((st.open - st.overdue) / maxOpen) * 100}%`, background: 'linear-gradient(90deg, var(--teal), var(--mint))' }} />
+                  <i style={{ width: `${((st.open - st.overdue) / maxOpen) * 100}%`, background: 'var(--accent)' }} />
                 </div>
                 <div className="load-nums">
                   <span><b>{st.open}</b> open</span>

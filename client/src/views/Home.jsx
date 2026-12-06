@@ -215,7 +215,7 @@ export default function Home({ onQuickAdd, foldlingsSuspended, theme }) {
             <div className="home-glance-links">
               <button className="glance-link" onClick={() => setRoute({ view: 'myday' })}>
                 <span className="glance-icon"><Icon name="calendar" size={18} /></span>
-                <span className="glance-copy"><strong>{dueToday} due today</strong><small>{overdue ? `${overdue} overdue` : 'Your daily plan'}</small></span>
+                <span className="glance-copy"><strong>{dueToday ? `${dueToday} due today` : 'Nothing due today'}</strong><small>{overdue ? `${overdue} overdue` : 'Your daily plan'}</small></span>
                 <Icon name="chevron" size={14} />
               </button>
               <button className="glance-link" onClick={() => setRoute({ view: 'messages' })}>

@@ -25,7 +25,7 @@ export const HI = {
   '(6:00 pm, as no time is set)': '(शाम 6:00 बजे, क्योंकि समय तय नहीं है)',
   // Home: at a glance, your workspace, days off
   Workspace: 'वर्कस्पेस', 'At a glance': 'एक नज़र में', 'Your workspace': 'आपका वर्कस्पेस', 'Priorities and progress': 'प्राथमिकताएँ और प्रगति',
-  'Nothing due today. Pick up where you left off.': 'आज कुछ तय नहीं है। जहाँ छोड़ा था, वहीं से आगे बढ़ें।', 'Nothing due today.': 'आज कुछ तय नहीं है।',
+  'Nothing due today. Pick up where you left off.': 'आज कुछ तय नहीं है। जहाँ छोड़ा था, वहीं से आगे बढ़ें।', 'Nothing due today.': 'आज कुछ तय नहीं है।', 'Nothing due today': 'आज कुछ तय नहीं',
   'due today': 'आज तय', 'Your daily plan': 'आज की आपकी योजना', 'You’re all caught up': 'सब पढ़ लिया', 'See work across this team': 'पूरी टीम का काम देखें',
   'Team day off ·': 'टीम की छुट्टी ·', Events: 'इवेंट', admin: 'एडमिन', manager: 'मैनेजर', member: 'सदस्य',
   Sunday: 'रविवार', Monday: 'सोमवार', Tuesday: 'मंगलवार', Wednesday: 'बुधवार', Thursday: 'गुरुवार', Friday: 'शुक्रवार', Saturday: 'शनिवार',
