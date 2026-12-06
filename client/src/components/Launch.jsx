@@ -20,6 +20,7 @@ const CHANGES = {
     ['star', 'Tap a Folling three times quickly to tickle it. They also cheer when you finish a task, and notice mornings, late nights, days off and festivals'],
     ['check', 'Quick add keeps “for November” and “from Monday” in your title instead of guessing a date, and a date you pick yourself never changes the title'],
     ['settings', 'Calmer screens: low schedule risk is quiet text, section headings without coloured bars, and screens that load faster'],
+    ['phone', 'On phones, task lists read as tidy rows and long chat messages keep their menu in reach. On wide screens, the Follings sit in the title bar instead of over your work'],
   ],
   '2.17.29': [
     ['home', 'A clearer workspace, with redesigned notebooks and a daily agenda'],

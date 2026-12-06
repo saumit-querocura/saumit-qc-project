@@ -59,27 +59,6 @@
   .workspace-shell .list-panel .task-list-risk { padding-inline-start: 0; }
 }
 
-/* ---- 4. Settings is a tool, not a brochure ---------------------------------------------------------------
-   The plan summary in Settings uses the same calm surface as every other settings panel. The full Plans
-   page keeps its showcase header. */
-.workspace-shell .agram-plan-header-compact {
-  --pl-hero: var(--surface);
-  --pl-hero-text: var(--text);
-  --pl-hero-muted: var(--muted);
-  background: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--app-rule, var(--line));
-  box-shadow: none;
-  padding: 18px 20px;
-}
-.workspace-shell .agram-plan-header-compact::before, .workspace-shell .agram-plan-header-compact::after { display: none; }
-.workspace-shell .agram-plan-header-compact .pl-eyebrow { color: var(--muted); letter-spacing: .08em; }
-.workspace-shell .agram-plan-header-compact h3 { color: var(--text); font-size: calc(20px * var(--fs, 1)); letter-spacing: -.02em; }
-.workspace-shell .agram-plan-header-compact p { color: var(--muted); }
-.workspace-shell .agram-plan-header-compact .pl-offer-panel { background: var(--app-recess, var(--surface-2)); color: var(--text); border: 1px solid var(--app-rule, var(--line)); }
-.workspace-shell .agram-plan-header-compact .pl-offer-panel > :is(span, p) { color: var(--muted); }
-.workspace-shell .agram-plan-header-compact .pl-offer-panel > strong { color: var(--accent); }
-
 /* ---- 5. One surface for every panel, in both themes ------------------------------------------------------ */
 :root[data-theme='dark'] .workspace-shell .home-side .soft-panel:first-child { background: var(--surface); }
 :root[data-theme='dark'] .workspace-shell .home-side .soft-panel:first-child .day-totals dd { color: var(--text); }
