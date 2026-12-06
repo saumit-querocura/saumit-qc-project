@@ -670,6 +670,13 @@ test('the phone Inbox filters real updates, accepts a task, and opens the invite
   await page.getByRole('dialog',{name:'Explore workspace'}).getByRole('button',{name:/^Inbox(?:\s|$)/}).click();
   const view=page.locator('.inbox-polished');
   await expect(view.getByText('2 unread updates',{exact:true})).toBeVisible();
+  await expect(view.getByRole('heading', { name: /^(Today|Yesterday)$/ }).first()).toBeVisible();
+  expect((await view.getByRole('button', { name: 'Mark all read' }).boundingBox()).height).toBeGreaterThanOrEqual(44);
+  if (process.env.AGRAM_INBOX_SCREENSHOT) {
+    await page.setViewportSize({width:390,height:980});
+    await view.screenshot({path:process.env.AGRAM_INBOX_SCREENSHOT,animations:'disabled'});
+    await page.setViewportSize({width:320,height:680});
+  }
   const tabs=view.getByRole('group',{name:'Filter notifications'});
   await tabs.getByRole('button',{name:'Tasks',exact:true}).click();
   const assignment=view.getByRole('listitem').filter({hasText:'Review the product design'});

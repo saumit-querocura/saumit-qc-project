@@ -141,7 +141,7 @@
 /* Apply the same material to the places where work actually happens. Do not
    override chat wallpaper, status colours, branding variables or selection. */
 :root .workspace-shell :is(.settings-group-body > .panel, .nb-home .nb-card, .list-panel, .events-calendar,
-  .events-toolbar, .board .column, .board .card, .inbox-notice, .inbox-overview) {
+  .events-toolbar, .board .column, .board .card) {
   border-color: var(--app-rule);
   border-radius: var(--app-panel);
   background-image: none;
@@ -152,14 +152,12 @@
 :root .workspace-shell .board .card { border-radius: var(--app-round); }
 :root .workspace-shell .board .card:hover { transform: none; border-color: var(--accent); }
 :root .workspace-shell .board .card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--focus); }
-:root .workspace-shell .inbox-notice.is-unread { border-inline-start-color: var(--accent); }
 :root .workspace-shell .chat-list .cl-item.on {
   background: var(--accent-soft);
   box-shadow: inset 2px 0 var(--accent);
 }
 :root .workspace-shell :is(.ct-head, .ct-compose) { background-image: none; box-shadow: none; }
 .workspace-shell .ct-compose .composer-box { border-radius: var(--app-round); }
-.workspace-shell .inbox-filter { border-radius: var(--app-round); }
 /* The event composer and global quick-add are portalled outside the shell. */
 :root .event-composer .event-compose-head {
   background: var(--surface);
