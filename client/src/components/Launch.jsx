@@ -16,6 +16,11 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.18.0': [
+    ['star', 'Tap a Folling three times quickly to tickle it. They also cheer when you finish a task, and notice mornings, late nights, days off and festivals'],
+    ['check', 'Quick add keeps “for November” and “from Monday” in your title instead of guessing a date, and a date you pick yourself never changes the title'],
+    ['settings', 'Calmer screens: low schedule risk is quiet text, section headings without coloured bars, and screens that load faster'],
+  ],
   '2.17.28': [
     ['search', 'Find older messages and shared files without losing your place'],
     ['chat', 'Reply in threads and catch up on conversations you joined'],
