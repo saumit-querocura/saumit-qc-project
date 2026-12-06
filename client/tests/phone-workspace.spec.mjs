@@ -1047,3 +1047,71 @@ test('audit fixes hold at 320px in dark mode across Notebook, Digest, Insights, 
   await expect(compact).toHaveCSS('background-color',planColor);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
 });
+
+test('notebook library opens recent pages directly and writing view keeps edits at 320px', async ({page,request})=>{
+  const { teamHeaders }=await init(page,request);
+  const write=(type,text,attrs)=>({type,...(attrs?{attrs}:{}),content:[{type:'text',text}]});
+  const create=async (title,visibility,cover,icon,pageTitle,blocks)=>{
+    const response=await request.post(base+'/api/notebooks',{headers:teamHeaders,data:{title,visibility,cover,icon,first_page:{title:pageTitle,content:{type:'doc',content:blocks}}}});
+    expect(response.status()).toBe(201);
+    return response.json();
+  };
+  const playbook=await create('Launch playbook','team','ocean','📘','Making the launch feel like Agram',[
+    write('paragraph','A place to collect the decisions that matter: how the story reads, how the product feels, and what we want people to remember.'),
+    write('heading','What we’re keeping',{level:2}),
+    write('paragraph','A calmer home screen, a distinctive Orbit icon family, and the small moments that give Agram its personality.'),
+    write('heading','Next review',{level:2}),
+    write('paragraph','Bring one good example from the phone and one from the desktop.'),
+  ]);
+  await create('Field notes','private','sunset','✏️','Ideas worth keeping',[write('paragraph','Early ideas for the workspace.')]);
+  await create('Design archive','team','forest','🗂️','Decisions and rationale',[write('paragraph','Context for the next design pass.')]);
+  await page.setViewportSize({width:1320,height:860});
+  await page.goto(base+'/app');
+  await page.locator('[data-tour="nav-notebooks"]').click();
+  const library=page.locator('.notebook-library');
+  await expect(library.getByRole('heading',{name:'A place to write.'})).toBeVisible();
+  const filters=library.getByRole('group',{name:'Notebook visibility'});
+  await filters.getByRole('button',{name:/Just me/}).click();
+  await expect(library.getByRole('button',{name:'Open notebook Field notes'})).toBeVisible();
+  await expect(library.getByRole('button',{name:'Open notebook Launch playbook'})).toHaveCount(0);
+  await filters.getByRole('button',{name:/^All/}).click();
+  await library.getByRole('textbox',{name:'Find a notebook…'}).fill('  launch ');
+  await expect(library.locator('.notebook-volume')).toHaveCount(1);
+  await library.getByRole('textbox',{name:'Find a notebook…'}).fill('');
+  await library.getByRole('textbox',{name:'Find a notebook…'}).blur();
+  const shot=process.env.AGRAM_NOTEBOOK_STUDIO;
+  if(shot) await library.screenshot({path:shot.replace('Page','Library'),animations:'disabled'});
+
+  await library.getByRole('button',{name:'Making the launch feel like Agram',exact:true}).click();
+  const desk=page.locator('.notebook-desk');
+  const title=desk.getByRole('textbox',{name:'Page title',exact:true});
+  await expect(title).toHaveValue('Making the launch feel like Agram');
+  await expect(desk.getByRole('heading',{name:'What we’re keeping'})).toBeVisible();
+  if(shot) await page.screenshot({path:shot.replace('Page','Desktop'),animations:'disabled'});
+
+  await page.setViewportSize({width:320,height:825});
+  const writing=desk.getByRole('button',{name:'Writing view'});
+  await desk.getByRole('button',{name:'Contents',exact:true}).tap();
+  const toc=desk.getByRole('navigation',{name:'On this page'});
+  const bounds=await toc.boundingBox();
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x+bounds.width).toBeLessThanOrEqual(321);
+  await desk.getByRole('button',{name:'Contents',exact:true}).tap();
+  await writing.tap();
+  await expect(writing).toHaveAttribute('aria-pressed','true');
+  await expect(desk.locator('.nb-tree')).toBeHidden();
+  await expect(desk.locator('.notebook-page-secondary')).toBeHidden();
+  await expect(desk.getByRole('toolbar',{name:'Formatting'})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+  await title.fill('The launch notes');
+  await expect.poll(async()=>{
+    const r=await request.get(base+'/api/pages/'+playbook.first_page_id,{headers:teamHeaders});
+    return (await r.json()).title;
+  }).toBe('The launch notes');
+  await title.blur();
+  if(shot) await page.screenshot({path:shot,animations:'disabled'});
+  await writing.tap();
+  await expect(writing).toHaveAttribute('aria-pressed','false');
+  await expect(desk.locator('.notebook-page-secondary')).toBeVisible();
+  await expect(title).toHaveValue('The launch notes');
+});
