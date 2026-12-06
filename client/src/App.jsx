@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { useStore } from './store.jsx';
 import { useWindowsStats } from './product-stats.js';
 import { ProductStatsShortcut } from './components/ProductStats.jsx';
 import { api, desktop, getServerUrl } from './api.js';
 import { useAppearance } from './appearance.js';
-import { fmtMinutes } from './lib.js';
+import { fmtMinutes, initials } from './lib.js';
 import { Avatar, Icon, Modal, Toasts } from './components/ui.jsx';
 import FoldlingPerch from './components/FoldlingPerch.jsx';
 import { FOLDLING_WIDE_STAGE, isWideFoldlingStage } from './components/foldling-surface.js';
@@ -17,27 +17,46 @@ import { AppTour } from './components/Tour.jsx';
 import { VersionBanner, WhatsNew } from './components/Launch.jsx';
 import { CommandPalette, ProjectModal, QuickAdd } from './components/overlays.jsx';
 import TasksView from './views/TasksView.jsx';
-import Dashboard from './views/Dashboard.jsx';
 import Home from './views/Home.jsx';
-import Plans from './views/Plans.jsx';
 import { EarlyAccessGate, useAccountPlanGate } from './views/EarlyAccessPlans.jsx';
-import Delegated from './views/Delegated.jsx';
 import MyDay from './views/MyDay.jsx';
-import ProjectOverview from './views/ProjectOverview.jsx';
 import { ErrorBoundary, HostErrorBanner, OfflineBanner, NotifyPrompt, UpdateBanner } from './components/reliability.jsx';
 import { Achievements, Inbox, Login, Settings, Team } from './views/pages.jsx';
-import Digest from './views/Digest.jsx';
 import Messages from './views/Messages.jsx';
-import Files from './views/Files.jsx';
-import Notebooks from './views/Notebooks.jsx';
-import Events from './views/Events.jsx';
-import DecisionTrail from './views/DecisionTrail.jsx';
 import { NeedsTwoFactor, VerifyEmail } from './components/Security.jsx';
 import { CallLayer } from './components/Calls.jsx';
 import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx';
 import { inviteFromUrl, TeamGate, TeamSwitcher } from './components/Teams.jsx';
 import { HelpCentre, PageTip } from './components/Onboarding.jsx';
 import { hasTeamPalette, logoOf, useDark, useTeamBrand } from './brand.js';
+
+// Screens used less often load when first opened, keeping the first start quick. They are fetched in the
+// background once Agram is idle, so the offline copy (service worker) still has every screen.
+const screens = {
+  Dashboard: () => import('./views/Dashboard.jsx'),
+  Plans: () => import('./views/Plans.jsx'),
+  Delegated: () => import('./views/Delegated.jsx'),
+  ProjectOverview: () => import('./views/ProjectOverview.jsx'),
+  Digest: () => import('./views/Digest.jsx'),
+  Files: () => import('./views/Files.jsx'),
+  Notebooks: () => import('./views/Notebooks.jsx'),
+  Events: () => import('./views/Events.jsx'),
+  DecisionTrail: () => import('./views/DecisionTrail.jsx'),
+};
+const Dashboard = lazy(screens.Dashboard);
+const Plans = lazy(screens.Plans);
+const Delegated = lazy(screens.Delegated);
+const ProjectOverview = lazy(screens.ProjectOverview);
+const Digest = lazy(screens.Digest);
+const Files = lazy(screens.Files);
+const Notebooks = lazy(screens.Notebooks);
+const Events = lazy(screens.Events);
+const DecisionTrail = lazy(screens.DecisionTrail);
+if (typeof window !== 'undefined') {
+  const prefetch = () => Object.values(screens).forEach((load) => load().catch(() => {}));
+  window.addEventListener('load', () => (window.requestIdleCallback ? requestIdleCallback(prefetch, { timeout: 8000 }) : setTimeout(prefetch, 3000)), { once: true });
+}
+
 
 function useAccent(branded) {
   const read = () => { try { return localStorage.getItem('qc.accent') || 'teal'; } catch { return 'teal'; } };
@@ -227,7 +246,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
         <div className="phone-workspace" aria-label="Workspace controls">
           <TeamSwitcher compact />
           <button className="icon-btn" aria-label="Search workspace" onClick={openSearch}><Icon name="search" size={20} /></button>
-          <button className="icon-btn phone-profile" aria-label="Open settings" onClick={() => setRoute({ view: 'settings' })}><Avatar user={me} size={29} /></button>
+          <button className="icon-btn phone-profile" aria-label={me.avatar ? `Settings for ${me.name}` : `${initials(me.name)}, settings for ${me.name}`} title="Open settings" onClick={() => setRoute({ view: 'settings' })}><span aria-hidden="true"><Avatar user={me} size={29} /></span></button>
         </div>
         <header className={`topbar ${route.view === 'home' || (route.view === 'notebooks' && route.id) ? 'bare' : ''} ${route.view === 'notebooks' && route.id ? 'nb-topbar' : ''}`}>
           <div className="topbar-heading" style={{ minWidth: 0 }}>
@@ -254,7 +273,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
           )}
           <span className="spacer" />
           <TimerPill />
-          <button className="search-trigger" aria-label="Search anything" onClick={openSearch}><Icon name="search" size={14} /> <span className="st-label">Search anything</span> <span className="kbd">Ctrl K</span></button>
+          <button className="search-trigger" aria-keyshortcuts="Control+K" onClick={openSearch}><Icon name="search" size={14} /> <span className="st-label">Search anything</span> <span className="kbd" aria-hidden="true">Ctrl K</span></button>
           <button className="icon-btn help-btn" onClick={() => setHelp(true)} title="Help and how-tos"><Icon name="help" size={17} /></button>
           <div className={`conn ${connected ? '' : 'off'}`} title={connected ? 'Live: everyone sees changes instantly' : 'Reconnecting to the team server…'}><i /><span>{connected ? 'Live' : 'Reconnecting'}</span></div>
           <ProductStatsShortcut />
@@ -265,7 +284,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
         <VersionBanner />
         <NotifyPrompt />
         <PageTip view={route.view} />
-        <ErrorBoundary key={route.view + (['notebooks', 'messages'].includes(route.view) ? '' : route.id || '')}><div className="view-enter">{useRoomPerch && <div className="room-foldling-stop" data-stage-room={foldlingRoom} ref={setRoomPerch} />}{body}{roomNook && <FoldlingDock id={roomNook} compact />}</div></ErrorBoundary>
+        <ErrorBoundary key={route.view + (['notebooks', 'messages'].includes(route.view) ? '' : route.id || '')}><div className="view-enter">{useRoomPerch && <div className="room-foldling-stop" data-stage-room={foldlingRoom} ref={setRoomPerch} />}<Suspense fallback={<div className="view-loading" role="status"><span className="sr-only">Loading…</span></div>}>{body}</Suspense>{roomNook && <FoldlingDock id={roomNook} compact />}</div></ErrorBoundary>
       </main>
       {openTaskId && !focusTaskId && <TaskDrawer key={openTaskId} id={openTaskId} onClose={() => setOpenTaskId(null)} />}
       {focusTaskId && <FocusMode key={focusTaskId} id={focusTaskId} onClose={() => setFocusTaskId(null)} />}
@@ -518,8 +537,8 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
           <Icon name="settings" size={17} /> <span>Settings</span>
         </button>
         <div className="sidebar-account">
-          <button className="sidebar-profile" onClick={() => setRoute({ view: 'settings' })} title="Open profile settings" aria-label={`Settings for ${me.name}`}>
-            <Avatar user={me} size={32} />
+          <button className="sidebar-profile" onClick={() => setRoute({ view: 'settings' })} title="Open profile settings">
+            <span aria-hidden="true"><Avatar user={me} size={32} /></span>
             <span className="who"><b>{me.name}</b><small>{me.role}</small></span>
           </button>
           <button className="icon-btn-dark" onClick={toggleTheme} title="Toggle theme"><Icon name="moon" size={16} /></button>

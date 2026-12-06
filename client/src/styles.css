@@ -176,7 +176,7 @@ label.field { display: grid; gap: 6px; font-weight: 600; font-size: calc(13px * 
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 20px; font-size: calc(11.5px * var(--fs, 1)); font-weight: 650; background: var(--sunken); color: var(--ink); white-space: nowrap; }
 .chip.label { background: color-mix(in srgb, var(--c) 14%, transparent); color: color-mix(in srgb, var(--c) 80%, var(--text)); }
 .chip.overdue { background: rgba(240, 118, 90, 0.14); color: var(--coral-ink); }
-.chip.soon { background: rgba(224, 165, 44, 0.16); color: #a8730d; }
+.chip.soon { background: rgba(224, 165, 44, 0.16); color: #7c5300; } /* 5.2:1 on its tint (was 3.2:1) */
 :root[data-theme='dark'] .chip.soon { color: var(--amber); }
 .chip.blocked { background: rgba(240, 118, 90, 0.14); color: var(--coral-ink); }
 .prio { display: inline-flex; align-items: center; gap: 5px; font-size: calc(12px * var(--fs, 1)); font-weight: 650; color: var(--ink); }
@@ -1463,7 +1463,8 @@ code.addr { font-weight: 700; color: var(--ink); background: var(--surface-2); b
   .invite { flex-wrap: wrap; }
   .invite code { word-break: break-all; }
   .search-trigger { min-width: 0; padding: 9px 11px; }
-  .search-trigger .st-label, .search-trigger .kbd { display: none; }
+  .search-trigger .kbd { display: none; }
+  .search-trigger .st-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* still its name for screen readers and voice control */
   .topbar { gap: 8px; }
   .topbar h1 { font-size: calc(22px * var(--fs, 1)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .topbar > div:first-child { flex: 1; min-width: 0; }
@@ -2075,3 +2076,8 @@ h3.h4 { font-size: calc(14px * var(--fs, 1)); }
 @media(max-width:700px) { .events-calendar.events-view-day { grid-template-columns: minmax(0,1fr); } .events-calendar.events-view-work-week { grid-template-columns: repeat(5,minmax(100px,1fr)); } }
 
 .nb-prose pre code { color: inherit; }
+
+/* A screen loading for the first time: a calm shimmer where the content will be (rarely seen: screens are prefetched) */
+.view-loading { min-height: 40vh; margin: 28px; border-radius: 16px; background: linear-gradient(100deg, var(--surface-2) 30%, var(--surface) 50%, var(--surface-2) 70%) 0 0 / 300% 100%; }
+@media (prefers-reduced-motion: no-preference) { :root:not([data-reduce-motion]) .view-loading { animation: view-loading 1.4s ease-in-out infinite; } }
+@keyframes view-loading { to { background-position: -100% 0; } }

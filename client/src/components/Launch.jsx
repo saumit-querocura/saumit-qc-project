@@ -16,6 +16,14 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.18.0': [
+    ['star', 'Tap a Folling three times quickly to tickle it. They also cheer when you finish a task, and notice mornings, late nights, days off and festivals'],
+    ['check', 'Quick add keeps “for November” and “from Monday” in your title instead of guessing a date, and a date you pick yourself never changes the title'],
+    ['settings', 'Calmer screens: low schedule risk is quiet text, section headings without coloured bars, and screens that load faster'],
+    ['star', 'A brighter, quieter look: work sits on clean white sheets, schedule risk only stands out when it’s serious, and dark mode uses calm greys instead of cyan'],
+    ['plus', 'A lighter New task window: typing shortcuts fold away, files are one button, and dialogs float on a soft shadow'],
+    ['phone', 'On phones, task lists read as tidy rows and long chat messages keep their menu in reach. On wide screens, the Follings sit in the title bar instead of over your work'],
+  ],
   '2.17.29': [
     ['home', 'A clearer workspace, with redesigned notebooks and a daily agenda'],
     ['search', 'Filter chat by sender, date, or files and preview attachments in Agram'],

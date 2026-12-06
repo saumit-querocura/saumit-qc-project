@@ -94,10 +94,11 @@ export function brandCss(input) {
   const mood = MOODS[look] || { accent: mix(b.primary, '#e48264', 0.42), highlight: mix(b.secondary, '#e5b64d', 0.55) };
   const lightSidebar = lum(b.sidebar) > 0.45;
   const ink = lightSidebar ? mix(b.primary, '#080914', 0.88) : b.sidebar;
-  const paper = '#f1f0ed';
-  const surface = mix(b.primary, paper, 0.98);
-  const canvas = mix(b.primary, '#e9e9e6', 0.94);
-  const surfaceLight = mix(b.primary, '#e9e9e6', 0.88);
+  // Light: a near-white sheet on a quiet neutral canvas, tinted only a breath toward the brand.
+  const paper = '#fcfcfb';
+  const surface = mix(b.primary, paper, 0.985);
+  const canvas = mix(b.primary, '#f1f2f0', 0.965);
+  const surfaceLight = mix(b.primary, '#eceeec', 0.94);
   const accent = readable(b.primary, surfaceLight, 5);
   const sbText = readable(mix(b.sidebar, bestInk(b.sidebar), 0.84), b.sidebar);
   const sbMuted = readable(mix(b.sidebar, bestInk(b.sidebar), 0.68), b.sidebar);
@@ -150,12 +151,12 @@ export function brandCss(input) {
 }
 :root:not([data-contrast]) {
   --bg: ${canvas}; --surface: ${surface}; --surface-2: ${surfaceLight};
-  --sunken: ${mix(b.primary, '#ffffff', 0.83)}; --line: ${mix(b.primary, '#ffffff', 0.77)}; --line-strong: ${mix(b.primary, '#ffffff', 0.64)};
+  --sunken: ${mix(b.primary, '#e7e9e8', 0.92)}; --line: ${mix(b.primary, '#e2e4e3', 0.93)}; --line-strong: ${mix(b.primary, '#c9cdcc', 0.88)};
   --text: ${mix(b.primary, '#101620', 0.82)}; --ink: ${mix(b.primary, '#172031', 0.72)}; --muted: ${readable(mix(b.primary, '#384555', 0.75), surfaceLight, 5)};
 }
 :root[data-theme='dark'] {
   --workspace-glow: ${mix(base, b.primary, 0.16)}; --workspace-horizon: ${mix(base, mood.accent, 0.14)};
-  --text: #f2f7f3; --ink: ${mix(b.secondary, '#ffffff', 0.72)}; --muted: ${readable(mix(b.secondary, '#ffffff', 0.44), surfaceDark, 5)};
+  --text: #f2f7f3; --ink: ${mix(b.secondary, '#ffffff', 0.72)}; --muted: ${readable(mix(base, '#c4ccd6', 0.86), surfaceDark, 5)};
   --studio-ink: ${mix(b.secondary, '#ffffff', 0.7)}; --studio-teal: ${mix(b.primary, '#ffffff', 0.35)}; --studio-teal-deep: ${readable(mix(b.sidebar, b.primary, 0.25), '#ffffff', 6)};
   --studio-coral: ${mix(mood.accent, '#ffffff', 0.34)}; --studio-alert: ${readable(mood.accent, '#ffffff', 4.5)}; --studio-sun: ${mix(mood.highlight, '#ffffff', 0.2)};
   --studio-mist: ${mix(base, '#000000', 0.55)}; --studio-mint: ${journeyDark};

@@ -92,3 +92,21 @@ test('fills task start and due fields from a natural-language work interval', ()
 test('accepts a polite word after a clear deadline without changing the title', () => {
   assert.deepEqual(parse('Finish report tomorrow at 6pm please'), { kind: 'task', title: 'Finish report', date: '2026-12-05', time: '18:00', end: null });
 });
+
+test('a month on its own in a task names a period, not a deadline', () => {
+  for (const title of ['File GSTR-3B for November', 'Pay salaries for March', 'Prepare invoice for December', 'Plan Diwali sale for October 2027', 'Close the books for March 2027']) {
+    assert.deepEqual(parse(title), { kind: 'task', title, date: null, time: null, end: null }, title);
+  }
+});
+
+test('"from <day>" without an end is a reference, not a deadline', () => {
+  assert.deepEqual(parse('Meeting notes from Monday'), { kind: 'task', title: 'Meeting notes from Monday', date: null, time: null, end: null });
+  assert.deepEqual(parse('Follow up on leads since Friday'), { kind: 'task', title: 'Follow up on leads since Friday', date: null, time: null, end: null });
+});
+
+test('real deadlines with a day still work', () => {
+  assert.deepEqual(parse('Book venue for 5 March'), { kind: 'task', title: 'Book venue', date: '2027-03-05', time: null, end: null });
+  assert.equal(parse('Send the deck due tomorrow at 4pm').title, 'Send the deck');
+  assert.equal(parse('Call Rohan tomorrow at 5pm').date, '2026-12-05');
+  assert.equal(parse('File GSTR-1 by Friday').title, 'File GSTR-1');
+});

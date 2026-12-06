@@ -93,8 +93,8 @@ export default function Dashboard({ onQuickAdd }) {
           </div>
         </div>
         <div className="panel">
-          <div className="panel-h"><h2 className="h3">Team activity</h2></div>
-          <div className="panel-b" style={{ maxHeight: 360, overflowY: 'auto' }}>
+          <div className="panel-h"><h2 className="h3" id="insights-activity-h">Team activity</h2></div>
+          <div className="panel-b" style={{ maxHeight: 360, overflowY: 'auto' }} tabIndex={0} role="region" aria-labelledby="insights-activity-h">
             {activity.slice(0, 30).map((a) => (
               <div key={a.id} className="activity-row" style={{ cursor: a.task_id ? 'pointer' : 'default' }} onClick={() => a.task_id && tasks[a.task_id] && setOpenTaskId(a.task_id)}>
                 <Avatar user={users[a.user_id]} size={20} />

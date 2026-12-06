@@ -272,7 +272,7 @@ function ListView({ tasks, filters, setFilters, defaultGroup }) {
   }, [sorted, group, projects, users, userList, me.id]);
 
   const toggle = (id) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
-  const allOn = sel.length && sel.length === tasks.length;
+  const allOn = sel.length > 0 && sel.length === tasks.length; // a boolean: `0 && …` would print “0” in the box
 
   return (
     <div style={{ flex: 1, overflow: 'auto', padding: '0 0 90px' }}>
@@ -294,7 +294,7 @@ function ListView({ tasks, filters, setFilters, defaultGroup }) {
         <table className="table">
           <thead>
             <tr>
-              <th style={{ width: 36 }}><Check on={allOn} onClick={() => setSel(allOn ? [] : tasks.map((t) => t.id))} /></th>
+              <th style={{ width: 36 }}><Check on={allOn} label={allOn ? 'Clear selection' : 'Select all tasks'} onClick={() => setSel(allOn ? [] : tasks.map((t) => t.id))} /></th>
               <th>Task</th><th>Status</th><th>Priority</th><th>Assignees</th><th>Due</th><th>Project</th>
             </tr>
           </thead>
@@ -303,7 +303,7 @@ function ListView({ tasks, filters, setFilters, defaultGroup }) {
               <Group key={g.key} g={g}>
                 {g.items.map((t) => (
                   <tr key={t.id} className={`row ${sel.includes(t.id) ? 'sel' : ''}`} onClick={() => setOpenTaskId(t.id)}>
-                    <td><Check on={sel.includes(t.id)} onClick={() => toggle(t.id)} /></td>
+                    <td><Check on={sel.includes(t.id)} label={`Select “${t.title}”`} onClick={() => toggle(t.id)} /></td>
                     <td>
                       <div className="t-title">
                         <Check round on={t.status === 'done'} title="Mark done" onClick={() => updateTask(t.id, { status: t.status === 'done' ? 'todo' : 'done' }).catch(() => {})} />
@@ -318,7 +318,7 @@ function ListView({ tasks, filters, setFilters, defaultGroup }) {
                     <td><PriorityBadge priority={t.priority} /></td>
                     <td><AvatarStack ids={t.assignee_ids} size={22} /></td>
                     <td><DueChip task={t} /></td>
-                    <td className="hint">{projects[t.project_id]?.name || '—'}</td>
+                    <td className="hint" data-empty={projects[t.project_id] ? undefined : ''}>{projects[t.project_id]?.name || '—'}</td>
                   </tr>
                 ))}
               </Group>

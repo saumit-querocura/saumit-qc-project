@@ -1,6 +1,6 @@
 import './task-risk-badge.css';
 
-const percentFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+const percentFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
 
 // The API hydrates tasks with the canonical schedule-pressure score using the
 // workspace timezone and the same progress used by Personal Insights.
@@ -23,7 +23,8 @@ export default function TaskRiskBadge({ task, compact = false }) {
     compactLabel = '—';
     explanation = 'A schedule-risk score is not available for this task. Check the dates or refresh when online.';
   } else {
-    const percent = percentFormatter.format(score) + '%';
+    // Whole numbers: "0.4%" suggests a precision the measure doesn't have
+    const percent = (score > 0 && score < 1 ? '<1' : percentFormatter.format(Math.round(score))) + '%';
     tone = risk === 'overdue' ? 'overdue' : risk_level;
     const reason = {
       overdue: 'The deadline has passed.',
@@ -36,8 +37,10 @@ export default function TaskRiskBadge({ task, compact = false }) {
     compactLabel = percent;
     explanation = [reason, 'This measures schedule pressure, not the probability of failure.'].filter(Boolean).join(' ');
   }
+  // Low pressure (or nothing to measure) stays as quiet text; colour is kept for when it matters
+  const quiet = tone === 'unknown' || ((tone === 'watch' || tone === 'on_track') && score < 20);
   return (
-    <span className={`task-risk-badge${compact ? ' compact' : ''}`} data-risk-tone={tone} title={label + '. ' + explanation}>
+    <span className={`task-risk-badge${compact ? ' compact' : ''}`} data-risk-tone={tone} data-risk-quiet={quiet ? '' : undefined} title={label + '. ' + explanation}>
       {compact ? <><span aria-hidden="true">{compactLabel}</span><span className="sr-only">{label}</span></> : label}
     </span>
   );

@@ -397,7 +397,7 @@ test('the phone workspace keeps real priorities and the main dock within reach',
   await page.getByRole('dialog', { name: 'Explore workspace' }).getByRole('button', { name: 'Inbox', exact: true }).tap();
   await expect(page.locator('.empty-art .orbit-buddy[data-buddy="mail"]')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Open settings' }).tap();
+  await page.getByRole('button', { name: /settings for /i }).tap();
   const preference = page.getByRole('checkbox', { name: /Playful details/ });
   await expect(preference).toBeChecked();
   await preference.uncheck();
@@ -575,7 +575,7 @@ test('Foldlings visit quietly on phone pages, respect focus and keep a shared co
   await expect(perch.locator('svg')).toHaveAttribute('data-character-name', carry);
   await page.setViewportSize({ width: 320, height: 740 });
 
-  await page.getByRole('button', { name: 'Open settings' }).tap();
+  await page.getByRole('button', { name: /settings for /i }).tap();
   const off = page.getByRole('checkbox', { name: /Playful details/ });
   await off.uncheck();
   await nav.getByRole('button', { name: 'My work', exact: true }).tap();

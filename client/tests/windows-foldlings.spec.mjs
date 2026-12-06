@@ -103,7 +103,7 @@ test('Windows renderer shares roaming, remarks, empty-state art and Tivetti with
   await expect(tour.locator('.tivetti-breath')).toHaveCSS('animation-name', 'none');
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: /settings for Robin Shah/i }).click();
+  await page.locator('.sidebar-profile').click();
   await page.getByRole('checkbox', { name: 'Playful details' }).uncheck();
   await nav.getByRole('button', { name: 'Team board' }).click();
   await expect(perch).not.toBeVisible();
@@ -137,7 +137,8 @@ test('wide browser gets a single roaming visitor without native Windows capabili
 
 test('Follings stay below priorities and let you join their conversation', async ({ page, request }) => {
   await seed(page, request, false);
-  await page.clock.install();
+  // An ordinary weekday morning, so the Follings use their everyday hello (they notice days off, festivals and late nights)
+  await page.clock.install({ time: new Date('2026-12-09T11:00:00') });
   await page.goto(base + '/app');
   const home = page.locator('[data-follings-home]');
   await expect(home.locator('.home-companions [data-folling-nook=greeting]')).toBeVisible();
@@ -177,6 +178,7 @@ test('Follings fit among existing controls on a 320px phone with reduced motion'
   await page.setViewportSize({ width: 320, height: 670 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await seed(page, request, false);
+  await page.clock.setFixedTime(new Date('2026-12-09T11:00:00')); // an ordinary weekday morning: the everyday hello
   await page.goto(base + '/app');
   const home = page.locator('[data-follings-home]');
   const buttons = home.locator('.home-folling-button');

@@ -155,8 +155,11 @@ test('Free workspaces show canonical schedule risk, missing dates and completed 
   }, 0);
   for (const task of [pressure, safe, noDates, late]) {
     const pair = await label(task).evaluate((el) => {
-      const style = getComputedStyle(el);
-      return [style.color, style.backgroundColor];
+      // Quiet (low-pressure) badges are transparent text: measure against the first solid background behind them
+      const solid = (bg) => !/^rgba\(.*,\s*0\)$|^transparent$/.test(bg);
+      let behind = el;
+      while (behind && !solid(getComputedStyle(behind).backgroundColor)) behind = behind.parentElement;
+      return [getComputedStyle(el).color, behind ? getComputedStyle(behind).backgroundColor : 'rgb(255, 255, 255)'];
     });
     const [a, b] = pair.map(luminance);
     expect((Math.max(a, b) + .05) / (Math.min(a, b) + .05)).toBeGreaterThanOrEqual(4.5);

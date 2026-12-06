@@ -247,7 +247,7 @@ export default function Events({ draft, onDraftUsed }) {
           const preview = view==='month' ? combined.slice(0,3) : combined;
           const remaining = combined.length-preview.length;
           return <div key={day} className={`events-day ${day===today ? 'today':''} ${!day.startsWith(first.slice(0,7)) ? 'other':''}`} onDragOver={dragOver} onDrop={e=>drop(e,day)}>
-            <div className="calendar-cell-head"><button className="events-day-number" onClick={()=>openNew(day)} aria-label={`Schedule event on ${day}`} aria-current={day===today?'date':undefined}>{Number(day.slice(-2))}</button>
+            <div className="calendar-cell-head"><button className="events-day-number" onClick={()=>openNew(day)} aria-label={`${new Date(day + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}, schedule an event`} aria-current={day===today?'date':undefined}>{Number(day.slice(-2))}</button>
               {collision && <span className="events-conflict" title="Time clash"><Icon name="clock" size={13} /><span>Clash</span></span>}
             </div>
             {preview}

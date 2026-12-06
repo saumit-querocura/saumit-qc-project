@@ -59,6 +59,9 @@ export default function Home({ onQuickAdd, foldlingsSuspended, theme }) {
   }, [me.id, taskList, teamId, journeyEnabled]);
   const today = todayStr();
   const progress = useDailyProgress();
+  const hourNow = new Date().getHours();
+  // What the Follings may notice about today: the hour, and a day off or holiday name. Nothing about the work itself.
+  const follingMoment = useMemo(() => ({ hour: hourNow, off: offDay(calendar, today) }), [hourNow, calendar, today]);
 
   const { mine, doneToday, upNext, later, streak, weekDone, teamWins, pending } = useMemo(() => {
     const mine = taskList.filter((t) => !t.archived_at && t.assignee_ids.includes(me.id));
@@ -112,7 +115,8 @@ export default function Home({ onQuickAdd, foldlingsSuspended, theme }) {
     : 'Nothing due today.';
 
   return (
-    <FoldlingFamily hasDue={dueToday > 0} hasProgress={n > 0} paused={motionPaused} suspended={foldlingsSuspended || !!declining}>
+    <FoldlingFamily hasDue={dueToday > 0} hasProgress={n > 0} paused={motionPaused} suspended={foldlingsSuspended || !!declining}
+      moment={follingMoment}>
       <section className="home-hero" aria-labelledby="home-welcome-title">
         <div className="home-hero-copy">
           <div className="welcome-meta">
@@ -169,7 +173,7 @@ export default function Home({ onQuickAdd, foldlingsSuspended, theme }) {
           <section className="soft-panel home-priorities" aria-labelledby="home-priorities-title">
             <header className="soft-h">
               <h2 id="home-priorities-title">Up next</h2>
-              <span className="muted">{mine.filter((t) => t.status !== 'done').length} open</span>
+              <span className="muted">{`${mine.filter((t) => t.status !== 'done').length} open`}</span>
               <button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => setRoute({ view: 'my' })}>All my work <Icon name="chevron" size={13} /></button>
             </header>
             {upNext.length ? (
@@ -211,7 +215,7 @@ export default function Home({ onQuickAdd, foldlingsSuspended, theme }) {
             <div className="home-glance-links">
               <button className="glance-link" onClick={() => setRoute({ view: 'myday' })}>
                 <span className="glance-icon"><Icon name="calendar" size={18} /></span>
-                <span className="glance-copy"><strong>{dueToday} due today</strong><small>{overdue ? `${overdue} overdue` : 'Your daily plan'}</small></span>
+                <span className="glance-copy"><strong>{dueToday ? `${dueToday} due today` : 'Nothing due today'}</strong><small>{overdue ? `${overdue} overdue` : 'Your daily plan'}</small></span>
                 <Icon name="chevron" size={14} />
               </button>
               <button className="glance-link" onClick={() => setRoute({ view: 'messages' })}>
@@ -257,7 +261,7 @@ export default function Home({ onQuickAdd, foldlingsSuspended, theme }) {
             </dl>
             <div className="daily-goal">
               <span>{n >= DAILY_GOAL ? <strong className="welcome-goal"><Icon name="check" size={14} /> Goal reached</strong> : 'Daily goal'}</span>
-              <span>{Math.min(n, DAILY_GOAL)} of {DAILY_GOAL}</span>
+              <span>{`${Math.min(n, DAILY_GOAL)} of ${DAILY_GOAL}`}</span>
               <progress aria-label="Daily progress" max={DAILY_GOAL} value={Math.min(n, DAILY_GOAL)} />
             </div>
             {n > 0 && (
@@ -293,7 +297,7 @@ export default function Home({ onQuickAdd, foldlingsSuspended, theme }) {
             )}
             {(journey || team.kind !== 'personal') && <div className="home-activity-links">
               {journey && <button className="btn ghost sm" onClick={() => setRoute({ view: 'achievements' })}>
-                Achievements <span>Level {journey.level}</span><Icon name="chevron" size={13} />
+                Achievements <span>{`Level ${journey.level}`}</span><Icon name="chevron" size={13} />
               </button>}
               {team.kind !== 'personal' && <button className="btn ghost sm" onClick={() => setRoute({ view: 'digest' })}>Team digest <Icon name="chevron" size={13} /></button>}
             </div>}
@@ -326,7 +330,7 @@ function WeeklyActivity() {
   const diff = st.thisWeek - st.lastWeek;
   return (
     <details className="home-activity-detail">
-      <summary>This week <span>{st.thisWeek} done</span></summary>
+      <summary>This week <span>{`${st.thisWeek} done`}</span></summary>
       <dl className="home-week-comparison">
         <div><dt>This week</dt><dd>{st.thisWeek}</dd></div>
         <div><dt>At this point last week</dt><dd>{st.lastWeek}</dd></div>

@@ -102,7 +102,7 @@ function makeStage() {
     let moving = false;
     for (const entry of active) {
       const [k, d, , gazeK] = entry.tune;
-      const target = entry.beat && greetingTargets(entry.character, Math.max(0, ms - entry.beat.at) / 1000, entry.beat.aside);
+      const target = entry.beat && greetingTargets(entry.character, Math.max(0, ms - entry.beat.at) / 1000, entry.beat.kind);
       if (!target) entry.beat = null;
       const acting = entry.svg.hasAttribute('data-routine') && !target;
       const [gx, gy] = acting ? [0, 0] : entry.goal;
@@ -201,7 +201,7 @@ function makeStage() {
         },
         react(turn) {
           if (!active.has(entry) || !canMove()) return;
-          entry.beat = { at: performance.now(), aside: turn === 'aside' };
+          entry.beat = { at: performance.now(), kind: ['aside', 'tickle', 'cheer'].includes(turn) ? turn : 'hello' };
           queue();
         },
         remove() {

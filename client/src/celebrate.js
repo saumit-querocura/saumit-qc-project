@@ -1,7 +1,9 @@
-// Small, dependency-free confetti burst in QueroCura colours.
-const COLORS = ['#0e8f83', '#7ee0d4', '#f0765a', '#7c6fdb', '#2f8fd1', '#e0a52c'];
+// Small, dependency-free confetti burst in Agram's colours (the logo's cyan → blue → violet, plus one warm accent).
+const COLORS = ['#06c8d4', '#1aa7f5', '#3b5bdb', '#7c4dff', '#22d3ee', '#f5a524'];
 
 export function celebrate(origin) {
+  // The Follings cheer too (in words, even when motion is reduced)
+  try { window.dispatchEvent(new CustomEvent('agram:celebrate')); } catch { /* old browsers */ }
   try {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-reduce-motion')) return;
   } catch { /* ignore */ }

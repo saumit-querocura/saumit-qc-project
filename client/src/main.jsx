@@ -39,6 +39,7 @@ import './work-records.css';
 import './board-ledger.css';
 import './chat-studio.css';
 import './workspace-audit-fixes.css';
+import './workspace-premium.css'; // last: the premium refinements
 import { startI18n } from './i18n.js';
 import { StoreProvider } from './store.jsx';
 import App from './App.jsx';

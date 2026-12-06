@@ -231,7 +231,7 @@ export function Team({ onQuickAdd }) {
               <div className="load">
                 <div className="load-bar" title={`${st.open} open, ${st.overdue} overdue`}>
                   <i style={{ width: `${(st.overdue / maxOpen) * 100}%`, background: 'var(--coral)' }} />
-                  <i style={{ width: `${((st.open - st.overdue) / maxOpen) * 100}%`, background: 'linear-gradient(90deg, var(--teal), var(--mint))' }} />
+                  <i style={{ width: `${((st.open - st.overdue) / maxOpen) * 100}%`, background: 'var(--accent)' }} />
                 </div>
                 <div className="load-nums">
                   <span><b>{st.open}</b> open</span>
@@ -413,7 +413,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
             </div>
             <div className="field-row">
               <label className="field">Name<input className="input" value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} /></label>
-              <label className="field">Job title<input className="input" value={profile.title} placeholder="e.g. Care coordinator" onChange={(e) => setProfile({ ...profile, title: e.target.value })} /></label>
+              <label className="field">Job title<input className="input" value={profile.title} placeholder="e.g. Accounts manager" onChange={(e) => setProfile({ ...profile, title: e.target.value })} /></label>
             </div>
             <div className="field">Avatar colour<Swatches value={profile.color} onChange={(color) => setProfile({ ...profile, color })} /></div>
             <div><button className="btn primary" onClick={() => updateMe(profile).then(() => toast('Profile saved', 'success')).catch(() => {})}>Save profile</button></div>
@@ -881,7 +881,7 @@ export function Login() {
           <h1>A shared desk<br /><em>for your team.</em></h1>
           <p>Plan tasks, talk with your team and keep decisions in one workspace.</p>
         </div>
-        <img className="auth-board" src="./site/img/board.webp" alt="" />
+        <img className="auth-board" src="./site/img/board.webp?v=2180" alt="" />
       </div>
       <div className="auth-form">
         <div className="auth-arrival">

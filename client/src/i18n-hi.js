@@ -2,6 +2,9 @@
 // प्रोजेक्ट, चैट) the way Indian apps usually do. Names, task titles and messages people type are never changed.
 export const HI = {
   'Focus on next task': 'अगले टास्क पर ध्यान दें', 'Clear search': 'खोज हटाएँ',
+  'Moved forward': 'आगे बढ़े', 'Day streak': 'लगातार दिन', 'Last 7 days': 'पिछले 7 दिन', 'Daily goal': 'आज का लक्ष्य',
+  'This week': 'इस हफ़्ते', 'Recently completed by the team': 'टीम ने हाल में पूरे किए', 'Team digest': 'टीम सारांश',
+  'Typing shortcuts': 'टाइपिंग शॉर्टकट',
   'A shared desk': 'एक साझा जगह', 'for your team.': 'आपकी टीम के लिए।',
   'Plan tasks, talk with your team and keep decisions in one workspace.': 'टास्क प्लान करें, टीम से बात करें और फ़ैसले एक ही जगह रखें।',
   'Declined tasks': 'मना किए गए टास्क', 'Archived tasks': 'संग्रहित टास्क', 'Achievements': 'उपलब्धियाँ',
@@ -23,6 +26,12 @@ export const HI = {
   // reminders before the deadline
   Remind: 'याद दिलाएँ', '4 hours': '4 घंटे', '1 hour': '1 घंटा', '30 min': '30 मिनट', '5 min': '5 मिनट', "before it's due": 'तय समय से पहले',
   '(6:00 pm, as no time is set)': '(शाम 6:00 बजे, क्योंकि समय तय नहीं है)',
+  // Home: at a glance, your workspace, days off
+  Workspace: 'वर्कस्पेस', 'At a glance': 'एक नज़र में', 'Your workspace': 'आपका वर्कस्पेस', 'Priorities and progress': 'प्राथमिकताएँ और प्रगति',
+  'Nothing due today. Pick up where you left off.': 'आज कुछ तय नहीं है। जहाँ छोड़ा था, वहीं से आगे बढ़ें।', 'Nothing due today.': 'आज कुछ तय नहीं है।', 'Nothing due today': 'आज कुछ तय नहीं',
+  'due today': 'आज तय', 'Your daily plan': 'आज की आपकी योजना', 'You’re all caught up': 'सब पढ़ लिया', 'See work across this team': 'पूरी टीम का काम देखें',
+  'Team day off ·': 'टीम की छुट्टी ·', Events: 'इवेंट', admin: 'एडमिन', manager: 'मैनेजर', member: 'सदस्य',
+  Sunday: 'रविवार', Monday: 'सोमवार', Tuesday: 'मंगलवार', Wednesday: 'बुधवार', Thursday: 'गुरुवार', Friday: 'शुक्रवार', Saturday: 'शनिवार',
   // home
   'Good morning': 'सुप्रभात', 'Good afternoon': 'नमस्ते', 'Good evening': 'शुभ संध्या', 'Plan my day': 'मेरा दिन प्लान करें', 'Add a task': 'टास्क जोड़ें',
   'Pause background motion': 'बैकग्राउंड की गति रोकें', 'Resume background motion': 'बैकग्राउंड की गति फिर शुरू करें',
@@ -114,6 +123,11 @@ export const HI_RULES = [
   [/^ (\d+) changes? (?:is|are) saved on this device and will sync automatically\.$/, ' $1 बदलाव इस डिवाइस पर सेव हैं और अपने-आप सिंक हो जाएँगे।'],
   [/^✓ Back online: (\d+) changes? made offline (?:is|are) saved$/, '✓ इंटरनेट वापस: ऑफ़लाइन किए गए $1 बदलाव सेव हो गए'],
   [/^(\d+) of (\d+) done$/, '$2 में से $1 पूरे'],
+  [/^(\d+) unread$/, '$1 अपठित'],
+  [/^(\d+) open$/, '$1 खुले'],
+  [/^(\d+) done$/, '$1 पूरे'],
+  [/^Level (\d+)$/, 'लेवल $1'],
+  [/^(\d+) overdue$/, '$1 की तारीख़ निकल गई'],
   [/^(\d+) of (\d+)$/, '$2 में से $1'],
   [/^Daily goal reached: you moved (\d+) tasks forward\. Brilliant work!$/, 'आज का लक्ष्य पूरा: आपने $1 टास्क आगे बढ़ाए। शाबाश!'],
   [/^You've moved (\d+) tasks? forward\. (\d+) more for your daily goal\.$/, 'आपने $1 टास्क आगे बढ़ाए। आज के लक्ष्य के लिए $2 और।'],

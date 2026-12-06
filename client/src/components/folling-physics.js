@@ -34,10 +34,36 @@ const greetings = {
   comet: { windup: .11, flight: .29, height: 10.4, tuck: .13, landing: .142, tilt: 9 },
 };
 const smooth = x => x * x * (3 - 2 * x);
-export function greetingTargets(character, age, aside = false) {
+// Tickled: a fast, fading wriggle with little hiccup hops. Cheering: two happy bounces.
+const TICKLE = .95;
+const CHEER_HOP = .3;
+function tickleTargets(beat, age) {
+  const u = age / TICKLE;
+  if (u >= 1) return null;
+  const fade = 1 - smooth(u);
+  const wiggle = Math.sin(u * Math.PI * 2 * 6.5);
+  const hiccup = Math.abs(Math.sin(u * Math.PI * 2 * 3.25));
+  return { height: -Math.max(2.2, beat.height * .32) * hiccup * fade, squash: .058 * hiccup * fade, lean: Math.abs(beat.tilt) * 1.15 * wiggle * fade };
+}
+function cheerTargets(character, beat, age) {
+  const hop = Math.floor(age / CHEER_HOP);
+  if (hop > 1) {
+    const impact = (age - 2 * CHEER_HOP) / .12;
+    return impact >= 1 ? null : { height: 0, squash: beat.landing * (1 - smooth(impact)), lean: 0 };
+  }
+  const u = (age - hop * CHEER_HOP) / CHEER_HOP;
+  const arc = 4 * u * (1 - u);
+  // Brackit doesn't jump; he gives a very dignified double nod instead.
+  const height = character === 'stack' ? 0 : Math.max(4, beat.height) * (hop ? 1.25 : .85);
+  return { height: -height * arc, squash: height ? -.07 * arc : .06 * arc, lean: beat.tilt * (hop ? -.7 : .7) * arc };
+}
+/** Body targets for a reaction `age` seconds in. `kind`: 'hello' (default), 'aside' (or true), 'tickle', 'cheer'. */
+export function greetingTargets(character, age, kind = false) {
   const beat = greetings[character];
+  if (kind === 'tickle') return tickleTargets(beat, age);
+  if (kind === 'cheer') return cheerTargets(character, beat, age);
   // An aside is a brief reaction to the other speaker, rather than a second jump.
-  if (aside) {
+  if (kind === true || kind === 'aside') {
     const u = age / .26;
     if (u >= 1) return null;
     const nod = Math.sin(Math.PI * u);
