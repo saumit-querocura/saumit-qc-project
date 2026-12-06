@@ -881,7 +881,7 @@ export function Login() {
           <h1>A shared desk<br /><em>for your team.</em></h1>
           <p>Plan tasks, talk with your team and keep decisions in one workspace.</p>
         </div>
-        <img className="auth-board" src="./site/img/board.webp" alt="" />
+        <img className="auth-board" src="./site/img/board.webp?v=2180" alt="" />
       </div>
       <div className="auth-form">
         <div className="auth-arrival">

@@ -2,6 +2,9 @@
 // प्रोजेक्ट, चैट) the way Indian apps usually do. Names, task titles and messages people type are never changed.
 export const HI = {
   'Focus on next task': 'अगले टास्क पर ध्यान दें', 'Clear search': 'खोज हटाएँ',
+  'Moved forward': 'आगे बढ़े', 'Day streak': 'लगातार दिन', 'Last 7 days': 'पिछले 7 दिन', 'Daily goal': 'आज का लक्ष्य',
+  'This week': 'इस हफ़्ते', 'Recently completed by the team': 'टीम ने हाल में पूरे किए', 'Team digest': 'टीम सारांश',
+  'Typing shortcuts': 'टाइपिंग शॉर्टकट',
   'A shared desk': 'एक साझा जगह', 'for your team.': 'आपकी टीम के लिए।',
   'Plan tasks, talk with your team and keep decisions in one workspace.': 'टास्क प्लान करें, टीम से बात करें और फ़ैसले एक ही जगह रखें।',
   'Declined tasks': 'मना किए गए टास्क', 'Archived tasks': 'संग्रहित टास्क', 'Achievements': 'उपलब्धियाँ',
@@ -121,6 +124,9 @@ export const HI_RULES = [
   [/^✓ Back online: (\d+) changes? made offline (?:is|are) saved$/, '✓ इंटरनेट वापस: ऑफ़लाइन किए गए $1 बदलाव सेव हो गए'],
   [/^(\d+) of (\d+) done$/, '$2 में से $1 पूरे'],
   [/^(\d+) unread$/, '$1 अपठित'],
+  [/^(\d+) open$/, '$1 खुले'],
+  [/^(\d+) done$/, '$1 पूरे'],
+  [/^Level (\d+)$/, 'लेवल $1'],
   [/^(\d+) overdue$/, '$1 की तारीख़ निकल गई'],
   [/^(\d+) of (\d+)$/, '$2 में से $1'],
   [/^Daily goal reached: you moved (\d+) tasks forward\. Brilliant work!$/, 'आज का लक्ष्य पूरा: आपने $1 टास्क आगे बढ़ाए। शाबाश!'],

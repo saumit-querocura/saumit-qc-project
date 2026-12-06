@@ -173,7 +173,7 @@ export default function Home({ onQuickAdd, foldlingsSuspended, theme }) {
           <section className="soft-panel home-priorities" aria-labelledby="home-priorities-title">
             <header className="soft-h">
               <h2 id="home-priorities-title">Up next</h2>
-              <span className="muted">{mine.filter((t) => t.status !== 'done').length} open</span>
+              <span className="muted">{`${mine.filter((t) => t.status !== 'done').length} open`}</span>
               <button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => setRoute({ view: 'my' })}>All my work <Icon name="chevron" size={13} /></button>
             </header>
             {upNext.length ? (
@@ -261,7 +261,7 @@ export default function Home({ onQuickAdd, foldlingsSuspended, theme }) {
             </dl>
             <div className="daily-goal">
               <span>{n >= DAILY_GOAL ? <strong className="welcome-goal"><Icon name="check" size={14} /> Goal reached</strong> : 'Daily goal'}</span>
-              <span>{Math.min(n, DAILY_GOAL)} of {DAILY_GOAL}</span>
+              <span>{`${Math.min(n, DAILY_GOAL)} of ${DAILY_GOAL}`}</span>
               <progress aria-label="Daily progress" max={DAILY_GOAL} value={Math.min(n, DAILY_GOAL)} />
             </div>
             {n > 0 && (
@@ -297,7 +297,7 @@ export default function Home({ onQuickAdd, foldlingsSuspended, theme }) {
             )}
             {(journey || team.kind !== 'personal') && <div className="home-activity-links">
               {journey && <button className="btn ghost sm" onClick={() => setRoute({ view: 'achievements' })}>
-                Achievements <span>Level {journey.level}</span><Icon name="chevron" size={13} />
+                Achievements <span>{`Level ${journey.level}`}</span><Icon name="chevron" size={13} />
               </button>}
               {team.kind !== 'personal' && <button className="btn ghost sm" onClick={() => setRoute({ view: 'digest' })}>Team digest <Icon name="chevron" size={13} /></button>}
             </div>}
@@ -330,7 +330,7 @@ function WeeklyActivity() {
   const diff = st.thisWeek - st.lastWeek;
   return (
     <details className="home-activity-detail">
-      <summary>This week <span>{st.thisWeek} done</span></summary>
+      <summary>This week <span>{`${st.thisWeek} done`}</span></summary>
       <dl className="home-week-comparison">
         <div><dt>This week</dt><dd>{st.thisWeek}</dd></div>
         <div><dt>At this point last week</dt><dd>{st.lastWeek}</dd></div>
