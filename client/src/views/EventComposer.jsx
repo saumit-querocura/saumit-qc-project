@@ -69,11 +69,11 @@ export function EventComposer({ event, canEdit, timeZone, people, me, smartText,
           <fieldset className="events-fields" disabled={!canEdit || busy}>
             {messageSource && <MessageSourceNotice source={messageSource} onCopy={onCopyMessage} />}
             <label className="event-compose-field event-compose-title-field">Title<input required maxLength={200} placeholder="Add an event title" value={event.title} onChange={(e) => update({ title: e.target.value })} /></label>
-            <fieldset className="event-compose-panel">
+            <fieldset className="event-compose-panel event-compose-schedule">
               <legend><Icon name="clock" size={16} /> Date & time</legend>
               <div className="event-compose-time">
-                <label className="event-compose-field">Starts<input required type="datetime-local" value={event.starts_at} onChange={(e) => update({ starts_at: e.target.value })} /></label>
-                <label className="event-compose-field">Ends<input required type="datetime-local" value={event.ends_at} onChange={(e) => update({ ends_at: e.target.value })} /></label>
+                <label className="event-compose-field event-compose-start">Starts<input required type="datetime-local" value={event.starts_at} onChange={(e) => update({ starts_at: e.target.value })} /></label>
+                <label className="event-compose-field event-compose-end">Ends<input required type="datetime-local" value={event.ends_at} onChange={(e) => update({ ends_at: e.target.value })} /></label>
               </div>
               <div className="event-compose-time-meta"><span>Time zone: <strong>{timeZone}</strong></span>{duration != null && <strong className="event-compose-duration" role="status">{durationLabel(duration)} event</strong>}</div>
               {canEdit && <div className="event-compose-presets" role="group" aria-label="Set duration">
