@@ -22,6 +22,7 @@ before(async () => {
   fs.writeFileSync(path.join(client, 'index.html'), '<title>APP</title>');
   fs.writeFileSync(path.join(client, 'home.html'), '<title>SITE</title>');
   fs.writeFileSync(path.join(client, 'assets', 'a.js'), 'x');
+  for (const file of ['robots.txt', 'about.html']) fs.copyFileSync(new URL('../../client/public/' + file, import.meta.url), path.join(client,file));
   server = spawn(process.execPath, ['--no-warnings', 'src/index.js'], { env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: path.join(dir, 'data'), QC_CLIENT_DIR: client, QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_PUBLIC_URL: 'https://agram.example.in', QC_VERIFY_EMAIL: 'off' }, stdio: 'ignore' });
   for (let i = 0; i < 60; i++) { try { if ((await get('/api/health')).status === 200) return; } catch { /* starting */ } await new Promise((r) => setTimeout(r, 100)); }
   throw new Error('server did not start');
@@ -95,4 +96,20 @@ test('campaign landing is public, canonical aliases preserve attribution, and ap
     assert.match(r.body, /APP/, p);
   }
   assert.match((await get('/' + query, 'localhost')).body, /APP/);
+});
+
+test('search crawlers receive the public site, while API and app remain separate', async () => {
+  for (const agent of ['Googlebot', 'bingbot', 'OAI-SearchBot']) {
+    const fetchAs = p => fetch('http://127.0.0.1:' + PORT + p, { headers:{host:'agram.example.in','user-agent':agent} });
+    const rules = await (await fetchAs('/robots.txt')).text();
+    assert.match(rules,/User-agent: \*/);
+    assert.match(rules,/Disallow: \/api\//);
+    assert.doesNotMatch(rules,/Disallow: \/app/);
+    const app = await fetchAs('/app');
+    assert.equal(app.headers.get('x-robots-tag'), 'noindex');
+    const about = await fetchAs('/about.html');
+    assert.equal(about.status, 200);
+    assert.equal(about.headers.get('x-robots-tag'), null);
+    assert.match(await about.text(), /<h1>What is Agram\?<\/h1>/);
+  }
 });

@@ -1214,7 +1214,7 @@ if (fs.existsSync(clientDist)) {
     if (landingAvailable(req)) return sendApp(res);
     countPublicPage('home')(req, res); next();
   });
-  for (const page of ['privacy', 'terms', 'android', 'pricing', 'small-team-project-management', 'turn-chat-into-tasks']) app.get(`/${page}.html`, (req, res, next) => {
+  for (const page of ['privacy', 'terms', 'android', 'pricing', 'small-team-project-management', 'turn-chat-into-tasks', 'about', 'campus-event-planning']) app.get(`/${page}.html`, (req, res, next) => {
     if (fs.existsSync(path.join(clientDist, `${page}.html`))) countPublicPage(page)(req, res);
     next();
   });
