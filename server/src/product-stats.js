@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 
 const DAY = 864e5;
 const DAYS = new Set([7, 30, 90, 365]);
-const PAGES = new Set(['home', 'privacy', 'terms']);
+const PAGES = new Set(['home', 'privacy', 'terms', 'android', 'pricing', 'small-team-project-management', 'turn-chat-into-tasks']);
 const INSTALL_ID = /^[a-z0-9_-]{22,64}$/i;
 const VERSION = /^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-[a-z0-9.-]{1,30})?$/i;
 const BOTS = /bot|crawl|spider|slurp|preview|curl|wget|headless|python|uptime|monitor/i;
