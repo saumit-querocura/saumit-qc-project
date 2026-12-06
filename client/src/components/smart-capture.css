@@ -34,3 +34,14 @@
   .smart-capture[data-kind='idle'] .smart-capture-read { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .smart-capture-field { transition: none; } }
+/* On Home the capture field and the two day buttons share one row; they wrap underneath on narrow screens. */
+.home-capture-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 10px; min-width: 0; }
+.home-capture-row .smart-capture { flex: 1 1 380px; min-width: 0; max-width: 680px; }
+.workspace-shell .home .home-hero .home-capture-row .home-actions { margin-block-start: 14px; flex: 0 1 auto; }
+.workspace-shell .home .home-hero .home-capture-row .home-actions .btn { min-height: 52px; }
+@media (max-width: 820px) {
+  .home-capture-row .smart-capture { flex-basis: 100%; }
+  .workspace-shell .home .home-hero .home-capture-row .home-actions { margin-block-start: 8px; }
+  .workspace-shell .home .home-hero .home-capture-row .home-actions .btn { min-height: 40px; }
+}
+.smart-capture-field { min-width: 0; }

@@ -139,10 +139,12 @@ export default function Home({ onQuickAdd, onEvent, foldlingsSuspended, theme })
             if (next && inDays <= 21) return <p className="home-calendar-note">{`Next holiday: ${next.name}, ${new Date(`${next.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} (${inDays === 1 ? 'tomorrow' : `in ${inDays} days`})`}</p>;
             return null;
           })()}
+          <div className="home-capture-row">
           <SmartCapture onQuickAdd={onQuickAdd} onEvent={onEvent} />
           <div className="home-actions">
             <button className="btn" onClick={() => setRoute({ view: 'myday' })}><Icon name="sun" size={15} /> Plan my day</button>
             {upNext[0] && <button className="btn" onClick={() => setFocusTaskId(upNext[0].id)} title={upNext[0].title}><Icon name="bolt" size={14} /> Focus on next task</button>}
+          </div>
           </div>
         </div>
       </section>

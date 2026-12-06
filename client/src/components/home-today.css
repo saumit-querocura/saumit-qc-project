@@ -20,3 +20,7 @@
 .home-today-list li[data-past] :is(.ht-time, .ht-title) { opacity: .55; }
 .home-today-empty { margin: 8px 0 4px; }
 .workspace-shell .home-side { display: grid; gap: clamp(12px, 2vw, 18px); align-content: start; }
+.home-today-more {
+  display: inline-flex; align-items: center; gap: 4px; margin-block-start: 6px; padding: 6px 4px; border: 0; background: none;
+  color: var(--accent); font: inherit; font-size: calc(.82rem * var(--fs, 1)); font-weight: 650; cursor: pointer;
+}

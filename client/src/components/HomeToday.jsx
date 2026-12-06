@@ -23,8 +23,10 @@ export default function HomeToday({ today, tasks }) {
   }, [today, teamId]);
   const items = [
     ...(events || []).map((e) => ({ key: `e${e.id}`, kind: 'event', at: e.starts_at.slice(11, 16), end: e.ends_at?.slice(0, 10) === today ? e.ends_at.slice(11, 16) : '', title: e.title, open: () => setRoute({ view: 'events', id: e.id }) })),
-    ...tasks.filter((t) => t.due_date === today && t.status !== 'done').map((t) => ({ key: `t${t.id}`, kind: 'task', at: t.due_time || '', title: t.title, open: () => setOpenTaskId(t.id) })),
-  ].sort((a, b) => (a.at || '99') .localeCompare(b.at || '99'));
+    // Deadlines with a time of day belong on the timeline; the rest are already in Up next.
+    ...tasks.filter((t) => t.due_date === today && t.due_time && t.status !== 'done').map((t) => ({ key: `t${t.id}`, kind: 'task', at: t.due_time, title: t.title, open: () => setOpenTaskId(t.id) })),
+  ].sort((a, b) => (a.at || '99').localeCompare(b.at || '99'));
+  const untimed = tasks.filter((t) => t.due_date === today && !t.due_time && t.status !== 'done').length;
   const now = new Date();
   const nowAt = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   return (
@@ -45,7 +47,9 @@ export default function HomeToday({ today, tasks }) {
             </li>
           ))}
         </ol>
-        : <p className="muted small home-today-empty">Nothing scheduled today. A clear run at your top task.</p>}
+        : <p className="muted small home-today-empty">{untimed ? 'No meetings or timed deadlines today.' : 'Nothing scheduled today. A clear run at your top task.'}</p>}
+      {untimed > 0 && events !== null && <button type="button" className="home-today-more" onClick={() => setRoute({ view: 'myday' })}>
+        {untimed === 1 ? '1 more task due today' : `${untimed} more tasks due today`} <Icon name="chevron" size={12} /></button>}
     </section>
   );
 }
