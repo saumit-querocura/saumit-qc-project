@@ -262,3 +262,18 @@ export const looksLikeMeeting = (text) => /^(?:(?:a|an|the)\s+)?(?:(?:quick|shor
 
 export const REPEAT_LABEL = { daily: 'every day', weekly: 'every week', monthly: 'every month', quarterly: 'every quarter', yearly: 'every year' };
 export { escape as escapeRegExp };
+
+/**
+ * Is this chat message someone asking *me* to do something by a date? Cheap word checks first; the full read
+ * only runs on likely requests. Returns the read draft, or null.
+ */
+export function requestForMe(message, { users = [], me = null, members = [], direct = false, referenceDate = new Date() } = {}) {
+  if (!me || !message || message.kind !== 'text' || message.user_id === me.id) return null;
+  const body = String(message.body || '');
+  if (body.length < 8 || body.length > 600) return null;
+  const toMe = body.includes(`](${me.id})`) || direct || new RegExp(`\\b${me.name.split(' ')[0]}\\b`, 'i').test(body);
+  if (!toMe || !ASK_CUE.test(body)) return null;
+  const read = readMessage(message, { users, me, members, direct, referenceDate });
+  if (!read.due_date || !read.assignee_ids.includes(me.id) || read.title.length < 4) return null;
+  return read;
+}

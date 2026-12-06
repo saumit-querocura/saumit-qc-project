@@ -90,3 +90,15 @@ test('a meeting noun first means an event; notes about a meeting are a task', as
   for (const t of ['Call with Arjun tomorrow 4pm', 'Team sync at 10am', 'Quick catch-up with Kavya', 'Client demo Friday 3pm']) assert.ok(looksLikeMeeting(t), t);
   for (const t of ['Meeting notes for Monday', 'Plan meeting notes tomorrow', 'Call back the Pune leads', 'Send the call recording']) assert.ok(!looksLikeMeeting(t), t);
 });
+
+test('a request to me with a deadline is offered as a task; news, my own messages and requests to others are not', async () => {
+  const { requestForMe } = await import('../src/smart-intent.js');
+  const opts = { users, me, members: [1, 2, 3, 4, 5], referenceDate: ref };
+  const m = (user_id, body) => ({ user_id, body, kind: 'text' });
+  assert.equal(requestForMe(m(2, '@[Priya Sharma](1) can you send the deck to Kaveri by Friday?'), opts)?.title, 'Send the deck to Kaveri');
+  assert.equal(requestForMe(m(2, 'Priya, please file the TDS return before 7th'), opts)?.due_date, '2027-01-07');
+  assert.equal(requestForMe(m(2, 'Kaveri approved the banner today 🎉'), opts), null);
+  assert.equal(requestForMe(m(1, 'Can you send the deck by Friday?'), opts), null);
+  assert.equal(requestForMe(m(2, '@[Rohan Gupta](3) can you send the deck by Friday?'), opts), null);
+  assert.equal(requestForMe(m(2, 'Priya can you look at this when free?'), opts), null);
+});

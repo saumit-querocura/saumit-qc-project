@@ -10,10 +10,11 @@ import { confirmDelete } from './ConfirmDelete.jsx';
 import { DueReminders, ScheduleEditor } from './Schedule.jsx';
 import { interpretSchedule, resolveTaskSchedule, teamReferenceDate, toTeamInstant } from '../smart-schedule.js';
 import { looksLikeMeeting, readIntent, REPEAT_LABEL } from '../smart-intent.js';
+import { readQuery, similarTasks } from '../smart-find.js';
 
 /** New-task dialog with smart syntax: @person #label !priority ^due +project ~estimate */
 export function QuickAdd({ preset = {}, onClose, onEvent }) {
-  const { userList, labelList, projectList, users, projects, createTask, setOpenTaskId, me, team, templateList, useTemplate: createFromTemplate, toast } = useStore();
+  const { userList, labelList, projectList, users, projects, createTask, setOpenTaskId, me, team, templateList, useTemplate: createFromTemplate, toast, taskList } = useStore();
   const { source } = preset;
   const smart = source?.smart;
   const [tpl, setTpl] = useState(null);
@@ -82,6 +83,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
     assign_note: note.trim() || undefined,
   };
   const othersAssigned = data.assignee_ids.filter((u) => u !== me.id);
+  const twins = useMemo(() => natural.kind === 'task' && !createdTask && title.trim().length > 6 ? similarTasks(title, taskList) : [], [natural.kind, createdTask, title, taskList]);
   const addFiles = (files) => {
     setFormError(files.some((file) => !file.size) ? 'Empty files weren’t added.' : '');
     const selected = files.filter((file) => file.size).map((file) => ({ file, key: newKey() }));
@@ -229,6 +231,12 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
         {recurrence && <span className="chip qa-repeat-chip"><Icon name="repeat" size={11} /> Repeats {REPEAT_LABEL[recurrence]}
           <button type="button" className="chip-x" aria-label="Don’t repeat" onClick={() => setRepeat('')}><Icon name="close" size={10} /></button></span>}
       </div>
+      {twins.length > 0 && <div className="qa-twins" role="note">
+        <Icon name="copy" size={14} />
+        <span>{twins.length === 1 ? 'A similar open task already exists:' : 'Similar open tasks already exist:'}</span>
+        {twins.map((t) => <button key={t.id} type="button" className="qa-twin" onClick={() => { onClose(); setOpenTaskId(t.id); }}>
+          {t.title}{t.assignee_ids?.length ? <small> · {t.assignee_ids.map((id) => users[id]?.name.split(' ')[0]).filter(Boolean).join(', ')}</small> : null}</button>)}
+      </div>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <select className="select sm" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
           {STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
@@ -268,7 +276,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
 
 /** Ctrl+K command palette: jump to any task, view or action. */
 export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
-  const { taskList, setOpenTaskId, setRoute, projectList, userList, users, teamId } = useStore();
+  const { taskList, setOpenTaskId, setRoute, projectList, userList, users, teamId, me } = useStore();
   const [q, setQ] = useState('');
   const [hl, setHl] = useState(0);
   // Messages, documents and task descriptions are searched on the server as you type
@@ -310,18 +318,20 @@ export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
       ...projectList.filter((p) => !p.archived).map((p) => ({ group: 'Projects', label: p.name, dot: p.color, run: () => setRoute({ view: 'project', id: p.id }) })),
       ...userList.filter((u) => u.active).map((u) => ({ group: 'People', label: `${u.name}'s tasks`, user: u, run: () => setRoute({ view: 'person', id: u.id }) })),
     ].filter((i) => !s || i.label.toLowerCase().includes(s));
+    // "Rohan's overdue tasks", "urgent this week": understood as filters, not just words in a title.
+    const asked = readQuery(q, { users: userList, me, projects: projectList });
     const tasks = taskList
-      .filter((t) => !s || t.title.toLowerCase().includes(s) || `#${t.id}` === s || String(t.id) === s)
+      .filter((t) => !s || (asked ? asked.test(t) : t.title.toLowerCase().includes(s) || `#${t.id}` === s || String(t.id) === s))
       .sort((a, b) => (a.status === 'done') - (b.status === 'done') || b.updated_at.localeCompare(a.updated_at))
       .slice(0, s ? 30 : 8)
-      .map((t) => ({ group: 'Tasks', label: t.title, task: t, run: () => setOpenTaskId(t.id) }));
+      .map((t) => ({ group: asked ? `Tasks · ${asked.label}` : 'Tasks', label: t.title, task: t, run: () => setOpenTaskId(t.id) }));
     const seen = new Set(tasks.map((t) => t.task.id));
     const more = (remote?.tasks || []).filter((t) => !seen.has(t.id)).map((t) => ({ group: 'Tasks', label: t.title, task: t, hint: 'matched in the description', run: () => setOpenTaskId(t.id) }));
     const msgs = (remote?.messages || []).map((m) => ({ group: 'Messages', icon: 'chat', label: `${users[m.user_id]?.name?.split(' ')[0] || 'Someone'}: ${m.body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1')}`, run: () => setRoute({ view: 'messages', id: m.conversation_id }) }));
     const files = (remote?.files || []).map((f) => ({ group: 'Files', icon: 'paperclip', label: f.name, hint: f.task_title ? `on “${f.task_title}”` : 'in a chat', run: () => (f.task_id ? setOpenTaskId(f.task_id) : setRoute({ view: 'messages', id: f.conversation_id })) }));
     const pages = (remote?.pages || []).map((p) => ({ group: 'Notebook pages', icon: 'book', label: `${p.icon || '📄'} ${p.title || 'Untitled'}`, hint: `${p.nb_icon} ${p.nb_title}`, run: () => setRoute({ view: 'notebooks', id: p.notebook_id, page: p.id }) }));
     return s ? [...tasks, ...more, ...pages, ...msgs, ...files, ...nav] : [...nav.slice(0, 8), ...tasks];
-  }, [q, taskList, projectList, userList, onQuickAdd, setRoute, setOpenTaskId, toggleTheme, remote, users]);
+  }, [q, taskList, projectList, userList, onQuickAdd, setRoute, setOpenTaskId, toggleTheme, remote, users, me]);
 
   const index = Math.min(hl, Math.max(0, items.length - 1));
   useEffect(() => {

@@ -5,6 +5,7 @@ export const HI = {
   'Moved forward': 'आगे बढ़े', 'Day streak': 'लगातार दिन', 'Last 7 days': 'पिछले 7 दिन', 'Daily goal': 'आज का लक्ष्य',
   'This week': 'इस हफ़्ते', 'Recently completed by the team': 'टीम ने हाल में पूरे किए', 'Team digest': 'टीम सारांश',
   'Typing shortcuts': 'टाइपिंग शॉर्टकट',
+  'Add as task': 'टास्क बनाएँ', 'A similar open task already exists:': 'ऐसा ही एक खुला टास्क पहले से है:', 'Similar open tasks already exist:': 'ऐसे खुले टास्क पहले से हैं:',
   'Pause motion': 'हलचल रोकें', 'Resume motion': 'हलचल फिर शुरू करें',
   'Nothing scheduled today. A clear run at your top task.': 'आज कुछ तय नहीं। अपने सबसे ज़रूरी टास्क पर पूरा ध्यान दें।', Calendar: 'कैलेंडर',
   'Write it the way you’d say it. Names, dates, “urgent” and “every Monday” are understood.': 'जैसे बोलते हैं वैसे लिखें। नाम, तारीख़, “urgent” और “every Monday” समझ लिए जाते हैं।',

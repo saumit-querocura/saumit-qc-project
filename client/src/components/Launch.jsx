@@ -17,6 +17,9 @@ const cmp = (a, b) => {
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
   '2.19.1': [
+    ['chat', 'When someone asks you to do something by a date in chat, an “Add as task” button appears under their message, with the date already read'],
+    ['search', 'Search understands what you mean: “overdue”, “Rohan’s tasks”, “urgent this week”, “unassigned”, “due tomorrow”'],
+    ['copy', 'Adding a task that’s already open? Agram points you to the existing one first'],
     ['star', 'Every page opens like Home: an open title, no heavy boxes. Inbox, Files, Notebooks, Events and My Day match'],
     ['bolt', 'Agram touches where they help: a gradient New task button, a brand marker on the page you’re on, and the Agram film behind sign-in'],
     ['check', 'Progress bars match everywhere: Agram blue while underway, teal when done. Calmer notices without glow'],

@@ -4,6 +4,7 @@ import { newKey } from '../api.js';
 import { parseQuickAdd, dueInfo } from '../lib.js';
 import { interpretSchedule, resolveTaskSchedule, teamReferenceDate, toTeamInstant } from '../smart-schedule.js';
 import { looksLikeMeeting, readIntent, REPEAT_LABEL } from '../smart-intent.js';
+import { similarTasks } from '../smart-find.js';
 import { Avatar, Icon, PriorityBadge } from './ui.jsx';
 import { VoiceButton, addSpoken } from './Voice.jsx';
 import './smart-capture.css';
@@ -22,7 +23,7 @@ const EXAMPLES = [
  * own dialog with everything already filled in. Shift+Enter opens the full task dialog.
  */
 export default function SmartCapture({ onQuickAdd, onEvent }) {
-  const { userList, labelList, projectList, users, projects, me, team, createTask, setOpenTaskId, toast } = useStore();
+  const { userList, labelList, projectList, users, projects, me, team, createTask, setOpenTaskId, toast, taskList } = useStore();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [example] = useState(() => EXAMPLES[Math.floor(Math.random() * EXAMPLES.length)]);
@@ -72,6 +73,7 @@ export default function SmartCapture({ onQuickAdd, onEvent }) {
   };
 
   const d = draft?.data;
+  const twin = useMemo(() => draft?.kind === 'task' && d.title.length > 6 ? similarTasks(d.title, taskList, { limit: 1 })[0] : null, [draft, d, taskList]);
   const due = d?.due_date && dueInfo({ ...d, status: 'todo' });
   const kindLabel = { task: 'Task', event: 'Event', reminder: 'Alarm' }[draft?.kind] || 'Task';
   return (
@@ -97,6 +99,8 @@ export default function SmartCapture({ onQuickAdd, onEvent }) {
           {d.priority !== 'medium' && <PriorityBadge priority={d.priority} />}
           {d.recurrence && <span className="sc-chip"><Icon name="repeat" size={11} /> {REPEAT_LABEL[d.recurrence]}</span>}
           {d.project_id && <span className="sc-chip"><i className="dot" style={{ background: projects[d.project_id]?.color }} /> {projects[d.project_id]?.name}</span>}
+          {twin && <button type="button" className="sc-chip sc-twin" onClick={() => setOpenTaskId(twin.id)} title="Open the existing task">
+            <Icon name="copy" size={11} /> Already open: {twin.title.length > 34 ? `${twin.title.slice(0, 34)}…` : twin.title}</button>}
           <span className="sc-hint">{draft.kind === 'task' ? 'Enter to add · Shift+Enter for more options' : 'Enter to continue'}</span>
         </> : <span className="sc-hint">Write it the way you’d say it. Names, dates, “urgent” and “every Monday” are understood.</span>}
       </div>
