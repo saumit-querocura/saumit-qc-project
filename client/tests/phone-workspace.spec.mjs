@@ -367,12 +367,22 @@ test('the phone workspace keeps real priorities and the main dock within reach',
   await page.goto(base + '/app');
   const nav = page.getByRole('navigation', { name: 'Main', exact: true });
   await expect(nav.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.locator('.home-hero .lede')).toHaveText('1 task is due today.');
+  const masthead = page.getByRole('region', { name: /Nila/ });
+  await expect(masthead.locator('.lede')).toHaveText('1 task is due today.');
+  const engraving = masthead.locator('.home-engraving');
+  await expect(engraving).toBeVisible();
+  await expect(engraving).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.locator('.home-priorities .focus-item.first')).toHaveCSS('border-inline-start-width', '2px');
   await expect(page.getByRole('progressbar', { name: 'Daily progress' })).toBeVisible();
   await expect(page.getByRole('button', { name: taskTitle })).toBeInViewport();
   await page.screenshot({ path: info.outputPath('agram-workspace-home.png'), animations: 'disabled' });
 
   await page.setViewportSize({ width: 320, height: 650 });
+  expect(await masthead.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.emulateMedia({ forcedColors:'active' });
+  await expect(engraving).toBeHidden();
+  await expect(masthead.getByRole('button', { name:'Plan my day' })).toBeVisible();
+  await page.emulateMedia({ forcedColors:'none' });
   const glance = page.getByRole('region', { name: 'At a glance' });
   expect(await glance.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   expect(await fits(page, '.tabbar')).toBe(true);
