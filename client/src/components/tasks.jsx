@@ -60,7 +60,7 @@ export function TaskCard({ task, onOpen, draggable, onDragStart, onDragEnd, clas
       )}
       <div className="foot">
         <DueChip task={task} />
-        {!done && (task.risk === 'at_risk' || task.risk_level === 'watch' && task.risk_score >= 1) && <TaskRiskBadge task={task} />}
+        <TaskRiskBadge task={task} />
         {running && <span className="chip live"><span className="pulse" /> {fmtMinutes(task.tracked_minutes)}</span>}
         {task.deadline_changes > 0 && !done && <span className="moved-badge" title={`Deadline moved ${task.deadline_changes} time${task.deadline_changes === 1 ? '' : 's'}. Open the task to see why`}><Icon name="calendar" size={10} />moved</span>}
         {task.comment_count > 0 && <span className="stat" title="Comments"><Icon name="comment" size={12} />{task.comment_count}</span>}

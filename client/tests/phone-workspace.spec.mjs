@@ -148,7 +148,7 @@ test('phone chat stays usable with a short keyboard viewport, supports multiline
   const nav = page.getByRole('navigation', { name: 'Main' });
   await nav.getByRole('button', { name: 'Messages', exact: true }).tap();
   const chats = page.getByRole('complementary', { name: 'Conversations' });
-  await expect(chats.getByText('Your conversations')).toBeVisible();
+  await expect(chats.getByRole('heading', { name: 'Conversations', exact: true })).toBeVisible();
   const search = chats.getByRole('textbox', { name: 'Search chats' });
   await search.fill('every');
   await chats.locator('.cl-item').first().tap();
@@ -240,6 +240,8 @@ test('320px chat fits long links and large text with an overlay-style Android ke
   expect(await send.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(320);
   await send.tap();
   await expect(thread.locator('.msg:not(.pending) .bubble').getByText('Still fits with the keyboard open')).toBeVisible();
+  await expect.poll(() => thread.locator('.ct-body').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await expect(thread.getByRole('button', {name:'Jump to original message'})).toBeVisible();
   await composer.blur();
   await page.evaluate(() => window.resizeVisualViewportForTest(0));
   await expect(page.locator('html')).not.toHaveAttribute('data-phone-keyboard', '');
@@ -247,7 +249,7 @@ test('320px chat fits long links and large text with an overlay-style Android ke
   await expect(nav).toBeVisible();
 });
 
-test('phone conversation filters and keyboard-safe search do not change desktop', async ({ page, request }, info) => {
+test('conversation filters and keyboard-safe search carry across screen sizes', async ({ page, request }, info) => {
   const { teamHeaders } = await init(page, request);
   const { team: { invite_code: code } } = await (await request.get(base + '/api/bootstrap', { headers: teamHeaders })).json();
   const other = await request.post(base + '/api/auth/register', {
@@ -288,7 +290,9 @@ test('phone conversation filters and keyboard-safe search do not change desktop'
   await expect(buddy).toHaveCount(0);
   await chats.getByRole('textbox', { name: 'Search chats' }).fill('');
   await page.setViewportSize({ width: 1366, height: 800 });
-  await expect(filters).toBeHidden();
+  await expect(filters).toBeVisible();
+  await expect(filters.getByRole('button', {name:'Unread'})).toHaveAttribute('aria-pressed','true');
+  await filters.getByRole('button', {name:'All',exact:true}).click();
   await expect(chats.getByRole('button', { name: /Riya Joshi/ })).toBeVisible();
 });
 

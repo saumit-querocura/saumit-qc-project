@@ -54,8 +54,7 @@ const preview = (m, users, me) => {
   return who + m.body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1');
 };
 
-const PHONE_CHAT_FILTERS = [['all', 'All'], ['unread', 'Unread'], ['groups', 'Groups']];
-const PHONE_LAYOUT = '(max-width: 820px)';
+const CHAT_FILTERS = [['all', 'All'], ['unread', 'Unread'], ['groups', 'Groups']];
 
 export default function Messages({ drafts }) {
   const { route, setRoute, conversationList, conversations, users, me, teamId, loadConversations } = useStore();
@@ -71,12 +70,6 @@ export default function Messages({ drafts }) {
     drafts.set(key, { text, reply });
   };
   const getDraft = id => drafts.get(JSON.stringify([me.id, teamId, id]));
-  useEffect(() => {
-    const phone = window.matchMedia(PHONE_LAYOUT);
-    const resetOnWide = () => { if (!phone.matches) setFilter('all'); };
-    phone.addEventListener('change', resetOnWide);
-    return () => phone.removeEventListener('change', resetOnWide);
-  }, []);
   useEffect(() => { setFilter('all'); setQ(''); }, [teamId]);
   const [chatListStatus, setChatListStatus] = useState('loading');
   const refreshChats = useCallback(async () => {
@@ -102,9 +95,12 @@ export default function Messages({ drafts }) {
   const resetFilters = () => { setQ(''); setFilter('all'); };
   const unreadChats = conversationList.filter(c => Number(c.unread) > 0).length;
   return (
-    <div className={`chat ${open ? 'has-open' : ''}`}>
+    <div className={`chat chat-studio ${open ? 'has-open' : ''}`}>
       <aside className="chat-list" aria-label="Conversations">
-        <div className="phone-chat-note"><span>Your conversations</span><b>{unreadChats ? `${unreadChats} unread` : 'All caught up'}</b></div>
+        <div className="chat-index-heading">
+          <div><h2>Conversations</h2><p>{unreadChats ? `${unreadChats} unread ${unreadChats === 1 ? 'conversation' : 'conversations'}` : 'You’re up to date'}</p></div>
+          <button className="btn sm primary" onClick={() => setNewChat(true)} title="New chat" aria-label="New chat"><Icon name="plus" size={16} /> New</button>
+        </div>
         <div className="cl-head">
           <div className="search-box"><Icon name="search" size={14} /><input ref={searchInput} aria-label="Search chats" placeholder="Search chats" value={q} onChange={(e) => setQ(e.target.value)}
             onKeyDown={e => {
@@ -116,12 +112,9 @@ export default function Messages({ drafts }) {
             }} />
             {q && <button className="chat-clear-query" type="button" aria-label="Clear chat search" onClick={() => { setQ(''); searchInput.current?.focus(); }}><Icon name="close" size={14} /></button>}
           </div>
-          <button className="btn sm primary" onClick={() => setNewChat(true)} title="New chat" aria-label="New chat"><Icon name="plus" size={16} /> New</button>
         </div>
-        <button className="desktop-unread-toggle" type="button" aria-pressed={filter === 'unread'}
-          onClick={() => setFilter(filter === 'unread' ? 'all' : 'unread')}>Unread{unreadChats > 0 ? ` · ${unreadChats}` : ''}</button>
-        <div className="phone-chat-filters" role="group" aria-label="Filter conversations">
-          {PHONE_CHAT_FILTERS.map(([value, label]) => (
+        <div className="phone-chat-filters chat-index-filters" role="group" aria-label="Filter conversations">
+          {CHAT_FILTERS.map(([value, label]) => (
             <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>
           ))}
         </div>
@@ -149,10 +142,10 @@ export default function Messages({ drafts }) {
         </div>
       </aside>
       {open ? <Thread key={`${me.id}:${teamId}:${open.id}`} c={open} draft={() => getDraft(open.id)} saveDraft={(value, reply) => saveDraft(open.id, value, reply)} /> : (
-        <div className="chat-empty">
-          <span className="zero-art"><Icon name="chat" size={30} /></span>
-          <b>Messages</b>
-          <span className="hint">Chat with anyone in the team, one to one or in groups, share files, and start voice or video calls.</span>
+        <div className="chat-empty chat-reading-room">
+          <span className="chat-room-mark" aria-hidden="true"><Icon name="chat" size={24} /></span>
+          <h2>Open a conversation</h2>
+          <p className="hint">Choose a chat from the list, or start one with a teammate.</p>
           <button className="btn primary" onClick={() => setNewChat(true)}><Icon name="plus" size={14} /> Start a chat</button>
         </div>
       )}
@@ -536,14 +529,14 @@ function Thread({ c, draft, saveDraft }) {
   const seenText = !lastMineId || c.kind === 'team' ? null : c.kind === 'direct' ? (seenBy.length ? 'Seen' : 'Sent') : seenBy.length ? `Seen by ${seenBy.length === c.member_ids.length - 1 ? 'everyone' : seenBy.map((u) => users[u]?.name.split(' ')[0]).join(', ')}` : 'Sent';
 
   return (
-    <section className={`chat-thread ${drag ? 'drag' : ''}`}
+    <section aria-label={`Conversation with ${title}`} className={`chat-thread ${drag ? 'drag' : ''}`}
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDrag(true); } }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDrag(false); }}
       onDrop={(e) => { e.preventDefault(); setDrag(false); if (e.dataTransfer.files.length) sendFiles([...e.dataTransfer.files]); }}>
       <header className="ct-head">
         <button className="icon-btn ct-back" onClick={() => setRoute({ view: 'messages' })} aria-label="Back to chats"><Icon name="chevron" size={16} style={{ transform: 'rotate(180deg)' }} /></button>
         <ChatAvatar c={c} size={36} />
-        <div className="ct-title"><b title={title}>{title}</b><small>{c.kind === 'direct' ? (members.find((u) => u.id !== me.id)?.title || 'Direct message') : `${members.length} ${members.length === 1 ? 'person' : 'people'}`}</small></div>
+        <div className="ct-title"><h2 title={title}>{title}</h2><small>{c.kind === 'direct' ? 'Direct message' : `${c.kind === 'team' ? 'Team chat' : 'Group chat'} · ${members.length} ${members.length === 1 ? 'person' : 'people'}`}</small></div>
         {c.kind !== 'direct' && <AvatarStack ids={c.member_ids} size={24} max={5} />}
         {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: false })} title="Voice call" aria-label="Voice call"><Icon name="phone" size={17} /> <span className="ct-call-label">Call</span></button>}
         {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: true })} title="Video call" aria-label="Video call"><Icon name="video" size={17} /></button>}

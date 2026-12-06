@@ -348,7 +348,7 @@ test('finds a group by member, lands on unread history and keeps replies when sw
   await thread.locator('[data-chat-message="'+original.id+'"]').getByRole('button',{name:'Reply to message'}).click();
   await composer.fill('A draft for Release crew only');
   await chats.getByRole('button',{name:'Clear chat search'}).click();
-  await chats.getByRole('button',{name:/^Unread/}).click();
+  await chats.getByRole('group',{name:'Filter conversations'}).getByRole('button',{name:'All',exact:true}).click();
   await chats.getByRole('button',{name:/Everyone/}).click();
   await expect(thread.getByRole('textbox',{name:'Message Everyone'})).toHaveValue('');
   await expect(chats.getByText('Draft:',{exact:true})).toBeVisible();

@@ -84,3 +84,4 @@
 @media (forced-colors: active) {
   .workspace-shell .board-signal[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -3px; }
 }
+.workspace-shell .task-board-view .board .task-risk-badge { border-radius: 4px; }
