@@ -1,9 +1,7 @@
 import FoldlingFamily, { FoldlingChat, FoldlingNook } from '../components/FoldlingFamily.jsx';
 import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { setEase } from '../ease.js';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DEFAULT_LOGO, logoOf } from '../brand.js';
-import { useEase } from '../components/Ease.jsx';
 import { nextHoliday, offDay } from '../holidays.js';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
@@ -12,8 +10,7 @@ import { Avatar, Check, Icon } from '../components/ui.jsx';
 import { DeclineModal } from '../components/assign.jsx';
 import { LaunchChecklist } from '../components/Launch.jsx';
 import { GettingStarted } from '../components/Onboarding.jsx';
-import { chime, personalStats } from '../achievements.js';
-import { celebrate } from '../celebrate.js';
+import { personalStats } from '../achievements.js';
 
 const DAILY_GOAL = 3;
 const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
@@ -37,53 +34,8 @@ export function useDailyProgress() {
 
 const MOTION_SETTING = 'qc.welcomeMotionPaused';
 
-function WelcomeOrbit({ paused }) {
-  const scene = useRef(null);
-  useEffect(() => {
-    const el = scene.current;
-    let inView = typeof IntersectionObserver !== 'function';
-    const refresh = () => { el.dataset.active = String(inView && !document.hidden); };
-    const observer = typeof IntersectionObserver === 'function' && new IntersectionObserver(([entry]) => {
-      inView = entry.isIntersecting;
-      refresh();
-    });
-    observer?.observe?.(el);
-    refresh();
-    document.addEventListener('visibilitychange', refresh);
-    return () => {
-      observer?.disconnect?.();
-      document.removeEventListener('visibilitychange', refresh);
-    };
-  }, []);
-
-  return (
-    <div className="welcome-scene" ref={scene} data-paused={paused} aria-hidden="true">
-      <div className="welcome-haze welcome-haze-cyan" />
-      <div className="welcome-haze welcome-haze-violet" />
-      <svg className="welcome-orbit" viewBox="0 0 660 450" fill="none" aria-hidden="true" focusable="false">
-        <defs>
-          <linearGradient id="welcome-orbit-colour" x1="157" y1="364" x2="609" y2="64" gradientUnits="userSpaceOnUse">
-            <stop stopColor="var(--welcome-hi)" stopOpacity=".01" />
-            <stop offset=".52" stopColor="var(--welcome-hi)" stopOpacity=".75" />
-            <stop offset="1" stopColor="var(--hero-petal)" stopOpacity=".88" />
-          </linearGradient>
-        </defs>
-        <g transform="rotate(-27 404 214)">
-          <ellipse className="welcome-orbit-core" cx="404" cy="214" rx="242" ry="131" stroke="url(#welcome-orbit-colour)" strokeWidth="25" />
-          <ellipse cx="404" cy="214" rx="275" ry="165" stroke="var(--welcome-hi)" strokeOpacity=".28" />
-          <ellipse cx="404" cy="214" rx="198" ry="96" stroke="var(--welcome-hi)" strokeOpacity=".30" strokeDasharray="3 7" />
-          <ellipse className="welcome-trail" cx="404" cy="214" rx="242" ry="131" pathLength="100" stroke="var(--welcome-hi)" strokeWidth="3" strokeLinecap="round" strokeDasharray="11 89" />
-          <ellipse className="welcome-trail welcome-trail-outer" cx="404" cy="214" rx="275" ry="165" pathLength="100" stroke="var(--welcome-hi)" strokeWidth="2" strokeLinecap="round" strokeDasharray="3 97" />
-          <circle cx="644" cy="218" r="5" fill="var(--welcome-hi)" />
-          <circle cx="173" cy="121" r="4" fill="var(--welcome-hi)" fillOpacity=".7" />
-        </g>
-      </svg>
-    </div>
-  );
-}
-
 /** The personal home: today's progress, what to do next, and the team's wins. */
-export default function Home({ onQuickAdd, foldlingsSuspended }) {
+export default function Home({ onQuickAdd, foldlingsSuspended, theme }) {
   const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team, calendar, chatUnread, teamId, workspacePlan } = useStore();
   const [declining, setDeclining] = useState(null);
   const [journeyState, setJourney] = useState(null);
@@ -109,7 +61,7 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
   const progress = useDailyProgress();
 
   const { mine, doneToday, upNext, later, streak, weekDone, teamWins, pending } = useMemo(() => {
-    const mine = taskList.filter((t) => t.assignee_ids.includes(me.id));
+    const mine = taskList.filter((t) => !t.archived_at && t.assignee_ids.includes(me.id));
     const pending = mine.filter((t) => t.status !== 'done' && t.assignments?.find((a) => a.user_id === me.id)?.state === 'pending');
     const localDay = (iso) => toDateStr(new Date(iso));
     const doneToday = mine.filter((t) => t.completed_at && localDay(t.completed_at) === today);
@@ -118,12 +70,12 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
       const d = dueInfo(t);
       if (d?.overdue) return 0;
       if (t.due_date === today) return 1;
-      if (t.status === 'in_progress') return 2;
-      if (t.priority === 'urgent') return 3;
+      if (t.priority === 'urgent' || t.risk === 'at_risk') return 2;
+      if (t.status === 'in_progress') return 3;
       if (t.status === 'review') return 4;
       return 5;
     };
-    const ordered = sortTasks(open.filter((t) => t.status !== 'backlog'), 'smart').sort((a, b) => rank(a) - rank(b) || PRIORITY[a.priority].rank - PRIORITY[b.priority].rank);
+    const ordered = sortTasks(open.filter((t) => t.status !== 'backlog' || t.due_date && t.due_date <= today), 'smart').sort((a, b) => rank(a) - rank(b) || PRIORITY[a.priority].rank - PRIORITY[b.priority].rank);
     // Streak: consecutive working days (ending today or the last workday) on which I moved at least one task forward
     const days = new Set([...mine.filter((t) => t.completed_at).map((t) => localDay(t.completed_at)), ...Object.keys(progress?.days || {})]);
     let streak = 0;
@@ -136,8 +88,8 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
       d.setDate(d.getDate() - 1);
     }
     const weekStart = addDays(today, -6);
-    const weekDone = mine.filter((t) => t.completed_at && localDay(t.completed_at) >= weekStart).length;
-    const teamWins = taskList.filter((t) => t.completed_at && !t.parent_id).sort((a, b) => b.completed_at.localeCompare(a.completed_at)).slice(0, 6);
+    const weekDone = mine.filter((t) => t.status === 'done' && t.completed_at && localDay(t.completed_at) >= weekStart).length;
+    const teamWins = taskList.filter((t) => t.completed_at && t.status === 'done' && !t.parent_id && !t.archived_at).sort((a, b) => b.completed_at.localeCompare(a.completed_at)).slice(0, 6);
     const accepted = ordered.filter((t) => !pending.includes(t));
     return { mine, doneToday, upNext: accepted.slice(0, 5), later: accepted.slice(5), streak, weekDone, teamWins, pending };
   }, [taskList, me.id, today, progress]);
@@ -146,37 +98,22 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
   const movedIds = [...new Set([...(progress?.days?.[progress?.today || today] || []), ...doneToday.map((t) => t.id)])];
   const moved = movedIds.map((i) => tasks[i]).filter(Boolean).sort((a, b) => (b.status === 'done') - (a.status === 'done'));
 
-  // The welcome banner uses a dark gradient in every theme.
-  const welcomeLogo = logoOf(team?.brand, true);
+  const welcomeLogo = logoOf(team?.brand, theme === 'dark');
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const n = moved.length;
-  const { toast: say } = useStore();
-  useEffect(() => {
-    if (n < DAILY_GOAL) return;
-    const k = `qc.goal.${me.id}.${today}`;
-    try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch { return; }
-    celebrate(); chime('achievement');
-    say(`🎯 Daily goal reached: ${n} tasks moved forward today!`, 'success');
-  }, [n, me.id, today, say]);
-  const goal = Math.max(DAILY_GOAL, n);
   const activeTasks = [...upNext, ...later];
   const overdue = activeTasks.filter((t) => dueInfo(t)?.overdue).length;
   const dueToday = activeTasks.filter((t) => t.due_date === today).length;
   const atRisk = activeTasks.filter((t) => t.risk === 'at_risk').length;
   const mood = overdue ? `Start with ${overdue === 1 ? 'the overdue task' : `${overdue} overdue tasks`} below.`
     : atRisk ? `${atRisk} ${atRisk === 1 ? 'task is' : 'tasks are'} behind schedule.`
-    : n >= DAILY_GOAL ? 'You reached your daily goal.'
     : dueToday ? `${dueToday} ${dueToday === 1 ? 'task is' : 'tasks are'} due today.`
-    : upNext.length ? 'Nothing due today. Pick up where you left off.' : 'Nothing due today.';
+    : 'Nothing due today.';
 
-  const ease = useEase();
-  const [easeAsked, setEaseAsked] = useState(() => { try { return localStorage.getItem(`qc.easeAsked.${me.id}`) === '1'; } catch { return true; } });
-  const doneAsking = () => { setEaseAsked(true); try { localStorage.setItem(`qc.easeAsked.${me.id}`, '1'); } catch { /* ignore */ } };
   return (
     <FoldlingFamily hasDue={dueToday > 0} hasProgress={n > 0} paused={motionPaused} suspended={foldlingsSuspended || !!declining}>
       <section className="home-hero" aria-labelledby="home-welcome-title">
-        <WelcomeOrbit paused={motionPaused} />
         <div className="home-hero-copy">
           <div className="welcome-meta">
             <img key={welcomeLogo} className="welcome-brand-mark" src={welcomeLogo} alt="" width={56} height={42}
@@ -184,21 +121,16 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
                 if (event.currentTarget.getAttribute('src') !== DEFAULT_LOGO) event.currentTarget.src = DEFAULT_LOGO;
               }} />
             <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}{team?.brand?.tagline && <span className="hero-tagline"> · {team.brand.tagline}</span>}</p>
-            <button className="welcome-motion-toggle" type="button" onClick={toggleMotion}>
-              {motionPaused ? <Icon name="play" size={13} /> : <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4v8m4-8v8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>}
-              <span>{motionPaused ? 'Resume background motion' : 'Pause background motion'}</span>
-            </button>
           </div>
-          <div className="home-folling-line"><h1 id="home-welcome-title"><span className="welcome-greeting">{greet}</span><span className="welcome-name">{me.name.split(' ')[0]}.</span></h1><FoldlingNook id="greeting" /></div>
-          <FoldlingChat id="greeting" />
+          <h1 id="home-welcome-title">{greet}, <span className="welcome-name">{me.name.split(' ')[0]}.</span></h1>
           <p className="lede">{mood}</p>
           {(() => {
             const today = todayStr();
             const off = offDay(calendar, today);
             const next = nextHoliday(calendar, today);
             const inDays = next ? Math.round((new Date(`${next.date}T00:00:00`) - new Date(`${today}T00:00:00`)) / 86400e3) : null;
-            if (off) return <p className="tip holiday-tip">Team day off · {off}</p>;
-            if (next && inDays <= 21) return <p className="tip holiday-tip">{`Next holiday: ${next.name}, ${new Date(`${next.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} (${inDays === 1 ? 'tomorrow' : `in ${inDays} days`})`}</p>;
+            if (off) return <p className="home-calendar-note">Team day off · {off}</p>;
+            if (next && inDays <= 21) return <p className="home-calendar-note">{`Next holiday: ${next.name}, ${new Date(`${next.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} (${inDays === 1 ? 'tomorrow' : `in ${inDays} days`})`}</p>;
             return null;
           })()}
           <div className="home-actions">
@@ -206,37 +138,6 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
             <button className="btn lg" onClick={() => onQuickAdd({ assignee_ids: [me.id] })}><Icon name="plus" size={16} /> Add a task</button>
             {upNext[0] && <button className="btn lg" onClick={() => setFocusTaskId(upNext[0].id)} title={upNext[0].title}><Icon name="bolt" size={14} /> Focus on next task</button>}
           </div>
-        </div>
-        <div className="welcome-progress">
-          <div className="welcome-progress-top">
-            <div className="welcome-progress-label"><span className="welcome-progress-icon"><Icon name="bolt" size={16} /></span><span>Today's momentum</span></div>
-            {n >= DAILY_GOAL && <span className="welcome-goal"><Icon name="check" size={15} />Goal reached</span>}
-          </div>
-          <div className="welcome-count"><strong>{Math.min(n, DAILY_GOAL)}<small>/{DAILY_GOAL}</small></strong><span>tasks moved forward</span></div>
-          <div className="welcome-meter" role="progressbar" aria-label="Daily progress" aria-valuemin={0} aria-valuemax={DAILY_GOAL} aria-valuenow={Math.min(n, DAILY_GOAL)}>
-            {Array.from({ length: DAILY_GOAL }, (_, i) => <i key={i} className={i < n ? 'on' : ''} />)}
-          </div>
-        </div>
-      </section>
-      <section className="home-glance" aria-labelledby="home-glance-title">
-        <div className="home-folling-line"><h2 id="home-glance-title">At a glance</h2><FoldlingNook id="glance" /></div>
-        <FoldlingChat id="glance" />
-        <div className="home-glance-links">
-          <button className="glance-link" onClick={() => setRoute({ view: 'myday' })}>
-            <span className="glance-icon"><Icon name="calendar" size={18} /></span>
-            <span className="glance-copy"><strong>{dueToday} due today</strong><small>{overdue ? `${overdue} overdue` : 'Your daily plan'}</small></span>
-            <Icon name="chevron" size={14} />
-          </button>
-          <button className="glance-link" onClick={() => setRoute({ view: 'messages' })}>
-            <span className="glance-icon"><Icon name="chat" size={18} /></span>
-            <span className="glance-copy"><strong>Messages</strong><small>{chatUnread ? `${chatUnread} unread` : 'You’re all caught up'}</small></span>
-            <Icon name="chevron" size={14} />
-          </button>
-          <button className="glance-link" onClick={() => setRoute({ view: 'all' })}>
-            <span className="glance-icon"><Icon name="board" size={18} /></span>
-            <span className="glance-copy"><strong>Team board</strong><small>See work across this team</small></span>
-            <Icon name="chevron" size={14} />
-          </button>
         </div>
       </section>
       {pending.length > 0 && (
@@ -263,13 +164,11 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
       )}
       {declining && <DeclineModal task={declining} onClose={() => setDeclining(null)} />}
 
-      <div className="home-folling-line"><div className="home-board-heading"><h2>Your workspace</h2><span>Priorities and progress</span></div><FoldlingNook id="workspace" /></div>
-      <FoldlingChat id="workspace" />
       <div className="home-grid">
         <div className="home-work">
-          <section className="soft-panel">
+          <section className="soft-panel home-priorities" aria-labelledby="home-priorities-title">
             <header className="soft-h">
-              <h2>Up next</h2>
+              <h2 id="home-priorities-title">Up next</h2>
               <span className="muted">{mine.filter((t) => t.status !== 'done').length} open</span>
               <button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => setRoute({ view: 'my' })}>All my work <Icon name="chevron" size={13} /></button>
             </header>
@@ -285,7 +184,7 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
                         <span className="focus-meta">
                           {t.is_blocked && <span className="tag danger"><Icon name="lock" size={11} /> Blocked</span>}
                           {d && <span className={`tag ${d.overdue ? 'danger' : d.soon ? 'warn' : ''}`}>{d.overdue ? `Overdue · ${d.text}` : d.text}</span>}
-                          <TaskRiskBadge task={t} />
+                          {t.risk === 'at_risk' && !d?.overdue && <TaskRiskBadge task={t} />}
                           {t.status === 'in_progress' && <span className="tag accent">In progress</span>}
                           {t.status === 'review' && <span className="tag violet">In review</span>}
                           {projects[t.project_id] && <span className="tag plain"><i className="dot" style={{ background: projects[t.project_id].color }} />{projects[t.project_id].name}</span>}
@@ -299,7 +198,7 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
               </ul>
             ) : (
               <div className="empty-art">
-                <Sunrise />
+                <Icon name="checklist" size={26} />
                 <b>Nothing waiting on you</b>
                 <span>Open the team board to see what’s in motion.</span>
                 <button className="btn sm" onClick={() => setRoute({ view: 'all' })}>Open team board</button>
@@ -307,62 +206,97 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
             )}
             {later.length > 0 && <p className="muted small" style={{ margin: '10px 4px 0' }}>+ {later.length} more after these</p>}
           </section>
-          {!easeAsked && !ease.simple && ease.size === 'normal' && (
-            <section className="ease-offer" aria-label="Make Agram easier to use">
-              <span className="ease-offer-ico" aria-hidden="true">🌱</span>
-              <div><b>Want it simpler or bigger?</b><span className="hint">Simple mode shows only the essentials. You can also make the text bigger. Change it any time in Settings → Easier to use.</span></div>
-              <div className="ease-offer-actions">
-                <button className="btn sm primary" onClick={() => { setEase({ simple: true }); doneAsking(); }}>Simple mode</button>
-                <button className="btn sm" onClick={() => { setEase({ size: 'large' }); doneAsking(); }}>Bigger text</button>
-                <button className="btn sm ghost" onClick={doneAsking}>No thanks</button>
-              </div>
-            </section>
-          )}
-
+          <section className="home-glance" aria-labelledby="home-glance-title">
+            <h2 id="home-glance-title">At a glance</h2>
+            <div className="home-glance-links">
+              <button className="glance-link" onClick={() => setRoute({ view: 'myday' })}>
+                <span className="glance-icon"><Icon name="calendar" size={18} /></span>
+                <span className="glance-copy"><strong>{dueToday} due today</strong><small>{overdue ? `${overdue} overdue` : 'Your daily plan'}</small></span>
+                <Icon name="chevron" size={14} />
+              </button>
+              <button className="glance-link" onClick={() => setRoute({ view: 'messages' })}>
+                <span className="glance-icon"><Icon name="chat" size={18} /></span>
+                <span className="glance-copy"><strong>Messages</strong><small>{chatUnread ? `${chatUnread} unread` : 'You’re all caught up'}</small></span>
+                <Icon name="chevron" size={14} />
+              </button>
+              <button className="glance-link" onClick={() => setRoute({ view: 'all' })}>
+                <span className="glance-icon"><Icon name="board" size={18} /></span>
+                <span className="glance-copy"><strong>Team board</strong><small>See work across this team</small></span>
+                <Icon name="chevron" size={14} />
+              </button>
+            </div>
+          </section>
+          <aside className="home-companions" aria-label="Follings">
+            <div className="home-folling-line">
+              <FoldlingNook id="greeting" />
+              <FoldlingNook id="glance" />
+              <FoldlingNook id="workspace" />
+              <FoldlingNook id="summary" />
+              <FoldlingNook id="wins" />
+              <button type="button" className="btn ghost sm home-motion-toggle" onClick={toggleMotion}>
+                {motionPaused ? 'Resume Follings motion' : 'Pause Follings motion'}
+              </button>
+            </div>
+            <FoldlingChat id="greeting" />
+            <FoldlingChat id="glance" />
+            <FoldlingChat id="workspace" />
+            <FoldlingChat id="summary" />
+            <FoldlingChat id="wins" />
+          </aside>
           {team.kind !== 'personal' && <LaunchChecklist />}
           <GettingStarted onQuickAdd={onQuickAdd} />
         </div>
 
         <aside className="home-side">
-          {journey && <section className="soft-panel home-journey">
-            <header className="soft-h"><h2>Your journey</h2><span>Level {journey.level}</span></header>
-            <div className="home-journey-rank"><strong>{journey.rank}</strong><span>{journey.xp} XP</span></div>
-            <div className="journey-track"><div style={{ width: `${journey.progress_pct}%` }} /></div>
-            <p>{journey.to_next} XP to your next level · {journey.achievements.filter((a) => a.unlocked_at).length} badges earned</p>
-            <button className="btn sm" onClick={() => setRoute({ view: 'achievements' })}>See achievements <Icon name="chevron" size={13} /></button>
-          </section>}
-          <section className="soft-panel">
-            <header className="soft-h home-folling-line"><h2>Daily summary</h2><FoldlingNook id="summary" /></header>
-            <FoldlingChat id="summary" />
+          <section className="soft-panel home-activity" aria-labelledby="home-activity-title">
+            <header className="soft-h"><h2 id="home-activity-title">Activity</h2></header>
             <dl className="day-totals">
-              <div><dt>moved forward</dt><dd>{n}<small>/{goal}</small></dd></div>
-              <div><dt>day streak</dt><dd>{streak}</dd></div>
-              <div><dt>this week</dt><dd>{weekDone}</dd></div>
+              <div><dt>Moved forward</dt><dd>{n}</dd></div>
+              <div><dt>Day streak</dt><dd>{streak}</dd></div>
+              <div><dt>Last 7 days</dt><dd>{weekDone}</dd></div>
             </dl>
-          </section>
-          <section className="soft-panel">
-            <header className="soft-h"><h2>Progress today</h2><span className="muted">{n}</span></header>
-            {n ? (
-              <ul className="done-list">
-                {moved.map((t) => <li key={t.id} onClick={() => setOpenTaskId(t.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenTaskId(t.id); } }} tabIndex={0} role="button" className={t.status === 'done' ? '' : 'moved'}><Icon name={t.status === 'done' ? 'check' : 'flag'} size={14} /> <span>{t.title}</span><TaskRiskBadge task={t} compact /><small className="muted">{t.status === 'done' ? 'done' : `${t.progress_pct}%`}</small></li>)}
-              </ul>
-            ) : <p className="muted small" style={{ margin: 0 }}>Every task you move forward today shows up here: a ticked step, updated progress, time logged or a finished task.</p>}
-          </section>
-
-          <YourWeek />
-          <section className="soft-panel">
-            <header className="soft-h"><h2>Team wins</h2><FoldlingNook id="wins" /><button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => setRoute({ view: 'digest' })}>Digest <Icon name="chevron" size={13} /></button></header>
-            <FoldlingChat id="wins" />
-            {teamWins.length ? (
-              <ul className="wins">
-                {teamWins.map((t) => (
-                  <li key={t.id} onClick={() => setOpenTaskId(t.id)}>
-                    <Avatar user={users[t.assignee_ids[0]] || users[t.creator_id]} size={26} />
-                    <div><b>{(users[t.assignee_ids[0]] || users[t.creator_id])?.name.split(' ')[0] || 'Someone'}</b> finished <span className="win-title">{t.title}</span><small>{timeAgo(t.completed_at)}</small></div>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="muted small" style={{ margin: 0 }}>When teammates finish tasks they show up here.</p>}
+            <div className="daily-goal">
+              <span>{n >= DAILY_GOAL ? <strong className="welcome-goal"><Icon name="check" size={14} /> Goal reached</strong> : 'Daily goal'}</span>
+              <span>{Math.min(n, DAILY_GOAL)} of {DAILY_GOAL}</span>
+              <progress aria-label="Daily progress" max={DAILY_GOAL} value={Math.min(n, DAILY_GOAL)} />
+            </div>
+            {n > 0 && (
+              <details className="home-activity-detail">
+                <summary>Progress today <span>{n}</span></summary>
+                <ul className="home-activity-list">
+                  {moved.map((t) => <li key={t.id}>
+                    <button type="button" onClick={() => setOpenTaskId(t.id)}>
+                      <Icon name={t.status === 'done' ? 'check' : 'flag'} size={15} />
+                      <strong>{t.title}</strong><span>{t.status === 'done' ? 'Done' : `${t.progress_pct}%`}</span>
+                    </button>
+                  </li>)}
+                </ul>
+              </details>
+            )}
+            <WeeklyActivity />
+            {team.kind !== 'personal' && teamWins.length > 0 && (
+              <details className="home-activity-detail">
+                <summary>Recently completed by the team</summary>
+                <ul className="home-activity-list">
+                  {teamWins.map((t) => {
+                    const person = users[t.assignee_ids[0]] || users[t.creator_id];
+                    return <li key={t.id}>
+                      <button type="button" onClick={() => setOpenTaskId(t.id)}>
+                        <Avatar user={person} size={25} />
+                        <strong>{t.title}<small>{person?.name || 'Teammate'} · {timeAgo(t.completed_at)}</small></strong>
+                        <Icon name="chevron" size={13} />
+                      </button>
+                    </li>;
+                  })}
+                </ul>
+              </details>
+            )}
+            {(journey || team.kind !== 'personal') && <div className="home-activity-links">
+              {journey && <button className="btn ghost sm" onClick={() => setRoute({ view: 'achievements' })}>
+                Achievements <span>Level {journey.level}</span><Icon name="chevron" size={13} />
+              </button>}
+              {team.kind !== 'personal' && <button className="btn ghost sm" onClick={() => setRoute({ view: 'digest' })}>Team digest <Icon name="chevron" size={13} /></button>}
+            </div>}
           </section>
         </aside>
       </div>
@@ -385,27 +319,20 @@ export function Sunrise() {
   );
 }
 
-function YourWeek() {
+function WeeklyActivity() {
   const { taskList, me, projects } = useStore();
-  const st = useMemo(() => personalStats(taskList, me.id), [taskList, me.id]);
+  const st = useMemo(() => personalStats(taskList.filter((task) => !task.archived_at), me.id), [taskList, me.id]);
+  if (!st.thisWeek && !st.lastWeek) return null;
   const diff = st.thisWeek - st.lastWeek;
-  const line = st.thisWeek === 0 ? 'A fresh week. Your first win is one click away.'
-    : diff > 0 ? `${diff} more than this time last week. Keep it up!`
-    : diff === 0 ? 'Same pace as last week, steady and reliable.'
-    : 'A calmer week so far, and that is fine. Pick one thing to finish today.';
   return (
-    <section className="soft-panel your-week">
-      <header className="soft-h"><h2>Your week</h2></header>
-      <div className="yw-main">
-        <b>{st.thisWeek}</b>
-        <span>tasks done{st.lastWeek || st.thisWeek ? <em className={diff > 0 ? 'up' : diff < 0 ? 'down' : ''}>{diff > 0 ? `▲ ${diff}` : diff < 0 ? `▼ ${-diff}` : '='} vs last week</em> : null}</span>
-      </div>
-      <p className="muted small" style={{ margin: '6px 0 10px' }}>{line}</p>
-      <div className="yw-facts">
-        <span>🔥 <b>{st.streak}</b> day streak</span>
-        {st.bestDay && <span>⭐ Best day: <b>{new Date(st.bestDay.day + 'T12:00').toLocaleDateString(undefined, { weekday: 'long' })}</b> ({st.bestDay.n})</span>}
-        {st.topProject && projects[st.topProject] && <span><i className="dot" style={{ background: projects[st.topProject].color }} /> Most on <b>{projects[st.topProject].name}</b></span>}
-      </div>
-    </section>
+    <details className="home-activity-detail">
+      <summary>This week <span>{st.thisWeek} done</span></summary>
+      <dl className="home-week-comparison">
+        <div><dt>This week</dt><dd>{st.thisWeek}</dd></div>
+        <div><dt>At this point last week</dt><dd>{st.lastWeek}</dd></div>
+      </dl>
+      <p className="muted small">{diff === 0 ? 'Same as this point last week.' : `${Math.abs(diff)} ${diff > 0 ? 'more' : 'fewer'} than this point last week.`}</p>
+      {st.topProject && projects[st.topProject] && <p className="muted small">Most completed in <strong>{projects[st.topProject].name}</strong></p>}
+    </details>
   );
 }

@@ -348,7 +348,7 @@ test('finds a group by member, lands on unread history and keeps replies when sw
   await thread.locator('[data-chat-message="'+original.id+'"]').getByRole('button',{name:'Reply to message'}).click();
   await composer.fill('A draft for Release crew only');
   await chats.getByRole('button',{name:'Clear chat search'}).click();
-  await chats.getByRole('button',{name:/^Unread/}).click();
+  await chats.getByRole('group',{name:'Filter conversations'}).getByRole('button',{name:'All',exact:true}).click();
   await chats.getByRole('button',{name:/Everyone/}).click();
   await expect(thread.getByRole('textbox',{name:'Message Everyone'})).toHaveValue('');
   await expect(chats.getByText('Draft:',{exact:true})).toBeVisible();
@@ -412,6 +412,11 @@ test('searches older chat history on a narrow phone and preserves the conversati
   expect((await request.post(route+'/files',{headers:{...headers,'Content-Type':'application/octet-stream','X-File-Name':'release-notes.txt','X-File-Type':'text/plain'},data:Buffer.from('notes')})).status()).toBe(201);
   const fileHits = await (await request.get(route+'/search?q=release-notes',{headers})).json();
   expect(fileHits.messages.map(m=>m.kind)).toEqual(['file']);
+  const today = latest.created_at.slice(0,10);
+  const filtered = await (await request.get(route+'/search?kind=file&sender='+latest.user_id+'&from='+today+'&through='+today,{headers})).json();
+  expect(filtered.messages.map(m=>m.body)).toEqual(['release-notes.txt']);
+  expect((await request.get(route+'/search?kind=file&through=2025-02-29',{headers})).status()).toBe(400);
+  expect((await request.get(route+'/search?kind=file&from=2025-02-02&through=2025-02-01',{headers})).status()).toBe(400);
   const search = async path => (await request.get(route+path,{headers})).json();
   const first = await search('/search?q=Update+item');
   expect(first.messages).toHaveLength(20);
@@ -430,6 +435,17 @@ test('searches older chat history on a narrow phone and preserves the conversati
   await launcher.click();
   const dialog = page.getByRole('dialog',{name:'Search this chat'});
   const input = dialog.getByRole('textbox',{name:'Words or file name'});
+  await expect(input).toBeFocused();
+  await dialog.getByRole('button',{name:'Filters',exact:true}).click();
+  await dialog.getByLabel('From person').selectOption({label:'Search owner'});
+  await dialog.getByLabel('Contains').selectOption('file');
+  await dialog.getByLabel('Start date (UTC)').fill(today);
+  await dialog.getByLabel('End date (UTC)').fill(today);
+  await dialog.getByRole('button',{name:'Search',exact:true}).click();
+  await expect(dialog.getByRole('status')).toHaveText('1 match loaded');
+  await expect(dialog.getByRole('button',{name:/release-notes.txt/})).toBeVisible();
+  await expect(dialog.getByRole('button',{name:/A date was set/})).toHaveCount(0);
+  await dialog.getByRole('button',{name:'Clear filters'}).click();
   await expect(input).toBeFocused();
   await input.fill('25%_draft');
   await input.press('Enter');
@@ -475,6 +491,7 @@ test('chat search and context stay inside the selected chat and its membership',
     expect((await allowed.json()).messages[0].body).toBe('Project Holdback');
     expect((await request.get(path+pathPart,{headers:headers(outsider)})).status()).toBe(404);
   }
+  expect((await request.get(path+'/search?sender='+message.user_id,{headers:headers(outsider)})).status()).toBe(404);
   const otherPath = base+'/api/conversations/'+everyone.id;
   expect((await (await request.get(otherPath+'/search?q=Holdback',{headers:headers(owner)})).json()).messages).toEqual([]);
   expect((await request.get(otherPath+'/messages/'+message.id+'/context',{headers:headers(owner)})).status()).toBe(404);
@@ -670,6 +687,13 @@ test('the phone Inbox filters real updates, accepts a task, and opens the invite
   await page.getByRole('dialog',{name:'Explore workspace'}).getByRole('button',{name:/^Inbox(?:\s|$)/}).click();
   const view=page.locator('.inbox-polished');
   await expect(view.getByText('2 unread updates',{exact:true})).toBeVisible();
+  await expect(view.getByRole('heading', { name: /^(Today|Yesterday)$/ }).first()).toBeVisible();
+  expect((await view.getByRole('button', { name: 'Mark all read' }).boundingBox()).height).toBeGreaterThanOrEqual(44);
+  if (process.env.AGRAM_INBOX_SCREENSHOT) {
+    await page.setViewportSize({width:390,height:980});
+    await view.screenshot({path:process.env.AGRAM_INBOX_SCREENSHOT,animations:'disabled'});
+    await page.setViewportSize({width:320,height:680});
+  }
   const tabs=view.getByRole('group',{name:'Filter notifications'});
   await tabs.getByRole('button',{name:'Tasks',exact:true}).click();
   const assignment=view.getByRole('listitem').filter({hasText:'Review the product design'});
@@ -775,4 +799,274 @@ test('Escape dismisses only the top confirmation and shortcuts stay out of modal
   await expect(description).toHaveValue('Keep my unsaved edit');
   await page.keyboard.press('Escape');
   await expect(editor).toHaveCount(0);
+});
+
+test('custom composer marks keep file picking and reversible voice typing accessible on phone and desktop', async ({ page, request }) => {
+  const account = await request.post(base + '/api/auth/register', {
+    data: { name: 'Mira Shah', email: 'composer-' + randomUUID() + '@test.invalid', password: 'silver kite orange' },
+  });
+  expect(account.status()).toBe(201);
+  const { token } = await account.json();
+  const auth = { Authorization: 'Bearer ' + token };
+  const created = await request.post(base + '/api/teams', { headers: auth, data: { name: 'Agram Design', timezone: 'UTC' } });
+  expect(created.ok()).toBeTruthy();
+  const { team } = await created.json();
+  const boot = await request.get(base + '/api/bootstrap', { headers: { ...auth, 'X-Team': String(team.id) } });
+  const { me } = await boot.json();
+  await installFixtureSession(page, { token, teamId: team.id, userId: me.id });
+  await page.addInitScript(() => {
+    window.SpeechRecognition = class {
+      start() { /* Test double; no audio goes to an external service. */ }
+      stop() {
+        this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'review the sketches' }], { isFinal: true })] });
+        this.onend();
+      }
+      abort() {}
+    };
+  });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto(base + '/app');
+  await page.locator('.tabbar').getByRole('button', { name: 'Messages', exact: true }).click();
+  await page.getByRole('button', { name: /Everyone/ }).click();
+  const composer = page.locator('.ct-compose');
+  const attach = composer.getByRole('button', { name: 'Attach files' });
+  const voice = composer.getByRole('button', { name: 'Say your message' });
+  const draft = composer.getByRole('textbox');
+  for (const button of [attach, voice]) {
+    await expect(button.locator('svg[aria-hidden="true"]')).toBeVisible();
+    expect((await button.boundingBox()).width).toBeGreaterThanOrEqual(44);
+  }
+  const chooserReady = page.waitForEvent('filechooser');
+  await attach.focus();
+  await attach.press('Enter');
+  const chooser = await chooserReady;
+  await chooser.setFiles({ name: 'Design brief.txt', mimeType: 'text/plain', buffer: Buffer.from('Orbit sketches') });
+  await expect(page.locator('.msg:not(.pending)').getByText('Design brief.txt')).toBeVisible();
+  await voice.click();
+  const stop = composer.getByRole('button', { name: 'Stop listening' });
+  await expect(stop).toHaveAttribute('aria-pressed', 'true');
+  await expect(stop.locator('svg rect[fill="currentColor"]')).toBeVisible();
+  await expect(composer.getByRole('status')).toHaveText('Listening…');
+  await stop.click();
+  await expect(draft).toHaveValue('review the sketches');
+  await expect(draft).toBeFocused();
+  await expect(voice).toHaveAttribute('aria-pressed', 'false');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(attach).toBeInViewport();
+  await expect(voice).toBeInViewport();
+  const shot = process.env.AGRAM_COMPOSER_SCREENSHOT;
+  if (shot) await composer.screenshot({ path: shot, animations: 'disabled' });
+});
+
+test('a private Decision trail tracks work and can reopen a thread source without leaking it', async ({page,request})=>{
+  const register=async name=>{
+    const r=await request.post(base+'/api/auth/register',{data:{name,email:randomUUID()+'@test.invalid',password:'silver willow orange'}});
+    expect(r.status()).toBe(201);return r.json();
+  };
+  const [owner,teammate,outsider]=await Promise.all(['Mira','Asha','Nila'].map(register));
+  const auth=p=>({Authorization:'Bearer '+p.token});
+  const made=await request.post(base+'/api/teams',{headers:auth(owner),data:{name:'Decision Studio',timezone:'UTC'}});
+  expect(made.status()).toBe(201);
+  const {team}=await made.json();
+  const headers=p=>({...auth(p),'X-Team':String(team.id)});
+  const bootstrap=await (await request.get(base+'/api/bootstrap',{headers:headers(owner)})).json();
+  for(const user of [teammate,outsider]) expect((await request.post(base+'/api/teams/join',{headers:auth(user),data:{code:bootstrap.team.invite_code}})).ok()).toBeTruthy();
+  const dm=await request.post(base+'/api/conversations',{headers:headers(owner),data:{user_ids:[teammate.user.id]}});
+  expect(dm.status()).toBe(201);
+  const {id:chat}=await dm.json();
+  const root=await request.post(base+'/api/conversations/'+chat+'/messages',{headers:headers(teammate),data:{body:'The original private discussion'}});
+  expect(root.status()).toBe(201);
+  const {id:message}=await root.json();
+  const thread=base+'/api/conversations/'+chat+'/threads/'+message;
+  const reply=await request.post(thread,{headers:headers(teammate),data:{body:'Private draft: use just one onboarding step',client_key:randomUUID()}});
+  expect(reply.status()).toBe(201);
+  const {id:replyId}=await reply.json();
+  expect((await request.post(base+'/api/decisions',{headers:headers(outsider),data:{message_id:message,reply_id:replyId,title:'Not my chat'}})).status()).toBe(404);
+  const newTask=await request.post(base+'/api/tasks',{headers:headers(owner),data:{title:'Prepare onboarding rollout'}});
+  expect(newTask.status()).toBe(201);
+  const {id:task}=await newTask.json();
+
+  await installFixtureSession(page,{token:owner.token,teamId:team.id,userId:owner.user.id});
+  await page.setViewportSize({width:390,height:820});
+  await page.goto(base+'/app');
+  await page.locator('.tabbar').getByRole('button',{name:/^Messages/}).click();
+  await page.getByRole('button',{name:/^Asha/}).click();
+  await page.getByRole('button',{name:'1 thread reply',exact:true}).click();
+  await page.getByRole('dialog',{name:'Thread',exact:true}).getByRole('button',{name:'Track decision'}).click();
+  const save=page.getByRole('dialog',{name:'Track a decision'});
+  await expect(save.getByLabel('What did you decide?')).toHaveValue('');
+  await save.getByLabel('What did you decide?').fill('Agree on a one-step onboarding');
+  await save.getByRole('button',{name:'Save decision'}).click();
+  const panel=page.locator('.decision-trail');
+  const decision=panel.getByRole('listitem').filter({hasText:'Agree on a one-step onboarding'});
+  await expect(decision).toBeVisible();
+  await expect(decision.getByText('Needs follow-up')).toBeVisible();
+  const stored=await (await request.get(base+'/api/decisions',{headers:headers(owner)})).json();
+  expect(stored).toHaveLength(1);
+  expect(stored[0]).not.toHaveProperty('body');
+  const id=stored[0].id;
+  const duplicate=await request.post(base+'/api/decisions',{headers:headers(owner),data:{message_id:message,reply_id:replyId,title:'Double tap'}});
+  expect(duplicate.status()).toBe(200);
+  expect((await duplicate.json()).id).toBe(id);
+  expect(await (await request.get(base+'/api/decisions',{headers:headers(teammate)})).json()).toEqual([]);
+  const secret=base+'/api/decisions/'+id;
+  for (const [method,suffix,data] of [['get','/source'],['patch','',{resolved:true}],['delete','']]) {
+    expect((await request[method](secret+suffix,{headers:headers(teammate),...(data?{data}:{})})).status()).toBe(404);
+  }
+
+  await decision.getByRole('button',{name:'Link task',exact:true}).click();
+  const link=page.getByRole('dialog',{name:'Link a follow-up task'});
+  await link.getByLabel('Follow-up task').selectOption(String(task));
+  await link.getByRole('button',{name:'Save link'}).click();
+  await expect(decision.getByText('Task linked',{exact:true})).toBeVisible();
+  const shared=await (await request.get(base+'/api/tasks/'+task,{headers:headers(teammate)})).json();
+  expect(JSON.stringify(shared)).not.toContain('Private draft');
+  expect(JSON.stringify(shared)).not.toContain('Agree on a one-step onboarding');
+
+  await decision.getByRole('button',{name:'Original message'}).click();
+  const source=page.getByRole('dialog',{name:'Source message',exact:true});
+  await expect(source.getByText('Private draft: use just one onboarding step')).toBeVisible();
+  await source.getByRole('button',{name:'Close',exact:true}).click();
+  if (process.env.AGRAM_DECISION_SCREENSHOT) await panel.screenshot({path:process.env.AGRAM_DECISION_SCREENSHOT,animations:'disabled'});
+  expect((await request.patch(base+'/api/tasks/'+task,{headers:headers(owner),data:{status:'done'}})).ok()).toBeTruthy();
+  await panel.getByRole('button',{name:'Done',exact:true}).click();
+  await expect(decision.getByText('Follow-up complete',{exact:true})).toBeVisible();
+
+  expect((await request.delete(thread+'/'+replyId,{headers:headers(teammate)})).ok()).toBeTruthy();
+  await decision.getByRole('button',{name:'Original message'}).click();
+  await expect(source.getByText('The original message is no longer available. Your decision is still saved.')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+  const exported=await (await request.get(base+'/api/me/export',{headers:auth(owner)})).json();
+  expect(exported.teams[0].decision_trail[0].title).toBe('Agree on a one-step onboarding');
+  expect(exported.teams[0].decision_trail[0]).not.toHaveProperty('body');
+  await source.getByRole('button',{name:'Close',exact:true}).click();
+  await panel.getByRole('button',{name:'Inbox',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Decision trail',exact:true})).toBeVisible();
+});
+
+
+test('convert a chat message into an assigned task or an event with invitations', async ({ page, request }) => {
+  const suffix = randomUUID();
+  const register = async name => {
+    const res = await request.post(base + '/api/auth/register', {
+      data: { name, email: `${name.replaceAll(' ', '-')}-${suffix}@test.invalid`, password: 'silver kite orange' },
+    });
+    expect(res.status()).toBe(201);
+    return { Authorization: 'Bearer ' + (await res.json()).token };
+  };
+  const owner = await register('Draft Owner');
+  const first = await register('Morgan Lee');
+  const second = await register('Ari Singh');
+  const res = await request.post(base + '/api/teams', { headers: owner, data: { name: 'Draft team', timezone: 'UTC' } });
+  expect(res.status()).toBe(201);
+  const { team } = await res.json();
+  const scoped = auth => ({ ...auth, 'X-Team': String(team.id) });
+  const bootstrap = async auth => {
+    const r = await request.get(base + '/api/bootstrap', { headers: scoped(auth) });
+    expect(r.ok()).toBeTruthy();
+    return r.json();
+  };
+  const boot = await bootstrap(owner);
+  for (const headers of [first, second]) {
+    expect((await request.post(base + '/api/teams/join', { headers, data: { code: boot.team.invite_code } })).ok()).toBeTruthy();
+  }
+  const morgan = (await bootstrap(first)).me;
+  const ari = (await bootstrap(second)).me;
+  const chats = (await (await request.get(base + '/api/conversations', { headers: scoped(owner) })).json());
+  const teamChat = chats.find(c => c.kind === 'team');
+  const post = async (chat, body) => {
+    const r = await request.post(base + `/api/conversations/${chat.id}/messages`, { headers: scoped(owner), data: { body } });
+    expect(r.status()).toBe(201);
+    return r.json();
+  };
+  const taskMessage = await post(teamChat, 'Review @Morgan #copy\nPlease bring the draft.');
+  const eventMessage = await post(teamChat, 'Design review tomorrow from 3pm to 4pm');
+  const openAction = async (message, name) => {
+    const row = page.locator(`[data-chat-message="${message.id}"]`);
+    await expect(row).toBeVisible();
+    if (await row.getByRole('button', { name: 'Message actions' }).isVisible()) {
+      await row.getByRole('button', { name: 'Message actions' }).click();
+    } else await row.hover();
+    await row.getByRole('button', { name }).click();
+  };
+  const observeSave = path => page.waitForResponse(r => r.url() === base + path && r.request().method() === 'POST');
+  await installFixtureSession(page, { token: owner.Authorization.slice(7), teamId: team.id, userId: boot.me.id });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(base + '/app');
+  await page.getByRole("button", { name: "Messages", exact: true }).click();
+  await page.getByRole('button', { name: /Everyone/ }).click();
+  await openAction(taskMessage, 'Make this a task');
+  let dialog = page.getByRole('dialog', { name: 'New task from message' });
+  await expect(dialog.getByRole('textbox', { name: 'Task title' })).toHaveValue('Review @Morgan #copy');
+  await expect(dialog.getByRole('textbox', { name: 'Task details' })).toHaveValue(/Please bring the draft\./);
+  // Merely opening and cancelling the draft does not create anything.
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  const tasksBefore = await request.get(base + '/api/tasks', { headers: scoped(owner) });
+  expect(await tasksBefore.text()).not.toContain('Review @Morgan #copy');
+  await openAction(taskMessage, 'Make this a task');
+  await dialog.getByRole('button', { name: 'Assign to…', exact: true }).click();
+  await dialog.getByRole('button', { name: /Morgan Lee/ }).click();
+  await dialog.getByRole('button', { name: /Ari Singh/ }).click();
+  await expect(dialog.getByRole('button', { name: 'Assigned (2)' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Assigned (2)' }).click();
+  const taskSave = observeSave('/api/tasks');
+  await dialog.getByRole('button', { name: 'Create task', exact: true }).click();
+  const taskRes = await taskSave;
+  expect(taskRes.status()).toBe(201);
+  const task = await taskRes.json();
+  expect([...task.assignee_ids].sort()).toEqual([morgan.id, ari.id].sort());
+  expect(task.title).toBe('Review @Morgan #copy');
+
+  // Open the chat afresh on desktop to exercise the same shared UI through its hover actions.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(base + '/app');
+  await page.locator('[data-tour="nav-messages"]:visible').click();
+  await page.getByRole('button', { name: /Everyone/ }).click();
+  await openAction(eventMessage, 'Make this an event');
+  dialog = page.getByRole('dialog', { name: 'Schedule event from message' });
+  await expect(dialog.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Design review');
+  await expect(dialog.getByLabel('Starts', { exact: true })).toHaveValue(/T15:00$/);
+  await expect(dialog.getByLabel('Ends', { exact: true })).toHaveValue(/T16:00$/);
+  await dialog.getByRole('checkbox', { name: 'Morgan Lee' }).check();
+  const eventSave = observeSave('/api/events');
+  await dialog.getByRole('button', { name: 'Save event' }).click();
+  const eventRes = await eventSave;
+  expect(eventRes.status()).toBe(201);
+  const event = await eventRes.json();
+  expect(event.attendee_ids).toEqual([morgan.id]);
+  expect(event.description).toContain('Design review tomorrow');
+
+  const notifications = async person => (await request.get(base + '/api/notifications', { headers: scoped(person) })).json();
+  expect(await notifications(first)).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'assigned', task_id: task.id }), expect.objectContaining({ type: 'event', link: `event:${event.id}` })]));
+  expect(await notifications(second)).not.toEqual(expect.arrayContaining([expect.objectContaining({ type: 'event', link: `event:${event.id}` })]));
+
+  const threadReply = await request.post(base + `/api/conversations/${teamChat.id}/threads/${taskMessage.id}`, {
+    headers: scoped(first), data: { body: 'Review the revised outline', client_key: randomUUID() },
+  });
+  expect(threadReply.status()).toBe(201);
+  await page.locator('[data-tour="nav-messages"]:visible').click();
+  await page.getByRole('button', { name: /Everyone/ }).click();
+  await page.locator(`[data-chat-message="${taskMessage.id}"]`).getByRole('button', { name: /1 thread reply/ }).click();
+  await page.getByRole('dialog', { name: 'Thread', exact: true }).getByRole('button', { name: 'Make this a task' }).click();
+  dialog = page.getByRole('dialog', { name: 'New task from message' });
+  await expect(dialog.getByRole('textbox', { name: 'Task title' })).toHaveValue('Review the revised outline');
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+  const direct = await (await request.post(base + '/api/conversations', { headers: scoped(owner), data: { user_ids: [morgan.id] } })).json();
+  const privateMessage = await post(direct, 'A private note\nDo not share automatically.');
+  await page.goto(base + '/app');
+  await page.locator('[data-tour="nav-messages"]:visible').click();
+  await page.getByRole('button', { name: /Morgan Lee/ }).click();
+  await openAction(privateMessage, 'Make this a task');
+  dialog = page.getByRole('dialog', { name: 'New task from message' });
+  await expect(dialog.getByRole('textbox', { name: 'Task title' })).toHaveValue('');
+  await expect(dialog.getByRole('textbox', { name: 'Task details' })).toHaveValue('');
+  await dialog.getByRole('button', { name: 'Copy message into draft' }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Task title' })).toHaveValue('A private note');
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await openAction(privateMessage, 'Make this an event');
+  dialog = page.getByRole('dialog', { name: 'Schedule event from message' });
+  await expect(dialog.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('');
+  await expect(dialog.getByLabel('Starts', { exact: true })).toHaveValue('');
 });

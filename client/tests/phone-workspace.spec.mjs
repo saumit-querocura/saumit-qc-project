@@ -71,6 +71,7 @@ test('phone signs in and creates tasks and events from the bottom menu', async (
   await expect(page.getByLabel('Calendar view')).toHaveValue('day');
   const event = page.getByRole('form', { name: 'Schedule event' });
   await expect(event.getByRole('heading', { name: 'Schedule event' })).toBeFocused();
+  await event.getByText('Use a scheduling phrase', { exact:true }).tap();
   await event.getByLabel('Describe it naturally').fill('Android design review tomorrow from 3pm to 4pm');
   await expect(event.getByLabel('Title', { exact: true })).toHaveValue('Android design review');
   await expect(event.getByText('1h event')).toBeVisible();
@@ -90,7 +91,7 @@ test('phone signs in and creates tasks and events from the bottom menu', async (
   expect(saved).toMatchObject({ title:'Android design review', location:'Design room', reminder_minutes:[15] });
   expect(saved.ends_at).toMatch(/T15:30$/);
   await expect(event).toBeHidden();
-  const entry = page.getByRole('button', { name:/15:00 Android design review/ });
+  const entry = page.getByRole('button', { name:/15:00.*Android design review/ });
   await expect(entry).toBeVisible();
   await entry.tap();
   const editor = page.getByRole('dialog', { name:'Edit event' });
@@ -113,6 +114,7 @@ test.describe('desktop event composer', () => {
     await page.getByRole('button', { name:'New event', exact:true }).click();
     const composer = page.getByRole('dialog', { name:'Schedule event' });
     await composer.getByLabel('Title', { exact:true }).fill('Desktop planning');
+    await expect(composer.getByLabel('Describe it naturally')).toBeHidden();
     const start = await composer.getByLabel('Starts', { exact:true }).inputValue();
     await composer.getByLabel('Ends', { exact:true }).fill(start);
     await composer.getByRole('button', { name:'Save event' }).click();
@@ -146,7 +148,7 @@ test('phone chat stays usable with a short keyboard viewport, supports multiline
   const nav = page.getByRole('navigation', { name: 'Main' });
   await nav.getByRole('button', { name: 'Messages', exact: true }).tap();
   const chats = page.getByRole('complementary', { name: 'Conversations' });
-  await expect(chats.getByText('Your conversations')).toBeVisible();
+  await expect(chats.getByRole('heading', { name: 'Conversations', exact: true })).toBeVisible();
   const search = chats.getByRole('textbox', { name: 'Search chats' });
   await search.fill('every');
   await chats.locator('.cl-item').first().tap();
@@ -238,6 +240,8 @@ test('320px chat fits long links and large text with an overlay-style Android ke
   expect(await send.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(320);
   await send.tap();
   await expect(thread.locator('.msg:not(.pending) .bubble').getByText('Still fits with the keyboard open')).toBeVisible();
+  await expect.poll(() => thread.locator('.ct-body').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await expect(thread.getByRole('button', {name:'Jump to original message'})).toBeVisible();
   await composer.blur();
   await page.evaluate(() => window.resizeVisualViewportForTest(0));
   await expect(page.locator('html')).not.toHaveAttribute('data-phone-keyboard', '');
@@ -245,7 +249,7 @@ test('320px chat fits long links and large text with an overlay-style Android ke
   await expect(nav).toBeVisible();
 });
 
-test('phone conversation filters and keyboard-safe search do not change desktop', async ({ page, request }, info) => {
+test('conversation filters and keyboard-safe search carry across screen sizes', async ({ page, request }, info) => {
   const { teamHeaders } = await init(page, request);
   const { team: { invite_code: code } } = await (await request.get(base + '/api/bootstrap', { headers: teamHeaders })).json();
   const other = await request.post(base + '/api/auth/register', {
@@ -286,7 +290,9 @@ test('phone conversation filters and keyboard-safe search do not change desktop'
   await expect(buddy).toHaveCount(0);
   await chats.getByRole('textbox', { name: 'Search chats' }).fill('');
   await page.setViewportSize({ width: 1366, height: 800 });
-  await expect(filters).toBeHidden();
+  await expect(filters).toBeVisible();
+  await expect(filters.getByRole('button', {name:'Unread'})).toHaveAttribute('aria-pressed','true');
+  await filters.getByRole('button', {name:'All',exact:true}).click();
   await expect(chats.getByRole('button', { name: /Riya Joshi/ })).toBeVisible();
 });
 
@@ -338,7 +344,7 @@ test('the phone workspace keeps real priorities and the main dock within reach',
   await expect(nav.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.home-hero .lede')).toHaveText('1 task is due today.');
   await expect(page.getByRole('progressbar', { name: 'Daily progress' })).toBeVisible();
-  await expect(page.getByRole('button', { name: taskTitle })).toBeVisible();
+  await expect(page.getByRole('button', { name: taskTitle })).toBeInViewport();
   await page.screenshot({ path: info.outputPath('agram-workspace-home.png'), animations: 'disabled' });
 
   await page.setViewportSize({ width: 320, height: 650 });
@@ -364,7 +370,7 @@ test('the phone workspace keeps real priorities and the main dock within reach',
   }
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(base + '/app');
-  await expect(page.getByRole('progressbar', { name: 'Daily progress' })).toHaveAttribute('aria-valuenow', '3');
+  await expect(page.getByRole('progressbar', { name: 'Daily progress' })).toHaveAttribute('value', '3');
   const goal = page.locator('.welcome-goal');
   await expect(goal).toContainText('Goal reached');
   await expect(goal.locator('svg')).toBeVisible();
@@ -475,8 +481,22 @@ test('phone board status controls track scrolling and open the right task', asyn
   await done.tap();
   await expect(done).toHaveAttribute('aria-current', 'true');
   await page.getByRole('region', { name: 'Done', exact: true }).getByRole('button', { name: labels[2] }).tap();
-  await expect(page.getByRole('dialog', { name: `Task ${labels[2]}` })).toBeVisible();
+  const taskPanel = page.getByRole('dialog', { name: `Task ${labels[2]}` });
+  await expect(taskPanel).toBeVisible();
+  await page.setViewportSize({width:320,height:790});
+  const essentials = taskPanel.getByRole('group', {name:'Task essentials'});
+  await expect(essentials.getByText('Nila Shah', {exact:true})).toBeVisible();
+  await expect(essentials.getByText('Schedule', {exact:true})).toBeVisible();
+  const region = taskPanel.getByRole('region', {name:'Description'});
+  await region.getByRole('button', {name:'Add a description…'}).tap();
+  await region.getByRole('textbox').fill('Ship the tested release and share the notes.');
+  await region.getByRole('button', {name:'Save', exact:true}).tap();
+  await expect(region.getByText('Ship the tested release and share the notes.')).toBeVisible();
+  expect(await taskPanel.locator('.drawer-b').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await essentials.scrollIntoViewIfNeeded();
+  await page.screenshot({ path:info.outputPath('agram-open-task.png'), animations:'disabled' });
   await page.keyboard.press('Escape');
+  await page.setViewportSize({width:360,height:790});
   await board.evaluate(el => { el.scrollLeft = 0; });
   await expect(lanes.getByRole('button', { name: /Backlog 0/ })).toHaveAttribute('aria-current', 'true');
 
@@ -783,7 +803,7 @@ test('workspace finish carries from chat to calendar, with a clean high contrast
   await page.getByRole('dialog').getByRole('button', { name: 'Events', exact: true }).tap();
   const bar = page.locator('.events-toolbar');
   await expect(bar).toBeVisible();
-  await expect(bar).toHaveCSS('background-image', /linear-gradient/);
+  await expect(bar).toHaveCSS('background-image', 'none');
   const layout = await bar.evaluate(el => ({
     width: el.clientWidth,
     scrollWidth: el.scrollWidth,
@@ -794,7 +814,7 @@ test('workspace finish carries from chat to calendar, with a clean high contrast
   expect(layout.left).toBeGreaterThanOrEqual(0);
   expect(layout.right).toBeLessThanOrEqual(layout.viewport + 1);
   expect(layout.scrollWidth).toBeLessThanOrEqual(layout.width + 1);
-  const daylightInk = await page.locator('.events-dow').first().evaluate(el => {
+  const daylightInk = await page.getByRole('heading',{name:'Day agenda'}).evaluate(el => {
     const read = document.createElement('span');
     read.style.color = 'var(--text)';
     el.append(read);
@@ -805,4 +825,327 @@ test('workspace finish carries from chat to calendar, with a clean high contrast
   await page.emulateMedia({ forcedColors: 'active' });
   await expect(bar).toHaveCSS('background-image', 'none');
   await expect(page.getByRole('button', { name: 'Schedule event', exact: true })).toBeVisible();
+});
+
+test('board focus counts stay scoped and a task can move without dragging', async ({ page, request }, info) => {
+  const { teamHeaders } = await init(page, request);
+  await page.emulateMedia({ reducedMotion:'reduce' });
+  const seed = async data => {
+    const res = await request.post(base + '/api/tasks', {headers:teamHeaders,data});
+    expect(res.status()).toBe(201);
+    return res.json();
+  };
+  const overdue = await seed({title:'Resolve the launch blocker',status:'todo',due_date:'2020-01-01',priority:'urgent'});
+  await seed({title:'Review final artwork',status:'review'});
+  await seed({title:'Prepare the handoff',status:'in_progress'});
+  await page.goto(base+'/app');
+  const nav = page.getByRole('navigation', {name:'Main'});
+  await nav.getByRole('button',{name:'More',exact:true}).tap();
+  await page.getByRole('dialog',{name:'Explore workspace'}).getByRole('button',{name:'Team board',exact:true}).tap();
+  const signal = page.getByRole('group',{name:'Board focus'});
+  await expect(signal.getByRole('button',{name:/All work\s*3/})).toHaveAttribute('aria-pressed','true');
+  await signal.getByRole('button',{name:/Overdue\s*1/}).tap();
+  await expect(signal.getByRole('button',{name:/Overdue\s*1/})).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.board .card')).toHaveCount(1);
+  const move = page.getByRole('combobox',{name:'Move Resolve the launch blocker'});
+  await expect(move).toHaveValue('todo');
+  const saved = page.waitForResponse(r => r.url().endsWith('/api/tasks/'+overdue.id) && r.request().method() === 'PATCH');
+  await move.selectOption('done');
+  expect((await saved).ok()).toBeTruthy();
+  await expect(signal.getByRole('status')).toHaveText('Resolve the launch blocker moved to Done.');
+  await expect(signal.getByRole('button',{name:/Overdue\s*0/})).toBeFocused();
+  await expect(page.locator('.board .card')).toHaveCount(0);
+  await signal.getByRole('button',{name:/All work\s*3/}).tap();
+  await signal.getByRole('button',{name:/In review\s*1/}).tap();
+  await expect(page.locator('.board .card')).toHaveCount(1);
+  await expect(page.getByRole('region',{name:'In review',exact:true}).getByRole('button',{name:'Review final artwork'})).toBeInViewport();
+  await page.getByRole('textbox',{name:'Search tasks'}).fill('handoff');
+  await expect(signal.getByRole('button',{name:/All work\s*1/})).toBeVisible();
+  await expect(signal.getByRole('button',{name:/In review\s*0/})).toBeVisible();
+  await page.getByRole('button',{name:'Clear search'}).tap();
+  await signal.getByRole('button',{name:/All work\s*3/}).tap();
+  await page.setViewportSize({width:1440,height:900});
+  await expect(signal.getByRole('button',{name:/All work\s*3/})).toBeVisible();
+  await expect(page.getByRole('region',{name:'Done',exact:true}).getByRole('button',{name:'Resolve the launch blocker'})).toBeInViewport();
+  const reviewLane = page.getByRole('region',{name:'In review',exact:true});
+  const inProgress = page.getByRole('region',{name:'In progress',exact:true});
+  await reviewLane.locator('.card').dragTo(inProgress.locator('.column-h'));
+  await expect(inProgress.getByRole('button',{name:'Review final artwork'})).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  await signal.getByRole('button',{name:/In review\s*0/}).tap();
+  await expect(page.locator('.board .card')).toHaveCount(0);
+  await signal.getByRole('button',{name:/All work\s*3/}).tap();
+  await page.screenshot({path:info.outputPath('Agram-board-phone.png'),animations:'disabled'});
+});
+
+test('Agram Orbit marks distinguish navigation and stay readable at narrow widths', async ({ page, request }) => {
+  await init(page, request);
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto(base + '/app');
+  const nav = page.getByRole('navigation', { name: 'Main', exact: true });
+  const home = nav.getByRole('button', { name: 'Home', exact: true });
+  await expect(home).toHaveAttribute('aria-current', 'page');
+  for (const [label, glyph] of [['Home', 'home'], ['Messages', 'chat'], ['Create', 'plus'], ['My work', 'work'], ['More', 'more']]) {
+    const button = nav.getByRole('button', { name: label, exact: true });
+    const mark = button.locator('svg[data-agram-glyph="' + glyph + '"]');
+    await expect(mark).toBeVisible();
+    await expect(mark).toHaveAttribute('aria-hidden', 'true');
+    expect(await mark.locator('path').evaluate(e => e.getTotalLength())).toBeGreaterThan(0);
+    expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
+  await nav.getByRole('button', { name: 'My work', exact: true }).tap();
+  await expect(nav.getByRole('button', { name: 'My work', exact: true })).toHaveAttribute('aria-current', 'page');
+  await nav.getByRole('button', { name: 'More', exact: true }).tap();
+  const menu = page.getByRole('dialog', { name: 'Explore workspace' });
+  for (const [label, glyph] of [['Inbox', 'inbox'], ['Events', 'calendar'], ['Team board', 'board'], ['Notebooks', 'book'], ['Files', 'files'], ['Insights', 'insights'], ['Settings', 'settings']]) {
+    await expect(menu.getByRole('button', { name: label, exact: true }).locator('svg[data-agram-glyph="' + glyph + '"]')).toBeVisible();
+  }
+  await expect(menu.getByRole('link', { name: 'Agram website', exact: true }).locator('svg[data-agram-glyph="external"]')).toBeVisible();
+  const shot = process.env.AGRAM_ORBIT_SCREENSHOT;
+  if (shot) {
+    await page.setViewportSize({ width: 390, height: 834 });
+    await menu.screenshot({ path: shot, animations: 'disabled' });
+  }
+  await menu.getByRole('button', { name: 'Files', exact: true }).tap();
+  await expect(page.getByRole('heading', { name: 'Files', exact: true }).first()).toBeVisible();
+});
+
+test('calendar day agenda shows every deadline, time clashes and the selected date', async ({page,request})=>{
+  const { teamHeaders } = await init(page,request);
+  await page.clock.setFixedTime(new Date('2031-01-31T10:00:00Z'));
+  const seedEvent = async (title, starts_at, ends_at, more={})=>{
+    const r = await request.post(base+'/api/events',{headers:teamHeaders,data:{title,starts_at,ends_at,attendee_ids:[],...more}});
+    expect(r.status()).toBe(201);
+  };
+  await seedEvent('Launch rehearsal','2031-01-31T09:00','2031-01-31T09:45',{location:'Studio 2'});
+  await seedEvent('Creative review','2031-01-31T09:30','2031-01-31T10:15');
+  await seedEvent('Previous evening','2031-01-30T23:30','2031-01-31T00:00');
+  for(const [title,due_time] of [['Approve the storyboard','08:30'],['Share the launch notes','11:00'],['Confirm the guest list',undefined]]) {
+    const r = await request.post(base+'/api/tasks',{headers:teamHeaders,data:{title,due_date:'2031-01-31',due_time}});
+    expect(r.status()).toBe(201);
+  }
+  await page.setViewportSize({width:320,height:720});
+  await page.goto(base+'/app');
+  await page.getByRole('navigation',{name:'Main'}).getByRole('button',{name:'More',exact:true}).tap();
+  await page.getByRole('dialog',{name:'Explore workspace'}).getByRole('button',{name:'Events',exact:true}).tap();
+  const bar=page.locator('.calendar-mast');
+  const calendar=page.getByRole('region',{name:'Team events calendar'});
+  await expect(bar.getByRole('combobox',{name:'Calendar view'})).toHaveValue('day');
+  await expect(calendar.getByText('2 events · 3 tasks due')).toBeVisible();
+  await expect(calendar.getByText('Time clash')).toBeVisible();
+  await expect(calendar.getByText('Previous evening')).toHaveCount(0);
+  expect(await calendar.locator('.agenda-item strong').allTextContents()).toEqual([
+    'Approve the storyboard','Launch rehearsal','Creative review','Share the launch notes','Confirm the guest list',
+  ]);
+  await expect(calendar.getByText('Studio 2')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+  if(process.env.AGRAM_AGENDA_SCREENSHOT) {
+    await page.setViewportSize({width:390,height:900});
+    await page.locator('.events-page').screenshot({path:process.env.AGRAM_AGENDA_SCREENSHOT,animations:'disabled'});
+  }
+
+  await calendar.getByRole('group',{name:'Choose a day this week'}).getByRole('button',{name:/January 30/}).tap();
+  await expect(calendar.getByRole('button',{name:/Previous evening/})).toBeVisible();
+  await bar.getByRole('button',{name:'Schedule event',exact:true}).tap();
+  await expect(page.getByRole('form',{name:'Schedule event'}).getByLabel('Starts',{exact:true})).toHaveValue(/^2031-01-30T/);
+  await page.getByRole('button',{name:'Cancel',exact:true}).click();
+
+  await bar.getByRole('button',{name:'Today',exact:true}).tap();
+  await page.setViewportSize({width:1320,height:900});
+  await bar.getByRole('combobox',{name:'Calendar view'}).selectOption('month');
+  await expect(bar.getByRole('heading',{name:'January 2031'})).toBeVisible();
+  await expect(calendar.getByRole('button',{name:'Show 2 more items on 2031-01-31'})).toBeVisible();
+  if(process.env.AGRAM_CALENDAR_SCREENSHOT) await page.locator('.events-page').screenshot({path:process.env.AGRAM_CALENDAR_SCREENSHOT,animations:'disabled'});
+  await calendar.getByRole('button',{name:'Show 2 more items on 2031-01-31'}).click();
+  await expect(calendar.getByRole('heading',{name:'Day agenda'})).toBeFocused();
+  await expect(calendar.getByRole('button',{name:/Confirm the guest list/})).toBeVisible();
+  await bar.getByRole('combobox',{name:'Calendar view'}).selectOption('month');
+  await bar.getByRole('button',{name:'Next period'}).click();
+  await expect(bar.getByRole('heading',{name:'February 2031'})).toBeVisible();
+  await bar.getByRole('combobox',{name:'Calendar view'}).selectOption('day');
+  await expect(bar.getByRole('heading',{name:/February 28/})).toBeVisible();
+});
+
+test('audit fixes hold at 320px in dark mode across Notebook, Digest, Insights, Journey and Plans', async ({page,request})=>{
+  const { teamHeaders }=await init(page,request);
+  await request.patch(base+'/api/me/appearance',{headers:teamHeaders,data:{theme:'dark'}});
+  const nb=await request.post(base+'/api/notebooks',{headers:teamHeaders,data:{
+    title:'Launch playbook for the product team',visibility:'team',first_page:{title:'Review notes',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Decisions, reviewers and milestones.'}]}]}},
+  }});
+  expect(nb.status()).toBe(201);
+  const notebook=await nb.json();
+  const viewer=await (await request.get(base+'/api/bootstrap',{headers:teamHeaders})).json();
+  const title='Review the product story and visual direction before Friday';
+  const task=await request.post(base+'/api/tasks',{headers:teamHeaders,data:{title,assignee_ids:[viewer.me.id]}});
+  expect(task.status()).toBe(201);
+  await page.setViewportSize({width:320,height:760});
+  await page.goto(base+'/app');
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  const go=route=>page.evaluate(route=>window.__setRoute(route),route);
+  await go({view:'notebooks',id:notebook.id,page:notebook.first_page_id});
+  await expect(page.locator('.tiptap')).toContainText('Decisions, reviewers and milestones.');
+  const tip=page.locator('[data-tip-view="notebooks"]');
+  const dismiss=tip.getByRole('button',{name:'Got it',exact:true});
+  const tipBox=await tip.boundingBox(), buttonBox=await dismiss.boundingBox();
+  expect(Math.round(buttonBox.height)).toBeGreaterThanOrEqual(44);
+  expect(buttonBox.y+buttonBox.height).toBeLessThanOrEqual(tipBox.y+tipBox.height+1);
+  const formatting=page.getByRole('toolbar',{name:'Formatting'});
+  const more=formatting.getByRole('button',{name:'More formatting'});
+  await expect(formatting.getByRole('button',{name:'Insert a table'})).toBeHidden();
+  await more.tap();
+  await expect(more).toHaveAttribute('aria-expanded','true');
+  const insert=formatting.getByRole('button',{name:'Insert a table'});
+  await expect(insert).toBeVisible();
+  await insert.focus();
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+  await expect(more).toHaveAttribute('aria-expanded','false');
+  const shot=process.env.AGRAM_AUDIT_FIX_SHOT;
+  if(shot) await page.screenshot({path:shot,animations:'disabled'});
+  await dismiss.tap();
+  await expect(tip).toHaveCount(0);
+  await expect(page.locator('.nb-crumbs')).toContainText('Launch playbook for the product team');
+
+  await go({view:'digest'});
+  const digest=page.getByRole('region',{name:'Team summary'});
+  const filter=digest.getByRole('button',{name:'This week',exact:true});
+  await expect(digest.getByRole('heading')).toContainText('Today');
+  if(shot) await page.screenshot({path:shot.replace('Notebook','Digest'),animations:'disabled'});
+  const headingBounds=await digest.getByRole('heading').boundingBox();
+  expect(headingBounds.y).toBeLessThan((await filter.boundingBox()).y);
+  await filter.tap();
+  await expect(filter).toHaveAttribute('aria-pressed','true');
+  await expect(digest.getByRole('heading')).toContainText(/This week/i);
+  await expect(digest.getByRole('button',{name:'Copy digest'})).toBeVisible();
+  await expect(page.locator('[data-tip-view="digest"]')).toHaveCount(0);
+
+  await go({view:'dashboard'});
+  const item=page.getByRole('button',{name:new RegExp(title)});
+  await expect(item).toBeVisible();
+  const titleBox=await item.locator('.t').evaluate(e=>({height:e.getBoundingClientRect().height,lineHeight:parseFloat(getComputedStyle(e).lineHeight),wrap:getComputedStyle(e).whiteSpace}));
+  expect(titleBox.wrap).toBe('normal');
+  expect(titleBox.height).toBeGreaterThan(titleBox.lineHeight*1.5);
+  await expect(page.locator('.insights-page .stat-tile').first()).toHaveCSS('box-shadow','none');
+  if(shot) await page.screenshot({path:shot.replace('Notebook','Insights'),animations:'disabled'});
+  await item.tap();
+  await expect(page.getByRole('dialog',{name:'Task '+title})).toBeVisible();
+  await page.getByRole('button',{name:'Close task'}).tap();
+
+  await go({view:'achievements'});
+  await expect(page.locator('.achievement-summary')).toContainText('Milestones');
+  await expect(page.locator('.journey-overview')).toHaveCSS('box-shadow','none');
+  await expect(page.getByRole('progressbar',{name:'Progress to next level'})).toBeVisible();
+  if(shot) await page.screenshot({path:shot.replace('Notebook','Achievements'),animations:'disabled'});
+
+  await go({view:'plans'});
+  const full=page.locator('.agram-plan-header');
+  await expect(full.getByRole('heading')).toHaveText('A plan for the way you work.');
+  const planColor=await full.evaluate(e=>getComputedStyle(e).backgroundColor);
+  await go({view:'settings'});
+  const compact=page.locator('.agram-plan-header-compact');
+  await expect(compact.getByRole('heading')).toHaveText('Make Agram yours.');
+  await expect(compact).toHaveCSS('background-color',planColor);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+});
+
+test('notebook library opens recent pages directly and writing view keeps edits at 320px', async ({page,request})=>{
+  const { teamHeaders }=await init(page,request);
+  const write=(type,text,attrs)=>({type,...(attrs?{attrs}:{}),content:[{type:'text',text}]});
+  const create=async (title,visibility,cover,icon,pageTitle,blocks)=>{
+    const response=await request.post(base+'/api/notebooks',{headers:teamHeaders,data:{title,visibility,cover,icon,first_page:{title:pageTitle,content:{type:'doc',content:blocks}}}});
+    expect(response.status()).toBe(201);
+    return response.json();
+  };
+  const playbook=await create('Launch playbook','team','ocean','📘','Making the launch feel like Agram',[
+    write('paragraph','A place to collect the decisions that matter: how the story reads, how the product feels, and what we want people to remember.'),
+    write('heading','What we’re keeping',{level:2}),
+    write('paragraph','A calmer home screen, a distinctive Orbit icon family, and the small moments that give Agram its personality.'),
+    write('heading','Next review',{level:2}),
+    write('paragraph','Bring one good example from the phone and one from the desktop.'),
+  ]);
+  await create('Field notes','private','sunset','✏️','Ideas worth keeping',[write('paragraph','Early ideas for the workspace.')]);
+  await create('Design archive','team','forest','🗂️','Decisions and rationale',[write('paragraph','Context for the next design pass.')]);
+  await page.setViewportSize({width:1320,height:860});
+  await page.goto(base+'/app');
+  await page.locator('[data-tour="nav-notebooks"]').click();
+  const library=page.locator('.notebook-library');
+  await expect(library.getByRole('heading',{name:'A place to write.'})).toBeVisible();
+  const filters=library.getByRole('group',{name:'Notebook visibility'});
+  await filters.getByRole('button',{name:/Just me/}).click();
+  await expect(library.getByRole('button',{name:'Open notebook Field notes'})).toBeVisible();
+  await expect(library.getByRole('button',{name:'Open notebook Launch playbook'})).toHaveCount(0);
+  await filters.getByRole('button',{name:/^All/}).click();
+  await library.getByRole('textbox',{name:'Find a notebook…'}).fill('  launch ');
+  await expect(library.locator('.notebook-volume')).toHaveCount(1);
+  await library.getByRole('textbox',{name:'Find a notebook…'}).fill('');
+  await library.getByRole('textbox',{name:'Find a notebook…'}).blur();
+  const shot=process.env.AGRAM_NOTEBOOK_STUDIO;
+  if(shot) await library.screenshot({path:shot.replace('Page','Library'),animations:'disabled'});
+
+  await library.getByRole('button',{name:'Making the launch feel like Agram',exact:true}).click();
+  const desk=page.locator('.notebook-desk');
+  const title=desk.getByRole('textbox',{name:'Page title',exact:true});
+  await expect(title).toHaveValue('Making the launch feel like Agram');
+  await expect(desk.getByRole('heading',{name:'What we’re keeping'})).toBeVisible();
+  if(shot) await page.screenshot({path:shot.replace('Page','Desktop'),animations:'disabled'});
+
+  await page.setViewportSize({width:320,height:825});
+  const writing=desk.getByRole('button',{name:'Writing view'});
+  await desk.getByRole('button',{name:'Contents',exact:true}).tap();
+  const toc=desk.getByRole('navigation',{name:'On this page'});
+  const bounds=await toc.boundingBox();
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x+bounds.width).toBeLessThanOrEqual(321);
+  await desk.getByRole('button',{name:'Contents',exact:true}).tap();
+  await writing.tap();
+  await expect(writing).toHaveAttribute('aria-pressed','true');
+  await expect(desk.locator('.nb-tree')).toBeHidden();
+  await expect(desk.locator('.notebook-page-secondary')).toBeHidden();
+  await expect(desk.getByRole('toolbar',{name:'Formatting'})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+  await title.fill('The launch notes');
+  await expect.poll(async()=>{
+    const r=await request.get(base+'/api/pages/'+playbook.first_page_id,{headers:teamHeaders});
+    return (await r.json()).title;
+  }).toBe('The launch notes');
+  await title.blur();
+  if(shot) await page.screenshot({path:shot,animations:'disabled'});
+  await writing.tap();
+  await expect(writing).toHaveAttribute('aria-pressed','false');
+  await expect(desk.locator('.notebook-page-secondary')).toBeVisible();
+  await expect(title).toHaveValue('The launch notes');
+});
+
+
+test('notebook library and page finder work on a narrow phone', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  const { teamHeaders } = await init(page, request);
+  const api = (path, data) => request.post(base + '/api' + path, { headers: teamHeaders, data });
+  const notebook = await api('/notebooks', {title:'Studio Notes', visibility:'private', first_page:{title:'Launch brief'}});
+  expect(notebook.status()).toBe(201);
+  const {id} = await notebook.json();
+  expect((await api('/notebooks', {title:'Archive',visibility:'private',first_page:{title:'Old notes'}})).status()).toBe(201);
+  expect((await api('/notebooks/'+id+'/pages', {title:'Research findings'})).status()).toBe(201);
+  await page.goto(base+'/app');
+  const nav = page.getByRole('navigation', {name:'Main',exact:true});
+  await nav.getByRole('button',{name:'More',exact:true}).tap();
+  await page.getByRole('dialog').getByRole('button',{name:'Notebooks',exact:true}).tap();
+  const gotIt=page.getByRole('button',{name:'Got it',exact:true});
+  if (await gotIt.count()) await gotIt.tap();
+  const library=page.locator('.notebook-library');
+  await expect(library.getByRole('heading',{name:'Continue writing'})).toBeVisible();
+  await page.getByLabel('Sort notebooks').selectOption('title');
+  await expect(library.locator('.nb-card').first()).toContainText('Archive');
+  await expect(library.locator('.notebook-library-head').getByRole('button',{name:'New notebook'})).toBeVisible();
+  await page.screenshot({path:info.outputPath('Agram - Notebook Library.png'),animations:'disabled'});
+  await library.getByRole('button',{name:'Open notebook Studio Notes'}).tap();
+  await page.getByRole('button',{name:'Show the page list'}).tap();
+  await page.getByRole('searchbox',{name:'Find a page in this notebook'}).fill('research');
+  await expect(page.getByRole('button',{name:'Research findings',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Launch brief',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Research findings',exact:true}).tap();
+  await page.getByRole('button',{name:'Page history',exact:true}).tap();
+  await expect(page.getByRole('dialog',{name:'Page history'})).toContainText('No earlier versions');
+  await expect(page.getByRole('button',{name:'Save checkpoint'})).toHaveCount(0);
+  expect(await page.locator('body').evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(321);
 });

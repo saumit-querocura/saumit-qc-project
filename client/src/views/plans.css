@@ -34,6 +34,22 @@
 }
 .pl-hero-content { min-width:0; }
 .pl-eyebrow,.pl-section-kicker { display:block; font-size:calc(.72rem * var(--fs,1)); font-weight:800; letter-spacing:.12em; }
+.agram-plan-header {
+  --pl-hero:#10243f; --pl-hero-text:#fff9ef; --pl-hero-muted:#d8e5f3; --pl-gold:#efd9a6; --pl-serif:"Lora", Georgia, serif;
+  border-color:#516581;
+}
+.agram-plan-header .pl-offer-panel { border-color:#7386a1; }
+.agram-plan-header-compact {
+  min-height:0; grid-template-columns:minmax(0,1fr) auto; padding:clamp(13px,2.6vw,23px);
+  gap:13px; border-radius:12px;
+}
+.agram-plan-header-compact:not(:has(.pl-offer-panel)) { grid-template-columns:minmax(0,1fr); }
+.agram-plan-header-compact h3 {
+  margin:5px 0; font:700 calc(clamp(1.4rem,3vw,2.1rem) * var(--fs,1))/1.15 var(--pl-serif);
+}
+.agram-plan-header-compact .pl-offer-panel { padding:9px 12px; }
+.agram-plan-header-compact .pl-offer-panel > strong { font-size:calc(1.25rem * var(--fs,1)); }
+@media(max-width:600px) { .agram-plan-header-compact { grid-template-columns:minmax(0,1fr); } }
 .pl-eyebrow { color:var(--pl-gold); }
 .pl-hero h2 { margin:13px 0 11px; font:700 calc(clamp(2.35rem,4.6vw,4.7rem) * var(--fs,1))/1.04 var(--pl-serif); letter-spacing:-.044em; max-width:16ch; }
 .pl-hero p { margin:0; max-width:50ch; color:var(--pl-hero-muted); font-size:calc(.98rem * var(--fs,1)); line-height:1.55; }

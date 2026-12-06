@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { fmtMinutes } from '../lib.js';
 import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
@@ -12,17 +12,22 @@ export default function Digest() {
   const { api, me, users, subscribe, toast, team } = useStore();
   const [period, setPeriod] = useState(() => { try { return localStorage.getItem('qc.digest.period') || 'today'; } catch { return 'today'; } });
   const [d, setD] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const sequence = useRef(0);
   const [standupFor, setStandupFor] = useState(me.id);
   const [su, setSu] = useState(null);
 
   const load = useCallback(() => {
-    api(`/digest?period=${period}`).then(setD).catch(() => {});
+    const request = ++sequence.current;
+    setFailed(false);
+    api(`/digest?period=${period}`).then(data=>{ if(request===sequence.current) setD(data); })
+      .catch(()=>{ if(request===sequence.current) setFailed(true); });
   }, [api, period]);
   const loadStandup = useCallback(() => {
     api(`/digest/standup?user=${standupFor}`).then(setSu).catch(() => {});
   }, [api, standupFor]);
 
-  useEffect(() => { setD(null); load(); try { localStorage.setItem('qc.digest.period', period); } catch { /* ignore */ } }, [load, period]);
+  useEffect(() => { setD(null); load(); try { localStorage.setItem('qc.digest.period', period); } catch { /* ignore */ } return () => { sequence.current++; }; }, [load, period]);
   useEffect(() => { loadStandup(); }, [loadStandup]);
   useEffect(() => {
     let t;
@@ -42,34 +47,31 @@ export default function Digest() {
   ].join('\n');
 
   return (
-    <div className="content">
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 16, flexWrap: 'wrap' }}>
-        <div className="seg">
-          {PERIODS.map(([k, l]) => <button key={k} className={period === k ? 'on' : ''} onClick={() => setPeriod(k)}>{l}</button>)}
+    <div className="content digest-page">
+      <section className="digest-overview" aria-label="Team summary">
+        <div className="digest-hero-text">
+          <small>TEAM DIGEST{d ? ` · ${d.label}` : ''}</small>
+          {d ? <><h2>{d.headline}</h2><ul>{d.summary.map((line,i)=><li key={i}>{line}</li>)}</ul></> :
+            <h2>{failed ? 'Couldn’t load this digest' : 'Preparing your team digest…'}</h2>}
+          {failed && <div role="alert">{d ? 'Showing the last loaded summary.' : ''} <button className="btn sm" onClick={load}>Try again</button></div>}
         </div>
-        <span className="hint"><Icon name="lock" size={12} /> Generated on your team server. Nothing is sent outside.</span>
-        <span style={{ flex: 1 }} />
-        {d && <button className="btn sm" onClick={() => copy(digestText, 'Digest')}><Icon name="checklist" size={13} /> Copy digest</button>}
-      </div>
-
-      {!d ? <div className="skeleton-list" style={{ maxWidth: 'none' }}>{[0, 1].map((i) => <div key={i} className="skeleton" style={{ height: i ? 260 : 200 }} />)}</div> : (
-        <>
-          <div className="panel digest-hero">
-            <div className="digest-hero-text">
-              <small>{d.label}</small>
-              <h2>{d.headline}</h2>
-              <ul>{d.summary.map((l, i) => <li key={i}>{l}</li>)}</ul>
-            </div>
-            <div className="digest-kpis">
-              <Kpi label="Completed" value={d.counts.completed} color="var(--teal)" />
-              <Kpi label="New" value={d.counts.created} color="var(--violet)" />
-              <Kpi label="To review" value={d.counts.to_review} color="var(--st-review)" />
-              <Kpi label="Overdue" value={d.counts.overdue} color={d.counts.overdue ? 'var(--coral)' : undefined} />
-              <Kpi label="Comments" value={d.counts.comments} />
-              <Kpi label="Tracked" value={fmtMinutes(d.counts.minutes)} />
-            </div>
+        <div className="digest-controls">
+          <div className="seg" role="group" aria-label="Digest period">
+            {PERIODS.map(([key,label])=><button key={key} type="button" aria-pressed={period===key} className={period===key?'on':''} onClick={()=>setPeriod(key)}>{label}</button>)}
           </div>
-
+          {d && <button className="btn sm ghost" onClick={()=>copy(digestText,'Digest')}><Icon name="copy" size={15} /> Copy digest</button>}
+        </div>
+        {d && <div className="digest-kpis">
+          <Kpi label="Completed" value={d.counts.completed} />
+          <Kpi label="New" value={d.counts.created} />
+          <Kpi label="To review" value={d.counts.to_review} />
+          <Kpi label="Overdue" value={d.counts.overdue} important={d.counts.overdue > 0} />
+          <Kpi label="Comments" value={d.counts.comments} />
+          <Kpi label="Tracked" value={fmtMinutes(d.counts.minutes)} />
+        </div>}
+      </section>
+      {d && (
+        <>
           <div className="grid-2">
             <TaskListPanel title="Completed" icon="check" tasks={d.completed} empty="Nothing completed in this period yet." showDone />
             <div style={{ display: 'grid', gap: 18, alignContent: 'start' }}>
@@ -112,12 +114,13 @@ export default function Digest() {
           </div>
         </>
       )}
+      <p className="digest-privacy hint"><Icon name="lock" size={14} /> Generated on your team server. Nothing is sent outside.</p>
     </div>
   );
 }
 
-function Kpi({ label, value, color }) {
-  return <div className="kpi"><b style={color ? { color } : null}>{value}</b><small>{label}</small></div>;
+function Kpi({ label, value, important }) {
+  return <div className="kpi" data-attention={important || undefined}><b>{value}</b><small>{label}</small></div>;
 }
 
 function TaskListPanel({ title, icon, tasks, empty, tone, badge, showDone }) {
@@ -127,13 +130,13 @@ function TaskListPanel({ title, icon, tasks, empty, tone, badge, showDone }) {
       <div className="panel-h"><h3 style={{ display: 'flex', gap: 8, alignItems: 'center' }}><Icon name={icon} size={15} style={tone ? { color: tone } : null} />{title}</h3><span className="hint">{tasks.length}</span></div>
       <div className="panel-b" style={{ paddingTop: 4, paddingBottom: 4, maxHeight: 340, overflowY: 'auto' }}>
         {tasks.map((t) => (
-          <div key={t.id} className="mini-task" onClick={() => setOpenTaskId(t.id)}>
+          <button type="button" key={t.id} className="mini-task digest-task" onClick={() => setOpenTaskId(t.id)}>
             <PriorityBadge priority={t.priority} showLabel={false} />
             <span className="t" style={showDone ? { color: 'var(--ink)' } : null}>{t.title}</span>
             {badge && badge(t) && <span className={`chip ${/Overdue|Blocked/.test(badge(t)) ? 'overdue' : 'soon'}`}>{badge(t)}</span>}
             {!showDone && <DueChip task={t} />} <TaskRiskBadge task={t} />
             <span className="avatar-stack">{t.assignee_ids.slice(0, 2).map((u) => <Avatar key={u} user={users[u]} size={20} />)}</span>
-          </div>
+          </button>
         ))}
         {!tasks.length && empty && <div className="hint" style={{ padding: '12px 0' }}>{empty}</div>}
       </div>

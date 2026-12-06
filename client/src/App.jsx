@@ -31,6 +31,7 @@ import Messages from './views/Messages.jsx';
 import Files from './views/Files.jsx';
 import Notebooks from './views/Notebooks.jsx';
 import Events from './views/Events.jsx';
+import DecisionTrail from './views/DecisionTrail.jsx';
 import { NeedsTwoFactor, VerifyEmail } from './components/Security.jsx';
 import { CallLayer } from './components/Calls.jsx';
 import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx';
@@ -74,7 +75,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   const { route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, me, team, users, projects, views, connected } = useStore();
   const [quickAdd, setQuickAdd] = useState(null);
   const [eventDraft, setEventDraft] = useState(null);
-  const openEvent = useCallback((text = '') => { setQuickAdd(null); setEventDraft({ text, key: Date.now() }); setRoute({ view: 'events' }); }, [setRoute]);
+  const openEvent = useCallback((text = '', source = null) => { setQuickAdd(null); setEventDraft({ text, source, teamId: team.id }); setRoute({ view: 'events' }); }, [setRoute, team.id]);
   const [palette, setPalette] = useState(false);
   const paletteOpener = useRef(null);
   const navSequence = useRef(0);
@@ -176,6 +177,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
     saved: [views[route.id]?.name, views[route.id]?.shared ? 'Shared view' : 'Your saved view'],
     all: ['Team board', 'Every task across the team'],
     inbox: ['Inbox', 'Assignments, mentions and updates'],
+    decisions: ['Decision trail', 'Your private follow-up list'],
     achievements: ['Achievements', 'Your milestones and progress'],
     declined: ['Declined tasks', 'Assignments your team could not take'],
     archived: ['Archived tasks', 'Tasks kept for reference'],
@@ -195,13 +197,14 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   const projectTab = route.tab || 'tasks';
   const foldlingsSuspended = !!(openTaskId || focusTaskId || quickAdd || palette || projectModal || shortcuts || help);
   const foldlingRoom = route.view === 'notebooks' && (route.id || route.page) ? null : route.view;
-  const useRoomPerch = wideFoldlings && foldlingRoom !== 'home' && canWanderIn(foldlingRoom);
+  const useRoomPerch = wideFoldlings && !['home', 'all', 'messages'].includes(foldlingRoom) && canWanderIn(foldlingRoom);
   const roomNook = ['team', 'digest', 'archived', 'declined', 'person', 'saved'].includes(foldlingRoom) ? foldlingRoom + '-margin' : null;
   if (route.view === 'project' && projects[route.id] && projectTab === 'overview') body = <ProjectOverview project={projects[route.id]} onQuickAdd={openQuickAdd} />;
   else if (scope) body = <TasksView key={scope.key} scope={scope} defaultView={route.view === 'my' ? 'list' : 'board'} defaultGroup={route.view === 'my' || route.view === 'person' ? 'due' : 'status'} onQuickAdd={(p) => openQuickAdd({ ...scopePreset(route, me), ...p })} />;
   else if (route.view === 'inbox') body = <Inbox />;
-  else if (route.view === 'messages') body = <Messages drafts={chatDrafts.current} />;
-  else if (route.view === 'events') body = <Events draft={eventDraft} onDraftUsed={() => setEventDraft(null)} />;
+  else if (route.view === 'decisions') body = <DecisionTrail key={team.id} />;
+  else if (route.view === 'messages') body = <Messages drafts={chatDrafts.current} onQuickAdd={openQuickAdd} onEvent={openEvent} />;
+  else if (route.view === 'events') body = <Events key={team.id} draft={eventDraft?.teamId === team.id ? eventDraft : null} onDraftUsed={() => setEventDraft(null)} />;
   else if (route.view === 'files') body = <Files />;
   else if (route.view === 'notebooks') body = <Notebooks />;
   else if (route.view === 'team') body = <Team onQuickAdd={openQuickAdd} />;
@@ -214,7 +217,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   else if (route.view === 'archived') body = <TaskCollection kind="archived" />;
   else if (route.view === 'delegated') body = <Delegated onQuickAdd={openQuickAdd} />;
   else if (route.view === 'myday') body = <MyDay />;
-  else body = <Home onQuickAdd={openQuickAdd} foldlingsSuspended={foldlingsSuspended} />;
+  else body = <Home onQuickAdd={openQuickAdd} foldlingsSuspended={foldlingsSuspended} theme={theme} />;
 
   return (
     <div className="app workspace-shell">
@@ -266,7 +269,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       </main>
       {openTaskId && !focusTaskId && <TaskDrawer key={openTaskId} id={openTaskId} onClose={() => setOpenTaskId(null)} />}
       {focusTaskId && <FocusMode key={focusTaskId} id={focusTaskId} onClose={() => setFocusTaskId(null)} />}
-      {quickAdd && <QuickAdd preset={quickAdd} onClose={() => setQuickAdd(null)} onEvent={openEvent} />}
+      {quickAdd && (!quickAdd.source || quickAdd.teamId === team.id) && <QuickAdd preset={quickAdd} onClose={() => setQuickAdd(null)} onEvent={openEvent} />}
       {palette && <CommandPalette key={team.id} onClose={closeSearch} onQuickAdd={openQuickAdd} toggleTheme={toggleTheme} />}
       {projectModal && <ProjectModal project={projectModal.id ? projectModal : null} onClose={() => setProjectModal(null)} />}
       {shortcuts && <ShortcutsSheet onClose={() => setShortcuts(false)} />}
@@ -283,8 +286,8 @@ function Shell({ theme, setTheme, accent, setAccent }) {
 
 const PHONE_SECTIONS = [
   ['Workspace', [['inbox', 'inbox', 'Inbox'], ['events', 'calendar', 'Events'], ['all', 'board', 'Team board'], ['team', 'team', 'People']]],
-  ['Your work', [['myday', 'sun', 'My Day'], ['delegated', 'sub', 'Delegated'], ['declined', 'inbox', 'Declined tasks'], ['archived', 'archive', 'Archived tasks'], ['achievements', 'star', 'Achievements']]],
-  ['Team tools', [['notebooks', 'book', 'Notebooks'], ['files', 'paperclip', 'Files'], ['digest', 'activity', 'Digest'], ['dashboard', 'flag', 'Insights']]],
+  ['Your work', [['myday', 'sun', 'My Day'], ['delegated', 'sub', 'Delegated'], ['declined', 'declined', 'Declined tasks'], ['archived', 'archive', 'Archived tasks'], ['achievements', 'star', 'Achievements']]],
+  ['Team tools', [['notebooks', 'book', 'Notebooks'], ['files', 'files', 'Files'], ['digest', 'activity', 'Digest'], ['dashboard', 'insights', 'Insights']]],
 ];
 
 /** Phone controls, using the same routes, permissions and theme as the desktop rail. */
@@ -323,7 +326,7 @@ function TabBar({ onNewTask, onNewEvent }) {
         {tab('home', 'home', 'Home')}
         {tab('messages', 'chat', 'Messages', chatUnread)}
         <button className="add" onClick={(e) => show(e, 'create')} aria-label="Create" aria-haspopup="dialog" aria-expanded={sheet === 'create'}><span className="plus"><Icon name="plus" size={22} stroke={2.4} /></span></button>
-        {tab('my', 'user', 'My work')}
+        {tab('my', 'work', 'My work')}
         <button aria-haspopup="dialog" aria-expanded={sheet === 'more'} className={moreActive ? 'on' : ''} onClick={(e) => show(e, 'more')}><span className="phone-tab-icon"><Icon name="more" size={20} /></span><span className="phone-tab-label">More</span>{badge(unread)}</button>
       </nav>
       {sheet && <Modal title={sheet === 'create' ? 'Create' : 'Explore workspace'} onClose={close}
@@ -345,7 +348,7 @@ function TabBar({ onNewTask, onNewEvent }) {
             <button onClick={() => go('settings')}><Icon name="settings" size={18} /><span>Settings</span></button>
             <button aria-current={route.view === 'plans' ? 'page' : undefined} onClick={() => go('plans')}><Icon name="tag" size={18} /><span>Plans &amp; access</span></button>
             <button onClick={() => { close(false); window.dispatchEvent(new Event('qc:help')); }}><Icon name="help" size={18} /><span>Help</span></button>
-            <a href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Agram website ↗</a>
+            <a href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer"><Icon name="external" size={18} /><span>Agram website</span></a>
           </div></section>
         </div>}
       </Modal>}
@@ -415,10 +418,21 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
     return m;
   }, [taskList]);
   const [showArchived, setShowArchived] = useState(false);
+  const [showTools, setShowTools] = useState(() => {
+    try { return localStorage.getItem('qc.sidebar.extra.' + me.id) === '1'; } catch { return false; }
+  });
+  useEffect(() => {
+    if (['declined', 'archived', 'digest', 'achievements'].includes(route.view)) setShowTools(true);
+  }, [route.view]);
+  const toggleTools = () => {
+    const next = !showTools;
+    setShowTools(next);
+    try { localStorage.setItem('qc.sidebar.extra.' + me.id, next ? '1' : '0'); } catch { /* Storage unavailable */ }
+  };
   const ADV = ['delegated', 'digest', 'dashboard'];
   const item = (view, icon, label, count, hot) => (
     <button className={`nav-item ${route.view === view ? 'active' : ''} ${ADV.includes(view) ? 'adv' : ''}`} aria-current={route.view === view ? 'page' : undefined} data-tour={`nav-${view}`} onClick={() => setRoute({ view })}>
-      <Icon name={icon} size={16} /> {label}
+      <Icon name={icon} size={16} /> <span className="nav-label">{label}</span>
       {count > 0 && <span className={`count ${hot ? 'hot' : ''}`}>{count}</span>}
     </button>
   );
@@ -440,25 +454,21 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
 
         <div className="nav-section">My work</div>
         {item('myday', 'sun', 'My Day')}
-        {item('my', 'user', 'My work', myOpen)}
+        {item('my', 'work', 'My work', myOpen)}
         {item('delegated', 'sub', 'Delegated', delegatedWaiting)}
-        {item('declined', 'inbox', 'Declined tasks')}
-        {workspacePlan?.capabilities?.journey !== false && item('achievements', 'star', 'Achievements')}
 
         <div className="nav-section">Team</div>
         {item('all', 'board', 'Team board')}
         {item('notebooks', 'book', 'Notebooks')}
-        {item('files', 'paperclip', 'Files')}
-        {item('archived', 'archive', 'Archived tasks')}
-        {item('digest', 'activity', 'Digest')}
-        {item('dashboard', 'flag', 'Insights')}
+        {item('files', 'files', 'Files')}
+        {item('dashboard', 'insights', 'Insights')}
         {item('team', 'team', 'People')}
 
         {viewList.length > 0 && (
           <div className="adv">
             <div className="nav-section">Views</div>
             {viewList.map((v) => (
-              <button key={v.id} className={`nav-item ${route.view === 'saved' && route.id === v.id ? 'active' : ''}`} onClick={() => setRoute({ view: 'saved', id: v.id })}>
+              <button key={v.id} className={`nav-item ${route.view === 'saved' && route.id === v.id ? 'active' : ''}`} aria-current={route.view === 'saved' && route.id === v.id ? 'page' : undefined} onClick={() => setRoute({ view: 'saved', id: v.id })}>
                 <Icon name={v.shared ? 'team' : 'star'} size={15} /> <span className="nav-label">{v.name}</span>
               </button>
             ))}
@@ -471,7 +481,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
         </div>
         {active.map((p) => (
           <button key={p.id} className={`nav-item ${route.view === 'project' && route.id === p.id ? 'active' : ''}`} onClick={() => setRoute({ view: 'project', id: p.id })}
-            onDoubleClick={() => canManage && onEditProject(p)}>
+            aria-current={route.view === 'project' && route.id === p.id ? 'page' : undefined} onDoubleClick={() => canManage && onEditProject(p)}>
             <i className="dot" style={{ background: p.color }} /> <span className="nav-label">{p.name}</span>
             {projectCounts[p.id] > 0 && <span className="count">{projectCounts[p.id]}</span>}
           </button>
@@ -490,7 +500,17 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
           </>
         )}
 
-        <a className="nav-item website-link" href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Visit Agram website <span aria-hidden="true">↗</span></a>
+        <button type="button" className="nav-item sidebar-tools-toggle" onClick={toggleTools}
+          aria-expanded={showTools} aria-controls="workspace-extra-links">
+          <Icon name="more" size={16} /> <span className="nav-label">More tools</span><Icon name="chevron" size={13} />
+        </button>
+        <div id="workspace-extra-links" className="sidebar-extra-links" hidden={!showTools}>
+          {item('declined', 'declined', 'Declined tasks')}
+          {item('archived', 'archive', 'Archived tasks')}
+          {item('digest', 'activity', 'Digest')}
+          {workspacePlan?.capabilities?.journey !== false && item('achievements', 'star', 'Achievements')}
+        </div>
+        <a className="nav-item website-link" href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Visit Agram website <Icon name="external" size={14} /></a>
       </nav>
       <div className="sidebar-foot">
         <button type="button" className="sidebar-settings" aria-current={route.view === 'settings' ? 'page' : undefined}

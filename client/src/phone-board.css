@@ -88,7 +88,6 @@
     padding: 8px 9px 10px;
     gap: 8px;
   }
-  .board .board-empty-desktop { display: none; }
   .board .board-empty-phone { display: inline; }
   .workspace-shell .task-board-view .board .card {
     min-width: 0;

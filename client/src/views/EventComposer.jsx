@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useRef } from 'react';
+import { MessageSourceNotice } from '../components/MessageSource.jsx';
 import { Icon } from '../components/ui.jsx';
 import { toTeamInstant } from '../smart-schedule.js';
 import './event-composer.css';
@@ -18,7 +19,7 @@ function formatWallTime(instant, timeZone) {
 }
 
 export function EventComposer({ event, canEdit, timeZone, people, me, smartText, updateSmartText, conflicts,
-  close, save, remove, respond, update, busy, saveError }) {
+  close, save, remove, respond, update, busy, saveError, messageSource, onCopyMessage }) {
   const heading = useRef(null);
   useEffect(() => {
     const trigger = document.activeElement;
@@ -28,7 +29,7 @@ export function EventComposer({ event, canEdit, timeZone, people, me, smartText,
       else document.querySelector('.events-schedule-trigger')?.focus({ preventScroll: true });
     };
   }, []);
-  const title = event.id ? canEdit ? 'Edit event' : 'Event details' : 'Schedule event';
+  const title = event.id ? canEdit ? 'Edit event' : 'Event details' : messageSource ? 'Schedule event from message' : 'Schedule event';
   const start = instantOf(event.starts_at, timeZone);
   const end = instantOf(event.ends_at, timeZone);
   const goodTime = start && end && end > start && event.ends_at > event.starts_at;
@@ -36,6 +37,9 @@ export function EventComposer({ event, canEdit, timeZone, people, me, smartText,
   const reminders = event.reminder_minutes || [];
   const attendees = event.attendee_ids || [];
   const teammates = people.filter((u) => u.active && u.id !== me.id);
+  const invitees = attendees.map(id => people.find(person => person.id === id)?.name || 'Former teammate');
+  const peopleSummary = !invitees.length ? 'No guests yet'
+    : invitees.slice(0, 2).join(', ') + (invitees.length > 2 ? ` +${invitees.length - 2}` : '');
   const onKeyDown = (e) => {
     if (e.key === 'Escape') { e.stopPropagation(); if (!busy) close(); return; }
     if (e.key !== 'Tab') return;
@@ -58,17 +62,13 @@ export function EventComposer({ event, canEdit, timeZone, people, me, smartText,
       <form className="event-compose-form" aria-label={title} aria-busy={busy} onSubmit={save}>
         <header className="event-compose-head">
           <span className="event-compose-mark"><Icon name="calendar" size={25} /></span>
-          <div><p>TEAM CALENDAR</p><h2 id="event-composer-title" ref={heading} tabIndex={-1}>{title}</h2></div>
+          <div><p>Team calendar</p><h2 id="event-composer-title" ref={heading} tabIndex={-1}>{title}</h2></div>
           <button type="button" className="event-compose-dismiss" aria-label="Close event editor" disabled={busy} onClick={close}><Icon name="close" size={18} /></button>
         </header>
         <div className="event-compose-body">
           <fieldset className="events-fields" disabled={!canEdit || busy}>
-            {!event.id && <div className="event-compose-smart">
-              <label htmlFor="event-smart-draft"><Icon name="sparkle" size={16} /> Describe it naturally</label>
-              <input id="event-smart-draft" aria-describedby="event-smart-hint" value={smartText} placeholder="Team sync tomorrow from 3pm to 4pm" onChange={(e) => updateSmartText(e.target.value)} />
-              <p id="event-smart-hint" className="event-compose-note">{smartText && !goodTime ? 'Try including a start time, or set the dates and times below.' : 'Agram fills in the title and times for you to review. A start time alone sets a one-hour event.'}</p>
-            </div>}
-            <label className="event-compose-field">Title<input required maxLength={200} placeholder="Add an event title" value={event.title} onChange={(e) => update({ title: e.target.value })} /></label>
+            {messageSource && <MessageSourceNotice source={messageSource} onCopy={onCopyMessage} />}
+            <label className="event-compose-field event-compose-title-field">Title<input required maxLength={200} placeholder="Add an event title" value={event.title} onChange={(e) => update({ title: e.target.value })} /></label>
             <fieldset className="event-compose-panel">
               <legend><Icon name="clock" size={16} /> Date & time</legend>
               <div className="event-compose-time">
@@ -81,6 +81,14 @@ export function EventComposer({ event, canEdit, timeZone, people, me, smartText,
                 {PRESETS.map((mins) => <button type="button" key={mins} disabled={!start || formatWallTime(new Date(start.getTime() + mins * 60000), timeZone) <= event.starts_at} aria-label={`Set duration to ${mins} minutes`} aria-pressed={duration === mins} onClick={() => applyDuration(mins)}>{durationLabel(mins)}</button>)}
               </div>}
             </fieldset>
+            {!event.id && <details className="event-compose-options event-compose-natural" open={Boolean(smartText) || undefined}>
+              <summary><Icon name="sparkle" size={17} /><span><strong>Use a scheduling phrase</strong><small>Fill the title and time from a sentence</small></span><Icon name="down" size={15} /></summary>
+              <div className="event-compose-options-body event-compose-smart">
+                <label htmlFor="event-smart-draft">Describe it naturally</label>
+                <input id="event-smart-draft" aria-describedby="event-smart-hint" value={smartText} placeholder="Team sync tomorrow from 3pm to 4pm" onChange={(e) => updateSmartText(e.target.value)} />
+                <p id="event-smart-hint" className="event-compose-note">{smartText && !goodTime ? 'Include a start time, or enter the dates and times above.' : 'Review the result before saving. A start time alone sets a one-hour event.'}</p>
+              </div>
+            </details>}
             {conflicts.length > 0 && <div className="events-warning" role="status"><b>Time clash:</b> {conflicts.slice(0, 3).map((c) => c.label).join(', ')}{conflicts.length > 3 ? ` and ${conflicts.length - 3} more` : ''}. You can still save this event.</div>}
             <details className="event-compose-options" open={!canEdit || undefined}>
               <summary><Icon name="file" size={17} /><span><strong>Location & details</strong><small>{event.location || (event.description ? 'Notes added' : 'Add a place, meeting link or notes')}</small></span><Icon name="down" size={15} /></summary>
@@ -89,8 +97,8 @@ export function EventComposer({ event, canEdit, timeZone, people, me, smartText,
                 <label className="event-compose-field">Details<textarea rows={3} maxLength={4000} placeholder="Agenda or notes for attendees" value={event.description} onChange={(e) => update({ description: e.target.value })} /></label>
               </div>
             </details>
-            <details className="event-compose-options" open={!canEdit || undefined}>
-              <summary><Icon name="team" size={17} /><span><strong>People & reminders</strong><small>{attendees.length} invited · {reminders.length} {reminders.length === 1 ? 'reminder' : 'reminders'}</small></span><Icon name="down" size={15} /></summary>
+            <details className="event-compose-options" open={Boolean(messageSource) || !canEdit || undefined}>
+              <summary><Icon name="team" size={17} /><span><strong>People & reminders</strong><small>{peopleSummary} · {reminders.length} {reminders.length === 1 ? 'reminder' : 'reminders'}</small></span><Icon name="down" size={15} /></summary>
               <div className="event-compose-options-body">
                 {canEdit && <fieldset className="event-compose-panel"><legend>Invite teammates</legend>
                   {teammates.length ? <div className="event-compose-checks">{teammates.map((u) => <label key={u.id}><input type="checkbox" checked={attendees.includes(u.id)} onChange={(e) => toggle('attendee_ids', attendees, u.id, e.target.checked)} />{u.name}</label>)}</div> : <p className="event-compose-note">No other teammates are available to invite.</p>}
