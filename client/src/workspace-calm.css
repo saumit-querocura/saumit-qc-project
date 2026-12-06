@@ -183,3 +183,47 @@
 }
 .home-companions .home-folling-line { justify-content: flex-start; gap: 3px 10px; }
 .home-companions .home-folling-line > .home-folling-nook { margin-inline-start: 0; }
+
+/* Keep operational destinations pinned; reference tools remain one step away. */
+.workspace-shell .sidebar .sidebar-tools-toggle {
+  margin-block: 12px 4px;
+  border-block-start: 1px solid var(--rail-rule);
+  border-radius: 0;
+  padding-block-start: 10px;
+  font-weight: 650;
+}
+.sidebar-tools-toggle > svg:last-child { margin-inline-start: auto; transition: transform .15s ease; }
+.sidebar-tools-toggle[aria-expanded='true'] > svg:last-child { transform: rotate(90deg); }
+.sidebar-extra-links { margin-inline-start: 16px; border-inline-start: 1px solid var(--rail-rule); }
+.sidebar-extra-links[hidden] { display: none; }
+.workspace-shell .sidebar .website-link { margin-block-start: 6px; }
+
+.home-activity { min-width: 0; }
+.home-activity-detail { border-block-start: 1px solid var(--app-rule); margin-block-start: 12px; padding-block-start: 4px; }
+.home-activity-detail summary {
+  min-height: 39px; display: flex; align-items: center; gap: 8px;
+  color: var(--text); font-weight: 720; cursor: pointer; list-style: none;
+}
+.home-activity-detail summary::-webkit-details-marker { display: none; }
+.home-activity-detail summary::after {
+  content: ''; width: 7px; height: 7px; flex: none; margin-inline: auto 3px;
+  border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg);
+}
+.home-activity-detail[open] summary::after { transform: rotate(135deg); }
+.home-activity-detail summary span, .home-activity-links span { font-size: .84em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.home-activity-list { list-style: none; margin: 0; padding: 0; }
+.home-activity-list button {
+  width: 100%; display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center;
+  text-align: start; padding: 7px 4px; min-height: 44px; gap: 8px;
+  color: var(--text); background: transparent; border: 0; border-block-start: 1px solid var(--app-rule);
+}
+.home-activity-list button:hover { background: var(--app-recess); }
+.home-activity-list button strong { overflow-wrap: anywhere; }
+.home-activity-list button small { display: block; color: var(--muted); font-weight: 500; }
+.home-week-comparison { margin: 0; }
+.home-week-comparison div { display: flex; justify-content: space-between; gap: 10px; padding-block: 4px; }
+.home-week-comparison dd { margin: 0; font-weight: 700; }
+.home-activity-links { display: flex; flex-wrap: wrap; gap: 5px 10px; border-block-start: 1px solid var(--app-rule); margin-block-start: 12px; padding-block-start: 8px; }
+.home-activity-links .btn { min-height: 36px; padding-inline: 3px; color: var(--accent); white-space: normal; text-align: start; }
+@media (max-width: 820px) { .home-activity-detail summary, .home-activity-links .btn { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .sidebar-tools-toggle > svg:last-child { transition: none; } }

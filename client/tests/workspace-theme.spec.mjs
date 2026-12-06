@@ -85,6 +85,18 @@ for (const mode of ['light', 'dark']) {
       await navigation.evaluate(el => { el.scrollTop = el.scrollHeight; });
       expect((await footer.boundingBox()).y).toBe(before.y);
       await navigation.evaluate(el => { el.scrollTop = 0; });
+      const more = navigation.getByRole('button', { name: 'More tools' });
+      await expect(more).toHaveAttribute('aria-expanded','false');
+      await expect(navigation.getByRole('button', {name:'Archived tasks'})).toHaveCount(0);
+      await more.press('Enter');
+      await expect(navigation.getByRole('button', {name:'Archived tasks'})).toBeVisible();
+      await page.reload();
+      await expect(more).toHaveAttribute('aria-expanded','true');
+      await more.click();
+      await page.locator('.home-activity').getByRole('button', {name:'Team digest'}).click();
+      await expect(more).toHaveAttribute('aria-expanded','true');
+      await expect(navigation.getByRole('button', {name:'Digest', exact:true})).toHaveAttribute('aria-current','page');
+      await navigation.getByRole('button', {name:'Home', exact:true}).click();
     }
     await page.screenshot({path:info.outputPath('Agram-workspace-'+mode+'.png'),animations:'disabled'});
     const go = async (label) => {
@@ -230,6 +242,10 @@ for (const mode of ['light', 'dark']) {
     await go('Home');
     await page.locator('.focus-list').getByRole('button',{name:'Mark done',exact:true}).first().click();
     await expect(page.getByRole('progressbar',{name:'Daily progress'})).toHaveAttribute('value','1');
+    const activity = page.getByRole('region', {name:'Activity', exact:true});
+    await expect(activity).toHaveCount(1);
+    await activity.getByText('Progress today', {exact:false}).click();
+    await expect(activity.getByRole('button', {name:/Review the launch brief/})).toBeVisible();
     expect(errors).toEqual([]);
     await page.reload();
     await expect(page.locator('.home-hero')).toBeVisible();

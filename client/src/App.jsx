@@ -415,10 +415,21 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
     return m;
   }, [taskList]);
   const [showArchived, setShowArchived] = useState(false);
+  const [showTools, setShowTools] = useState(() => {
+    try { return localStorage.getItem('qc.sidebar.extra.' + me.id) === '1'; } catch { return false; }
+  });
+  useEffect(() => {
+    if (['declined', 'archived', 'digest', 'achievements'].includes(route.view)) setShowTools(true);
+  }, [route.view]);
+  const toggleTools = () => {
+    const next = !showTools;
+    setShowTools(next);
+    try { localStorage.setItem('qc.sidebar.extra.' + me.id, next ? '1' : '0'); } catch { /* Storage unavailable */ }
+  };
   const ADV = ['delegated', 'digest', 'dashboard'];
   const item = (view, icon, label, count, hot) => (
     <button className={`nav-item ${route.view === view ? 'active' : ''} ${ADV.includes(view) ? 'adv' : ''}`} aria-current={route.view === view ? 'page' : undefined} data-tour={`nav-${view}`} onClick={() => setRoute({ view })}>
-      <Icon name={icon} size={16} /> {label}
+      <Icon name={icon} size={16} /> <span className="nav-label">{label}</span>
       {count > 0 && <span className={`count ${hot ? 'hot' : ''}`}>{count}</span>}
     </button>
   );
@@ -442,15 +453,11 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
         {item('myday', 'sun', 'My Day')}
         {item('my', 'user', 'My work', myOpen)}
         {item('delegated', 'sub', 'Delegated', delegatedWaiting)}
-        {item('declined', 'inbox', 'Declined tasks')}
-        {workspacePlan?.capabilities?.journey !== false && item('achievements', 'star', 'Achievements')}
 
         <div className="nav-section">Team</div>
         {item('all', 'board', 'Team board')}
         {item('notebooks', 'book', 'Notebooks')}
         {item('files', 'paperclip', 'Files')}
-        {item('archived', 'archive', 'Archived tasks')}
-        {item('digest', 'activity', 'Digest')}
         {item('dashboard', 'flag', 'Insights')}
         {item('team', 'team', 'People')}
 
@@ -458,7 +465,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
           <div className="adv">
             <div className="nav-section">Views</div>
             {viewList.map((v) => (
-              <button key={v.id} className={`nav-item ${route.view === 'saved' && route.id === v.id ? 'active' : ''}`} onClick={() => setRoute({ view: 'saved', id: v.id })}>
+              <button key={v.id} className={`nav-item ${route.view === 'saved' && route.id === v.id ? 'active' : ''}`} aria-current={route.view === 'saved' && route.id === v.id ? 'page' : undefined} onClick={() => setRoute({ view: 'saved', id: v.id })}>
                 <Icon name={v.shared ? 'team' : 'star'} size={15} /> <span className="nav-label">{v.name}</span>
               </button>
             ))}
@@ -471,7 +478,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
         </div>
         {active.map((p) => (
           <button key={p.id} className={`nav-item ${route.view === 'project' && route.id === p.id ? 'active' : ''}`} onClick={() => setRoute({ view: 'project', id: p.id })}
-            onDoubleClick={() => canManage && onEditProject(p)}>
+            aria-current={route.view === 'project' && route.id === p.id ? 'page' : undefined} onDoubleClick={() => canManage && onEditProject(p)}>
             <i className="dot" style={{ background: p.color }} /> <span className="nav-label">{p.name}</span>
             {projectCounts[p.id] > 0 && <span className="count">{projectCounts[p.id]}</span>}
           </button>
@@ -490,6 +497,16 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
           </>
         )}
 
+        <button type="button" className="nav-item sidebar-tools-toggle" onClick={toggleTools}
+          aria-expanded={showTools} aria-controls="workspace-extra-links">
+          <Icon name="more" size={16} /> <span className="nav-label">More tools</span><Icon name="chevron" size={13} />
+        </button>
+        <div id="workspace-extra-links" className="sidebar-extra-links" hidden={!showTools}>
+          {item('declined', 'inbox', 'Declined tasks')}
+          {item('archived', 'archive', 'Archived tasks')}
+          {item('digest', 'activity', 'Digest')}
+          {workspacePlan?.capabilities?.journey !== false && item('achievements', 'star', 'Achievements')}
+        </div>
         <a className="nav-item website-link" href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Visit Agram website <span aria-hidden="true">↗</span></a>
       </nav>
       <div className="sidebar-foot">

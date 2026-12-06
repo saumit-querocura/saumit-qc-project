@@ -88,8 +88,8 @@ export default function Home({ onQuickAdd, foldlingsSuspended, theme }) {
       d.setDate(d.getDate() - 1);
     }
     const weekStart = addDays(today, -6);
-    const weekDone = mine.filter((t) => t.completed_at && localDay(t.completed_at) >= weekStart).length;
-    const teamWins = taskList.filter((t) => t.completed_at && !t.parent_id && !t.archived_at).sort((a, b) => b.completed_at.localeCompare(a.completed_at)).slice(0, 6);
+    const weekDone = mine.filter((t) => t.status === 'done' && t.completed_at && localDay(t.completed_at) >= weekStart).length;
+    const teamWins = taskList.filter((t) => t.completed_at && t.status === 'done' && !t.parent_id && !t.archived_at).sort((a, b) => b.completed_at.localeCompare(a.completed_at)).slice(0, 6);
     const accepted = ordered.filter((t) => !pending.includes(t));
     return { mine, doneToday, upNext: accepted.slice(0, 5), later: accepted.slice(5), streak, weekDone, teamWins, pending };
   }, [taskList, me.id, today, progress]);
@@ -248,8 +248,8 @@ export default function Home({ onQuickAdd, foldlingsSuspended, theme }) {
         </div>
 
         <aside className="home-side">
-          <section className="soft-panel home-daily-summary" aria-labelledby="home-daily-title">
-            <header className="soft-h"><h2 id="home-daily-title">Daily summary</h2></header>
+          <section className="soft-panel home-activity" aria-labelledby="home-activity-title">
+            <header className="soft-h"><h2 id="home-activity-title">Activity</h2></header>
             <dl className="day-totals">
               <div><dt>Moved forward</dt><dd>{n}</dd></div>
               <div><dt>Day streak</dt><dd>{streak}</dd></div>
@@ -260,37 +260,43 @@ export default function Home({ onQuickAdd, foldlingsSuspended, theme }) {
               <span>{Math.min(n, DAILY_GOAL)} of {DAILY_GOAL}</span>
               <progress aria-label="Daily progress" max={DAILY_GOAL} value={Math.min(n, DAILY_GOAL)} />
             </div>
-          </section>
-          <section className="soft-panel">
-            <header className="soft-h"><h2>Progress today</h2><span className="muted">{n}</span></header>
-            {n ? (
-              <ul className="done-list">
-                {moved.map((t) => <li key={t.id} onClick={() => setOpenTaskId(t.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenTaskId(t.id); } }} tabIndex={0} role="button" className={t.status === 'done' ? '' : 'moved'}><Icon name={t.status === 'done' ? 'check' : 'flag'} size={14} /> <span>{t.title}</span><TaskRiskBadge task={t} compact /><small className="muted">{t.status === 'done' ? 'done' : `${t.progress_pct}%`}</small></li>)}
-              </ul>
-            ) : <p className="muted small" style={{ margin: 0 }}>Every task you move forward today shows up here: a ticked step, updated progress, time logged or a finished task.</p>}
-          </section>
-
-          <YourWeek />
-          {journey && <section className="soft-panel home-journey">
-            <header className="soft-h"><h2>Your journey</h2><span>Level {journey.level}</span></header>
-            <div className="home-journey-rank"><strong>{journey.rank}</strong><span>{journey.xp} XP</span></div>
-            <div className="journey-track"><div style={{ width: `${journey.progress_pct}%` }} /></div>
-            <p>{journey.to_next} XP to your next level · {journey.achievements.filter((a) => a.unlocked_at).length} badges earned</p>
-            <button className="btn sm" onClick={() => setRoute({ view: 'achievements' })}>See achievements <Icon name="chevron" size={13} /></button>
-          </section>}
-
-          <section className="soft-panel">
-            <header className="soft-h"><h2>Team wins</h2><button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => setRoute({ view: 'digest' })}>Digest <Icon name="chevron" size={13} /></button></header>
-            {teamWins.length ? (
-              <ul className="wins">
-                {teamWins.map((t) => (
-                  <li key={t.id} onClick={() => setOpenTaskId(t.id)}>
-                    <Avatar user={users[t.assignee_ids[0]] || users[t.creator_id]} size={26} />
-                    <div><b>{(users[t.assignee_ids[0]] || users[t.creator_id])?.name.split(' ')[0] || 'Someone'}</b> finished <span className="win-title">{t.title}</span><small>{timeAgo(t.completed_at)}</small></div>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="muted small" style={{ margin: 0 }}>When teammates finish tasks they show up here.</p>}
+            {n > 0 && (
+              <details className="home-activity-detail">
+                <summary>Progress today <span>{n}</span></summary>
+                <ul className="home-activity-list">
+                  {moved.map((t) => <li key={t.id}>
+                    <button type="button" onClick={() => setOpenTaskId(t.id)}>
+                      <Icon name={t.status === 'done' ? 'check' : 'flag'} size={15} />
+                      <strong>{t.title}</strong><span>{t.status === 'done' ? 'Done' : `${t.progress_pct}%`}</span>
+                    </button>
+                  </li>)}
+                </ul>
+              </details>
+            )}
+            <WeeklyActivity />
+            {team.kind !== 'personal' && teamWins.length > 0 && (
+              <details className="home-activity-detail">
+                <summary>Recently completed by the team</summary>
+                <ul className="home-activity-list">
+                  {teamWins.map((t) => {
+                    const person = users[t.assignee_ids[0]] || users[t.creator_id];
+                    return <li key={t.id}>
+                      <button type="button" onClick={() => setOpenTaskId(t.id)}>
+                        <Avatar user={person} size={25} />
+                        <strong>{t.title}<small>{person?.name || 'Teammate'} · {timeAgo(t.completed_at)}</small></strong>
+                        <Icon name="chevron" size={13} />
+                      </button>
+                    </li>;
+                  })}
+                </ul>
+              </details>
+            )}
+            {(journey || team.kind !== 'personal') && <div className="home-activity-links">
+              {journey && <button className="btn ghost sm" onClick={() => setRoute({ view: 'achievements' })}>
+                Achievements <span>Level {journey.level}</span><Icon name="chevron" size={13} />
+              </button>}
+              {team.kind !== 'personal' && <button className="btn ghost sm" onClick={() => setRoute({ view: 'digest' })}>Team digest <Icon name="chevron" size={13} /></button>}
+            </div>}
           </section>
         </aside>
       </div>
@@ -313,26 +319,20 @@ export function Sunrise() {
   );
 }
 
-function YourWeek() {
+function WeeklyActivity() {
   const { taskList, me, projects } = useStore();
-  const st = useMemo(() => personalStats(taskList, me.id), [taskList, me.id]);
+  const st = useMemo(() => personalStats(taskList.filter((task) => !task.archived_at), me.id), [taskList, me.id]);
+  if (!st.thisWeek && !st.lastWeek) return null;
   const diff = st.thisWeek - st.lastWeek;
-  const line = st.thisWeek === 0 ? 'No completed tasks this week yet.'
-    : diff > 0 ? `${diff} more than this time last week.`
-    : diff === 0 ? 'Same as this time last week.'
-    : `${Math.abs(diff)} fewer than this time last week.`;
   return (
-    <section className="soft-panel your-week">
-      <header className="soft-h"><h2>Your week</h2></header>
-      <div className="yw-main">
-        <b>{st.thisWeek}</b>
-        <span>tasks done{st.lastWeek || st.thisWeek ? <em className={diff > 0 ? 'up' : diff < 0 ? 'down' : ''}>{diff > 0 ? `▲ ${diff}` : diff < 0 ? `▼ ${-diff}` : '='} vs last week</em> : null}</span>
-      </div>
-      <p className="muted small" style={{ margin: '6px 0 10px' }}>{line}</p>
-      <div className="yw-facts">
-        {st.bestDay && <span>Best day: <b>{new Date(st.bestDay.day + 'T12:00').toLocaleDateString(undefined, { weekday: 'long' })}</b> ({st.bestDay.n})</span>}
-        {st.topProject && projects[st.topProject] && <span><i className="dot" style={{ background: projects[st.topProject].color }} /> Most on <b>{projects[st.topProject].name}</b></span>}
-      </div>
-    </section>
+    <details className="home-activity-detail">
+      <summary>This week <span>{st.thisWeek} done</span></summary>
+      <dl className="home-week-comparison">
+        <div><dt>This week</dt><dd>{st.thisWeek}</dd></div>
+        <div><dt>At this point last week</dt><dd>{st.lastWeek}</dd></div>
+      </dl>
+      <p className="muted small">{diff === 0 ? 'Same as this point last week.' : `${Math.abs(diff)} ${diff > 0 ? 'more' : 'fewer'} than this point last week.`}</p>
+      {st.topProject && projects[st.topProject] && <p className="muted small">Most completed in <strong>{projects[st.topProject].name}</strong></p>}
+    </details>
   );
 }
