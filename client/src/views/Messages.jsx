@@ -1,6 +1,6 @@
 import FoldlingDock from '../components/FoldlingDock.jsx';
 import OrbitBuddy from '../components/OrbitBuddy.jsx';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { VoiceButton, addSpoken } from '../components/Voice.jsx';
 import { AttachGlyph } from '../components/ComposerGlyph.jsx';
 import { useStore } from '../store.jsx';
@@ -689,6 +689,15 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
 function MessageRow({ highlighted, originalInView, onJumpReply, m, grouped, users, me, onEdit, onDelete, canDelete, onReact, onTask, onEvent, onDecision, onReply, threadCount, threadUnread, onOpenThread, seen }) {
   const [picking, setPicking] = useState(false);
   const [phoneActions, setPhoneActions] = useState(false);
+  const actionsId = useId();
+  const actionsButton = useRef(null);
+  const closePhoneActions = (event) => {
+    if (event.key !== 'Escape' || !phoneActions) return;
+    event.stopPropagation();
+    setPhoneActions(false);
+    setPicking(false);
+    actionsButton.current?.focus();
+  };
   const collapse = (callback) => {
     setPhoneActions(false);
     setPicking(false);
@@ -707,7 +716,7 @@ function MessageRow({ highlighted, originalInView, onJumpReply, m, grouped, user
     );
   }
   return (
-    <div data-chat-message={m.id} tabIndex={-1} className={`msg ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''} ${highlighted ? 'chat-jump-target' : ''}`}>
+    <div data-chat-message={m.id} tabIndex={-1} onKeyDown={closePhoneActions} className={`msg ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''} ${highlighted ? 'chat-jump-target' : ''}`}>
       {!mine && <span className="msg-av">{!grouped && <Avatar user={u} size={30} />}</span>}
       <div className="msg-main">
         {!grouped && <div className="msg-meta">{!mine && <b>{u?.name || 'Former member'}</b>}<small>{clock(m.created_at)}{m.edited_at ? ' · edited' : ''}</small></div>}
@@ -732,9 +741,9 @@ function MessageRow({ highlighted, originalInView, onJumpReply, m, grouped, user
         </button>}
         {seen && <span className="seen">{seen}</span>}
       </div>
-      <button className="phone-msg-more icon-btn" aria-label="Message actions" aria-expanded={phoneActions}
+      <button type="button" ref={actionsButton} className="phone-msg-more icon-btn" aria-label="Message actions" aria-controls={actionsId} aria-expanded={phoneActions}
         onClick={() => { setPhoneActions(v => !v); setPicking(false); }}><Icon name="more" size={19} /></button>
-      <span className={`msg-actions ${phoneActions ? 'phone-actions-open' : ''}`}>
+      <span id={actionsId} role="group" aria-label="Actions for this message" className={`msg-actions ${phoneActions ? 'phone-actions-open' : ''}`}>
         <button title="Reply" aria-label="Reply to message" onClick={() => collapse(onReply)}>↩</button>
         {['text','file'].includes(m.kind) && <button title="Reply in thread" aria-label="Reply in thread" aria-haspopup="dialog" onClick={() => collapse(onOpenThread)}><Icon name="chat" size={14} /></button>}
 
