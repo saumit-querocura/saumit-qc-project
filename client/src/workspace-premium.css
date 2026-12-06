@@ -80,3 +80,38 @@
 /* Notebook icons are drawn, not typed: decorative, and not part of the button's text */
 .notebook-volume-icon[data-icon]::before { content: attr(data-icon); }
 :root:not([data-theme='dark']) .chip.overdue { color: #9a3220; }
+
+/* ---- 7. Risk speaks up only when it matters ------------------------------
+   Watch and high read as text with a small dot; only critical and overdue keep
+   a filled pill, so a board full of estimates isn't a board full of alarms. */
+:root .task-risk-badge:is([data-risk-tone='watch'], [data-risk-tone='high']):not([data-risk-quiet]) {
+  background: transparent; gap: 5px; padding-inline: 0; font-weight: 650;
+}
+:root .task-risk-badge:is([data-risk-tone='watch'], [data-risk-tone='high']):not([data-risk-quiet])::before {
+  content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+}
+:root[data-theme='dark'] .task-risk-badge[data-risk-tone='watch']:not([data-risk-quiet]) { --risk-ink: #f3cf7d; }
+:root[data-theme='dark'] .task-risk-badge[data-risk-tone='high']:not([data-risk-quiet]) { --risk-ink: #ffb894; }
+
+/* ---- 8. List groups are labels, not bands ------------------------------- */
+:root .workspace-shell tr.group-h > td {
+  background: var(--surface); border-block: 0; border-block-end: 1px solid var(--app-rule);
+  padding-block: 16px 8px; color: var(--muted); font-size: calc(.78rem * var(--fs, 1));
+  font-weight: 700; letter-spacing: .01em;
+}
+:root .workspace-shell tr.group-h:first-child > td { padding-block-start: 10px; }
+:root .workspace-shell tr.group-h:hover > td { color: var(--text); }
+:root .workspace-shell tr.group-h .hint { font-weight: 600; opacity: .8; }
+/* Done work already says so (column, status, strikethrough): its badge stays quiet. */
+:root .task-risk-badge[data-risk-tone='complete'] { background: transparent; padding-inline: 0; font-weight: 650; }
+
+/* ---- 9. Panels are one sheet: the heading sits on it, ruled, never a band - */
+:root .workspace-shell .panel { background: var(--surface); border-color: var(--app-rule); }
+:root .workspace-shell .panel > .panel-h { background: transparent; border-block-end-color: var(--app-rule); }
+
+/* ---- 10. The task drawer is a sheet over the page, not a highlighted card -- */
+:root .workspace-shell .drawer.task-detail-drawer {
+  border-inline-start: 1px solid var(--app-rule);
+  box-shadow: -24px 0 48px -28px rgba(10, 20, 40, .28);
+}
+:root[data-theme='dark'] .workspace-shell .drawer.task-detail-drawer { box-shadow: -24px 0 48px -24px rgba(0, 0, 0, .6); }
