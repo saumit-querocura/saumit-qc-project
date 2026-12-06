@@ -50,14 +50,14 @@ for (const mode of ['light', 'dark']) {
     const priority = page.getByRole('region', {name:'Up next'});
     await expect(priority.getByRole('button', {name:'Review the launch brief'})).toBeInViewport();
     const companions = page.getByRole('complementary', {name:'Follings'});
-    const toggle = companions.getByRole('button', {name:/Follings motion/});
+    const toggle = companions.getByRole('button', {name:/^(?:Pause|Resume) motion$/});
     await expect(toggle).toBeHidden();
     await page.emulateMedia({reducedMotion:'no-preference'});
-    await expect(toggle).toHaveAccessibleName('Pause Follings motion');
+    await expect(toggle).toHaveAccessibleName('Pause motion');
     await toggle.click();
-    await expect(toggle).toHaveAccessibleName('Resume Follings motion');
+    await expect(toggle).toHaveAccessibleName('Resume motion');
     await page.reload();
-    await expect(toggle).toHaveAccessibleName('Resume Follings motion');
+    await expect(toggle).toHaveAccessibleName('Resume motion');
     await toggle.click();
     await page.emulateMedia({reducedMotion:'reduce'});
     await expect(page.getByRole('progressbar',{name:'Daily progress'})).toHaveAttribute('value','0');

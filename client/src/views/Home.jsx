@@ -1,6 +1,7 @@
 import FoldlingFamily, { FoldlingChat, FoldlingNook } from '../components/FoldlingFamily.jsx';
 import SmartCapture from '../components/SmartCapture.jsx';
 import HomeToday from '../components/HomeToday.jsx';
+import HomeFilm from '../components/HomeFilm.jsx';
 import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DEFAULT_LOGO, logoOf } from '../brand.js';
@@ -120,6 +121,7 @@ export default function Home({ onQuickAdd, onEvent, foldlingsSuspended, theme })
     <FoldlingFamily hasDue={dueToday > 0} hasProgress={n > 0} paused={motionPaused} suspended={foldlingsSuspended || !!declining}
       moment={follingMoment}>
       <section className="home-hero" aria-labelledby="home-welcome-title">
+        <HomeFilm theme={theme} paused={motionPaused} />
         <div className="home-hero-copy">
           <div className="welcome-meta">
             <img key={welcomeLogo} className="welcome-brand-mark" src={welcomeLogo} alt="" width={56} height={42}
@@ -242,7 +244,7 @@ export default function Home({ onQuickAdd, onEvent, foldlingsSuspended, theme })
               <FoldlingNook id="summary" />
               <FoldlingNook id="wins" />
               <button type="button" className="btn ghost sm home-motion-toggle" onClick={toggleMotion}>
-                {motionPaused ? 'Resume Follings motion' : 'Pause Follings motion'}
+                {motionPaused ? 'Resume motion' : 'Pause motion'}
               </button>
             </div>
             <FoldlingChat id="greeting" />

@@ -21,6 +21,7 @@ const CHANGES = {
     ['plus', 'Home has one line for everything: type “Ask Rohan to send the invoice by Friday” or “Call with Kavya tomorrow 4pm” and it becomes a task or event as you type'],
     ['clock', 'Plain words work everywhere you add work: “urgent”, “every Monday”, “by EOD”, “before the 7th”, “Rohan: fix the menu”'],
     ['calendar', 'A Today panel on Home shows your events and deadlines in time order'],
+    ['star', 'A calm film of slowly folding silk plays behind your Home greeting, in light and dark. Pause motion stops it, and it stays still when your device asks for less motion'],
   ],
   '2.18.0': [
     ['star', 'Tap a Folling three times quickly to tickle it. They also cheer when you finish a task, and notice mornings, late nights, days off and festivals'],
