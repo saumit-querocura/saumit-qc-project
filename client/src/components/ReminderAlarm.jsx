@@ -97,6 +97,9 @@ function AlarmFace({ alarm, pending, onDismiss, onSnooze, onOpen }) {
   const title = message.match(/“([^”]+)”/)?.[1] || (alarm.test ? 'Your alarm is ready' : 'Time to refocus');
   const detail = message.replace(/^.*?“[^”]+”\s*(?::\s*)?/, '').trim();
   const duration = detail.match(/^is due in (.+?)(?: \(|$)/)?.[1];
+  // "is due in 24 minutes (at 11:31 am)": the big line already says the duration, so the line below only adds the time
+  const at = duration ? detail.match(/\((at [^)]+|by the end of the day)\)\s*$/)?.[1] : null;
+  const below = duration ? (at ? at[0].toUpperCase() + at.slice(1) : '') : detail || message;
   const silent = muted || sound.blocked;
   return (
     <dialog ref={dialog} className={'agram-alarm-dialog' + (desktop ? ' alarm-desktop' : ' alarm-web')} aria-labelledby="alarm-title" aria-describedby="alarm-message" onCancel={e => { e.preventDefault(); onDismiss(); }}>
@@ -131,7 +134,7 @@ function AlarmFace({ alarm, pending, onDismiss, onSnooze, onOpen }) {
             {alarm.team_name && <p className="alarm-team">{alarm.team_name}</p>}
             <h2 id="alarm-title">{title}</h2>
             {duration && <div className="alarm-due">Due in <strong>{duration}</strong></div>}
-            <p id="alarm-message">{detail || message}</p>
+            <p id="alarm-message" className={below ? undefined : 'sr-only'}>{below || detail || message}</p>
             {pending > 1 && <p className="agram-alarm-more">{pending - 1} more reminder{pending === 2 ? '' : 's'} waiting</p>}
             {sound.blocked && !muted && <button type="button" className="agram-alarm-enable" onClick={sound.enable}>Enable alarm sound</button>}
             <div className="agram-alarm-actions">

@@ -293,7 +293,7 @@ export function CountUp({ value, ms = 700 }) {
 export function Check({ on, onClick, round, size = 17, title, label }) {
   return (
     <button type="button" title={title} aria-label={label || title || (round ? (on ? 'Mark as not done' : 'Mark as done') : on ? 'Untick' : 'Tick')} className={`check ${on ? 'on' : ''} ${round ? 'round' : ''}`} style={{ width: size, height: size }} onClick={(e) => { e.stopPropagation(); onClick?.(e); }} aria-pressed={!!on}>
-      {on && <svg className="tick" width={size - 5} height={size - 5} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
+      {!!on && <svg className="tick" width={size - 5} height={size - 5} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
     </button>
   );
 }

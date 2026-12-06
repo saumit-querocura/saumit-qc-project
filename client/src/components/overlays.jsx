@@ -33,6 +33,8 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
   const parsed = useMemo(() => parseQuickAdd(text, { users: userList, labels: labelList, projects: projectList }), [text, userList, labelList, projectList]);
   const natural = useMemo(() => interpretSchedule(parsed.title, { referenceDate: teamReferenceDate(team.timezone) }), [parsed.title, team.timezone]);
   const timing = resolveTaskSchedule({ natural, shortcutDueDate: parsed.due_date, when });
+  // A date picked below (or a ^shortcut) wins over words in the title, so those words stay in the title
+  const title = natural.kind === 'task' && (when.touched || parsed.due_date) ? parsed.title : natural.title;
   const reminderDate = timing.due_date;
   const reminderTime = timing.due_time;
   const reminderInstant = reminderDate && reminderTime ? toTeamInstant(reminderDate, reminderTime, team.timezone) : null;
@@ -41,7 +43,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
   const reminderValid = natural.kind !== 'reminder' || (reminderInstant && reminderInstant.getTime() > Date.now());
   const data = {
     ...parsed,
-    title: natural.title,
+    title,
     project_id: parsed.project_id ?? preset.project_id ?? null,
     ...timing,
     due_reminders: timing.due_date ? remind : [], // only with a deadline
@@ -180,7 +182,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
         <VoiceButton label="Say the task" onText={(t) => setText((x) => addSpoken(x, t))} />
       </div>
       <div className="qa-preview">
-        {(natural.kind !== 'task' || natural.title !== parsed.title) && <span className="chip"><Icon name={natural.kind === 'event' ? 'calendar' : natural.kind === 'reminder' ? 'clock' : 'check'} size={11} /> {natural.kind === 'event' ? 'Event' : natural.kind === 'reminder' ? 'Reminder' : 'Task'}{natural.title && natural.title !== parsed.title ? `: “${natural.title}”` : ''}</span>}
+        {(natural.kind !== 'task' || title !== parsed.title) && <span className="chip"><Icon name={natural.kind === 'event' ? 'calendar' : natural.kind === 'reminder' ? 'clock' : 'check'} size={11} /> {natural.kind === 'event' ? 'Event' : natural.kind === 'reminder' ? 'Reminder' : 'Task'}{title && title !== parsed.title ? `: “${title}”` : ''}</span>}
         <StatusPill status={status} />
         <PriorityBadge priority={data.priority} />
         {data.assignee_ids.map((id) => <span key={id} className="chip"><Avatar user={users[id]} size={16} /> {users[id]?.name}</span>)}

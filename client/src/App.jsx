@@ -4,7 +4,7 @@ import { useWindowsStats } from './product-stats.js';
 import { ProductStatsShortcut } from './components/ProductStats.jsx';
 import { api, desktop, getServerUrl } from './api.js';
 import { useAppearance } from './appearance.js';
-import { fmtMinutes } from './lib.js';
+import { fmtMinutes, initials } from './lib.js';
 import { Avatar, Icon, Modal, Toasts } from './components/ui.jsx';
 import FoldlingPerch from './components/FoldlingPerch.jsx';
 import { FOLDLING_WIDE_STAGE, isWideFoldlingStage } from './components/foldling-surface.js';
@@ -224,7 +224,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
         <div className="phone-workspace" aria-label="Workspace controls">
           <TeamSwitcher compact />
           <button className="icon-btn" aria-label="Search workspace" onClick={openSearch}><Icon name="search" size={20} /></button>
-          <button className="icon-btn phone-profile" aria-label="Open settings" onClick={() => setRoute({ view: 'settings' })}><Avatar user={me} size={29} /></button>
+          <button className="icon-btn phone-profile" aria-label={me.avatar ? `Settings for ${me.name}` : `${initials(me.name)}, settings for ${me.name}`} title="Open settings" onClick={() => setRoute({ view: 'settings' })}><span aria-hidden="true"><Avatar user={me} size={29} /></span></button>
         </div>
         <header className={`topbar ${route.view === 'home' || (route.view === 'notebooks' && route.id) ? 'bare' : ''} ${route.view === 'notebooks' && route.id ? 'nb-topbar' : ''}`}>
           <div className="topbar-heading" style={{ minWidth: 0 }}>
@@ -251,7 +251,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
           )}
           <span className="spacer" />
           <TimerPill />
-          <button className="search-trigger" aria-label="Search anything" onClick={openSearch}><Icon name="search" size={14} /> <span className="st-label">Search anything</span> <span className="kbd">Ctrl K</span></button>
+          <button className="search-trigger" aria-keyshortcuts="Control+K" onClick={openSearch}><Icon name="search" size={14} /> <span className="st-label">Search anything</span> <span className="kbd" aria-hidden="true">Ctrl K</span></button>
           <button className="icon-btn help-btn" onClick={() => setHelp(true)} title="Help and how-tos"><Icon name="help" size={17} /></button>
           <div className={`conn ${connected ? '' : 'off'}`} title={connected ? 'Live: everyone sees changes instantly' : 'Reconnecting to the team server…'}><i /><span>{connected ? 'Live' : 'Reconnecting'}</span></div>
           <ProductStatsShortcut />
@@ -498,8 +498,8 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
           <Icon name="settings" size={17} /> <span>Settings</span>
         </button>
         <div className="sidebar-account">
-          <button className="sidebar-profile" onClick={() => setRoute({ view: 'settings' })} title="Open profile settings" aria-label={`Settings for ${me.name}`}>
-            <Avatar user={me} size={32} />
+          <button className="sidebar-profile" onClick={() => setRoute({ view: 'settings' })} title="Open profile settings">
+            <span aria-hidden="true"><Avatar user={me} size={32} /></span>
             <span className="who"><b>{me.name}</b><small>{me.role}</small></span>
           </button>
           <button className="icon-btn-dark" onClick={toggleTheme} title="Toggle theme"><Icon name="moon" size={16} /></button>

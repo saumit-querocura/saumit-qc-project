@@ -47,10 +47,17 @@ export function interpretSchedule(input, { referenceDate = new Date(), mode = 't
   const durationOnly = /^\d+\s*(?:hours?|hrs?|minutes?|mins?|days?)\b/i.test(result?.text || '');
   const tail = result ? parseText.slice(result.index + result.text.length).trim() : '';
   const safeTaskTail = /^(?:(?:please|thanks|thank you)\b)?[\s.,!?;:]*$/i.test(tail);
-  const canUse = result && !durationOnly && (kind !== 'task' || safeTaskTail) && (kind === 'task' ? (!result.start.isCertain('hour') || hasTime) : hasTime) && (kind !== 'event' || hasRange);
+  // In a task title, a month on its own names a period, not a deadline: "File GSTR-3B for November",
+  // "Salaries for March 2027". So does "from <day>" without an end: "Notes from Monday". Neither is read as a date.
+  const certain = (unit) => !!result?.start.isCertain(unit);
+  const monthOnly = !!result && certain('month') && !certain('day') && !certain('weekday') && !certain('hour');
+  const leadIn = result ? parseText.slice(0, result.index) : '';
+  const pastFrom = !!result && !result.end && (/\b(?:from|since)\s*$/i.test(leadIn) || /^(?:from|since)\b/i.test(result.text));
+  const periodReference = kind === 'task' && (monthOnly || pastFrom);
+  const canUse = result && !durationOnly && !periodReference && (kind !== 'task' || safeTaskTail) && (kind === 'task' ? (!result.start.isCertain('hour') || hasTime) : hasTime) && (kind !== 'event' || hasRange);
   let title = canUse ? clean(parseText.slice(0, result.index) + ' ' + parseText.slice(result.index + result.text.length)) : raw;
   if (canUse && kind === 'task') title = clean(title.replace(/\s+(?:please|thanks|thank you)$/i, ''));
-  if (canUse) title = clean(title.replace(/\b(?:at|by|before|on|from|between|until|to)$/i, ''));
+  if (canUse) title = clean(title.replace(/\b(?:at|by|before|on|from|between|until|to|for|due)$/i, ''));
   if (kind === 'reminder') title = clean(title.replace(reminderPrefix, '').replace(/^\s*(?:to|about|for)\b/i, ''));
   if (kind === 'event' && canUse) {
     const originalTitle = title;
