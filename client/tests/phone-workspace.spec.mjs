@@ -1137,7 +1137,33 @@ test('notebook library opens recent pages directly and writing view keeps edits 
   await expect(writing).toHaveAttribute('aria-pressed','true');
   await expect(desk.locator('.nb-tree')).toBeHidden();
   await expect(desk.locator('.notebook-page-secondary')).toBeHidden();
-  await expect(desk.getByRole('toolbar',{name:'Formatting'})).toBeVisible();
+  const formatting=desk.getByRole('toolbar',{name:'Formatting'});
+  await expect(formatting).toBeVisible();
+  const bar=desk.locator('.nb-page-top');
+  await expect(bar.getByRole('status')).toContainText('Saved');
+  await expect.poll(async()=>Math.abs(
+    Number.parseFloat(await formatting.evaluate(el=>getComputedStyle(el).top))
+    - await bar.evaluate(el=>el.offsetHeight)
+  )).toBeLessThanOrEqual(1);
+  const more=formatting.getByRole('button',{name:'More formatting'});
+  await expect(more).toContainText('More');
+  await more.tap();
+  const colour=formatting.getByRole('button',{name:'Text colour and highlight'});
+  await colour.tap();
+  const swatch=formatting.getByRole('button',{name:'Default text'});
+  expect((await swatch.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await swatch.focus();
+  await page.keyboard.press('Escape');
+  await expect(colour).toBeFocused();
+  await expect(colour).toHaveAttribute('aria-expanded','false');
+  await expect(more).toHaveAttribute('aria-expanded','true');
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+  await expect(more).toHaveAttribute('aria-expanded','false');
+  await page.setViewportSize({width:320,height:405});
+  await expect(formatting).toHaveCSS('top','0px');
+  await expect(bar).toHaveCSS('position','relative');
+  await page.setViewportSize({width:320,height:825});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
   await title.fill('The launch notes');
   await expect.poll(async()=>{

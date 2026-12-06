@@ -355,6 +355,7 @@ function PageView({ id, nb, canEdit, writing, toggleWriting, reloadNb, onDeleted
   const [pageStyle, setPageStyle] = useState(() => { try { return localStorage.getItem(`qc.nbstyle.${id}`) || 'default'; } catch { return 'default'; } });
   const [wide, setWide] = useState(() => { try { return localStorage.getItem('qc.nbwide') === '1'; } catch { return false; } });
   const ed = useRef(null);
+  const pageTop = useRef(null);
   const pending = useRef(null); // { content?, title? } not yet saved
   const version = useRef(0);
   const timer = useRef(null);
@@ -443,6 +444,18 @@ function PageView({ id, nb, canEdit, writing, toggleWriting, reloadNb, onDeleted
   };
   useEffect(() => { if (page) { setToc(headingsOf(page.content)); const b = countChecks(page.content); checkAll.current = b.total > 0 && b.done === b.total; } }, [page?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const ready = Boolean(page && !page.needsUnlock);
+  useEffect(() => {
+    const header = pageTop.current;
+    if (!writing || !ready || !header || !window.ResizeObserver) return;
+    const sheet = header.parentElement;
+    const measure = () => sheet.style.setProperty('--nb-writing-top', `${header.offsetHeight}px`);
+    const observer = new ResizeObserver(measure);
+    measure();
+    observer.observe(header);
+    return () => { observer.disconnect(); sheet.style.removeProperty('--nb-writing-top'); };
+  }, [writing, ready, id]);
+
   if (!page) return <div className="hint" style={{ padding: 30 }}>Loading page…</div>;
   if (page.needsUnlock) return <UnlockPage page={page} onUnlocked={(k, doc) => { unlocked.set(id, k); setPage({ ...page, content: doc, needsUnlock: false }); }} />;
   const lockNow = async () => { await flush(); unlocked.delete(id); setPage(null); load().catch(() => {}); };
@@ -487,7 +500,7 @@ function PageView({ id, nb, canEdit, writing, toggleWriting, reloadNb, onDeleted
         </div>
       )}
       <div className="nb-page-inner">
-        <div className="nb-page-top">
+        <div className="nb-page-top" ref={pageTop}>
           <span className="nb-crumbs" title={nb.title}>{nb.icon} {nb.title}{page.parent_id && nb.pages.find((p) => p.id === page.parent_id) ? ` › ${nb.pages.find((p) => p.id === page.parent_id).title || 'Untitled'}` : ''}</span>
           <span className={`nb-save s-${status}`} role="status">{{ saving: 'Saving…', saved: canEdit ? '✓ Saved' : 'View only', error: 'Offline: will save when back', conflict: 'Not saved: see above' }[status]}</span>
           <span className="spacer" />
