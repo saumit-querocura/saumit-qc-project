@@ -67,7 +67,7 @@ export function EventComposer({ event, canEdit, timeZone, people, me, smartText,
         </header>
         <div className="event-compose-body">
           <fieldset className="events-fields" disabled={!canEdit || busy}>
-            {messageSource && <MessageSourceNotice source={messageSource} onCopy={onCopyMessage} />}
+            {messageSource && <MessageSourceNotice source={messageSource} found={messageSource.smart?.found} onCopy={onCopyMessage} />}
             <label className="event-compose-field event-compose-title-field">Title<input required maxLength={200} placeholder="Add an event title" value={event.title} onChange={(e) => update({ title: e.target.value })} /></label>
             <fieldset className="event-compose-panel">
               <legend><Icon name="clock" size={16} /> Date & time</legend>

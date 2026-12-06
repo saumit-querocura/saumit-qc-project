@@ -94,7 +94,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   const { route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, me, team, users, projects, views, connected } = useStore();
   const [quickAdd, setQuickAdd] = useState(null);
   const [eventDraft, setEventDraft] = useState(null);
-  const openEvent = useCallback((text = '', source = null) => { setQuickAdd(null); setEventDraft({ text, source, teamId: team.id }); setRoute({ view: 'events' }); }, [setRoute, team.id]);
+  const openEvent = useCallback((text = '', source = null, extra = {}) => { setQuickAdd(null); setEventDraft({ ...extra, text, source, teamId: team.id }); setRoute({ view: 'events' }); }, [setRoute, team.id]);
   const [palette, setPalette] = useState(false);
   const paletteOpener = useRef(null);
   const navSequence = useRef(0);
@@ -236,7 +236,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   else if (route.view === 'archived') body = <TaskCollection kind="archived" />;
   else if (route.view === 'delegated') body = <Delegated onQuickAdd={openQuickAdd} />;
   else if (route.view === 'myday') body = <MyDay />;
-  else body = <Home onQuickAdd={openQuickAdd} foldlingsSuspended={foldlingsSuspended} theme={theme} />;
+  else body = <Home onQuickAdd={openQuickAdd} onEvent={openEvent} foldlingsSuspended={foldlingsSuspended} theme={theme} />;
 
   return (
     <div className="app workspace-shell">

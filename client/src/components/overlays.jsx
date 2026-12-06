@@ -9,16 +9,20 @@ import { MessageSourceNotice } from './MessageSource.jsx';
 import { confirmDelete } from './ConfirmDelete.jsx';
 import { DueReminders, ScheduleEditor } from './Schedule.jsx';
 import { interpretSchedule, resolveTaskSchedule, teamReferenceDate, toTeamInstant } from '../smart-schedule.js';
+import { looksLikeMeeting, readIntent, REPEAT_LABEL } from '../smart-intent.js';
 
 /** New-task dialog with smart syntax: @person #label !priority ^due +project ~estimate */
 export function QuickAdd({ preset = {}, onClose, onEvent }) {
   const { userList, labelList, projectList, users, projects, createTask, setOpenTaskId, me, team, templateList, useTemplate: createFromTemplate, toast } = useStore();
   const { source } = preset;
+  const smart = source?.smart;
   const [tpl, setTpl] = useState(null);
-  const [text, setText] = useState(() => source && !source.restricted ? source.headline.slice(0, 300) : '');
+  // From a message, the draft is already read: a clean title, owner, date and urgency. In a private chat the
+  // full message is never copied in; the short title is.
+  const [text, setText] = useState(() => smart ? smart.title.slice(0, 300) : source && !source.restricted ? source.headline.slice(0, 300) : preset.text || '');
   const [desc, setDesc] = useState(() => source && !source.restricted ? source.description : '');
   const [note, setNote] = useState('');
-  const [picked, setPicked] = useState(null);
+  const [picked, setPicked] = useState(() => smart?.assignee_ids?.length ? smart.assignee_ids : null);
   const userOptions = useUserOptions();
   const [status, setStatus] = useState(preset.status || 'todo');
   const [busy, setBusy] = useState(false);
@@ -28,15 +32,36 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
   const fileInput = useRef(null);
   const submitting = useRef(false);
   const draft = useRef(null);
-  const [more, setMore] = useState(Boolean(source));
-  const [prio, setPrio] = useState(preset.priority || null);
-  const [when, setWhen] = useState({ start_date: preset.start_date || null, start_time: null, due_date: preset.due_date || null, due_time: null });
+  const [more, setMore] = useState(Boolean(source && !source.restricted));
+  const [prio, setPrio] = useState(preset.priority || smart?.priority || null);
+  const [when, setWhen] = useState(() => smart?.due_date
+    ? { start_date: null, start_time: null, due_date: smart.due_date, due_time: smart.due_time || null, touched: true }
+    : { start_date: preset.start_date || null, start_time: null, due_date: preset.due_date || null, due_time: null });
+  const [repeat, setRepeat] = useState(smart?.recurrence ?? undefined); // undefined: read it from the words
+  const createButton = useRef(null);
+  useEffect(() => { if (smart && smart.title) createButton.current?.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [remind, setRemind] = useState([]);
-  const parsed = useMemo(() => source ? { title: text, assignee_ids: [], label_ids: [], label_names: [] } : parseQuickAdd(text, { users: userList, labels: labelList, projects: projectList }), [source, text, userList, labelList, projectList]);
-  const natural = useMemo(() => source ? { kind: 'task', title: parsed.title } : interpretSchedule(parsed.title, { referenceDate: teamReferenceDate(team.timezone) }), [source, parsed.title, team.timezone]);
+  const parsed = useMemo(() => {
+    if (!source) return parseQuickAdd(text, { users: userList, labels: labelList, projects: projectList });
+    const names = smart?.label_names || [];
+    const known = names.map((n) => labelList.find((l) => l.name.toLowerCase() === n.toLowerCase())).filter(Boolean);
+    return { title: text, assignee_ids: [], label_ids: known.map((l) => l.id), label_names: names.filter((n) => !known.some((l) => l.name.toLowerCase() === n.toLowerCase())) };
+  }, [source, smart, text, userList, labelList, projectList]);
+  // Plain words carry meaning too: "Ask Rohan to…", "urgent", "every Monday".
+  const intent = useMemo(() => source ? { text: parsed.title, assignee_ids: [], priority: null, recurrence: null } : readIntent(parsed.title, { users: userList, me }), [source, parsed.title, userList, me]);
+  const natural = useMemo(() => {
+    if (source) return { kind: 'task', title: parsed.title };
+    let n = interpretSchedule(intent.text, { referenceDate: teamReferenceDate(team.timezone) });
+    if (n.kind === 'task' && n.time && looksLikeMeeting(intent.text)) {
+      const asEvent = interpretSchedule(intent.text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone) });
+      if (asEvent.kind === 'event' && asEvent.date && asEvent.time) n = asEvent;
+    }
+    return { ...n, title: n.title && intent.text !== parsed.title ? n.title[0].toLocaleUpperCase() + n.title.slice(1) : n.title };
+  }, [source, parsed.title, intent.text, team.timezone]);
+  const recurrence = repeat !== undefined ? repeat : intent.recurrence;
   const timing = resolveTaskSchedule({ natural, shortcutDueDate: parsed.due_date, when });
   // A date picked below (or a ^shortcut) wins over words in the title, so those words stay in the title
-  const title = natural.kind === 'task' && (when.touched || parsed.due_date) ? parsed.title : natural.title;
+  const title = natural.kind === 'task' && (when.touched || parsed.due_date) && !source ? (intent.text !== parsed.title ? intent.text[0]?.toLocaleUpperCase() + intent.text.slice(1) : parsed.title) : natural.title;
   const reminderDate = timing.due_date;
   const reminderTime = timing.due_time;
   const reminderInstant = reminderDate && reminderTime ? toTeamInstant(reminderDate, reminderTime, team.timezone) : null;
@@ -49,8 +74,9 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
     project_id: parsed.project_id ?? preset.project_id ?? null,
     ...timing,
     due_reminders: timing.due_date ? remind : [], // only with a deadline
-    assignee_ids: [...new Set([...(picked ?? preset.assignee_ids ?? (natural.kind === 'reminder' ? [me.id] : [])), ...parsed.assignee_ids])],
-    priority: prio || parsed.priority || 'medium',
+    assignee_ids: [...new Set([...(picked ?? preset.assignee_ids ?? (natural.kind === 'reminder' ? [me.id] : [])), ...parsed.assignee_ids, ...intent.assignee_ids])],
+    priority: prio || parsed.priority || intent.priority || 'medium',
+    ...(recurrence ? { recurrence } : {}),
     status,
     description: desc,
     assign_note: note.trim() || undefined,
@@ -67,7 +93,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
       setCreatedTask(null);
       setAttachments([]);
       setFormError('');
-      setText(''); setDesc(''); setNote(''); setPicked(null); setPrio(preset.priority || null);
+      setText(''); setDesc(''); setNote(''); setPicked(null); setPrio(preset.priority || null); setRepeat(undefined);
       setWhen({ start_date: null, start_time: null, due_date: preset.due_date || null, due_time: null, touched: false });
     } else {
       onClose();
@@ -77,7 +103,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
   const submit = async (keepOpen) => {
     if (submitting.current) return;
     if (!createdTask && natural.kind === 'event') {
-      if (!attachments.length) onEvent?.(text);
+      if (!attachments.length) onEvent?.(text, null, { attendee_ids: readIntent(parsed.title, { users: userList, me, mode: 'event' }).attendee_ids });
       return;
     }
     if (!createdTask && ((!data.title.trim() && !tpl) || !reminderValid || !timeValid)) return;
@@ -160,14 +186,15 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
         <button className="btn" disabled={busy} onClick={() => { onClose(); setOpenTaskId(createdTask.id); }}>Open task</button>
         <button className="btn primary" disabled={busy || !attachments.some((item) => !item.saved)} onClick={() => submit(false)}>{busy ? 'Uploading…' : 'Retry files'}</button>
       </> : <>
-        <span className="hint" style={{ marginRight: 'auto', alignSelf: 'center' }}>{source ? 'Choose who should own this task before creating it.' : 'Enter to create · Shift+Enter to create another'}</span>
+        <span className="hint" style={{ marginRight: 'auto', alignSelf: 'center' }}>{source ? (data.assignee_ids.length ? 'Check the details, then press Enter to create.' : 'Choose who should own this task, then create it.') : 'Enter to create · Shift+Enter to create another'}</span>
         <button className="btn" disabled={busy} onClick={onClose}>Cancel</button>
-        <button className="btn primary" disabled={(!data.title.trim() && !tpl && natural.kind !== 'event') || busy || !reminderValid || !timeValid || (natural.kind === 'event' && attachments.length > 0)} onClick={() => submit(false)}>{busy ? 'Creating…' : natural.kind === 'event' ? 'Continue as event' : tpl ? `Create from “${tpl.name}”` : natural.kind === 'reminder' ? 'Create reminder' : 'Create task'}</button>
+        <button ref={createButton} className="btn primary" disabled={(!data.title.trim() && !tpl && natural.kind !== 'event') || busy || !reminderValid || !timeValid || (natural.kind === 'event' && attachments.length > 0)} onClick={() => submit(false)}>{busy ? 'Creating…' : natural.kind === 'event' ? 'Continue as event' : tpl ? `Create from “${tpl.name}”` : natural.kind === 'reminder' ? 'Create reminder' : 'Create task'}</button>
       </>}>
       {formError && <p className="qa-docs-error" role="alert">{formError}</p>}
       {createdTask ? <><strong>{createdTask.title}</strong>{documents}</> : <fieldset className="qa-form" disabled={busy}>
-      {source && <MessageSourceNotice source={source} onCopy={!text && !desc ? () => {
-        setText(source.headline.slice(0, 300)); setDesc(source.description); setMore(true);
+      {source && <MessageSourceNotice source={source} found={smart?.found} onCopy={source.restricted && !desc ? () => {
+        if (!text) setText(source.headline.slice(0, 300));
+        setDesc(source.description); setMore(true);
       } : null} />}
       {!source && templateList.length > 0 && (
         <div className="tpl-row">
@@ -199,6 +226,8 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
         {natural.kind === 'event' && <span className="chip"><Icon name="calendar" size={11} /> Event {natural.date && natural.time ? `${natural.date} ${natural.time}${natural.end ? `–${natural.end.slice(11)}` : ''}` : 'Choose a time range'}</span>}
         {data.project_id && <span className="chip"><i className="dot" style={{ background: projects[data.project_id]?.color }} /> {projects[data.project_id]?.name}</span>}
         {data.estimate_hours && <span className="chip"><Icon name="clock" size={11} /> {data.estimate_hours}h</span>}
+        {recurrence && <span className="chip qa-repeat-chip"><Icon name="repeat" size={11} /> Repeats {REPEAT_LABEL[recurrence]}
+          <button type="button" className="chip-x" aria-label="Don’t repeat" onClick={() => setRepeat('')}><Icon name="close" size={10} /></button></span>}
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <select className="select sm" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">

@@ -1,0 +1,22 @@
+/* Today: a short timeline in the side column. Times line up; events and deadlines differ only by their mark. */
+.home-today .soft-h { align-items: center; }
+.home-today .soft-h .btn { margin-inline-start: auto; }
+.home-today-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; }
+.home-today-list li + li { border-block-start: 1px solid var(--app-rule, var(--line)); }
+.home-today-list button {
+  display: grid; grid-template-columns: 64px 10px minmax(0, 1fr); align-items: start; gap: 10px; width: 100%;
+  padding: 10px 4px; border: 0; background: transparent; color: var(--text); text-align: start; font: inherit; cursor: pointer;
+  border-radius: 8px;
+}
+.home-today-list button:hover { background: var(--app-recess, var(--sunken)); }
+.home-today-list .ht-time {
+  display: grid; color: var(--text); font-weight: 700; font-size: calc(.82rem * var(--fs, 1)); font-variant-numeric: tabular-nums; line-height: 1.25;
+}
+.home-today-list .ht-time small { color: var(--muted); font-weight: 500; }
+.home-today-list .ht-mark { width: 8px; height: 8px; margin-block-start: 5px; border-radius: 50%; background: var(--accent); }
+.home-today-list li[data-kind='task'] .ht-mark { border-radius: 2px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--accent); }
+.home-today-list .ht-title { display: grid; gap: 1px; min-width: 0; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.home-today-list .ht-title small { color: var(--muted); font-weight: 500; font-size: .8em; }
+.home-today-list li[data-past] :is(.ht-time, .ht-title) { opacity: .55; }
+.home-today-empty { margin: 8px 0 4px; }
+.workspace-shell .home-side { display: grid; gap: clamp(12px, 2vw, 18px); align-content: start; }

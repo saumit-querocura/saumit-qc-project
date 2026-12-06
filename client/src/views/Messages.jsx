@@ -16,6 +16,8 @@ import ChatThreadPanel from './ChatThreadPanel.jsx';
 import { SaveDecision } from './DecisionTrail.jsx';
 import { useThreadUnread } from './ThreadUnread.jsx';
 import { messageSource } from '../components/MessageSource.jsx';
+import { readMessage } from '../smart-intent.js';
+import { teamReferenceDate } from '../smart-schedule.js';
 import ChatHistorySearch from './ChatHistorySearch.jsx';
 import './messages.css';
 import { FilePreview, fmtSize } from '../components/FilePreview.jsx';
@@ -347,10 +349,13 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
     if (v && Date.now() - lastTyped.current > 2500) { lastTyped.current = Date.now(); sendRealtime({ type: 'chat:typing', conversation_id: c.id }); }
   };
   const react = (m, emoji) => api(`/messages/${m.id}/reactions`, { method: 'POST', body: { emoji } }).then((out) => setMsgs((l) => l.map((x) => (x.id === out.id ? out : x)))).catch((e) => toast(e.message, 'error'));
+  // Read the message once: a clean title, when, who and how urgent. Nothing is saved until the person confirms.
   const convertMessage = (kind, message) => {
-    const source = messageSource(message, users[message.user_id]?.name || 'a teammate', c.kind !== 'team');
+    const smart = readMessage(message, { users: userList, me, members: c.member_ids, direct: c.kind === 'direct', group: c.kind === 'group',
+      mode: kind === 'task' ? 'task' : 'event', referenceDate: teamReferenceDate(team.timezone) });
+    const source = { ...messageSource(message, users[message.user_id]?.name || 'a teammate', c.kind !== 'team'), smart };
     if (kind === 'task') onQuickAdd({ source, teamId });
-    else onEvent(source.restricted ? '' : source.headline.slice(0, 200), source);
+    else onEvent(smart.title, source);
   };
   useEffect(() => {
     const f = () => msgs?.length && markChatRead(c.id, msgs.at(-1).id);

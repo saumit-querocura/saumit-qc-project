@@ -1,4 +1,6 @@
 import FoldlingFamily, { FoldlingChat, FoldlingNook } from '../components/FoldlingFamily.jsx';
+import SmartCapture from '../components/SmartCapture.jsx';
+import HomeToday from '../components/HomeToday.jsx';
 import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DEFAULT_LOGO, logoOf } from '../brand.js';
@@ -35,7 +37,7 @@ export function useDailyProgress() {
 const MOTION_SETTING = 'qc.welcomeMotionPaused';
 
 /** The personal home: today's progress, what to do next, and the team's wins. */
-export default function Home({ onQuickAdd, foldlingsSuspended, theme }) {
+export default function Home({ onQuickAdd, onEvent, foldlingsSuspended, theme }) {
   const { me, taskList, users, projects, setOpenTaskId, setFocusTaskId, updateTask, setRoute, acceptTask, team, calendar, chatUnread, teamId, workspacePlan } = useStore();
   const [declining, setDeclining] = useState(null);
   const [journeyState, setJourney] = useState(null);
@@ -137,10 +139,10 @@ export default function Home({ onQuickAdd, foldlingsSuspended, theme }) {
             if (next && inDays <= 21) return <p className="home-calendar-note">{`Next holiday: ${next.name}, ${new Date(`${next.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} (${inDays === 1 ? 'tomorrow' : `in ${inDays} days`})`}</p>;
             return null;
           })()}
+          <SmartCapture onQuickAdd={onQuickAdd} onEvent={onEvent} />
           <div className="home-actions">
-            <button className="btn primary lg" onClick={() => setRoute({ view: 'myday' })}><Icon name="sun" size={16} /> Plan my day</button>
-            <button className="btn lg" onClick={() => onQuickAdd({ assignee_ids: [me.id] })}><Icon name="plus" size={16} /> Add a task</button>
-            {upNext[0] && <button className="btn lg" onClick={() => setFocusTaskId(upNext[0].id)} title={upNext[0].title}><Icon name="bolt" size={14} /> Focus on next task</button>}
+            <button className="btn" onClick={() => setRoute({ view: 'myday' })}><Icon name="sun" size={15} /> Plan my day</button>
+            {upNext[0] && <button className="btn" onClick={() => setFocusTaskId(upNext[0].id)} title={upNext[0].title}><Icon name="bolt" size={14} /> Focus on next task</button>}
           </div>
         </div>
       </section>
@@ -252,6 +254,7 @@ export default function Home({ onQuickAdd, foldlingsSuspended, theme }) {
         </div>
 
         <aside className="home-side">
+          <HomeToday today={today} tasks={mine} />
           <section className="soft-panel home-activity" aria-labelledby="home-activity-title">
             <header className="soft-h"><h2 id="home-activity-title">Activity</h2></header>
             <dl className="day-totals">

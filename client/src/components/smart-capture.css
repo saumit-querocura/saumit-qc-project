@@ -1,0 +1,36 @@
+/* Home's one-line capture: a calm field that shows, as you type, what it understood. */
+.smart-capture { display: grid; gap: 6px; margin-block-start: 14px; max-width: 760px; }
+.smart-capture-field {
+  display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 5px 6px 5px 14px;
+  border: 1px solid var(--app-rule, var(--line)); border-radius: calc(var(--app-panel, 12px) + 2px);
+  background: var(--surface); color: var(--muted);
+  box-shadow: 0 1px 2px rgba(10, 20, 40, .04);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.smart-capture-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); color: var(--accent); }
+.smart-capture-field > svg { flex: none; }
+.smart-capture-input {
+  flex: 1; min-width: 0; min-height: 40px; border: 0; outline: 0; background: transparent;
+  color: var(--text); font: 500 calc(1rem * var(--fs, 1))/1.3 var(--font);
+}
+.smart-capture-input::placeholder { color: var(--muted); opacity: .85; font-weight: 400; }
+.smart-capture .smart-capture-go { min-height: 40px; padding-inline: 16px; flex: none; }
+.smart-capture .voice-btn, .smart-capture-field > button:not(.smart-capture-go) { flex: none; }
+.smart-capture-read {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; min-height: 24px; padding-inline: 4px;
+  color: var(--muted); font-size: calc(.8rem * var(--fs, 1));
+}
+.smart-capture-read .sc-kind { color: var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.smart-capture-read .sc-kind b { color: var(--accent); font-weight: 750; }
+.smart-capture-read .sc-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid var(--app-rule, var(--line)); background: var(--surface); color: var(--text); font-weight: 600;
+}
+.smart-capture-read .sc-chip .dot { width: 7px; height: 7px; border-radius: 50%; }
+.smart-capture-read .sc-hint { margin-inline-start: auto; opacity: .9; }
+.smart-capture[data-kind='idle'] .sc-hint { margin-inline-start: 0; }
+@media (max-width: 640px) {
+  .smart-capture-read .sc-hint { display: none; }
+  .smart-capture[data-kind='idle'] .smart-capture-read { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .smart-capture-field { transition: none; } }

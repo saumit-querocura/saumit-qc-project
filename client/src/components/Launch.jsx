@@ -16,6 +16,12 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.19.0': [
+    ['chat', 'Make a task or event from any message and it’s already filled in: a clean title, who it’s for, the date and time, and how urgent it is. Press Enter to create it'],
+    ['plus', 'Home has one line for everything: type “Ask Rohan to send the invoice by Friday” or “Call with Kavya tomorrow 4pm” and it becomes a task or event as you type'],
+    ['clock', 'Plain words work everywhere you add work: “urgent”, “every Monday”, “by EOD”, “before the 7th”, “Rohan: fix the menu”'],
+    ['calendar', 'A Today panel on Home shows your events and deadlines in time order'],
+  ],
   '2.18.0': [
     ['star', 'Tap a Folling three times quickly to tickle it. They also cheer when you finish a task, and notice mornings, late nights, days off and festivals'],
     ['check', 'Quick add keeps “for November” and “from Monday” in your title instead of guessing a date, and a date you pick yourself never changes the title'],

@@ -998,15 +998,17 @@ test('convert a chat message into an assigned task or an event with invitations'
   await page.getByRole('button', { name: /Everyone/ }).click();
   await openAction(taskMessage, 'Make this a task');
   let dialog = page.getByRole('dialog', { name: 'New task from message' });
-  await expect(dialog.getByRole('textbox', { name: 'Task title' })).toHaveValue('Review @Morgan #copy');
+  // The message is read: "@Morgan" becomes the owner and "#copy" a label, so the title is just the action.
+  await expect(dialog.getByRole('textbox', { name: 'Task title' })).toHaveValue('Review');
+  await expect(dialog.getByText('Read from the message: title, owner and labels')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Create task', exact: true })).toBeFocused();
   await expect(dialog.getByRole('textbox', { name: 'Task details' })).toHaveValue(/Please bring the draft\./);
   // Merely opening and cancelling the draft does not create anything.
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   const tasksBefore = await request.get(base + '/api/tasks', { headers: scoped(owner) });
-  expect(await tasksBefore.text()).not.toContain('Review @Morgan #copy');
+  expect(await tasksBefore.text()).not.toContain('Please bring the draft');
   await openAction(taskMessage, 'Make this a task');
-  await dialog.getByRole('button', { name: 'Assign to…', exact: true }).click();
-  await dialog.getByRole('button', { name: /Morgan Lee/ }).click();
+  await dialog.getByRole('button', { name: 'Assigned (1)', exact: true }).click();
   await dialog.getByRole('button', { name: /Ari Singh/ }).click();
   await expect(dialog.getByRole('button', { name: 'Assigned (2)' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Assigned (2)' }).click();
@@ -1016,7 +1018,7 @@ test('convert a chat message into an assigned task or an event with invitations'
   expect(taskRes.status()).toBe(201);
   const task = await taskRes.json();
   expect([...task.assignee_ids].sort()).toEqual([morgan.id, ari.id].sort());
-  expect(task.title).toBe('Review @Morgan #copy');
+  expect(task.title).toBe('Review');
 
   // Open the chat afresh on desktop to exercise the same shared UI through its hover actions.
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -1060,13 +1062,14 @@ test('convert a chat message into an assigned task or an event with invitations'
   await page.getByRole('button', { name: /Morgan Lee/ }).click();
   await openAction(privateMessage, 'Make this a task');
   dialog = page.getByRole('dialog', { name: 'New task from message' });
-  await expect(dialog.getByRole('textbox', { name: 'Task title' })).toHaveValue('');
-  await expect(dialog.getByRole('textbox', { name: 'Task details' })).toHaveValue('');
-  await dialog.getByRole('button', { name: 'Copy message into draft' }).click();
+  // A private chat fills in only the short title; the full message is copied only on request.
   await expect(dialog.getByRole('textbox', { name: 'Task title' })).toHaveValue('A private note');
+  await expect(dialog.getByRole('textbox', { name: 'Task details' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Copy the full message into details' }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Task details' })).toHaveValue(/Do not share automatically\./);
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await openAction(privateMessage, 'Make this an event');
   dialog = page.getByRole('dialog', { name: 'Schedule event from message' });
-  await expect(dialog.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('');
+  await expect(dialog.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('A private note');
   await expect(dialog.getByLabel('Starts', { exact: true })).toHaveValue('');
 });
