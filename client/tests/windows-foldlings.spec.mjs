@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { follingPerformance, naturalTravelProgress } from '../src/components/follings-performance.js';
 import { journeyFrame, planFollingJourney } from '../src/components/follings-journey.js';
 import { nextFollingsScene, talkToFolling, askFollingsPeer, choices } from '../src/components/follings-conversation.js';
-import { aimFolling, stepSpring } from '../src/components/folling-physics.js';
+import { aimFolling, greetingTargets, stepSpring } from '../src/components/folling-physics.js';
 import { isWindowsFoldlingDesktop } from '../src/components/foldling-surface.js';
 
 const base = process.env.AGRAM_TEST_URL || 'http://127.0.0.1:4174';
@@ -358,11 +358,19 @@ test('each Folling gives a distinct reply gesture without opening a menu', async
     const button=characterNook.getByRole('button',{name:/Say hi to/});
     await button.scrollIntoViewIfNeeded();
     await expect(button.locator('.orbit-buddy')).toHaveAttribute('data-rig-active','');
+    const spring = button.locator('.folling-spring');
+    await spring.evaluate(el => {
+      new MutationObserver(() => {
+        const transforms = el.transform.baseVal;
+        const rotation = transforms.numberOfItems > 1 ? transforms.getItem(1).angle : 0;
+        if (Math.abs(rotation) >= 1) el.dataset.testGesture = 'yes';
+      }).observe(el, {attributes:true, attributeFilter:['transform']});
+    });
     await button.focus();
     await button.press('Enter');
     await expect(button).toHaveAttribute('aria-pressed','true');
     await expect(button.locator('[data-touch-beat=hello]')).toBeVisible();
-    await expect(button.locator('.folling-spring')).toHaveAttribute('transform', /rotate\(-?[1-9]/);
+    await expect(spring).toHaveAttribute('data-test-gesture','yes');
     await expect(button.locator('[data-expression]')).toHaveAttribute('data-expression',expression);
     const quote=home.locator('[data-speech-turn=hello]');
     await expect(quote.getByRole('status',{name:'Follings reply'})).toBeVisible();
@@ -399,6 +407,25 @@ test('damped spring settles consistently and gaze stays within one unit', () => 
   expect(delayed).toEqual(clamped);
 });
 
+test('greetings load then land, with distinct weight and no second hop for an aside', () => {
+  for (const name of ['orbit','sprig','pip','stack','comet']) {
+    const samples = Array.from({length: 121}, (_, i) => greetingTargets(name, i / 240));
+    const firstTuck = samples.findIndex(pose => pose && pose.squash > .028);
+    const takeoff = samples.findIndex(pose => pose && pose.height < -.2);
+    const land = samples.findLastIndex(pose => pose && pose.squash > .029);
+    expect(firstTuck).toBeGreaterThan(0);
+    if (name === 'stack') expect(takeoff).toBe(-1);
+    else {
+      expect(takeoff).toBeGreaterThan(firstTuck);
+      expect(land).toBeGreaterThan(takeoff);
+    }
+    expect(greetingTargets(name, .7)).toBeNull();
+    expect(greetingTargets(name, .14, true).height).toBe(0);
+    expect(greetingTargets(name, .3, true)).toBeNull();
+  }
+  expect(greetingTargets('comet', .25).height).toBeLessThan(-9);
+  expect(greetingTargets('sprig', .25).height).toBeGreaterThan(-3);
+});
 test('visible SVG pupils follow pointer and focused input, touch is ignored, and motion can stop', async ({page, request}) => {
   await seed(page, request, false);
   await page.addInitScript(() => { Math.random = () => 0; });
@@ -421,6 +448,8 @@ test('visible SVG pupils follow pointer and focused input, touch is ignored, and
   await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointermove', {pointerType:'touch', clientX:0, clientY:0})));
   await page.clock.runFor(190);
   expect(await x()).toBeGreaterThan(.6);
+  await page.clock.runFor(1550);
+  expect(Math.abs(await x())).toBeLessThan(.12);
   await actor.evaluate(el => {
     const box = el.getBoundingClientRect();
     const input = document.createElement('input');
@@ -442,4 +471,39 @@ test('visible SVG pupils follow pointer and focused input, touch is ignored, and
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(actor).not.toHaveAttribute('data-rig-active');
   await expect(pupil).not.toHaveAttribute('transform');
+});
+
+test.describe('touch greeting', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test('the phone tap has a windup and settles without leaving a running spring', async ({page, request}) => {
+    await seed(page, request, false);
+    await page.addInitScript(() => { Math.random = () => .85; });
+    await page.clock.install();
+    await page.goto(base+'/app');
+    const button = page.locator('[data-folling-nook=greeting] button');
+    const actor = button.locator('.orbit-buddy');
+    const spring = actor.locator('.folling-spring');
+    await expect(actor).toHaveAttribute('data-rig-active', '');
+    await spring.evaluate(el => {
+      const history = [];
+      new MutationObserver(() => {
+        const t = el.transform.baseVal;
+        if (t.numberOfItems < 3) return;
+        history.push([t.getItem(0).matrix.f, t.getItem(2).matrix.d]);
+        el.dataset.testSpring = JSON.stringify(history);
+      }).observe(el, {attributes:true, attributeFilter:['transform']});
+    });
+    await button.tap();
+    await expect(button).toHaveAttribute('aria-pressed','true');
+    await page.clock.runFor(1180);
+    const frames = JSON.parse(await spring.getAttribute('data-test-spring'));
+    const windup = frames.findIndex(([y,scale]) => y >= 79.9 && scale < .97);
+    const airborne = frames.findIndex(([y]) => y < 77);
+    expect(windup).toBeGreaterThanOrEqual(0);
+    expect(airborne).toBeGreaterThan(windup);
+    expect(frames.at(-1)).toEqual([80,1]);
+    await page.clock.runFor(410);
+    expect(JSON.parse(await spring.getAttribute('data-test-spring'))).toHaveLength(frames.length);
+    await expect(page.getByRole('status', {name:'Follings reply'})).toBeVisible();
+  });
 });
