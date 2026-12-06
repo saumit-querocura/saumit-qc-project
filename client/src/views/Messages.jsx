@@ -2,6 +2,7 @@ import FoldlingDock from '../components/FoldlingDock.jsx';
 import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { VoiceButton, addSpoken } from '../components/Voice.jsx';
+import { AttachGlyph } from '../components/ComposerGlyph.jsx';
 import { useStore } from '../store.jsx';
 import { isNetworkError, kvGet, kvSet, onOutbox, outboxItems, queue } from '../offline.js';
 import { api, downloadFile, fileUrl, newKey, sendRealtime, uploadFile } from '../api.js';
@@ -612,7 +613,7 @@ function Thread({ c, draft, saveDraft }) {
         {editError && <div className="ct-editing" role="alert">{editError}</div>}
         {replying && !editing && <div className="ct-replying"><span>Replying to <b>{users[replying.user_id]?.name || 'Former member'}</b>: {replying.kind === 'file' ? `📎 ${replying.body}` : replying.body}</span><button className="btn ghost sm" onClick={() => changeReply(null)} aria-label="Cancel reply">Cancel</button></div>}
         <div className="ct-compose-controls">
-          <button className="icon-btn" title="Attach files" aria-label="Attach files" onClick={() => fileInput.current?.click()}><Icon name="paperclip" size={18} /></button>
+          <button type="button" className="icon-btn ct-input-tool" title="Attach files" aria-label="Attach files" onClick={() => fileInput.current?.click()}><AttachGlyph /></button>
           <input ref={fileInput} type="file" multiple hidden onChange={(e) => { sendFiles([...e.target.files]); e.target.value = ''; }} />
           <textarea ref={composer} rows={1} enterKeyHint="enter" aria-label={`Message ${title}`} readOnly={savingEdit} maxLength={MAX_MESSAGE_LENGTH} placeholder="Write a message…" value={text}
             onChange={onType}
@@ -628,7 +629,7 @@ function Thread({ c, draft, saveDraft }) {
               if (e.key === 'Escape' && editing && !savingEdit) endEdit();
               else if (e.key === 'Escape' && replying) changeReply(null);
             }} />
-          <VoiceButton label="Say your message" onText={(t) => voiceAppend.current?.(t)} />
+          <VoiceButton className="ct-input-tool" label="Say your message" onText={(t) => voiceAppend.current?.(t)} />
           <button className="btn primary send-btn" disabled={savingEdit || !text.trim() || text.trim().length > MAX_MESSAGE_LENGTH} onClick={submit} title="Send message" aria-label="Send"><Icon name="send" size={16} /></button>
         </div>
       </footer>
@@ -675,7 +676,7 @@ function Thread({ c, draft, saveDraft }) {
         if (!saveWallpaper(value)) toast('Wallpaper changed for now. This browser could not save it.', 'error');
         closeWallpaper();
       }} />}
-      {drag && <div className="drop-hint"><Icon name="paperclip" size={22} /> Drop files to send them to {title}</div>}
+      {drag && <div className="drop-hint"><AttachGlyph /> Drop files to send them to {title}</div>}
     </section>
   );
 }
