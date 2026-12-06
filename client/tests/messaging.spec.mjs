@@ -638,3 +638,57 @@ test('unread side replies can be found even when the original is older than load
   await expect(opener).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
 });
+
+test('the phone Inbox filters real updates, accepts a task, and opens the invited event', async ({page,request}) => {
+  const register = async name => {
+    const r = await request.post(base+'/api/auth/register',{data:{name,email:randomUUID()+'@test.invalid',password:'silver willow orange'}});
+    expect(r.status()).toBe(201);
+    return r.json();
+  };
+  const [a,b] = await Promise.all(['Design lead','Inbox reader'].map(register));
+  const auth = person => ({Authorization:'Bearer '+person.token});
+  const workspace = await request.post(base+'/api/teams',{headers:auth(a),data:{name:'Notice Studio',timezone:'UTC'}});
+  expect(workspace.status()).toBe(201);
+  const {team} = await workspace.json();
+  const headers = person => ({...auth(person),'X-Team':String(team.id)});
+  const boot = await (await request.get(base+'/api/bootstrap',{headers:headers(a)})).json();
+  expect((await request.post(base+'/api/teams/join',{headers:auth(b),data:{code:boot.team.invite_code}})).ok()).toBeTruthy();
+  const made = await request.post(base+'/api/tasks',{headers:headers(a),data:{title:'Review the product design',assignee_ids:[b.user.id]}});
+  expect(made.status()).toBe(201);
+  const task = await made.json();
+  const date = new Date(Date.now()+86400000).toISOString().slice(0,10);
+  const event = await request.post(base+'/api/events',{headers:headers(a),data:{title:'Upcoming design review',starts_at:date+'T11:00',ends_at:date+'T11:30',attendee_ids:[b.user.id]}});
+  expect(event.status()).toBe(201);
+  const ev = await event.json();
+  const inbox = () => request.get(base+'/api/notifications',{headers:headers(b)}).then(r=>r.json());
+  expect((await inbox()).map(n=>n.type).sort()).toEqual(['assigned','event']);
+
+  await page.setViewportSize({width:320,height:680});
+  await installFixtureSession(page,{token:b.token,teamId:team.id,userId:b.user.id});
+  await page.goto(base+'/app');
+  await page.getByRole('button',{name:/^More(?:\s|$)/}).click();
+  await page.getByRole('dialog',{name:'Explore workspace'}).getByRole('button',{name:/^Inbox(?:\s|$)/}).click();
+  const view=page.locator('.inbox-polished');
+  await expect(view.getByText('2 unread updates',{exact:true})).toBeVisible();
+  const tabs=view.getByRole('group',{name:'Filter notifications'});
+  await tabs.getByRole('button',{name:'Tasks',exact:true}).click();
+  const assignment=view.getByRole('listitem').filter({hasText:'Review the product design'});
+  await expect(assignment).toBeVisible();
+  await expect(view.getByText(/Upcoming design review/)).toHaveCount(0);
+  await assignment.getByRole('button',{name:'Accept task'}).click();
+  await expect(assignment.getByRole('button',{name:'Accept task'})).toHaveCount(0);
+  await expect.poll(async()=> (await inbox()).find(n=>n.task_id===task.id)?.read).toBe(1);
+  await tabs.getByRole('button',{name:'Events & reminders',exact:true}).click();
+  const invite=view.getByRole('listitem').filter({hasText:'Upcoming design review'});
+  await expect(invite.getByText('Event invitation',{exact:true})).toBeVisible();
+  await expect(view.getByText(/Review the product design/)).toHaveCount(0);
+  await invite.getByRole('button',{name:'Mark as read'}).focus();
+  await page.keyboard.press('Enter');
+  await expect(invite.getByText('Unread',{exact:true})).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+  await page.setViewportSize({width:1200,height:800});
+  const lookup=page.waitForResponse(r=>r.url().endsWith('/api/events/'+ev.id) && r.request().method()==='GET');
+  await invite.getByRole('button',{name:'Open event'}).click();
+  expect((await lookup).ok()).toBeTruthy();
+  await expect(page.getByRole("dialog").getByRole("textbox").first()).toHaveValue("Upcoming design review");
+});

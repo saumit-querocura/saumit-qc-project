@@ -28,16 +28,27 @@ public final class NativePushService extends FirebaseMessagingService {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (!manager.areNotificationsEnabled()) return;
         String kind = data.getOrDefault("kind", "");
-        String title;
-        String action;
-        String channel;
+        String title, description, action, channel, category;
+        // Only device-local copy is rendered. Private content stays inside Agram.
         switch (kind) {
-            case "message": title = "New message"; action = "Open chat"; channel = "messages"; break;
-            case "call": title = "Incoming call"; action = "Open call"; channel = "calls"; break;
-            case "assignment": title = "New task for you"; action = "Open task"; channel = "tasks"; break;
-            case "reminder": title = "Agram reminder"; action = "View reminder"; channel = "reminders"; break;
-            case "test": title = "Agram test notification"; action = "Open Agram"; channel = "activity"; break;
-            default: title = "New Agram activity"; action = "View activity"; channel = "activity";
+            case "message":
+                title = "New message"; description = "A conversation has an update.";
+                action = "Open chat"; channel = "messages"; category = Notification.CATEGORY_MESSAGE; break;
+            case "call":
+                title = "Incoming call"; description = "Open Agram to see who’s calling.";
+                action = "Open call"; channel = "calls"; category = Notification.CATEGORY_CALL; break;
+            case "assignment":
+                title = "New task for you"; description = "Review the assignment and its details in Agram.";
+                action = "Open task"; channel = "tasks"; category = Notification.CATEGORY_STATUS; break;
+            case "reminder":
+                title = "Agram reminder"; description = "Something you’re tracking is coming up.";
+                action = "View reminder"; channel = "reminders"; category = Notification.CATEGORY_REMINDER; break;
+            case "test":
+                title = "Agram test notification"; description = "This notification was posted by the Agram app.";
+                action = "Open Agram"; channel = "activity"; category = Notification.CATEGORY_STATUS; break;
+            default:
+                title = "New Agram activity"; description = "There’s a new update in your Inbox.";
+                action = "View activity"; channel = "activity"; category = Notification.CATEGORY_STATUS;
         }
         String channelName = channel.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + channel.substring(1);
         manager.createNotificationChannel(new NotificationChannel(channel, channelName, "activity".equals(channel)
@@ -60,7 +71,8 @@ public final class NativePushService extends FirebaseMessagingService {
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification alert = new Notification.Builder(context, channel).setSmallIcon(R.drawable.ic_status_agram)
             .setContentTitle(title)
-            .setContentText("test".equals(kind) ? "This notification was posted by the Agram app." : "Open Agram to see the details.")
+            .setContentText(description).setStyle(new Notification.BigTextStyle().bigText(description))
+            .setColor(0xff1763a2).setCategory(category)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(open).setAutoCancel(true)
             .setTimeoutAfter("call".equals(kind) ? 45_000 : 0)
             .addAction(new Notification.Action.Builder(null, action, open).build()).build();
