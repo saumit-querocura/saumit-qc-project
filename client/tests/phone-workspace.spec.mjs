@@ -505,7 +505,12 @@ test('phone board status controls track scrolling and open the right task', asyn
   const todo = lanes.getByRole('button', { name: /To do 2/ });
   await todo.tap();
   await expect(todo).toHaveAttribute('aria-current', 'true');
+  await expect(todo).toHaveCSS('border-block-end-width', '2px');
+  expect((await todo.boundingBox()).height).toBeGreaterThanOrEqual(44);
   const todoLane = page.getByRole('region', { name: 'To do', exact: true });
+  const mobileMove = todoLane.getByRole('combobox', { name: `Move ${labels[0]}` });
+  await expect(mobileMove.locator('..').locator('.board-move-caption')).toHaveText('Move');
+  expect((await mobileMove.boundingBox()).width).toBeGreaterThanOrEqual(44);
   const quickAdd = todoLane.getByTitle('Add to To do');
   expect((await quickAdd.boundingBox()).width).toBeGreaterThanOrEqual(44);
   const search = page.getByRole('textbox', { name: 'Search tasks' });
@@ -551,6 +556,7 @@ test('phone board status controls track scrolling and open the right task', asyn
   await expect(lanes.getByRole('button', { name: /In progress 1/ })).toBeVisible();
   await page.setViewportSize({ width: 1366, height: 800 });
   await expect(lanes).toBeHidden();
+  await expect(page.locator('.board-move-caption').first()).toBeHidden();
 });
 
 test('Foldlings visit quietly on phone pages, respect focus and keep a shared cooldown', async ({ page, request }, info) => {

@@ -40,6 +40,7 @@ export function TaskCard({ task, onOpen, draggable, onDragStart, onDragEnd, clas
       <button type="button" className="title task-link" onClick={(e) => { e.stopPropagation(); onOpen(task.id); }}>{task.title}</button>
         {onMove && <label className="board-move" onClick={e => e.stopPropagation()}>
           <Icon name="transfer" size={14} />
+          <span className="board-move-caption" aria-hidden="true">Move</span>
           <select aria-label={`Move ${task.title}`} title="Move to another column" value={task.status} disabled={movePending} onChange={e => onMove(task, e.target.value)}>
             {STATUSES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
           </select>
