@@ -91,7 +91,7 @@ test('phone signs in and creates tasks and events from the bottom menu', async (
   expect(saved).toMatchObject({ title:'Android design review', location:'Design room', reminder_minutes:[15] });
   expect(saved.ends_at).toMatch(/T15:30$/);
   await expect(event).toBeHidden();
-  const entry = page.getByRole('button', { name:/15:00 Android design review/ });
+  const entry = page.getByRole('button', { name:/15:00.*Android design review/ });
   await expect(entry).toBeVisible();
   await entry.tap();
   const editor = page.getByRole('dialog', { name:'Edit event' });
@@ -803,7 +803,7 @@ test('workspace finish carries from chat to calendar, with a clean high contrast
   await page.getByRole('dialog').getByRole('button', { name: 'Events', exact: true }).tap();
   const bar = page.locator('.events-toolbar');
   await expect(bar).toBeVisible();
-  await expect(bar).toHaveCSS('background-image', /linear-gradient/);
+  await expect(bar).toHaveCSS('background-image', 'none');
   const layout = await bar.evaluate(el => ({
     width: el.clientWidth,
     scrollWidth: el.scrollWidth,
@@ -814,7 +814,7 @@ test('workspace finish carries from chat to calendar, with a clean high contrast
   expect(layout.left).toBeGreaterThanOrEqual(0);
   expect(layout.right).toBeLessThanOrEqual(layout.viewport + 1);
   expect(layout.scrollWidth).toBeLessThanOrEqual(layout.width + 1);
-  const daylightInk = await page.locator('.events-dow').first().evaluate(el => {
+  const daylightInk = await page.getByRole('heading',{name:'Day agenda'}).evaluate(el => {
     const read = document.createElement('span');
     read.style.color = 'var(--text)';
     el.append(read);
@@ -908,4 +908,60 @@ test('Agram Orbit marks distinguish navigation and stay readable at narrow width
   }
   await menu.getByRole('button', { name: 'Files', exact: true }).tap();
   await expect(page.getByRole('heading', { name: 'Files', exact: true }).first()).toBeVisible();
+});
+
+test('calendar day agenda shows every deadline, time clashes and the selected date', async ({page,request})=>{
+  const { teamHeaders } = await init(page,request);
+  await page.clock.setFixedTime(new Date('2031-01-31T10:00:00Z'));
+  const seedEvent = async (title, starts_at, ends_at, more={})=>{
+    const r = await request.post(base+'/api/events',{headers:teamHeaders,data:{title,starts_at,ends_at,attendee_ids:[],...more}});
+    expect(r.status()).toBe(201);
+  };
+  await seedEvent('Launch rehearsal','2031-01-31T09:00','2031-01-31T09:45',{location:'Studio 2'});
+  await seedEvent('Creative review','2031-01-31T09:30','2031-01-31T10:15');
+  await seedEvent('Previous evening','2031-01-30T23:30','2031-01-31T00:00');
+  for(const [title,due_time] of [['Approve the storyboard','08:30'],['Share the launch notes','11:00'],['Confirm the guest list',undefined]]) {
+    const r = await request.post(base+'/api/tasks',{headers:teamHeaders,data:{title,due_date:'2031-01-31',due_time}});
+    expect(r.status()).toBe(201);
+  }
+  await page.setViewportSize({width:320,height:720});
+  await page.goto(base+'/app');
+  await page.getByRole('navigation',{name:'Main'}).getByRole('button',{name:'More',exact:true}).tap();
+  await page.getByRole('dialog',{name:'Explore workspace'}).getByRole('button',{name:'Events',exact:true}).tap();
+  const bar=page.locator('.calendar-mast');
+  const calendar=page.getByRole('region',{name:'Team events calendar'});
+  await expect(bar.getByRole('combobox',{name:'Calendar view'})).toHaveValue('day');
+  await expect(calendar.getByText('2 events · 3 tasks due')).toBeVisible();
+  await expect(calendar.getByText('Time clash')).toBeVisible();
+  await expect(calendar.getByText('Previous evening')).toHaveCount(0);
+  expect(await calendar.locator('.agenda-item strong').allTextContents()).toEqual([
+    'Approve the storyboard','Launch rehearsal','Creative review','Share the launch notes','Confirm the guest list',
+  ]);
+  await expect(calendar.getByText('Studio 2')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+  if(process.env.AGRAM_AGENDA_SCREENSHOT) {
+    await page.setViewportSize({width:390,height:900});
+    await page.locator('.events-page').screenshot({path:process.env.AGRAM_AGENDA_SCREENSHOT,animations:'disabled'});
+  }
+
+  await calendar.getByRole('group',{name:'Choose a day this week'}).getByRole('button',{name:/January 30/}).tap();
+  await expect(calendar.getByRole('button',{name:/Previous evening/})).toBeVisible();
+  await bar.getByRole('button',{name:'Schedule event',exact:true}).tap();
+  await expect(page.getByRole('form',{name:'Schedule event'}).getByLabel('Starts',{exact:true})).toHaveValue(/^2031-01-30T/);
+  await page.getByRole('button',{name:'Cancel',exact:true}).click();
+
+  await bar.getByRole('button',{name:'Today',exact:true}).tap();
+  await page.setViewportSize({width:1320,height:900});
+  await bar.getByRole('combobox',{name:'Calendar view'}).selectOption('month');
+  await expect(bar.getByRole('heading',{name:'January 2031'})).toBeVisible();
+  await expect(calendar.getByRole('button',{name:'Show 2 more items on 2031-01-31'})).toBeVisible();
+  if(process.env.AGRAM_CALENDAR_SCREENSHOT) await page.locator('.events-page').screenshot({path:process.env.AGRAM_CALENDAR_SCREENSHOT,animations:'disabled'});
+  await calendar.getByRole('button',{name:'Show 2 more items on 2031-01-31'}).click();
+  await expect(calendar.getByRole('heading',{name:'Day agenda'})).toBeFocused();
+  await expect(calendar.getByRole('button',{name:/Confirm the guest list/})).toBeVisible();
+  await bar.getByRole('combobox',{name:'Calendar view'}).selectOption('month');
+  await bar.getByRole('button',{name:'Next period'}).click();
+  await expect(bar.getByRole('heading',{name:'February 2031'})).toBeVisible();
+  await bar.getByRole('combobox',{name:'Calendar view'}).selectOption('day');
+  await expect(bar.getByRole('heading',{name:/February 28/})).toBeVisible();
 });

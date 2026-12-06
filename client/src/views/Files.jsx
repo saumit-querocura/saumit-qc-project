@@ -56,6 +56,7 @@ export default function Files() {
         <div><p className="inbox-caption">Workspace library</p><h2>Shared files</h2>
           <small>Find documents from tasks and conversations you can access.</small></div>
       </section>
+      <FoldlingDock id="files-shelf" />
       <div className="files-bar" role="group" aria-label="Filter files">
         <div className="search-box"><Icon name="search" size={14} /><input aria-label="Search files and tasks" placeholder="Search files and tasks" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <label><span>File type</span><select className="select" value={kind} onChange={e => setKind(e.target.value)}>
@@ -73,6 +74,7 @@ export default function Files() {
         <span>{data ? 'Could not refresh your files. Showing the last loaded list.' : 'Could not load your files.'}</span>
         <button className="btn sm" onClick={load}>Try again</button>
       </div>}
+      {data && !list.length && <FoldlingDock id="files-empty" />}
       {data === null ? !failed && <div className="skeleton-list" role="status" aria-label="Loading files">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div> : list.length ? (
         <div className="files-list">
           <div className="fl-head" role="status"><span>{list.length} {list.length === 1 ? 'file' : 'files'} · {fmtSize(total)}</span></div>
@@ -99,7 +101,7 @@ export default function Files() {
           {data.files.length ? <button className="btn sm" onClick={() => { setQ(''); setKind('all'); setWhere('all'); }}>Clear filters</button> : <span>Attach documents to tasks (open a task → Documents) or send them in Messages. They all collect here.</span>}
         </div>
       )}
-      {data && <FoldlingDock id={list.length ? "files-tail" : "files-empty"} />}
+      {list.length > 0 && <FoldlingDock id="files-tail" />}
     </div>
   );
 }

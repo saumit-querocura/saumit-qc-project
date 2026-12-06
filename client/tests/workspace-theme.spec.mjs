@@ -181,7 +181,7 @@ for (const mode of ['light', 'dark']) {
       seen.chat.add(await styles(page.locator('.chat-list'),'backgroundColor'));
       await go('Events');
       await expect(page.locator('.events-calendar')).toBeVisible();
-      seen.calendar.add(await styles(page.locator('.events-dow').first(),'backgroundColor'));
+      seen.calendar.add(await styles(page.locator('.events-dow, .agenda-week').first(),'backgroundColor'));
       await go('Notebooks');
       const newNotebook = page.getByRole('button',{name:'New notebook',exact:true}).first();
       await expect(newNotebook).toBeVisible();

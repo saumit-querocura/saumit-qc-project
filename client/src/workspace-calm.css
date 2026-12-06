@@ -140,8 +140,8 @@
 
 /* Apply the same material to the places where work actually happens. Do not
    override chat wallpaper, status colours, branding variables or selection. */
-:root .workspace-shell :is(.settings-group-body > .panel, .nb-home .nb-card, .list-panel, .events-calendar,
-  .events-toolbar, .board .column, .board .card) {
+:root .workspace-shell :is(.settings-group-body > .panel, .nb-home .nb-card, .list-panel,
+  .board .column, .board .card) {
   border-color: var(--app-rule);
   border-radius: var(--app-panel);
   background-image: none;
