@@ -840,3 +840,89 @@ test('custom composer marks keep file picking and reversible voice typing access
   const shot = process.env.AGRAM_COMPOSER_SCREENSHOT;
   if (shot) await composer.screenshot({ path: shot, animations: 'disabled' });
 });
+
+test('a private Decision trail tracks work and can reopen a thread source without leaking it', async ({page,request})=>{
+  const register=async name=>{
+    const r=await request.post(base+'/api/auth/register',{data:{name,email:randomUUID()+'@test.invalid',password:'silver willow orange'}});
+    expect(r.status()).toBe(201);return r.json();
+  };
+  const [owner,teammate,outsider]=await Promise.all(['Mira','Asha','Nila'].map(register));
+  const auth=p=>({Authorization:'Bearer '+p.token});
+  const made=await request.post(base+'/api/teams',{headers:auth(owner),data:{name:'Decision Studio',timezone:'UTC'}});
+  expect(made.status()).toBe(201);
+  const {team}=await made.json();
+  const headers=p=>({...auth(p),'X-Team':String(team.id)});
+  const bootstrap=await (await request.get(base+'/api/bootstrap',{headers:headers(owner)})).json();
+  for(const user of [teammate,outsider]) expect((await request.post(base+'/api/teams/join',{headers:auth(user),data:{code:bootstrap.team.invite_code}})).ok()).toBeTruthy();
+  const dm=await request.post(base+'/api/conversations',{headers:headers(owner),data:{user_ids:[teammate.user.id]}});
+  expect(dm.status()).toBe(201);
+  const {id:chat}=await dm.json();
+  const root=await request.post(base+'/api/conversations/'+chat+'/messages',{headers:headers(teammate),data:{body:'The original private discussion'}});
+  expect(root.status()).toBe(201);
+  const {id:message}=await root.json();
+  const thread=base+'/api/conversations/'+chat+'/threads/'+message;
+  const reply=await request.post(thread,{headers:headers(teammate),data:{body:'Private draft: use just one onboarding step',client_key:randomUUID()}});
+  expect(reply.status()).toBe(201);
+  const {id:replyId}=await reply.json();
+  expect((await request.post(base+'/api/decisions',{headers:headers(outsider),data:{message_id:message,reply_id:replyId,title:'Not my chat'}})).status()).toBe(404);
+  const newTask=await request.post(base+'/api/tasks',{headers:headers(owner),data:{title:'Prepare onboarding rollout'}});
+  expect(newTask.status()).toBe(201);
+  const {id:task}=await newTask.json();
+
+  await installFixtureSession(page,{token:owner.token,teamId:team.id,userId:owner.user.id});
+  await page.setViewportSize({width:390,height:820});
+  await page.goto(base+'/app');
+  await page.locator('.tabbar').getByRole('button',{name:/^Messages/}).click();
+  await page.getByRole('button',{name:/^Asha/}).click();
+  await page.getByRole('button',{name:'1 thread reply',exact:true}).click();
+  await page.getByRole('dialog',{name:'Thread',exact:true}).getByRole('button',{name:'Track decision'}).click();
+  const save=page.getByRole('dialog',{name:'Track a decision'});
+  await expect(save.getByLabel('What did you decide?')).toHaveValue('');
+  await save.getByLabel('What did you decide?').fill('Agree on a one-step onboarding');
+  await save.getByRole('button',{name:'Save decision'}).click();
+  const panel=page.locator('.decision-trail');
+  const decision=panel.getByRole('listitem').filter({hasText:'Agree on a one-step onboarding'});
+  await expect(decision).toBeVisible();
+  await expect(decision.getByText('Needs follow-up')).toBeVisible();
+  const stored=await (await request.get(base+'/api/decisions',{headers:headers(owner)})).json();
+  expect(stored).toHaveLength(1);
+  expect(stored[0]).not.toHaveProperty('body');
+  const id=stored[0].id;
+  const duplicate=await request.post(base+'/api/decisions',{headers:headers(owner),data:{message_id:message,reply_id:replyId,title:'Double tap'}});
+  expect(duplicate.status()).toBe(200);
+  expect((await duplicate.json()).id).toBe(id);
+  expect(await (await request.get(base+'/api/decisions',{headers:headers(teammate)})).json()).toEqual([]);
+  const secret=base+'/api/decisions/'+id;
+  for (const [method,suffix,data] of [['get','/source'],['patch','',{resolved:true}],['delete','']]) {
+    expect((await request[method](secret+suffix,{headers:headers(teammate),...(data?{data}:{})})).status()).toBe(404);
+  }
+
+  await decision.getByRole('button',{name:'Link task',exact:true}).click();
+  const link=page.getByRole('dialog',{name:'Link a follow-up task'});
+  await link.getByLabel('Follow-up task').selectOption(String(task));
+  await link.getByRole('button',{name:'Save link'}).click();
+  await expect(decision.getByText('Task linked',{exact:true})).toBeVisible();
+  const shared=await (await request.get(base+'/api/tasks/'+task,{headers:headers(teammate)})).json();
+  expect(JSON.stringify(shared)).not.toContain('Private draft');
+  expect(JSON.stringify(shared)).not.toContain('Agree on a one-step onboarding');
+
+  await decision.getByRole('button',{name:'Original message'}).click();
+  const source=page.getByRole('dialog',{name:'Source message',exact:true});
+  await expect(source.getByText('Private draft: use just one onboarding step')).toBeVisible();
+  await source.getByRole('button',{name:'Close',exact:true}).click();
+  if (process.env.AGRAM_DECISION_SCREENSHOT) await panel.screenshot({path:process.env.AGRAM_DECISION_SCREENSHOT,animations:'disabled'});
+  expect((await request.patch(base+'/api/tasks/'+task,{headers:headers(owner),data:{status:'done'}})).ok()).toBeTruthy();
+  await panel.getByRole('button',{name:'Done',exact:true}).click();
+  await expect(decision.getByText('Follow-up complete',{exact:true})).toBeVisible();
+
+  expect((await request.delete(thread+'/'+replyId,{headers:headers(teammate)})).ok()).toBeTruthy();
+  await decision.getByRole('button',{name:'Original message'}).click();
+  await expect(source.getByText('The original message is no longer available. Your decision is still saved.')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+  const exported=await (await request.get(base+'/api/me/export',{headers:auth(owner)})).json();
+  expect(exported.teams[0].decision_trail[0].title).toBe('Agree on a one-step onboarding');
+  expect(exported.teams[0].decision_trail[0]).not.toHaveProperty('body');
+  await source.getByRole('button',{name:'Close',exact:true}).click();
+  await panel.getByRole('button',{name:'Inbox',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Decision trail',exact:true})).toBeVisible();
+});

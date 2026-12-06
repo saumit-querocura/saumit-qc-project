@@ -510,6 +510,65 @@ r.get('/conversations/:id/messages/:messageId/context', (req, res) => {
   return res.json({ messages: [...earlier.reverse(), target, ...later].map(searchHit) });
 });
 
+// A Decision trail is a private follow-up list, not a conversation artifact.
+// Never copy source text into a record or attach source metadata to a shared task.
+const decisionId = (value) => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : null;
+const personalDecision = (req) => db.prepare('SELECT * FROM decision_marks WHERE id=? AND owner_id=?').get(decisionId(req.params.id), req.user.id);
+function decisionSource(messageId, replyId, userId) {
+  const root = db.prepare("SELECT id, conversation_id, kind, body, user_id, created_at FROM messages WHERE id=? AND kind IN ('text','file')").get(messageId);
+  if (!root || (!replyId && root.kind !== 'text') || !isMember(root.conversation_id, userId)) return null;
+  if (!replyId) return { ...root, reply_id:null };
+  const reply = findThreadReply(root.id,replyId);
+  return reply ? { ...reply, conversation_id:root.conversation_id, reply_id:reply.id } : null;
+}
+const decisionFields = `SELECT d.id,d.title,d.resolved,d.created_at,d.task_id,t.title task_title,t.status task_status
+  FROM decision_marks d LEFT JOIN tasks t ON t.id=d.task_id`;
+const decisionOut = (id, owner) => db.prepare(decisionFields + ' WHERE d.id=? AND d.owner_id=?').get(id,owner);
+r.get('/decisions', (req,res) => {
+  res.set('Cache-Control','no-store');
+  res.json(db.prepare(decisionFields + ' WHERE d.owner_id=? ORDER BY d.id DESC LIMIT 250').all(req.user.id));
+});
+r.post('/decisions', (req,res) => {
+  res.set('Cache-Control','no-store');
+  const message = decisionId(req.body?.message_id);
+  const reply = req.body?.reply_id == null ? 0 : decisionId(req.body.reply_id);
+  const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+  if (!message || reply === null || !title || title.length > 140) return bad(res,'Add a decision title of up to 140 characters.');
+  if (!decisionSource(message,reply,req.user.id)) return bad(res,'Message not found',404);
+  const existing = db.prepare('SELECT id FROM decision_marks WHERE owner_id=? AND message_id=? AND reply_id=?').get(req.user.id,message,reply);
+  if (existing) return res.json(decisionOut(existing.id,req.user.id));
+  if (db.prepare('SELECT COUNT(*) n FROM decision_marks WHERE owner_id=?').get(req.user.id).n >= 250) return bad(res,'Remove a decision before saving another.',409);
+  const inserted = db.prepare('INSERT INTO decision_marks(owner_id,message_id,reply_id,title) VALUES (?,?,?,?)').run(req.user.id,message,reply,title);
+  res.status(201).json(decisionOut(Number(inserted.lastInsertRowid),req.user.id));
+});
+r.get('/decisions/:id/source', (req,res) => {
+  res.set('Cache-Control','no-store');
+  const row = personalDecision(req);
+  const source = row && decisionSource(row.message_id,row.reply_id,req.user.id);
+  if (!source) return bad(res,'The original message is no longer available.',404);
+  res.json({ body:source.body,user_id:source.user_id,created_at:source.created_at,conversation_id:source.conversation_id,thread_reply:Boolean(source.reply_id) });
+});
+r.patch('/decisions/:id', (req,res) => {
+  res.set('Cache-Control','no-store');
+  const row = personalDecision(req);
+  if (!row) return bad(res,'Decision not found',404);
+  const patch = req.body || {};
+  if (!Object.hasOwn(patch,'resolved') && !Object.hasOwn(patch,'task_id')) return bad(res,'Choose a task or status to update.');
+  const task = Object.hasOwn(patch,'task_id') ? patch.task_id : row.task_id;
+  const resolved = Object.hasOwn(patch,'resolved') ? patch.resolved : Boolean(row.resolved);
+  if (typeof resolved !== 'boolean' || (task !== null && (!Number.isSafeInteger(task) || task < 1))) return bad(res,'Invalid task or status.');
+  if (task !== null && !db.prepare('SELECT 1 FROM tasks WHERE id=?').get(task)) return bad(res,'Task not found',404);
+  db.prepare('UPDATE decision_marks SET task_id=?,resolved=? WHERE id=? AND owner_id=?').run(task,Number(resolved),row.id,req.user.id);
+  res.json(decisionOut(row.id,req.user.id));
+});
+r.delete('/decisions/:id', (req,res) => {
+  res.set('Cache-Control','no-store');
+  const row = personalDecision(req);
+  if (!row) return bad(res,'Decision not found',404);
+  db.prepare('DELETE FROM decision_marks WHERE id=? AND owner_id=?').run(row.id,req.user.id);
+  res.status(204).end();
+});
+
 /** One search over tasks, messages, documents, people and projects. */
 r.get('/search', (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 100);

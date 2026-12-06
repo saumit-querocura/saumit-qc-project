@@ -103,6 +103,7 @@ export function Inbox() {
           <small>Assignments, mentions and reminders in this workspace.</small></div>
       </div>
       <div className="inbox-bulk">
+        <button className="btn sm" onClick={()=>setRoute({view:'decisions'})}><Icon name="flag" size={15} /> Decision trail</button>
         <button className="btn sm" disabled={!unread || running != null} onClick={()=>run('all',()=>markRead())}>
           <Icon name="check" size={14} /> Mark all read
         </button>
