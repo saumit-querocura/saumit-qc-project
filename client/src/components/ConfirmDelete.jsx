@@ -26,7 +26,7 @@ export function ConfirmDeleteHost() {
   const finish = (v) => { req.resolve(v); setReq(null); };
   const removes = (req.options?.find((o) => o.value === choice)?.removes) || req.removes || [];
   return (
-    <Modal title={req.title} onClose={() => finish(false)} footer={<>
+    <Modal trapFocus title={req.title} onClose={() => finish(false)} footer={<>
       <button className="btn ghost" onClick={() => finish(false)} autoFocus>Cancel</button>
       <button className="btn danger solid" onClick={() => finish(choice ?? true)}><Icon name="trash" size={13} /> {req.confirmLabel || 'Delete permanently'}</button>
     </>}>

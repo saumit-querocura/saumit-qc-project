@@ -1,5 +1,4 @@
 import './task-attachments.css';
-import { createPortal } from 'react-dom';
 import { VoiceButton, addSpoken } from './Voice.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
@@ -152,7 +151,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
       </section>
   );
   return (
-    <Modal title={createdTask ? 'Task created' : 'New task'} onClose={() => { if (!submitting.current) onClose(); }} wide
+    <Modal title={createdTask ? 'Task created' : 'New task'} onClose={() => { if (!submitting.current) onClose(); }} wide trapFocus
       footer={createdTask ? <>
         <button className="btn" disabled={busy} onClick={() => { onClose(); setOpenTaskId(createdTask.id); }}>Open task</button>
         <button className="btn primary" disabled={busy || !attachments.some((item) => !item.saved)} onClick={() => submit(false)}>{busy ? 'Uploading…' : 'Retry files'}</button>
@@ -230,17 +229,26 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
 
 /** Ctrl+K command palette: jump to any task, view or action. */
 export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
-  const { taskList, setOpenTaskId, setRoute, projectList, userList, users } = useStore();
+  const { taskList, setOpenTaskId, setRoute, projectList, userList, users, teamId } = useStore();
   const [q, setQ] = useState('');
   const [hl, setHl] = useState(0);
   // Messages, documents and task descriptions are searched on the server as you type
-  const [remote, setRemote] = useState(null);
+  const [response, setResponse] = useState(null);
+  const trimmed = q.trim();
+  const remote = response?.query === trimmed && response.teamId === teamId ? response.data : null;
+  const searching = trimmed.length >= 2 && (response?.query !== trimmed || response.teamId !== teamId);
+  const failed = !searching && trimmed.length >= 2 && response?.error;
+  const [retry, setRetry] = useState(0);
+  const input = useRef(null);
+  const optionList = useRef(null);
   useEffect(() => {
-    const s = q.trim();
-    if (s.length < 2) { setRemote(null); return undefined; }
-    const t = setTimeout(() => api(`/search?q=${encodeURIComponent(s)}`).then(setRemote).catch(() => {}), 200);
-    return () => clearTimeout(t);
-  }, [q]);
+    if (trimmed.length < 2) return;
+    let active = true;
+    const timer = setTimeout(() => api(`/search?q=${encodeURIComponent(trimmed)}`, {teamId,retries:0}).then(data => {
+      if (active) setResponse({query:trimmed,teamId,data});
+    }).catch(() => { if (active) setResponse({query:trimmed,teamId,error:true}); }), 200);
+    return () => { active=false; clearTimeout(timer); };
+  }, [trimmed,teamId,retry]);
   const items = useMemo(() => {
     const s = q.trim().toLowerCase();
     const nav = [
@@ -276,50 +284,52 @@ export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
     return s ? [...tasks, ...more, ...pages, ...msgs, ...files, ...nav] : [...nav.slice(0, 8), ...tasks];
   }, [q, taskList, projectList, userList, onQuickAdd, setRoute, setOpenTaskId, toggleTheme, remote, users]);
 
-  useEffect(() => setHl(0), [q]);
-  const go = (i) => { onClose(); i.run(); };
+  const index = Math.min(hl, Math.max(0, items.length - 1));
+  useEffect(() => {
+    optionList.current?.querySelector('[data-current]')?.scrollIntoView({block:'nearest'});
+  }, [index,q,remote]);
+  const changeQuery = value => { setHl(0); setQ(value); };
+  const go = item => { onClose(false); item.run(); };
   let lastGroup = null;
   return (
-    createPortal(
-    <div className="modal-wrap">
-      <div className="scrim" onClick={onClose} />
-      <div className="modal palette" role="dialog" aria-label="Command palette">
-        <input autoFocus className="input" placeholder="Search tasks, notes, messages, files, people or actions…" value={q} onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') onClose();
-            if (e.key === 'ArrowDown') { e.preventDefault(); setHl((h) => Math.min(h + 1, items.length - 1)); }
-            if (e.key === 'ArrowUp') { e.preventDefault(); setHl((h) => Math.max(h - 1, 0)); }
-            if (e.key === 'Enter' && items[hl]) go(items[hl]);
+    <Modal title="Command palette" onClose={() => onClose()} className="search-palette-sheet" trapFocus wide>
+      <div className="palette-query">
+        <Icon name="search" size={20} />
+        <input ref={input} autoFocus className="input" aria-label="Search the workspace" type="search" maxLength={100}
+          placeholder="Tasks, messages, files, people…" value={q} onChange={e=>changeQuery(e.target.value)}
+          onKeyDown={e => {
+            if (e.isComposing || e.keyCode === 229) return;
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              if (items.length) setHl(Math.max(0,Math.min(items.length-1,index+(e.key==='ArrowDown' ? 1 : -1))));
+            }
+            if (e.key === 'Enter' && items[index]) { e.preventDefault(); go(items[index]); }
           }} />
-        <div className="opts">
-          {items.map((i, idx) => {
-            const header = i.group !== lastGroup ? <div className="group">{i.group}</div> : null;
-            lastGroup = i.group;
-            return (
-              <div key={idx}>
-                {header}
-                <button className={`opt ${idx === hl ? 'hl' : ''}`} onMouseEnter={() => setHl(idx)} onClick={() => go(i)}
-                  ref={(el) => idx === hl && el?.scrollIntoView({ block: 'nearest' })}>
-                  {i.icon && <Icon name={i.icon} size={15} />}
-                  {i.dot && <i className="dot" style={{ background: i.dot }} />}
-                  {i.user && <Avatar user={i.user} size={20} />}
-                  {i.task && <i className="dot" style={{ background: STATUS[i.task.status].color, borderRadius: '50%' }} />}
-                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.label}</span>
-                  {i.task && <>
-                    <PriorityBadge priority={i.task.priority} showLabel={false} />
-                    <span className="hint">#{i.task.id}{i.task.assignee_ids[0] ? ` · ${users[i.task.assignee_ids[0]]?.name.split(' ')[0]}` : ''}</span>
-                  </>}
-                  {i.hint && <span className="hint" style={{ flex: 'none' }}>{i.hint}</span>}
-                </button>
-              </div>
-            );
-          })}
-          {!items.length && <div className="empty">Nothing found for “{q}”</div>}
-        </div>
+        {q && <button className="icon-btn" type="button" aria-label="Clear workspace search" onClick={()=>{changeQuery(''); input.current?.focus();}}><Icon name="close" size={16} /></button>}
       </div>
-    </div>,
-    document.body,
-    )
+      <div ref={optionList} className="palette-results" aria-label="Workspace results">
+        {items.map((item,idx)=>{
+          const header = item.group !== lastGroup ? <h3>{item.group}</h3> : null;
+          lastGroup = item.group;
+          return <div key={idx}>{header}
+            <button type="button" className={`opt ${idx===index ? 'hl' : ''}`} data-current={idx===index ? '' : undefined}
+              onMouseEnter={()=>setHl(idx)} onFocus={()=>setHl(idx)} onClick={()=>go(item)}>
+              {item.icon && <Icon name={item.icon} size={16} />}
+              {item.dot && <i className="dot" style={{background:item.dot}} />}
+              {item.user && <Avatar user={item.user} size={20} />}
+              {item.task && <i className="dot" style={{background:STATUS[item.task.status].color}} />}
+              <span className="palette-result-copy"><span>{item.label}</span>
+                {(item.hint || item.task) && <small>{item.hint || `#${item.task.id}`}</small>}</span>
+              <Icon name="chevron" size={14} />
+            </button>
+          </div>;
+        })}
+        {searching && <p className="palette-status" role="status">Searching workspace…</p>}
+        {failed && <div className="palette-status"><span role="status">Couldn’t search the server. Local results are still available.</span>
+          <button type="button" className="btn sm" onClick={()=>{setResponse(null);setRetry(n=>n+1);input.current?.focus();}}>Retry</button></div>}
+        {!searching && !failed && !items.length && <p className="palette-status" role="status">No results for “{q}”.</p>}
+      </div>
+    </Modal>
   );
 }
 
@@ -332,7 +342,7 @@ export function ProjectModal({ project, onClose }) {
     if (out) { onClose(); if (!project) setRoute({ view: 'project', id: out.id }); }
   };
   return (
-    <Modal title={project ? 'Edit project' : 'New project'} onClose={onClose}
+    <Modal trapFocus title={project ? 'Edit project' : 'New project'} onClose={onClose}
       footer={<>
         {project && <button className="btn" style={{ marginRight: 'auto' }} onClick={() => saveProject({ ...project, archived: !project.archived }).then(onClose)}><Icon name="archive" size={14} />{project.archived ? 'Restore' : 'Archive'}</button>}
         {project && isAdmin && <button className="btn danger" onClick={async () => {

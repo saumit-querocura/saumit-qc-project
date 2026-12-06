@@ -692,3 +692,87 @@ test('the phone Inbox filters real updates, accepts a task, and opens the invite
   expect((await lookup).ok()).toBeTruthy();
   await expect(page.getByRole("dialog").getByRole("textbox").first()).toHaveValue("Upcoming design review");
 });
+
+test('workspace search ignores stale results, wraps on phones and returns keyboard focus', async ({page,request}) => {
+  const reg = await request.post(base+'/api/auth/register',{data:{name:'Search Tester',email:randomUUID()+'@test.invalid',password:'silver willow orange'}});
+  const {token,user} = await reg.json();
+  const auth = {Authorization:'Bearer '+token};
+  const {team} = await (await request.post(base+'/api/teams',{headers:auth,data:{name:'Palette Studio'}})).json();
+  await installFixtureSession(page,{token,teamId:team.id,userId:user.id});
+  await page.setViewportSize({width:320,height:650});
+  let releaseFirst;
+  const blocked = new Promise(resolve=>{ releaseFirst=resolve; });
+  let firstArrived;
+  const first = new Promise(resolve=>{ firstArrived=resolve; });
+  const long = 'Current matched note ' + 'wideword'.repeat(30);
+  const json = title => ({tasks:[],pages:[{id:4,notebook_id:2,title,nb_title:'Notebook',nb_icon:'📓',icon:'📄'}],messages:[],files:[]});
+  await page.route('**/api/search?*',async route=>{
+    const q=new URL(route.request().url()).searchParams.get('q');
+    if(q==='stale term'){ firstArrived(); await blocked; await route.fulfill({json:json('Old result must not appear')}); }
+    else if(q==='fail term') await route.fulfill({status:503,json:{error:'Unavailable'}});
+    else await route.fulfill({json:json(long)});
+  });
+  try {
+    await page.goto(base+'/app');
+    const launcher=page.getByRole('button',{name:'Search workspace'});
+    await launcher.click();
+    const dialog=page.getByRole('dialog',{name:'Command palette'});
+    const input=dialog.getByRole('searchbox',{name:'Search the workspace'});
+    await expect(input).toBeFocused();
+    await input.fill('stale term');
+    await first;
+    await input.fill('current term');
+    await expect(dialog.getByRole('button',{name:/Current matched note/})).toBeVisible();
+    const staleReturned=page.waitForResponse(res=>new URL(res.url()).searchParams.get('q')==='stale term');
+    releaseFirst(); await staleReturned;
+    await expect(dialog.getByText('Old result must not appear')).toHaveCount(0);
+    expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+    await input.fill('fail term');
+    await expect(dialog.getByRole('status')).toContainText('Couldn’t search the server');
+    await expect(dialog.getByText(/Current matched note/)).toHaveCount(0);
+    await dialog.getByRole('button',{name:'Clear workspace search'}).click();
+    await expect(input).toHaveValue('');
+    await expect(input).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(launcher).toBeFocused();
+
+    await page.setViewportSize({width:1240,height:800});
+    const desktop=page.getByRole('button',{name:'Search anything'});
+    await desktop.focus();
+    await page.keyboard.press('Control+k');
+    await expect(input).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(dialog.locator('[data-current]')).toContainText('Toggle light / dark theme');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(desktop).toBeFocused();
+  } finally { releaseFirst(); }
+});
+
+test('Escape dismisses only the top confirmation and shortcuts stay out of modal forms', async ({page,request}) => {
+  const reg = await request.post(base+'/api/auth/register',{data:{name:'Keyboard Tester',email:randomUUID()+'@test.invalid',password:'silver willow orange'}});
+  const {token,user} = await reg.json();
+  const auth = {Authorization:'Bearer '+token};
+  const {team} = await (await request.post(base+'/api/teams',{headers:auth,data:{name:'Keyboard Studio'}})).json();
+  const headers = {...auth,'X-Team':String(team.id)};
+  expect((await request.post(base+'/api/projects',{headers,data:{name:'Design Controls'}})).ok()).toBeTruthy();
+  await installFixtureSession(page,{token,teamId:team.id,userId:user.id});
+  await page.setViewportSize({width:1280,height:820});
+  await page.goto(base+'/app');
+  await page.getByRole('button',{name:'Design Controls',exact:true}).click();
+  await page.getByRole('button',{name:'Edit project',exact:true}).click();
+  const editor=page.getByRole('dialog',{name:'Edit project'});
+  const description=editor.getByRole('textbox',{name:'Description'});
+  await description.fill('Keep my unsaved edit');
+  await editor.getByRole('button',{name:'Delete',exact:true}).click();
+  const confirmation=page.getByRole('dialog',{name:'Delete this project permanently?'});
+  await expect(confirmation).toBeVisible();
+  await page.keyboard.press('Control+k');
+  await expect(page.getByRole('dialog',{name:'Command palette'})).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(confirmation).toHaveCount(0);
+  await expect(editor).toBeVisible();
+  await expect(description).toHaveValue('Keep my unsaved edit');
+  await page.keyboard.press('Escape');
+  await expect(editor).toHaveCount(0);
+});
