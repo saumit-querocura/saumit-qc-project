@@ -186,3 +186,8 @@
 :root .palette-query { background: var(--surface); border: 1px solid var(--app-rule, var(--line)); }
 :root .palette-query:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
 :root .palette-query .input, :root .palette-query .input:focus, :root .palette-query .input:focus-visible { outline: none; box-shadow: none; }
+
+/* ---- 17. Primary buttons are flat in both themes (no ledge underneath) ---- */
+:root:root .workspace-shell .btn.primary,
+:root:root .workspace-shell .btn.primary:is(:hover, :active) { box-shadow: none; }
+:root:root .workspace-shell .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
