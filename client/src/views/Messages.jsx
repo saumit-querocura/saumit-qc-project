@@ -5,7 +5,7 @@ import { VoiceButton, addSpoken } from '../components/Voice.jsx';
 import { AttachGlyph } from '../components/ComposerGlyph.jsx';
 import { useStore } from '../store.jsx';
 import { isNetworkError, kvGet, kvSet, onOutbox, outboxItems, queue } from '../offline.js';
-import { api, downloadFile, fileUrl, newKey, sendRealtime, uploadFile } from '../api.js';
+import { api, fetchAttachment, newKey, sendRealtime, uploadFile } from '../api.js';
 import { timeAgo, renderMentions } from '../lib.js';
 import { Avatar, AvatarStack, Icon, Modal } from '../components/ui.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
@@ -16,13 +16,15 @@ import ChatThreadPanel from './ChatThreadPanel.jsx';
 import { useThreadUnread } from './ThreadUnread.jsx';
 import ChatHistorySearch from './ChatHistorySearch.jsx';
 import './messages.css';
+import { FilePreview, fmtSize } from '../components/FilePreview.jsx';
+import { readPreview } from '../components/file-preview.js';
+export { fmtSize };
 
 const MAX_CALL = 8;
 const EMOJI = ['👍', '❤️', '😂', '🎉', '👀', '✅', '🙏', '😮'];
 const MAX_MESSAGE_LENGTH = 8000;
 const mergeMessages = (older, newer) => [...new Map([...older, ...newer].map(m => [m.id, m])).values()].sort((a, b) => a.id - b.id);
 
-export const fmtSize = (b) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
 const dayLabel = (iso) => {
   const d = new Date(iso), t = new Date();
   const y = new Date(); y.setDate(t.getDate() - 1);
@@ -750,17 +752,42 @@ function Linkify({ text }) {
   return parts.map((p, i) => (/^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer noopener">{p}</a> : p));
 }
 
-/** A shared file: images preview inline, everything else is a download chip. */
+/** One preview entry point for files in a task, file library, or message. */
 export function FileView({ file, compact }) {
-  const [src, setSrc] = useState(null);
+  const { teamId } = useStore();
+  const scope = `${teamId}:${file.id}`;
+  const [thumbnail, setThumbnail] = useState(null);
+  const [openScope, setOpenScope] = useState(null);
+  const src = thumbnail?.scope === scope ? thumbnail.url : null;
+  const button = useRef(null);
   const img = /^image\/(png|jpeg|gif|webp)$/.test(file.mime);
-  useEffect(() => { if (img) fileUrl(file.id, true).then(setSrc).catch(() => {}); }, [file.id, img]);
-  if (img && src && !compact) return <button className="file-img" onClick={() => downloadFile(file)} title={`Download ${file.name}`}><img src={src} alt={file.name} /></button>;
-  return (
-    <button className="file-chip" onClick={() => downloadFile(file).catch(() => {})} title="Download">
-      {img && src ? <img src={src} alt="" /> : <span className="fc-ext">{(file.name.split('.').pop() || 'file').slice(0, 4).toUpperCase()}</span>}
-      <span className="fc-name"><b>{file.name}</b><small>{fmtSize(file.size)}</small></span>
-      <Icon name="download" size={14} />
-    </button>
-  );
+  useEffect(() => {
+    setOpenScope(null); setThumbnail(null);
+    if (!img || compact || file.size > 2 * 1024 * 1024) return;
+    const controller = new AbortController();
+    let url;
+    (async () => {
+      const response = await fetchAttachment(file.id, {teamId, signal:controller.signal, inline:true});
+      if (!/^image\/(png|jpeg|gif|webp)$/i.test(response.headers.get('content-type') || '')) { await response.body?.cancel(); return; }
+      const {blob,limited} = await readPreview(response, 2 * 1024 * 1024);
+      if (!controller.signal.aborted && !limited) {
+        url = URL.createObjectURL(new Blob([blob], {type:response.headers.get('content-type')}));
+        setThumbnail({scope,url});
+      }
+    })().catch(() => {});
+    return () => { controller.abort(); if (url) URL.revokeObjectURL(url); };
+  }, [file.id, file.size, img, compact, teamId, scope]);
+  const label = `Preview ${file.name}`;
+  return <>
+    {src ? <button type="button" ref={button} className="file-img" onClick={()=>setOpenScope(scope)} title={label} aria-label={label}><img src={src} alt="" /></button> :
+      <button type="button" ref={button} className="file-chip" onClick={()=>setOpenScope(scope)} title={label} aria-label={label}>
+        <span className="fc-ext">{(file.name.split('.').pop() || 'file').slice(0, 4).toUpperCase()}</span>
+        <span className="fc-name"><b>{file.name}</b><small>{fmtSize(file.size)}</small></span>
+        <Icon name="expand" size={14} />
+      </button>}
+    {openScope === scope && <FilePreview key={scope} file={file} teamId={teamId} onClose={()=>{
+      setOpenScope(null);
+      requestAnimationFrame(()=>button.current?.focus({preventScroll:true}));
+    }} />}
+  </>;
 }

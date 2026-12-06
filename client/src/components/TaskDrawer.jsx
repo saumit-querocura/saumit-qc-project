@@ -71,7 +71,7 @@ export default function TaskDrawer({ id, onClose }) {
   }), [subscribe, id, load, onClose]);
 
   useEffect(() => {
-    const k = (e) => { if (e.key === 'Escape' && !document.querySelector('.popover')) onClose(); };
+    const k = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('.popover, [data-agram-modal]')) onClose(); };
     document.addEventListener('keydown', k);
     return () => document.removeEventListener('keydown', k);
   }, [onClose]);
