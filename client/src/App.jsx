@@ -283,8 +283,8 @@ function Shell({ theme, setTheme, accent, setAccent }) {
 
 const PHONE_SECTIONS = [
   ['Workspace', [['inbox', 'inbox', 'Inbox'], ['events', 'calendar', 'Events'], ['all', 'board', 'Team board'], ['team', 'team', 'People']]],
-  ['Your work', [['myday', 'sun', 'My Day'], ['delegated', 'sub', 'Delegated'], ['declined', 'inbox', 'Declined tasks'], ['archived', 'archive', 'Archived tasks'], ['achievements', 'star', 'Achievements']]],
-  ['Team tools', [['notebooks', 'book', 'Notebooks'], ['files', 'paperclip', 'Files'], ['digest', 'activity', 'Digest'], ['dashboard', 'flag', 'Insights']]],
+  ['Your work', [['myday', 'sun', 'My Day'], ['delegated', 'sub', 'Delegated'], ['declined', 'declined', 'Declined tasks'], ['archived', 'archive', 'Archived tasks'], ['achievements', 'star', 'Achievements']]],
+  ['Team tools', [['notebooks', 'book', 'Notebooks'], ['files', 'files', 'Files'], ['digest', 'activity', 'Digest'], ['dashboard', 'insights', 'Insights']]],
 ];
 
 /** Phone controls, using the same routes, permissions and theme as the desktop rail. */
@@ -323,7 +323,7 @@ function TabBar({ onNewTask, onNewEvent }) {
         {tab('home', 'home', 'Home')}
         {tab('messages', 'chat', 'Messages', chatUnread)}
         <button className="add" onClick={(e) => show(e, 'create')} aria-label="Create" aria-haspopup="dialog" aria-expanded={sheet === 'create'}><span className="plus"><Icon name="plus" size={22} stroke={2.4} /></span></button>
-        {tab('my', 'user', 'My work')}
+        {tab('my', 'work', 'My work')}
         <button aria-haspopup="dialog" aria-expanded={sheet === 'more'} className={moreActive ? 'on' : ''} onClick={(e) => show(e, 'more')}><span className="phone-tab-icon"><Icon name="more" size={20} /></span><span className="phone-tab-label">More</span>{badge(unread)}</button>
       </nav>
       {sheet && <Modal title={sheet === 'create' ? 'Create' : 'Explore workspace'} onClose={close}
@@ -345,7 +345,7 @@ function TabBar({ onNewTask, onNewEvent }) {
             <button onClick={() => go('settings')}><Icon name="settings" size={18} /><span>Settings</span></button>
             <button aria-current={route.view === 'plans' ? 'page' : undefined} onClick={() => go('plans')}><Icon name="tag" size={18} /><span>Plans &amp; access</span></button>
             <button onClick={() => { close(false); window.dispatchEvent(new Event('qc:help')); }}><Icon name="help" size={18} /><span>Help</span></button>
-            <a href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Agram website ↗</a>
+            <a href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer"><Icon name="external" size={18} /><span>Agram website</span></a>
           </div></section>
         </div>}
       </Modal>}
@@ -451,14 +451,14 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
 
         <div className="nav-section">My work</div>
         {item('myday', 'sun', 'My Day')}
-        {item('my', 'user', 'My work', myOpen)}
+        {item('my', 'work', 'My work', myOpen)}
         {item('delegated', 'sub', 'Delegated', delegatedWaiting)}
 
         <div className="nav-section">Team</div>
         {item('all', 'board', 'Team board')}
         {item('notebooks', 'book', 'Notebooks')}
-        {item('files', 'paperclip', 'Files')}
-        {item('dashboard', 'flag', 'Insights')}
+        {item('files', 'files', 'Files')}
+        {item('dashboard', 'insights', 'Insights')}
         {item('team', 'team', 'People')}
 
         {viewList.length > 0 && (
@@ -502,12 +502,12 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
           <Icon name="more" size={16} /> <span className="nav-label">More tools</span><Icon name="chevron" size={13} />
         </button>
         <div id="workspace-extra-links" className="sidebar-extra-links" hidden={!showTools}>
-          {item('declined', 'inbox', 'Declined tasks')}
+          {item('declined', 'declined', 'Declined tasks')}
           {item('archived', 'archive', 'Archived tasks')}
           {item('digest', 'activity', 'Digest')}
           {workspacePlan?.capabilities?.journey !== false && item('achievements', 'star', 'Achievements')}
         </div>
-        <a className="nav-item website-link" href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Visit Agram website <span aria-hidden="true">↗</span></a>
+        <a className="nav-item website-link" href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Visit Agram website <Icon name="external" size={14} /></a>
       </nav>
       <div className="sidebar-foot">
         <button type="button" className="sidebar-settings" aria-current={route.view === 'settings' ? 'page' : undefined}

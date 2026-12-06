@@ -877,3 +877,35 @@ test('board focus counts stay scoped and a task can move without dragging', asyn
   await signal.getByRole('button',{name:/All work\s*3/}).tap();
   await page.screenshot({path:info.outputPath('Agram-board-phone.png'),animations:'disabled'});
 });
+
+test('Agram Orbit marks distinguish navigation and stay readable at narrow widths', async ({ page, request }) => {
+  await init(page, request);
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto(base + '/app');
+  const nav = page.getByRole('navigation', { name: 'Main', exact: true });
+  const home = nav.getByRole('button', { name: 'Home', exact: true });
+  await expect(home).toHaveAttribute('aria-current', 'page');
+  for (const [label, glyph] of [['Home', 'home'], ['Messages', 'chat'], ['Create', 'plus'], ['My work', 'work'], ['More', 'more']]) {
+    const button = nav.getByRole('button', { name: label, exact: true });
+    const mark = button.locator('svg[data-agram-glyph="' + glyph + '"]');
+    await expect(mark).toBeVisible();
+    await expect(mark).toHaveAttribute('aria-hidden', 'true');
+    expect(await mark.locator('path').evaluate(e => e.getTotalLength())).toBeGreaterThan(0);
+    expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
+  await nav.getByRole('button', { name: 'My work', exact: true }).tap();
+  await expect(nav.getByRole('button', { name: 'My work', exact: true })).toHaveAttribute('aria-current', 'page');
+  await nav.getByRole('button', { name: 'More', exact: true }).tap();
+  const menu = page.getByRole('dialog', { name: 'Explore workspace' });
+  for (const [label, glyph] of [['Inbox', 'inbox'], ['Events', 'calendar'], ['Team board', 'board'], ['Notebooks', 'book'], ['Files', 'files'], ['Insights', 'insights'], ['Settings', 'settings']]) {
+    await expect(menu.getByRole('button', { name: label, exact: true }).locator('svg[data-agram-glyph="' + glyph + '"]')).toBeVisible();
+  }
+  await expect(menu.getByRole('link', { name: 'Agram website', exact: true }).locator('svg[data-agram-glyph="external"]')).toBeVisible();
+  const shot = process.env.AGRAM_ORBIT_SCREENSHOT;
+  if (shot) {
+    await page.setViewportSize({ width: 390, height: 834 });
+    await menu.screenshot({ path: shot, animations: 'disabled' });
+  }
+  await menu.getByRole('button', { name: 'Files', exact: true }).tap();
+  await expect(page.getByRole('heading', { name: 'Files', exact: true }).first()).toBeVisible();
+});

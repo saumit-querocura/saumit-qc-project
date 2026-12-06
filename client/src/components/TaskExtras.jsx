@@ -165,7 +165,7 @@ export function Documents({ task, detail, reload }) {
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDrag(true); } }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDrag(false); }}
       onDrop={(e) => { e.preventDefault(); setDrag(false); if (e.dataTransfer.files.length) send([...e.dataTransfer.files]); }}>
-      <div className="section-h"><Icon name="paperclip" size={15} /><h3 className="h4">Documents</h3>{files.length > 0 && <span className="n">{files.length}</span>}
+      <div className="section-h"><Icon name="files" size={15} /><h3 className="h4">Documents</h3>{files.length > 0 && <span className="n">{files.length}</span>}
         <button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => input.current?.click()}><Icon name="plus" size={12} /> Add files</button>
         <input ref={input} type="file" multiple hidden onChange={(e) => { send([...e.target.files]); e.target.value = ''; }} />
       </div>

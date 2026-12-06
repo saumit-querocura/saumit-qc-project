@@ -65,7 +65,7 @@ export default function Files() {
         </div>
       ) : (
         <div className="soft-panel empty-art">
-          <span className="zero-art"><Icon name="paperclip" size={30} /></span>
+          <span className="zero-art"><Icon name="files" size={30} /></span>
           <b>{data.files.length ? 'No files match' : 'No files yet'}</b>
           {data.files.length ? <button className="btn sm" onClick={() => { setQ(''); setKind('all'); setWhere('all'); }}>Clear filters</button> : <span>Attach documents to tasks (open a task → Documents) or send them in Messages. They all collect here.</span>}
         </div>

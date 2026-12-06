@@ -64,7 +64,7 @@ export function TaskCard({ task, onOpen, draggable, onDragStart, onDragEnd, clas
         {running && <span className="chip live"><span className="pulse" /> {fmtMinutes(task.tracked_minutes)}</span>}
         {task.deadline_changes > 0 && !done && <span className="moved-badge" title={`Deadline moved ${task.deadline_changes} time${task.deadline_changes === 1 ? '' : 's'}. Open the task to see why`}><Icon name="calendar" size={10} />moved</span>}
         {task.comment_count > 0 && <span className="stat" title="Comments"><Icon name="comment" size={12} />{task.comment_count}</span>}
-        {task.attachment_count > 0 && <span className="stat" title="Documents"><Icon name="paperclip" size={12} />{task.attachment_count}</span>}
+        {task.attachment_count > 0 && <span className="stat" title="Documents"><Icon name="files" size={12} />{task.attachment_count}</span>}
         {(task.recurrence || task.repeat_weeks != null) && <span className="stat" title={task.repeat_weeks != null ? `Repeat interval: ${task.repeat_weeks} weeks` : `Repeats ${task.recurrence}`}><Icon name="repeat" size={12} /></span>}
         <span className="spacer" />
         <AvatarStack ids={task.assignee_ids} size={22} />
