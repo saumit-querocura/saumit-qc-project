@@ -107,6 +107,9 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
   }, [me.id, taskList, teamId, journeyEnabled]);
   const today = todayStr();
   const progress = useDailyProgress();
+  const hourNow = new Date().getHours();
+  // What the Follings may notice about today: the hour, and a day off or holiday name. Nothing about the work itself.
+  const follingMoment = useMemo(() => ({ hour: hourNow, off: offDay(calendar, today) }), [hourNow, calendar, today]);
 
   const { mine, doneToday, upNext, later, streak, weekDone, teamWins, pending } = useMemo(() => {
     const mine = taskList.filter((t) => t.assignee_ids.includes(me.id));
@@ -174,7 +177,8 @@ export default function Home({ onQuickAdd, foldlingsSuspended }) {
   const [easeAsked, setEaseAsked] = useState(() => { try { return localStorage.getItem(`qc.easeAsked.${me.id}`) === '1'; } catch { return true; } });
   const doneAsking = () => { setEaseAsked(true); try { localStorage.setItem(`qc.easeAsked.${me.id}`, '1'); } catch { /* ignore */ } };
   return (
-    <FoldlingFamily hasDue={dueToday > 0} hasProgress={n > 0} paused={motionPaused} suspended={foldlingsSuspended || !!declining}>
+    <FoldlingFamily hasDue={dueToday > 0} hasProgress={n > 0} paused={motionPaused} suspended={foldlingsSuspended || !!declining}
+      moment={follingMoment}>
       <section className="home-hero" aria-labelledby="home-welcome-title">
         <WelcomeOrbit paused={motionPaused} />
         <div className="home-hero-copy">

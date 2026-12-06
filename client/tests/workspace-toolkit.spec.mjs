@@ -44,7 +44,7 @@ test('Business workspace exposes real capacity, a status rule, and verified bulk
     localStorage.setItem('qc.launchDone.'+team.id,'1');
   },{token,user,team,version});
   await page.goto(base+'/app');
-  await page.getByRole('button',{name:'Settings for Toolkit Owner'}).click();
+  await page.locator('.sidebar-profile').click();
   const workflow=page.locator('.wf-settings');
   await expect(workflow.getByRole('heading',{name:'Task workflows'})).toBeVisible();
   const progress=workflow.locator('.wf-rule').filter({has:page.locator('summary').getByText('In progress',{exact:true})});
@@ -74,7 +74,7 @@ test('Business workspace exposes real capacity, a status rule, and verified bulk
   provision('teams');
   await page.reload();
   await expect(page.getByRole('heading',{name:'Weekly capacity'})).toHaveCount(0);
-  await page.getByRole('button',{name:'Settings for Toolkit Owner'}).click();
+  await page.locator('.sidebar-profile').click();
   await expect(page.getByRole('heading',{name:'Bulk employee onboarding'})).toHaveCount(0);
   await expect(page.locator('.wf-settings')).toContainText('Saved rules stay here but do not run on this plan');
 });

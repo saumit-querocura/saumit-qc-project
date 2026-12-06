@@ -1,7 +1,7 @@
 import { useCallback, createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import OrbitBuddy from './OrbitBuddy.jsx';
 import { FOLDLING_CAST } from './foldling-cast.js';
-import { askFollingsPeer, FOLLINGS_LABEL, follingsBeat, nextFollingsScene, talkToFolling } from './follings-conversation.js';
+import { askFollingsPeer, cheerFolling, FOLLINGS_LABEL, follingsBeat, nextFollingsScene, talkToFolling, tickleAside, tickleFolling } from './follings-conversation.js';
 import './foldling-family.css';
 import './follings-premium.css';
 import './follings-touch.css';
@@ -12,12 +12,17 @@ const initial = { greeting: 'orbit', glance: 'sprig', workspace: 'pip', summary:
 const nookIds = Object.keys(initial);
 
 /** Shared scene direction, but no scene-shaped UI: the characters live in Home's existing sections. */
-export default function FoldlingFamily({ children, paused, suspended, hasDue, hasProgress }) {
+export default function FoldlingFamily({ children, paused, suspended, hasDue, hasProgress, moment = null }) {
   const rootRef = useRef(null);
   const readiness = useRef({ scene: null, beat: 0 });
   const passes = useRef(0);
   const greetings = useRef(new Map());
   const tapSerial = useRef(0);
+  // Three quick taps on the same Folling tickle it; each Folling remembers how many times today
+  const taps = useRef({ id: null, last: 0, count: 0 });
+  const tickled = useRef(new Map());
+  const cheers = useRef(0);
+  const live = useRef({});
   const [spots, setSpots] = useState(initial);
   const [visibleNooks, setVisibleNooks] = useState([]);
   const [enabled, setEnabled] = useState(true);
@@ -116,20 +121,54 @@ export default function FoldlingFamily({ children, paused, suspended, hasDue, ha
 
   useEffect(() => { if (!moving) cancel(); }, [moving,cancel]);
   useEffect(() => { if (suspended || !enabled) setReply(null); }, [suspended, enabled]);
-  const state = useMemo(() => ({
+  live.current = { spots, visibleNooks, enabled, suspended };
+  // Someone finished a task while Home is open: Zivelle leads the cheer if she can see it, else whoever can.
+  useEffect(() => {
+    const onWin = () => {
+      const { spots: at, visibleNooks: seen, enabled: on, suspended: away } = live.current;
+      if (!on || away || !seen.length) return;
+      const nook = seen.find(n => at[n] === 'comet') || seen[0];
+      setJourney(null);
+      setReply({ ...cheerFolling(at[nook], cheers.current++), follow: null, nook, owner: nook, id: ++tapSerial.current, turn: 'cheer' });
+    };
+    window.addEventListener('agram:celebrate', onWin);
+    return () => window.removeEventListener('agram:celebrate', onWin);
+  }, []);
+  const state = useMemo(() => { const state = ({
     spots, visibleNooks, moving, suspended, enabled, reply, journey,
     line: moving && !engaged ? line : null,
     talk(id, character) {
       cancel();
       const visits = greetings.current.get(character) || 0;
       greetings.current.set(character, visits + 1);
-      const current = talkToFolling(character, moving ? line?.topic : null, visits);
+      const current = talkToFolling(character, moving ? line?.topic : null, visits, moment);
       const listener = line?.listener && line.listener !== character ? line.listener : current.peer;
       const follow = moving && listener ? askFollingsPeer({ ...current, peer: listener }) : null;
       setReply({ ...current, follow, nook:id, owner:id, id:++tapSerial.current, turn:'hello' });
     },
-    done() { setReply(null); },
-  }), [spots, visibleNooks, moving, suspended, enabled, reply, line, engaged, journey, cancel]);
+    done() { taps.current.count = 0; setReply(null); },
+    /** A tap: talk, or close what this Folling is saying; the third quick tap in a row is a tickle. */
+    poke(id, character) {
+      // Only quick taps (under half a second apart) build up to a tickle; anything slower is an ordinary tap
+      const now = Date.now();
+      const t = taps.current;
+      t.count = t.id === id && now - t.last < 450 ? t.count + 1 : 1;
+      t.id = id;
+      t.last = now;
+      if (t.count >= 3) {
+        t.count = 0;
+        cancel();
+        const round = tickled.current.get(character) || 0;
+        tickled.current.set(character, round + 1);
+        const current = tickleFolling(character, round);
+        const witnessSeen = visibleNooks.some(n => spots[n] === current.peer);
+        setReply({ ...current, follow: witnessSeen ? tickleAside(current) : null, nook: id, owner: id, id: ++tapSerial.current, turn: 'tickle' });
+        return;
+      }
+      if (t.count === 2) return; // a quick second tap: maybe a tickle on the way, don't flicker the speech bubble
+      if (reply?.owner === id) state.done(); else state.talk(id, character);
+    },
+  }); return state; }, [spots, visibleNooks, moving, suspended, enabled, reply, line, engaged, journey, cancel, moment]);
 
   return <div ref={rootRef} className="content home" data-follings-home>
     <FamilyContext.Provider value={state}>{children}</FamilyContext.Provider>
@@ -166,7 +205,7 @@ export function FoldlingNook({ id }) {
     <button className="home-folling-button" type="button" disabled={family.suspended || !family.enabled || family.journey?.from === id}
       aria-label={`${FOLLINGS_LABEL}: Say hi to ${name}`} aria-pressed={family.reply?.owner === id}
       onKeyDown={event => { if (family.reply && event.key === 'Escape') { event.stopPropagation(); family.done(); } }}
-      onClick={() => family.reply?.owner === id ? family.done() : family.talk(id, character)}>
+      onClick={() => family.poke(id, character)}>
       <span className="home-folling-arrival" key={character} data-airborne={airborne} data-listening={listening ? '' : undefined}>
         <svg className="home-folling-trace" viewBox="0 0 36 24" fill="none" aria-hidden="true">
           <path d={signatures[character]} stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
@@ -174,7 +213,7 @@ export function FoldlingNook({ id }) {
         <span className="folling-attention" style={listening ? { '--attention-lean': `${lean * 5}deg` } : undefined}>
           <span className="folling-touch-performance" data-touch-beat={performing ? reply.turn : undefined}>
             <OrbitBuddy kind={kind} still={!airborne}
-              greeting={speaking} rigReaction={performing ? reply.id : undefined} rigTurn={reply?.turn} pose={reply ? reactionFaces[character] : undefined} />
+              greeting={speaking} rigReaction={performing ? reply.id : undefined} rigTurn={reply?.turn} pose={reply ? (reply.turn === 'tickle' || reply.turn === 'cheer' ? 'delighted' : reactionFaces[character]) : undefined} />
             {performing && <svg className="folling-touch-motif" key={reply.id+reply.turn}
               viewBox="0 0 36 24" fill="none" aria-hidden="true" focusable="false">
               <path d={signatures[character]} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
