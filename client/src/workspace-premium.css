@@ -6,7 +6,7 @@
    On wide screens the page's Folling sits in the empty middle of the title bar, so lists, calendars and
    inboxes start directly under the title. Narrower screens keep the in-content spot. */
 @media (min-width: 1180px) {
-  :root:is([data-windows-foldlings], [data-wide-foldlings]):not([data-no-playful], [data-simple]) .room-foldling-stop {
+  :root:is([data-windows-foldlings], [data-wide-foldlings]):not([data-no-playful], [data-simple]) :is(.room-foldling-stop, .topbar .foldling-header-space) {
     position: fixed;
     top: 0;
     left: calc(248px + (100vw - 248px) / 2);
@@ -18,7 +18,10 @@
     margin: 0 !important;
     align-items: center;
   }
-  :root:is([data-windows-foldlings], [data-wide-foldlings]):not([data-no-playful], [data-simple]) .room-foldling-stop .foldling-perch {
+  :root:is([data-windows-foldlings], [data-wide-foldlings]):not([data-no-playful], [data-simple]) .topbar .foldling-header-space {
+    justify-content: center; pointer-events: none;
+  }
+  :root:is([data-windows-foldlings], [data-wide-foldlings]):not([data-no-playful], [data-simple]) :is(.room-foldling-stop, .topbar .foldling-header-space) .foldling-perch {
     scale: .7;
     transform-origin: 50% 50%;
   }
