@@ -412,6 +412,11 @@ test('searches older chat history on a narrow phone and preserves the conversati
   expect((await request.post(route+'/files',{headers:{...headers,'Content-Type':'application/octet-stream','X-File-Name':'release-notes.txt','X-File-Type':'text/plain'},data:Buffer.from('notes')})).status()).toBe(201);
   const fileHits = await (await request.get(route+'/search?q=release-notes',{headers})).json();
   expect(fileHits.messages.map(m=>m.kind)).toEqual(['file']);
+  const today = latest.created_at.slice(0,10);
+  const filtered = await (await request.get(route+'/search?kind=file&sender='+latest.user_id+'&from='+today+'&through='+today,{headers})).json();
+  expect(filtered.messages.map(m=>m.body)).toEqual(['release-notes.txt']);
+  expect((await request.get(route+'/search?kind=file&through=2025-02-29',{headers})).status()).toBe(400);
+  expect((await request.get(route+'/search?kind=file&from=2025-02-02&through=2025-02-01',{headers})).status()).toBe(400);
   const search = async path => (await request.get(route+path,{headers})).json();
   const first = await search('/search?q=Update+item');
   expect(first.messages).toHaveLength(20);
@@ -430,6 +435,17 @@ test('searches older chat history on a narrow phone and preserves the conversati
   await launcher.click();
   const dialog = page.getByRole('dialog',{name:'Search this chat'});
   const input = dialog.getByRole('textbox',{name:'Words or file name'});
+  await expect(input).toBeFocused();
+  await dialog.getByRole('button',{name:'Filters',exact:true}).click();
+  await dialog.getByLabel('From person').selectOption({label:'Search owner'});
+  await dialog.getByLabel('Contains').selectOption('file');
+  await dialog.getByLabel('Start date (UTC)').fill(today);
+  await dialog.getByLabel('End date (UTC)').fill(today);
+  await dialog.getByRole('button',{name:'Search',exact:true}).click();
+  await expect(dialog.getByRole('status')).toHaveText('1 match loaded');
+  await expect(dialog.getByRole('button',{name:/release-notes.txt/})).toBeVisible();
+  await expect(dialog.getByRole('button',{name:/A date was set/})).toHaveCount(0);
+  await dialog.getByRole('button',{name:'Clear filters'}).click();
   await expect(input).toBeFocused();
   await input.fill('25%_draft');
   await input.press('Enter');
@@ -475,6 +491,7 @@ test('chat search and context stay inside the selected chat and its membership',
     expect((await allowed.json()).messages[0].body).toBe('Project Holdback');
     expect((await request.get(path+pathPart,{headers:headers(outsider)})).status()).toBe(404);
   }
+  expect((await request.get(path+'/search?sender='+message.user_id,{headers:headers(outsider)})).status()).toBe(404);
   const otherPath = base+'/api/conversations/'+everyone.id;
   expect((await (await request.get(otherPath+'/search?q=Holdback',{headers:headers(owner)})).json()).messages).toEqual([]);
   expect((await request.get(otherPath+'/messages/'+message.id+'/context',{headers:headers(owner)})).status()).toBe(404);
