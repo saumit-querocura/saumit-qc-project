@@ -11,6 +11,7 @@ import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { startCall } from '../components/Calls.jsx';
 import { setFlag } from '../achievements.js';
 import { ChatWallpaperPicker, useChatWallpaper } from './ChatWallpaper.jsx';
+import ChatHistorySearch from './ChatHistorySearch.jsx';
 import './messages.css';
 
 const MAX_CALL = 8;
@@ -189,6 +190,8 @@ function Thread({ c, draft, saveDraft }) {
   const [mention, setMention] = useState(null); // { q, start }
   const composer = useRef(null);
   const wallpaperLauncher = useRef(null);
+  const searchLauncher = useRef(null);
+  const [historySearch, setHistorySearch] = useState(false);
   const [wallpaperOpen, setWallpaperOpen] = useState(false);
   const [wallpaper, saveWallpaper] = useChatWallpaper(me.id, team?.uid || teamId, c.id);
   const closeWallpaper = useCallback(() => {
@@ -527,6 +530,8 @@ function Thread({ c, draft, saveDraft }) {
         {c.kind !== 'direct' && <AvatarStack ids={c.member_ids} size={24} max={5} />}
         {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: false })} title="Voice call" aria-label="Voice call"><Icon name="phone" size={17} /> <span className="ct-call-label">Call</span></button>}
         {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: true })} title="Video call" aria-label="Video call"><Icon name="video" size={17} /></button>}
+        <button type="button" ref={searchLauncher} className="icon-btn ct-search-launch" title="Search this chat" aria-label="Search this chat"
+          aria-haspopup="dialog" aria-expanded={historySearch} onClick={() => setHistorySearch(true)}><Icon name="search" size={18} /></button>
         <button type="button" ref={wallpaperLauncher} className="icon-btn wp-launch" title="Chat wallpaper" aria-label="Chat wallpaper"
           aria-haspopup="dialog" aria-expanded={wallpaperOpen} onClick={() => setWallpaperOpen(true)}><Icon name="image" size={18} /></button>
       </header>
@@ -598,6 +603,24 @@ function Thread({ c, draft, saveDraft }) {
           <button className="btn primary send-btn" disabled={savingEdit || !text.trim() || text.trim().length > MAX_MESSAGE_LENGTH} onClick={submit} title="Send message" aria-label="Send"><Icon name="send" size={16} /></button>
         </div>
       </footer>
+      {historySearch && <ChatHistorySearch conversationId={c.id} teamId={teamId} title={title} users={users}
+        isLoaded={id => messageIds.has(id)} onClose={() => {
+          setHistorySearch(false);
+          requestAnimationFrame(() => searchLauncher.current?.focus({ preventScroll:true }));
+        }} onJump={id => {
+          setHistorySearch(false);
+          requestAnimationFrame(() => {
+            const el = scroller.current, row = rowFor(id);
+            if (!el || !row) { searchLauncher.current?.focus({ preventScroll:true }); return; }
+            scrollNavigation.current++;
+            el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - 12;
+            atBottom.current = nearLatest(el);
+            setAwayFromLatest(!atBottom.current);
+            setHighlighted(id);
+            setReturnPoint(null);
+            row.focus({ preventScroll:true });
+          });
+        }} />}
       {quoteSource != null && <Modal title="Earlier message" onClose={closeQuote} closeRef={quoteClose} trapFocus className="ct-quote-modal"
         footer={<button className="btn primary" type="button" onClick={closeQuote}>Back to conversation</button>}>
         {quote ? <section className="ct-quote-detail" aria-label="Original message">

@@ -388,3 +388,95 @@ test('finds a group by member, lands on unread history and keeps replies when sw
   expect(await thread.locator('.ct-body').evaluate(el=>el.scrollTop)).toBe(scrollTop);
 
 });
+
+test('searches older chat history on a narrow phone and preserves the conversation position', async ({page, request}) => {
+  await page.setViewportSize({width:320, height:680});
+  const account = await request.post(base+'/api/auth/register',{data:{name:'Search owner',email:randomUUID()+'@test.invalid',password:'silver willow orange'}});
+  const {token,user} = await account.json();
+  const auth = {Authorization:'Bearer '+token};
+  const {team} = await (await request.post(base+'/api/teams',{headers:auth,data:{name:'Search Studio'}})).json();
+  const headers = {...auth,'X-Team':String(team.id)};
+  const chat = (await (await request.get(base+'/api/conversations',{headers})).json()).find(c=>c.kind==='team');
+  const route = base+'/api/conversations/'+chat.id;
+  const send = async body => {
+    const res = await request.post(route+'/messages',{headers,data:{body}});
+    expect(res.status()).toBe(201);
+    return res.json();
+  };
+  await send('First agenda note');
+  const old = await send('Approval was set at 25%_draft');
+  await send('Next agenda note');
+  await send('Wildcard decoy: 250Xdraft');
+  for(let i=0;i<51;i++) await send('Update item '+i);
+  const latest = await send('A date was set for the next release');
+  expect((await request.post(route+'/files',{headers:{...headers,'Content-Type':'application/octet-stream','X-File-Name':'release-notes.txt','X-File-Type':'text/plain'},data:Buffer.from('notes')})).status()).toBe(201);
+  const fileHits = await (await request.get(route+'/search?q=release-notes',{headers})).json();
+  expect(fileHits.messages.map(m=>m.kind)).toEqual(['file']);
+  const search = async path => (await request.get(route+path,{headers})).json();
+  const first = await search('/search?q=Update+item');
+  expect(first.messages).toHaveLength(20);
+  const second = await search('/search?q=Update+item&before='+first.next);
+  expect(second.messages).toHaveLength(20);
+  expect(first.messages.some(m=>second.messages.some(n=>n.id===m.id))).toBe(false);
+  await installFixtureSession(page,{token,teamId:team.id,userId:user.id});
+  await page.goto(base+'/app');
+  await page.getByRole("button",{name:"Messages",exact:true}).click();
+  await page.getByRole('button',{name:/Everyone/}).click();
+  const thread = page.locator('.chat-thread');
+  await expect(thread.locator('[data-chat-message="'+latest.id+'"]')).toBeInViewport();
+  await expect(thread.locator('[data-chat-message="'+old.id+'"]')).toHaveCount(0);
+  const position = await thread.locator('.ct-body').evaluate(el=>el.scrollTop);
+  const launcher = thread.getByRole('button',{name:'Search this chat'});
+  await launcher.click();
+  const dialog = page.getByRole('dialog',{name:'Search this chat'});
+  const input = dialog.getByRole('textbox',{name:'Words or file name'});
+  await expect(input).toBeFocused();
+  await input.fill('25%_draft');
+  await input.press('Enter');
+  await expect(dialog.getByRole('status')).toHaveText('1 match loaded');
+  await dialog.getByRole('button',{name:/Approval was set/}).click();
+  for (const line of ['First agenda note','Approval was set at 25%_draft','Next agenda note']) {
+    await expect(dialog.getByText(line,{exact:true})).toBeVisible();
+  }
+  await expect(dialog.getByRole('button',{name:'Jump to message'})).toHaveCount(0);
+  await dialog.getByRole('button',{name:'Back to results'}).click();
+  await expect(dialog.getByRole('button',{name:/Approval was set/})).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(launcher).toBeFocused();
+  expect(await thread.locator('.ct-body').evaluate(el=>el.scrollTop)).toBe(position);
+  await launcher.click();
+  await input.fill('next release');
+  await input.press('Enter');
+  await dialog.getByRole('button',{name:/A date was set/}).click();
+  await dialog.getByRole('button',{name:'Jump to message'}).click();
+  await expect(thread.locator('[data-chat-message="'+latest.id+'"]')).toBeFocused();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+});
+
+test('chat search and context stay inside the selected chat and its membership', async ({ request }) => {
+  const reg = async name => (await (await request.post(base+'/api/auth/register',{data:{name,email:randomUUID()+'@test.invalid',password:'silver willow orange'}})).json());
+  const [owner, member, outsider] = await Promise.all([reg('Owner'),reg('Participant'),reg('Elsewhere')]);
+  const auth = person => ({Authorization:'Bearer '+person.token});
+  const {team} = await (await request.post(base+'/api/teams',{headers:auth(owner),data:{name:'Search privacy'}})).json();
+  const headers = person => ({...auth(person),'X-Team':String(team.id)});
+  const bootstrap = await (await request.get(base+'/api/bootstrap',{headers:headers(owner)})).json();
+  for(const person of [member,outsider]){
+    expect((await request.post(base+'/api/teams/join',{headers:auth(person),data:{code:bootstrap.team.invite_code}})).ok()).toBeTruthy();
+  }
+  const everyone = (await (await request.get(base+'/api/conversations',{headers:headers(owner)})).json()).find(c=>c.kind==='team');
+  const direct = await (await request.post(base+'/api/conversations',{headers:headers(owner),data:{user_ids:[member.user.id]}})).json();
+  const path = base+'/api/conversations/'+direct.id;
+  const message = await (await request.post(path+'/messages',{headers:headers(owner),data:{body:'Project Holdback'}})).json();
+  for(const pathPart of ['/search?q=Holdback','/messages/'+message.id+'/context']){
+    const allowed = await request.get(path+pathPart,{headers:headers(member)});
+    expect(allowed.status()).toBe(200);
+    expect(allowed.headers()['cache-control']).toContain('no-store');
+    expect((await allowed.json()).messages[0].body).toBe('Project Holdback');
+    expect((await request.get(path+pathPart,{headers:headers(outsider)})).status()).toBe(404);
+  }
+  const otherPath = base+'/api/conversations/'+everyone.id;
+  expect((await (await request.get(otherPath+'/search?q=Holdback',{headers:headers(owner)})).json()).messages).toEqual([]);
+  expect((await request.get(otherPath+'/messages/'+message.id+'/context',{headers:headers(owner)})).status()).toBe(404);
+  expect((await request.get(path+'/search?q=Holdback&before=-1',{headers:headers(owner)})).status()).toBe(400);
+});

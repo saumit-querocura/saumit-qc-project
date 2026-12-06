@@ -371,6 +371,39 @@ r.post('/messages/:id/reactions', (req, res) => {
 const myConversationIds = (userId) => db.prepare(`SELECT id FROM conversations WHERE kind = 'team' OR id IN (SELECT conversation_id FROM conversation_members WHERE user_id = ?)`).all(userId).map((c) => c.id);
 const like = (q) => `%${q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
 
+// Search only the selected conversation, including history not currently loaded.
+const searchHit = m => ({
+  id: m.id, user_id: m.user_id, kind: m.kind, created_at: m.created_at, body: m.body,
+});
+r.get('/conversations/:id/search', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const id = Number(req.params.id);
+  if (!isMember(id, req.user.id)) return bad(res, 'Chat not found', 404);
+  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (q.length < 2 || q.length > 100) return bad(res, 'Enter 2 to 100 characters to search');
+  const before = req.query.before === undefined ? Number.MAX_SAFE_INTEGER : Number(req.query.before);
+  if (!Number.isSafeInteger(before) || before < 1) return bad(res, 'Invalid search cursor');
+  const pattern = like(q);
+  const rows = db.prepare(`SELECT id, user_id, kind, created_at, body FROM messages
+    WHERE conversation_id = ? AND id < ? AND kind IN ('text', 'file') AND body LIKE ? ESCAPE '\\'
+    ORDER BY id DESC LIMIT 21`).all(id, before, pattern);
+  const page = rows.slice(0, 20);
+  return res.json({ messages: page.map(searchHit), next: rows.length > 20 ? page.at(-1).id : null });
+});
+
+r.get('/conversations/:id/messages/:messageId/context', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const id = Number(req.params.id);
+  if (!isMember(id, req.user.id)) return bad(res, 'Chat not found', 404);
+  const target = db.prepare('SELECT id, user_id, kind, created_at, body FROM messages WHERE conversation_id = ? AND id = ?').get(id, Number(req.params.messageId));
+  if (!target) return bad(res, 'Message not found', 404);
+  const earlier = db.prepare(`SELECT id, user_id, kind, created_at, body FROM messages
+    WHERE conversation_id = ? AND id < ? AND kind IN ('text', 'file') ORDER BY id DESC LIMIT 2`).all(id, target.id);
+  const later = db.prepare(`SELECT id, user_id, kind, created_at, body FROM messages
+    WHERE conversation_id = ? AND id > ? AND kind IN ('text', 'file') ORDER BY id LIMIT 2`).all(id, target.id);
+  return res.json({ messages: [...earlier.reverse(), target, ...later].map(searchHit) });
+});
+
 /** One search over tasks, messages, documents, people and projects. */
 r.get('/search', (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 100);

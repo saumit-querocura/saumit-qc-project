@@ -154,3 +154,23 @@
   .ct-quote-body { background:Canvas; color:CanvasText; border-color:CanvasText; }
   .ct-quote-body a { color:LinkText; }
 }
+
+/* Search is separate from the transcript: browsing hits never moves the chat. */
+.ct-search-launch { flex-shrink: 0; }
+.ct-search-modal .modal-b { display: grid; gap: 12px; }
+.ct-search-scope, .ct-search-status { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.ct-search-status:empty { display: none; }
+.ct-search-form { display: flex; flex-wrap: wrap; gap: 8px; }
+.ct-search-form .input { flex: 1 1 150px; min-width: 0; }
+.ct-search-results, .ct-search-context { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.ct-search-results:empty, .ct-search-context:empty { display: none; }
+.ct-search-results button, .ct-search-context li {
+  display: grid; gap: 4px; width: 100%; text-align: start; padding: 9px 12px; color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; overflow-wrap: anywhere;
+}
+.ct-search-results button:hover, .ct-search-results button:focus-visible, .ct-search-context .matched { border-color: currentColor; }
+.ct-search-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 12px; }
+.ct-search-meta time { font-size: .8em; color: var(--muted); }
+.ct-search-results mark { color: inherit; background: transparent; font-weight: 800; text-decoration: underline; }
+.ct-search-context li > span:last-child { white-space: pre-wrap; }
+.ct-search-context-heading { margin: 0; font-size: 1rem; }
