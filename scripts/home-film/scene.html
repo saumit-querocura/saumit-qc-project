@@ -85,11 +85,11 @@ void main(){
     col += vec3(.30,.32,.85)*sheen*.20*side;
     col = mix(vec3(.02,.04,.095), col, .2 + .8*side);
   } else {
-    vec3 lo = vec3(.86,.89,.92), hi = vec3(.975,.982,.986);
+    vec3 lo = vec3(.80,.85,.91), hi = vec3(.975,.982,.988);
     col = mix(lo, hi, dif);
-    col = mix(col, mix(vec3(1.), tint, .45), .65*(1.-dif)*side);
-    col += vec3(1.,.97,.92)*spec*.26*side;
-    col = mix(vec3(.93,.945,.95), col, .25 + .75*side);
+    col = mix(col, mix(vec3(1.), tint, .72), .82*(1.-dif)*side);
+    col += vec3(1.,.97,.92)*spec*.30*side;
+    col = mix(vec3(.93,.945,.95), col, .2 + .8*side);
   }
   // ---- the mark: a large, softly glowing A that bobs slightly, with a light sweep once per loop
   vec2 c = vec2(.865*asp, .50 + .015*sin(A));
@@ -105,8 +105,10 @@ void main(){
     col += lg.rgb * lg.a * (.30 + .55*sweep);
     col += brand(lp.x) * halo * .10;
   } else {
-    col = mix(col, mix(col, lg.rgb, .55), lg.a * (.38 + .35*sweep));
-    col += vec3(1.) * lg.a * sweep * .25;
+    // Light pages: the mark in full colour on a soft coloured glow, so it reads clearly on white.
+    col = mix(col, mix(col, brand(clamp(lp.x, 0., 1.))*.95 + .05, .55), halo * .30);
+    col = mix(col, lg.rgb, lg.a * .90);
+    col += vec3(1.) * lg.a * sweep * .28;
   }
   // ---- orbit rings echoing the mark's ring: they turn slowly; comets lap them
   float glowSum = 0.;
@@ -147,7 +149,7 @@ void main(){
   else {
     // On a light page, light is drawn as colour: rings and motes take their brand hue, deepened slightly.
     vec3 hue = lightSum / max(glowSum, 1e-3);
-    col = mix(col, mix(hue, vec3(.10,.28,.62), .25), clamp(glowSum*.42, 0., .75) * stage);
+    col = mix(col, mix(hue, vec3(.06,.22,.62), .35), clamp(glowSum*.85, 0., .92) * stage);
   }
   float vig = smoothstep(1.3, .3, length((uv - vec2(.62,.55))*vec2(1., 1.7)));
   col *= dark ? mix(.72, 1., vig) : mix(.975, 1., vig);
