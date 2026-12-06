@@ -174,3 +174,29 @@
 .ct-search-results mark { color: inherit; background: transparent; font-weight: 800; text-decoration: underline; }
 .ct-search-context li > span:last-child { white-space: pre-wrap; }
 .ct-search-context-heading { margin: 0; font-size: 1rem; }
+
+/* Side discussions stay visually distinct from quoted replies in the main chat. */
+.thread-count { display: flex; align-items: center; gap: 6px; min-height: 36px; width: fit-content; margin-block: 4px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font-weight: 700; }
+.thread-count:hover, .thread-count:focus-visible { border-color: var(--accent); }
+.chat-thread-panel .modal { max-height: min(86dvh, 780px); }
+.chat-thread-panel .modal-b { align-content: start; }
+.thread-origin, .thread-replies > li { padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--text); }
+.thread-origin { border-inline-start: 3px solid var(--accent); }
+.thread-origin p, .thread-replies p { margin: 8px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.thread-meta, .thread-reply-actions, .thread-list-heading, .thread-editing { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.thread-meta strong { overflow-wrap: anywhere; min-width: 0; }
+.thread-meta time { margin-inline-start: auto; color: var(--muted); font-size: .8em; }
+.thread-list-heading, .thread-editing { justify-content: space-between; }
+.thread-replies { display: grid; gap: 10px; list-style: none; padding: 0; margin: 0; }
+.thread-reply-actions { margin-top: 6px; }
+.thread-notice { margin: 0; color: var(--text); }
+.thread-notice:empty { height: 1px; position: absolute; overflow: hidden; }
+.thread-compose { display: grid; gap: 6px; width: 100%; }
+.thread-compose label { color: var(--text); font-weight: 650; }
+.thread-compose textarea { width: 100%; min-height: 50px; max-height: 22dvh; resize: vertical; }
+.thread-compose > button { justify-self: end; }
+@media (max-width: 600px) {
+  .thread-count { min-height: 44px; }
+  .chat-thread-panel .modal-b { padding: 12px; }
+  .chat-thread-panel .modal-f { padding: 10px 12px; }
+}

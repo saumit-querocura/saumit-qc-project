@@ -392,6 +392,17 @@ function initTeamSchema(d) {
     edited_at TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, id);
+  CREATE TABLE IF NOT EXISTS chat_thread_replies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    root_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    body TEXT NOT NULL,
+    client_key TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    edited_at TEXT,
+    UNIQUE (root_id, user_id, client_key)
+  );
+  CREATE INDEX IF NOT EXISTS idx_chat_thread_root ON chat_thread_replies(root_id, id);
   CREATE TABLE IF NOT EXISTS attachments (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     task_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
@@ -525,7 +536,7 @@ export const teamDbPath = (teamId) => path.join(TEAMS_DIR, `${Number(teamId)}.db
 const MAX_OPEN = Number(process.env.QC_OPEN_TEAMS || 500);
 // Bump whenever initTeamSchema changes. Version 14 adds task attachment retry keys.
 // Older v12 files can also be missing messages.reply_to_id.
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 export function teamDb(teamId) {
   const id = Number(teamId);
   let d = pool.get(id);

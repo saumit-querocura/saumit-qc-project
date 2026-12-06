@@ -480,3 +480,81 @@ test('chat search and context stay inside the selected chat and its membership',
   expect((await request.get(otherPath+'/messages/'+message.id+'/context',{headers:headers(owner)})).status()).toBe(404);
   expect((await request.get(path+'/search?q=Holdback&before=-1',{headers:headers(owner)})).status()).toBe(400);
 });
+
+test('a side reply reaches a teammate live without entering the main chat', async ({browser, page, request}) => {
+  const register = async name => {
+    const r = await request.post(base+'/api/auth/register',{data:{name,email:randomUUID()+'@test.invalid',password:'silver willow orange'}});
+    expect(r.status()).toBe(201);
+    return r.json();
+  };
+  const [a,b,c] = await Promise.all(['Thread Writer','Thread Reader','Other Teammate'].map(register));
+  const auth = person => ({Authorization:'Bearer '+person.token});
+  const {team} = await (await request.post(base+'/api/teams',{headers:auth(a),data:{name:'Thread Studio'}})).json();
+  const headers = person => ({...auth(person), 'X-Team':String(team.id)});
+  const boot = await (await request.get(base+'/api/bootstrap',{headers:headers(a)})).json();
+  for (const person of [b,c]) expect((await request.post(base+'/api/teams/join',{headers:auth(person),data:{code:boot.team.invite_code}})).ok()).toBeTruthy();
+  const dm = await (await request.post(base+'/api/conversations',{headers:headers(a),data:{user_ids:[b.user.id]}})).json();
+  const chat = base+'/api/conversations/'+dm.id;
+  const original = await (await request.post(chat+'/messages',{headers:headers(a),data:{body:'Launch decision'}})).json();
+  const thread = chat+'/threads/'+original.id;
+  const res = await request.get(thread,{headers:headers(c)});
+  expect(res.status()).toBe(404);
+  expect(res.headers()['cache-control']).toContain('no-store');
+  expect((await request.post(thread,{headers:headers(c),data:{body:'Not allowed',client_key:randomUUID()}})).status()).toBe(404);
+  const everyone = (await (await request.get(base+'/api/conversations',{headers:headers(a)})).json()).find(x=>x.kind==='team');
+  expect((await request.get(base+'/api/conversations/'+everyone.id+'/threads/'+original.id,{headers:headers(a)})).status()).toBe(404);
+
+  const other = await browser.newContext({viewport:{width:1180,height:760},serviceWorkers:'block'});
+  try {
+    const reader = await other.newPage();
+    for (const [tab,user] of [[page,a],[reader,b]]) {
+      await tab.setViewportSize(user===a ? {width:320,height:680} : {width:1180,height:760});
+      await installFixtureSession(tab,{token:user.token,teamId:team.id,userId:user.user.id});
+      await tab.goto(base+'/app');
+      if (user === a) await tab.getByRole('button',{name:'Messages',exact:true}).click();
+      else await tab.locator('[data-tour="nav-messages"]').click();
+      await tab.getByRole('button',{name:user===a ? /Thread Reader/ : /Thread Writer/}).click();
+      const row = tab.locator('[data-chat-message="'+original.id+'"]');
+      await expect(row).toContainText('Launch decision');
+      if (user === a) await row.getByRole('button',{name:'Message actions'}).click();
+      else await row.hover();
+      await row.getByRole('button',{name:'Reply in thread'}).click();
+      await expect(tab.getByRole('dialog',{name:'Thread'}).getByText('Launch decision',{exact:true})).toBeVisible();
+    }
+    const panel = page.getByRole('dialog',{name:'Thread'});
+    const readerPanel = reader.getByRole('dialog',{name:'Thread'});
+    await panel.getByRole('textbox',{name:'Reply in thread'}).fill('A private side discussion');
+    await page.keyboard.press('Escape');
+    const mainRow = page.locator('[data-chat-message="'+original.id+'"]');
+    await expect(mainRow).toBeFocused();
+    await mainRow.getByRole('button',{name:'Message actions'}).click();
+    await mainRow.getByRole('button',{name:'Reply in thread'}).click();
+    await expect(panel.getByRole('textbox',{name:'Reply in thread'})).toHaveValue('A private side discussion');
+    const submitted = page.waitForResponse(r=>r.url()===thread&&r.request().method()==='POST');
+    await panel.getByRole('button',{name:'Send reply'}).click();
+    const acknowledgement = await submitted;
+    expect(acknowledgement.status()).toBe(201);
+    const body = acknowledgement.request().postDataJSON();
+    const reply = await acknowledgement.json();
+    await expect(readerPanel.getByText('A private side discussion',{exact:true})).toBeVisible();
+    const retry = await request.post(thread,{headers:headers(a),data:body});
+    expect(retry.status()).toBe(200);
+    expect((await retry.json()).id).toBe(reply.id);
+    const rows = await (await request.get(chat+'/messages',{headers:headers(b)})).json();
+    expect(rows.map(m=>m.body)).toEqual(['Launch decision']);
+    expect(rows[0].thread_count).toBe(1);
+    expect((await request.patch(thread+'/'+reply.id,{headers:headers(b),data:{body:'Not allowed'}})).status()).toBe(403);
+    await panel.getByRole('button',{name:'Edit',exact:true}).click();
+    await panel.getByRole('textbox',{name:'Edit thread reply'}).fill('Edited side discussion');
+    await panel.getByRole('button',{name:'Save edit'}).click();
+    await expect(readerPanel.getByText('Edited side discussion',{exact:true})).toBeVisible();
+    await expect(panel.getByRole('textbox',{name:'Reply in thread'})).toBeVisible();
+    await panel.getByRole('button',{name:'Close',exact:true}).click();
+    await expect(mainRow.getByRole('button',{name:'1 thread reply'})).toBeFocused();
+    await expect(page.locator('.ct-body').getByText('Edited side discussion',{exact:true})).toHaveCount(0);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+    expect((await request.delete(base+'/api/messages/'+original.id,{headers:headers(a)})).status()).toBe(200);
+    await expect(readerPanel.getByText('This thread is no longer available.')).toBeVisible();
+    expect((await request.get(thread,{headers:headers(a)})).status()).toBe(404);
+  } finally { await other.close(); }
+});
