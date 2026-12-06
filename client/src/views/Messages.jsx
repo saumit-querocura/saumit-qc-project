@@ -2,9 +2,10 @@ import FoldlingDock from '../components/FoldlingDock.jsx';
 import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { VoiceButton, addSpoken } from '../components/Voice.jsx';
+import { AttachGlyph } from '../components/ComposerGlyph.jsx';
 import { useStore } from '../store.jsx';
 import { isNetworkError, kvGet, kvSet, onOutbox, outboxItems, queue } from '../offline.js';
-import { api, downloadFile, fileUrl, newKey, sendRealtime, uploadFile } from '../api.js';
+import { api, fetchAttachment, newKey, sendRealtime, uploadFile } from '../api.js';
 import { timeAgo, renderMentions } from '../lib.js';
 import { Avatar, AvatarStack, Icon, Modal } from '../components/ui.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
@@ -15,13 +16,15 @@ import ChatThreadPanel from './ChatThreadPanel.jsx';
 import { useThreadUnread } from './ThreadUnread.jsx';
 import ChatHistorySearch from './ChatHistorySearch.jsx';
 import './messages.css';
+import { FilePreview, fmtSize } from '../components/FilePreview.jsx';
+import { readPreview } from '../components/file-preview.js';
+export { fmtSize };
 
 const MAX_CALL = 8;
 const EMOJI = ['👍', '❤️', '😂', '🎉', '👀', '✅', '🙏', '😮'];
 const MAX_MESSAGE_LENGTH = 8000;
 const mergeMessages = (older, newer) => [...new Map([...older, ...newer].map(m => [m.id, m])).values()].sort((a, b) => a.id - b.id);
 
-export const fmtSize = (b) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
 const dayLabel = (iso) => {
   const d = new Date(iso), t = new Date();
   const y = new Date(); y.setDate(t.getDate() - 1);
@@ -54,8 +57,7 @@ const preview = (m, users, me) => {
   return who + m.body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1');
 };
 
-const PHONE_CHAT_FILTERS = [['all', 'All'], ['unread', 'Unread'], ['groups', 'Groups']];
-const PHONE_LAYOUT = '(max-width: 820px)';
+const CHAT_FILTERS = [['all', 'All'], ['unread', 'Unread'], ['groups', 'Groups']];
 
 export default function Messages({ drafts }) {
   const { route, setRoute, conversationList, conversations, users, me, teamId, loadConversations } = useStore();
@@ -71,12 +73,6 @@ export default function Messages({ drafts }) {
     drafts.set(key, { text, reply });
   };
   const getDraft = id => drafts.get(JSON.stringify([me.id, teamId, id]));
-  useEffect(() => {
-    const phone = window.matchMedia(PHONE_LAYOUT);
-    const resetOnWide = () => { if (!phone.matches) setFilter('all'); };
-    phone.addEventListener('change', resetOnWide);
-    return () => phone.removeEventListener('change', resetOnWide);
-  }, []);
   useEffect(() => { setFilter('all'); setQ(''); }, [teamId]);
   const [chatListStatus, setChatListStatus] = useState('loading');
   const refreshChats = useCallback(async () => {
@@ -102,9 +98,12 @@ export default function Messages({ drafts }) {
   const resetFilters = () => { setQ(''); setFilter('all'); };
   const unreadChats = conversationList.filter(c => Number(c.unread) > 0).length;
   return (
-    <div className={`chat ${open ? 'has-open' : ''}`}>
+    <div className={`chat chat-studio ${open ? 'has-open' : ''}`}>
       <aside className="chat-list" aria-label="Conversations">
-        <div className="phone-chat-note"><span>Your conversations</span><b>{unreadChats ? `${unreadChats} unread` : 'All caught up'}</b></div>
+        <div className="chat-index-heading">
+          <div><h2>Conversations</h2><p>{unreadChats ? `${unreadChats} unread ${unreadChats === 1 ? 'conversation' : 'conversations'}` : 'You’re up to date'}</p></div>
+          <button className="btn sm primary" onClick={() => setNewChat(true)} title="New chat" aria-label="New chat"><Icon name="plus" size={16} /> New</button>
+        </div>
         <div className="cl-head">
           <div className="search-box"><Icon name="search" size={14} /><input ref={searchInput} aria-label="Search chats" placeholder="Search chats" value={q} onChange={(e) => setQ(e.target.value)}
             onKeyDown={e => {
@@ -116,12 +115,9 @@ export default function Messages({ drafts }) {
             }} />
             {q && <button className="chat-clear-query" type="button" aria-label="Clear chat search" onClick={() => { setQ(''); searchInput.current?.focus(); }}><Icon name="close" size={14} /></button>}
           </div>
-          <button className="btn sm primary" onClick={() => setNewChat(true)} title="New chat" aria-label="New chat"><Icon name="plus" size={16} /> New</button>
         </div>
-        <button className="desktop-unread-toggle" type="button" aria-pressed={filter === 'unread'}
-          onClick={() => setFilter(filter === 'unread' ? 'all' : 'unread')}>Unread{unreadChats > 0 ? ` · ${unreadChats}` : ''}</button>
-        <div className="phone-chat-filters" role="group" aria-label="Filter conversations">
-          {PHONE_CHAT_FILTERS.map(([value, label]) => (
+        <div className="phone-chat-filters chat-index-filters" role="group" aria-label="Filter conversations">
+          {CHAT_FILTERS.map(([value, label]) => (
             <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>
           ))}
         </div>
@@ -149,10 +145,10 @@ export default function Messages({ drafts }) {
         </div>
       </aside>
       {open ? <Thread key={`${me.id}:${teamId}:${open.id}`} c={open} draft={() => getDraft(open.id)} saveDraft={(value, reply) => saveDraft(open.id, value, reply)} /> : (
-        <div className="chat-empty">
-          <span className="zero-art"><Icon name="chat" size={30} /></span>
-          <b>Messages</b>
-          <span className="hint">Chat with anyone in the team, one to one or in groups, share files, and start voice or video calls.</span>
+        <div className="chat-empty chat-reading-room">
+          <span className="chat-room-mark" aria-hidden="true"><Icon name="chat" size={24} /></span>
+          <h2>Open a conversation</h2>
+          <p className="hint">Choose a chat from the list, or start one with a teammate.</p>
           <button className="btn primary" onClick={() => setNewChat(true)}><Icon name="plus" size={14} /> Start a chat</button>
         </div>
       )}
@@ -536,14 +532,14 @@ function Thread({ c, draft, saveDraft }) {
   const seenText = !lastMineId || c.kind === 'team' ? null : c.kind === 'direct' ? (seenBy.length ? 'Seen' : 'Sent') : seenBy.length ? `Seen by ${seenBy.length === c.member_ids.length - 1 ? 'everyone' : seenBy.map((u) => users[u]?.name.split(' ')[0]).join(', ')}` : 'Sent';
 
   return (
-    <section className={`chat-thread ${drag ? 'drag' : ''}`}
+    <section aria-label={`Conversation with ${title}`} className={`chat-thread ${drag ? 'drag' : ''}`}
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDrag(true); } }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDrag(false); }}
       onDrop={(e) => { e.preventDefault(); setDrag(false); if (e.dataTransfer.files.length) sendFiles([...e.dataTransfer.files]); }}>
       <header className="ct-head">
         <button className="icon-btn ct-back" onClick={() => setRoute({ view: 'messages' })} aria-label="Back to chats"><Icon name="chevron" size={16} style={{ transform: 'rotate(180deg)' }} /></button>
         <ChatAvatar c={c} size={36} />
-        <div className="ct-title"><b title={title}>{title}</b><small>{c.kind === 'direct' ? (members.find((u) => u.id !== me.id)?.title || 'Direct message') : `${members.length} ${members.length === 1 ? 'person' : 'people'}`}</small></div>
+        <div className="ct-title"><h2 title={title}>{title}</h2><small>{c.kind === 'direct' ? 'Direct message' : `${c.kind === 'team' ? 'Team chat' : 'Group chat'} · ${members.length} ${members.length === 1 ? 'person' : 'people'}`}</small></div>
         {c.kind !== 'direct' && <AvatarStack ids={c.member_ids} size={24} max={5} />}
         {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: false })} title="Voice call" aria-label="Voice call"><Icon name="phone" size={17} /> <span className="ct-call-label">Call</span></button>}
         {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: true })} title="Video call" aria-label="Video call"><Icon name="video" size={17} /></button>}
@@ -619,7 +615,7 @@ function Thread({ c, draft, saveDraft }) {
         {editError && <div className="ct-editing" role="alert">{editError}</div>}
         {replying && !editing && <div className="ct-replying"><span>Replying to <b>{users[replying.user_id]?.name || 'Former member'}</b>: {replying.kind === 'file' ? `📎 ${replying.body}` : replying.body}</span><button className="btn ghost sm" onClick={() => changeReply(null)} aria-label="Cancel reply">Cancel</button></div>}
         <div className="ct-compose-controls">
-          <button className="icon-btn" title="Attach files" aria-label="Attach files" onClick={() => fileInput.current?.click()}><Icon name="paperclip" size={18} /></button>
+          <button type="button" className="icon-btn ct-input-tool" title="Attach files" aria-label="Attach files" onClick={() => fileInput.current?.click()}><AttachGlyph /></button>
           <input ref={fileInput} type="file" multiple hidden onChange={(e) => { sendFiles([...e.target.files]); e.target.value = ''; }} />
           <textarea ref={composer} rows={1} enterKeyHint="enter" aria-label={`Message ${title}`} readOnly={savingEdit} maxLength={MAX_MESSAGE_LENGTH} placeholder="Write a message…" value={text}
             onChange={onType}
@@ -635,7 +631,7 @@ function Thread({ c, draft, saveDraft }) {
               if (e.key === 'Escape' && editing && !savingEdit) endEdit();
               else if (e.key === 'Escape' && replying) changeReply(null);
             }} />
-          <VoiceButton label="Say your message" onText={(t) => voiceAppend.current?.(t)} />
+          <VoiceButton className="ct-input-tool" label="Say your message" onText={(t) => voiceAppend.current?.(t)} />
           <button className="btn primary send-btn" disabled={savingEdit || !text.trim() || text.trim().length > MAX_MESSAGE_LENGTH} onClick={submit} title="Send message" aria-label="Send"><Icon name="send" size={16} /></button>
         </div>
       </footer>
@@ -682,7 +678,7 @@ function Thread({ c, draft, saveDraft }) {
         if (!saveWallpaper(value)) toast('Wallpaper changed for now. This browser could not save it.', 'error');
         closeWallpaper();
       }} />}
-      {drag && <div className="drop-hint"><Icon name="paperclip" size={22} /> Drop files to send them to {title}</div>}
+      {drag && <div className="drop-hint"><AttachGlyph /> Drop files to send them to {title}</div>}
     </section>
   );
 }
@@ -756,17 +752,42 @@ function Linkify({ text }) {
   return parts.map((p, i) => (/^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer noopener">{p}</a> : p));
 }
 
-/** A shared file: images preview inline, everything else is a download chip. */
+/** One preview entry point for files in a task, file library, or message. */
 export function FileView({ file, compact }) {
-  const [src, setSrc] = useState(null);
+  const { teamId } = useStore();
+  const scope = `${teamId}:${file.id}`;
+  const [thumbnail, setThumbnail] = useState(null);
+  const [openScope, setOpenScope] = useState(null);
+  const src = thumbnail?.scope === scope ? thumbnail.url : null;
+  const button = useRef(null);
   const img = /^image\/(png|jpeg|gif|webp)$/.test(file.mime);
-  useEffect(() => { if (img) fileUrl(file.id, true).then(setSrc).catch(() => {}); }, [file.id, img]);
-  if (img && src && !compact) return <button className="file-img" onClick={() => downloadFile(file)} title={`Download ${file.name}`}><img src={src} alt={file.name} /></button>;
-  return (
-    <button className="file-chip" onClick={() => downloadFile(file).catch(() => {})} title="Download">
-      {img && src ? <img src={src} alt="" /> : <span className="fc-ext">{(file.name.split('.').pop() || 'file').slice(0, 4).toUpperCase()}</span>}
-      <span className="fc-name"><b>{file.name}</b><small>{fmtSize(file.size)}</small></span>
-      <Icon name="download" size={14} />
-    </button>
-  );
+  useEffect(() => {
+    setOpenScope(null); setThumbnail(null);
+    if (!img || compact || file.size > 2 * 1024 * 1024) return;
+    const controller = new AbortController();
+    let url;
+    (async () => {
+      const response = await fetchAttachment(file.id, {teamId, signal:controller.signal, inline:true});
+      if (!/^image\/(png|jpeg|gif|webp)$/i.test(response.headers.get('content-type') || '')) { await response.body?.cancel(); return; }
+      const {blob,limited} = await readPreview(response, 2 * 1024 * 1024);
+      if (!controller.signal.aborted && !limited) {
+        url = URL.createObjectURL(new Blob([blob], {type:response.headers.get('content-type')}));
+        setThumbnail({scope,url});
+      }
+    })().catch(() => {});
+    return () => { controller.abort(); if (url) URL.revokeObjectURL(url); };
+  }, [file.id, file.size, img, compact, teamId, scope]);
+  const label = `Preview ${file.name}`;
+  return <>
+    {src ? <button type="button" ref={button} className="file-img" onClick={()=>setOpenScope(scope)} title={label} aria-label={label}><img src={src} alt="" /></button> :
+      <button type="button" ref={button} className="file-chip" onClick={()=>setOpenScope(scope)} title={label} aria-label={label}>
+        <span className="fc-ext">{(file.name.split('.').pop() || 'file').slice(0, 4).toUpperCase()}</span>
+        <span className="fc-name"><b>{file.name}</b><small>{fmtSize(file.size)}</small></span>
+        <Icon name="expand" size={14} />
+      </button>}
+    {openScope === scope && <FilePreview key={scope} file={file} teamId={teamId} onClose={()=>{
+      setOpenScope(null);
+      requestAnimationFrame(()=>button.current?.focus({preventScroll:true}));
+    }} />}
+  </>;
 }

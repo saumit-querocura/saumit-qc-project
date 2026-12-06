@@ -136,7 +136,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
         <div className="qa-docs-header">
           <div><strong>Documents</strong><div className="hint">{natural.kind === 'event' && !createdTask && attachments.length ? 'Remove the documents before continuing as an event.' : 'Add files to this task.'}</div></div>
           <button className="btn sm" type="button" disabled={busy || (!createdTask && natural.kind === 'event')} onClick={() => fileInput.current?.click()}>
-            <Icon name="paperclip" size={15} /> Attach files
+            <Icon name="attach" size={15} /> Attach files
           </button>
           <input ref={fileInput} aria-label="Task document files" type="file" multiple hidden disabled={busy}
             onChange={(e) => { addFiles([...e.target.files]); e.target.value = ''; }} />

@@ -44,10 +44,10 @@
     --tool-edge: color-mix(in srgb, var(--line) 92%, var(--accent));
     --tool-shadow: 0 10px 25px -23px color-mix(in srgb, var(--text) 36%, transparent);
   }
-  :root:not([data-contrast]) .workspace-shell :is(.ct-head,.ct-compose,.events-toolbar,.settings-group-body > .panel,.list-panel,.phone-sheet) {
+  :root:not([data-contrast]) .workspace-shell :is(.ct-head,.ct-compose,.settings-group-body > .panel,.list-panel,.phone-sheet) {
     border-color: var(--tool-edge);
   }
-  :root:not([data-contrast]) .workspace-shell :is(.ct-head,.ct-compose,.events-toolbar,.settings-group-body > .panel,.list-panel) {
+  :root:not([data-contrast]) .workspace-shell :is(.ct-head,.ct-compose,.settings-group-body > .panel,.list-panel) {
     background-image: linear-gradient(155deg, var(--tool-paper), transparent 58%);
     box-shadow: var(--tool-shadow);
   }
@@ -64,34 +64,6 @@
   :root:not([data-contrast]) .workspace-shell .cl-item.on {
     background-image: linear-gradient(110deg, color-mix(in srgb, var(--accent) 8%, transparent), transparent 65%);
     box-shadow: inset 2px 0 var(--accent), inset 0 1px var(--tool-edge);
-  }
-  :root:not([data-contrast]) .workspace-shell .events-toolbar {
-    border: 1px solid var(--tool-edge);
-    border-radius: 14px;
-    padding: clamp(8px, 2vw, 14px);
-  }
-  :root:not([data-contrast]) .workspace-shell .events-toolbar h2 {
-    min-width: 0;
-    font-size: calc(clamp(1rem, 2vw, 1.32rem) * var(--fs, 1));
-    line-height: 1.26;
-    overflow-wrap: anywhere;
-    font-variant-numeric: tabular-nums;
-  }
-  :root:not([data-contrast]) .workspace-shell .events-calendar {
-    border-color: var(--tool-edge);
-    box-shadow: var(--tool-shadow);
-  }
-  :root:not([data-contrast]) .workspace-shell .events-dow {
-    color: var(--text);
-    background-color: var(--tool-paper);
-  }
-  :root:not([data-contrast]) .workspace-shell .events-day.today {
-    background: var(--tool-paper);
-    box-shadow: inset 0 2px 0 var(--accent);
-  }
-  :root:not([data-contrast]) .workspace-shell .events-day.today .events-day-number {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, var(--line));
-    border-radius: 8px;
   }
   :root:not([data-contrast]) .workspace-shell .list-panel thead th {
     background-color: var(--tool-paper);

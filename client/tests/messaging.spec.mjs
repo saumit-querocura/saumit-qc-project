@@ -348,7 +348,7 @@ test('finds a group by member, lands on unread history and keeps replies when sw
   await thread.locator('[data-chat-message="'+original.id+'"]').getByRole('button',{name:'Reply to message'}).click();
   await composer.fill('A draft for Release crew only');
   await chats.getByRole('button',{name:'Clear chat search'}).click();
-  await chats.getByRole('button',{name:/^Unread/}).click();
+  await chats.getByRole('group',{name:'Filter conversations'}).getByRole('button',{name:'All',exact:true}).click();
   await chats.getByRole('button',{name:/Everyone/}).click();
   await expect(thread.getByRole('textbox',{name:'Message Everyone'})).toHaveValue('');
   await expect(chats.getByText('Draft:',{exact:true})).toBeVisible();
@@ -670,6 +670,13 @@ test('the phone Inbox filters real updates, accepts a task, and opens the invite
   await page.getByRole('dialog',{name:'Explore workspace'}).getByRole('button',{name:/^Inbox(?:\s|$)/}).click();
   const view=page.locator('.inbox-polished');
   await expect(view.getByText('2 unread updates',{exact:true})).toBeVisible();
+  await expect(view.getByRole('heading', { name: /^(Today|Yesterday)$/ }).first()).toBeVisible();
+  expect((await view.getByRole('button', { name: 'Mark all read' }).boundingBox()).height).toBeGreaterThanOrEqual(44);
+  if (process.env.AGRAM_INBOX_SCREENSHOT) {
+    await page.setViewportSize({width:390,height:980});
+    await view.screenshot({path:process.env.AGRAM_INBOX_SCREENSHOT,animations:'disabled'});
+    await page.setViewportSize({width:320,height:680});
+  }
   const tabs=view.getByRole('group',{name:'Filter notifications'});
   await tabs.getByRole('button',{name:'Tasks',exact:true}).click();
   const assignment=view.getByRole('listitem').filter({hasText:'Review the product design'});
@@ -775,4 +782,61 @@ test('Escape dismisses only the top confirmation and shortcuts stay out of modal
   await expect(description).toHaveValue('Keep my unsaved edit');
   await page.keyboard.press('Escape');
   await expect(editor).toHaveCount(0);
+});
+
+test('custom composer marks keep file picking and reversible voice typing accessible on phone and desktop', async ({ page, request }) => {
+  const account = await request.post(base + '/api/auth/register', {
+    data: { name: 'Mira Shah', email: 'composer-' + randomUUID() + '@test.invalid', password: 'silver kite orange' },
+  });
+  expect(account.status()).toBe(201);
+  const { token } = await account.json();
+  const auth = { Authorization: 'Bearer ' + token };
+  const created = await request.post(base + '/api/teams', { headers: auth, data: { name: 'Agram Design', timezone: 'UTC' } });
+  expect(created.ok()).toBeTruthy();
+  const { team } = await created.json();
+  const boot = await request.get(base + '/api/bootstrap', { headers: { ...auth, 'X-Team': String(team.id) } });
+  const { me } = await boot.json();
+  await installFixtureSession(page, { token, teamId: team.id, userId: me.id });
+  await page.addInitScript(() => {
+    window.SpeechRecognition = class {
+      start() { /* Test double; no audio goes to an external service. */ }
+      stop() {
+        this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'review the sketches' }], { isFinal: true })] });
+        this.onend();
+      }
+      abort() {}
+    };
+  });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto(base + '/app');
+  await page.locator('.tabbar').getByRole('button', { name: 'Messages', exact: true }).click();
+  await page.getByRole('button', { name: /Everyone/ }).click();
+  const composer = page.locator('.ct-compose');
+  const attach = composer.getByRole('button', { name: 'Attach files' });
+  const voice = composer.getByRole('button', { name: 'Say your message' });
+  const draft = composer.getByRole('textbox');
+  for (const button of [attach, voice]) {
+    await expect(button.locator('svg[aria-hidden="true"]')).toBeVisible();
+    expect((await button.boundingBox()).width).toBeGreaterThanOrEqual(44);
+  }
+  const chooserReady = page.waitForEvent('filechooser');
+  await attach.focus();
+  await attach.press('Enter');
+  const chooser = await chooserReady;
+  await chooser.setFiles({ name: 'Design brief.txt', mimeType: 'text/plain', buffer: Buffer.from('Orbit sketches') });
+  await expect(page.locator('.msg:not(.pending)').getByText('Design brief.txt')).toBeVisible();
+  await voice.click();
+  const stop = composer.getByRole('button', { name: 'Stop listening' });
+  await expect(stop).toHaveAttribute('aria-pressed', 'true');
+  await expect(stop.locator('svg rect[fill="currentColor"]')).toBeVisible();
+  await expect(composer.getByRole('status')).toHaveText('Listening…');
+  await stop.click();
+  await expect(draft).toHaveValue('review the sketches');
+  await expect(draft).toBeFocused();
+  await expect(voice).toHaveAttribute('aria-pressed', 'false');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(attach).toBeInViewport();
+  await expect(voice).toBeInViewport();
+  const shot = process.env.AGRAM_COMPOSER_SCREENSHOT;
+  if (shot) await composer.screenshot({ path: shot, animations: 'disabled' });
 });

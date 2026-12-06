@@ -95,6 +95,20 @@ function PlanCard({ plan, term, scope, verification, selectable }) {
   </article>;
 }
 
+function PlanHeader({ compact=false, earlyAccess, children }) {
+  const Heading = compact ? 'h3' : 'h2';
+  return <section className={`pl-hero agram-plan-header${compact ? ' agram-plan-header-compact' : ''}`} aria-labelledby={compact ? 'pl-settings-heading' : 'pl-heading'}>
+    <div className="pl-hero-content">
+      <span className="pl-eyebrow">{earlyAccess ? 'AGRAM EARLY ACCESS' : 'THE AGRAM PLAN COLLECTION'}</span>
+      <Heading id={compact ? 'pl-settings-heading' : 'pl-heading'}>{compact ? 'Make Agram yours.' : 'A plan for the way you work.'}</Heading>
+      <p>{compact ? (earlyAccess ? 'Pick the tools you need. Switch anytime during early access.' : 'See what’s available for you and your workspace.') :
+        'From your own day to a whole organization. All plans are temporarily free where their features are available.'}</p>
+      {children}
+    </div>
+    {earlyAccess && <div className="pl-offer-panel"><span>INTRODUCTORY OFFER</span><strong>₹0 today</strong><p>{compact ? 'No card required' : 'Limited-time early access'}</p></div>}
+  </section>;
+}
+
 export function SettingsPlans() {
   const { me, team, teamId, isAdmin, setRoute, syncPlanSnapshot } = useStore();
   const [scope, accept, retry] = usePlanScope(teamId, me.id);
@@ -102,14 +116,7 @@ export function SettingsPlans() {
   const personalSpace = team?.kind === 'personal' || workspace?.kind === 'personal';
   const workspaceName = personalSpace ? 'Private workspace' : label(workspace?.plan) || (workspace ? 'Existing workspace' : 'Not confirmed');
   return <div className="pa-settings">
-    <div className="pa-settings-intro">
-      <div>
-        <span className="pa-settings-eyebrow">THE AGRAM PLAN COLLECTION</span>
-        <h3>Make Agram yours.</h3>
-        <p>{scope?.selection?.enabled ? 'Pick the tools you need. Switch anytime during early access.' : 'See what’s available for you and your workspace.'}</p>
-      </div>
-      {scope?.selection?.enabled && <span className="pa-settings-offer">₹0 today <small>No card required</small></span>}
-    </div>
+    <PlanHeader compact earlyAccess={scope?.selection?.enabled} />
     {scope === undefined && <p className="pa-settings-note" role="status">Checking your current plans…</p>}
     {scope === null && <div className="pa-settings-note"><span role="status">Couldn’t load your plans. Your saved choices haven’t changed.</span><button className="btn" type="button" onClick={retry}>Try again</button></div>}
     {scope && <>
@@ -169,18 +176,12 @@ export default function Plans() {
   const workspace = currentWorkspace?.kind === 'personal' ? 'Private workspace' : label(currentWorkspace?.plan) || (currentWorkspace ? 'Existing workspace' : null);
   const cardScope = { ...scope, workspace: currentWorkspace };
   return <div className="content pl-page">
-    <section className="pl-hero" aria-labelledby="pl-heading">
-      <div className="pl-hero-content">
-        <span className="pl-eyebrow">AGRAM EARLY ACCESS</span>
-        <h2 id="pl-heading">A plan for the way you work.</h2>
-        <p>From your own day to a whole organization. All plans are temporarily free where their features are available.</p>
-        <div className="pl-hero-actions">
-          <button className="btn" onClick={compare}>Compare plans <Icon name="down" size={15} /></button>
-          <span><Icon name="lock" size={15} /> No card. No automatic charges.</span>
-        </div>
+    <PlanHeader earlyAccess>
+      <div className="pl-hero-actions">
+        <button className="btn" onClick={compare}>Compare plans <Icon name="down" size={15} /></button>
+        <span><Icon name="lock" size={15} /> No card. No automatic charges.</span>
       </div>
-      <div className="pl-offer-panel"><span>INTRODUCTORY OFFER</span><strong>₹0 today</strong><p>Limited-time early access</p></div>
-    </section>
+    </PlanHeader>
 
     <section className="pl-scope" aria-label="Your current access">
       <div><span><Icon name="user" /> Your personal plan</span><strong>{personal || (scope === undefined ? 'Checking access…' : 'Not confirmed')}</strong></div>

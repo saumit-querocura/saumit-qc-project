@@ -99,6 +99,17 @@ export function uploadFile(path, file, onProgress, { clientKey, teamId = getTeam
   });
 }
 
+/** Use the attachment ACL with explicit workspace scope and no cached preview data. */
+export async function fetchAttachment(id, { teamId = getTeamId(), signal, inline = false } = {}) {
+  if (!Number.isSafeInteger(Number(id)) || Number(id) <= 0 || !teamId) throw new ApiError('File is no longer available.', 404);
+  const res = await fetch(`${getServerUrl()}/api/attachments/${Number(id)}${inline ? '?inline=1' : ''}`, {
+    headers: { ...(getToken() ? { Authorization: 'Bearer ' + getToken() } : {}), 'X-Team': String(teamId) },
+    cache: 'no-store', signal,
+  });
+  if (!res.ok) throw new ApiError('Could not open this file.', res.status);
+  return res;
+}
+
 const blobCache = new Map();
 /** Fetch a file the app is allowed to see (it needs the sign-in header) as a local object URL. */
 export async function fileUrl(id, inline = false) {
@@ -110,14 +121,16 @@ export async function fileUrl(id, inline = false) {
   blobCache.set(key, url);
   return url;
 }
-export async function downloadFile(file) {
-  const url = await fileUrl(file.id);
+export async function downloadFile(file, options) {
+  const response = await fetchAttachment(file.id, options);
+  const url = URL.createObjectURL(await response.blob());
   const a = document.createElement('a');
   a.href = url;
   a.download = file.name;
   document.body.appendChild(a);
   a.click();
   a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
 let liveSocket = null;

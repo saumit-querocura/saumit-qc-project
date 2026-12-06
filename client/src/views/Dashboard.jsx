@@ -23,7 +23,7 @@ export default function Dashboard({ onQuickAdd }) {
 
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  if (!d) return <div className="content"><div className="skeleton-list" style={{ maxWidth: 'none' }}>{[0, 1, 2].map((i) => <div key={i} className="skeleton" style={{ height: i ? 220 : 110 }} />)}</div></div>;
+  if (!d) return <div className="content insights-page"><div className="skeleton-list" style={{ maxWidth: 'none' }}>{[0, 1, 2].map((i) => <div key={i} className="skeleton" style={{ height: i ? 220 : 110 }} />)}</div></div>;
   const total = Object.values(d.byStatus).reduce((a, b) => a + b, 0);
   const open = total - (d.byStatus.done || 0);
   const maxTrend = Math.max(1, ...d.trend.map((x) => Math.max(x.completed, x.created)));
@@ -32,27 +32,30 @@ export default function Dashboard({ onQuickAdd }) {
   const maxLoad = Math.max(1, ...d.workload.map((w) => w.open));
 
   return (
-    <div className="content">
+    <div className="content insights-page">
       {workspacePlan?.kind === 'personal' && workspacePlan.capabilities?.personal_insights && <PersonalInsights key={workspacePlan.id} teamId={workspacePlan.id} />}
       <div className="stats">
         <Tile label="Open team tasks" value={open} sub={`${total} total`} onClick={() => setRoute({ view: 'all' })} />
-        <Tile label="In progress" value={d.byStatus.in_progress || 0} sub={`${d.byStatus.review || 0} in review`} color="var(--amber)" onClick={() => setRoute({ view: 'all' })} />
-        <Tile label="Overdue" value={d.overdue.length} sub={d.overdue.length ? 'Needs attention' : 'All on track'} color={d.overdue.length ? 'var(--coral)' : 'var(--teal)'} onClick={() => setRoute({ view: 'all' })} />
-        <Tile label="Completed (14 days)" value={d.trend.reduce((a, x) => a + x.completed, 0)} sub={`${d.trend.reduce((a, x) => a + x.created, 0)} created`} color="var(--teal)" />
+        <Tile label="In progress" value={d.byStatus.in_progress || 0} sub={`${d.byStatus.review || 0} in review`} onClick={() => setRoute({ view: 'all' })} />
+        <Tile label="Overdue" value={d.overdue.length} sub={d.overdue.length ? 'Needs attention' : 'All on track'} color={d.overdue.length ? 'var(--coral)' : undefined} onClick={() => setRoute({ view: 'all' })} />
+        <Tile label="Completed (14 days)" value={d.trend.reduce((a, x) => a + x.completed, 0)} sub={`${d.trend.reduce((a, x) => a + x.created, 0)} created`} />
       </div>
 
-      <FoldlingDock id="insights-between-cards" />
       <div className="grid-2">
         <div className="panel">
           <div className="panel-h"><h2 className="h3">My focus</h2><button className="btn ghost sm" onClick={() => setRoute({ view: 'my' })}>View all <Icon name="chevron" size={13} /></button></div>
           <div className="panel-b" style={{ paddingTop: 4, paddingBottom: 4 }}>
             {myTasks.length ? myTasks.map((t) => (
-              <div key={t.id} className="mini-task" onClick={() => setOpenTaskId(t.id)}>
+              <button type="button" key={t.id} className="mini-task insights-focus-task" onClick={() => setOpenTaskId(t.id)}>
                 <PriorityBadge priority={t.priority} showLabel={false} />
-                <span className="t">{t.title}</span>
-                {projects[t.project_id] && <span className="hint">{projects[t.project_id].name}</span>}
-                <DueChip task={t} /> <TaskRiskBadge task={t} />
-              </div>
+                <span className="insights-focus-copy"><span className="t">{t.title}</span>
+                  <span className="insights-focus-meta">
+                    {projects[t.project_id] && <span className="hint">{projects[t.project_id].name}</span>}
+                    <DueChip task={t} /> <TaskRiskBadge task={t} />
+                  </span>
+                </span>
+                <Icon name="chevron" size={14} />
+              </button>
             )) : <div className="empty"><b>You're all caught up</b>Nothing is assigned to you right now.</div>}
           </div>
         </div>
@@ -70,6 +73,7 @@ export default function Dashboard({ onQuickAdd }) {
         </div>
       </div>
 
+      <FoldlingDock id="insights-between-cards" />
       <div className="grid-2">
         <div className="panel">
           <div className="panel-h"><h2 className="h3">Team workload</h2><span className="hint">open tasks per person</span></div>

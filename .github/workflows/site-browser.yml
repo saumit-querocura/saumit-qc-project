@@ -55,18 +55,22 @@ jobs:
           }
           trap 'kill "${server_pid:-}" 2>/dev/null || true' EXIT
           start_server /tmp/agram-workspace-server.log
-          (cd client && npx playwright test tests/workspace-theme.spec.mjs tests/phone-workspace.spec.mjs tests/tour-guide.spec.mjs tests/task-attachments.spec.mjs tests/student-verification.spec.mjs tests/plan-access.spec.mjs tests/personal-space.spec.mjs tests/custom-task-fields.spec.mjs tests/workspace-toolkit.spec.mjs tests/task-repeat.spec.mjs tests/audit-report.spec.mjs tests/settings-page.spec.mjs tests/personal-insights.spec.mjs tests/chat-wallpaper.spec.mjs tests/early-access-plans.spec.mjs tests/early-access-rollout.spec.mjs --workers=1)
+          (cd client && npx playwright test tests/workspace-theme.spec.mjs tests/phone-workspace.spec.mjs tests/tour-guide.spec.mjs tests/task-attachments.spec.mjs tests/chat-wallpaper.spec.mjs --workers=1 --output=test-results/workspace-ui)
+          kill "$server_pid"
+          wait "$server_pid" || true
+          start_server /tmp/agram-workspace-settings-server.log
+          (cd client && npx playwright test tests/student-verification.spec.mjs tests/plan-access.spec.mjs tests/personal-space.spec.mjs tests/custom-task-fields.spec.mjs tests/workspace-toolkit.spec.mjs tests/task-repeat.spec.mjs tests/audit-report.spec.mjs tests/settings-page.spec.mjs tests/personal-insights.spec.mjs tests/early-access-plans.spec.mjs tests/early-access-rollout.spec.mjs --workers=1 --output=test-results/workspace-settings)
           # Each suite gets clean data and a fresh registration limit. Production limits stay on.
           kill "$server_pid"
           wait "$server_pid" || true
           start_server /tmp/agram-alarm-server.log
           cd client
-          npx playwright test tests/alarm.spec.mjs tests/messaging.spec.mjs tests/appearance.spec.mjs --workers=1
+          npx playwright test tests/alarm.spec.mjs tests/messaging.spec.mjs tests/appearance.spec.mjs --workers=1 --output=test-results/messaging
           kill "$server_pid"
           wait "$server_pid" || true
           cd ..
           start_server /tmp/agram-foldling-server.log
-          (cd client && npx playwright test tests/windows-foldlings.spec.mjs tests/foldling-rig.spec.mjs --workers=1)
+          (cd client && npx playwright test tests/windows-foldlings.spec.mjs tests/foldling-rig.spec.mjs --workers=1 --output=test-results/follings)
       - uses: actions/upload-artifact@v4
         if: always()
         with:

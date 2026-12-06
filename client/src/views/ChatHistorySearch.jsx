@@ -96,7 +96,7 @@ export default function ChatHistorySearch({ conversationId, teamId, title, users
       <ul ref={resultList} className="ct-search-results">
         {hits.map(m => <li key={m.id}><button type="button" data-search-hit={m.id} onClick={() => open(m)}>
           <span className="ct-search-meta"><strong>{users[m.user_id]?.name || 'Former member'}</strong><time dateTime={m.created_at}>{new Date(m.created_at).toLocaleDateString()}</time></span>
-          <span>{m.kind === 'file' && <><Icon name="paperclip" size={14} /> </>}{excerpt(messageText(m.body, users), query)}</span>
+          <span>{m.kind === 'file' && <><Icon name="file" size={14} /> </>}{excerpt(messageText(m.body, users), query)}</span>
         </button></li>)}
       </ul>
       {cursor && <button className="btn sm" ref={loadOlder} type="button" disabled={busy} onClick={() => find(query, cursor)}>Show older matches</button>}

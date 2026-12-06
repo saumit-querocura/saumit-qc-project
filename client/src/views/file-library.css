@@ -1,0 +1,48 @@
+.file-library {
+  --library-rule: var(--app-rule, var(--line));
+  max-width: 1120px;
+}
+.library-overview {
+  display: flex; align-items: start; gap: 12px; padding: clamp(14px, 2.3vw, 26px);
+  border-block: 1px solid var(--library-rule); background: var(--surface);
+}
+.library-mark {
+  flex: none; display: grid; place-items: center; width: 46px; height: 46px;
+  border-radius: 50%; background: var(--accent-soft); color: var(--text);
+}
+.library-overview h2 {
+  margin: 2px 0 5px; color: var(--text); letter-spacing: -.022em;
+  font: 600 calc(clamp(1.5rem, 3.2vw, 2.35rem) * var(--fs, 1))/1.12 var(--app-heading, "Lora", Georgia, serif);
+}
+.library-overview small, .file-library .fl-head { color: var(--muted); }
+.file-library .files-bar {
+  display: grid; grid-template-columns: minmax(0, 2fr) repeat(2,minmax(0, 1fr));
+  align-items: end; gap: 8px; margin-block: 15px 14px;
+}
+.file-library .files-bar label { min-width: 0; display: grid; gap: 4px; font-size: .84em; font-weight: 700; }
+.file-library .files-bar .search-box { min-width: 0; min-height: 44px; box-shadow: none; border-radius: var(--app-round, 8px); }
+.file-library .search-box:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.file-library .files-bar input { min-width: 0; min-height: 42px; }
+.file-library .files-bar .select { width: 100%; min-height: 44px; min-width: 0; box-shadow: none; }
+.file-library .storage-line { flex-wrap: wrap; }
+.file-library .files-list { padding: 0; border-block-end: 1px solid var(--library-rule); }
+.file-library .fl-head { padding: 8px 0; }
+.file-library .fl-row {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.25fr) minmax(0, .8fr) auto;
+  gap: 6px 12px; padding: 8px 10px; background: var(--surface); border-color: var(--library-rule);
+}
+.file-library .fl-row :is(.file-chip,.fl-where) {
+  display: flex; min-height: 44px; min-width: 0; width: 100%; color: var(--text); text-align: start;
+}
+.file-library .fl-row .file-chip { max-width: none; margin: 0; }
+.file-library .fl-row .fc-name { flex: 1; min-width: 0; }
+.file-library .fl-row :is(.fc-name b, .fl-where span) { display: block; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.file-library .fl-row svg { flex: none; }
+.file-library .fl-who { overflow-wrap: anywhere; color: var(--muted); }
+.library-error { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 12px 0; color: var(--text); }
+@media (max-width: 820px) {
+  .file-library .files-bar { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .file-library .files-bar .search-box { grid-column: 1 / -1; }
+  .file-library .fl-row { grid-template-columns: minmax(0,1fr); gap: 1px; }
+  .file-library .fl-where { padding-inline: 10px; color: var(--muted); }
+}

@@ -7,9 +7,11 @@ import { Icon } from '../components/ui.jsx';
 import { interpretSchedule, teamReferenceDate, toTeamInstant } from '../smart-schedule.js';
 import { EventComposer } from './EventComposer.jsx';
 
-const stamp = (date, time) => `${date}T${time}`;
-const dateOf = (value) => value?.slice(0, 10) || '';
-const timeOf = (value) => value?.slice(11, 16) || '';
+import { calendarRangeLabel, dateFromString, dateOf, dayEventTime, inCalendarDay, localDate, shiftDate, stamp, timeOf, weekOf } from './calendar-dates.js';
+import './calendar-workspace.css';
+
+const dayLabel = (day, options) => dateFromString(day).toLocaleDateString(undefined, options);
+const dayCount = (n, singular, plural = singular + 's') => `${n} ${n === 1 ? singular : plural}`;
 const blank = (date) => ({ title: '', description: '', location: '', starts_at: stamp(date, '09:00'), ends_at: stamp(date, '10:00'), attendee_ids: [], reminder_minutes: [] });
 const overlaps = (a, b) => a.starts_at < b.ends_at && b.starts_at < a.ends_at;
 const teamToday = (timeZone) => {
@@ -21,6 +23,9 @@ const editable = (event, me) => !event.id || event.creator_id === me.id || ['adm
 export default function Events({ draft, onDraftUsed }) {
   const { taskList, userList, me, team, route, subscribe, toast, setOpenTaskId } = useStore();
   const [events, setEvents] = useState([]);
+  const [loadState, setLoadState] = useState(null);
+  const fetchSequence = useRef(0);
+  const agendaTitle = useRef(null);
   const [leave, setLeave] = useState([]);
   const [leaveDates, setLeaveDates] = useState(null);
   const [view, setView] = useState(() => window.matchMedia('(max-width: 820px)').matches ? 'day' : 'month');
@@ -46,24 +51,35 @@ export default function Events({ draft, onDraftUsed }) {
     onDraftUsed?.();
   }, [draft]);
   const start = new Date(month.getFullYear(), month.getMonth(), 1);
-  const end = new Date(month.getFullYear(), month.getMonth() + 1, 1);
   const first = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-01`;
-  const after = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-01`;
   const earlier = new Date(start.getFullYear(), start.getMonth() - 1, 1);
   const from = `${earlier.getFullYear()}-${String(earlier.getMonth() + 1).padStart(2, '0')}-01T00:00`;
   const later = new Date(start.getFullYear(), start.getMonth() + 2, 1);
   const to = `${later.getFullYear()}-${String(later.getMonth() + 1).padStart(2, '0')}-01T00:00`;
-  const refresh = () => { api(`/events?from=${from}&to=${to}`).then(setEvents).catch((e) => toast(e.message, 'error')); api(`/events/leave?from=${from.slice(0, 10)}&to=${to.slice(0, 10)}`).then(setLeave).catch((e) => toast(e.message, 'error')); };
-  useEffect(refresh, [from, to, toast]);
+  const rangeKey = `${team.id}:${from}`;
+  const refresh = (quiet = false) => {
+    const seq = ++fetchSequence.current;
+    if (!quiet) setLoadState({ key:rangeKey, status:'loading' });
+    Promise.allSettled([
+      api(`/events?from=${from}&to=${to}`, {teamId:team.id}),
+      api(`/events/leave?from=${from.slice(0, 10)}&to=${to.slice(0, 10)}`, {teamId:team.id}),
+    ]).then(([ev, lv])=>{
+      if (seq !== fetchSequence.current) return;
+      if (ev.status === 'fulfilled') setEvents(ev.value);
+      if (lv.status === 'fulfilled') setLeave(lv.value);
+      setLoadState({key:rangeKey, status:ev.status === 'fulfilled' && lv.status === 'fulfilled' ? 'ready' : 'error'});
+    });
+  };
+  useEffect(() => { setEvents([]); setLeave([]); refresh(); return () => { fetchSequence.current++; }; }, [rangeKey, to]);
   useEffect(() => subscribe((m) => {
     if (!m.type.startsWith('event:')) return;
-    if (m.type.startsWith('event:leave-')) { refresh(); return; }
+    if (m.type.startsWith('event:leave-')) { refresh(true); return; }
     setEvents((old) => {
       const next = old.filter((e) => e.id !== m.payload.id);
       if (m.type !== 'event:deleted' && m.payload.starts_at < to && m.payload.ends_at > from) next.push(m.payload);
       return next.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
     });
-  }), [subscribe, from, to]);
+  }), [subscribe, from, to, team.id]);
   const days = useMemo(() => {
     const offset = (start.getDay() + 6) % 7;
     return Array.from({ length: Math.ceil((offset + new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate()) / 7) * 7 }, (_, i) => {
@@ -71,13 +87,25 @@ export default function Events({ draft, onDraftUsed }) {
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     });
   }, [first]);
-  const visibleDays = useMemo(() => {
-    if (view === 'month') return days;
-    const anchor = new Date(month.getFullYear(), month.getMonth(), month.getDate());
-    const offset = (anchor.getDay() + 6) % 7;
-    if (view !== 'day') anchor.setDate(anchor.getDate() - offset);
-    return Array.from({ length: view === 'day' ? 1 : view === 'work-week' ? 5 : 7 }, (_, i) => { const d = new Date(anchor); d.setDate(d.getDate() + i); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
-  }, [days, view, month]);
+  const selected = localDate(month);
+  const today = teamToday(team.timezone || 'UTC');
+  const week = weekOf(month);
+  const visibleDays = view === 'month' ? days : view === 'day' ? [selected] : view === 'work-week' ? week.slice(0,5) : week;
+  const relevantTasks = useMemo(() => taskList.filter(t => !t.archived_at && t.status !== 'done' && t.due_date), [taskList]);
+  const cachedDay = (day) => {
+    const tomorrow = localDate(shiftDate(dateFromString(day),1,'day'));
+    const entries = events.filter(e => inCalendarDay(e,day,tomorrow));
+    const absences = leave.filter(item => item.starts_on <= day && item.ends_on >= day);
+    const tasks = relevantTasks.filter(t => t.due_date === day);
+    const clipped = (item) => ({
+      starts_at: item.starts_at < stamp(day,'00:00') ? stamp(day,'00:00') : item.starts_at,
+      ends_at: item.ends_at > stamp(tomorrow,'00:00') ? stamp(tomorrow,'00:00') : item.ends_at,
+    });
+    const collision = entries.some((e, i) => entries.slice(i+1).some(other=>overlaps(clipped(e),clipped(other)))) ||
+      entries.some(e=>tasks.some(t=>(t.start_date || t.start_time) && overlaps(clipped(e), clipped({starts_at:stamp(t.start_date || t.due_date,t.start_time || '00:00'), ends_at:stamp(t.due_date,t.due_time || '23:59')}))));
+    return { entries, absences, tasks, collision };
+  };
+  const dayData = new Map([...new Set([...visibleDays,...(view==='day' ? week : [])])].map(day=>[day,cachedDay(day)]));
   const conflicts = editing ? [
     ...events.filter((e) => e.id !== editing.id && overlaps(e, editing)).map((e) => ({ key: `e${e.id}`, label: e.title })),
     ...taskList.filter((t) => !t.archived_at && t.status !== 'done' && t.due_date && (t.start_date || t.start_time) && overlaps({ starts_at: stamp(t.start_date || t.due_date, t.start_time || '00:00'), ends_at: stamp(t.due_date, t.due_time || '23:59') }, editing)).map((t) => ({ key: `t${t.id}`, label: `Task: ${t.title}` })),
@@ -118,27 +146,110 @@ export default function Events({ draft, onDraftUsed }) {
     const ends_at = new Date(Date.parse(`${starts_at}Z`) + duration).toISOString().slice(0, 16);
     try { await api(`/events/${event.id}`, { method: 'PATCH', body: { starts_at, ends_at } }); } catch (e) { toast(e.message, 'error'); }
   };
-  const shift = (n) => { const d = new Date(month); if (view === 'month') d.setMonth(d.getMonth() + n); else d.setDate(d.getDate() + n * (view === 'day' ? 1 : 7)); setMonth(d); };
+  const shift = (n) => setMonth(old => shiftDate(old,n,view));
+  const openDay = (day) => {
+    setMonth(dateFromString(day));
+    setView('day');
+    requestAnimationFrame(()=>agendaTitle.current?.focus({preventScroll:true}));
+  };
+  const removeLeave = (item) => {
+    if (!confirm('Remove this leave?')) return;
+    api(`/events/leave/${item.id}`, {method:'DELETE'}).then(()=>refresh(true)).catch(e=>toast(e.message,'error'));
+  };
+  const agenda = dayData.get(selected);
+  const rangePending = loadState?.key !== rangeKey || loadState.status === 'loading';
+  const rangeError = loadState?.key === rangeKey && loadState.status === 'error';
+  const displayPeriod = view === 'month' ? start.toLocaleDateString(undefined,{month:'long',year:'numeric'}) :
+    view === 'day' ? dayLabel(selected,{weekday:'long',month:'long',day:'numeric'}) : calendarRangeLabel(visibleDays[0],visibleDays.at(-1));
+  const leaveLabel = (item) => `${userList.find(u=>u.id === item.user_id)?.name || 'Teammate'}: ${item.label}`;
+  const leaveItem = (item) => item.user_id === me.id ?
+    <button key={`leave-${item.id}`} className="events-leave" onClick={()=>removeLeave(item)} title="Remove your leave"><Icon name="moon" size={14} />{leaveLabel(item)}</button> :
+    <span key={`leave-${item.id}`} className="events-leave"><Icon name="moon" size={14} />{leaveLabel(item)}</span>;
+  const eventOpen = (event) => setEditing({ ...event });
+  const dragOver = e => e.preventDefault();
+  const drop = (e, day) => {
+    e.preventDefault();
+    const id = Number(e.dataTransfer.getData('application/x-event'));
+    const event = events.find(v => v.id === id);
+    if (event) move(event, day);
+  };
+  const renderEvent = (event, day, full = false) => {
+    const status = event.attendee_statuses?.find(a=>a.user_id === me.id)?.status;
+    const time = dayEventTime(event, day);
+    return <button key={`event-${event.id}`} draggable={editable(event, me)} onDragStart={e=>e.dataTransfer.setData('application/x-event',String(event.id))}
+      className={full ? 'agenda-item agenda-event' : 'events-chip calendar-entry'} onClick={()=>eventOpen(event)} title={`${time}: ${event.title}`}>
+      <span className="calendar-entry-time">{time}</span>
+      <span className="calendar-entry-main"><strong>{event.title}</strong>{full && event.location && <small>{event.location}</small>}{status==='declined' && <small>Declined</small>}</span>
+      {full && <Icon name="chevron" size={15} />}
+    </button>;
+  };
+  const renderTask = (task, full = false) => <button key={`task-${task.id}`} className={full ? 'agenda-item agenda-task' : 'events-task calendar-entry'} onClick={()=>setOpenTaskId(task.id)} title={task.title}>
+    {full ? <span className="calendar-entry-time">{task.due_time ? `Due ${task.due_time}` : 'No due time'}</span> : <Icon name="checklist" size={13} />}
+    <span className="calendar-entry-main"><strong>{task.title}</strong></span>{full && <Icon name="chevron" size={15} />}
+  </button>;
+  const timeline = agenda ? [
+    ...agenda.entries.map(e=>({ time:dateOf(e.starts_at) < selected ? '00:00' : timeOf(e.starts_at), node:renderEvent(e,selected,true) })),
+    ...agenda.tasks.map(t=>({ time:t.due_time || '24:00', node:renderTask(t,true) })),
+  ].sort((a,b)=>a.time.localeCompare(b.time)) : [];
   const respond = async (status) => { try { const updated = await api(`/events/${editing.id}/response`, { method: 'PATCH', body: { status } }); setEditing(updated); } catch (e) { toast(e.message, 'error'); } };
   const markLeave = async (e) => { e.preventDefault(); try { await api('/events/leave', { method: 'POST', body: leaveDates }); setLeaveDates(null); refresh(); } catch (err) { toast(err.message, 'error'); } };
   return <div className="content events-page">
-    <div className="events-toolbar"><button className="btn" onClick={() => shift(-1)} aria-label="Previous period">‹</button><h2>{view === 'month' ? start.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : view === 'day' ? month.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : `${visibleDays[0]} – ${visibleDays.at(-1)}`}</h2><button className="btn" onClick={() => shift(1)} aria-label="Next period">›</button><button className="btn" onClick={() => setMonth(new Date(`${teamToday(team.timezone || 'UTC')}T12:00`))}>Today</button><select aria-label="Calendar view" value={view} onChange={(e) => setView(e.target.value)}><option value="day">Day</option><option value="week">Week</option><option value="work-week">Work week</option><option value="month">Month</option></select><span className="hint">Times in {team.timezone || 'UTC'}</span><span className="spacer" /><button className="btn" onClick={() => { const day = teamToday(team.timezone || 'UTC'); setLeaveDates({ starts_on: day, ends_on: day, label: 'Out of office' }); }}>Mark leave</button><button className="btn primary events-schedule-trigger" onClick={() => openNew(teamToday(team.timezone || 'UTC'))}><Icon name="plus" size={15} /> Schedule event</button></div>
+    <section className="events-toolbar calendar-mast" aria-label="Calendar controls">
+      <div className="calendar-period"><p className="calendar-kicker">Team calendar</p><h2 aria-live="polite">{displayPeriod}</h2><span className="calendar-zone"><Icon name="clock" size={14} /> Times in {team.timezone || 'UTC'}</span></div>
+      <div className="calendar-controls">
+        <div className="calendar-step" role="group" aria-label="Move through calendar">
+          <button className="btn ghost" onClick={() => shift(-1)} aria-label="Previous period"><Icon name="left" size={17} /></button>
+          <button className="btn ghost" onClick={() => setMonth(dateFromString(today))}>Today</button>
+          <button className="btn ghost" onClick={() => shift(1)} aria-label="Next period"><Icon name="chevron" size={17} /></button>
+        </div>
+        <select className="select" aria-label="Calendar view" value={view} onChange={e=>setView(e.target.value)}><option value="day">Day</option><option value="week">Week</option><option value="work-week">Work week</option><option value="month">Month</option></select>
+      </div>
+      <div className="calendar-actions">
+        <button className="btn ghost" onClick={()=>setLeaveDates({starts_on:selected,ends_on:selected,label:'Out of office'})}><Icon name="moon" size={16} /> Mark leave</button>
+        <button className="btn primary events-schedule-trigger" onClick={()=>openNew(selected)}><Icon name="plus" size={16} /> Schedule event</button>
+      </div>
+    </section>
+    {rangeError && <div className="calendar-load-note" role="alert">Some calendar entries couldn’t be loaded. <button className="btn ghost sm" onClick={()=>refresh()}>Try again</button></div>}
+    {view === 'day' ? <section className="events-calendar events-view-day agenda-surface" aria-label="Team events calendar">
+      <div className="agenda-week" role="group" aria-label="Choose a day this week">
+        {week.map(day=>{
+          const d = dayData.get(day);
+          const count = d.entries.length+d.tasks.length;
+          return <button key={day} type="button" aria-pressed={day===selected} aria-current={day===today ? 'date':undefined}
+            aria-label={`${dayLabel(day,{weekday:'long',month:'long',day:'numeric'})}${count ? ', '+dayCount(count,'item') : ''}`} onClick={()=>setMonth(dateFromString(day))}>
+            <span>{dayLabel(day,{weekday:'short'})}</span><strong>{Number(day.slice(-2))}</strong><i aria-hidden="true" data-busy={count>0 || undefined} />
+          </button>;
+        })}
+      </div>
+      <div className="agenda-heading"><div><h3 ref={agendaTitle} tabIndex={-1}>Day agenda</h3>
+        <span>{rangePending ? 'Loading calendar…' : [dayCount(agenda.entries.length,'event'),dayCount(agenda.tasks.length,'task due','tasks due')].join(' · ')}</span></div>
+        {agenda.collision && <span className="events-conflict"><Icon name="clock" size={13} /> Time clash</span>}
+      </div>
+      {agenda.absences.length > 0 && <div className="agenda-leave" aria-label="Out of office">{agenda.absences.map(leaveItem)}</div>}
+      <div className="agenda-timeline" onDragOver={dragOver} onDrop={e=>drop(e,selected)}>
+        {timeline.length ? timeline.map(item=>item.node) : !rangePending && !rangeError && <div className="agenda-clear">
+          <Icon name="calendar" size={22} /><b>Nothing scheduled</b><span>No events or tasks due on this day.</span>
+        </div>}
+      </div>
+    </section> : <section className="calendar-grid-frame" aria-label="Team events calendar" tabIndex={0}>
+      <div className={`events-calendar events-view-${view}`}>
+        {visibleDays.slice(0,view==='work-week' ? 5 : 7).map(day=><b key={day} className="events-dow">{dayLabel(day,{weekday:'short'})}</b>)}
+        {visibleDays.map(day=>{
+          const {entries,absences,tasks,collision} = dayData.get(day);
+          const combined = [...absences.map(leaveItem),...entries.map(event=>renderEvent(event,day)),...tasks.map(t=>renderTask(t))];
+          const preview = view==='month' ? combined.slice(0,3) : combined;
+          const remaining = combined.length-preview.length;
+          return <div key={day} className={`events-day ${day===today ? 'today':''} ${!day.startsWith(first.slice(0,7)) ? 'other':''}`} onDragOver={dragOver} onDrop={e=>drop(e,day)}>
+            <div className="calendar-cell-head"><button className="events-day-number" onClick={()=>openNew(day)} aria-label={`Schedule event on ${day}`} aria-current={day===today?'date':undefined}>{Number(day.slice(-2))}</button>
+              {collision && <span className="events-conflict" title="Time clash"><Icon name="clock" size={13} /><span>Clash</span></span>}
+            </div>
+            {preview}
+            {remaining > 0 && <button className="calendar-more" aria-label={`Show ${dayCount(remaining,'more item')} on ${day}`} onClick={()=>openDay(day)}>+{remaining} more</button>}
+          </div>;
+        })}
+      </div>
+    </section>}
     <FoldlingDock id="calendar-margin" />
-    <div className={`events-calendar events-view-${view}`} role="grid" aria-label="Team events calendar">
-      {(view === 'day' ? [new Date(`${visibleDays[0]}T12:00`).toLocaleDateString(undefined, { weekday: 'short' })] : view === 'work-week' ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']).map((day) => <b key={day} className="events-dow">{day}</b>)}
-      {visibleDays.map((day) => {
-        const entries = events.filter((e) => dateOf(e.starts_at) <= day && dateOf(e.ends_at) >= day);
-        const absences = leave.filter((item) => item.starts_on <= day && item.ends_on >= day);
-        const tasks = taskList.filter((t) => !t.archived_at && t.status !== 'done' && t.due_date === day);
-        const collision = entries.some((e, i) => entries.some((other, j) => j !== i && overlaps(e, other))) || entries.some((e) => tasks.some((t) => (t.start_date || t.start_time) && overlaps(e, { starts_at: stamp(t.start_date || t.due_date, t.start_time || '00:00'), ends_at: stamp(t.due_date, t.due_time || '23:59') })));
-        return <div key={day} className={`events-day ${dateOf(first) === day ? 'first' : ''} ${day === teamToday(team.timezone || 'UTC') ? 'today' : ''} ${!day.startsWith(first.slice(0, 7)) ? 'other' : ''} ${collision ? 'conflict' : ''}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const id = Number(e.dataTransfer.getData('application/x-event')); const event = events.find((v) => v.id === id); if (event) move(event, day); }}>
-          <button className="events-day-number" onClick={() => openNew(day)} aria-label={`Schedule event on ${day}`}>{Number(day.slice(-2))}</button>{collision && <span className="events-conflict" title="Overlapping tasks or events">Time clash</span>}
-          {absences.map((item) => <button key={`leave-${item.id}`} className="events-leave" onClick={() => item.user_id === me.id && confirm('Remove this leave?') && api(`/events/leave/${item.id}`, { method: 'DELETE' }).then(refresh).catch((e) => toast(e.message, 'error'))} title={`${userList.find((u) => u.id === item.user_id)?.name || 'Teammate'}: ${item.label}`}>◌ {userList.find((u) => u.id === item.user_id)?.name || 'Teammate'}: {item.label}</button>)}
-          {entries.map((event) => <button key={event.id} draggable={editable(event, me)} onDragStart={(e) => e.dataTransfer.setData('application/x-event', String(event.id))} className="events-chip" onClick={() => setEditing({ ...event })} title={`${timeOf(event.starts_at)} ${event.title}`}>{timeOf(event.starts_at)} {event.title}{event.attendee_statuses?.find((a) => a.user_id === me.id)?.status === 'declined' ? ' · Declined' : ''}</button>)}
-          {tasks.slice(0, 2).map((task) => <button key={task.id} className="events-task" onClick={() => setOpenTaskId(task.id)} title={task.title}>✓ {task.title}</button>)}
-        </div>;
-      })}
-    </div>
     {leaveDates && createPortal(<div className="events-modal-back" onClick={() => setLeaveDates(null)}><form className="events-modal" onClick={(e) => e.stopPropagation()} onSubmit={markLeave}><h2>Mark personal leave</h2><label>From<input required type="date" value={leaveDates.starts_on} onChange={(e) => setLeaveDates({ ...leaveDates, starts_on: e.target.value })} /></label><label>Through<input required type="date" value={leaveDates.ends_on} onChange={(e) => setLeaveDates({ ...leaveDates, ends_on: e.target.value })} /></label><label>Label<input maxLength={100} value={leaveDates.label} onChange={(e) => setLeaveDates({ ...leaveDates, label: e.target.value })} /></label><div className="events-actions"><button type="button" className="btn" onClick={() => setLeaveDates(null)}>Cancel</button><button className="btn primary">Save leave</button></div></form></div>, document.body)}
     {editing && <EventComposer event={editing} canEdit={canEdit} timeZone={team.timezone || 'UTC'} people={userList} me={me}
       smartText={smartText} updateSmartText={updateSmartText} conflicts={conflicts} busy={busy} saveError={saveError}
