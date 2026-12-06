@@ -1,0 +1,103 @@
+/* Agram premium layer (2.18). Loaded last. Rules here refine; they don't add new looks.
+   Principles: the work comes first, one surface language, colour only where it means something,
+   type does the hierarchy, and every state (hover, focus, pressed) behaves the same everywhere. */
+
+/* ---- 1. Page companions live in the title bar, not in a band above the work --------------------------
+   On wide screens the page's Folling sits in the empty middle of the title bar, so lists, calendars and
+   inboxes start directly under the title. Narrower screens keep the in-content spot. */
+@media (min-width: 1180px) {
+  :root:is([data-windows-foldlings], [data-wide-foldlings]):not([data-no-playful], [data-simple]) .room-foldling-stop {
+    position: fixed;
+    top: 0;
+    left: calc(248px + (100vw - 248px) / 2);
+    translate: -50% 0;
+    z-index: 6;
+    width: 220px;
+    height: 75px;
+    min-height: 0;
+    margin: 0 !important;
+    align-items: center;
+  }
+  :root:is([data-windows-foldlings], [data-wide-foldlings]):not([data-no-playful], [data-simple]) .room-foldling-stop .foldling-perch {
+    scale: .7;
+    transform-origin: 50% 50%;
+  }
+}
+
+/* ---- 2. Phone chat: the actions button sits beside its message, not on a line of its own ------------- */
+@media (max-width: 820px) {
+  .workspace-shell .msg { flex-wrap: nowrap; }
+  .workspace-shell .msg .msg-main { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 28px - 44px - 16px); }
+  .workspace-shell .msg .phone-msg-more { align-self: flex-end; width: 36px; height: 44px; margin-inline-start: -4px; color: color-mix(in srgb, var(--muted) 70%, transparent); }
+  .workspace-shell .msg.mine .phone-msg-more { order: -1; margin-inline: 0 -4px; }
+  .workspace-shell .msg .phone-msg-more[aria-expanded=true] { color: var(--accent); }
+}
+
+/* ---- 3. Phone task lists are lists, not squeezed tables ------------------------------------------------
+   First line: tick and title. Second line: status, priority, people, due date and project, quietly. */
+@media (max-width: 640px) {
+  .workspace-shell .list-panel { overflow: hidden; }
+  .workspace-shell .list-panel .table, .workspace-shell .list-panel .table tbody { display: block; width: 100%; }
+  .workspace-shell .list-panel .table thead { display: none; }
+  .workspace-shell .list-panel .table tr.group-h { display: block; }
+  .workspace-shell .list-panel .table tr.group-h td { display: block; padding: 10px 14px; }
+  .workspace-shell .list-panel .table tr.row {
+    display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 4px;
+    padding: 12px 14px 12px 8px; border-bottom: 1px solid var(--app-rule, var(--line));
+  }
+  .workspace-shell .list-panel .table tr.row > td { display: block; padding: 0; border: 0; background: none; }
+  .workspace-shell .list-panel .table tr.row > td:nth-child(1) { flex: 0 0 28px; display: grid; place-items: center; align-self: flex-start; padding-top: 2px; }
+  .workspace-shell .list-panel .table tr.row > td:nth-child(2) { flex: 1 1 calc(100% - 40px); min-width: 0; }
+  .workspace-shell .list-panel .table tr.row > td:nth-child(2) .t-title { min-width: 0; flex-wrap: wrap; row-gap: 4px; }
+  .workspace-shell .list-panel .table tr.row > td:nth-child(n+3) { flex: 0 0 auto; font-size: calc(12.5px * var(--fs, 1)); }
+  .workspace-shell .list-panel .table tr.row > td:nth-child(3) { margin-inline-start: 36px; }
+  .workspace-shell .list-panel .table tr.row > td:nth-child(7) { flex: 1 1 100%; margin-inline-start: 36px; color: var(--muted); }
+  .workspace-shell .list-panel .table tr.row > td[data-empty] { display: none; }
+  /* the tick stays on the title's first line; labels flow underneath */
+  .workspace-shell .list-panel .table tr.row .t-title > .check { flex: none; }
+  .workspace-shell .list-panel .table tr.row .t-title > .check + span { flex: 1 1 0; min-width: 55%; }
+  .workspace-shell .list-panel .task-list-risk { padding-inline-start: 0; }
+}
+
+/* ---- 4. Settings is a tool, not a brochure ---------------------------------------------------------------
+   The plan summary in Settings uses the same calm surface as every other settings panel. The full Plans
+   page keeps its showcase header. */
+.workspace-shell .agram-plan-header-compact {
+  --pl-hero: var(--surface);
+  --pl-hero-text: var(--text);
+  --pl-hero-muted: var(--muted);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--app-rule, var(--line));
+  box-shadow: none;
+  padding: 18px 20px;
+}
+.workspace-shell .agram-plan-header-compact::before, .workspace-shell .agram-plan-header-compact::after { display: none; }
+.workspace-shell .agram-plan-header-compact .pl-eyebrow { color: var(--muted); letter-spacing: .08em; }
+.workspace-shell .agram-plan-header-compact h3 { color: var(--text); font-size: calc(20px * var(--fs, 1)); letter-spacing: -.02em; }
+.workspace-shell .agram-plan-header-compact p { color: var(--muted); }
+.workspace-shell .agram-plan-header-compact .pl-offer-panel { background: var(--app-recess, var(--surface-2)); color: var(--text); border: 1px solid var(--app-rule, var(--line)); }
+.workspace-shell .agram-plan-header-compact .pl-offer-panel > :is(span, p) { color: var(--muted); }
+.workspace-shell .agram-plan-header-compact .pl-offer-panel > strong { color: var(--accent); }
+
+/* ---- 5. One surface for every panel, in both themes ------------------------------------------------------ */
+:root[data-theme='dark'] .workspace-shell .home-side .soft-panel:first-child { background: var(--surface); }
+:root[data-theme='dark'] .workspace-shell .home-side .soft-panel:first-child .day-totals dd { color: var(--text); }
+/* The next task is marked with a quiet accent tint, the same in both themes (not a solid block) */
+:root .workspace-shell .home .focus-item.first {
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--app-rule, var(--line)));
+  box-shadow: none;
+}
+
+/* ---- 6. Readable everywhere ---------------------------------------------------------------------------- */
+/* "The Follings" caption now sits on the paper surface, not the old dark hero */
+.home[data-follings-home] .home-folling-label { color: var(--text); text-shadow: none; opacity: 1; }
+/* Label chips keep their colour but always read at 4.5:1 or better */
+.chip.label { color: color-mix(in srgb, var(--c) 45%, var(--text)); }
+:root:not([data-theme='dark']) :is(.chip.blocked, .chip.urgent) { color: #9a3220; }
+:root[data-theme='dark'] .chip.label { color: color-mix(in srgb, var(--c) 45%, var(--text)); }
+
+/* Notebook icons are drawn, not typed: decorative, and not part of the button's text */
+.notebook-volume-icon[data-icon]::before { content: attr(data-icon); }
+:root:not([data-theme='dark']) .chip.overdue { color: #9a3220; }

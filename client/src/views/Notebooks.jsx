@@ -84,8 +84,9 @@ function NotebookHome({ data, reload }) {
         <div className="nb-grid notebook-volumes">
           {list.map(n=><article key={n.id} className="nb-card notebook-volume">
             <span className="notebook-spine" aria-hidden="true" style={coverStyle(n.cover)} />
-            <button className="notebook-open" onClick={()=>open(n.id)} aria-label={`Open notebook ${n.title}`}>
-              <span className="notebook-volume-icon" aria-hidden="true">{n.icon}</span>
+            <button className="notebook-open" onClick={()=>open(n.id)}>
+              <span className="notebook-volume-icon" aria-hidden="true" data-icon={n.icon} />
+              <span className="sr-only">Open notebook </span>
               <span className="notebook-volume-title"><strong>{n.title}</strong><small>{n.page_count} {n.page_count===1 ? 'page' : 'pages'} · edited {timeAgo(n.last_edit)}</small></span>
               <Icon name="chevron" size={16} />
             </button>

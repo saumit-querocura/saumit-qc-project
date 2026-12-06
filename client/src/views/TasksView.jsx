@@ -318,7 +318,7 @@ function ListView({ tasks, filters, setFilters, defaultGroup }) {
                     <td><PriorityBadge priority={t.priority} /></td>
                     <td><AvatarStack ids={t.assignee_ids} size={22} /></td>
                     <td><DueChip task={t} /></td>
-                    <td className="hint">{projects[t.project_id]?.name || '—'}</td>
+                    <td className="hint" data-empty={projects[t.project_id] ? undefined : ''}>{projects[t.project_id]?.name || '—'}</td>
                   </tr>
                 ))}
               </Group>
