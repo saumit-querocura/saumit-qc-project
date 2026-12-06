@@ -6,8 +6,10 @@ import './home-film.css';
 const still = () => typeof window !== 'undefined' && (window.matchMedia('(prefers-reduced-motion: reduce)').matches
   || document.documentElement.matches('[data-reduce-motion]') || navigator.connection?.saveData === true);
 
-export default function HomeFilm({ theme, paused }) {
+export default function HomeFilm({ theme, paused, custom = false }) {
   const tone = theme === 'dark' ? 'dark' : 'light';
+  // Agram's own film shows the Agram mark; a team with its own colours gets the plain satin, tinted to them.
+  const name = `${custom ? 'plain' : 'home'}-${tone}`;
   const video = useRef(null);
   const [ready, setReady] = useState(false);
   const [quiet, setQuiet] = useState(still);
@@ -30,8 +32,8 @@ export default function HomeFilm({ theme, paused }) {
     document.addEventListener('visibilitychange', sync);
     sync();
     return () => { seen.disconnect(); document.removeEventListener('visibilitychange', sync); };
-  }, [paused, tone, quiet]);
-  useEffect(() => { setReady(false); }, [tone]);
+  }, [paused, name, quiet]);
+  useEffect(() => { setReady(false); }, [name]);
   // The film is laid out against the page (its offset parent), full width, down to the greeting's bottom edge.
   const box = useRef(null);
   useLayoutEffect(() => {
@@ -44,14 +46,14 @@ export default function HomeFilm({ theme, paused }) {
     return () => watch.disconnect();
   }, []);
   return (
-    <div ref={box} className="home-film" data-tone={tone} data-ready={ready || quiet ? '' : undefined} aria-hidden="true">
+    <div ref={box} className="home-film" data-tone={tone} data-mark={custom ? undefined : ''} data-ready={ready || quiet ? '' : undefined} aria-hidden="true">
       {quiet
-        ? <img className="home-film-media" src={`./media/home-${tone}.webp`} alt="" />
-        : <video key={tone} ref={video} className="home-film-media" muted loop playsInline autoPlay preload="auto"
-            poster={`./media/home-${tone}.webp`} disablePictureInPicture disableRemotePlayback tabIndex={-1}
+        ? <img className="home-film-media" src={`./media/${name}.webp`} alt="" />
+        : <video key={name} ref={video} className="home-film-media" muted loop playsInline autoPlay preload="auto"
+            poster={`./media/${name}.webp`} disablePictureInPicture disableRemotePlayback tabIndex={-1}
             onCanPlay={() => setReady(true)}>
-            <source src={`./media/home-${tone}.webm`} type="video/webm" />
-            <source src={`./media/home-${tone}.mp4`} type="video/mp4" />
+            <source src={`./media/${name}.webm`} type="video/webm" />
+            <source src={`./media/${name}.mp4`} type="video/mp4" />
           </video>}
       <span className="home-film-tint" />
     </div>

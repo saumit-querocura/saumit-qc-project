@@ -16,5 +16,8 @@
 /* A team's own colours: the satin keeps its light and folds but takes their hue. */
 :root[data-custom-brand] .home-film-tint { display: block; background: var(--accent); mix-blend-mode: color; opacity: .55; }
 :root:is([data-simple], [data-contrast]) .home-film { display: none; }
-@media (max-width: 820px) { .home-film-media { object-position: 80% 50%; } }
+@media (max-width: 820px) {
+  .home-film-media { object-position: 96% 45%; }
+  .home-film[data-mark][data-ready] { opacity: .72; } /* the mark sits behind text on narrow screens: quieter there */
+}
 @media (prefers-reduced-motion: reduce) { .home-film { transition: none; } }

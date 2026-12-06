@@ -121,7 +121,7 @@ export default function Home({ onQuickAdd, onEvent, foldlingsSuspended, theme })
     <FoldlingFamily hasDue={dueToday > 0} hasProgress={n > 0} paused={motionPaused} suspended={foldlingsSuspended || !!declining}
       moment={follingMoment}>
       <section className="home-hero" aria-labelledby="home-welcome-title">
-        <HomeFilm theme={theme} paused={motionPaused} />
+        <HomeFilm theme={theme} paused={motionPaused} custom={!!(team?.brand?.primary || team?.brand?.logo)} />
         <div className="home-hero-copy">
           <div className="welcome-meta">
             <img key={welcomeLogo} className="welcome-brand-mark" src={welcomeLogo} alt="" width={56} height={42}

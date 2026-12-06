@@ -32,56 +32,127 @@ return 49.*(dot(m0*m0,vec3(dot(p0,x0),dot(p1,x1),dot(p2,x2)))+dot(m1*m1,vec2(dot
 // Loop: time is an angle; noise walks a circle in its 3rd/4th dimensions, so t=0 and t=T are the same point.
 float ln(vec2 q, float r, float ph){ return snoise(vec4(q, r*cos(A+ph), r*sin(A+ph))); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
-// A slow, smooth surface: two broad octaves, lightly warped. r is the loop radius (how far it drifts per cycle).
+uniform sampler2D logo;
+const float TAU = 6.28318530718;
+// ---- the silk: flows a full band per loop (phases advance by A), in the logo's colours
 float field(vec2 q){
-  vec2 w = vec2(ln(q*.32, .30, 0.), ln(q*.32 + 7.1, .30, 2.1));
-  q += .55*w;
-  return ln(q*.42, .38, 1.) + .35*ln(q*.9 + 3.3, .45, 4.2);
+  vec2 w = vec2(ln(q*.32, .55, 0.), ln(q*.32 + 7.1, .55, 2.1));
+  q += .6*w;
+  return ln(q*.42, .70, 1.) + .35*ln(q*.9 + 3.3, .8, 4.2);
 }
-// Satin: long diagonal drapes whose phase and bend drift with the slow field.
 float surf(vec2 q){
   float f = field(q);
-  float d1 = sin(q.x*1.6 - q.y*1.1 + 1.9*f + .7*cos(A));
-  float d2 = .45*sin(q.x*2.9 + q.y*.7 - 1.3*f + .9*sin(A) + 1.3);
+  float d1 = sin(q.x*1.6 - q.y*1.1 + 1.9*f + A);
+  float d2 = .45*sin(q.x*2.9 + q.y*.7 - 1.3*f - 2.*A + 1.3);
   return .6*f + .75*d1 + d2;
 }
+vec3 brand(float t){ // cyan -> blue -> violet, as in the mark
+  vec3 c1 = vec3(.21,.84,.87), c2 = vec3(.12,.45,.86), c3 = vec3(.50,.26,.90);
+  return t < .5 ? mix(c1, c2, t*2.) : mix(c2, c3, t*2.-1.);
+}
+// ---- an orbit ring: distance to a tilted ellipse, and where along it we are
+vec2 rot(vec2 p, float a){ float c=cos(a), s=sin(a); return vec2(c*p.x + s*p.y, -s*p.x + c*p.y); }
+vec3 ring(vec2 p, vec2 c, vec2 r, float tilt, float width){
+  vec2 d = rot(p - c, tilt);
+  vec2 e = d / r;
+  float k = length(e);
+  float dist = abs(k - 1.) * min(r.x, r.y) * 1.0;
+  float phi = atan(e.y, e.x);
+  return vec3(exp(-pow(dist/width, 2.)), phi, d.y);  // glow, angle, (y<0: front half)
+}
+float angDiff(float a, float b){ return mod(a - b + TAU, TAU); }
 void main(){
   vec2 uv = gl_FragCoord.xy / R;
-  vec2 q = vec2(uv.x * R.x / R.y, uv.y) * 1.25;
+  float asp = R.x / R.y;
+  vec2 q = vec2(uv.x * asp, uv.y) * 1.25;
   float e = .004;
-  float h  = surf(q);
-  float hx = surf(q + vec2(e,0.));
-  float hy = surf(q + vec2(0.,e));
+  float h = surf(q), hx = surf(q + vec2(e,0.)), hy = surf(q + vec2(0.,e));
   vec3 n = normalize(vec3(-(hx-h)/e*.55, -(hy-h)/e*.55, 1.));
-  vec3 L = normalize(vec3(.55, .65, .55));          // light from the upper right
-  vec3 V = vec3(0.,0.,1.);
+  vec3 L = normalize(vec3(.55, .65, .55));
   float dif = clamp(dot(n, L), 0., 1.);
-  float spec = pow(clamp(dot(reflect(-L, n), V), 0., 1.), 10.);   // wide, soft satin sheen
-  float sheen = pow(1. - clamp(n.z, 0., 1.), 1.6);                 // light catching the folds' edges
-  float side = smoothstep(.0, .9, uv.x);                            // calm behind the greeting
-  float breath = .9 + .1*cos(A);
+  float spec = pow(clamp(dot(reflect(-L, n), vec3(0.,0.,1.)), 0., 1.), 10.);
+  float sheen = pow(1. - clamp(n.z, 0., 1.), 1.6);
+  float side = smoothstep(.12, .9, uv.x);
+  float stage = smoothstep(.45, .78, uv.x);       // where the mark and orbits live
+  vec3 tint = brand(clamp(.15 + .55*uv.x + .25*h, 0., 1.));
   vec3 col;
-  if (mode == 0) {
-    vec3 lo = vec3(.835,.872,.900), hi = vec3(.975,.982,.985);
-    vec3 tint = mix(vec3(.66,.86,.90), vec3(.78,.78,.96), smoothstep(-.7,.9,h));   // ice teal to lavender in the folds
+  bool dark = mode == 1;
+  if (dark) {
+    vec3 lo = vec3(.010,.022,.062), hi = vec3(.06,.12,.27);
     col = mix(lo, hi, dif);
-    col = mix(col, tint, .70*(1.-dif)*side);
-    col += vec3(1.,.96,.90)*spec*.30*side*breath;
-    col += vec3(.62,.88,.94)*sheen*.16*side;
-    col = mix(vec3(.925,.94,.945), col, .25 + .75*side);
+    col = mix(col, tint*.55, .62*pow(dif,1.6)*side);
+    col += tint*spec*.30*side;
+    col += vec3(.30,.32,.85)*sheen*.20*side;
+    col = mix(vec3(.02,.04,.095), col, .2 + .8*side);
   } else {
-    vec3 lo = vec3(.012,.026,.07), hi = vec3(.10,.18,.34);
-    vec3 tint = mix(vec3(.05,.40,.48), vec3(.28,.20,.62), smoothstep(-.7,.9,h));  // teal to indigo
+    vec3 lo = vec3(.86,.89,.92), hi = vec3(.975,.982,.986);
     col = mix(lo, hi, dif);
-    col = mix(col, tint, .78*pow(dif,1.6)*side);
-    col += vec3(.50,.90,.95)*spec*.34*side*breath;
-    col += vec3(.34,.38,.85)*sheen*.28*side;
-    col = mix(vec3(.025,.045,.10), col, .22 + .78*side);
+    col = mix(col, mix(vec3(1.), tint, .45), .65*(1.-dif)*side);
+    col += vec3(1.,.97,.92)*spec*.26*side;
+    col = mix(vec3(.93,.945,.95), col, .25 + .75*side);
+  }
+  // ---- the mark: a large, softly glowing A that bobs slightly, with a light sweep once per loop
+  vec2 c = vec2(.865*asp, .50 + .015*sin(A));
+  float size = .66 + .015*cos(2.*A);                // height in uv units
+  vec2 lp = (vec2(uv.x*asp, uv.y) - c) / size + .5; // logo space 0..1
+  vec4 lg = (lp.x > 0. && lp.x < 1. && lp.y > 0. && lp.y < 1.) ? texture(logo, vec2(lp.x, 1. - lp.y)) : vec4(0.);
+  // blurred halo: sample the logo larger and fainter
+  vec2 lh = (vec2(uv.x*asp, uv.y) - c) / (size*1.25) + .5;
+  float halo = (lh.x > 0. && lh.x < 1. && lh.y > 0. && lh.y < 1.) ? texture(logo, vec2(lh.x, 1. - lh.y), 3.).a : 0.;
+  float sweepX = -.6 + 2.2 * (A / TAU);           // off the mark at both ends of the loop: no seam
+  float sweep = exp(-pow((lp.x + .55*lp.y - sweepX - .25)/.07, 2.));
+  if (dark) {
+    col += lg.rgb * lg.a * (.30 + .55*sweep);
+    col += brand(lp.x) * halo * .10;
+  } else {
+    col = mix(col, mix(col, lg.rgb, .55), lg.a * (.38 + .35*sweep));
+    col += vec3(1.) * lg.a * sweep * .25;
+  }
+  // ---- orbit rings echoing the mark's ring: they turn slowly; comets lap them
+  float glowSum = 0.;
+  vec3 lightSum = vec3(0.);
+  for (int i = 0; i < 2; i++) {
+    float fi = float(i);
+    vec2 r = i == 0 ? vec2(.60, .145) : vec2(.80, .21);
+    float tilt = i == 0 ? .30 + .06*sin(A) : .22 - .05*cos(A);
+    vec3 g = ring(vec2(uv.x*asp, uv.y), c + vec2(0., -.02 - .03*fi), r, tilt, i == 0 ? .010 : .007);
+    float front = smoothstep(.02, -.02, g.z);          // nearer half is brighter
+    float t = (sin(g.y) + 1.)*.5;
+    vec3 rc = brand(t*.9 + .05);
+    float base = g.x * (i == 0 ? .55 : .30) * (.45 + .55*front);
+    // comet: ring 0 laps once per loop, ring 1 twice the other way
+    float cphi = i == 0 ? A - 2.2 : -2.*A + 1.1;
+    float tail = exp(-angDiff(cphi, g.y) * (i == 0 ? 2.6 : 3.6)) * (i == 0 ? 1. : -1.) ;
+    tail = i == 0 ? exp(-angDiff(cphi, g.y)*2.6) : exp(-angDiff(g.y, cphi)*3.6);
+    vec2 head = c + vec2(0., -.02 - .03*fi) + rot(vec2(cos(cphi)*r.x, sin(cphi)*r.y), -tilt);
+    float hd = length(vec2(uv.x*asp, uv.y) - head);
+    float headGlow = exp(-pow(hd/.018, 2.)) + .35*exp(-pow(hd/.06, 2.));
+    lightSum += rc*base + mix(rc, vec3(1.), .6)*(g.x*tail*.9 + headGlow*.9);
+    glowSum += base + g.x*tail + headGlow;
+  }
+  // ---- light motes drifting on their own small orbits (whole laps per loop)
+  for (int i = 0; i < 16; i++) {
+    float fi = float(i);
+    vec2 b = vec2(mix(.55, 1., hash(vec2(fi, 1.3)))*asp, mix(.12, .9, hash(vec2(fi, 7.7))));
+    float k = 1. + floor(hash(vec2(fi, 3.1))*2.);
+    float ph = hash(vec2(fi, 9.4))*TAU;
+    vec2 p = b + vec2(cos(k*A + ph)*.05, sin(k*A + ph)*.03);
+    float d = length(vec2(uv.x*asp, uv.y) - p);
+    float tw = .55 + .45*sin(k*A*2. + ph*1.7);
+    float m = exp(-pow(d/(.006 + .01*hash(vec2(fi,4.2))), 2.)) * tw;
+    lightSum += brand(hash(vec2(fi, 5.5)))*m*.8;
+    glowSum += m;
+  }
+  if (dark) col += lightSum * stage;
+  else {
+    // On a light page, light is drawn as colour: rings and motes take their brand hue, deepened slightly.
+    vec3 hue = lightSum / max(glowSum, 1e-3);
+    col = mix(col, mix(hue, vec3(.10,.28,.62), .25), clamp(glowSum*.42, 0., .75) * stage);
   }
   float vig = smoothstep(1.3, .3, length((uv - vec2(.62,.55))*vec2(1., 1.7)));
-  col *= mode == 0 ? mix(.975, 1., vig) : mix(.72, 1., vig);
+  col *= dark ? mix(.72, 1., vig) : mix(.975, 1., vig);
   col += (hash(gl_FragCoord.xy) - .5) / 255.;
-  o = vec4(col, 1.);
+  o = vec4(clamp(col, 0., 1.), 1.);
 }`;
 const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
 const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
@@ -89,5 +160,12 @@ const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl
 const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 gl.viewport(0, 0, W, H); gl.uniform2f(gl.getUniformLocation(pr, 'R'), W, H);
 window.draw = (angle, mode) => { gl.uniform1f(gl.getUniformLocation(pr, 'A'), angle); gl.uniform1i(gl.getUniformLocation(pr, 'mode'), mode); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.finish(); return true; };
+window.setLogo = (url) => new Promise((ok) => { const img = new Image(); img.onload = () => {
+  const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.uniform1i(gl.getUniformLocation(pr, 'logo'), 0); ok(true); }; img.src = url; });
 window.ready = true;
 </script></body></html>
