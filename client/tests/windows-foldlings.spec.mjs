@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { follingPerformance, naturalTravelProgress } from '../src/components/follings-performance.js';
 import { journeyFrame, planFollingJourney } from '../src/components/follings-journey.js';
 import { nextFollingsScene, talkToFolling, askFollingsPeer, choices } from '../src/components/follings-conversation.js';
+import { aimFolling, stepSpring } from '../src/components/folling-physics.js';
 import { isWindowsFoldlingDesktop } from '../src/components/foldling-surface.js';
 
 const base = process.env.AGRAM_TEST_URL || 'http://127.0.0.1:4174';
@@ -153,7 +154,7 @@ test('Follings live in existing Home sections and let you join their conversatio
   await expect(greeting.locator('.foldling-air')).toHaveCSS('animation-name', 'living-hover');
   await greeting.click();
   await expect(greeting).toHaveAttribute('aria-pressed', 'true');
-  await expect(greeting.locator('[data-touch-beat=hello]')).toHaveCSS('animation-name','folling-hi-veylo');
+  await expect(greeting.locator('[data-touch-beat=hello]')).toBeVisible();
   await expect(greeting.locator('.folling-touch-motif')).toHaveCSS('pointer-events','none');
   const discussion = home.locator('[data-folling-chat=greeting]');
   await expect(discussion.getByRole('status', { name: 'Follings reply' })).toContainText('one orbit up');
@@ -162,7 +163,7 @@ test('Follings live in existing Home sections and let you join their conversatio
   await page.clock.runFor(6000);
   const peer = home.locator('[data-folling-chat=glance]');
   await expect(peer.getByRole('status', { name: 'Follings reply' })).toContainText('best light');
-  await expect(home.locator('[data-folling-nook=glance] [data-touch-beat=aside]')).toHaveCSS('animation-name','folling-little-aside');
+  await expect(home.locator('[data-folling-nook=glance] [data-touch-beat=aside]')).toBeVisible();
   await expect(greeting).toBeFocused();
   await page.clock.runFor(6000);
   await expect(greeting).toHaveAttribute('aria-pressed', 'false');
@@ -346,20 +347,22 @@ test('each Folling gives a distinct reply gesture without opening a menu', async
   await seed(page,request,false);
   await page.goto(base+'/app');
   const home=page.locator('[data-follings-home]');
-  for (const [character,animation,expression] of [
-    ['orbit','folling-hi-veylo','delighted'],
-    ['sprig','folling-hi-mimri','delighted'],
-    ['pip','folling-hi-pelliko','surprised'],
-    ['stack','folling-hi-brackit','rest'],
-    ['comet','folling-hi-zivelle','surprised'],
+  for (const [character,expression] of [
+    ['orbit','delighted'],
+    ['sprig','delighted'],
+    ['pip','surprised'],
+    ['stack','rest'],
+    ['comet','surprised'],
   ]) {
     const characterNook=home.locator(`[data-folling-character=${character}]`);
     const button=characterNook.getByRole('button',{name:/Say hi to/});
     await button.scrollIntoViewIfNeeded();
+    await expect(button.locator('.orbit-buddy')).toHaveAttribute('data-rig-active','');
     await button.focus();
     await button.press('Enter');
     await expect(button).toHaveAttribute('aria-pressed','true');
-    await expect(button.locator('[data-touch-beat=hello]')).toHaveCSS('animation-name',animation);
+    await expect(button.locator('[data-touch-beat=hello]')).toBeVisible();
+    await expect(button.locator('.folling-spring')).toHaveAttribute('transform', /rotate\(-?[1-9]/);
     await expect(button.locator('[data-expression]')).toHaveAttribute('data-expression',expression);
     const quote=home.locator('[data-speech-turn=hello]');
     await expect(quote.getByRole('status',{name:'Follings reply'})).toBeVisible();
@@ -369,4 +372,74 @@ test('each Folling gives a distinct reply gesture without opening a menu', async
     await expect(quote).toHaveCount(0);
     await expect(button).toBeFocused();
   }
+});
+
+test('damped spring settles consistently and gaze stays within one unit', () => {
+  expect(aimFolling(3, 4)).toEqual([0, 0]);
+  expect(Math.hypot(...aimFolling(1000, -800))).toBeCloseTo(1);
+  const end = hz => {
+    const axis = { x: 0, v: -100 };
+    let low = 0;
+    let rebound = 0;
+    for (let i = 0; i < hz; i++) {
+      stepSpring(axis, 0, 1 / hz, 210, 15);
+      low = Math.min(low, axis.x);
+      rebound = Math.max(rebound, axis.x);
+    }
+    expect(low).toBeLessThan(-2);
+    expect(rebound).toBeGreaterThan(.1);
+    expect(Math.abs(axis.x)).toBeLessThan(.01);
+    return low;
+  };
+  expect(end(60)).toBeCloseTo(end(120), 1);
+  const delayed = { x: 0, v: -100 };
+  const clamped = { ...delayed };
+  stepSpring(delayed, 0, 5, 210, 15);
+  stepSpring(clamped, 0, .05, 210, 15);
+  expect(delayed).toEqual(clamped);
+});
+
+test('visible SVG pupils follow pointer and focused input, touch is ignored, and motion can stop', async ({page, request}) => {
+  await seed(page, request, false);
+  await page.addInitScript(() => { Math.random = () => 0; });
+  await page.clock.install();
+  await page.goto(base+'/app');
+  const actor = page.locator('[data-folling-nook=greeting] .orbit-buddy');
+  const pupil = actor.locator('[data-gaze-tilt]').first();
+  const x = () => pupil.evaluate(el => el.transform.baseVal.getItem(0).matrix.e);
+  await expect(actor).toHaveAttribute('data-rig-active','');
+  await actor.evaluate(el => {
+    const watch = new MutationObserver(records => {
+      for (const record of records) if (record.oldValue === null) el.dataset.testBlinkSeen = 'yes';
+    });
+    watch.observe(el, { attributes: true, attributeOldValue: true, attributeFilter: ['data-rig-blink'] });
+  });
+  const box = await actor.boundingBox();
+  await page.mouse.move(box.x + box.width + 145, box.y + box.height / 2);
+  await page.clock.runFor(660);
+  expect(await x()).toBeGreaterThan(.6);
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointermove', {pointerType:'touch', clientX:0, clientY:0})));
+  await page.clock.runFor(190);
+  expect(await x()).toBeGreaterThan(.6);
+  await actor.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    const input = document.createElement('input');
+    input.id = 'rig-test-editor';
+    input.style.cssText = `position:fixed;left:${box.left-175}px;top:${box.top}px;width:85px`;
+    document.body.append(input);
+    input.focus({preventScroll:true});
+  });
+  await page.clock.runFor(700);
+  expect(await x()).toBeLessThan(-.45);
+  await page.locator('#rig-test-editor').evaluate(el => { el.blur(); el.remove(); });
+  await page.clock.runFor(7100);
+  await expect(actor).toHaveAttribute('data-test-blink-seen','yes');
+  await actor.evaluate(el => { el.style.display = 'none'; });
+  await expect(actor).not.toHaveAttribute('data-rig-active');
+  await expect(pupil).not.toHaveAttribute('transform');
+  await actor.evaluate(el => { el.style.display = ''; });
+  await expect(actor).toHaveAttribute('data-rig-active','');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(actor).not.toHaveAttribute('data-rig-active');
+  await expect(pupil).not.toHaveAttribute('transform');
 });

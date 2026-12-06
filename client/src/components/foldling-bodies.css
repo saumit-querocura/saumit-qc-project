@@ -84,7 +84,7 @@
 
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
   :root:not([data-reduce-motion],[data-simple],[data-no-playful],[data-phone-keyboard])
-  .orbit-buddy[data-living]:not([data-routine]) .face-pupil-track {
+  .orbit-buddy[data-living]:not([data-routine],[data-rig-active]) .face-pupil-track {
     animation: folling-idle-gaze var(--gaze-period,13.3s) var(--quiet-phase) ease-in-out infinite;
   }
   .orbit-buddy[data-character=sprig] { --gaze-period:17.7s; }

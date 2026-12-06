@@ -16,15 +16,6 @@
 .home-folling-chat[data-speech-turn=aside] .home-folling-quote { border-radius:1.22rem .82rem 1.22rem 1.22rem; }
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
   :root:not([data-reduce-motion],[data-simple],[data-no-playful],[data-phone-keyboard]) {
-    .folling-touch-performance[data-touch-beat] {
-      animation:var(--touch-move,folling-hi-veylo) var(--touch-time,700ms) cubic-bezier(.22,.63,.33,1) both;
-    }
-    [data-folling-character=orbit] { --touch-move:folling-hi-veylo; --touch-time:700ms; }
-    [data-folling-character=sprig] { --touch-move:folling-hi-mimri; --touch-time:875ms; }
-    [data-folling-character=pip] { --touch-move:folling-hi-pelliko; --touch-time:750ms; }
-    [data-folling-character=stack] { --touch-move:folling-hi-brackit; --touch-time:760ms; }
-    [data-folling-character=comet] { --touch-move:folling-hi-zivelle; --touch-time:850ms; }
-    .folling-touch-performance[data-touch-beat=aside] { animation:folling-little-aside 590ms ease-out both; }
     .folling-touch-performance[data-touch-beat] .folling-touch-motif { display:block; animation:folling-drawn-hello 770ms 100ms both; }
     .folling-touch-performance[data-touch-beat=hello] :is(.cast-right-hand,.cast-leaf,.cast-satchel,.cast-bookmark) {
       transform-box:fill-box; transform-origin:30% 65%;
@@ -37,34 +28,6 @@
     .home-folling-chat[data-speech-turn=aside] .home-folling-quote { animation-delay:60ms; }
   }
 }
-@keyframes folling-hi-veylo {
-  20% { transform:translateY(1px) rotate(-8deg) scale(1.04,.95); }
-  52% { transform:translate(1px,-4px) rotate(6deg); }
-  77% { transform:rotate(-2deg); }
-}
-@keyframes folling-hi-mimri {
-  19% { transform:rotate(4deg) scale(1.04,.96); }
-  44% { transform:rotate(-8deg) translateY(-2px); }
-  69% { transform:rotate(5deg); }
-  88% { transform:rotate(-1.5deg); }
-}
-@keyframes folling-hi-pelliko {
-  16% { transform:translate(2px,2px) rotate(5deg); }
-  39% { transform:translate(-2px,-4px) rotate(-6deg) scale(.98,1.05); }
-  68% { transform:translate(1px,1px) rotate(3deg); }
-}
-@keyframes folling-hi-brackit {
-  24% { transform:rotate(6deg) translateY(2px) scale(1.035,.96); }
-  47% { transform:rotate(10deg) translateY(1px); }
-  68% { transform:rotate(-2deg); }
-}
-@keyframes folling-hi-zivelle {
-  16% { transform:translateY(2px) scale(1.07,.92); }
-  43% { transform:translate(3px,-7px) rotate(8deg); }
-  68% { transform:translateY(1px) rotate(-4deg) scale(1.05,.95); }
-  86% { transform:rotate(2deg); }
-}
-@keyframes folling-little-aside { 32% { transform:rotate(6deg) translateY(-2px); } 60% { transform:rotate(-2deg); } }
 @keyframes folling-wave-hand { 28% { transform:rotate(-16deg) translateY(-1px); } 49% { transform:rotate(10deg); } 68% { transform:rotate(-6deg); } }
 @keyframes folling-drawn-hello {
   0% { opacity:0; transform:translate(-2px,5px) scale(.7); }

@@ -174,7 +174,7 @@ export function FoldlingNook({ id }) {
         <span className="folling-attention" style={listening ? { '--attention-lean': `${lean * 5}deg` } : undefined}>
           <span className="folling-touch-performance" data-touch-beat={performing ? reply.turn : undefined}>
             <OrbitBuddy kind={kind} still={!airborne}
-              greeting={speaking} pose={reply ? reactionFaces[character] : undefined} />
+              greeting={speaking} rigReaction={performing ? reply.id : undefined} rigTurn={reply?.turn} pose={reply ? reactionFaces[character] : undefined} />
             {performing && <svg className="folling-touch-motif" key={reply.id+reply.turn}
               viewBox="0 0 36 24" fill="none" aria-hidden="true" focusable="false">
               <path d={signatures[character]} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />

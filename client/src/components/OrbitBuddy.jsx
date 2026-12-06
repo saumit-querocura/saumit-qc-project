@@ -12,18 +12,21 @@ import { FoldlingFace, FoldlingFlair } from './FoldlingDetails.jsx';
 import './foldling-expression.css';
 import { useFoldlingLanding } from './foldling-landing.js';
 import './foldling-landing.css';
+import { useFollingRig } from './useFollingRig.js';
 
 /** Agram's Foldlings: soft little bodies with folded seams and hand-drawn faces.
  * These are decorative; the UI text carries all state and action.
  */
 const CHARACTER = { rest: 'orbit', plan: 'sprig', mail: 'pip', board: 'stack', done: 'comet' };
 
-export default function OrbitBuddy({ kind = 'rest', className = '', still = false, greeting = false, reactionKey, pose }) {
+export default function OrbitBuddy({ kind = 'rest', className = '', still = false, greeting = false, reactionKey, pose, rigReaction, rigTurn }) {
   const character = CHARACTER[kind] || CHARACTER.rest;
   const artId = 'fold-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const ref = useRef(null);
   const { routine, living } = useFoldlingRoutine(ref, character, still);
   const landing = useFoldlingLanding(ref, character, reactionKey, still);
+  const expression = pose ?? (greeting ? 'delighted' : routine?.pose);
+  useFollingRig(ref, character, living, rigReaction, rigTurn, expression, routine?.name);
   return (
     <svg ref={ref} className={`orbit-buddy ${className}`} data-buddy={kind} data-character={character} data-character-name={FOLDLING_CAST[character].name} data-routine={routine?.name} data-living={living ? '' : undefined}
       style={{
@@ -51,11 +54,11 @@ export default function OrbitBuddy({ kind = 'rest', className = '', still = fals
       <ellipse className="cast-ground-shadow" cx="56" cy="87" rx="32" ry="5.2" />
       <ellipse className="cast-contact-shadow" cx="56" cy="86.2" rx="18" ry="2.7" />
       <FoldlingProps scene={routine?.name} layer="behind" />
-      <g className="foldling-air"><g className="foldling-land" data-landing={landing}><g className="ob-figure">
+      <g className="foldling-air"><g className="foldling-land" data-landing={landing}><g className="folling-spring"><g className="ob-figure">
         <FoldlingBody character={character}>
-          <FoldlingFace character={character} pose={pose ?? (greeting ? 'delighted' : routine?.pose)} />
+          <FoldlingFace character={character} pose={expression} />
         </FoldlingBody>
-      </g></g></g>
+      </g></g></g></g>
       <FoldlingFlair character={character} />
       <FoldlingProps scene={routine?.name} layer="front" />
       <g className="ob-dream" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
