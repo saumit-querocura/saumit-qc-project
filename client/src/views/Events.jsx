@@ -44,17 +44,23 @@ export default function Events({ draft, onDraftUsed }) {
   useEffect(() => {
     if (!draft) return;
     const day = teamToday(team.timezone || 'UTC');
-    const parsed = interpretSchedule(draft.text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone) });
-    const valid = parsed.date && parsed.time && parsed.end && toTeamInstant(parsed.date, parsed.time, team.timezone) && toTeamInstant(dateOf(parsed.end), timeOf(parsed.end), team.timezone);
-    manual.current = { title: false, start: false, end: false };
     const source = draft.source;
+    const smart = source?.smart;
+    // A message was already read (title, time, guests); a typed draft is read here.
+    const parsed = smart
+      ? { title: smart.title, date: smart.start?.slice(0, 10) || null, time: smart.start?.slice(11) || null, end: smart.end }
+      : interpretSchedule(draft.text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone) });
+    const valid = parsed.date && parsed.time && parsed.end && parsed.end > `${parsed.date}T${parsed.time}` && toTeamInstant(parsed.date, parsed.time, team.timezone) && toTeamInstant(dateOf(parsed.end), timeOf(parsed.end), team.timezone);
+    manual.current = { title: false, start: false, end: false };
     setSaveError('');
     setMessageSource(source);
-    setEditing({ ...blank(day), title: parsed.title,
+    const guests = (smart?.attendee_ids || draft.attendee_ids || []).filter((id) => id !== me.id);
+    setEditing({ ...blank(day), title: parsed.title.slice(0, 200),
+      ...(guests.length ? { attendee_ids: guests } : {}),
       ...(source && !source.restricted ? { description: source.description.slice(0, 4000) } : {}),
       ...(draft.text || source ? { starts_at: valid ? stamp(parsed.date, parsed.time) : '', ends_at: valid ? parsed.end : '' } : {}),
     });
-    setSmartText(draft.text);
+    setSmartText(smart ? '' : draft.text);
     onDraftUsed?.();
   }, [draft]);
   const start = new Date(month.getFullYear(), month.getMonth(), 1);
@@ -261,9 +267,9 @@ export default function Events({ draft, onDraftUsed }) {
     {editing && <EventComposer event={editing} canEdit={canEdit} timeZone={team.timezone || 'UTC'} people={userList} me={me}
       smartText={smartText} updateSmartText={updateSmartText} conflicts={conflicts} busy={busy} saveError={saveError}
       messageSource={!editing.id ? messageSource : null}
-      onCopyMessage={messageSource?.restricted && !smartText && !editing.title && !editing.description ? () => {
-        manual.current.title = false;
-        updateSmartText(messageSource.headline.slice(0, 200));
+      onCopyMessage={messageSource?.restricted && !editing.description ? () => {
+        // The title and time were already read; this only adds the full private message as details.
+        if (!editing.title) { manual.current.title = false; updateSmartText(messageSource.headline.slice(0, 200)); }
         setEditing(old => ({ ...old, description: messageSource.description.slice(0, 4000) }));
       } : null}
       close={dismiss} save={save} respond={respond} remove={async () => {

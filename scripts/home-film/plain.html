@@ -1,0 +1,93 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<canvas id="c"></canvas>
+<script>
+const W = +new URLSearchParams(location.search).get('w') || 1440, H = +new URLSearchParams(location.search).get('h') || 450;
+const c = document.getElementById('c'); c.width = W; c.height = H;
+const gl = c.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
+const vs = `#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
+const fs = `#version 300 es
+precision highp float;
+uniform vec2 R; uniform float A; uniform int mode; out vec4 o;
+// 4D simplex noise (Ashima Arts / Stefan Gustavson, MIT)
+vec4 mod289(vec4 x){return x-floor(x*(1./289.))*289.;}
+float mod289(float x){return x-floor(x*(1./289.))*289.;}
+vec4 permute(vec4 x){return mod289(((x*34.)+1.)*x);}
+float permute(float x){return mod289(((x*34.)+1.)*x);}
+vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-.85373472095314*r;}
+float taylorInvSqrt(float r){return 1.79284291400159-.85373472095314*r;}
+vec4 grad4(float j, vec4 ip){const vec4 ones=vec4(1.,1.,1.,-1.);vec4 p,s;p.xyz=floor(fract(vec3(j)*ip.xyz)*7.)*ip.z-1.;p.w=1.5-dot(abs(p.xyz),ones.xyz);s=vec4(lessThan(p,vec4(0.)));p.xyz=p.xyz+(s.xyz*2.-1.)*s.www;return p;}
+#define F4 0.309016994374947451
+float snoise(vec4 v){const vec4 C=vec4(.138196601125011,.276393202250021,.414589803375032,-.447213595499958);
+vec4 i=floor(v+dot(v,vec4(F4)));vec4 x0=v-i+dot(i,C.xxxx);vec4 i0;vec3 isX=step(x0.yzw,x0.xxx);vec3 isYZ=step(x0.zww,x0.yyz);
+i0.x=isX.x+isX.y+isX.z;i0.yzw=1.-isX;i0.y+=isYZ.x+isYZ.y;i0.zw+=1.-isYZ.xy;i0.z+=isYZ.z;i0.w+=1.-isYZ.z;
+vec4 i3=clamp(i0,0.,1.);vec4 i2=clamp(i0-1.,0.,1.);vec4 i1=clamp(i0-2.,0.,1.);
+vec4 x1=x0-i1+C.xxxx;vec4 x2=x0-i2+C.yyyy;vec4 x3=x0-i3+C.zzzz;vec4 x4=x0+C.wwww;i=mod289(i);
+float j0=permute(permute(permute(permute(i.w)+i.z)+i.y)+i.x);
+vec4 j1=permute(permute(permute(permute(i.w+vec4(i1.w,i2.w,i3.w,1.))+i.z+vec4(i1.z,i2.z,i3.z,1.))+i.y+vec4(i1.y,i2.y,i3.y,1.))+i.x+vec4(i1.x,i2.x,i3.x,1.));
+vec4 ip=vec4(1./294.,1./49.,1./7.,0.);vec4 p0=grad4(j0,ip);vec4 p1=grad4(j1.x,ip);vec4 p2=grad4(j1.y,ip);vec4 p3=grad4(j1.z,ip);vec4 p4=grad4(j1.w,ip);
+vec4 norm=taylorInvSqrt(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));p0*=norm.x;p1*=norm.y;p2*=norm.z;p3*=norm.w;p4*=taylorInvSqrt(dot(p4,p4));
+vec3 m0=max(.6-vec3(dot(x0,x0),dot(x1,x1),dot(x2,x2)),0.);vec2 m1=max(.6-vec2(dot(x3,x3),dot(x4,x4)),0.);m0=m0*m0;m1=m1*m1;
+return 49.*(dot(m0*m0,vec3(dot(p0,x0),dot(p1,x1),dot(p2,x2)))+dot(m1*m1,vec2(dot(p3,x3),dot(p4,x4))));}
+// Loop: time is an angle; noise walks a circle in its 3rd/4th dimensions, so t=0 and t=T are the same point.
+float ln(vec2 q, float r, float ph){ return snoise(vec4(q, r*cos(A+ph), r*sin(A+ph))); }
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+// A slow, smooth surface: two broad octaves, lightly warped. r is the loop radius (how far it drifts per cycle).
+float field(vec2 q){
+  vec2 w = vec2(ln(q*.32, .30, 0.), ln(q*.32 + 7.1, .30, 2.1));
+  q += .55*w;
+  return ln(q*.42, .38, 1.) + .35*ln(q*.9 + 3.3, .45, 4.2);
+}
+// Satin: long diagonal drapes whose phase and bend drift with the slow field.
+float surf(vec2 q){
+  float f = field(q);
+  float d1 = sin(q.x*1.6 - q.y*1.1 + 1.9*f + .7*cos(A));
+  float d2 = .45*sin(q.x*2.9 + q.y*.7 - 1.3*f + .9*sin(A) + 1.3);
+  return .6*f + .75*d1 + d2;
+}
+void main(){
+  vec2 uv = gl_FragCoord.xy / R;
+  vec2 q = vec2(uv.x * R.x / R.y, uv.y) * 1.25;
+  float e = .004;
+  float h  = surf(q);
+  float hx = surf(q + vec2(e,0.));
+  float hy = surf(q + vec2(0.,e));
+  vec3 n = normalize(vec3(-(hx-h)/e*.55, -(hy-h)/e*.55, 1.));
+  vec3 L = normalize(vec3(.55, .65, .55));          // light from the upper right
+  vec3 V = vec3(0.,0.,1.);
+  float dif = clamp(dot(n, L), 0., 1.);
+  float spec = pow(clamp(dot(reflect(-L, n), V), 0., 1.), 10.);   // wide, soft satin sheen
+  float sheen = pow(1. - clamp(n.z, 0., 1.), 1.6);                 // light catching the folds' edges
+  float side = smoothstep(.0, .9, uv.x);                            // calm behind the greeting
+  float breath = .9 + .1*cos(A);
+  vec3 col;
+  if (mode == 0) {
+    vec3 lo = vec3(.835,.872,.900), hi = vec3(.975,.982,.985);
+    vec3 tint = mix(vec3(.66,.86,.90), vec3(.78,.78,.96), smoothstep(-.7,.9,h));   // ice teal to lavender in the folds
+    col = mix(lo, hi, dif);
+    col = mix(col, tint, .70*(1.-dif)*side);
+    col += vec3(1.,.96,.90)*spec*.30*side*breath;
+    col += vec3(.62,.88,.94)*sheen*.16*side;
+    col = mix(vec3(.925,.94,.945), col, .25 + .75*side);
+  } else {
+    vec3 lo = vec3(.012,.026,.07), hi = vec3(.10,.18,.34);
+    vec3 tint = mix(vec3(.05,.40,.48), vec3(.28,.20,.62), smoothstep(-.7,.9,h));  // teal to indigo
+    col = mix(lo, hi, dif);
+    col = mix(col, tint, .78*pow(dif,1.6)*side);
+    col += vec3(.50,.90,.95)*spec*.34*side*breath;
+    col += vec3(.34,.38,.85)*sheen*.28*side;
+    col = mix(vec3(.025,.045,.10), col, .22 + .78*side);
+  }
+  float vig = smoothstep(1.3, .3, length((uv - vec2(.62,.55))*vec2(1., 1.7)));
+  col *= mode == 0 ? mix(.975, 1., vig) : mix(.72, 1., vig);
+  col += (hash(gl_FragCoord.xy) - .5) / 255.;
+  o = vec4(col, 1.);
+}`;
+const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
+const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+gl.viewport(0, 0, W, H); gl.uniform2f(gl.getUniformLocation(pr, 'R'), W, H);
+window.draw = (angle, mode) => { gl.uniform1f(gl.getUniformLocation(pr, 'A'), angle); gl.uniform1i(gl.getUniformLocation(pr, 'mode'), mode); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.finish(); return true; };
+window.ready = true;
+</script></body></html>
