@@ -165,10 +165,30 @@ export function follingsBeat(scene, index) {
   return { character, words, listener, topic: entry.topic };
 }
 
-export function talkToFolling(character, topic = null) {
-  return { character, topic, words: wider[topic]?.[character][0] ?? voices[character][topic || 'hello'], peer: peers[character][topic === 'laugh' ? 1 : 0] };
+// A second visit sounds like another encounter, not the same recorded greeting.
+const returnGreetings = {
+  orbit: ['Oh, you’re back. I’d offer you a seat, but mine keeps going round.', 'I kept this little corner of the orbit warm.'],
+  sprig: ['I turned my best leaf toward you. It does that when it’s pleased.', 'Stay a second. The light’s especially nice here.'],
+  pip: ['I had a hello in my satchel. Hang on… there it is!', 'No delivery this time. I just wanted to wave.'],
+  stack: ['I’ve marked my page. You’ve got my full attention.', 'I was reading the same line twice. A hello is much better.'],
+  comet: ['I tried a tiny hop instead of a grand entrance. Did it count?', 'Hello again! I nearly kept both feet on the ground that time.'],
+};
+
+export function talkToFolling(character, topic = null, visits = 0) {
+  const words = !topic && visits > 0 && returnGreetings[character]
+    ? returnGreetings[character][(visits - 1) % returnGreetings[character].length]
+    : wider[topic]?.[character][0] ?? voices[character][topic || 'hello'];
+  return { character, topic, words, peer: peers[character][topic === 'laugh' ? 1 : 0] };
 }
 
+const asides = {
+  orbit: 'Scoot over a little. There’s room for one more in this orbit.',
+  sprig: 'I saved you the spot with the best light.',
+  pip: 'Oh, hi! I was halfway through delivering a biscuit. It got complicated.',
+  stack: 'Come sit. I’ll put the book down for a minute.',
+  comet: 'Hi! I was just trying to see how quietly I could land.',
+};
+
 export function askFollingsPeer(reply) {
-  return { character: reply.peer, topic: reply.topic, words: wider[reply.topic]?.[reply.peer][1] ?? follow[reply.peer][reply.topic], peer: null };
+  return { character: reply.peer, topic: reply.topic, words: wider[reply.topic]?.[reply.peer][1] ?? follow[reply.peer]?.[reply.topic] ?? asides[reply.peer], peer: null };
 }

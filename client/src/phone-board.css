@@ -126,7 +126,7 @@
 
   /* Press feedback follows the workspace theme, not a generic Android flash.
      Keep focus outlines and don't animate layout on tap. */
-  .workspace-shell :is(.tabbar, .phone-workspace, .filterbar, .board-lane-nav, .task-board-view, .home, .chat) :is(button, .task-link) {
+  .workspace-shell :is(.tabbar, .phone-workspace, .filterbar, .board-lane-nav, .task-board-view, .home, .chat) :is(button, .task-link):not(.home-folling-button) {
     -webkit-tap-highlight-color: var(--phone-accent-glass);
   }
   .workspace-shell :is(.tabbar, .filterbar, .board-lane-nav, .task-board-view, .home, .chat) :is(.icon-btn, .btn:not(.primary), .add-inline):active {

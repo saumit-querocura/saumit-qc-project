@@ -501,7 +501,9 @@ test('Foldlings visit quietly on phone pages, respect focus and keep a shared co
   await expect(perch.locator('[data-character=orbit]')).toBeVisible();
   await expect(perch.locator('.foldling-air')).toHaveCSS('animation-name', 'living-hover');
   await expect(perch.locator('.foldling-air')).toHaveCSS('animation-iteration-count', 'infinite');
-  await expect(perch.locator('.face-eye-open').first()).toHaveCSS('animation-name', 'living-blink');
+  await expect(perch.locator('svg.orbit-buddy')).toHaveAttribute('data-rig-active', '');
+  await expect(perch.locator('.folling-blink-lid').first()).toHaveCount(1);
+  await expect(perch.locator('.face-eye-open').first()).not.toHaveCSS('animation-name', 'living-blink');
   await expect(quote).toHaveCount(0);
   const header = page.locator('.topbar');
   expect(await fits(page, '.list-panel > .empty')).toBeTruthy();
@@ -763,4 +765,44 @@ test('Follings move on tap, keyboard and drag, with unboxed balloons above their
   await page.clock.runFor(375);
   await expect(landing).not.toHaveAttribute('data-landing');
   await expect(page.getByRole('textbox',{name:'Search files and tasks'})).toBeEnabled();
+});
+
+test('workspace finish carries from chat to calendar, with a clean high contrast fallback', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await init(page, request);
+  await page.goto(base + '/app');
+  const nav = page.getByRole('navigation', { name: 'Main', exact: true });
+  await nav.getByRole('button', { name: 'Messages', exact: true }).tap();
+  const search = page.getByRole('textbox', { name: 'Search chats' });
+  await expect(search).toBeVisible();
+  await expect(search.locator('..')).toHaveCSS('box-shadow', /inset/);
+  await page.screenshot({ path: info.outputPath('Agram - Messages.png'), animations: 'disabled' });
+
+  await nav.getByRole('button', { name: 'More', exact: true }).tap();
+  await page.getByRole('dialog').getByRole('button', { name: 'Events', exact: true }).tap();
+  const bar = page.locator('.events-toolbar');
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveCSS('background-image', /linear-gradient/);
+  const layout = await bar.evaluate(el => ({
+    width: el.clientWidth,
+    scrollWidth: el.scrollWidth,
+    left: el.getBoundingClientRect().left,
+    right: el.getBoundingClientRect().right,
+    viewport: innerWidth,
+  }));
+  expect(layout.left).toBeGreaterThanOrEqual(0);
+  expect(layout.right).toBeLessThanOrEqual(layout.viewport + 1);
+  expect(layout.scrollWidth).toBeLessThanOrEqual(layout.width + 1);
+  const daylightInk = await page.locator('.events-dow').first().evaluate(el => {
+    const read = document.createElement('span');
+    read.style.color = 'var(--text)';
+    el.append(read);
+    return [getComputedStyle(el).color, getComputedStyle(read).color];
+  });
+  expect(daylightInk[0]).toBe(daylightInk[1]);
+  await page.screenshot({ path: info.outputPath('Agram - Events.png'), animations: 'disabled' });
+  await page.emulateMedia({ forcedColors: 'active' });
+  await expect(bar).toHaveCSS('background-image', 'none');
+  await expect(page.getByRole('button', { name: 'Schedule event', exact: true })).toBeVisible();
 });
