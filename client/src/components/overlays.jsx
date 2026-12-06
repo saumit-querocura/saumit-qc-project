@@ -5,6 +5,7 @@ import { useStore } from '../store.jsx';
 import { api, getTeamId, getToken, newKey, uploadFile } from '../api.js';
 import { parseQuickAdd, PRIORITY, STATUS, STATUSES, dueInfo } from '../lib.js';
 import { Avatar, Icon, LabelChip, Modal, Picker, PriorityBadge, StatusPill, Swatches, useUserOptions, priorityOptions } from './ui.jsx';
+import { MessageSourceNotice } from './MessageSource.jsx';
 import { confirmDelete } from './ConfirmDelete.jsx';
 import { DueReminders, ScheduleEditor } from './Schedule.jsx';
 import { interpretSchedule, resolveTaskSchedule, teamReferenceDate, toTeamInstant } from '../smart-schedule.js';
@@ -12,9 +13,10 @@ import { interpretSchedule, resolveTaskSchedule, teamReferenceDate, toTeamInstan
 /** New-task dialog with smart syntax: @person #label !priority ^due +project ~estimate */
 export function QuickAdd({ preset = {}, onClose, onEvent }) {
   const { userList, labelList, projectList, users, projects, createTask, setOpenTaskId, me, team, templateList, useTemplate: createFromTemplate, toast } = useStore();
+  const { source } = preset;
   const [tpl, setTpl] = useState(null);
-  const [text, setText] = useState('');
-  const [desc, setDesc] = useState('');
+  const [text, setText] = useState(() => source && !source.restricted ? source.headline.slice(0, 300) : '');
+  const [desc, setDesc] = useState(() => source && !source.restricted ? source.description : '');
   const [note, setNote] = useState('');
   const [picked, setPicked] = useState(null);
   const userOptions = useUserOptions();
@@ -26,12 +28,12 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
   const fileInput = useRef(null);
   const submitting = useRef(false);
   const draft = useRef(null);
-  const [more, setMore] = useState(false);
+  const [more, setMore] = useState(Boolean(source));
   const [prio, setPrio] = useState(preset.priority || null);
   const [when, setWhen] = useState({ start_date: preset.start_date || null, start_time: null, due_date: preset.due_date || null, due_time: null });
   const [remind, setRemind] = useState([]);
-  const parsed = useMemo(() => parseQuickAdd(text, { users: userList, labels: labelList, projects: projectList }), [text, userList, labelList, projectList]);
-  const natural = useMemo(() => interpretSchedule(parsed.title, { referenceDate: teamReferenceDate(team.timezone) }), [parsed.title, team.timezone]);
+  const parsed = useMemo(() => source ? { title: text, assignee_ids: [], label_ids: [], label_names: [] } : parseQuickAdd(text, { users: userList, labels: labelList, projects: projectList }), [source, text, userList, labelList, projectList]);
+  const natural = useMemo(() => source ? { kind: 'task', title: parsed.title } : interpretSchedule(parsed.title, { referenceDate: teamReferenceDate(team.timezone) }), [source, parsed.title, team.timezone]);
   const timing = resolveTaskSchedule({ natural, shortcutDueDate: parsed.due_date, when });
   // A date picked below (or a ^shortcut) wins over words in the title, so those words stay in the title
   const title = natural.kind === 'task' && (when.touched || parsed.due_date) ? parsed.title : natural.title;
@@ -60,7 +62,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
     setAttachments((current) => [...current, ...selected]);
   };
   const finish = (t, keepOpen) => {
-    if (keepOpen) {
+    if (keepOpen && !source) {
       draft.current = null;
       setCreatedTask(null);
       setAttachments([]);
@@ -69,7 +71,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
       setWhen({ start_date: null, start_time: null, due_date: preset.due_date || null, due_time: null, touched: false });
     } else {
       onClose();
-      if (more || createdTask) setOpenTaskId(t.id);
+      if (source || more || createdTask) setOpenTaskId(t.id);
     }
   };
   const submit = async (keepOpen) => {
@@ -138,7 +140,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
         <div className="qa-docs-header">
           <div><strong>Documents</strong><div className="hint">{natural.kind === 'event' && !createdTask && attachments.length ? 'Remove the documents before continuing as an event.' : 'Add files to this task.'}</div></div>
           <button className="btn sm" type="button" disabled={busy || (!createdTask && natural.kind === 'event')} onClick={() => fileInput.current?.click()}>
-            <Icon name="paperclip" size={15} /> Attach files
+            <Icon name="attach" size={15} /> Attach files
           </button>
           <input ref={fileInput} aria-label="Task document files" type="file" multiple hidden disabled={busy}
             onChange={(e) => { addFiles([...e.target.files]); e.target.value = ''; }} />
@@ -153,18 +155,21 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
       </section>
   );
   return (
-    <Modal title={createdTask ? 'Task created' : 'New task'} onClose={() => { if (!submitting.current) onClose(); }} wide trapFocus
+    <Modal title={createdTask ? 'Task created' : source ? 'New task from message' : 'New task'} onClose={() => { if (!submitting.current) onClose(); }} wide trapFocus
       footer={createdTask ? <>
         <button className="btn" disabled={busy} onClick={() => { onClose(); setOpenTaskId(createdTask.id); }}>Open task</button>
         <button className="btn primary" disabled={busy || !attachments.some((item) => !item.saved)} onClick={() => submit(false)}>{busy ? 'Uploading…' : 'Retry files'}</button>
       </> : <>
-        <span className="hint" style={{ marginRight: 'auto', alignSelf: 'center' }}>Enter to create · Shift+Enter to create another</span>
+        <span className="hint" style={{ marginRight: 'auto', alignSelf: 'center' }}>{source ? 'Choose who should own this task before creating it.' : 'Enter to create · Shift+Enter to create another'}</span>
         <button className="btn" disabled={busy} onClick={onClose}>Cancel</button>
         <button className="btn primary" disabled={(!data.title.trim() && !tpl && natural.kind !== 'event') || busy || !reminderValid || !timeValid || (natural.kind === 'event' && attachments.length > 0)} onClick={() => submit(false)}>{busy ? 'Creating…' : natural.kind === 'event' ? 'Continue as event' : tpl ? `Create from “${tpl.name}”` : natural.kind === 'reminder' ? 'Create reminder' : 'Create task'}</button>
       </>}>
       {formError && <p className="qa-docs-error" role="alert">{formError}</p>}
       {createdTask ? <><strong>{createdTask.title}</strong>{documents}</> : <fieldset className="qa-form" disabled={busy}>
-      {templateList.length > 0 && (
+      {source && <MessageSourceNotice source={source} onCopy={!text && !desc ? () => {
+        setText(source.headline.slice(0, 300)); setDesc(source.description); setMore(true);
+      } : null} />}
+      {!source && templateList.length > 0 && (
         <div className="tpl-row">
           <span className="muted small">From a template:</span>
           {templateList.slice(0, 6).map((t) => (
@@ -176,8 +181,8 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
         </div>
       )}
       <div className="qa-title-row">
-      <input autoFocus className="input" aria-label="Task title" style={{ fontSize: 16, padding: '12px 14px' }} placeholder={tpl ? `Title (leave empty for “${tpl.data.title || tpl.name}”)  e.g. Onboard Ana @maria ^fri` : 'Try “Finish report tomorrow at 6pm” or “Remind me to call Ana at 7pm”'}
-        value={text} onChange={(e) => setText(e.target.value)}
+      <input autoFocus={!source} className="input" aria-label="Task title" style={{ fontSize: 16, padding: '12px 14px' }} placeholder={tpl ? `Title (leave empty for “${tpl.data.title || tpl.name}”)  e.g. Onboard Ana @maria ^fri` : 'Try “Finish report tomorrow at 6pm” or “Remind me to call Ana at 7pm”'}
+        maxLength={source ? 300 : undefined} value={text} onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(e.shiftKey); } }} />
         <VoiceButton label="Say the task" onText={(t) => setText((x) => addSpoken(x, t))} />
       </div>
@@ -195,11 +200,6 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
         {data.project_id && <span className="chip"><i className="dot" style={{ background: projects[data.project_id]?.color }} /> {projects[data.project_id]?.name}</span>}
         {data.estimate_hours && <span className="chip"><Icon name="clock" size={11} /> {data.estimate_hours}h</span>}
       </div>
-      {documents}
-      <div className="syntax adv">
-        <span><code>@name</code> assign</span><span><code>#label</code></span><span><code>!high</code> / <code>!urgent</code></span>
-        <span><code>^today</code> <code>^fri</code> <code>^3d</code> <code>^2026-12-24</code></span><span><code>+project</code></span><span><code>~2h</code> estimate</span>
-      </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <select className="select sm" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
           {STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
@@ -209,6 +209,11 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
         {!data.assignee_ids.includes(me.id) && <button className="btn sm" onClick={() => setPicked([...(picked ?? preset.assignee_ids ?? []), me.id])}>Assign to me</button>}
         <button className="btn ghost sm" onClick={() => setMore(!more)}>{more ? 'Hide description' : 'Add description'}</button>
       </div>
+      {documents}
+      {!source && <div className="syntax adv">
+        <span><code>@name</code> assign</span><span><code>#label</code></span><span><code>!high</code> / <code>!urgent</code></span>
+        <span><code>^today</code> <code>^fri</code> <code>^3d</code> <code>^2026-12-24</code></span><span><code>+project</code></span><span><code>~2h</code> estimate</span>
+      </div>}
       <div className="urgency-row">
         <span>Urgency</span>
         <Picker options={priorityOptions} value={data.priority} onChange={(v) => setPrio(v)}
@@ -217,7 +222,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
       </div>
       {natural.kind !== 'event' && <ScheduleEditor key={when.touched ? 'w' : `p-${data.start_date || ''}-${data.start_time || ''}-${data.due_date || ''}-${data.due_time || ''}`} value={{ ...when, start_date: data.start_date, start_time: data.start_time, due_date: data.due_date, due_time: data.due_time }} onChange={(v) => setWhen({ ...v, touched: true })} />}
       <DueReminders value={remind} dueDate={data.due_date} dueTime={data.due_time} onChange={setRemind} />
-      {more && <textarea className="textarea" placeholder="Details…" value={desc} onChange={(e) => setDesc(e.target.value)} />}
+      {more && <textarea className="textarea" aria-label="Task details" placeholder="Details…" value={desc} onChange={(e) => setDesc(e.target.value)} />}
       {othersAssigned.length > 0 && (
         <label className="field">Message for {othersAssigned.map((u) => users[u]?.name.split(' ')[0]).join(', ')} <span className="hint" style={{ fontWeight: 500 }}>(optional, sent with the notification)</span>
           <input className="input" placeholder="e.g. Can you have this ready before Friday's meeting?" value={note} onChange={(e) => setNote(e.target.value)}

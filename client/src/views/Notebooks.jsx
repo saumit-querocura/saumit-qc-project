@@ -9,6 +9,7 @@ import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { COVERS, EMOJI, TEMPLATES } from '../components/noteTemplates.js';
 import { celebrate } from '../celebrate.js';
 import { newLock, open as openSealed, seal as sealPage, deriveKey, unlocked } from '../components/pageLock.js';
+import './notebook-studio.css';
 
 // The editor is large, so it loads the first time a page is opened
 const NoteEditor = lazy(() => import('../components/NoteEditor.jsx'));
@@ -42,53 +43,67 @@ function NotebookHome({ data, reload }) {
   const [filter, setFilter] = useState('all');
   const [creating, setCreating] = useState(false);
   const [q, setQ] = useState('');
-  const list = (data?.notebooks || []).filter((n) => (filter === 'all' || n.visibility === filter) && (!q || n.title.toLowerCase().includes(q.toLowerCase())));
+  const [sort, setSort] = useState('recent');
+  const query = q.trim().toLowerCase();
+  const list = (data?.notebooks || []).filter(n=>(filter==='all' || n.visibility===filter) && (!query || n.title.toLowerCase().includes(query)));
+  const byRecent = (a,b) => Date.parse(b.last_edit) - Date.parse(a.last_edit) || b.id - a.id;
+  list.sort(sort === 'title' ? (a,b) => a.title.localeCompare(b.title) : sort === 'size' ? (a,b) => b.page_count - a.page_count || byRecent(a,b) : byRecent);
+  const recent = (data?.notebooks || []).filter(n => n.recent?.length).sort(byRecent).slice(0,3);
   const counts = { all: data?.notebooks.length || 0, private: 0, people: 0, team: 0 };
   for (const n of data?.notebooks || []) counts[n.visibility]++;
+  const open = (id,page) => setRoute({view:'notebooks',id,page});
   return (
-    <div className="content nb-home">
+    <div className="content nb-home notebook-library">
+      <section className="notebook-library-head" aria-label="Notebook library">
+        <span className="notebook-library-mark"><Icon name="book" size={26} /></span>
+        <div><p>NOTEBOOK LIBRARY</p><h2>A place to write.</h2><span>Private notes, shared ideas and team knowledge.</span></div>
+        <button className="btn primary" onClick={()=>setCreating(true)}><Icon name="plus" size={16} /> New notebook</button>
+      </section>
       {data?.favourites?.length > 0 && (
-        <div className="nb-favs">
-          <span className="hint">⭐ Favourites</span>
-          {data.favourites.map((p) => <button key={p.id} className="nb-fav" onClick={() => setRoute({ view: 'notebooks', id: p.notebook_id, page: p.id })}>{p.icon || '📄'} {p.title || 'Untitled'}</button>)}
-        </div>
+        <section className="notebook-favourites" aria-label="Favourite pages">
+          <h3><Icon name="star" size={16} /> Favourites</h3>
+          <div>{data.favourites.map(p=><button key={p.id} className="nb-fav" onClick={()=>open(p.notebook_id,p.id)}><Icon name="file" size={14} />{p.title || 'Untitled'}</button>)}</div>
+        </section>
       )}
-      <div className="nb-filters">
-        <div className="seg">
-          {[['all', 'All'], ['private', '🔒 Just me'], ['people', '👥 Shared'], ['team', '🌍 Team']].map(([k, l]) => <button key={k} aria-pressed={filter === k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l} <span className="n">{counts[k]}</span></button>)}
+      {recent.length > 0 && <section className="notebook-favourites" aria-label="Continue writing">
+        <h3><Icon name="edit" size={16} /> Continue writing</h3>
+        <div>{recent.map(n => <button className="nb-fav" key={n.id} onClick={() => open(n.id, n.recent[0].id)}>
+          <Icon name="file" size={14} />{n.recent[0].title || 'Untitled'} · {n.title}
+        </button>)}</div>
+      </section>}
+      <div className="notebook-library-tools">
+        <div className="notebook-filters" role="group" aria-label="Notebook visibility">
+          {[['all','All','book'],['private','Just me','lock'],['people','Shared','team'],['team','Team','chat']].map(([k,l,icon])=><button key={k} type="button" aria-pressed={filter===k} onClick={()=>setFilter(k)}><Icon name={icon} size={15} /> {l} <span className="n">{counts[k]}</span></button>)}
         </div>
-        <input className="input sm" aria-label="Find a notebook…" placeholder="Find a notebook…" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 240 }} />
-        <button className="btn primary" onClick={() => setCreating(true)}><Icon name="plus" size={16} /> New notebook</button>
+        <label className="notebook-search"><Icon name="search" size={16} /><input aria-label="Find a notebook…" placeholder="Find a notebook…" value={q} onChange={e=>setQ(e.target.value)} /></label>
       </div>
-      <FoldlingDock id="notebook-shelf" />
-      {!data ? <div className="hint">Loading…</div> : (
-        <div className="nb-grid">
-          {list.map((n) => (
-            <button key={n.id} className="nb-card" onClick={() => setRoute({ view: 'notebooks', id: n.id })}>
-              <span className="nb-cover" style={coverStyle(n.cover)} />
-              <span className="nb-emoji">{n.icon}</span>
-              <span className="nb-card-b">
-                <b>{n.title}</b>
-                <small>{n.page_count} {n.page_count === 1 ? 'page' : 'pages'} · edited {timeAgo(n.last_edit)}</small>
-                {n.recent?.length > 0 && <span className="nb-recent">{n.recent.map((p) => <i key={p.id}>{p.icon || '📄'} {p.title || 'Untitled'}</i>)}</span>}
-                <span className="nb-card-foot">
-                  <span className={`nb-vis v-${n.visibility}`}>{VIS[n.visibility].icon} {VIS[n.visibility].label}{n.access === 'view' ? ' · view only' : ''}</span>
-                  {n.visibility === 'people' && <AvatarStack ids={[n.owner_id, ...n.members.map((m) => m.user_id)].filter((u) => users[u])} size={20} max={4} />}
-                </span>
-              </span>
+      <label className="nb-studio-sort">Sort <select className="input sm" value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort notebooks">
+        <option value="recent">Last edited</option><option value="title">Name A–Z</option><option value="size">Most pages</option>
+      </select></label>
+      {!data ? <div className="hint" role="status">Loading notebooks…</div> : (
+        <div className="nb-grid notebook-volumes">
+          {list.map(n=><article key={n.id} className="nb-card notebook-volume">
+            <span className="notebook-spine" aria-hidden="true" style={coverStyle(n.cover)} />
+            <button className="notebook-open" onClick={()=>open(n.id)} aria-label={`Open notebook ${n.title}`}>
+              <span className="notebook-volume-icon" aria-hidden="true">{n.icon}</span>
+              <span className="notebook-volume-title"><strong>{n.title}</strong><small>{n.page_count} {n.page_count===1 ? 'page' : 'pages'} · edited {timeAgo(n.last_edit)}</small></span>
+              <Icon name="chevron" size={16} />
             </button>
-          ))}
-          {!list.length && (
-            <div className="empty-art nb-empty">
-              <Icon name="book" size={28} />
-              <b>{data.notebooks.length ? 'No notebooks match.' : 'No notebooks yet'}</b>
-              {data.notebooks.length
-                ? <button className="btn sm" onClick={() => { setQ(''); setFilter('all'); }}>Clear filters</button>
-                : <span>Start blank or from a template</span>}
+            <div className="notebook-volume-access">
+              <span><Icon name={n.visibility==='private'?'lock':'team'} size={14} /> {VIS[n.visibility].label}{n.access==='view' ? ' · view only' : ''}</span>
+              {n.visibility==='people' && <AvatarStack ids={[n.owner_id,...n.members.map(m=>m.user_id)].filter(u=>users[u])} size={20} max={4} />}
             </div>
-          )}
+            {n.recent?.length > 0 && <div className="notebook-recent">
+              {n.recent.slice(0,2).map(p=><button key={p.id} onClick={()=>open(n.id,p.id)}><Icon name="file" size={15} /><span>{p.title || 'Untitled'}</span><Icon name="chevron" size={13} /></button>)}
+            </div>}
+          </article>)}
+          {!list.length && <div className="empty-art nb-empty"><Icon name="book" size={28} />
+            <b>{data.notebooks.length ? 'No notebooks match.' : 'No notebooks yet'}</b>
+            {data.notebooks.length ? <button className="btn sm" onClick={()=>{setQ('');setFilter('all');}}>Clear filters</button> : <span>Start blank or from a template.</span>}
+          </div>}
         </div>
       )}
+      <FoldlingDock id="notebook-shelf" />
       {creating && <ShareModal onClose={() => setCreating(false)} onSaved={(nb) => { setCreating(false); reload(); if (!data?.notebooks.length) celebrate(); setRoute({ view: 'notebooks', id: nb.id, page: nb.first_page_id }); }} />}
     </div>
   );
@@ -213,8 +228,17 @@ function NotebookView({ id, pageId, reloadList }) {
   const [nb, setNb] = useState(null);
   const [share, setShare] = useState(false);
   const [newPage, setNewPage] = useState(null); // parent id (or 0) while choosing a template
-  const narrow = () => typeof window !== 'undefined' && window.innerWidth < 860;
+  const narrow = () => typeof window !== 'undefined' && window.innerWidth <= 860;
   const [treeOpen, setTreeOpen] = useState(() => !narrow());
+  const [pageQuery, setPageQuery] = useState('');
+  const [writing, setWriting] = useState(false);
+  const showTree = treeOpen && !writing;
+  useEffect(() => {
+    const layout=window.matchMedia('(max-width:860px)');
+    const resize=e=>setTreeOpen(!e.matches);
+    layout.addEventListener('change',resize);
+    return ()=>layout.removeEventListener('change',resize);
+  },[]);
   const load = useCallback(() => api(`/notebooks/${id}`).then(setNb).catch(() => { toast('That notebook was deleted or is no longer shared with you', 'error'); setRoute({ view: 'notebooks' }); }), [id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
   useEffect(() => subscribe((m) => {
@@ -237,10 +261,11 @@ function NotebookView({ id, pageId, reloadList }) {
   };
   const move = async (pid, body) => { try { await api(`/pages/${pid}/move`, { method: 'POST', body }); load(); } catch (e) { toast(e.message, 'error'); } };
   return (
-    <div className={`nb-shell ${treeOpen ? '' : 'tree-closed'}`}>
-      <aside className="nb-tree">
+    <div className={`nb-shell notebook-desk ${showTree ? '' : 'tree-closed'} ${writing ? 'notebook-writing' : ''}`}>
+      <aside className="nb-tree" id="notebook-pages">
         <button className="nb-back" onClick={() => setRoute({ view: 'notebooks' })}><Icon name="left" size={13} /> All notebooks</button>
-        <div className="nb-tree-head" style={coverStyle(nb.cover)}>
+        <div className="nb-tree-head">
+          <span className="notebook-spine" aria-hidden="true" style={coverStyle(nb.cover)} />
           <span className="nb-emoji sm">{nb.icon}</span>
           <div><b title={nb.title}>{nb.title}</b><small>{VIS[nb.visibility].icon} {VIS[nb.visibility].label}{nb.access === 'view' ? ' · view only' : ''}</small></div>
         </div>
@@ -248,9 +273,18 @@ function NotebookView({ id, pageId, reloadList }) {
           {canEdit && <button className="btn sm primary" onClick={() => setNewPage(0)}><Icon name="plus" size={13} /> Page</button>}
           <button className="btn sm" onClick={() => setShare(true)} title="Sharing and look"><Icon name="team" size={13} /> {nb.can_manage ? 'Share' : 'People'}</button>
         </div>
-        <div className="nb-pages" role="tree">
+        <label className="nb-find-pages"><Icon name="search" size={16} /><input className="input sm" aria-label="Find a page in this notebook" type="search"
+          placeholder="Find a page…" value={pageQuery} onChange={e => setPageQuery(e.target.value)} /></label>
+        {pageQuery.trim() ? <div className="nb-pages nb-page-results" aria-label="Matching pages">
+          {nb.pages.filter(p => (p.title || 'Untitled').toLocaleLowerCase().includes(pageQuery.trim().toLocaleLowerCase())).map(p =>
+            <button key={p.id} type="button" aria-current={current === p.id ? 'page' : undefined} onClick={() => open(p.id)}>
+              <span aria-hidden="true">{p.icon || '📄'}</span><span>{p.title || 'Untitled'}</span>
+            </button>)}
+          {!nb.pages.some(p => (p.title || 'Untitled').toLocaleLowerCase().includes(pageQuery.trim().toLocaleLowerCase())) &&
+            <p className="hint" role="status">No matching page titles.</p>}
+        </div> : <div className="nb-pages" role="tree">
           {tree.map((p) => <TreeItem key={p.id} p={p} depth={0} current={current} open={open} canEdit={canEdit} onAdd={(pid) => setNewPage(pid)} onMove={move} />)}
-        </div>
+        </div>}
         {nb.visibility !== 'private' && (
           <div className="nb-tree-people">
             {nb.owner_id && users[nb.owner_id] && <Avatar user={users[nb.owner_id]} size={22} />}
@@ -259,9 +293,9 @@ function NotebookView({ id, pageId, reloadList }) {
           </div>
         )}
       </aside>
-      <button className="nb-tree-toggle" onClick={() => setTreeOpen(!treeOpen)} title={treeOpen ? 'Hide pages' : 'Show pages'} aria-label={treeOpen ? 'Hide the page list' : 'Show the page list'}><Icon name={treeOpen ? 'left' : 'chevron'} size={13} /><span className="nb-toggle-label">{treeOpen ? 'Hide pages' : `${nb.icon} ${nb.title} · ${nb.pages.length} ${nb.pages.length === 1 ? 'page' : 'pages'}`}</span></button>
+      {!writing && <button className="nb-tree-toggle" onClick={()=>setTreeOpen(!treeOpen)} title={treeOpen?'Hide pages':'Show pages'} aria-label={treeOpen?'Hide the page list':'Show the page list'} aria-expanded={treeOpen} aria-controls="notebook-pages"><Icon name={treeOpen?'left':'list'} size={15} /><span className="nb-toggle-label">{treeOpen?'Hide pages':`Pages · ${nb.pages.length}`}</span></button>}
       <div className="nb-main">
-        {current ? <PageView key={current} id={current} nb={nb} canEdit={canEdit} reloadNb={load} onDeleted={() => { load(); setRoute({ view: 'notebooks', id }); }} /> : <div className="hint">No pages yet.</div>}
+        {current ? <PageView key={current} id={current} nb={nb} canEdit={canEdit} writing={writing} toggleWriting={()=>setWriting(v=>!v)} reloadNb={load} onDeleted={()=>{load();setRoute({view:'notebooks',id});}} /> : <div className="hint">No pages yet.</div>}
       </div>
       {share && <ShareModal notebook={nb} onClose={() => setShare(false)} onSaved={() => { setShare(false); load(); reloadList(); }} />}
       {newPage != null && (
@@ -306,7 +340,7 @@ function TreeItem({ p, depth, current, open, canEdit, onAdd, onMove }) {
 
 // ---- a page ---------------------------------------------------------------------------------
 const STYLES = { default: 'Default', serif: 'Serif', mono: 'Mono', hand: 'Playful' };
-function PageView({ id, nb, canEdit, reloadNb, onDeleted }) {
+function PageView({ id, nb, canEdit, writing, toggleWriting, reloadNb, onDeleted }) {
   const { users, userList, me, toast, subscribe, createTask, setOpenTaskId } = useStore();
   const [page, setPage] = useState(null);
   const [title, setTitle] = useState('');
@@ -453,17 +487,20 @@ function PageView({ id, nb, canEdit, reloadNb, onDeleted }) {
       )}
       <div className="nb-page-inner">
         <div className="nb-page-top">
-          <span className="nb-crumbs">{nb.icon} {nb.title}{page.parent_id && nb.pages.find((p) => p.id === page.parent_id) ? ` › ${nb.pages.find((p) => p.id === page.parent_id).title || 'Untitled'}` : ''}</span>
+          <span className="nb-crumbs" title={nb.title}>{nb.icon} {nb.title}{page.parent_id && nb.pages.find((p) => p.id === page.parent_id) ? ` › ${nb.pages.find((p) => p.id === page.parent_id).title || 'Untitled'}` : ''}</span>
           <span className={`nb-save s-${status}`} role="status">{{ saving: 'Saving…', saved: canEdit ? '✓ Saved' : 'View only', error: 'Offline: will save when back', conflict: 'Not saved: see above' }[status]}</span>
           <span className="spacer" />
+          <button type="button" className="icon-btn notebook-writing-toggle" title={writing?'Exit writing view':'Writing view'} aria-label="Writing view" aria-pressed={writing} onClick={toggleWriting}><Icon name={writing?'shrink':'expand'} size={16} /><span>{writing?'Done':'Focus'}</span></button>
+          <div className="notebook-page-secondary">
           {toc.length >= 2 && <Contents toc={toc} />}
           <button className={`icon-btn ${page.favourite ? 'fav-on' : ''}`} title={page.favourite ? 'Remove from favourites' : 'Add to favourites'} onClick={fav}>{page.favourite ? '★' : '☆'}</button>
-          {page.lock ? <span className="nb-locked-tag" title="End-to-end encrypted with a passphrase">🔒 Locked</span> : <button className="icon-btn" title="Page history" onClick={() => setHistory(true)}><Icon name="clock" size={15} /></button>}
+          {page.lock ? <span className="nb-locked-tag" title="End-to-end encrypted with a passphrase">🔒 Locked</span> : <button className="icon-btn" title="Page history" aria-label="Page history" onClick={() => setHistory({ version: version.current })}><Icon name="clock" size={15} /></button>}
           <PageMenu canEdit={canEdit} style={pageStyle} setStyle={(s) => { setPageStyle(s); try { localStorage.setItem(`qc.nbstyle.${id}`, s); } catch { /* ignore */ } }}
             wide={wide} setWide={(w) => { setWide(w); try { localStorage.setItem('qc.nbwide', w ? '1' : '0'); } catch { /* ignore */ } }}
             hasCover={coverKey && coverKey !== 'none'} addCover={() => setCover(Object.keys(COVERS)[(Math.random() * 10) | 0])}
             onExport={exportMd} onPrint={() => window.print()} onDuplicate={duplicate} onDelete={del} onCopy={copyLink}
             locked={!!page.lock} onLock={() => setLockModal(true)} onLockNow={lockNow} onUnlockForGood={removeLock} />
+          </div>
         </div>
         {conflict && (
           <div className="nb-banner warn">
@@ -483,7 +520,7 @@ function PageView({ id, nb, canEdit, reloadNb, onDeleted }) {
         )}
         <div className="nb-head">
           <span className="nb-icon-wrap">
-            <button className={`nb-page-emoji ${page.icon ? '' : 'empty'}`} disabled={!canEdit} onClick={() => setIconOpen(!iconOpen)} title="Choose an icon">{page.icon || (canEdit ? '＋ icon' : '')}</button>
+            {(page.icon || canEdit) && <button className={`nb-page-emoji ${page.icon ? '' : 'empty'}`} disabled={!canEdit} onClick={() => setIconOpen(!iconOpen)} title="Choose an icon">{page.icon || <Icon name="sparkle" size={17} />}</button>}
             {iconOpen && <EmojiGrid onPick={setIcon} onRemove={page.icon ? () => setIcon(null) : null} />}
           </span>
           <h1 className="sr-only">{title || 'Untitled page'}</h1>
@@ -510,7 +547,8 @@ function PageView({ id, nb, canEdit, reloadNb, onDeleted }) {
         setPage({ ...page, ...out, content: page.content, needsUnlock: false }); setLockModal(false); reloadNb();
         toast('🔒 Page locked. Only people who know the passphrase can read it.', 'success');
       }} />}
-      {history && <HistoryModal id={id} onClose={() => setHistory(false)} canEdit={canEdit} onRestored={(p) => { version.current = p.version; setPage(p); setTitle(p.title); ed.current?.setContent(p.content); setHistory(false); toast('Earlier version restored. You can undo this in history too', 'success'); }} />}
+      {history && <HistoryModal id={id} onClose={() => setHistory(false)} canEdit={canEdit} baseVersion={history.version}
+        ready={status === 'saved' && !remote && !conflict && !pending.current && history.version === version.current} onRestored={(p) => { version.current = p.version; setPage(p); setTitle(p.title); ed.current?.setContent(p.content); setHistory(false); toast('Earlier version restored. You can undo this in history too', 'success'); }} />}
     </article>
   );
 }
@@ -622,30 +660,86 @@ function PageMenu({ canEdit, style, setStyle, wide, setWide, hasCover, addCover,
   );
 }
 
-function HistoryModal({ id, onClose, onRestored, canEdit }) {
+function HistoryModal({ id, onClose, onRestored, canEdit, baseVersion, ready }) {
   const { users, toast } = useStore();
   const [list, setList] = useState(null);
+  const [options, setOptions] = useState(null);
   const [sel, setSel] = useState(null);
   const [preview, setPreview] = useState(null);
-  useEffect(() => { api(`/pages/${id}/versions`).then((l) => { setList(l); if (l[0]) setSel(l[0].id); }).catch((e) => toast(e.message, 'error')); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (sel) { setPreview(null); api(`/pages/${id}/versions/${sel}`).then(setPreview).catch(() => {}); } }, [id, sel]);
+  const [filter, setFilter] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const refresh = useCallback(async (preferred = null) => {
+    const rows = await api(`/pages/${id}/versions`);
+    setList(rows);
+    setSel(preferred ?? rows[0]?.id ?? null);
+  }, [id]);
+  useEffect(() => {
+    let live = true;
+    refresh().catch(e => { if (live) setProblem(e.message); });
+    api(`/pages/${id}/history-options`).then(o => { if (live) setOptions(o); }).catch(() => {});
+    return () => { live = false; };
+  }, [id, refresh]);
+  useEffect(() => {
+    setPreview(null);
+    if (!sel) return;
+    let live = true;
+    api(`/pages/${id}/versions/${sel}`).then(p => { if (live) setPreview(p); }).catch(e => { if (live) setProblem(e.message); });
+    return () => { live = false; };
+  }, [id, sel]);
+  const checkpoint = async () => {
+    if (!ready || busy) return;
+    setBusy(true); setProblem('');
+    try {
+      const saved = await api(`/pages/${id}/versions`, { method:'POST', body:{ base_version:baseVersion } });
+      setFilter('');
+      await refresh(saved.id);
+      toast(saved.reused ? 'This version is already in history' : 'Checkpoint saved', 'success');
+    } catch(e) { setProblem(e.message); }
+    finally { setBusy(false); }
+  };
+  const restore = async () => {
+    if (!ready || busy || preview?.id !== sel) return;
+    setBusy(true); setProblem('');
+    try {
+      const page = await api(`/pages/${id}/versions/${sel}/restore`, { method:'POST', body:{ base_version:baseVersion } });
+      onRestored(page);
+    } catch(e) { setProblem(e.message); }
+    finally { setBusy(false); }
+  };
+  const needle = filter.trim().toLocaleLowerCase();
+  const shown = list?.filter(v => !needle || [v.title || 'Untitled', users[v.user_id]?.name || 'Someone']
+    .some(x => x.toLocaleLowerCase().includes(needle)));
   return (
     <Modal title="Page history" onClose={onClose} wide footer={<>
-      <button className="btn ghost" onClick={onClose}>Close</button>
-      {canEdit && <button className="btn primary" disabled={!preview} onClick={() => api(`/pages/${id}/versions/${sel}/restore`, { method: 'POST' }).then(onRestored).catch((e) => toast(e.message, 'error'))}>Restore this version</button>}
+      <button className="btn ghost" disabled={busy} onClick={onClose}>Close</button>
+      {canEdit && <button className="btn primary" disabled={!ready || busy || !sel || preview?.id !== sel || !shown?.some(v => v.id === sel)}
+        onClick={restore}>Restore this version</button>}
     </>}>
-      {!list ? <div className="hint">Loading…</div> : !list.length ? <div className="hint">No earlier versions yet. Agram keeps a version whenever someone else edits, and every 10 minutes while you write.</div> : (
+      <div className="nb-history-bar">
+        <div><b>{list != null ? `${list.length} saved ${list.length === 1 ? 'version' : 'versions'}` : 'Saved versions'}</b>
+          <span className="hint">Restoring keeps a copy of your current page.</span></div>
+        {options?.checkpoints && <button className="btn sm" disabled={!ready || busy} onClick={checkpoint}><Icon name="plus" size={14} /> Save checkpoint</button>}
+      </div>
+      {canEdit && !ready && <p className="hint" role="status">Close and reopen history after the page is saved and up to date.</p>}
+      {problem && <p className="error-text" role="alert">{problem}</p>}
+      {list?.length > 0 && <input type="search" className="input sm nb-history-search" aria-label="Filter history by page title or author"
+        placeholder="Filter by title or author…" value={filter} onChange={e => setFilter(e.target.value)} />}
+      {!list ? !problem && <div className="hint">Loading…</div> : !list.length ? <div className="hint">No earlier versions yet. Agram saves versions as you work.</div>
+        : !shown.length ? <div className="hint" role="status">No versions match that filter.</div> : (
         <div className="nb-history">
-          <div className="nb-history-list">
-            {list.map((v) => (
-              <button key={v.id} className={sel === v.id ? 'on' : ''} onClick={() => setSel(v.id)}>
+          <div className="nb-history-list" aria-label="Saved versions">
+            {shown.map(v => (
+              <button key={v.id} aria-pressed={sel === v.id} className={sel === v.id ? 'on' : ''} onClick={() => { setProblem(''); setSel(v.id); }}>
                 <Avatar user={users[v.user_id]} size={22} />
-                <span><b>{new Date(v.created_at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b><small>{users[v.user_id]?.name || 'Someone'} · {v.title || 'Untitled'}</small></span>
+                <span><b>{v.title || 'Untitled'}</b><small>{users[v.user_id]?.name || 'Someone'} · {new Date(v.created_at).toLocaleString(undefined, { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' })}</small></span>
               </button>
             ))}
           </div>
           <div className="nb-history-preview">
-            {preview ? <Suspense fallback={null}><h2 className="nb-hp-title">{preview.title || 'Untitled'}</h2><NoteEditor key={preview.id} content={preview.content} editable={false} /></Suspense> : <div className="hint">Loading…</div>}
+            {!shown.some(v => v.id === sel) ? <div className="hint">Choose a matching version to preview.</div>
+              : preview?.id === sel ? <Suspense fallback={<div className="hint">Loading preview…</div>}><h2 className="nb-hp-title">{preview.title || 'Untitled'}</h2><NoteEditor key={preview.id} content={preview.content} editable={false} /></Suspense>
+              : !problem && <div className="hint">Loading…</div>}
           </div>
         </div>
       )}

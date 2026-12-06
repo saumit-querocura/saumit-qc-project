@@ -28,7 +28,7 @@ import './inbox.css';
 
 // ---------------------------------------------------------------------------
 const NOTICE_KIND = {
-  assigned: ['Assignment','user'], accepted: ['Accepted','check'], declined: ['Declined','close'],
+  assigned: ['Assignment','work'], accepted: ['Accepted','check'], declined: ['Declined','close'],
   nudge: ['Nudge','bolt'], mention: ['Mention','chat'], comment: ['Comment','chat'],
   status: ['Task update','check'], deadline:['Deadline changed','calendar'], event:['Event invitation','calendar'], notebook:['Shared page','file'], unblocked: ['Unblocked','link'], digest: ['Brief','activity'],
   summary: ['Brief','activity'], reminder: ['Reminder','calendar'], message: ['Message','chat'],
@@ -98,11 +98,12 @@ export function Inbox() {
   return <div className="content inbox inbox-polished">
     <section className="inbox-overview" aria-label="Inbox overview">
       <div className="inbox-summary">
-        <span className="inbox-summary-icon" aria-hidden="true"><Icon name="inbox" size={21} /></span>
-        <div><strong>{unread === 0 ? 'You’re caught up' : `${unread} unread ${unread === 1 ? 'update' : 'updates'}`}</strong>
+        <span className="inbox-summary-icon" aria-hidden="true"><Icon name="inbox" size={25} /></span>
+        <div><p className="inbox-caption">Workspace activity</p><strong>{unread === 0 ? 'You’re caught up' : `${unread} unread ${unread === 1 ? 'update' : 'updates'}`}</strong>
           <small>Assignments, mentions and reminders in this workspace.</small></div>
       </div>
       <div className="inbox-bulk">
+        <button className="btn sm" onClick={()=>setRoute({view:'decisions'})}><Icon name="flag" size={15} /> Decision trail</button>
         <button className="btn sm" disabled={!unread || running != null} onClick={()=>run('all',()=>markRead())}>
           <Icon name="check" size={14} /> Mark all read
         </button>
@@ -117,7 +118,7 @@ export function Inbox() {
       </button>)}
     </div>
     {groups.map(g=><section key={g.label} className="inbox-group inbox-section" aria-label={g.label}>
-      <h5>{g.label}</h5>
+      <h2>{g.label}</h2>
       <ul className="inbox-notices">
         {g.items.map(n=>{
           const task=tasks[n.task_id], actor=users[n.actor_id];
@@ -140,7 +141,7 @@ export function Inbox() {
                 await acceptTask(task.id);
                 if (!n.read) await markRead([n.id]);
               })}>Accept task</button>}
-              {target && <button className="btn sm" onClick={()=>open(n,target)}>{target.label}<Icon name="chevron" size={13} /></button>}
+              {target && <button className="btn sm ghost inbox-open" onClick={()=>open(n,target)}>{target.label}<Icon name="chevron" size={13} /></button>}
               {!n.read && <button className="icon-btn" title="Mark as read" aria-label="Mark as read" disabled={running!=null} onClick={()=>run(n.id,()=>markRead([n.id]))}><Icon name="check" size={16} /></button>}
               <button className="icon-btn" title="Delete notification" aria-label="Delete notification" disabled={running!=null} onClick={()=>run(n.id,()=>deleteNotification(n.id))}><Icon name="trash" size={15} /></button>
             </div>
@@ -148,7 +149,6 @@ export function Inbox() {
         })}
       </ul>
     </section>)}
-    <FoldlingDock id="inbox-landing" />
     {!list.length && <div className="soft-panel empty-art">
       <span className="zero-art orbit-buddy-fallback"><Icon name="inbox" size={30} /></span>
       <OrbitBuddy className="orbit-buddy-mobile" kind="mail" />
@@ -156,6 +156,7 @@ export function Inbox() {
       <span>{filter==='all' ? 'Assignments, mentions and reminders will appear here.' : 'Other updates stay in your Inbox.'}</span>
       {filter!=='all' && <button className="btn sm" onClick={()=>setFilter('all')}>Show all updates</button>}
     </div>}
+    <FoldlingDock id="inbox-landing" />
   </div>;
 }
 
@@ -301,16 +302,17 @@ export function Achievements() {
   return (
     <section className="panel achievements-panel">
       <div className="panel-h"><h2 className="h3">Your achievements</h2><span className="muted small">{st.total} tasks done in total</span></div>
-      {journey && <div className="journey-overview">
-        <div className="journey-level"><span>LEVEL {journey.level}</span><strong>{journey.rank}</strong><small>{journey.xp} XP earned · {journey.to_next} XP to next level</small></div>
-        <div className="journey-track"><div role="progressbar" aria-label="Progress to next level" aria-valuenow={journey.progress_pct} aria-valuemin="0" aria-valuemax="100" style={{ width: `${journey.progress_pct}%` }} /></div>
-        <p>{journey.streak} workday streak · {journey.on_time} on-time finishes · {journey.achievements.filter((a) => a.unlocked_at).length} earned badges</p>
-      </div>}
-      <div className="achievement-intro">
-        <span className="achievement-count" aria-label={`${n} of ${ACHIEVEMENTS.length} achievements earned`}>{n}<small>/{ACHIEVEMENTS.length}</small></span>
-        <div><strong>{n ? 'Look what you made happen.' : 'Every step counts.'}</strong><p>{n ? 'Your milestones grow with the work you do.' : 'Your first milestone will appear here when you earn it.'}</p></div>
+      <div className="achievement-summary">
+        {journey && <div className="journey-overview">
+          <div className="journey-level"><span>LEVEL {journey.level}</span><strong>{journey.rank}</strong><small>{journey.xp} XP earned · {journey.to_next} XP to next level</small></div>
+          <div className="journey-track" role="progressbar" aria-label="Progress to next level" aria-valuenow={journey.progress_pct} aria-valuemin="0" aria-valuemax="100"><div aria-hidden="true" style={{ width: `${journey.progress_pct}%` }} /></div>
+          <p>{journey.streak} workday streak · {journey.on_time} on-time finishes · {journey.achievements.filter((a) => a.unlocked_at).length} earned badges</p>
+        </div>}
+        <div className="achievement-intro">
+          <span className="achievement-count" aria-label={`${n} of ${ACHIEVEMENTS.length} achievements earned`}>{n}<small>/{ACHIEVEMENTS.length}</small></span>
+          <div><strong>Milestones</strong><p>{n ? 'See what you’ve unlocked.' : 'Your first milestone will appear here when you earn it.'}</p></div>
+        </div>
       </div>
-      <FoldlingDock id="achievement-shelf" />
       <div className="panel-b badges">
         {ACHIEVEMENTS.map((a) => (
           <div key={a.id} className={`badge-tile ${have[a.id] ? 'on' : ''}`} title={have[a.id] ? `Unlocked ${new Date(have[a.id]).toLocaleDateString()}` : 'Not unlocked yet'}>
@@ -321,6 +323,7 @@ export function Achievements() {
         ))}
         {journey?.achievements.filter((a) => !ACHIEVEMENTS.some((old) => old.id === a.id)).map((a) => <div key={a.id} className={`badge-tile ${a.unlocked_at ? 'on' : ''}`} title={a.unlocked_at ? `Unlocked ${new Date(a.unlocked_at).toLocaleDateString()}` : 'Not unlocked yet'}><span className="b-icon">{a.unlocked_at ? '✦' : '🔒'}</span><b>{a.title}</b><small>{a.description}</small></div>)}
       </div>
+      <FoldlingDock id="achievement-shelf" />
     </section>
   );
 }

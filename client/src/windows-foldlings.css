@@ -51,7 +51,6 @@
   :root[data-windows-foldlings] .workspace-shell .empty-art .orbit-buddy { width: 112px; height: auto; }
   :root[data-windows-foldlings] .workspace-shell .chat-list-empty .orbit-buddy { width: 82px; height: auto; }
   :root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .board .board-empty-phone { display: grid; justify-items: center; gap: 3px; }
-  :root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .board .board-empty-desktop { display: none; }
   :root[data-windows-foldlings] .board-empty-phone .orbit-buddy { width: 68px; height: auto; }
   :root[data-windows-foldlings] .home .welcome-goal { display: inline-flex; align-items: center; gap: 5px; }
   :root[data-windows-foldlings]:not([data-no-playful],[data-simple]) .home .goal-buddy { display: block; width: 34px; height: auto; }

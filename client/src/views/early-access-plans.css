@@ -56,16 +56,6 @@
   --pa-surface:#17252f; --pa-ink:#f9f8f0; --pa-muted:#c3d2db; --pa-line:#596c79;
   --pa-accent:#a8d9f1; --pa-active:#253e4e; --pa-error:#ffa7a2;
 }
-.pa-settings-intro {
-  display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:13px;
-  padding:clamp(15px, 3vw, 26px); border-radius:12px;
-  color:#fcf9f0; background:linear-gradient(120deg,#102634,#1c365a); overflow-wrap:anywhere;
-}
-.pa-settings-eyebrow { color:#bed9ec; letter-spacing:.11em; font-weight:800; font-size:.72em; }
-.pa-settings-intro h3 { margin:4px 0; font:700 calc(clamp(1.45rem,3.5vw,2.1rem) * var(--fs,1))/1.15 'Lora', Georgia, serif; }
-.pa-settings-intro p { margin:0; color:#d0dfea; }
-.pa-settings-offer { display:grid; gap:2px; padding:8px 12px; border-radius:8px; border:1px solid #7f96a8; font-weight:800; color:#fff0cc; }
-.pa-settings-offer small { font-weight:500; color:#d0dfea; }
 .pa-settings-scopes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:0; }
 .pa-settings-scopes div { border:1px solid var(--pa-line); padding:11px 12px; border-radius:9px; overflow-wrap:anywhere; }
 .pa-settings-scopes dt { color:var(--pa-muted); display:flex; align-items:center; gap:7px; font-size:.86em; }

@@ -21,6 +21,11 @@ const CHANGES = {
     ['check', 'Quick add keeps “for November” and “from Monday” in your title instead of guessing a date, and a date you pick yourself never changes the title'],
     ['settings', 'Calmer screens: low schedule risk is quiet text, section headings without coloured bars, and screens that load faster'],
   ],
+  '2.17.29': [
+    ['home', 'A clearer workspace, with redesigned notebooks and a daily agenda'],
+    ['search', 'Filter chat by sender, date, or files and preview attachments in Agram'],
+    ['flag', 'Track a decision privately or turn a message into an assigned task or an event'],
+  ],
   '2.17.28': [
     ['search', 'Find older messages and shared files without losing your place'],
     ['chat', 'Reply in threads and catch up on conversations you joined'],

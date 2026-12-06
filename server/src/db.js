@@ -410,6 +410,20 @@ function initTeamSchema(d) {
     last_read_id INTEGER NOT NULL,
     PRIMARY KEY(root_id, user_id)
   );
+  -- Decision records are personal. Source IDs remain after deletion so the
+  -- person's own title and linked task can survive without copying chat content.
+  CREATE TABLE IF NOT EXISTS decision_marks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    message_id INTEGER NOT NULL,
+    reply_id INTEGER NOT NULL DEFAULT 0,
+    title TEXT NOT NULL,
+    resolved INTEGER NOT NULL DEFAULT 0 CHECK (resolved IN (0,1)),
+    task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    UNIQUE (owner_id, message_id, reply_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_decision_owner ON decision_marks(owner_id, id DESC);
   CREATE TABLE IF NOT EXISTS attachments (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     task_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
@@ -543,7 +557,7 @@ export const teamDbPath = (teamId) => path.join(TEAMS_DIR, `${Number(teamId)}.db
 const MAX_OPEN = Number(process.env.QC_OPEN_TEAMS || 500);
 // Bump whenever initTeamSchema changes. Version 14 adds task attachment retry keys.
 // Older v12 files can also be missing messages.reply_to_id.
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 export function teamDb(teamId) {
   const id = Number(teamId);
   let d = pool.get(id);

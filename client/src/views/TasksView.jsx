@@ -5,7 +5,7 @@ import { holidayOn, offDay } from '../holidays.js';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
 import { allowsWorkspaceFeature } from '../plan-access.js';
-import { addDays, applyFilters, parseDate, PRIORITIES, PRIORITY, sortTasks, STATUS, STATUSES, toDateStr, todayStr } from '../lib.js';
+import { addDays, applyFilters, dueInfo, parseDate, PRIORITIES, PRIORITY, sortTasks, STATUS, STATUSES, toDateStr, todayStr } from '../lib.js';
 
 const DUE_BUCKETS = [['overdue', 'Overdue'], ['today', 'Today'], ['week', 'This week'], ['later', 'Later'], ['none', 'No due date'], ['done', 'Done']];
 function dueBucket(t) {
@@ -63,12 +63,25 @@ export default function TasksView({ scope, defaultView = 'board', defaultGroup =
 
 // ---------------------------------------------------------------------------
 function Board({ tasks, onQuickAdd }) {
-  const { setOpenTaskId, updateTask } = useStore();
+  const { setOpenTaskId, updateTask, taskList } = useStore();
   const [drag, setDrag] = useState(null); // task id
   const [over, setOver] = useState(null); // { status, before }
   const boardRef = useRef(null);
   const boardId = useId();
   const [activeLane, setActiveLane] = useState(STATUSES[0].id);
+  const [lens, setLens] = useState('all');
+  const [movingId, setMovingId] = useState(null);
+  const [announcement, setAnnouncement] = useState('');
+  const lensBar = useRef(null);
+  const signals = useMemo(() => {
+    const active = tasks.filter(t => t.status !== 'done');
+    return {
+      all: tasks,
+      overdue: active.filter(t => t.risk === 'overdue' || (t.risk == null && dueInfo(t)?.overdue)),
+      blocked: active.filter(t => t.is_blocked),
+      review: active.filter(t => t.status === 'review'),
+    };
+  }, [tasks]);
 
   const syncLane = () => {
     const board = boardRef.current;
@@ -107,10 +120,30 @@ function Board({ tasks, onQuickAdd }) {
   }, []);
   const columns = useMemo(() => {
     const m = Object.fromEntries(STATUSES.map((s) => [s.id, []]));
-    for (const t of tasks) m[t.status]?.push(t);
+    for (const t of signals[lens]) m[t.status]?.push(t);
     for (const k in m) m[k] = sortTasks(m[k], 'position');
     return m;
-  }, [tasks]);
+  }, [signals, lens]);
+
+  const moveTask = async (task, status) => {
+    if (movingId != null || task.status === status || !STATUS[status]) return;
+    setMovingId(task.id);
+    setAnnouncement('');
+    const last = taskList.reduce((max, t) => t.status === status && !t.archived_at && Number.isFinite(t.position)
+      ? Math.max(max, t.position) : max, 0);
+    try {
+      await updateTask(task.id, { status, position: last + 1024 });
+      setAnnouncement(`${task.title} moved to ${STATUS[status].label}.`);
+      setActiveLane(status);
+      requestAnimationFrame(() => {
+        const target = boardRef.current?.querySelector(`[data-task="${task.id}"] .board-move select`);
+        if (target) { jumpToLane(status); target.focus(); }
+        else lensBar.current?.querySelector('[aria-pressed="true"]')?.focus();
+      });
+    } catch {
+      requestAnimationFrame(() => boardRef.current?.querySelector(`[data-task="${task.id}"] .board-move select`)?.focus());
+    } finally { setMovingId(null); }
+  };
 
   const drop = (status) => {
     if (!drag) return;
@@ -131,6 +164,22 @@ function Board({ tasks, onQuickAdd }) {
 
   return (
     <>
+      <div className="board-signal-bar" ref={lensBar} role="group" aria-label="Board focus">
+        <span className="board-signal-mark" aria-hidden="true"><Icon name="activity" size={16} /></span>
+        {[['all', 'All work'], ['overdue', 'Overdue'], ['blocked', 'Blocked'], ['review', 'In review']].map(([key, label]) => (
+          <button key={key} type="button" className={`board-signal ${key}`}
+            aria-pressed={lens === key} onClick={() => {
+              setLens(key);
+              const first = STATUSES.find(s => signals[key].some(task => task.status === s.id));
+              const dest = key === 'all' ? STATUSES[0].id : first?.id ?? STATUSES[0].id;
+              setActiveLane(dest);
+              jumpToLane(dest);
+            }}>
+            <span>{label}</span><b>{signals[key].length}</b>
+          </button>
+        ))}
+        <span className="sr-only" role="status">{announcement}</span>
+      </div>
       <div className="board-lane-nav" role="group" aria-label="Board status columns">
         {STATUSES.map((s) => (
           <button key={s.id} type="button" onClick={() => jumpToLane(s.id)}
@@ -155,7 +204,7 @@ function Board({ tasks, onQuickAdd }) {
             onDrop={(e) => { e.preventDefault(); drop(s.id); }}
           >
             <div className="column-h">
-              <i className="dot" style={{ background: s.color, borderRadius: '50%' }} />
+              <i className="dot" style={{ background: s.color }} />
               <span className="column-label" id={`${boardId}-${s.id}-label`}>{s.label}</span>
               <span className="n">{columns[s.id].length}</span>
               <button className="icon-btn" title={`Add to ${s.label}`} onClick={() => onQuickAdd({ status: s.id })}><Icon name="plus" size={15} /></button>
@@ -163,7 +212,7 @@ function Board({ tasks, onQuickAdd }) {
             <div className="column-b">
               {columns[s.id].map((t) => (
                 <TaskCard
-                  key={t.id} task={t} onOpen={setOpenTaskId} draggable
+                  key={t.id} task={t} onOpen={setOpenTaskId} draggable onMove={moveTask} movePending={movingId !== null}
                   className={`${drag === t.id ? 'dragging' : ''} ${over?.before === t.id && drag !== t.id ? 'drop-before' : ''}`}
                   onDragStart={(e) => { setDrag(t.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(t.id)); }}
                   onDragEnd={() => { setDrag(null); setOver(null); }}
@@ -174,8 +223,8 @@ function Board({ tasks, onQuickAdd }) {
                 </div>
               ))}
               {!columns[s.id].length && <div className="hint column-empty">
-                <span className="board-empty-desktop">Drop tasks here</span>
-                <span className="board-empty-phone"><OrbitBuddy kind="board" />No tasks in this column</span>
+                <span className="board-empty-phone"><OrbitBuddy kind="board" /></span>
+                <span>{lens === 'all' ? 'No tasks in this column' : 'No matching tasks'}</span>
               </div>}
               <FoldlingDock id={`lane-${s.id}`} compact />
               <button className="add-inline" onClick={() => onQuickAdd({ status: s.id })}><Icon name="plus" size={14} /> Add task</button>

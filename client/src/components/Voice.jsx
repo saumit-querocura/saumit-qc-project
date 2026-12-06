@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { desktop } from '../api.js';
 import { getLang } from '../i18n.js';
+import { DictateGlyph } from './ComposerGlyph.jsx';
 
 const Recognition = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 export const voiceSupported = () => !!Recognition && !desktop;
@@ -22,7 +23,7 @@ export function VoiceButton({ onText, className = '', label = 'Speak instead of 
   useEffect(() => () => rec.current?.abort?.(), []);
   if (!Recognition || desktop) {
     // The Windows app (its browser engine has no speech service): Windows has voice typing built in, in every text box
-    if (desktop) return <button type="button" className={`icon-btn voice-btn ${className}`} title="Voice typing: press Windows key + H" aria-label="Voice typing: press Windows key + H" onClick={() => toast('Press the Windows key + H to type with your voice (works in any box, in Hindi too once the language is added in Windows settings).')}>🎤</button>;
+    if (desktop) return <button type="button" className={`icon-btn voice-btn ${className}`} title="Voice typing: press Windows key + H" aria-label="Voice typing: press Windows key + H" onClick={() => toast('Press the Windows key + H to type with your voice (works in any box, in Hindi too once the language is added in Windows settings).')}><DictateGlyph /></button>;
     return null;
   }
   const start = () => {
@@ -54,7 +55,7 @@ export function VoiceButton({ onText, className = '', label = 'Speak instead of 
   return (
     <button ref={btn} type="button" className={`icon-btn voice-btn ${on ? 'listening' : ''} ${className}`} onClick={start} aria-pressed={on}
       title={on ? 'Listening… click to stop' : `${label} (your browser turns speech into text)`} aria-label={on ? 'Stop listening' : label}>
-      <span aria-hidden="true">{on ? '⏺' : '🎤'}</span>
+      <DictateGlyph listening={on} />
       {on && <span className="voice-heard" role="status">{heard || 'Listening…'}</span>}
     </button>
   );

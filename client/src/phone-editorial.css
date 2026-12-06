@@ -146,7 +146,18 @@
     color: var(--text);
   }
   .phone-sheet .phone-menu-section + .phone-menu-section { padding-block-start: 10px; border-top: 1px solid var(--line); }
-  .phone-sheet .phone-menu-grid :is(button,a) { border-radius: 8px; }
+  .phone-sheet .phone-menu-grid { gap: 0 12px; }
+  .phone-sheet .phone-menu-grid :is(button,a) {
+    gap: 9px; min-height: 46px; border-radius: 0;
+    border: 0; border-block-end: 1px solid var(--line);
+    background: transparent; padding-inline: 6px;
+  }
+  .phone-sheet .phone-menu-grid :is(button,a) > svg { flex: none; color: var(--accent); }
+  .phone-sheet .phone-menu-grid :is(button,a):is(:active,[aria-current='page']) { background: var(--accent-soft); }
+  .phone-sheet .phone-menu-grid :is(button,a):focus-visible { outline-offset: -2px; }
+  @media (hover: hover) {
+    .phone-sheet .phone-menu-grid :is(button,a):hover { background: var(--surface-2); }
+  }
 
   /* A quieter inbox keeps unread state visible without relying on colour alone. */
   .workspace-shell .chat-list { border-radius: 13px; }

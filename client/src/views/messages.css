@@ -211,3 +211,49 @@
 .thread-inbox-list li strong { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .thread-inbox-list li span, .thread-unread-pill { white-space: nowrap; color: var(--text); background: var(--accent-soft); border: 1px solid var(--line-strong); border-radius: 100px; padding: 1px 7px; font-size: .82em; }
 .thread-count.has-unread { flex-wrap: wrap; border-color: var(--accent); }
+
+/* Custom input marks sit on the same visual plane; only Send gets a filled tile. */
+.workspace-shell .chat-thread .ct-compose .ct-input-tool {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--chat-action);
+  box-shadow: none;
+}
+@media (hover: hover) {
+  .workspace-shell .chat-thread .ct-compose .ct-input-tool:hover {
+    background: var(--chat-wash);
+    border-color: var(--chat-edge);
+  }
+}
+.workspace-shell .chat-thread .ct-compose .ct-input-tool:focus-visible {
+  outline: 2px solid var(--chat-action);
+  outline-offset: -2px;
+}
+.workspace-shell .chat-thread .ct-compose .ct-input-tool.listening {
+  background: var(--chat-wash);
+  border-color: var(--chat-alert);
+  color: var(--chat-alert);
+  animation: none;
+}
+.workspace-shell .chat-thread .ct-compose .ct-input-tool .voice-heard {
+  max-width: min(320px, calc(100vw - 90px));
+}
+@media (forced-colors: active) {
+  .workspace-shell .chat-thread .ct-compose .ct-input-tool.listening { border-color: Highlight; color: Highlight; }
+  .workspace-shell .chat-thread .ct-compose .ct-input-tool:focus-visible { outline-color: Highlight; }
+}
+
+
+.ct-search-filter-tools { display: flex; flex: 1 0 100%; flex-wrap: wrap; gap: 8px; }
+.ct-search-filters { display: grid; flex: 1 0 100%; grid-template-columns: repeat(auto-fit,minmax(min(100%, 175px),1fr)); min-inline-size: 0; margin: 0; padding: 8px 10px 10px; gap: 10px; border: 1px solid var(--line); border-radius: 12px; }
+.ct-search-filters legend { color: var(--muted); padding-inline: 5px; font-size: .83em; }
+.ct-search-filters label { display: grid; gap: 4px; min-width: 0; font-size: .9em; }
+.ct-search-filters .input { width: 100%; min-width: 0; }
+.ct-search-filters p { grid-column: 1 / -1; margin: 0; }
