@@ -247,3 +247,35 @@ test('product reference and campus guide can be read without JavaScript', async 
     for (const slug of ['about','campus-event-planning']) expect(sitemap).toContain('<loc>https://agram.querocura.com/'+slug+'.html</loc>');
   } finally { await context.close(); }
 });
+
+test('mobile preview loads one small board image and keeps the full-size link', async ({ browser }) => {
+  const page = await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2});
+  const requested = [];
+  page.on('request',req=>{if (/\/site\/img\/board(-\d+)?\.webp/.test(req.url())) requested.push(req.url());});
+  try {
+    await page.goto(url);
+    const img = page.locator('#hero-img');
+    await expect.poll(()=>img.evaluate(el=>el.complete ? el.currentSrc : '')).toMatch(/board-960\.webp/);
+    expect(requested).toHaveLength(1);
+    await expect(page.getByRole('link',{name:'Open the full team board preview'})).toHaveAttribute('href',/board\.webp/);
+    await page.getByRole('button',{name:'Dark',exact:true}).click();
+    await expect.poll(()=>img.evaluate(el=>el.complete ? el.currentSrc : '')).toMatch(/boarddark-960\.webp/);
+    await expect(page.getByRole('link',{name:'Open the full team board preview'})).toHaveAttribute('href',/boarddark\.webp/);
+  } finally { await page.close(); }
+});
+
+test('planning template is discoverable and downloadable without signing in', async ({ page, request }) => {
+  await page.goto(url);
+  await page.getByRole('link',{name:'Download a weekly team planning template'}).click();
+  await expect(page.getByRole('heading',{level:1})).toHaveText('Weekly team planning template');
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://agram.querocura.com/weekly-team-planning-template.html');
+  const link = page.getByRole('link',{name:'Download the template'});
+  const download = page.waitForEvent('download');
+  await link.click();
+  expect((await download).suggestedFilename()).toBe('agram-weekly-team-plan.txt');
+  const file = await request.get(new URL(await link.getAttribute('href'),url).href);
+  expect(file.ok()).toBe(true);
+  expect(await file.text()).toContain('Task | Owner | Due | Depends on | Done when');
+  const sitemap = await request.get(new URL('/sitemap.xml',url).href);
+  expect(await sitemap.text()).toContain('<loc>https://agram.querocura.com/weekly-team-planning-template.html</loc>');
+});

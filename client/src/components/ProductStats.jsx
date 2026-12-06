@@ -8,7 +8,7 @@ const number = new Intl.NumberFormat();
 const fmt = n => n == null ? '—' : number.format(n);
 const dayFormat = new Intl.DateTimeFormat(undefined,{month:'short', day:'numeric', timeZone:'UTC'});
 const dayLabel = d => d ? dayFormat.format(new Date(d)) : '—';
-const names = {home:'Landing page', privacy:'Privacy', terms:'Terms', search:'Search',chatgpt:'ChatGPT referrals',pricing:'Pricing',android:'Android download',about:'About Agram','campus-event-planning':'Campus events guide','small-team-project-management':'Small teams guide','turn-chat-into-tasks':'Chat to tasks guide',social:'Social',external:'Other sites',direct_or_unknown:'Direct or unknown'};
+const names = {home:'Landing page', privacy:'Privacy', terms:'Terms', search:'Search','weekly-team-planning-template':'Weekly planning template',chatgpt:'ChatGPT referrals',pricing:'Pricing',android:'Android download',about:'About Agram','campus-event-planning':'Campus events guide','small-team-project-management':'Small teams guide','turn-chat-into-tasks':'Chat to tasks guide',social:'Social',external:'Other sites',direct_or_unknown:'Direct or unknown'};
 export const INSTALL_STATS_LABEL = 'Share anonymous Windows installation statistics';
 
 function Breakdown({title,rows}) {
