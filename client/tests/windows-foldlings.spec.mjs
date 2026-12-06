@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { follingPerformance, naturalTravelProgress } from '../src/components/follings-performance.js';
 import { journeyFrame, planFollingJourney } from '../src/components/follings-journey.js';
 import { nextFollingsScene, talkToFolling, askFollingsPeer, choices } from '../src/components/follings-conversation.js';
+import { aimFolling, greetingTargets, stepSpring } from '../src/components/folling-physics.js';
 import { isWindowsFoldlingDesktop } from '../src/components/foldling-surface.js';
 
 const base = process.env.AGRAM_TEST_URL || 'http://127.0.0.1:4174';
@@ -146,18 +147,27 @@ test('Follings live in existing Home sections and let you join their conversatio
   await expect(home.getByRole('group', { name: 'Living room destinations' })).toHaveCount(0);
   await page.clock.runFor(2800);
   await expect(home.locator('[data-folling-chat=greeting]')).toContainText('Mimri');
+  const listener = home.locator('[data-folling-nook=glance] .home-folling-arrival');
+  await expect(listener).toHaveAttribute('data-listening', '');
+  await expect(listener.locator('.folling-attention')).toHaveCSS('animation-name','folling-listen');
   const greeting = home.getByRole('button', { name: 'The Follings: Say hi to Veylo' });
   await expect(greeting.locator('.foldling-air')).toHaveCSS('animation-name', 'living-hover');
   await greeting.click();
-  await expect(greeting).toHaveAttribute('aria-expanded', 'true');
+  await expect(greeting).toHaveAttribute('aria-pressed', 'true');
+  await expect(greeting.locator('[data-touch-beat=hello]')).toBeVisible();
+  await expect(greeting.locator('.folling-touch-motif')).toHaveCSS('pointer-events','none');
   const discussion = home.locator('[data-folling-chat=greeting]');
-  await discussion.getByRole('button', { name: 'Spark an idea' }).click();
-  await expect(discussion.getByRole('status', { name: 'Follings reply' })).toContainText('audience were a friend');
-  await discussion.getByRole('button', { name: 'Ask another Folling' }).click();
-  await expect(discussion.getByRole('status', { name: 'Follings reply' })).toContainText('Keep the cuttings');
-  await discussion.getByRole('button', { name: 'Done chatting' }).click();
+  await expect(discussion.getByRole('status', { name: 'Follings reply' })).toContainText('one orbit up');
+  await expect(discussion.getByRole('button')).toHaveCount(0);
+  await expect(listener).toHaveAttribute('data-listening', '');
+  await page.clock.runFor(6000);
+  const peer = home.locator('[data-folling-chat=glance]');
+  await expect(peer.getByRole('status', { name: 'Follings reply' })).toContainText('best light');
+  await expect(home.locator('[data-folling-nook=glance] [data-touch-beat=aside]')).toBeVisible();
   await expect(greeting).toBeFocused();
-  await expect(discussion).toHaveCount(0);
+  await page.clock.runFor(6000);
+  await expect(greeting).toHaveAttribute('aria-pressed', 'false');
+  await expect(home.getByRole('status', { name: 'Follings reply' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Search anything' }).click();
   await expect(greeting).toBeDisabled();
 });
@@ -179,6 +189,12 @@ test('Follings fit among existing controls on a 320px phone with reduced motion'
   const greeting = home.getByRole('button', { name: 'The Follings: Say hi to Veylo' });
   await greeting.click();
   await expect(home.getByRole('status',{name:'Follings reply'})).toContainText('one orbit up');
+  await expect(greeting.locator('[data-touch-beat]')).toHaveCount(0);
+  await expect(home.locator('[data-speech-turn=hello] .home-folling-quote')).toHaveCSS('animation-name','none');
+  await greeting.press('Escape');
+  await greeting.press('Enter');
+  await expect(home.getByRole('status',{name:'Follings reply'})).toContainText('you’re back');
+  await expect(greeting).toBeFocused();
   await expect(home.getByRole('button', { name: 'Plan my day' })).toBeVisible();
   await page.evaluate(() => document.documentElement.setAttribute('data-no-playful', ''));
   await expect(home.locator('.home-folling-button:visible')).toHaveCount(0);
@@ -281,4 +297,239 @@ test('Follings anticipate, vary their steps, and come to a weighted stop', () =>
     expect(rest.squash).toBe(1);
     expect(Math.abs(rest.left.y)+Math.abs(rest.right.y)+Math.abs(rest.gaze)).toBe(0);
   }
+});
+
+test('Folling speech stays small without controls and can be dismissed by keyboard', async ({ page, request }, info) => {
+  await page.setViewportSize({width:375,height:840});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await seed(page,request,false);
+  await page.goto(base + '/app');
+  const greeting=page.locator('[data-folling-nook=greeting] button');
+  await greeting.focus();
+  await greeting.press('Enter');
+  const chat=page.locator('[data-folling-chat=greeting]');
+  await expect(chat.getByRole('status',{name:'Follings reply'})).toBeVisible();
+  await expect(chat.getByRole('button')).toHaveCount(0);
+  await expect(page.locator('.tabbar')).toHaveCSS('background-image', /^linear-gradient/);
+  await expect(page.locator('.phone-workspace')).toBeVisible();
+  await expect(page.locator('.home-folling-arrival[data-listening]')).toHaveCount(0);
+  await expect(greeting.locator('.folling-attention')).toHaveCSS('animation-name', 'none');
+  const fit=await chat.locator('.home-folling-quote').evaluate(n=>{
+    const b=n.getBoundingClientRect();
+    return b.left>=0 && b.right<=innerWidth;
+  });
+  expect(fit).toBeTruthy();
+  await chat.screenshot({path:info.outputPath('Follings - Natural Conversation.png'), animations:'disabled'});
+  await page.emulateMedia({forcedColors:'active'});
+  await expect(chat.getByRole('status',{name:'Follings reply'})).toBeVisible();
+  await greeting.press('Escape');
+  await expect(chat).toHaveCount(0);
+  await expect(greeting).toBeFocused();
+});
+
+test('shared chrome finish keeps workspace navigation usable outside Home', async ({ page, request }) => {
+  await page.setViewportSize({width: 1152, height: 820});
+  await seed(page, request, false);
+  await page.goto(base + '/app');
+  const nav = page.getByRole('navigation', { name: 'Workspace' });
+  await nav.getByRole('button', {name:'Messages'}).click();
+  const active = nav.getByRole('button', {name:'Messages'});
+  await expect(active).toHaveAttribute('aria-current', 'page');
+  await expect(active).toHaveCSS('background-image', /^linear-gradient/);
+  await expect(page.locator('.topbar')).toHaveCSS('background-image', /^linear-gradient/);
+  await page.emulateMedia({forcedColors:'active'});
+  await expect(active).toHaveAttribute('aria-current','page');
+  await expect(active).toHaveCSS('background-image','none');
+});
+
+test('each Folling gives a distinct reply gesture without opening a menu', async ({page,request}) => {
+  await page.setViewportSize({width:1400,height:1400});
+  await seed(page,request,false);
+  await page.goto(base+'/app');
+  const home=page.locator('[data-follings-home]');
+  for (const [character,expression] of [
+    ['orbit','delighted'],
+    ['sprig','delighted'],
+    ['pip','surprised'],
+    ['stack','rest'],
+    ['comet','surprised'],
+  ]) {
+    const characterNook=home.locator(`[data-folling-character=${character}]`);
+    const button=characterNook.getByRole('button',{name:/Say hi to/});
+    await button.scrollIntoViewIfNeeded();
+    await expect(button.locator('.orbit-buddy')).toHaveAttribute('data-rig-active','');
+    const spring = button.locator('.folling-spring');
+    await spring.evaluate(el => {
+      new MutationObserver(() => {
+        const transforms = el.transform.baseVal;
+        const rotation = transforms.numberOfItems > 1 ? transforms.getItem(1).angle : 0;
+        if (Math.abs(rotation) >= 1) el.dataset.testGesture = 'yes';
+      }).observe(el, {attributes:true, attributeFilter:['transform']});
+    });
+    await button.focus();
+    await button.press('Enter');
+    await expect(button).toHaveAttribute('aria-pressed','true');
+    await expect(button.locator('[data-touch-beat=hello]')).toBeVisible();
+    await expect(spring).toHaveAttribute('data-test-gesture','yes');
+    await expect(button.locator('[data-expression]')).toHaveAttribute('data-expression',expression);
+    const quote=home.locator('[data-speech-turn=hello]');
+    await expect(quote.getByRole('status',{name:'Follings reply'})).toBeVisible();
+    await expect(quote.getByRole('button')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await button.press('Escape');
+    await expect(quote).toHaveCount(0);
+    await expect(button).toBeFocused();
+  }
+});
+
+test('damped spring settles consistently and gaze stays within one unit', () => {
+  expect(aimFolling(3, 4)).toEqual([0, 0]);
+  expect(Math.hypot(...aimFolling(1000, -800))).toBeCloseTo(1);
+  const end = hz => {
+    const axis = { x: 0, v: -100 };
+    let low = 0;
+    let rebound = 0;
+    for (let i = 0; i < hz; i++) {
+      stepSpring(axis, 0, 1 / hz, 210, 15);
+      low = Math.min(low, axis.x);
+      rebound = Math.max(rebound, axis.x);
+    }
+    expect(low).toBeLessThan(-2);
+    expect(rebound).toBeGreaterThan(.1);
+    expect(Math.abs(axis.x)).toBeLessThan(.01);
+    return low;
+  };
+  expect(end(60)).toBeCloseTo(end(120), 1);
+  const delayed = { x: 0, v: -100 };
+  const clamped = { ...delayed };
+  stepSpring(delayed, 0, 5, 210, 15);
+  stepSpring(clamped, 0, .05, 210, 15);
+  expect(delayed).toEqual(clamped);
+});
+
+test('greetings load then land, with distinct weight and no second hop for an aside', () => {
+  for (const name of ['orbit','sprig','pip','stack','comet']) {
+    const samples = Array.from({length: 121}, (_, i) => greetingTargets(name, i / 240));
+    const firstTuck = samples.findIndex(pose => pose && pose.squash > .028);
+    const takeoff = samples.findIndex(pose => pose && pose.height < -.2);
+    const land = samples.findLastIndex(pose => pose && pose.squash > .029);
+    expect(firstTuck).toBeGreaterThan(0);
+    if (name === 'stack') expect(takeoff).toBe(-1);
+    else {
+      expect(takeoff).toBeGreaterThan(firstTuck);
+      expect(land).toBeGreaterThan(takeoff);
+    }
+    expect(greetingTargets(name, .7)).toBeNull();
+    expect(greetingTargets(name, .14, true).height).toBe(0);
+    expect(greetingTargets(name, .3, true)).toBeNull();
+  }
+  expect(greetingTargets('comet', .25).height).toBeLessThan(-9);
+  expect(greetingTargets('sprig', .25).height).toBeGreaterThan(-3);
+});
+test('visible SVG pupils follow pointer and focused input, touch is ignored, and motion can stop', async ({page, request}) => {
+  await seed(page, request, false);
+  await page.addInitScript(() => { Math.random = () => 0; });
+  await page.clock.install();
+  await page.goto(base+'/app');
+  const actor = page.locator('[data-folling-nook=greeting] .orbit-buddy');
+  const pupil = actor.locator('[data-gaze-tilt]').first();
+  const x = () => pupil.evaluate(el => el.transform.baseVal.getItem(0).matrix.e);
+  await expect(actor).toHaveAttribute('data-rig-active','');
+  await actor.evaluate(el => {
+    const watch = new MutationObserver(records => {
+      for (const record of records) {
+        if (record.oldValue === null) {
+          el.dataset.testBlinkSeen = 'yes';
+          const lid = el.querySelector('.folling-blink-lid');
+          if (lid && getComputedStyle(lid).animationName === 'rig-lid') el.dataset.testLidSeen = 'yes';
+        }
+      }
+    });
+    watch.observe(el, { attributes: true, attributeOldValue: true, attributeFilter: ['data-rig-blink'] });
+  });
+  const box = await actor.boundingBox();
+  await page.mouse.move(box.x + box.width + 145, box.y + box.height / 2);
+  await page.clock.runFor(660);
+  expect(await x()).toBeGreaterThan(.6);
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointermove', {pointerType:'touch', clientX:0, clientY:0})));
+  await page.clock.runFor(190);
+  expect(await x()).toBeGreaterThan(.6);
+  await page.clock.runFor(1550);
+  expect(Math.abs(await x())).toBeLessThan(.12);
+  await actor.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    const input = document.createElement('input');
+    input.id = 'rig-test-editor';
+    input.style.cssText = `position:fixed;left:${box.left-175}px;top:${box.top}px;width:85px`;
+    document.body.append(input);
+    input.focus({preventScroll:true});
+  });
+  await page.clock.runFor(700);
+  expect(await x()).toBeLessThan(-.45);
+  await page.locator('#rig-test-editor').evaluate(el => { el.blur(); el.remove(); });
+  await page.clock.runFor(7100);
+  await expect(actor).toHaveAttribute('data-test-blink-seen','yes');
+  await expect(actor).toHaveAttribute('data-test-lid-seen','yes');
+  await expect(actor.locator('.folling-blink-lid').first()).toHaveCSS('display','none');
+  await actor.evaluate(el => { el.style.display = 'none'; });
+  await expect(actor).not.toHaveAttribute('data-rig-active');
+  await expect(pupil).not.toHaveAttribute('transform');
+  await actor.evaluate(el => { el.style.display = ''; });
+  await expect(actor).toHaveAttribute('data-rig-active','');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(actor).not.toHaveAttribute('data-rig-active');
+  await expect(pupil).not.toHaveAttribute('transform');
+});
+
+test.describe('touch greeting', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test('the phone tap has a windup and settles without leaving a running spring', async ({page, request}) => {
+    await seed(page, request, false);
+    await page.addInitScript(() => { Math.random = () => .85; });
+    await page.clock.install();
+    await page.goto(base+'/app');
+    const button = page.locator('[data-folling-nook=greeting] button');
+    const actor = button.locator('.orbit-buddy');
+    const spring = actor.locator('.folling-spring');
+    const part = actor.locator('.folling-loose-part').first();
+    await expect(button).toHaveCSS('-webkit-tap-highlight-color','rgba(0, 0, 0, 0)');
+    await expect(actor).toHaveAttribute('data-rig-active', '');
+    await spring.evaluate(el => {
+      const history = [];
+      new MutationObserver(() => {
+        const t = el.transform.baseVal;
+        if (t.numberOfItems < 3) return;
+        history.push([t.getItem(0).matrix.f, t.getItem(2).matrix.d]);
+        el.dataset.testSpring = JSON.stringify(history);
+      }).observe(el, {attributes:true, attributeFilter:['transform']});
+    });
+    await part.evaluate(el => {
+      const history = [];
+      new MutationObserver(() => {
+        if (!el.transform.baseVal.numberOfItems) return;
+        history.push(el.transform.baseVal.getItem(0).angle);
+        el.dataset.testAngles = JSON.stringify(history);
+      }).observe(el, {attributes:true, attributeFilter:['transform']});
+    });
+    await button.tap();
+    await expect(button).toHaveAttribute('aria-pressed','true');
+    await page.clock.runFor(1600);
+    const frames = JSON.parse(await spring.getAttribute('data-test-spring'));
+    const windup = frames.findIndex(([y,scale]) => y >= 79.9 && scale < .97);
+    const airborne = frames.findIndex(([y]) => y < 77);
+    expect(windup).toBeGreaterThanOrEqual(0);
+    expect(airborne).toBeGreaterThan(windup);
+    expect(frames.at(-1)).toEqual([80,1]);
+    const angles = JSON.parse(await part.getAttribute('data-test-angles'));
+    // Native frame delivery can shift the sampled peak around one degree.
+    // Check visible movement in each direction, not an exact frame's amplitude.
+    expect(Math.max(...angles.map(Math.abs))).toBeGreaterThan(.65);
+    expect(Math.min(...angles)).toBeLessThan(-.05);
+    expect(Math.max(...angles)).toBeGreaterThan(.05);
+    expect(angles.at(-1)).toBe(0);
+    await page.clock.runFor(410);
+    expect(JSON.parse(await spring.getAttribute('data-test-spring'))).toHaveLength(frames.length);
+    expect(JSON.parse(await part.getAttribute('data-test-angles'))).toHaveLength(angles.length);
+    await expect(page.getByRole('status', {name:'Follings reply'})).toBeVisible();
+  });
 });

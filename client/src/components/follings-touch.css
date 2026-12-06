@@ -1,0 +1,44 @@
+/* A tap is a small performance in place, never a card or a second menu. */
+.folling-touch-performance { display:block; position:relative; transform-origin:50% 79%; }
+.folling-touch-motif {
+  display:none; position:absolute; width:43%; max-width:35px; height:auto; inset:5% -1% auto auto;
+  color:color-mix(in srgb,var(--paper-tint) 75%,currentColor); opacity:0; pointer-events:none;
+}
+.home-folling-chat[data-speech-turn] .home-folling-quote {
+  max-width:min(100%,25rem);
+  border-radius:1.22rem .72rem 1.22rem 1.22rem;
+  padding:.58rem .82rem .63rem;
+  background:linear-gradient(152deg,color-mix(in srgb,var(--speech-bg) 91%,var(--paper-tint)),var(--speech-bg) 65%);
+  box-shadow:0 6px 18px -12px color-mix(in srgb,var(--paper-tint) 50%,#093057),inset 0 1px #eef6ff23;
+}
+.home-folling-chat[data-speech-turn] .home-folling-quote strong { display:flex; align-items:center; gap:.38rem; }
+.folling-speech-mark { width:1.33rem; height:.8rem; flex:none; color:var(--speech-accent); }
+.home-folling-chat[data-speech-turn=aside] .home-folling-quote { border-radius:1.22rem .82rem 1.22rem 1.22rem; }
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :root:not([data-reduce-motion],[data-simple],[data-no-playful],[data-phone-keyboard]) {
+    .folling-touch-performance[data-touch-beat] .folling-touch-motif { display:block; animation:folling-drawn-hello 770ms 100ms both; }
+    .folling-touch-performance[data-touch-beat=hello] :is(.cast-right-hand,.cast-leaf,.cast-satchel,.cast-bookmark) {
+      transform-box:fill-box; transform-origin:30% 65%;
+    }
+    [data-folling-character=orbit] [data-touch-beat=hello] .cast-right-hand { animation:folling-wave-hand 680ms ease-in-out both; }
+    [data-folling-character=sprig] [data-touch-beat=hello] .cast-leaf { animation:folling-wave-hand 810ms ease-out both; }
+    [data-folling-character=pip] [data-touch-beat=hello] .cast-satchel { animation:folling-wave-hand 700ms ease-out both; }
+    [data-folling-character=stack] [data-touch-beat=hello] .cast-bookmark { animation:folling-wave-hand 730ms ease-out both; }
+    .home-folling-chat[data-speech-turn] .home-folling-quote { animation:folling-speech-unfold 315ms cubic-bezier(.15,.7,.3,1) both; }
+    .home-folling-chat[data-speech-turn=aside] .home-folling-quote { animation-delay:60ms; }
+  }
+}
+@keyframes folling-wave-hand { 28% { transform:rotate(-16deg) translateY(-1px); } 49% { transform:rotate(10deg); } 68% { transform:rotate(-6deg); } }
+@keyframes folling-drawn-hello {
+  0% { opacity:0; transform:translate(-2px,5px) scale(.7); }
+  34% { opacity:.82; transform:translate(1px,0) scale(1); }
+  65% { opacity:.7; }
+  100% { opacity:0; transform:translate(4px,-5px) scale(.94); }
+}
+@keyframes folling-speech-unfold {
+  from { opacity:.64; transform:translateY(4px) scale(.985); }
+  to { opacity:1; transform:none; }
+}
+@media (forced-colors:active) {
+  .home-folling-chat[data-speech-turn] .home-folling-quote { background:Canvas; color:CanvasText; box-shadow:none; }
+}
