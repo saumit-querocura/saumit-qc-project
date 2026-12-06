@@ -74,7 +74,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   const { route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, me, team, users, projects, views, connected } = useStore();
   const [quickAdd, setQuickAdd] = useState(null);
   const [eventDraft, setEventDraft] = useState(null);
-  const openEvent = useCallback((text = '') => { setQuickAdd(null); setEventDraft({ text, key: Date.now() }); setRoute({ view: 'events' }); }, [setRoute]);
+  const openEvent = useCallback((text = '', source = null) => { setQuickAdd(null); setEventDraft({ text, source, teamId: team.id }); setRoute({ view: 'events' }); }, [setRoute, team.id]);
   const [palette, setPalette] = useState(false);
   const paletteOpener = useRef(null);
   const navSequence = useRef(0);
@@ -200,8 +200,8 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   if (route.view === 'project' && projects[route.id] && projectTab === 'overview') body = <ProjectOverview project={projects[route.id]} onQuickAdd={openQuickAdd} />;
   else if (scope) body = <TasksView key={scope.key} scope={scope} defaultView={route.view === 'my' ? 'list' : 'board'} defaultGroup={route.view === 'my' || route.view === 'person' ? 'due' : 'status'} onQuickAdd={(p) => openQuickAdd({ ...scopePreset(route, me), ...p })} />;
   else if (route.view === 'inbox') body = <Inbox />;
-  else if (route.view === 'messages') body = <Messages drafts={chatDrafts.current} />;
-  else if (route.view === 'events') body = <Events draft={eventDraft} onDraftUsed={() => setEventDraft(null)} />;
+  else if (route.view === 'messages') body = <Messages drafts={chatDrafts.current} onQuickAdd={openQuickAdd} onEvent={openEvent} />;
+  else if (route.view === 'events') body = <Events key={team.id} draft={eventDraft?.teamId === team.id ? eventDraft : null} onDraftUsed={() => setEventDraft(null)} />;
   else if (route.view === 'files') body = <Files />;
   else if (route.view === 'notebooks') body = <Notebooks />;
   else if (route.view === 'team') body = <Team onQuickAdd={openQuickAdd} />;
@@ -266,7 +266,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       </main>
       {openTaskId && !focusTaskId && <TaskDrawer key={openTaskId} id={openTaskId} onClose={() => setOpenTaskId(null)} />}
       {focusTaskId && <FocusMode key={focusTaskId} id={focusTaskId} onClose={() => setFocusTaskId(null)} />}
-      {quickAdd && <QuickAdd preset={quickAdd} onClose={() => setQuickAdd(null)} onEvent={openEvent} />}
+      {quickAdd && (!quickAdd.source || quickAdd.teamId === team.id) && <QuickAdd preset={quickAdd} onClose={() => setQuickAdd(null)} onEvent={openEvent} />}
       {palette && <CommandPalette key={team.id} onClose={closeSearch} onQuickAdd={openQuickAdd} toggleTheme={toggleTheme} />}
       {projectModal && <ProjectModal project={projectModal.id ? projectModal : null} onClose={() => setProjectModal(null)} />}
       {shortcuts && <ShortcutsSheet onClose={() => setShortcuts(false)} />}

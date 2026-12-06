@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useRef } from 'react';
+import { MessageSourceNotice } from '../components/MessageSource.jsx';
 import { Icon } from '../components/ui.jsx';
 import { toTeamInstant } from '../smart-schedule.js';
 import './event-composer.css';
@@ -18,7 +19,7 @@ function formatWallTime(instant, timeZone) {
 }
 
 export function EventComposer({ event, canEdit, timeZone, people, me, smartText, updateSmartText, conflicts,
-  close, save, remove, respond, update, busy, saveError }) {
+  close, save, remove, respond, update, busy, saveError, messageSource, onCopyMessage }) {
   const heading = useRef(null);
   useEffect(() => {
     const trigger = document.activeElement;
@@ -28,7 +29,7 @@ export function EventComposer({ event, canEdit, timeZone, people, me, smartText,
       else document.querySelector('.events-schedule-trigger')?.focus({ preventScroll: true });
     };
   }, []);
-  const title = event.id ? canEdit ? 'Edit event' : 'Event details' : 'Schedule event';
+  const title = event.id ? canEdit ? 'Edit event' : 'Event details' : messageSource ? 'Schedule event from message' : 'Schedule event';
   const start = instantOf(event.starts_at, timeZone);
   const end = instantOf(event.ends_at, timeZone);
   const goodTime = start && end && end > start && event.ends_at > event.starts_at;
@@ -63,6 +64,7 @@ export function EventComposer({ event, canEdit, timeZone, people, me, smartText,
         </header>
         <div className="event-compose-body">
           <fieldset className="events-fields" disabled={!canEdit || busy}>
+            {messageSource && <MessageSourceNotice source={messageSource} onCopy={onCopyMessage} />}
             {!event.id && <div className="event-compose-smart">
               <label htmlFor="event-smart-draft"><Icon name="sparkle" size={16} /> Describe it naturally</label>
               <input id="event-smart-draft" aria-describedby="event-smart-hint" value={smartText} placeholder="Team sync tomorrow from 3pm to 4pm" onChange={(e) => updateSmartText(e.target.value)} />
@@ -89,7 +91,7 @@ export function EventComposer({ event, canEdit, timeZone, people, me, smartText,
                 <label className="event-compose-field">Details<textarea rows={3} maxLength={4000} placeholder="Agenda or notes for attendees" value={event.description} onChange={(e) => update({ description: e.target.value })} /></label>
               </div>
             </details>
-            <details className="event-compose-options" open={!canEdit || undefined}>
+            <details className="event-compose-options" open={Boolean(messageSource) || !canEdit || undefined}>
               <summary><Icon name="team" size={17} /><span><strong>People & reminders</strong><small>{attendees.length} invited · {reminders.length} {reminders.length === 1 ? 'reminder' : 'reminders'}</small></span><Icon name="down" size={15} /></summary>
               <div className="event-compose-options-body">
                 {canEdit && <fieldset className="event-compose-panel"><legend>Invite teammates</legend>
