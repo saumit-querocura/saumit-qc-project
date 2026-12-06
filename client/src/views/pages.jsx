@@ -410,7 +410,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
             </div>
             <div className="field-row">
               <label className="field">Name<input className="input" value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} /></label>
-              <label className="field">Job title<input className="input" value={profile.title} placeholder="e.g. Care coordinator" onChange={(e) => setProfile({ ...profile, title: e.target.value })} /></label>
+              <label className="field">Job title<input className="input" value={profile.title} placeholder="e.g. Accounts manager" onChange={(e) => setProfile({ ...profile, title: e.target.value })} /></label>
             </div>
             <div className="field">Avatar colour<Swatches value={profile.color} onChange={(color) => setProfile({ ...profile, color })} /></div>
             <div><button className="btn primary" onClick={() => updateMe(profile).then(() => toast('Profile saved', 'success')).catch(() => {})}>Save profile</button></div>

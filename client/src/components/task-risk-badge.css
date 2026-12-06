@@ -34,7 +34,10 @@
 .cal .ev.task-cal-event { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px; align-items: center; }
 .task-cal-event .task-cal-title { overflow: hidden; text-overflow: ellipsis; }
 .task-risk-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; margin-block: 7px 11px; }
-@media (forced-colors: active) { .task-risk-badge { border-color: CanvasText; } }
+/* Low pressure reads as plain muted text, so the coloured badges stand out when the risk is real */
+.task-risk-badge[data-risk-quiet] { --risk-bg: transparent; --risk-ink: var(--muted, #5a6483); padding-inline: 0; font-weight: 600; }
+:root[data-theme="dark"] .task-risk-badge[data-risk-quiet] { --risk-bg: transparent; --risk-ink: var(--muted, #97a3cb); }
+@media (forced-colors: active) { .task-risk-badge { border-color: CanvasText; } .task-risk-badge[data-risk-quiet] { border-color: transparent; } }
 /* Keep the score readable without making completed titles look active again. */
 .card.done:has(.task-risk-badge) { opacity: 1; }
 .mini-task:has(.task-risk-badge) { flex-wrap: wrap; }
