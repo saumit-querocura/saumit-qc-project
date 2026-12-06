@@ -1,6 +1,5 @@
 // Settings → Security: two-step sign-in, signed-in devices, and (for admins) the team's policy and audit log.
 import { useCallback, useEffect, useState } from 'react';
-import QRCode from 'qrcode';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
 import { timeAgo } from '../lib.js';
@@ -83,7 +82,7 @@ export function TwoFactorSetup({ onDone, onCancel }) {
   const run = async (fn) => { setBusy(true); setErr(''); try { await fn(); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
   const start = () => run(async () => {
     const s = await api('/me/2fa/setup', { method: 'POST', body: { password: pw } });
-    setSetup(s); setQr(await QRCode.toDataURL(s.otpauth, { margin: 1, width: 220 })); setStep('scan');
+    setSetup(s); setQr(await (await import('qrcode')).default.toDataURL(s.otpauth, { margin: 1, width: 220 })); // loaded only when setting up an authenticator app setStep('scan');
   });
   const enable = () => run(async () => { const r = await api('/me/2fa/enable', { method: 'POST', body: { code } }); setCodes(r.recovery_codes); setStep('codes'); });
   return (

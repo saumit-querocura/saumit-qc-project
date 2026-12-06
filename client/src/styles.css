@@ -2076,3 +2076,8 @@ h3.h4 { font-size: calc(14px * var(--fs, 1)); }
 @media(max-width:700px) { .events-calendar.events-view-day { grid-template-columns: minmax(0,1fr); } .events-calendar.events-view-work-week { grid-template-columns: repeat(5,minmax(100px,1fr)); } }
 
 .nb-prose pre code { color: inherit; }
+
+/* A screen loading for the first time: a calm shimmer where the content will be (rarely seen: screens are prefetched) */
+.view-loading { min-height: 40vh; margin: 28px; border-radius: 16px; background: linear-gradient(100deg, var(--surface-2) 30%, var(--surface) 50%, var(--surface-2) 70%) 0 0 / 300% 100%; }
+@media (prefers-reduced-motion: no-preference) { :root:not([data-reduce-motion]) .view-loading { animation: view-loading 1.4s ease-in-out infinite; } }
+@keyframes view-loading { to { background-position: -100% 0; } }
