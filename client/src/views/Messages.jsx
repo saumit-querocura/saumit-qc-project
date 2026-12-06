@@ -652,7 +652,7 @@ function Thread({ c, draft, saveDraft }) {
             (row?.querySelector('.thread-count') || row || unreadHeading.current || searchLauncher.current || scroller.current)?.focus({preventScroll:true});
           });
         }} />}
-      {historySearch && <ChatHistorySearch conversationId={c.id} teamId={teamId} title={title} users={users}
+      {historySearch && <ChatHistorySearch conversationId={c.id} teamId={teamId} title={title} users={users} memberIds={c.member_ids}
         isLoaded={id => messageIds.has(id)} onClose={() => {
           setHistorySearch(false);
           requestAnimationFrame(() => searchLauncher.current?.focus({ preventScroll:true }));

@@ -211,3 +211,10 @@
 .thread-inbox-list li strong { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .thread-inbox-list li span, .thread-unread-pill { white-space: nowrap; color: var(--text); background: var(--accent-soft); border: 1px solid var(--line-strong); border-radius: 100px; padding: 1px 7px; font-size: .82em; }
 .thread-count.has-unread { flex-wrap: wrap; border-color: var(--accent); }
+
+.ct-search-filter-tools { display: flex; flex: 1 0 100%; flex-wrap: wrap; gap: 8px; }
+.ct-search-filters { display: grid; flex: 1 0 100%; grid-template-columns: repeat(auto-fit,minmax(min(100%, 175px),1fr)); min-inline-size: 0; margin: 0; padding: 8px 10px 10px; gap: 10px; border: 1px solid var(--line); border-radius: 12px; }
+.ct-search-filters legend { color: var(--muted); padding-inline: 5px; font-size: .83em; }
+.ct-search-filters label { display: grid; gap: 4px; min-width: 0; font-size: .9em; }
+.ct-search-filters .input { width: 100%; min-width: 0; }
+.ct-search-filters p { grid-column: 1 / -1; margin: 0; }
