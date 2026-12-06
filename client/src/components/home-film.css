@@ -21,3 +21,11 @@
   .home-film[data-mark][data-ready] { opacity: .72; } /* the mark sits behind text on narrow screens: quieter there */
 }
 @media (prefers-reduced-motion: reduce) { .home-film { transition: none; } }
+
+/* Sign-in: the dark silk drifts behind the welcome panel; text and preview stay above it. */
+.ambient-film { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.ambient-film :is(video, img) { width: 100%; height: 100%; object-fit: cover; object-position: 75% 50%; opacity: .85; }
+.auth-art { position: relative; isolation: isolate; }
+.auth-art > :not(.ambient-film) { position: relative; z-index: 1; }
+.auth-art .ambient-film::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, color-mix(in srgb, var(--navy) 70%, transparent)); }
+:root[data-reduce-motion] .ambient-film video { display: none; }

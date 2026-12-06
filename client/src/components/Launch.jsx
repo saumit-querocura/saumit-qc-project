@@ -16,6 +16,11 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.19.1': [
+    ['star', 'Every page opens like Home: an open title, no heavy boxes. Inbox, Files, Notebooks, Events and My Day match'],
+    ['bolt', 'Agram touches where they help: a gradient New task button, a brand marker on the page you’re on, and the Agram film behind sign-in'],
+    ['check', 'Progress bars match everywhere: Agram blue while underway, teal when done. Calmer notices without glow'],
+  ],
   '2.19.0': [
     ['chat', 'Make a task or event from any message and it’s already filled in: a clean title, who it’s for, the date and time, and how urgent it is. Press Enter to create it'],
     ['plus', 'Home has one line for everything: type “Ask Rohan to send the invoice by Friday” or “Call with Kavya tomorrow 4pm” and it becomes a task or event as you type'],

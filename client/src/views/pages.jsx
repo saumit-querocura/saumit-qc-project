@@ -1,4 +1,5 @@
 import FoldlingDock from '../components/FoldlingDock.jsx';
+import { AmbientFilm } from '../components/HomeFilm.jsx';
 import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
@@ -873,6 +874,7 @@ export function Login() {
   return (
     <main className="auth">
       <div className="auth-art">
+        <AmbientFilm />
         <div className="auth-brand">
           {invite ? <TeamMark team={invite} size={40} /> : <img src="./logo.png" alt="" className="auth-logo" />}
           <div>{invite ? <><b>{invite.name}</b><small>{brand?.tagline || appName(brand)}</small></> : <Wordmark />}</div>
