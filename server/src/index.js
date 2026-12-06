@@ -526,6 +526,7 @@ app.get('/api/me/export', (req, res) => {
       reminders: all('SELECT task_id, remind_at, note, sent_at FROM reminders WHERE user_id = ?', a.id),
       my_day: all('SELECT task_id, day FROM my_day WHERE user_id = ? ORDER BY day', a.id),
       saved_views: all('SELECT name, config, shared, created_at FROM saved_views WHERE user_id = ?', a.id),
+      decision_trail: all('SELECT title, resolved, task_id, created_at FROM decision_marks WHERE owner_id = ? ORDER BY id', a.id),
       notifications: all('SELECT type, message, read, created_at FROM notifications WHERE user_id = ? ORDER BY id', a.id),
       files_uploaded: all('SELECT id, name, mime, size, created_at, task_id, message_id, page_id FROM attachments WHERE user_id = ?', a.id),
       notebooks_owned: notebooks,

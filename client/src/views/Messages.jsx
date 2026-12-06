@@ -13,6 +13,7 @@ import { startCall } from '../components/Calls.jsx';
 import { setFlag } from '../achievements.js';
 import { ChatWallpaperPicker, useChatWallpaper } from './ChatWallpaper.jsx';
 import ChatThreadPanel from './ChatThreadPanel.jsx';
+import { SaveDecision } from './DecisionTrail.jsx';
 import { useThreadUnread } from './ThreadUnread.jsx';
 import ChatHistorySearch from './ChatHistorySearch.jsx';
 import './messages.css';
@@ -191,6 +192,7 @@ function Thread({ c, draft, saveDraft }) {
   const searchLauncher = useRef(null);
   const [historySearch, setHistorySearch] = useState(false);
   const [threadRoot, setThreadRoot] = useState(null);
+  const [decision, setDecision] = useState(null);
   const [threadCounts, setThreadCounts] = useState({});
   const threadDrafts = useRef(new Map());
   const unreadThreads = useThreadUnread({conversationId:c.id,teamId,subscribe,connected});
@@ -579,7 +581,7 @@ function Thread({ c, draft, saveDraft }) {
             <MessageRow m={r.m} grouped={r.grouped && r.m.id !== unreadMessage} users={users} me={me}
               highlighted={r.m.id === highlighted} originalInView={r.m.reply && messageIds.has(r.m.reply.id)}
               onJumpReply={r.m.reply ? () => openOriginal(r.m.reply.id, r.m.id) : null}
-              onReact={(e) => react(r.m, e)} onTask={() => toTask(r.m)}
+              onReact={(e) => react(r.m, e)} onTask={() => toTask(r.m)} onDecision={() => setDecision({messageId:r.m.id})}
               threadCount={threadCounts[r.m.id] ?? r.m.thread_count ?? 0} threadUnread={threadUnreadById.get(r.m.id) || 0}
               onOpenThread={() => setThreadRoot(r.m.id)}
               onReply={() => { if (savingEdit) return; setEditError(''); changeReply(r.m); composer.current?.focus(); }}
@@ -637,6 +639,7 @@ function Thread({ c, draft, saveDraft }) {
       </footer>
       {threadRoot != null && <ChatThreadPanel key={threadRoot} rootId={threadRoot} conversationId={c.id} teamId={teamId}
         me={me} isAdmin={isAdmin} users={users} subscribe={subscribe} connected={connected} setCount={reportThreadCount} unread={threadUnreadById.get(threadRoot) || 0} onRead={unreadThreads.refresh}
+        onDecision={replyId=>setDecision({messageId:threadRoot,replyId})}
         draft={threadDrafts.current.get(threadRoot)} saveDraft={draft => {
           if (draft.text) threadDrafts.current.set(threadRoot, draft);
           else threadDrafts.current.delete(threadRoot);
@@ -648,6 +651,7 @@ function Thread({ c, draft, saveDraft }) {
             (row?.querySelector('.thread-count') || row || unreadHeading.current || searchLauncher.current || scroller.current)?.focus({preventScroll:true});
           });
         }} />}
+      {decision && <SaveDecision {...decision} teamId={teamId} onClose={()=>setDecision(null)} />}
       {historySearch && <ChatHistorySearch conversationId={c.id} teamId={teamId} title={title} users={users}
         isLoaded={id => messageIds.has(id)} onClose={() => {
           setHistorySearch(false);
@@ -683,7 +687,7 @@ function Thread({ c, draft, saveDraft }) {
   );
 }
 
-function MessageRow({ highlighted, originalInView, onJumpReply, m, grouped, users, me, onEdit, onDelete, canDelete, onReact, onTask, onReply, threadCount, threadUnread, onOpenThread, seen }) {
+function MessageRow({ highlighted, originalInView, onJumpReply, m, grouped, users, me, onEdit, onDelete, canDelete, onReact, onTask, onDecision, onReply, threadCount, threadUnread, onOpenThread, seen }) {
   const [picking, setPicking] = useState(false);
   const [phoneActions, setPhoneActions] = useState(false);
   const collapse = (callback) => {
@@ -739,6 +743,7 @@ function MessageRow({ highlighted, originalInView, onJumpReply, m, grouped, user
           <button title="React" onClick={() => setPicking(!picking)}>😊</button>
           {picking && <span className="react-pick" onMouseLeave={() => { if (!phoneActions) setPicking(false); }}>{EMOJI.map((e) => <button key={e} onClick={() => collapse(() => onReact(e))}>{e}</button>)}</span>}
         </span>
+        {m.kind === 'text' && <button aria-label="Track decision" title="Track decision" onClick={() => collapse(onDecision)}><Icon name="flag" size={14} /></button>}
         {m.kind === 'text' && <button title="Make this a task" onClick={() => collapse(onTask)}><Icon name="checklist" size={13} /></button>}
         {mine && m.kind === 'text' && <button title="Edit" onClick={() => collapse(onEdit)}><Icon name="edit" size={13} /></button>}
         {canDelete && <button title="Delete" onClick={() => collapse(onDelete)}><Icon name="trash" size={13} /></button>}

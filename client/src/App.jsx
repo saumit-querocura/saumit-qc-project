@@ -31,6 +31,7 @@ import Messages from './views/Messages.jsx';
 import Files from './views/Files.jsx';
 import Notebooks from './views/Notebooks.jsx';
 import Events from './views/Events.jsx';
+import DecisionTrail from './views/DecisionTrail.jsx';
 import { NeedsTwoFactor, VerifyEmail } from './components/Security.jsx';
 import { CallLayer } from './components/Calls.jsx';
 import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx';
@@ -176,6 +177,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
     saved: [views[route.id]?.name, views[route.id]?.shared ? 'Shared view' : 'Your saved view'],
     all: ['Team board', 'Every task across the team'],
     inbox: ['Inbox', 'Assignments, mentions and updates'],
+    decisions: ['Decision trail', 'Your private follow-up list'],
     achievements: ['Achievements', 'Your milestones and progress'],
     declined: ['Declined tasks', 'Assignments your team could not take'],
     archived: ['Archived tasks', 'Tasks kept for reference'],
@@ -200,6 +202,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   if (route.view === 'project' && projects[route.id] && projectTab === 'overview') body = <ProjectOverview project={projects[route.id]} onQuickAdd={openQuickAdd} />;
   else if (scope) body = <TasksView key={scope.key} scope={scope} defaultView={route.view === 'my' ? 'list' : 'board'} defaultGroup={route.view === 'my' || route.view === 'person' ? 'due' : 'status'} onQuickAdd={(p) => openQuickAdd({ ...scopePreset(route, me), ...p })} />;
   else if (route.view === 'inbox') body = <Inbox />;
+  else if (route.view === 'decisions') body = <DecisionTrail key={team.id} />;
   else if (route.view === 'messages') body = <Messages drafts={chatDrafts.current} />;
   else if (route.view === 'events') body = <Events draft={eventDraft} onDraftUsed={() => setEventDraft(null)} />;
   else if (route.view === 'files') body = <Files />;
