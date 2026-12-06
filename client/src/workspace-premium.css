@@ -24,13 +24,69 @@
   }
 }
 
-/* ---- 2. Phone chat: the actions button sits beside its message, not on a line of its own ------------- */
+/* ---- 2. Phone chat: reserve a thumb-sized action lane; the tools open on their own row. ------------- */
 @media (max-width: 820px) {
-  .workspace-shell .msg { flex-wrap: nowrap; }
-  .workspace-shell .msg .msg-main { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 28px - 44px - 16px); }
-  .workspace-shell .msg .phone-msg-more { align-self: flex-end; width: 36px; height: 44px; margin-inline-start: -4px; color: color-mix(in srgb, var(--muted) 70%, transparent); }
-  .workspace-shell .msg.mine .phone-msg-more { order: -1; margin-inline: 0 -4px; }
-  .workspace-shell .msg .phone-msg-more[aria-expanded=true] { color: var(--accent); }
+  .workspace-shell .chat-studio .ct-body .msg[data-chat-message] {
+    display: grid;
+    grid-template-columns: 28px minmax(0, max-content) 44px minmax(0, 1fr);
+    grid-template-areas: "avatar message more ." ". actions actions actions";
+    justify-content: start;
+    align-items: end;
+    column-gap: 4px;
+    row-gap: 0;
+  }
+  .workspace-shell .chat-studio .ct-body .msg.mine[data-chat-message] {
+    grid-template-columns: minmax(0, 1fr) 44px minmax(0, max-content);
+    grid-template-areas: ". more message" "actions actions actions";
+    justify-content: end;
+  }
+  .workspace-shell .chat-studio .msg[data-chat-message] .msg-av { grid-area: avatar; }
+  .workspace-shell .chat-studio .msg[data-chat-message] .msg-main { grid-area: message; max-width: 100%; }
+  .workspace-shell .chat-studio .msg .phone-msg-more {
+    grid-area: more;
+    width: 44px;
+    height: 44px;
+    color: var(--chat-subtle);
+    margin: 0;
+  }
+  .workspace-shell .chat-studio .msg .phone-msg-more[aria-expanded=true] {
+    color: var(--chat-action);
+    background: var(--chat-wash);
+  }
+  .workspace-shell .chat-studio .msg .phone-actions-open {
+    grid-area: actions;
+    justify-self: start;
+    max-width: 100%;
+    min-width: 0;
+    margin-block-start: 4px;
+    padding: 2px;
+    border: 1px solid var(--app-rule);
+    border-radius: 8px;
+    background: var(--chat-paper);
+  }
+  .workspace-shell .chat-studio .msg.mine .phone-actions-open { justify-self: end; }
+  .workspace-shell .chat-studio .phone-actions-open button {
+    flex: 0 0 44px;
+    color: var(--chat-subtle);
+  }
+  .workspace-shell .chat-studio :is(.phone-msg-more, .phone-actions-open button):focus-visible {
+    outline: 2px solid var(--chat-action);
+    outline-offset: -2px;
+  }
+  .workspace-shell .chat-studio .ct-compose-controls {
+    background: var(--chat-wash);
+    border: 1px solid var(--app-rule);
+    border-radius: 10px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .workspace-shell .chat-studio .ct-compose-controls textarea:not(:focus) { border-color: transparent; }
+  .workspace-shell .chat-studio .ct-compose-controls textarea { background: transparent; }
+}
+@media (forced-colors: active) {
+  .workspace-shell .chat-studio .ct-compose-controls,
+  .workspace-shell .chat-studio .msg .phone-actions-open { border-color: CanvasText; }
+  .workspace-shell .chat-studio :is(.phone-msg-more, .phone-actions-open button):focus-visible { outline-color: Highlight; }
 }
 
 /* ---- 3. Phone task lists are lists, not squeezed tables ------------------------------------------------
