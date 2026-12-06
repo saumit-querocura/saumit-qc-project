@@ -482,6 +482,7 @@ app.delete('/api/me', async (req, res) => {
     inTeam(t.id, () => {
       if (t.action === 'delete_team') { destroyCurrentTeam(); return; }
       if (erase) {
+        db.prepare('DELETE FROM chat_thread_replies WHERE user_id = ?').run(a.id);
         db.prepare('DELETE FROM messages WHERE user_id = ?').run(a.id);
         db.prepare('DELETE FROM attachments WHERE user_id = ?').run(a.id);
         sweepFiles();
@@ -519,6 +520,8 @@ app.get('/api/me/export', (req, res) => {
       tasks: myTasks,
       comments: all('SELECT c.id, c.task_id, t.title task_title, c.body, c.created_at FROM comments c LEFT JOIN tasks t ON t.id = c.task_id WHERE c.user_id = ? ORDER BY c.id', a.id),
       messages_sent: all('SELECT id, conversation_id, kind, body, created_at, edited_at FROM messages WHERE user_id = ? ORDER BY id', a.id),
+      chat_thread_replies_sent: all(`SELECT r.id, r.root_id, m.conversation_id, r.body, r.created_at, r.edited_at
+        FROM chat_thread_replies r JOIN messages m ON m.id = r.root_id WHERE r.user_id = ? ORDER BY r.id`, a.id),
       time_logged: all('SELECT task_id, started_at, ended_at, note FROM time_entries WHERE user_id = ? ORDER BY id', a.id),
       reminders: all('SELECT task_id, remind_at, note, sent_at FROM reminders WHERE user_id = ?', a.id),
       my_day: all('SELECT task_id, day FROM my_day WHERE user_id = ? ORDER BY day', a.id),

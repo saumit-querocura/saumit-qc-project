@@ -24,10 +24,25 @@ import { getLang, languages, setLang } from '../i18n.js';
 import { ACHIEVEMENTS, personalStats, setSound, soundOn, unlockedIds, chime } from '../achievements.js';
 import { SettingsPlans } from './Plans.jsx';
 import './settings-page.css';
+import './inbox.css';
 
 // ---------------------------------------------------------------------------
-const NOTIF_TONE = { assigned: 'violet', mention: 'blue', comment: 'blue', status: 'teal', unblocked: 'teal', digest: 'navy', nudge: 'amber', accepted: 'teal', declined: 'coral', test: 'navy' };
-const NOTIF_ICON = { assigned: 'user', mention: 'comment', comment: 'comment', status: 'check', unblocked: 'link', digest: 'activity', nudge: 'bolt', accepted: 'check', declined: 'close', test: 'inbox' };
+const NOTICE_KIND = {
+  assigned: ['Assignment','user'], accepted: ['Accepted','check'], declined: ['Declined','close'],
+  nudge: ['Nudge','bolt'], mention: ['Mention','chat'], comment: ['Comment','chat'],
+  status: ['Task update','check'], deadline:['Deadline changed','calendar'], event:['Event invitation','calendar'], notebook:['Shared page','file'], unblocked: ['Unblocked','link'], digest: ['Brief','activity'],
+  summary: ['Brief','activity'], reminder: ['Reminder','calendar'], message: ['Message','chat'],
+  test: ['Test','inbox'],
+};
+const NOTICE_FILTERS = [
+  ['all','All'], ['unread','Unread'], ['tasks','Tasks'], ['mentions','Mentions'],
+  ['reminders','Events & reminders'], ['briefs','Briefs'],
+];
+const NOTICE_TYPES = {
+  tasks:['assigned','accepted','declined','nudge','status','unblocked','deadline'],
+  mentions:['mention'], reminders:['reminder','event'], briefs:['digest','summary'],
+};
+const noticeMatches = (n,k) => k === 'all' || (k === 'unread' ? !n.read : NOTICE_TYPES[k]?.includes(n.type));
 
 function dayLabel(iso) {
   const d = new Date(iso); const today = new Date(); const y = new Date(); y.setDate(today.getDate() - 1);
@@ -37,82 +52,111 @@ function dayLabel(iso) {
   return 'Older';
 }
 
+function inboxTarget(n,tasks) {
+  const match = /^(chat|page|event):([1-9]\d*)$/.exec(n.link || '');
+  const id = match && Number(match[2]);
+  if (match && Number.isSafeInteger(id)) {
+    if (match[1] === 'chat') return { label:'Open chat',route:{view:'messages',id} };
+    if (match[1] === 'page') return { label:'Open page',route:{view:'notebooks',page:id} };
+    return { label:'Open event',route:{view:'events',id} };
+  }
+  if (n.task_id && tasks[n.task_id]) return { label:'Open task',task:n.task_id };
+  if (n.type === 'digest' || n.type === 'summary') return { label:'Open brief',route:{view:'digest'} };
+  return null;
+}
+
 export function Inbox() {
   const { notifications, loadNotifications, markRead, users, setOpenTaskId, tasks, setRoute, me, acceptTask, deleteNotification, clearNotifications } = useStore();
   const [filter, setFilter] = useState('all');
-  useEffect(() => { loadNotifications().catch(() => {}); }, [loadNotifications]);
-  if (!notifications) return <div className="content"><div className="skeleton-list">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" />)}</div></div>;
-  const list = notifications.filter((n) => filter === 'all' || (filter === 'unread' ? !n.read : filter === 'assigned' ? ['assigned', 'accepted', 'declined', 'nudge'].includes(n.type) : n.type === filter));
+  const [failed, setFailed] = useState(false);
+  const [running, setRunning] = useState(null);
+  const reload = () => { setFailed(false); loadNotifications().catch(() => setFailed(true)); };
+  useEffect(() => { let active = true; loadNotifications().catch(() => { if (active) setFailed(true); }); return () => { active=false; }; }, [loadNotifications]);
+  const run = async (id, fn) => {
+    if (running != null) return;
+    setRunning(id);
+    try { await fn(); } catch { /* Store shows the request error, leaving the row unchanged. */ } finally { setRunning(null); }
+  };
+  if (!notifications) return <div className="content">
+    {failed ? <div className="soft-panel empty-art"><b>Could not load your Inbox</b><button className="btn" onClick={reload}>Try again</button></div> :
+      <div className="skeleton-list" role="status" aria-label="Loading your Inbox">{[0,1,2,3].map(i=><div key={i} className="skeleton" />)}</div>}
+  </div>;
+
+  const list = notifications.filter(n=>noticeMatches(n,filter));
   const groups = [];
   for (const n of list) {
     const label = dayLabel(n.created_at);
-    if (!groups.length || groups.at(-1).label !== label) groups.push({ label, items: [] });
+    if (!groups.length || groups.at(-1).label !== label) groups.push({label,items:[]});
     groups.at(-1).items.push(n);
   }
-  const unread = notifications.filter((n) => !n.read).length;
-  const open = (n) => {
-    if (!n.read) markRead([n.id]);
-    if (n.link?.startsWith('chat:')) setRoute({ view: 'messages', id: Number(n.link.slice(5)) });
-    else if (n.link?.startsWith('page:')) setRoute({ view: 'notebooks', page: Number(n.link.slice(5)) });
-    else if (n.link?.startsWith('event:')) setRoute({ view: 'events' });
-    else if (n.task_id && tasks[n.task_id]) setOpenTaskId(n.task_id);
-    else if (n.type === 'digest') setRoute({ view: 'digest' });
+  const unread = notifications.filter(n=>!n.read).length;
+  const open = (n,target) => {
+    if (!n.read) markRead([n.id]).catch(() => {});
+    if (target.task) setOpenTaskId(target.task);
+    else setRoute(target.route);
   };
-  return (
-    <div className="content inbox">
-      <div className="inbox-head">
-        <div className="seg">
-          {[['all', 'All'], ['unread', `Unread${unread ? ` · ${unread}` : ''}`], ['assigned', 'Assignments'], ['mention', 'Mentions'], ['digest', 'Briefs']].map(([k, l]) => (
-            <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>
-          ))}
-        </div>
-        <span style={{ flex: 1 }} />
-        <button className="btn sm" onClick={() => markRead()} disabled={!unread}><Icon name="check" size={13} /> Mark all read</button>
-        <button className="btn sm ghost danger" disabled={!notifications.length} onClick={async () => { if (await confirmDelete({ title: 'Clear your whole Inbox?', what: `${notifications.length} notification${notifications.length === 1 ? '' : 's'}`, removes: ['Every notification in your Inbox (only yours: tasks are not affected)'], confirmLabel: 'Clear Inbox', backupNote: false })) clearNotifications().catch(() => {}); }}><Icon name="trash" size={13} /> Clear all</button>
+  return <div className="content inbox inbox-polished">
+    <section className="inbox-overview" aria-label="Inbox overview">
+      <div className="inbox-summary">
+        <span className="inbox-summary-icon" aria-hidden="true"><Icon name="inbox" size={21} /></span>
+        <div><strong>{unread === 0 ? 'You’re caught up' : `${unread} unread ${unread === 1 ? 'update' : 'updates'}`}</strong>
+          <small>Assignments, mentions and reminders in this workspace.</small></div>
       </div>
-      {groups.map((g) => (
-        <section key={g.label} className="inbox-group">
-          <h5>{g.label}</h5>
-          <div className="soft-panel inbox-list">
-            {g.items.map((n) => {
-              const task = tasks[n.task_id];
-              const pending = n.type === 'assigned' && task && task.status !== 'done' && task.assignments?.find((a) => a.user_id === me.id)?.state === 'pending';
-              const actor = users[n.actor_id];
-              return (
-                <div key={n.id} className={`notif ${n.read ? '' : 'unread'}`} onClick={() => open(n)}>
-                  <span className="notif-avatar">
-                    {actor ? <Avatar user={actor} size={36} /> : <span className="avatar" style={{ width: 36, height: 36, background: 'var(--navy)', color: 'var(--mint)' }}><Icon name="activity" size={17} /></span>}
-                    <i className={`notif-badge ${NOTIF_TONE[n.type] || 'navy'}`}><Icon name={NOTIF_ICON[n.type] || 'inbox'} size={10} stroke={2.6} /></i>
-                  </span>
-                  <div className="msg">
-                    <span>{n.message}</span>
-                    <small>{timeAgo(n.created_at)}{task ? ` · ${task.status === 'done' ? 'done' : 'open'}` : ''}</small>
-                  </div>
-                  {pending && (
-                    <span className="notif-actions" onClick={(e) => e.stopPropagation()}>
-                      <button className="btn sm primary" onClick={() => { markRead([n.id]); acceptTask(task.id).catch(() => {}); }}><Icon name="check" size={12} /> Accept</button>
-                      <button className="btn sm" onClick={() => open(n)}>View</button>
-                    </span>
-                  )}
-                  {!n.read && <i className="unread-dot" />}
-                  <button className="icon-btn n-del" title="Delete this notification" aria-label="Delete this notification" onClick={(e) => { e.stopPropagation(); deleteNotification(n.id).catch(() => {}); }}><Icon name="trash" size={13} /></button>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      ))}
-      <FoldlingDock id="inbox-landing" />
-      {!list.length && (
-        <div className="soft-panel empty-art">
-          <span className="zero-art orbit-buddy-fallback"><Icon name="inbox" size={30} /></span>
-          <OrbitBuddy className="orbit-buddy-mobile" kind="mail" />
-          <b>{filter === 'unread' ? "You're all caught up" : 'Nothing here yet'}</b>
-          <span>When someone assigns you a task, mentions you or nudges you, it shows up here.</span>
-        </div>
-      )}
+      <div className="inbox-bulk">
+        <button className="btn sm" disabled={!unread || running != null} onClick={()=>run('all',()=>markRead())}>
+          <Icon name="check" size={14} /> Mark all read
+        </button>
+        <button className="btn sm ghost" disabled={!notifications.length || running != null} onClick={() => run('clear',async()=>{
+          if (await confirmDelete({title:'Clear your whole Inbox?',what:'Your Inbox notifications',removes:['Every notification in your Inbox (only yours: tasks are not affected)'],confirmLabel:'Clear Inbox',backupNote:false})) await clearNotifications();
+        })}><Icon name="trash" size={14} /> Clear all</button>
+      </div>
+    </section>
+    <div className="inbox-filters" role="group" aria-label="Filter notifications">
+      {NOTICE_FILTERS.map(([key,label])=><button className="inbox-filter" key={key} type="button" aria-pressed={filter===key} onClick={()=>setFilter(key)}>
+        {label}{key==='unread' && unread>0 && <span>{unread}</span>}
+      </button>)}
     </div>
-  );
+    {groups.map(g=><section key={g.label} className="inbox-group inbox-section" aria-label={g.label}>
+      <h5>{g.label}</h5>
+      <ul className="inbox-notices">
+        {g.items.map(n=>{
+          const task=tasks[n.task_id], actor=users[n.actor_id];
+          const pending=n.type==='assigned' && task && task.status!=='done' && task.assignments?.some(a=>a.user_id===me.id && a.state==='pending');
+          const target=inboxTarget(n,tasks);
+          const [kind,icon]=NOTICE_KIND[n.type] || ['Update','inbox'];
+          const stamp=new Date(n.created_at);
+          return <li className={`inbox-notice ${!n.read ? 'is-unread' : ''}`} key={n.id}>
+            <span className="inbox-notice-icon" aria-hidden="true">{actor ? <Avatar user={actor} size={34} /> : <Icon name={icon} size={18} />}</span>
+            <div className="inbox-notice-text">
+              <div className="inbox-notice-meta"><span className="inbox-kind">{kind}</span>
+                {!n.read && <span className="inbox-new">Unread</span>}
+                <time dateTime={n.created_at} title={stamp.toLocaleString()}>{timeAgo(n.created_at)}</time>
+              </div>
+              <p>{n.message}</p>
+              {task?.status==='done' && <small className="inbox-notice-done">Completed task</small>}
+            </div>
+            <div className="inbox-notice-actions">
+              {pending && <button className="btn primary sm" disabled={running!=null} onClick={()=>run(n.id,async()=>{
+                await acceptTask(task.id);
+                if (!n.read) await markRead([n.id]);
+              })}>Accept task</button>}
+              {target && <button className="btn sm" onClick={()=>open(n,target)}>{target.label}<Icon name="chevron" size={13} /></button>}
+              {!n.read && <button className="icon-btn" title="Mark as read" aria-label="Mark as read" disabled={running!=null} onClick={()=>run(n.id,()=>markRead([n.id]))}><Icon name="check" size={16} /></button>}
+              <button className="icon-btn" title="Delete notification" aria-label="Delete notification" disabled={running!=null} onClick={()=>run(n.id,()=>deleteNotification(n.id))}><Icon name="trash" size={15} /></button>
+            </div>
+          </li>;
+        })}
+      </ul>
+    </section>)}
+    <FoldlingDock id="inbox-landing" />
+    {!list.length && <div className="soft-panel empty-art">
+      <span className="zero-art orbit-buddy-fallback"><Icon name="inbox" size={30} /></span>
+      <OrbitBuddy className="orbit-buddy-mobile" kind="mail" />
+      <b>{filter==='unread' ? "You're all caught up" : filter==='all' ? 'Nothing here yet' : 'No updates in this filter'}</b>
+      <span>{filter==='all' ? 'Assignments, mentions and reminders will appear here.' : 'Other updates stay in your Inbox.'}</span>
+      {filter!=='all' && <button className="btn sm" onClick={()=>setFilter('all')}>Show all updates</button>}
+    </div>}
+  </div>;
 }
 
 // ---------------------------------------------------------------------------

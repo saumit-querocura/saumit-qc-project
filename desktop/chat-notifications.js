@@ -40,9 +40,11 @@ function createChatNotifications({ Notification, icon, deliver, focus, clock = D
     if (previous?.message_id === alert.message_id) return true;
     if (previous) remove(key,previous);
     const team = short(alert.team_name,80), sender = short(alert.sender,75) || 'New message';
+    const chat = short(alert.conversation,64);
+    const preview = short(alert.preview,200) || 'New chat message';
     const n = new Notification({
       title: team ? `${sender} · ${team}` : sender,
-      body: short(alert.preview,200) || 'New chat message',
+      body: chat ? `${preview}\nIn ${chat}` : preview,
       icon, hasReply:true, replyPlaceholder:'Write a reply…',
       actions:[{ type:'button', text:'Open chat' }],
       groupId:'agram-chat',

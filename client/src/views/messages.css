@@ -91,3 +91,123 @@
   }
   .workspace-shell .chat-thread .bubble a { color: LinkText; }
 }
+
+/* Chat flow controls use the solid chat palette over every wallpaper. */
+.chat-clear-query,.desktop-unread-toggle,.ct-jump-latest {
+  color:var(--chat-ink, var(--text)); font:inherit; cursor:pointer;
+}
+.chat-clear-query {
+  display:grid; place-items:center; flex:none; border:0; background:transparent;
+  border-radius:.45rem; min-width:30px; min-height:32px; padding:0;
+}
+.desktop-unread-toggle {
+  display:block; width:fit-content; max-width:100%; margin:.45rem .75rem 0; border:1px solid var(--chat-edge);
+  border-radius:.65rem; background:var(--chat-paper); min-height:34px; padding:.2rem .65rem;
+  font-size:.78rem; font-weight:700; text-align:start;
+}
+.desktop-unread-toggle[aria-pressed=true] { box-shadow:inset 0 -2px var(--accent); }
+.chat-draft-label { color:var(--chat-action); font-weight:750; }
+.chat-thread .wp-thread-canvas { position:relative; }
+.ct-unread-mark {
+  display:flex; align-items:center; gap:.5em; flex:none;
+  margin:.35rem 0; font-size:calc(.75rem * var(--fs,1)); font-weight:750;
+}
+.ct-unread-mark::before,.ct-unread-mark::after { content:''; height:1px; flex:1 1 .5rem; background:var(--chat-edge); }
+.ct-unread-mark span,.ct-jump-latest {
+  color:var(--chat-ink); background:var(--chat-paper); border:1px solid var(--chat-edge);
+  border-radius:1rem; padding:.3rem .62rem; text-align:center;
+}
+.ct-jump-controls {
+  position:absolute; inset:auto .7rem .55rem .7rem; z-index:1;
+  display:flex; flex-wrap:wrap; gap:.35rem; justify-content:flex-end; pointer-events:none;
+}
+.ct-jump-latest {
+  display:inline-flex; align-items:center; gap:.4rem; min-height:44px; max-width:100%;
+  font-size:.8rem; font-weight:750; pointer-events:auto;
+}
+.ct-jump-to-end svg { rotate:90deg; flex:none; }
+.workspace-shell .chat-thread .reply-jump {
+  appearance:none; width:100%; min-height:28px; text-align:start; cursor:pointer; font-family:inherit;
+  border-block:0; border-inline-end:0;
+}
+.workspace-shell .chat-thread .reply-jump:hover { color:var(--chat-action); text-decoration:underline; }
+.chat-jump-target .bubble { outline:2px solid var(--chat-action); outline-offset:2px; }
+@media(max-width:820px) {
+  .desktop-unread-toggle { display:none; }
+  .chat-clear-query { min-width:44px; min-height:44px; margin-inline-end:-6px; }
+  .workspace-shell .chat-thread .reply-jump { min-height:44px; }
+}
+@media(forced-colors:active) {
+  .ct-unread-mark span,.ct-jump-latest,.desktop-unread-toggle,.workspace-shell .chat-thread .reply-jump {
+    background:Canvas; color:CanvasText; border:1px solid CanvasText;
+  }
+  .chat-jump-target .bubble,.desktop-unread-toggle[aria-pressed=true] { outline:2px solid Highlight; }
+}
+
+.ct-quote-sender { display:flex; align-items:center; gap:.6rem; margin-block-end:.65rem; overflow-wrap:anywhere; }
+.ct-quote-body {
+  white-space:pre-wrap; overflow-wrap:anywhere; max-height:min(44vh,22rem); overflow:auto;
+  padding:.75rem; color:var(--text); background:var(--surface-2); border:1px solid var(--line); border-radius:.65rem;
+}
+.ct-quote-body a { color:var(--accent); text-decoration:underline; }
+@media(forced-colors:active) {
+  .ct-quote-body { background:Canvas; color:CanvasText; border-color:CanvasText; }
+  .ct-quote-body a { color:LinkText; }
+}
+
+/* Search is separate from the transcript: browsing hits never moves the chat. */
+.ct-search-launch { flex-shrink: 0; }
+.ct-search-modal .modal-b { display: grid; gap: 12px; }
+.ct-search-scope, .ct-search-status { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.ct-search-status:empty { display: none; }
+.ct-search-form { display: flex; flex-wrap: wrap; gap: 8px; }
+.ct-search-form .input { flex: 1 1 150px; min-width: 0; }
+.ct-search-results, .ct-search-context { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.ct-search-results:empty, .ct-search-context:empty { display: none; }
+.ct-search-results button, .ct-search-context li {
+  display: grid; gap: 4px; width: 100%; text-align: start; padding: 9px 12px; color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; overflow-wrap: anywhere;
+}
+.ct-search-results button:hover, .ct-search-results button:focus-visible, .ct-search-context .matched { border-color: currentColor; }
+.ct-search-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 12px; }
+.ct-search-meta time { font-size: .8em; color: var(--muted); }
+.ct-search-results mark { color: inherit; background: transparent; font-weight: 800; text-decoration: underline; }
+.ct-search-context li > span:last-child { white-space: pre-wrap; }
+.ct-search-context-heading { margin: 0; font-size: 1rem; }
+
+/* Side discussions stay visually distinct from quoted replies in the main chat. */
+.thread-count { display: flex; align-items: center; gap: 6px; min-height: 36px; width: fit-content; margin-block: 4px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font-weight: 700; }
+.thread-count:hover, .thread-count:focus-visible { border-color: var(--accent); }
+.chat-thread-panel .modal { max-height: min(86dvh, 780px); }
+.chat-thread-panel .modal-b { align-content: start; }
+.thread-origin, .thread-replies > li { padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--text); }
+.thread-origin { border-inline-start: 3px solid var(--accent); }
+.thread-origin p, .thread-replies p { margin: 8px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.thread-meta, .thread-reply-actions, .thread-list-heading, .thread-editing { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.thread-meta strong { overflow-wrap: anywhere; min-width: 0; }
+.thread-meta time { margin-inline-start: auto; color: var(--muted); font-size: .8em; }
+.thread-list-heading, .thread-editing { justify-content: space-between; }
+.thread-replies { display: grid; gap: 10px; list-style: none; padding: 0; margin: 0; }
+.thread-reply-actions { margin-top: 6px; }
+.thread-notice { margin: 0; color: var(--text); }
+.thread-notice:empty { height: 1px; position: absolute; overflow: hidden; }
+.thread-compose { display: grid; gap: 6px; width: 100%; }
+.thread-compose label { color: var(--text); font-weight: 650; }
+.thread-compose textarea { width: 100%; min-height: 50px; max-height: 22dvh; resize: vertical; }
+.thread-compose > button { justify-self: end; }
+@media (max-width: 600px) {
+  .thread-count { min-height: 44px; }
+  .chat-thread-panel .modal-b { padding: 12px; }
+  .chat-thread-panel .modal-f { padding: 10px 12px; }
+}
+
+.thread-inbox { flex: 0 0 auto; border-block-end: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.thread-inbox-toggle { width: 100%; min-height: 42px; padding: 7px 14px; display: flex; gap: 8px; align-items: center; text-align: start; border: none; background: var(--surface-2); color: var(--text); font-weight: 750; }
+.thread-inbox-toggle > svg:last-child { margin-inline-start: auto; }
+.thread-inbox-toggle[aria-expanded="true"] > svg:last-child { transform: rotate(90deg); }
+.thread-inbox-list { max-height: min(28vh, 240px); overflow: auto; padding: 4px 12px 10px; }
+.thread-inbox-list ul { list-style: none; padding: 0; margin: 0; }
+.thread-inbox-list li button { width: 100%; min-height: 44px; display: flex; gap: 9px; align-items: center; justify-content: space-between; text-align: start; color: var(--text); border: 0; border-block-end: 1px solid var(--line); background: var(--surface); }
+.thread-inbox-list li strong { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.thread-inbox-list li span, .thread-unread-pill { white-space: nowrap; color: var(--text); background: var(--accent-soft); border: 1px solid var(--line-strong); border-radius: 100px; padding: 1px 7px; font-size: .82em; }
+.thread-count.has-unread { flex-wrap: wrap; border-color: var(--accent); }

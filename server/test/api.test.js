@@ -911,6 +911,14 @@ test('people can delete their own account (and teams only they belong to)', asyn
   await call('gina', 'POST', '/tasks', { title: 'Gina secret plan' }, solo);
   const dm = (await call('gina', 'POST', '/conversations', { user_ids: [ids.ada] })).data;
   await call('gina', 'POST', `/conversations/${dm.id}/messages`, { body: 'gina was here' });
+  const everyone = (await call('ada', 'GET', '/conversations')).data.find(c => c.kind === 'team');
+  const original = (await call('ada', 'POST', `/conversations/${everyone.id}/messages`, { body: 'Team message that remains' })).data;
+  const thread = `/conversations/${everyone.id}/threads/${original.id}`;
+  assert.equal((await call('gina', 'POST', thread, { body:'Gina’s thread reply', client_key:'gina-test-1' })).status, 201);
+  assert.equal((await call('ada', 'POST', thread, { body:'A teammate reply', client_key:'ada-test-1' })).status, 201);
+  const exported = (await call('gina','GET','/me/export',undefined,null)).data.teams.flatMap(t => t.chat_thread_replies_sent);
+  assert.deepEqual(exported.map(r => r.body), ['Gina’s thread reply']);
+  assert.equal(exported[0].client_key, undefined);
   const plan = (await call('gina', 'GET', '/me/deletion', undefined, null)).data.teams;
   assert.deepEqual(plan.map((t) => [t.name, t.action]).sort(), [['Clinic Crew', 'leave'], ['Gina Solo', 'delete_team']]);
   assert.equal((await call('gina', 'DELETE', '/me', { password: 'wrong' }, null)).status, 403);
@@ -919,6 +927,7 @@ test('people can delete their own account (and teams only they belong to)', asyn
   assert.equal((await call(null, 'POST', '/auth/login', { email: 'gina@x.com', password: 'mango river lantern' }, null)).status, 401, 'account gone');
   assert.ok(!fs.existsSync(path.join(dataDir, 'teams', `${solo}.db`)), 'her solo team is erased');
   assert.equal((await call('ada', 'GET', `/conversations/${dm.id}/messages`)).data.length, 0, 'her messages are erased');
+  assert.deepEqual((await call('ada', 'GET', thread)).data.replies.map(r => r.body), ['A teammate reply']);
   assert.ok(!(await call('ada', 'GET', '/bootstrap')).data.users.some((u) => u.name === 'Gina Gone'));
   // The only admin of a team with other people must hand over first
   const z = await call(null, 'POST', '/auth/register', { name: 'Zoe Boss', email: 'zoe@x.com', password: 'mango river lantern' });

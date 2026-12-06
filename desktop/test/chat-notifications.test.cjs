@@ -65,3 +65,11 @@ test('a failed reply shows a Windows status with an explicit Open chat action',(
   shown[1].emit('click');
   assert.deepEqual(actions[1],{kind:'open',scope,team_id:17,conversation_id:22});
 });
+
+test('Windows shows group context without changing the message or its native actions',()=>{
+  const {controller,shown}=fixture();
+  controller.show({...alert,conversation:'  Launch\nteam  '});
+  assert.equal(shown[0].options.body,'First line second line\nIn Launch team');
+  assert.equal(shown[0].options.hasReply,true);
+  assert.equal(shown[0].options.actions[0].text,'Open chat');
+});

@@ -26,6 +26,7 @@ public final class NativeNotificationSmoke extends Instrumentation {
                 .edit().putString("binding", "fixture").commit();
             Map<String, String> data = new HashMap<>();
             data.put("kind", "message");
+            data.put("body", "Private text must not appear on the Android card.");
             data.put("team_id", "42");
             data.put("conversation_id", "17");
             data.put("tag", "native-msg");
@@ -45,6 +46,9 @@ public final class NativeNotificationSmoke extends Instrumentation {
                 throw new AssertionError("Android did not attribute the notification to Agram");
             Notification show = alert.getNotification();
             if (!"messages".equals(show.getChannelId()) || show.actions.length != 1
+                    || !Notification.CATEGORY_MESSAGE.equals(show.category)
+                    || show.visibility != Notification.VISIBILITY_PRIVATE
+                    || !"A conversation has an update.".contentEquals(show.extras.getCharSequence(Notification.EXTRA_TEXT))
                     || !"Open chat".contentEquals(show.actions[0].title)
                     || !context.getPackageName().equals(show.contentIntent.getCreatorPackage())) {
                 throw new AssertionError("Missing native message channel or action");
@@ -68,6 +72,8 @@ public final class NativeNotificationSmoke extends Instrumentation {
             }
             Notification task = taskAlert.getNotification();
             if (!"tasks".equals(task.getChannelId()) || task.actions.length != 1
+                    || task.visibility != Notification.VISIBILITY_PRIVATE
+                    || !"Review the assignment and its details in Agram.".contentEquals(task.extras.getCharSequence(Notification.EXTRA_TEXT))
                     || !"Open task".contentEquals(task.actions[0].title)
                     || !context.getPackageName().equals(task.contentIntent.getCreatorPackage())) {
                 throw new AssertionError("Missing native assignment channel or action");

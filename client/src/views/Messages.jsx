@@ -1,6 +1,6 @@
 import FoldlingDock from '../components/FoldlingDock.jsx';
 import OrbitBuddy from '../components/OrbitBuddy.jsx';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { VoiceButton, addSpoken } from '../components/Voice.jsx';
 import { useStore } from '../store.jsx';
 import { isNetworkError, kvGet, kvSet, onOutbox, outboxItems, queue } from '../offline.js';
@@ -11,6 +11,9 @@ import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { startCall } from '../components/Calls.jsx';
 import { setFlag } from '../achievements.js';
 import { ChatWallpaperPicker, useChatWallpaper } from './ChatWallpaper.jsx';
+import ChatThreadPanel from './ChatThreadPanel.jsx';
+import { useThreadUnread } from './ThreadUnread.jsx';
+import ChatHistorySearch from './ChatHistorySearch.jsx';
 import './messages.css';
 
 const MAX_CALL = 8;
@@ -54,11 +57,20 @@ const preview = (m, users, me) => {
 const PHONE_CHAT_FILTERS = [['all', 'All'], ['unread', 'Unread'], ['groups', 'Groups']];
 const PHONE_LAYOUT = '(max-width: 820px)';
 
-export default function Messages() {
+export default function Messages({ drafts }) {
   const { route, setRoute, conversationList, conversations, users, me, teamId, loadConversations } = useStore();
   const [newChat, setNewChat] = useState(false);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('all');
+  const searchInput = useRef(null);
+  const saveDraft = (id, text, reply) => {
+    const key = JSON.stringify([me.id, teamId, id]);
+    drafts.delete(key);
+    if (!text && !reply) return;
+    if (drafts.size >= 32) drafts.delete(drafts.keys().next().value);
+    drafts.set(key, { text, reply });
+  };
+  const getDraft = id => drafts.get(JSON.stringify([me.id, teamId, id]));
   useEffect(() => {
     const phone = window.matchMedia(PHONE_LAYOUT);
     const resetOnWide = () => { if (!phone.matches) setFilter('all'); };
@@ -77,11 +89,16 @@ export default function Messages() {
   useEffect(() => { refreshChats(); }, [refreshChats]);
   const openId = route.id || null;
   const open = conversations[openId];
-  const term = q.trim().toLowerCase();
-  const list = conversationList.filter(c =>
-    (filter !== 'unread' || Number(c.unread) > 0) &&
-    (filter !== 'groups' || c.kind !== 'direct') &&
-    (!term || chatTitle(c, users, me).toLowerCase().includes(term)));
+  const term = q.trim().toLocaleLowerCase();
+  const words = term.split(/\s+/).filter(Boolean);
+  const list = conversationList.filter(c => {
+    if (filter === 'unread' && !Number(c.unread)) return false;
+    if (filter === 'groups' && c.kind === 'direct') return false;
+    if (!words.length) return true;
+    const people = c.kind === 'team' ? [] : c.member_ids.filter(id => id !== me.id).map(id => users[id]?.name);
+    const search = [chatTitle(c, users, me), ...people].filter(Boolean).join(' ').toLocaleLowerCase();
+    return words.every(word => search.includes(word));
+  });
   const resetFilters = () => { setQ(''); setFilter('all'); };
   const unreadChats = conversationList.filter(c => Number(c.unread) > 0).length;
   return (
@@ -89,9 +106,20 @@ export default function Messages() {
       <aside className="chat-list" aria-label="Conversations">
         <div className="phone-chat-note"><span>Your conversations</span><b>{unreadChats ? `${unreadChats} unread` : 'All caught up'}</b></div>
         <div className="cl-head">
-          <div className="search-box"><Icon name="search" size={14} /><input aria-label="Search chats" placeholder="Search chats" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <div className="search-box"><Icon name="search" size={14} /><input ref={searchInput} aria-label="Search chats" placeholder="Search chats" value={q} onChange={(e) => setQ(e.target.value)}
+            onKeyDown={e => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+              if (e.key === 'Escape' && q) { e.preventDefault(); e.stopPropagation(); setQ(''); }
+              if (e.key === 'Enter' && term && list.length) {
+                e.preventDefault(); e.currentTarget.blur(); setRoute({view:'messages',id:list[0].id});
+              }
+            }} />
+            {q && <button className="chat-clear-query" type="button" aria-label="Clear chat search" onClick={() => { setQ(''); searchInput.current?.focus(); }}><Icon name="close" size={14} /></button>}
+          </div>
           <button className="btn sm primary" onClick={() => setNewChat(true)} title="New chat" aria-label="New chat"><Icon name="plus" size={16} /> New</button>
         </div>
+        <button className="desktop-unread-toggle" type="button" aria-pressed={filter === 'unread'}
+          onClick={() => setFilter(filter === 'unread' ? 'all' : 'unread')}>Unread{unreadChats > 0 ? ` · ${unreadChats}` : ''}</button>
         <div className="phone-chat-filters" role="group" aria-label="Filter conversations">
           {PHONE_CHAT_FILTERS.map(([value, label]) => (
             <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>
@@ -103,7 +131,7 @@ export default function Messages() {
               <ChatAvatar c={c} />
               <span className="cl-text">
                 <span className="cl-row"><b>{chatTitle(c, users, me)}</b><small>{c.last_message ? timeAgo(c.last_message.created_at) : ''}</small></span>
-                <span className="cl-row"><span className="cl-prev">{preview(c.last_message, users, me)}</span>{c.unread > 0 && <span className="count hot">{c.unread}</span>}</span>
+                <span className="cl-row"><span className="cl-prev">{getDraft(c.id)?.text.trim() ? <><strong className="chat-draft-label">Draft: </strong>{getDraft(c.id).text.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1')}</> : preview(c.last_message, users, me)}</span>{c.unread > 0 && <span className="count hot">{c.unread}</span>}</span>
               </span>
             </button>
           ))}
@@ -120,7 +148,7 @@ export default function Messages() {
           </div>}
         </div>
       </aside>
-      {open ? <Thread key={`${me.id}:${teamId}:${open.id}`} c={open} /> : (
+      {open ? <Thread key={`${me.id}:${teamId}:${open.id}`} c={open} draft={() => getDraft(open.id)} saveDraft={(value, reply) => saveDraft(open.id, value, reply)} /> : (
         <div className="chat-empty">
           <span className="zero-art"><Icon name="chat" size={30} /></span>
           <b>Messages</b>
@@ -158,12 +186,28 @@ function NewChatModal({ onClose }) {
   );
 }
 
-function Thread({ c }) {
-  const { users, me, subscribe, markChatRead, setRoute, toast, isAdmin, userList, createTask, setOpenTaskId, conversations, teamId, team, savedOffline } = useStore();
+function Thread({ c, draft, saveDraft }) {
+  const { users, me, subscribe, markChatRead, setRoute, toast, isAdmin, userList, createTask, setOpenTaskId, conversations, teamId, team, savedOffline, connected } = useStore();
   const [typing, setTyping] = useState({}); // userId -> until
   const [mention, setMention] = useState(null); // { q, start }
   const composer = useRef(null);
   const wallpaperLauncher = useRef(null);
+  const searchLauncher = useRef(null);
+  const [historySearch, setHistorySearch] = useState(false);
+  const [threadRoot, setThreadRoot] = useState(null);
+  const [threadCounts, setThreadCounts] = useState({});
+  const threadDrafts = useRef(new Map());
+  const unreadThreads = useThreadUnread({conversationId:c.id,teamId,subscribe,connected});
+  const threadUnreadById = useMemo(() => new Map(unreadThreads.rows.map(r=>[r.root_id,r.unread])), [unreadThreads.rows]);
+  const unreadHeading = useRef(null);
+  const [showUnreadThreads, setShowUnreadThreads] = useState(false);
+  const noticeCount = unreadThreads.rows.length;
+  const unreadLabel = `${noticeCount}${unreadThreads.next ? '+' : ''} ${noticeCount === 1 && !unreadThreads.next ? 'thread has' : 'threads have'} unread replies`;
+
+  const reportThreadCount = useCallback(count => {
+    if (threadRoot != null && Number.isInteger(count)) setThreadCounts(current => ({...current, [threadRoot]:count}));
+  }, [threadRoot]);
+
   const [wallpaperOpen, setWallpaperOpen] = useState(false);
   const [wallpaper, saveWallpaper] = useChatWallpaper(me.id, team?.uid || teamId, c.id);
   const closeWallpaper = useCallback(() => {
@@ -176,9 +220,10 @@ function Thread({ c }) {
   const [historyStatus, setHistoryStatus] = useState('loading');
   const historyRequest = useRef(false);
   const olderRequest = useRef(false);
+  const scrollNavigation = useRef(0);
   const [more, setMore] = useState(true);
   const [pending, setPending] = useState([]); // { key, body, file, progress, error, queued }
-  const [replying, setReplying] = useState(null);
+  const [replying, setReplying] = useState(() => draft()?.reply || null);
   // Messages written offline: shown as waiting, sent when the connection is back
   useEffect(() => {
     outboxItems(teamId).then((l) => setPending((p) => [...p, ...l.filter((x) => x.kind === 'message' && x.ref === c.id && !p.some((y) => y.key === x.key)).map((x) => ({ key: x.key, body: x.body.body, reply_to_id: x.body.reply_to_id, queued: true }))])).catch(() => {});
@@ -188,13 +233,21 @@ function Thread({ c }) {
       if (ev.type === 'failed') setPending((p) => p.map((x) => (x.key === ev.item.key ? { ...x, queued: false, error: ev.error } : x)));
     });
   }, [c.id, teamId]);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => draft()?.text || '');
   const [editing, setEditing] = useState(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState('');
   const [drag, setDrag] = useState(false);
   const scroller = useRef(null);
   const atBottom = useRef(true);
+  const entryUnread = useRef(Number(c.unread) > 0 ? Number(c.last_read_id) || 0 : null);
+  const firstPositioned = useRef(false);
+  const [awayFromLatest, setAwayFromLatest] = useState(false);
+  const [highlighted, setHighlighted] = useState(null);
+  const [returnPoint, setReturnPoint] = useState(null);
+  const [quoteSource, setQuoteSource] = useState(null);
+  const quoteClose = useRef(null);
+  const voiceAppend = useRef(null);
   const fileInput = useRef(null);
   useEffect(() => {
     const element = scroller.current;
@@ -206,6 +259,22 @@ function Thread({ c }) {
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+  const updateText = next => {
+    setText(next);
+    if (!editing) saveDraft(next, replying);
+  };
+  voiceAppend.current = t => updateText(addSpoken(text, t).slice(0, MAX_MESSAGE_LENGTH));
+  const changeReply = next => {
+    const value = editing ? draft()?.text || '' : text;
+    if (editing) { setEditing(null); setText(value); setMention(null); }
+    setReplying(next);
+    saveDraft(value, next);
+  };
+  const endEdit = () => {
+    setEditError(''); setEditing(null); setMention(null);
+    setText(draft()?.text || '');
+    setReplying(draft()?.reply || null);
+  };
   const title = chatTitle(c, users, me);
   const members = c.member_ids.map((u) => users[u]).filter(Boolean);
   const canCall = c.member_ids.length >= 2 && c.member_ids.length <= MAX_CALL;
@@ -246,6 +315,7 @@ function Thread({ c }) {
     }
     if (type === 'message:updated') setMsgs((m) => m?.map((x) => (x.id === payload.id ? payload : x.reply_to_id === payload.id ? { ...x, reply: { id: payload.id, user_id: payload.user_id, kind: payload.kind, body: payload.body } } : x)));
     if (type === 'message:deleted') setMsgs((m) => m?.filter((x) => x.id !== payload.id).map((x) => x.reply_to_id === payload.id ? { ...x, reply: null } : x));
+    if (type === 'thread:changed') setThreadCounts(current => ({...current, [payload.root_id]:payload.count}));
     if (type === 'chat:typing') setTyping((t) => ({ ...t, [payload.user_id]: Date.now() + 4000 }));
     if (type === 'message:new') setTyping((t) => { const n = { ...t }; delete n[payload.user_id]; return n; });
   }), [subscribe, c.id, markChatRead]);
@@ -259,15 +329,19 @@ function Thread({ c }) {
     const el = composer.current;
     const caret = el?.selectionStart ?? text.length;
     const next = text.slice(0, mention.start) + `@[${u.name}](${u.id}) ` + text.slice(caret);
-    setText(next);
+    updateText(next);
     setMention(null);
     requestAnimationFrame(() => el?.focus());
   };
+  useLayoutEffect(() => {
+    const el = composer.current;
+    if (!el) return;
+    el.style.height = '';
+    if (text) el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [text]);
   const onType = (e) => {
     const v = e.target.value;
-    setText(v);
-    e.target.style.height = 'auto';
-    e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
+    updateText(v);
     const caret = e.target.selectionStart;
     const m = v.slice(0, caret).match(/(?:^|\s)@([\p{L}\w]*)$/u);
     setMention(m ? { q: m[1], start: caret - m[1].length - 1 } : null);
@@ -288,19 +362,85 @@ function Thread({ c }) {
     return () => window.removeEventListener('focus', f);
   }, [msgs, c.id, markChatRead]);
 
+  const unreadMessage = entryUnread.current == null ? null
+    : msgs.find(m => m.id > entryUnread.current && m.user_id !== me.id)?.id ?? null;
+  const nearLatest = el => el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  const rowFor = id => scroller.current?.querySelector(`[data-chat-message="${id}"]`);
+  const quote = quoteSource == null ? null : msgs.find(m => m.id === quoteSource)?.reply;
+  useLayoutEffect(() => { if (quoteSource != null) quoteClose.current?.focus({ preventScroll:true }); }, [quoteSource]);
+  const closeQuote = () => {
+    const source = quoteSource;
+    setQuoteSource(null);
+    requestAnimationFrame(() => {
+      const target = rowFor(source)?.querySelector('.reply-jump') || scroller.current;
+      target?.focus({ preventScroll:true });
+    });
+  };
+  const jumpLatest = () => {
+    const el = scroller.current;
+    if (!el) return;
+    scrollNavigation.current++;
+    atBottom.current = true;
+    el.scrollTop = el.scrollHeight;
+    setAwayFromLatest(false);
+    setHighlighted(null);
+    setReturnPoint(null);
+    el.focus({ preventScroll:true });
+  };
+  const openOriginal = (id, sourceId) => {
+    const el = scroller.current, row = rowFor(id), source = rowFor(sourceId);
+    if (!el) return;
+    if (!row) { setQuoteSource(sourceId); return; }
+    scrollNavigation.current++;
+    setReturnPoint({ sourceId, scroll:el.scrollTop, top:source ? source.getBoundingClientRect().top - el.getBoundingClientRect().top : null });
+    atBottom.current = false;
+    el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - 12;
+    const latest = nearLatest(el);
+    atBottom.current = latest;
+    setAwayFromLatest(!latest);
+    setHighlighted(id);
+    row.focus({ preventScroll:true });
+  };
+  const backToReply = () => {
+    const el = scroller.current, source = rowFor(returnPoint?.sourceId);
+    if (!el || !returnPoint) return;
+    scrollNavigation.current++;
+    el.scrollTop = source && returnPoint.top != null
+      ? el.scrollTop + source.getBoundingClientRect().top - el.getBoundingClientRect().top - returnPoint.top
+      : returnPoint.scroll;
+    atBottom.current = nearLatest(el);
+    setAwayFromLatest(!atBottom.current);
+    setHighlighted(null);
+    setReturnPoint(null);
+    (source?.querySelector('.reply-jump') || source || el).focus({ preventScroll:true });
+  };
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (el && atBottom.current) el.scrollTop = el.scrollHeight;
-  }, [msgs, pending]);
+    if (!el) return;
+    if (!firstPositioned.current && (historyStatus === 'ready' || historyStatus === 'cached')) {
+      firstPositioned.current = true;
+      const marker = unreadMessage && el.querySelector('[data-chat-unread]');
+      if (marker) {
+        el.scrollTop += marker.getBoundingClientRect().top - el.getBoundingClientRect().top - 10;
+        atBottom.current = nearLatest(el);
+        setAwayFromLatest(!atBottom.current);
+        return;
+      }
+    }
+    if (atBottom.current) el.scrollTop = el.scrollHeight;
+  }, [msgs, pending, historyStatus, unreadMessage]);
   const onScroll = async (e) => {
     const el = e.currentTarget;
-    atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    atBottom.current = nearLatest(el);
+    setAwayFromLatest(!atBottom.current);
     if (el.scrollTop < 60 && more && historyStatus === 'ready' && msgs.length && !olderRequest.current) {
-      const h = el.scrollHeight;
+      const h = el.scrollHeight, before = el.scrollTop, navigation = scrollNavigation.current;
       olderRequest.current = true;
       try {
         await load(msgs[0].id);
-        requestAnimationFrame(() => { el.scrollTop = el.scrollHeight - h; });
+        requestAnimationFrame(() => {
+          if (navigation === scrollNavigation.current) el.scrollTop = before + el.scrollHeight - h;
+        });
       } catch { toast('Could not load older messages. Scroll up to retry.', 'error'); }
       finally { olderRequest.current = false; }
     }
@@ -310,6 +450,7 @@ function Thread({ c }) {
   const sendText = async (body, key = newKey(), replyToId = null) => {
     setPending((p) => [...p.filter((x) => x.key !== key), { key, body, reply_to_id: replyToId }]);
     atBottom.current = true;
+    setAwayFromLatest(false);
     try {
       const m = await api(`/conversations/${c.id}/messages`, { method: 'POST', body: { body, client_key: key, reply_to_id: replyToId } });
       if (!Number.isSafeInteger(m?.id) || m.conversation_id !== c.id) throw new Error('Could not confirm delivery');
@@ -334,6 +475,7 @@ function Thread({ c }) {
       const key = newKey();
       setPending((p) => [...p, { key, file, progress: 0 }]);
       atBottom.current = true;
+      setAwayFromLatest(false);
       try {
         const m = await uploadFile(`/conversations/${c.id}/files`, file, (progress) => setPending((p) => p.map((x) => (x.key === key ? { ...x, progress } : x))));
         if (!Number.isSafeInteger(m?.id) || m.conversation_id !== c.id) throw new Error('Could not confirm delivery');
@@ -356,19 +498,24 @@ function Thread({ c }) {
         setEditError('Could not save your edit. Your text is still here.');
         return;
       } finally { setSavingEdit(false); }
+      endEdit();
+      return;
     } else {
       sendText(body, newKey(), replying?.id);
+      saveDraft('', null);
     }
+    setAwayFromLatest(false);
     setReplying(null);
     setText('');
     setMention(null);
     if (composer.current) composer.current.style.height = '';
   };
   const remove = async (m) => {
-    if (!(await confirmDelete({ title: 'Delete this message?', what: m.kind === 'file' ? m.body : m.body.slice(0, 140), removes: [m.kind === 'file' ? 'The message and its file, for everyone' : 'The message, for everyone in this chat'], backupNote: false }))) return;
+    if (!(await confirmDelete({ title: 'Delete this message?', what: m.kind === 'file' ? m.body : m.body.slice(0, 140), removes: [m.kind === 'file' ? 'The message and its file, for everyone' : 'The message, for everyone in this chat', 'Any replies in its thread'], backupNote: false }))) return;
     api(`/messages/${m.id}`, { method: 'DELETE' }).then(() => setMsgs((l) => l.filter((x) => x.id !== m.id).map((x) => x.reply_to_id === m.id ? { ...x, reply: null } : x))).catch((e) => toast(e.message, 'error'));
   };
 
+  const messageIds = useMemo(() => new Set(msgs.map(m => m.id)), [msgs]);
   const rows = useMemo(() => {
     const out = [];
     let last = null;
@@ -400,11 +547,30 @@ function Thread({ c }) {
         {c.kind !== 'direct' && <AvatarStack ids={c.member_ids} size={24} max={5} />}
         {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: false })} title="Voice call" aria-label="Voice call"><Icon name="phone" size={17} /> <span className="ct-call-label">Call</span></button>}
         {canCall && <button className="btn sm" onClick={() => startCall({ conversation_id: c.id, video: true })} title="Video call" aria-label="Video call"><Icon name="video" size={17} /></button>}
+        <button type="button" ref={searchLauncher} className="icon-btn ct-search-launch" title="Search this chat" aria-label="Search this chat"
+          aria-haspopup="dialog" aria-expanded={historySearch} onClick={() => setHistorySearch(true)}><Icon name="search" size={18} /></button>
         <button type="button" ref={wallpaperLauncher} className="icon-btn wp-launch" title="Chat wallpaper" aria-label="Chat wallpaper"
           aria-haspopup="dialog" aria-expanded={wallpaperOpen} onClick={() => setWallpaperOpen(true)}><Icon name="image" size={18} /></button>
       </header>
+      {noticeCount > 0 && <section className="thread-inbox" aria-label="Unread thread replies">
+        <button ref={unreadHeading} className="thread-inbox-toggle" type="button" aria-label={unreadLabel} aria-expanded={showUnreadThreads} onClick={() => setShowUnreadThreads(v=>!v)}>
+          <Icon name="chat" size={16} /> <span role="status">{unreadLabel}</span>
+          <Icon name="chevron" size={14} />
+        </button>
+        {showUnreadThreads && <div className="thread-inbox-list">
+          <ul>{unreadThreads.rows.map(row => <li key={row.root_id}>
+            <button type="button" onClick={() => {setShowUnreadThreads(false);setThreadRoot(row.root_id);}}>
+              <strong>{renderMentions(row.preview,users).map(p=>typeof p === 'string' ? p : '@'+p.mention).join('') || 'Earlier message'}</strong>
+              <span>{row.unread} unread</span>
+            </button>
+          </li>)}</ul>
+          {unreadThreads.moreError && <p role="status">Could not load more unread replies.</p>}
+          {unreadThreads.next && <button type="button" className="btn sm" disabled={unreadThreads.loading}
+            onClick={() => unreadThreads.refresh(unreadThreads.next)}>Show more unread threads</button>}
+        </div>}
+      </section>}
       <div className="wp-thread-canvas wp-canvas" data-wallpaper={wallpaper}>
-      <div className="ct-body" ref={scroller} onScroll={onScroll}>
+      <div className="ct-body" tabIndex={-1} ref={scroller} onScroll={onScroll}>
         {historyStatus === 'loading' && !msgs.length && <div className="skeleton-list">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>}
         {(historyStatus === 'error' || historyStatus === 'cached') && <div className="chat-status" role="status">
           <span>{historyStatus === 'cached' ? 'Showing messages saved on this device' : 'Could not load messages'}</span>
@@ -412,10 +578,18 @@ function Thread({ c }) {
         </div>}
         {historyStatus === 'ready' && !msgs.length && !pending.length && <div className="ct-start"><ChatAvatar c={c} size={56} /><b>{title}</b><span className="hint">{c.kind === 'team' ? 'Everyone in the team is here. Say hello!' : 'This is the start of your conversation.'}</span></div>}
         {rows.map((r) => (r.sep ? <div key={r.key} className="ct-day"><span>{r.sep}</span></div> : (
-          <MessageRow key={r.key} m={r.m} grouped={r.grouped} users={users} me={me} onReact={(e) => react(r.m, e)} onTask={() => toTask(r.m)}
-            onReply={() => { if (savingEdit) return; setEditError(''); setEditing(null); setReplying(r.m); composer.current?.focus(); }}
-            seen={r.m.id === lastMineId ? seenText : null}
-            onEdit={() => { if (savingEdit) return; setEditError(''); setReplying(null); setEditing(r.m.id); setText(r.m.body); }} onDelete={() => remove(r.m)} canDelete={r.m.user_id === me.id || isAdmin} />
+          <Fragment key={r.key}>
+            {r.m.id === unreadMessage && <div className="ct-unread-mark" data-chat-unread><span>Unread when you opened this chat</span></div>}
+            <MessageRow m={r.m} grouped={r.grouped && r.m.id !== unreadMessage} users={users} me={me}
+              highlighted={r.m.id === highlighted} originalInView={r.m.reply && messageIds.has(r.m.reply.id)}
+              onJumpReply={r.m.reply ? () => openOriginal(r.m.reply.id, r.m.id) : null}
+              onReact={(e) => react(r.m, e)} onTask={() => toTask(r.m)}
+              threadCount={threadCounts[r.m.id] ?? r.m.thread_count ?? 0} threadUnread={threadUnreadById.get(r.m.id) || 0}
+              onOpenThread={() => setThreadRoot(r.m.id)}
+              onReply={() => { if (savingEdit) return; setEditError(''); changeReply(r.m); composer.current?.focus(); }}
+              seen={r.m.id === lastMineId ? seenText : null}
+              onEdit={() => { if (savingEdit) return; setEditError(''); setMention(null); setReplying(null); setEditing(r.m.id); setText(r.m.body); }} onDelete={() => remove(r.m)} canDelete={r.m.user_id === me.id || isAdmin} />
+          </Fragment>
         )))}
         {pending.map((p) => (
           <div key={p.key} className="msg mine pending">
@@ -430,6 +604,10 @@ function Thread({ c }) {
         ))}
         {typingNames.length > 0 && <div className="typing"><span className="dots"><i /><i /><i /></span> {typingNames.join(', ')} {typingNames.length === 1 ? 'is' : 'are'} typing…</div>}
       </div>
+      {(returnPoint || awayFromLatest) && <div className="ct-jump-controls">
+        {returnPoint && <button className="ct-jump-latest" type="button" onClick={backToReply}>Back to reply</button>}
+        {awayFromLatest && <button className="ct-jump-latest ct-jump-to-end" type="button" onClick={jumpLatest}>Jump to latest <Icon name="chevron" size={14} /></button>}
+      </div>}
       </div>
       <footer className="ct-compose">
         {mention && matches.length > 0 && (
@@ -437,9 +615,9 @@ function Thread({ c }) {
             {matches.map((u, i) => <button key={u.id} className={i === 0 ? 'hl' : ''} onPointerDown={(e) => e.preventDefault()} onClick={() => pickMention(u)}><Avatar user={u} size={20} /> {u.name}</button>)}
           </div>
         )}
-        {editing && <div className="ct-editing">{savingEdit ? 'Saving edit…' : 'Editing message'} <button className="btn ghost sm" disabled={savingEdit} onClick={() => { setEditError(''); setEditing(null); setText(''); }}>Cancel</button></div>}
+        {editing && <div className="ct-editing">{savingEdit ? 'Saving edit…' : 'Editing message'} <button className="btn ghost sm" disabled={savingEdit} onClick={endEdit}>Cancel</button></div>}
         {editError && <div className="ct-editing" role="alert">{editError}</div>}
-        {replying && !editing && <div className="ct-replying"><span>Replying to <b>{users[replying.user_id]?.name || 'Former member'}</b>: {replying.kind === 'file' ? `📎 ${replying.body}` : replying.body}</span><button className="btn ghost sm" onClick={() => setReplying(null)} aria-label="Cancel reply">Cancel</button></div>}
+        {replying && !editing && <div className="ct-replying"><span>Replying to <b>{users[replying.user_id]?.name || 'Former member'}</b>: {replying.kind === 'file' ? `📎 ${replying.body}` : replying.body}</span><button className="btn ghost sm" onClick={() => changeReply(null)} aria-label="Cancel reply">Cancel</button></div>}
         <div className="ct-compose-controls">
           <button className="icon-btn" title="Attach files" aria-label="Attach files" onClick={() => fileInput.current?.click()}><Icon name="paperclip" size={18} /></button>
           <input ref={fileInput} type="file" multiple hidden onChange={(e) => { sendFiles([...e.target.files]); e.target.value = ''; }} />
@@ -454,13 +632,52 @@ function Thread({ c }) {
               }
               if (e.key === 'Escape' && mention) { setMention(null); return; }
               if (e.key === 'Enter' && !e.shiftKey && (!phone || e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); }
-              if (e.key === 'Escape' && editing && !savingEdit) { setEditError(''); setEditing(null); setText(''); }
-              else if (e.key === 'Escape' && replying) setReplying(null);
+              if (e.key === 'Escape' && editing && !savingEdit) endEdit();
+              else if (e.key === 'Escape' && replying) changeReply(null);
             }} />
-          <VoiceButton label="Say your message" onText={(t) => setText((x) => addSpoken(x, t))} />
+          <VoiceButton label="Say your message" onText={(t) => voiceAppend.current?.(t)} />
           <button className="btn primary send-btn" disabled={savingEdit || !text.trim() || text.trim().length > MAX_MESSAGE_LENGTH} onClick={submit} title="Send message" aria-label="Send"><Icon name="send" size={16} /></button>
         </div>
       </footer>
+      {threadRoot != null && <ChatThreadPanel key={threadRoot} rootId={threadRoot} conversationId={c.id} teamId={teamId}
+        me={me} isAdmin={isAdmin} users={users} subscribe={subscribe} connected={connected} setCount={reportThreadCount} unread={threadUnreadById.get(threadRoot) || 0} onRead={unreadThreads.refresh}
+        draft={threadDrafts.current.get(threadRoot)} saveDraft={draft => {
+          if (draft.text) threadDrafts.current.set(threadRoot, draft);
+          else threadDrafts.current.delete(threadRoot);
+        }} onClose={() => {
+          const id = threadRoot;
+          setThreadRoot(null);
+          requestAnimationFrame(() => {
+            const row = rowFor(id);
+            (row?.querySelector('.thread-count') || row || unreadHeading.current || searchLauncher.current || scroller.current)?.focus({preventScroll:true});
+          });
+        }} />}
+      {historySearch && <ChatHistorySearch conversationId={c.id} teamId={teamId} title={title} users={users}
+        isLoaded={id => messageIds.has(id)} onClose={() => {
+          setHistorySearch(false);
+          requestAnimationFrame(() => searchLauncher.current?.focus({ preventScroll:true }));
+        }} onJump={id => {
+          setHistorySearch(false);
+          requestAnimationFrame(() => {
+            const el = scroller.current, row = rowFor(id);
+            if (!el || !row) { searchLauncher.current?.focus({ preventScroll:true }); return; }
+            scrollNavigation.current++;
+            el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - 12;
+            atBottom.current = nearLatest(el);
+            setAwayFromLatest(!atBottom.current);
+            setHighlighted(id);
+            setReturnPoint(null);
+            row.focus({ preventScroll:true });
+          });
+        }} />}
+      {quoteSource != null && <Modal title="Earlier message" onClose={closeQuote} closeRef={quoteClose} trapFocus className="ct-quote-modal"
+        footer={<button className="btn primary" type="button" onClick={closeQuote}>Back to conversation</button>}>
+        {quote ? <section className="ct-quote-detail" aria-label="Original message">
+          <div className="ct-quote-sender"><Avatar user={users[quote.user_id]} size={30} /><strong>{users[quote.user_id]?.name || 'Former member'}</strong></div>
+          <div className="ct-quote-body">{quote.kind === 'file' ? <>Attachment: {quote.body}</>
+            : renderMentions(quote.body, users).map((part,i) => typeof part === 'string' ? <Linkify key={i} text={part} /> : <span key={i}>@{part.mention}</span>)}</div>
+        </section> : <p className="hint">The original message is no longer available.</p>}
+      </Modal>}
       {wallpaperOpen && <ChatWallpaperPicker value={wallpaper} onClose={closeWallpaper} onApply={value => {
         if (!saveWallpaper(value)) toast('Wallpaper changed for now. This browser could not save it.', 'error');
         closeWallpaper();
@@ -470,7 +687,7 @@ function Thread({ c }) {
   );
 }
 
-function MessageRow({ m, grouped, users, me, onEdit, onDelete, canDelete, onReact, onTask, onReply, seen }) {
+function MessageRow({ highlighted, originalInView, onJumpReply, m, grouped, users, me, onEdit, onDelete, canDelete, onReact, onTask, onReply, threadCount, threadUnread, onOpenThread, seen }) {
   const [picking, setPicking] = useState(false);
   const [phoneActions, setPhoneActions] = useState(false);
   const collapse = (callback) => {
@@ -483,7 +700,7 @@ function MessageRow({ m, grouped, users, me, onEdit, onDelete, canDelete, onReac
   if (m.kind === 'call') {
     const d = m.data || {};
     return (
-      <div className={`msg-call ${d.missed ? 'missed' : ''}`}>
+      <div data-chat-message={m.id} tabIndex={-1} className={`msg-call ${d.missed ? 'missed' : ''}`}>
         <Icon name={d.video ? 'video' : 'phone'} size={14} />
         {d.missed ? `Missed ${d.video ? 'video ' : ''}call from ${users[m.user_id]?.name?.split(' ')[0] || 'someone'}` : `${d.video ? 'Video' : 'Voice'} call · ${Math.floor((d.duration_s || 0) / 60)}m ${(d.duration_s || 0) % 60}s`}
         <small>{clock(m.created_at)}</small>
@@ -491,12 +708,16 @@ function MessageRow({ m, grouped, users, me, onEdit, onDelete, canDelete, onReac
     );
   }
   return (
-    <div className={`msg ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''}`}>
+    <div data-chat-message={m.id} tabIndex={-1} className={`msg ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''} ${highlighted ? 'chat-jump-target' : ''}`}>
       {!mine && <span className="msg-av">{!grouped && <Avatar user={u} size={30} />}</span>}
       <div className="msg-main">
         {!grouped && <div className="msg-meta">{!mine && <b>{u?.name || 'Former member'}</b>}<small>{clock(m.created_at)}{m.edited_at ? ' · edited' : ''}</small></div>}
         <div className="bubble">
-          {(m.reply_to_id || m.reply) && <span className="msg-reply-preview">↳ {m.reply ? `${users[m.reply.user_id]?.name || 'Former member'}: ${m.reply.kind === 'file' ? '📎 ' : ''}${m.reply.body}` : 'Original message deleted'}</span>}
+          {(m.reply_to_id || m.reply) && (() => {
+            const quote = m.reply ? `${users[m.reply.user_id]?.name || 'Former member'}: ${m.reply.kind === 'file' ? '📎 ' : ''}${m.reply.body}` : 'Original message deleted';
+            return onJumpReply ? <button className="msg-reply-preview reply-jump" type="button" onClick={onJumpReply} aria-label={originalInView ? 'Jump to original message' : 'Preview earlier message'}>↳ {quote}</button>
+              : <span className="msg-reply-preview">↳ {quote}</span>;
+          })()}
           {m.kind === 'file' && m.file ? <FileView file={m.file} /> : m.kind === 'file' ? <span className="hint">File removed</span>
             : renderMentions(m.body, users).map((p, i) => (typeof p === 'string' ? <Linkify key={i} text={p} /> : <span key={i} className="mention">@{p.mention}</span>))}
         </div>
@@ -507,12 +728,17 @@ function MessageRow({ m, grouped, users, me, onEdit, onDelete, canDelete, onReac
             ))}
           </div>
         )}
+        {(threadCount > 0 || threadUnread > 0) && <button className={`thread-count ${threadUnread ? 'has-unread' : ''}`} type="button" onClick={onOpenThread} aria-haspopup="dialog">
+          <Icon name="chat" size={14} /> {threadCount} {threadCount === 1 ? 'thread reply' : 'thread replies'}{threadUnread > 0 && <span className="thread-unread-pill">{threadUnread} unread</span>}
+        </button>}
         {seen && <span className="seen">{seen}</span>}
       </div>
       <button className="phone-msg-more icon-btn" aria-label="Message actions" aria-expanded={phoneActions}
         onClick={() => { setPhoneActions(v => !v); setPicking(false); }}><Icon name="more" size={19} /></button>
       <span className={`msg-actions ${phoneActions ? 'phone-actions-open' : ''}`}>
         <button title="Reply" aria-label="Reply to message" onClick={() => collapse(onReply)}>↩</button>
+        {['text','file'].includes(m.kind) && <button title="Reply in thread" aria-label="Reply in thread" aria-haspopup="dialog" onClick={() => collapse(onOpenThread)}><Icon name="chat" size={14} /></button>}
+
         <span className="react-wrap">
           <button title="React" onClick={() => setPicking(!picking)}>😊</button>
           {picking && <span className="react-pick" onMouseLeave={() => { if (!phoneActions) setPicking(false); }}>{EMOJI.map((e) => <button key={e} onClick={() => collapse(() => onReact(e))}>{e}</button>)}</span>}

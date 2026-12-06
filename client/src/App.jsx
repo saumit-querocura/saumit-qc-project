@@ -69,11 +69,28 @@ export default function App() {
 }
 
 function Shell({ theme, setTheme, accent, setAccent }) {
+  // Unsent chat text follows navigation, but stays in the signed-in app's memory.
+  const chatDrafts = useRef(new Map());
   const { route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, me, team, users, projects, views, connected } = useStore();
   const [quickAdd, setQuickAdd] = useState(null);
   const [eventDraft, setEventDraft] = useState(null);
   const openEvent = useCallback((text = '') => { setQuickAdd(null); setEventDraft({ text, key: Date.now() }); setRoute({ view: 'events' }); }, [setRoute]);
   const [palette, setPalette] = useState(false);
+  const paletteOpener = useRef(null);
+  const navSequence = useRef(0);
+  const openSearch = useCallback(() => {
+    paletteOpener.current = document.activeElement;
+    setPalette(true);
+  }, []);
+  const closeSearch = useCallback((restore = true) => {
+    setPalette(false);
+    if (restore) requestAnimationFrame(() => {
+      const opener = paletteOpener.current;
+      if (opener?.isConnected && opener.getClientRects().length) opener.focus({preventScroll:true});
+      else document.querySelector('.workspace-shell .main')?.focus({preventScroll:true});
+    });
+  }, []);
+
   const [shortcuts, setShortcuts] = useState(false);
   const [help, setHelp] = useState(false);
   const [roomPerch, setRoomPerch] = useState(null);
@@ -97,23 +114,31 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   // Global keyboard shortcuts
   useEffect(() => {
     const onKey = (e) => {
-      const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((p) => !p); return; }
-      if (typing || e.ctrlKey || e.metaKey || e.altKey || quickAdd || palette || focusTaskId || shortcuts) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) { navSequence.current = 0; return; }
+      const inDialog = !!document.querySelector('[role="dialog"][aria-modal="true"]');
+      const typing = document.activeElement?.matches('input,textarea,select,[contenteditable]') || document.activeElement?.isContentEditable;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k' && (!inDialog || palette)) {
+        navSequence.current = 0;
+        e.preventDefault();
+        if (palette) closeSearch(); else openSearch();
+        return;
+      }
+      if (typing || e.ctrlKey || e.metaKey || e.altKey || inDialog || quickAdd || palette || focusTaskId || shortcuts || e.repeat) {
+        navSequence.current = 0; return;
+      }
+      const map = { y:'myday', h:'home', d:'dashboard', m:'my', a:'all', i:'inbox', t:'team', s:'settings', r:'digest', e:'delegated' };
+      if (navSequence.current && Date.now() - navSequence.current < 1000 && map[e.key]) {
+        navSequence.current = 0; e.preventDefault(); setRoute({view:map[e.key]}); return;
+      }
+      navSequence.current = e.key === 'g' ? Date.now() : 0;
       if (e.key === 'n' || e.key === 'c') { e.preventDefault(); openQuickAdd(scopePreset(route, me)); }
       if (e.key === 'f' && openTaskId) { e.preventDefault(); setFocusTaskId(openTaskId); }
       if (e.key === '?') { e.preventDefault(); setShortcuts(true); }
-      if (e.key === '/') { e.preventDefault(); setPalette(true); }
-      if (e.key === 'g') window.__qcG = Date.now();
-      else if (window.__qcG && Date.now() - window.__qcG < 1000) {
-        const map = { y: 'myday', h: 'home', d: 'dashboard', m: 'my', a: 'all', i: 'inbox', t: 'team', s: 'settings', r: 'digest', e: 'delegated' };
-        if (map[e.key]) setRoute({ view: map[e.key] });
-        window.__qcG = 0;
-      }
+      if (e.key === '/') { e.preventDefault(); openSearch(); }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [quickAdd, palette, route, me, openQuickAdd, setRoute, openTaskId, focusTaskId, shortcuts, setFocusTaskId]);
+  }, [quickAdd, palette, route, me, openQuickAdd, setRoute, openTaskId, focusTaskId, shortcuts, setFocusTaskId, openSearch, closeSearch]);
 
   // Desktop app: clicking a Windows notification opens the task; tray "New task"
   useEffect(() => {
@@ -175,7 +200,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   if (route.view === 'project' && projects[route.id] && projectTab === 'overview') body = <ProjectOverview project={projects[route.id]} onQuickAdd={openQuickAdd} />;
   else if (scope) body = <TasksView key={scope.key} scope={scope} defaultView={route.view === 'my' ? 'list' : 'board'} defaultGroup={route.view === 'my' || route.view === 'person' ? 'due' : 'status'} onQuickAdd={(p) => openQuickAdd({ ...scopePreset(route, me), ...p })} />;
   else if (route.view === 'inbox') body = <Inbox />;
-  else if (route.view === 'messages') body = <Messages />;
+  else if (route.view === 'messages') body = <Messages drafts={chatDrafts.current} />;
   else if (route.view === 'events') body = <Events draft={eventDraft} onDraftUsed={() => setEventDraft(null)} />;
   else if (route.view === 'files') body = <Files />;
   else if (route.view === 'notebooks') body = <Notebooks />;
@@ -198,7 +223,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       <main className="main" id="main-content" tabIndex={-1}>
         <div className="phone-workspace" aria-label="Workspace controls">
           <TeamSwitcher compact />
-          <button className="icon-btn" aria-label="Search workspace" onClick={() => setPalette(true)}><Icon name="search" size={20} /></button>
+          <button className="icon-btn" aria-label="Search workspace" onClick={openSearch}><Icon name="search" size={20} /></button>
           <button className="icon-btn phone-profile" aria-label="Open settings" onClick={() => setRoute({ view: 'settings' })}><Avatar user={me} size={29} /></button>
         </div>
         <header className={`topbar ${route.view === 'home' || (route.view === 'notebooks' && route.id) ? 'bare' : ''} ${route.view === 'notebooks' && route.id ? 'nb-topbar' : ''}`}>
@@ -226,7 +251,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
           )}
           <span className="spacer" />
           <TimerPill />
-          <button className="search-trigger" aria-label="Search anything" onClick={() => setPalette(true)}><Icon name="search" size={14} /> <span className="st-label">Search anything</span> <span className="kbd">Ctrl K</span></button>
+          <button className="search-trigger" aria-label="Search anything" onClick={openSearch}><Icon name="search" size={14} /> <span className="st-label">Search anything</span> <span className="kbd">Ctrl K</span></button>
           <button className="icon-btn help-btn" onClick={() => setHelp(true)} title="Help and how-tos"><Icon name="help" size={17} /></button>
           <div className={`conn ${connected ? '' : 'off'}`} title={connected ? 'Live: everyone sees changes instantly' : 'Reconnecting to the team server…'}><i /><span>{connected ? 'Live' : 'Reconnecting'}</span></div>
           <ProductStatsShortcut />
@@ -242,7 +267,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       {openTaskId && !focusTaskId && <TaskDrawer key={openTaskId} id={openTaskId} onClose={() => setOpenTaskId(null)} />}
       {focusTaskId && <FocusMode key={focusTaskId} id={focusTaskId} onClose={() => setFocusTaskId(null)} />}
       {quickAdd && <QuickAdd preset={quickAdd} onClose={() => setQuickAdd(null)} onEvent={openEvent} />}
-      {palette && <CommandPalette onClose={() => setPalette(false)} onQuickAdd={openQuickAdd} toggleTheme={toggleTheme} />}
+      {palette && <CommandPalette key={team.id} onClose={closeSearch} onQuickAdd={openQuickAdd} toggleTheme={toggleTheme} />}
       {projectModal && <ProjectModal project={projectModal.id ? projectModal : null} onClose={() => setProjectModal(null)} />}
       {shortcuts && <ShortcutsSheet onClose={() => setShortcuts(false)} />}
       {help && <HelpCentre onClose={() => setHelp(false)} onShortcuts={() => { setHelp(false); setShortcuts(true); }} onTour={() => { setHelp(false); window.dispatchEvent(new Event('qc:tour')); }} />}

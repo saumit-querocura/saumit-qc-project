@@ -16,6 +16,11 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.28': [
+    ['search', 'Find older messages and shared files without losing your place'],
+    ['chat', 'Reply in threads and catch up on conversations you joined'],
+    ['activity', 'Filter your Inbox and open the exact task or conversation'],
+  ],
   '2.17.27': [
     ['star', 'The Follings have softer landings, curious glances and individual greetings'],
     ['home', 'Clearer navigation, Messages, Events and Settings on desktop and phone'],

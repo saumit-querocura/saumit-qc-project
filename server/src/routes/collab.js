@@ -138,13 +138,14 @@ const memberIds = (c) => (c.kind === 'team'
   : db.prepare('SELECT user_id FROM conversation_members WHERE conversation_id = ?').all(c.id).map((m) => m.user_id));
 const readPointer = (convId, userId) => db.prepare('SELECT last_read_id FROM conversation_members WHERE conversation_id = ? AND user_id = ?').get(convId, userId)?.last_read_id || 0;
 
+const threadCount = id => db.prepare('SELECT COUNT(*) n FROM chat_thread_replies WHERE root_id = ?').get(id).n;
 function messageOut(m) {
   const data = JSON.parse(m.data || '{}');
   const file = m.kind === 'file' ? db.prepare('SELECT * FROM attachments WHERE message_id = ?').get(m.id) : null;
   const reactions = {};
   for (const r2 of db.prepare('SELECT emoji, user_id FROM message_reactions WHERE message_id = ? ORDER BY rowid').all(m.id)) (reactions[r2.emoji] ||= []).push(r2.user_id);
   const reply = m.reply_to_id ? db.prepare('SELECT id, user_id, kind, body FROM messages WHERE id = ? AND conversation_id = ?').get(m.reply_to_id, m.conversation_id) : null;
-  return { id: m.id, conversation_id: m.conversation_id, user_id: m.user_id, kind: m.kind, body: m.body, data, created_at: m.created_at, edited_at: m.edited_at, reply_to_id: m.reply_to_id, reply: reply || null, file: file ? attachmentOut(file) : null, reactions };
+  return { id: m.id, conversation_id: m.conversation_id, user_id: m.user_id, kind: m.kind, body: m.body, data, created_at: m.created_at, edited_at: m.edited_at, reply_to_id: m.reply_to_id, reply: reply || null, thread_count: threadCount(m.id), file: file ? attachmentOut(file) : null, reactions };
 }
 function conversationOut(c, userId) {
   const last = db.prepare('SELECT * FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 1').get(c.id);
@@ -302,6 +303,111 @@ r.post('/conversations/:id/messages', (req, res) => {
   });
 });
 
+// Threads are separate from the transcript, its read pointer and its push fan-out.
+function threadRoot(req, res) {
+  res.set('Cache-Control', 'private, no-store');
+  const id = Number(req.params.id), root = Number(req.params.root);
+  if (!Number.isSafeInteger(root) || root < 1 || !isMember(id, req.user.id)) {
+    bad(res, 'Thread not found', 404); return null;
+  }
+  const result = db.prepare("SELECT id, conversation_id, user_id, kind, body, created_at FROM messages WHERE id = ? AND conversation_id = ? AND kind IN ('text', 'file')").get(root, id);
+  if (!result) bad(res, 'Thread not found', 404);
+  return result || null;
+}
+// Only the root author and people who already replied are notified of unread
+// side replies. Merely reading a discussion does not subscribe someone.
+r.get('/conversations/:id/unread-replies', (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const id = Number(req.params.id), me = req.user.id;
+  if (!isMember(id, me)) return bad(res, 'Chat not found', 404);
+  const before = req.query.before === undefined ? Number.MAX_SAFE_INTEGER : Number(req.query.before);
+  if (!Number.isSafeInteger(before) || before < 1) return bad(res, 'Invalid reply cursor');
+  const rows = db.prepare(`SELECT m.id AS root_id, SUBSTR(m.body,1,160) AS preview,
+      COUNT(*) AS unread, MAX(reply.id) AS latest_id
+    FROM messages m
+    JOIN chat_thread_replies reply ON reply.root_id = m.id
+    LEFT JOIN chat_thread_reads seen ON seen.root_id = m.id AND seen.user_id = ?
+    WHERE m.conversation_id = ? AND reply.id > COALESCE(seen.last_read_id,0)
+      AND (reply.user_id IS NULL OR reply.user_id != ?)
+      AND (m.user_id = ? OR EXISTS (
+        SELECT 1 FROM chat_thread_replies prior WHERE prior.root_id=m.id AND prior.user_id=? AND prior.id<reply.id
+      ))
+    GROUP BY m.id HAVING MAX(reply.id) < ?
+    ORDER BY latest_id DESC LIMIT 16`).all(me, id, me, me, me, before);
+  const threads = rows.slice(0,15);
+  res.json({ threads, next: rows.length > 15 ? threads.at(-1).latest_id : null });
+});
+const threadPath = '/conversations/:id/threads/:root';
+const replyFields = 'id, root_id, user_id, body, created_at, edited_at';
+const findThreadReply = (root, reply) => db.prepare(`SELECT ${replyFields} FROM chat_thread_replies WHERE root_id = ? AND id = ?`).get(root, Number(reply));
+function threadChanged(root, changes) {
+  const c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(root.conversation_id);
+  messageSideEffect('thread', root.id, () => toMembers(c, 'thread:changed', {
+    conversation_id: c.id, root_id: root.id, count: threadCount(root.id), ...changes,
+  }));
+}
+r.get(threadPath, (req, res) => {
+  const root = threadRoot(req, res);
+  if (!root) return;
+  const before = req.query.before === undefined ? Number.MAX_SAFE_INTEGER : Number(req.query.before);
+  if (!Number.isSafeInteger(before) || before < 1) return bad(res, 'Invalid reply cursor');
+  const rows = db.prepare(`SELECT ${replyFields} FROM chat_thread_replies WHERE root_id = ? AND id < ? ORDER BY id DESC LIMIT 41`).all(root.id, before);
+  const replies = rows.slice(0, 40).reverse();
+  return res.json({ root, replies, next: rows.length > 40 ? replies[0].id : null, count: threadCount(root.id) });
+});
+r.post(threadPath + '/read', (req, res) => {
+  const root = threadRoot(req, res);
+  if (!root) return;
+  const through = req.body?.through;
+  if (!Number.isSafeInteger(through) || through < 1) return bad(res, 'Invalid reply position');
+  if (!findThreadReply(root.id, through)) return bad(res, 'Reply not found', 404);
+  db.prepare(`INSERT INTO chat_thread_reads (root_id,user_id,last_read_id) VALUES (?,?,?)
+    ON CONFLICT(root_id,user_id) DO UPDATE SET last_read_id = MAX(last_read_id,excluded.last_read_id)`).run(root.id, req.user.id, through);
+  res.json({ ok:true });
+  messageSideEffect('thread read', root.id, () => sendToUserInTeam(req.user.id, 'thread:read', { conversation_id:root.conversation_id, root_id:root.id }));
+});
+r.post(threadPath, (req, res) => {
+  const root = threadRoot(req, res);
+  if (!root) return;
+  const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
+  const key = req.body?.client_key;
+  if (!body || body.length > 8000) return bad(res, 'Write a reply of up to 8,000 characters');
+  if (typeof key !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(key)) return bad(res, 'Invalid reply key');
+  const existing = db.prepare(`SELECT ${replyFields} FROM chat_thread_replies WHERE root_id = ? AND user_id = ? AND client_key = ?`).get(root.id, req.user.id, key);
+  if (existing) {
+    if (existing.body !== body) return bad(res, 'That reply key has already been used', 409);
+    return res.json({ ...existing, count:threadCount(root.id) });
+  }
+  const inserted = db.prepare('INSERT INTO chat_thread_replies (root_id,user_id,body,client_key) VALUES (?,?,?,?)').run(root.id, req.user.id, body, key);
+  const reply = findThreadReply(root.id, inserted.lastInsertRowid);
+  res.status(201).json({ ...reply, count:threadCount(root.id) });
+  threadChanged(root, { reply });
+});
+r.patch(threadPath + '/:reply', (req, res) => {
+  const root = threadRoot(req, res);
+  if (!root) return;
+  const reply = findThreadReply(root.id, req.params.reply);
+  if (!reply) return bad(res, 'Reply not found', 404);
+  if (reply.user_id !== req.user.id) return bad(res, 'You can only edit your own replies', 403);
+  const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
+  if (!body || body.length > 8000) return bad(res, 'Write a reply of up to 8,000 characters');
+  db.prepare('UPDATE chat_thread_replies SET body = ?, edited_at = ? WHERE id = ?').run(body, now(), reply.id);
+  const updated = findThreadReply(root.id, reply.id);
+  res.json(updated);
+  threadChanged(root, { reply: updated, edited: true });
+});
+r.delete(threadPath + '/:reply', (req, res) => {
+  const root = threadRoot(req, res);
+  if (!root) return;
+  const reply = findThreadReply(root.id, req.params.reply);
+  if (!reply) return bad(res, 'Reply not found', 404);
+  if (reply.user_id !== req.user.id && req.user.role !== 'admin') return bad(res, 'You can only delete your own replies', 403);
+  db.prepare('DELETE FROM chat_thread_replies WHERE id = ?').run(reply.id);
+  purgeWal();
+  res.json({ ok: true, count:threadCount(root.id) });
+  threadChanged(root, { deleted_id: reply.id });
+});
+
 r.post('/conversations/:id/files', upload, (req, res) => {
   const c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(Number(req.params.id));
   if (!c || !isMember(c.id, req.user.id)) return bad(res, 'Chat not found', 404);
@@ -370,6 +476,39 @@ r.post('/messages/:id/reactions', (req, res) => {
 /** The chats this person can read (for search and the files list). */
 const myConversationIds = (userId) => db.prepare(`SELECT id FROM conversations WHERE kind = 'team' OR id IN (SELECT conversation_id FROM conversation_members WHERE user_id = ?)`).all(userId).map((c) => c.id);
 const like = (q) => `%${q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+
+// Search only the selected conversation, including history not currently loaded.
+const searchHit = m => ({
+  id: m.id, user_id: m.user_id, kind: m.kind, created_at: m.created_at, body: m.body,
+});
+r.get('/conversations/:id/search', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const id = Number(req.params.id);
+  if (!isMember(id, req.user.id)) return bad(res, 'Chat not found', 404);
+  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (q.length < 2 || q.length > 100) return bad(res, 'Enter 2 to 100 characters to search');
+  const before = req.query.before === undefined ? Number.MAX_SAFE_INTEGER : Number(req.query.before);
+  if (!Number.isSafeInteger(before) || before < 1) return bad(res, 'Invalid search cursor');
+  const pattern = like(q);
+  const rows = db.prepare(`SELECT id, user_id, kind, created_at, body FROM messages
+    WHERE conversation_id = ? AND id < ? AND kind IN ('text', 'file') AND body LIKE ? ESCAPE '\\'
+    ORDER BY id DESC LIMIT 21`).all(id, before, pattern);
+  const page = rows.slice(0, 20);
+  return res.json({ messages: page.map(searchHit), next: rows.length > 20 ? page.at(-1).id : null });
+});
+
+r.get('/conversations/:id/messages/:messageId/context', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const id = Number(req.params.id);
+  if (!isMember(id, req.user.id)) return bad(res, 'Chat not found', 404);
+  const target = db.prepare('SELECT id, user_id, kind, created_at, body FROM messages WHERE conversation_id = ? AND id = ?').get(id, Number(req.params.messageId));
+  if (!target) return bad(res, 'Message not found', 404);
+  const earlier = db.prepare(`SELECT id, user_id, kind, created_at, body FROM messages
+    WHERE conversation_id = ? AND id < ? AND kind IN ('text', 'file') ORDER BY id DESC LIMIT 2`).all(id, target.id);
+  const later = db.prepare(`SELECT id, user_id, kind, created_at, body FROM messages
+    WHERE conversation_id = ? AND id > ? AND kind IN ('text', 'file') ORDER BY id LIMIT 2`).all(id, target.id);
+  return res.json({ messages: [...earlier.reverse(), target, ...later].map(searchHit) });
+});
 
 /** One search over tasks, messages, documents, people and projects. */
 r.get('/search', (req, res) => {
