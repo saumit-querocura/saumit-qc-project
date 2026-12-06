@@ -65,10 +65,14 @@ jobs:
           wait "$server_pid" || true
           start_server /tmp/agram-alarm-server.log
           cd client
-          npx playwright test tests/alarm.spec.mjs tests/messaging.spec.mjs tests/appearance.spec.mjs --workers=1 --output=test-results/messaging
+          npx playwright test tests/alarm.spec.mjs tests/messaging.spec.mjs tests/appearance.spec.mjs --grep-invert "Decision trail|convert a chat message" --workers=1 --output=test-results/messaging
           kill "$server_pid"
           wait "$server_pid" || true
           cd ..
+          start_server /tmp/agram-message-workflows-server.log
+          (cd client && npx playwright test tests/messaging.spec.mjs --grep 'Decision trail|convert a chat message' --workers=1 --output=test-results/message-workflows)
+          kill "$server_pid"
+          wait "$server_pid" || true
           start_server /tmp/agram-foldling-server.log
           (cd client && npx playwright test tests/windows-foldlings.spec.mjs tests/foldling-rig.spec.mjs --workers=1 --output=test-results/follings)
       - uses: actions/upload-artifact@v4

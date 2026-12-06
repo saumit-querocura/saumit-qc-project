@@ -29,12 +29,13 @@ export default function Events({ draft, onDraftUsed }) {
   const [leave, setLeave] = useState([]);
   const [leaveDates, setLeaveDates] = useState(null);
   const [view, setView] = useState(() => window.matchMedia('(max-width: 820px)').matches ? 'day' : 'month');
+  const [messageSource, setMessageSource] = useState(null);
   const [editing, setEditing] = useState(null);
   const [smartText, setSmartText] = useState('');
   const manual = useRef({ title: false, start: false, end: false });
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const dismiss = () => { setSaveError(''); setEditing(null); };
+  const dismiss = () => { setSaveError(''); setEditing(null); setMessageSource(null); };
   const [month, setMonth] = useState(() => new Date(`${teamToday(team.timezone || 'UTC')}T12:00`));
   useEffect(() => {
     if (!route.id) return;
@@ -46,7 +47,13 @@ export default function Events({ draft, onDraftUsed }) {
     const parsed = interpretSchedule(draft.text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone) });
     const valid = parsed.date && parsed.time && parsed.end && toTeamInstant(parsed.date, parsed.time, team.timezone) && toTeamInstant(dateOf(parsed.end), timeOf(parsed.end), team.timezone);
     manual.current = { title: false, start: false, end: false };
-    setEditing({ ...blank(day), title: parsed.title, ...(draft.text ? { starts_at: valid ? stamp(parsed.date, parsed.time) : '', ends_at: valid ? parsed.end : '' } : {}) });
+    const source = draft.source;
+    setSaveError('');
+    setMessageSource(source);
+    setEditing({ ...blank(day), title: parsed.title,
+      ...(source && !source.restricted ? { description: source.description.slice(0, 4000) } : {}),
+      ...(draft.text || source ? { starts_at: valid ? stamp(parsed.date, parsed.time) : '', ends_at: valid ? parsed.end : '' } : {}),
+    });
     setSmartText(draft.text);
     onDraftUsed?.();
   }, [draft]);
@@ -111,16 +118,16 @@ export default function Events({ draft, onDraftUsed }) {
     ...taskList.filter((t) => !t.archived_at && t.status !== 'done' && t.due_date && (t.start_date || t.start_time) && overlaps({ starts_at: stamp(t.start_date || t.due_date, t.start_time || '00:00'), ends_at: stamp(t.due_date, t.due_time || '23:59') }, editing)).map((t) => ({ key: `t${t.id}`, label: `Task: ${t.title}` })),
   ] : [];
   const canEdit = editing && editable(editing, me);
-  const openNew = (date) => { manual.current = { title: false, start: false, end: false }; setSmartText(''); setEditing(blank(date)); };
+  const openNew = (date) => { setMessageSource(null); manual.current = { title: false, start: false, end: false }; setSmartText(''); setEditing(blank(date)); };
   const updateSmartText = (text) => {
     setSaveError('');
     setSmartText(text);
     const parsed = interpretSchedule(text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone) });
     const valid = parsed.date && parsed.time && parsed.end && toTeamInstant(parsed.date, parsed.time, team.timezone) && toTeamInstant(dateOf(parsed.end), timeOf(parsed.end), team.timezone);
     setEditing((old) => ({ ...old,
-      title: manual.current.title ? old.title : parsed.title,
-      starts_at: manual.current.start ? old.starts_at : text ? valid ? stamp(parsed.date, parsed.time) : '' : blank(teamToday(team.timezone || 'UTC')).starts_at,
-      ends_at: manual.current.end ? old.ends_at : text ? valid ? parsed.end : '' : blank(teamToday(team.timezone || 'UTC')).ends_at,
+      title: manual.current.title ? old.title : parsed.title.slice(0, 200),
+      starts_at: manual.current.start ? old.starts_at : (text || messageSource) ? valid ? stamp(parsed.date, parsed.time) : '' : blank(teamToday(team.timezone || 'UTC')).starts_at,
+      ends_at: manual.current.end ? old.ends_at : (text || messageSource) ? valid ? parsed.end : '' : blank(teamToday(team.timezone || 'UTC')).ends_at,
     }));
   };
   const save = async (e) => {
@@ -253,6 +260,12 @@ export default function Events({ draft, onDraftUsed }) {
     {leaveDates && createPortal(<div className="events-modal-back" onClick={() => setLeaveDates(null)}><form className="events-modal" onClick={(e) => e.stopPropagation()} onSubmit={markLeave}><h2>Mark personal leave</h2><label>From<input required type="date" value={leaveDates.starts_on} onChange={(e) => setLeaveDates({ ...leaveDates, starts_on: e.target.value })} /></label><label>Through<input required type="date" value={leaveDates.ends_on} onChange={(e) => setLeaveDates({ ...leaveDates, ends_on: e.target.value })} /></label><label>Label<input maxLength={100} value={leaveDates.label} onChange={(e) => setLeaveDates({ ...leaveDates, label: e.target.value })} /></label><div className="events-actions"><button type="button" className="btn" onClick={() => setLeaveDates(null)}>Cancel</button><button className="btn primary">Save leave</button></div></form></div>, document.body)}
     {editing && <EventComposer event={editing} canEdit={canEdit} timeZone={team.timezone || 'UTC'} people={userList} me={me}
       smartText={smartText} updateSmartText={updateSmartText} conflicts={conflicts} busy={busy} saveError={saveError}
+      messageSource={!editing.id ? messageSource : null}
+      onCopyMessage={messageSource?.restricted && !smartText && !editing.title && !editing.description ? () => {
+        manual.current.title = false;
+        updateSmartText(messageSource.headline.slice(0, 200));
+        setEditing(old => ({ ...old, description: messageSource.description.slice(0, 4000) }));
+      } : null}
       close={dismiss} save={save} respond={respond} remove={async () => {
         if (!confirm('Delete this event?')) return;
         try { await api(`/events/${editing.id}`, { method: 'DELETE' }); dismiss(); } catch (e) { setSaveError(e.message); }

@@ -92,8 +92,11 @@ test('event reminders reach the creator and attendees exactly once', async () =>
   }
   await sleep(800);
   assert.equal((await reminders(ben)).filter((n) => n.link === `event:${created.data.id}`).length, 1);
-  const moved = dueIn(13), movedEnd = dueIn(73);
-  const changed = await call(admin, 'PATCH', `/events/${created.data.id}`, { starts_at: `${moved.due_date}T${moved.due_time}`, ends_at: `${movedEnd.due_date}T${movedEnd.due_time}` });
+  // Shift the original wall times, rather than computing from a clock
+  // that can cross a minute while waiting for the first reminder.
+  const oneMinuteEarlier = ({ due_date, due_time }) => new Date(Date.parse(`${due_date}T${due_time}:00Z`) - 60_000).toISOString().slice(0,16);
+  const moved = oneMinuteEarlier(start), movedEnd = oneMinuteEarlier(end);
+  const changed = await call(admin, 'PATCH', `/events/${created.data.id}`, { starts_at: moved, ends_at: movedEnd });
   assert.equal(changed.status, 200);
   await sleep(1200);
   assert.equal((await reminders(ben)).filter((n) => n.link === `event:${created.data.id}`).length, 2, 'moving the event creates a reminder for the new start');

@@ -1115,3 +1115,37 @@ test('notebook library opens recent pages directly and writing view keeps edits 
   await expect(desk.locator('.notebook-page-secondary')).toBeVisible();
   await expect(title).toHaveValue('The launch notes');
 });
+
+
+test('notebook library and page finder work on a narrow phone', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  const { teamHeaders } = await init(page, request);
+  const api = (path, data) => request.post(base + '/api' + path, { headers: teamHeaders, data });
+  const notebook = await api('/notebooks', {title:'Studio Notes', visibility:'private', first_page:{title:'Launch brief'}});
+  expect(notebook.status()).toBe(201);
+  const {id} = await notebook.json();
+  expect((await api('/notebooks', {title:'Archive',visibility:'private',first_page:{title:'Old notes'}})).status()).toBe(201);
+  expect((await api('/notebooks/'+id+'/pages', {title:'Research findings'})).status()).toBe(201);
+  await page.goto(base+'/app');
+  const nav = page.getByRole('navigation', {name:'Main',exact:true});
+  await nav.getByRole('button',{name:'More',exact:true}).tap();
+  await page.getByRole('dialog').getByRole('button',{name:'Notebooks',exact:true}).tap();
+  const gotIt=page.getByRole('button',{name:'Got it',exact:true});
+  if (await gotIt.count()) await gotIt.tap();
+  const library=page.locator('.notebook-library');
+  await expect(library.getByRole('heading',{name:'Continue writing'})).toBeVisible();
+  await page.getByLabel('Sort notebooks').selectOption('title');
+  await expect(library.locator('.nb-card').first()).toContainText('Archive');
+  await expect(library.locator('.notebook-library-head').getByRole('button',{name:'New notebook'})).toBeVisible();
+  await page.screenshot({path:info.outputPath('Agram - Notebook Library.png'),animations:'disabled'});
+  await library.getByRole('button',{name:'Open notebook Studio Notes'}).tap();
+  await page.getByRole('button',{name:'Show the page list'}).tap();
+  await page.getByRole('searchbox',{name:'Find a page in this notebook'}).fill('research');
+  await expect(page.getByRole('button',{name:'Research findings',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Launch brief',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Research findings',exact:true}).tap();
+  await page.getByRole('button',{name:'Page history',exact:true}).tap();
+  await expect(page.getByRole('dialog',{name:'Page history'})).toContainText('No earlier versions');
+  await expect(page.getByRole('button',{name:'Save checkpoint'})).toHaveCount(0);
+  expect(await page.locator('body').evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(321);
+});

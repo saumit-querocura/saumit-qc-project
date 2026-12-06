@@ -16,6 +16,11 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.17.29': [
+    ['home', 'A clearer workspace, with redesigned notebooks and a daily agenda'],
+    ['search', 'Filter chat by sender, date, or files and preview attachments in Agram'],
+    ['flag', 'Track a decision privately or turn a message into an assigned task or an event'],
+  ],
   '2.17.28': [
     ['search', 'Find older messages and shared files without losing your place'],
     ['chat', 'Reply in threads and catch up on conversations you joined'],

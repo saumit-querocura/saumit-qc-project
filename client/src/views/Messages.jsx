@@ -15,6 +15,7 @@ import { ChatWallpaperPicker, useChatWallpaper } from './ChatWallpaper.jsx';
 import ChatThreadPanel from './ChatThreadPanel.jsx';
 import { SaveDecision } from './DecisionTrail.jsx';
 import { useThreadUnread } from './ThreadUnread.jsx';
+import { messageSource } from '../components/MessageSource.jsx';
 import ChatHistorySearch from './ChatHistorySearch.jsx';
 import './messages.css';
 import { FilePreview, fmtSize } from '../components/FilePreview.jsx';
@@ -60,7 +61,7 @@ const preview = (m, users, me) => {
 
 const CHAT_FILTERS = [['all', 'All'], ['unread', 'Unread'], ['groups', 'Groups']];
 
-export default function Messages({ drafts }) {
+export default function Messages({ drafts, onQuickAdd, onEvent }) {
   const { route, setRoute, conversationList, conversations, users, me, teamId, loadConversations } = useStore();
   const [newChat, setNewChat] = useState(false);
   const [q, setQ] = useState('');
@@ -145,7 +146,7 @@ export default function Messages({ drafts }) {
           </div>}
         </div>
       </aside>
-      {open ? <Thread key={`${me.id}:${teamId}:${open.id}`} c={open} draft={() => getDraft(open.id)} saveDraft={(value, reply) => saveDraft(open.id, value, reply)} /> : (
+      {open ? <Thread key={`${me.id}:${teamId}:${open.id}`} c={open} onQuickAdd={onQuickAdd} onEvent={onEvent} draft={() => getDraft(open.id)} saveDraft={(value, reply) => saveDraft(open.id, value, reply)} /> : (
         <div className="chat-empty chat-reading-room">
           <span className="chat-room-mark" aria-hidden="true"><Icon name="chat" size={24} /></span>
           <h2>Open a conversation</h2>
@@ -183,8 +184,8 @@ function NewChatModal({ onClose }) {
   );
 }
 
-function Thread({ c, draft, saveDraft }) {
-  const { users, me, subscribe, markChatRead, setRoute, toast, isAdmin, userList, createTask, setOpenTaskId, conversations, teamId, team, savedOffline, connected } = useStore();
+function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
+  const { users, me, subscribe, markChatRead, setRoute, toast, isAdmin, userList, conversations, teamId, team, savedOffline, connected } = useStore();
   const [typing, setTyping] = useState({}); // userId -> until
   const [mention, setMention] = useState(null); // { q, start }
   const composer = useRef(null);
@@ -346,13 +347,10 @@ function Thread({ c, draft, saveDraft }) {
     if (v && Date.now() - lastTyped.current > 2500) { lastTyped.current = Date.now(); sendRealtime({ type: 'chat:typing', conversation_id: c.id }); }
   };
   const react = (m, emoji) => api(`/messages/${m.id}/reactions`, { method: 'POST', body: { emoji } }).then((out) => setMsgs((l) => l.map((x) => (x.id === out.id ? out : x)))).catch((e) => toast(e.message, 'error'));
-  const toTask = async (m) => {
-    const plain = m.body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1');
-    const who = users[m.user_id]?.name || 'someone';
-    try {
-      const t = await createTask({ title: plain.split('\n')[0].slice(0, 140), description: `From ${who} in ${title}:\n\n> ${plain.replace(/\n/g, '\n> ')}` });
-      toast(`Task #${t.id} created`, 'success', { label: 'Open', run: () => setOpenTaskId(t.id) });
-    } catch { /* toast shown */ }
+  const convertMessage = (kind, message) => {
+    const source = messageSource(message, users[message.user_id]?.name || 'a teammate', c.kind !== 'team');
+    if (kind === 'task') onQuickAdd({ source, teamId });
+    else onEvent(source.restricted ? '' : source.headline.slice(0, 200), source);
   };
   useEffect(() => {
     const f = () => msgs?.length && markChatRead(c.id, msgs.at(-1).id);
@@ -581,7 +579,7 @@ function Thread({ c, draft, saveDraft }) {
             <MessageRow m={r.m} grouped={r.grouped && r.m.id !== unreadMessage} users={users} me={me}
               highlighted={r.m.id === highlighted} originalInView={r.m.reply && messageIds.has(r.m.reply.id)}
               onJumpReply={r.m.reply ? () => openOriginal(r.m.reply.id, r.m.id) : null}
-              onReact={(e) => react(r.m, e)} onTask={() => toTask(r.m)} onDecision={() => setDecision({messageId:r.m.id})}
+              onReact={(e) => react(r.m, e)} onTask={() => convertMessage('task', r.m)} onEvent={() => convertMessage('event', r.m)} onDecision={() => setDecision({messageId:r.m.id})}
               threadCount={threadCounts[r.m.id] ?? r.m.thread_count ?? 0} threadUnread={threadUnreadById.get(r.m.id) || 0}
               onOpenThread={() => setThreadRoot(r.m.id)}
               onReply={() => { if (savingEdit) return; setEditError(''); changeReply(r.m); composer.current?.focus(); }}
@@ -639,6 +637,7 @@ function Thread({ c, draft, saveDraft }) {
       </footer>
       {threadRoot != null && <ChatThreadPanel key={threadRoot} rootId={threadRoot} conversationId={c.id} teamId={teamId}
         me={me} isAdmin={isAdmin} users={users} subscribe={subscribe} connected={connected} setCount={reportThreadCount} unread={threadUnreadById.get(threadRoot) || 0} onRead={unreadThreads.refresh}
+        onConvert={(kind, message) => { setThreadRoot(null); convertMessage(kind, message); }}
         onDecision={replyId=>setDecision({messageId:threadRoot,replyId})}
         draft={threadDrafts.current.get(threadRoot)} saveDraft={draft => {
           if (draft.text) threadDrafts.current.set(threadRoot, draft);
@@ -652,7 +651,7 @@ function Thread({ c, draft, saveDraft }) {
           });
         }} />}
       {decision && <SaveDecision {...decision} teamId={teamId} onClose={()=>setDecision(null)} />}
-      {historySearch && <ChatHistorySearch conversationId={c.id} teamId={teamId} title={title} users={users}
+      {historySearch && <ChatHistorySearch conversationId={c.id} teamId={teamId} title={title} users={users} memberIds={c.member_ids}
         isLoaded={id => messageIds.has(id)} onClose={() => {
           setHistorySearch(false);
           requestAnimationFrame(() => searchLauncher.current?.focus({ preventScroll:true }));
@@ -687,7 +686,7 @@ function Thread({ c, draft, saveDraft }) {
   );
 }
 
-function MessageRow({ highlighted, originalInView, onJumpReply, m, grouped, users, me, onEdit, onDelete, canDelete, onReact, onTask, onDecision, onReply, threadCount, threadUnread, onOpenThread, seen }) {
+function MessageRow({ highlighted, originalInView, onJumpReply, m, grouped, users, me, onEdit, onDelete, canDelete, onReact, onTask, onEvent, onDecision, onReply, threadCount, threadUnread, onOpenThread, seen }) {
   const [picking, setPicking] = useState(false);
   const [phoneActions, setPhoneActions] = useState(false);
   const collapse = (callback) => {
@@ -744,7 +743,8 @@ function MessageRow({ highlighted, originalInView, onJumpReply, m, grouped, user
           {picking && <span className="react-pick" onMouseLeave={() => { if (!phoneActions) setPicking(false); }}>{EMOJI.map((e) => <button key={e} onClick={() => collapse(() => onReact(e))}>{e}</button>)}</span>}
         </span>
         {m.kind === 'text' && <button aria-label="Track decision" title="Track decision" onClick={() => collapse(onDecision)}><Icon name="flag" size={14} /></button>}
-        {m.kind === 'text' && <button title="Make this a task" onClick={() => collapse(onTask)}><Icon name="checklist" size={13} /></button>}
+        {m.kind === 'text' && <button aria-label="Make this a task" title="Make this a task" onClick={() => collapse(onTask)}><Icon name="checklist" size={13} /></button>}
+        {m.kind === 'text' && <button aria-label="Make this an event" title="Make this an event" onClick={() => collapse(onEvent)}><Icon name="calendar" size={13} /></button>}
         {mine && m.kind === 'text' && <button title="Edit" onClick={() => collapse(onEdit)}><Icon name="edit" size={13} /></button>}
         {canDelete && <button title="Delete" onClick={() => collapse(onDelete)}><Icon name="trash" size={13} /></button>}
       </span>

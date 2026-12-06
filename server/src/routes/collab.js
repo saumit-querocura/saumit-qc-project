@@ -485,14 +485,30 @@ r.get('/conversations/:id/search', (req, res) => {
   res.set('Cache-Control', 'no-store');
   const id = Number(req.params.id);
   if (!isMember(id, req.user.id)) return bad(res, 'Chat not found', 404);
-  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-  if (q.length < 2 || q.length > 100) return bad(res, 'Enter 2 to 100 characters to search');
-  const before = req.query.before === undefined ? Number.MAX_SAFE_INTEGER : Number(req.query.before);
+  const { q: rawQuery, before: rawCursor, sender, kind, from, through } = req.query;
+  if ([rawQuery, rawCursor, sender, kind, from, through].some(v => v !== undefined && typeof v !== 'string')) return bad(res, 'Invalid search filters');
+  const q = (rawQuery || '').trim();
+  const dateOk = value => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const ms = Date.parse(value + 'T00:00:00.000Z');
+    return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value;
+  };
+  const userId = sender === undefined ? null : Number(sender);
+  if (sender !== undefined && (!/^\d+$/.test(sender) || !Number.isSafeInteger(userId) || userId < 1)) return bad(res, 'Invalid sender');
+  if (kind !== undefined && !['text', 'file'].includes(kind)) return bad(res, 'Invalid message type');
+  if ((from !== undefined && !dateOk(from)) || (through !== undefined && !dateOk(through)) || (from && through && from > through)) return bad(res, 'Invalid date range');
+  if (q.length === 1 || q.length > 100 || (!q && ![sender, kind, from, through].some(Boolean))) return bad(res, 'Enter 2 to 100 characters or choose a filter');
+  const before = rawCursor === undefined ? Number.MAX_SAFE_INTEGER : Number(rawCursor);
   if (!Number.isSafeInteger(before) || before < 1) return bad(res, 'Invalid search cursor');
-  const pattern = like(q);
+  const clauses = ["conversation_id = ?", "id < ?", "kind IN ('text', 'file')"];
+  const args = [id, before];
+  if (q) { clauses.push("body LIKE ? ESCAPE '\\'"); args.push(like(q)); }
+  if (sender) { clauses.push('user_id = ?'); args.push(userId); }
+  if (kind) { clauses.push('kind = ?'); args.push(kind); }
+  if (from) { clauses.push('created_at >= ?'); args.push(from); }
+  if (through) { clauses.push('substr(created_at, 1, 10) <= ?'); args.push(through); }
   const rows = db.prepare(`SELECT id, user_id, kind, created_at, body FROM messages
-    WHERE conversation_id = ? AND id < ? AND kind IN ('text', 'file') AND body LIKE ? ESCAPE '\\'
-    ORDER BY id DESC LIMIT 21`).all(id, before, pattern);
+    WHERE ${clauses.join(' AND ')} ORDER BY id DESC LIMIT 21`).all(...args);
   const page = rows.slice(0, 20);
   return res.json({ messages: page.map(searchHit), next: rows.length > 20 ? page.at(-1).id : null });
 });

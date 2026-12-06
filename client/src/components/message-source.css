@@ -1,0 +1,14 @@
+.msg-source-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.msg-source-note > svg { flex: none; margin-top: 2px; }
+.msg-source-note p { margin: 3px 0 0; font-size: .875rem; }
+.msg-source-note button { margin-top: 7px; }

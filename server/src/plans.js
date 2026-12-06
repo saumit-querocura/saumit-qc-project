@@ -31,7 +31,7 @@ export function personalPlan(userId) {
   const plan = effectiveChoice ?? (approvedStudent(userId) ? 'student'
     : (accounts.prepare('SELECT plan FROM account_plans WHERE user_id = ?').get(userId)?.plan ?? 'free'));
   const premium = plan !== 'free';
-  return { plan, capabilities: { journey: true, timeline: premium, time_tracking: premium, task_dependencies: premium, advanced_repeat: premium, personal_insights: premium } };
+  return { plan, capabilities: { journey: true, timeline: premium, time_tracking: premium, task_dependencies: premium, advanced_repeat: premium, personal_insights: premium, notebook_checkpoints: premium, notebook_history_limit: premium ? 120 : 60 } };
 }
 
 export function workspacePlan() {
@@ -44,6 +44,8 @@ export function workspacePlan() {
   return {
     id: currentTeamId(), plan,
     capabilities: {
+      notebook_checkpoints: WORKSPACE_PLANS.includes(plan),
+      notebook_history_limit: ['teams-pro', 'business', 'enterprise'].includes(plan) ? 180 : plan === 'teams' ? 120 : 60,
       journey: plan == null || plan === 'teams',
       workspace_branding: plan !== 'teams',
       timeline: true,

@@ -8,7 +8,7 @@ const merge = (rows, extra) => [...new Map([...rows, ...extra].map(r => [r.id, r
 const copy = (body, users) => renderMentions(body, users).map(p => typeof p === 'string' ? p : '@' + p.mention).join('');
 const date = value => new Date(value).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-export default function ChatThreadPanel({ rootId, conversationId, teamId, users, me, isAdmin, subscribe, connected, onClose, draft, saveDraft, setCount, unread, onRead, onDecision }) {
+export default function ChatThreadPanel({ rootId, conversationId, teamId, users, me, isAdmin, subscribe, connected, onClose, draft, saveDraft, setCount, unread, onRead, onDecision, onConvert }) {
   const path = `/conversations/${conversationId}/threads/${rootId}`;
   const [root, setRoot] = useState(null);
   const [replies, setReplies] = useState([]);
@@ -181,6 +181,10 @@ export default function ChatThreadPanel({ rootId, conversationId, teamId, users,
         <div className="thread-meta"><Avatar user={users[r.user_id]} size={24} /><strong>{users[r.user_id]?.name || 'Former member'}</strong><time dateTime={r.created_at}>{date(r.created_at)}{r.edited_at ? ' · edited' : ''}</time></div>
         <p>{copy(r.body,users)}</p>
         <div className="thread-reply-actions">
+          {onConvert && confirm !== r.id && <>
+            <button className="btn ghost sm" type="button" disabled={busy} onClick={() => onConvert('task', r)}>Make this a task</button>
+            <button className="btn ghost sm" type="button" disabled={busy} onClick={() => onConvert('event', r)}>Make this an event</button>
+          </>}
           {onDecision && confirm !== r.id && <button className="btn ghost sm" type="button" disabled={busy} onClick={()=>onDecision(r.id)}>Track decision</button>}
           {(r.user_id === me.id || isAdmin) && (
           confirm === r.id ? <><span>Delete this reply for everyone?</span>
