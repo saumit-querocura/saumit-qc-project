@@ -71,6 +71,7 @@ test('phone signs in and creates tasks and events from the bottom menu', async (
   await expect(page.getByLabel('Calendar view')).toHaveValue('day');
   const event = page.getByRole('form', { name: 'Schedule event' });
   await expect(event.getByRole('heading', { name: 'Schedule event' })).toBeFocused();
+  await event.getByText('Use a scheduling phrase', { exact:true }).tap();
   await event.getByLabel('Describe it naturally').fill('Android design review tomorrow from 3pm to 4pm');
   await expect(event.getByLabel('Title', { exact: true })).toHaveValue('Android design review');
   await expect(event.getByText('1h event')).toBeVisible();
@@ -113,6 +114,7 @@ test.describe('desktop event composer', () => {
     await page.getByRole('button', { name:'New event', exact:true }).click();
     const composer = page.getByRole('dialog', { name:'Schedule event' });
     await composer.getByLabel('Title', { exact:true }).fill('Desktop planning');
+    await expect(composer.getByLabel('Describe it naturally')).toBeHidden();
     const start = await composer.getByLabel('Starts', { exact:true }).inputValue();
     await composer.getByLabel('Ends', { exact:true }).fill(start);
     await composer.getByRole('button', { name:'Save event' }).click();
@@ -475,8 +477,22 @@ test('phone board status controls track scrolling and open the right task', asyn
   await done.tap();
   await expect(done).toHaveAttribute('aria-current', 'true');
   await page.getByRole('region', { name: 'Done', exact: true }).getByRole('button', { name: labels[2] }).tap();
-  await expect(page.getByRole('dialog', { name: `Task ${labels[2]}` })).toBeVisible();
+  const taskPanel = page.getByRole('dialog', { name: `Task ${labels[2]}` });
+  await expect(taskPanel).toBeVisible();
+  await page.setViewportSize({width:320,height:790});
+  const essentials = taskPanel.getByRole('group', {name:'Task essentials'});
+  await expect(essentials.getByText('Nila Shah', {exact:true})).toBeVisible();
+  await expect(essentials.getByText('Schedule', {exact:true})).toBeVisible();
+  const region = taskPanel.getByRole('region', {name:'Description'});
+  await region.getByRole('button', {name:'Add a description…'}).tap();
+  await region.getByRole('textbox').fill('Ship the tested release and share the notes.');
+  await region.getByRole('button', {name:'Save', exact:true}).tap();
+  await expect(region.getByText('Ship the tested release and share the notes.')).toBeVisible();
+  expect(await taskPanel.locator('.drawer-b').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await essentials.scrollIntoViewIfNeeded();
+  await page.screenshot({ path:info.outputPath('agram-open-task.png'), animations:'disabled' });
   await page.keyboard.press('Escape');
+  await page.setViewportSize({width:360,height:790});
   await board.evaluate(el => { el.scrollLeft = 0; });
   await expect(lanes.getByRole('button', { name: /Backlog 0/ })).toHaveAttribute('aria-current', 'true');
 

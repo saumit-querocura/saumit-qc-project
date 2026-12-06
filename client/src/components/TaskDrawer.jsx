@@ -106,7 +106,7 @@ export default function TaskDrawer({ id, onClose }) {
             <div className="crumbs">
               {projects[t.project_id] && <><i className="dot" style={{ background: projects[t.project_id].color }} />{projects[t.project_id].name}<Icon name="chevron" size={12} /></>}
               {detail?.parent && <><button className="btn ghost sm" onClick={() => setOpenTaskId(detail.parent.id)}>{detail.parent.title}</button><Icon name="chevron" size={12} /></>}
-              <span>#{t.id}</span>
+              <span className="task-record-number">Task #{t.id}</span>
             </div>
             <button className="icon-btn task-close" title="Close (Esc)" aria-label="Close task" onClick={onClose}><Icon name="close" /></button>
           </div>
@@ -146,8 +146,8 @@ export default function TaskDrawer({ id, onClose }) {
               <TitleEditor value={t.title} onSave={(title) => title !== t.title && set({ title })} />
             </div>
 
-            <div className="prop-strip">
-              <Picker options={statusOptions} value={t.status} onChange={(status) => set({ status })} renderButton={() => <button className="strip-btn"><StatusPill status={t.status} /></button>} />
+            <div className="prop-strip task-facts" role="group" aria-label="Task essentials">
+              <div className="task-fact"><span className="task-fact-label">Owner</span>
               <Picker multi options={userOptions} value={t.assignee_ids} onChange={(assignee_ids) => set({ assignee_ids })} placeholder="Assign to…"
                 renderButton={() => (
                   <button className="strip-btn" title="Assignees">
@@ -155,18 +155,27 @@ export default function TaskDrawer({ id, onClose }) {
                       const st = t.assignments?.find((a) => a.user_id === u)?.state;
                       return (
                         <span key={u} className="assignee-chip" title={st === 'pending' ? `${users[u]?.name}: waiting to accept` : users[u]?.name}>
-                          <Avatar user={users[u]} size={22} showPresence /><span>{users[u]?.name.split(' ')[0]}</span>
+                          <Avatar user={users[u]} size={22} showPresence /><span>{users[u]?.name || 'Former teammate'}</span>
                           {st === 'pending' && <i className="waiting-dot" aria-label="waiting to accept" />}
                         </span>
                       );
                     }) : <span className="ph"><Icon name="user" size={13} /> Assign</span>}
                   </button>
                 )} />
-              <Picker options={priorityOptions} value={t.priority} onChange={(priority) => set({ priority })} renderButton={() => <button className="strip-btn"><PriorityBadge priority={t.priority} /></button>} />
-              <button className={`strip-btn date ${dueInfo(t)?.overdue ? 'overdue' : ''} ${showWhen ? 'on' : ''}`} title="When: due by a date, or from → to" onClick={() => setShowWhen(!showWhen)}>
+              </div>
+              <div className="task-fact"><span className="task-fact-label">Schedule</span>
+              <button className={`strip-btn date ${dueInfo(t)?.overdue ? 'overdue' : ''} ${showWhen ? 'on' : ''}`} title="When: due by a date, or from → to" aria-expanded={showWhen} onClick={() => setShowWhen(!showWhen)}>
                 <Icon name="calendar" size={13} />
                 <span>{t.due_date ? `${t.start_date ? '' : 'Due '}${dueInfo(t).text}` : 'Set a date'}</span>
               </button>
+              </div>
+              <div className="task-fact"><span className="task-fact-label">Status</span>
+              <Picker options={statusOptions} value={t.status} onChange={(status) => set({ status })} renderButton={() => <button className="strip-btn"><StatusPill status={t.status} /></button>} />
+              </div>
+              <div className="task-fact"><span className="task-fact-label">Priority</span>
+              <Picker options={priorityOptions} value={t.priority} onChange={(priority) => set({ priority })} renderButton={() => <button className="strip-btn"><PriorityBadge priority={t.priority} /></button>} />
+              </div>
+              <div className="task-fact"><span className="task-fact-label">Project</span>
               <label className="strip-btn pick" title="Project">
                 <i className="dot" style={{ background: projects[t.project_id]?.color || 'var(--line-strong)' }} />
                 <span>{projects[t.project_id]?.name || 'No project'}</span>
@@ -175,25 +184,30 @@ export default function TaskDrawer({ id, onClose }) {
                   {projectList.filter((p) => !p.archived || p.id === t.project_id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               </label>
-              {!t.assignee_ids.includes(me.id) && <button className="btn ghost sm" onClick={() => set({ assignee_ids: [...t.assignee_ids, me.id] })}>Assign to me</button>}
-              {canTransfer && <button className="btn ghost sm" onClick={() => setTransfer(true)} title="Hand this task to someone else"><Icon name="transfer" size={13} /> Transfer</button>}
+              </div>
+              <div className="task-fact-actions">
+                {!t.assignee_ids.includes(me.id) && <button className="btn ghost sm" onClick={() => set({ assignee_ids: [...t.assignee_ids, me.id] })}>Assign to me</button>}
+                {canTransfer && <button className="btn ghost sm" onClick={() => setTransfer(true)} title="Hand this task to someone else"><Icon name="transfer" size={13} /> Transfer</button>}
+              </div>
             </div>
-            {t.due_date && t.status !== 'done' && offDay(store.calendar, t.due_date) && <div className="offday-note">🪔 Due on {offDay(store.calendar, t.due_date)}, a day off for the team. Move it to the working day before?</div>}
+            {t.due_date && t.status !== 'done' && offDay(store.calendar, t.due_date) && <div className="offday-note">This deadline falls on a team day off: {offDay(store.calendar, t.due_date)}.</div>}
             {t.due_date && t.status !== 'done' && conflicts.length > 0 && <div className="events-warning" role="status"><b>Time clash:</b> This task overlaps {conflicts.slice(0, 3).join(', ')}{conflicts.length > 3 ? ` and ${conflicts.length - 3} more` : ''}.</div>}
             {showWhen && <ScheduleEditor compact value={{ start_date: t.start_date, start_time: t.start_time, due_date: t.due_date, due_time: t.due_time }} onChange={changeWhen} />}
             {t.due_date && t.status !== 'done' && <DueReminders compact value={t.due_reminders || []} dueDate={t.due_date} dueTime={t.due_time} onChange={(due_reminders) => set({ due_reminders })} />}
-            <div className="task-risk-detail"><TaskRiskBadge task={t} /><span className="hint">{t.status === 'done' ? 'Schedule risk no longer applies.' : 'Schedule pressure compares time used with progress. It is not a failure probability.'}</span></div>
-            <ProgressBlock task={t} onSet={(progress) => set({ progress })} />
-            <DeadlineHistory detail={detail} users={users} />
-            {id > 0 && store.workspacePlan?.capabilities?.custom_task_fields && <CustomTaskFields key={`${store.teamId}:${id}`} taskId={id} offline={offline} />}
-
             <PendingBanner task={t} />
             {t.is_blocked && (
               <div className="blocked-note"><Icon name="lock" size={13} /> Blocked by {t.blocked_by.filter((b) => !b.done).map((b) => `#${b.id}`).join(', ')}. It can be completed once those are done.</div>
             )}
             {offline && <div className="offline-note">📴 You're offline. Showing what was saved on this device; changes you make here are sent when you're back online.</div>}
-            <CatchUp s={summary} onTidy={(description) => set({ description })} onPoints={() => setPointsOpen(true)} />
+            <section className="task-brief" aria-label="Description">
             <Description value={t.description || ''} onSave={(description) => set({ description })} />
+            </section>
+            <div className="task-risk-detail"><TaskRiskBadge task={t} /><span className="hint">{t.status === 'done' ? 'Schedule risk no longer applies.' : 'Schedule pressure compares time used with progress. It is not a failure probability.'}</span></div>
+            <ProgressBlock task={t} onSet={(progress) => set({ progress })} />
+            <DeadlineHistory detail={detail} users={users} />
+            {id > 0 && store.workspacePlan?.capabilities?.custom_task_fields && <CustomTaskFields key={`${store.teamId}:${id}`} taskId={id} offline={offline} />}
+
+            <CatchUp s={summary} onTidy={(description) => set({ description })} onPoints={() => setPointsOpen(true)} />
             {summary?.description?.points?.some((p) => !p.on_checklist) && !pointsOpen && (
               <button className="add-chip desc-points-chip" onClick={() => setPointsOpen(true)}>
                 <Icon name="checklist" size={12} /> {(() => { const n = summary.description.points.filter((p) => !p.on_checklist).length; return n === 1 ? 'Add the remaining point to the checklist' : `Turn the ${n} points into a checklist`; })()}
@@ -259,11 +273,7 @@ export default function TaskDrawer({ id, onClose }) {
           </div>
 
           <div className="drawer-side">
-            <h3 className="side-title">Details</h3>
-            <div className="prow">
-              <span>When</span>
-              <button className="bare-input" style={{ textAlign: 'left', cursor: 'pointer' }} onClick={() => setShowWhen(true)}>{t.due_date ? (t.start_date ? dueInfo(t).text : `Due by ${dueInfo(t).text}`) : 'No date'}</button>
-            </div>
+            <h3 className="side-title">Task settings</h3>
             <div className="prow top">
               <span>Labels</span>
               <Picker multi options={labelList.map((l) => ({ value: l.id, label: l.name, icon: <i className="dot" style={{ background: l.color }} /> }))}
@@ -303,7 +313,7 @@ export default function TaskDrawer({ id, onClose }) {
 /** Rule-based catch-up summary generated by the team server (no outside services). */
 function CatchUp({ s, onTidy, onPoints }) {
   const { users } = useStore();
-  const [open, setOpen] = useState(() => { try { return localStorage.getItem('qc.catchup') !== '0'; } catch { return true; } });
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem('qc.catchup') === '1'; } catch { return false; } });
   const [tidy, setTidy] = useState(null); // the suggested description, being fine-tuned before it is saved
   useEffect(() => setTidy(null), [s?.task_id]);
   const toggle = () => { setOpen(!open); try { localStorage.setItem('qc.catchup', open ? '0' : '1'); } catch { /* ignore */ } };
@@ -425,7 +435,7 @@ function Description({ value, onSave }) {
       </div>
     );
   }
-  return <div className={`desc-view ${value ? '' : 'placeholder'}`} onClick={() => setEditing(true)}>{value || 'Add a description…'}</div>;
+  return <button type="button" className={`desc-view ${value ? '' : 'placeholder'}`} onClick={() => setEditing(true)}>{value || 'Add a description…'}</button>;
 }
 
 function InlineAdd({ placeholder, onAdd, autoFocus }) {
