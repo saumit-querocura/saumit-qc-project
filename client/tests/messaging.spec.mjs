@@ -558,3 +558,83 @@ test('a side reply reaches a teammate live without entering the main chat', asyn
     expect((await request.get(thread,{headers:headers(a)})).status()).toBe(404);
   } finally { await other.close(); }
 });
+
+test('unread side replies can be found even when the original is older than loaded chat history', async ({page,request}) => {
+  const register = async name => {
+    const r = await request.post(base+'/api/auth/register',{data:{name,email:randomUUID()+'@test.invalid',password:'silver willow orange'}});
+    expect(r.status()).toBe(201);
+    return r.json();
+  };
+  const [a,b,c,d] = await Promise.all(['Proposal owner','Thread partner','Chat observer','Outside chat'].map(register));
+  const auth = person => ({Authorization:'Bearer '+person.token});
+  const {team} = await (await request.post(base+'/api/teams',{headers:auth(a),data:{name:'Unread Studio'}})).json();
+  const headers = person => ({...auth(person), 'X-Team':String(team.id)});
+  const boot = await (await request.get(base+'/api/bootstrap',{headers:headers(a)})).json();
+  for(const person of [b,c,d]) expect((await request.post(base+'/api/teams/join',{headers:auth(person),data:{code:boot.team.invite_code}})).ok()).toBeTruthy();
+  const group = await (await request.post(base+'/api/conversations',{headers:headers(a),data:{name:'Proposal crew',user_ids:[b.user.id,c.user.id]}})).json();
+  const chat = base+'/api/conversations/'+group.id;
+  const send = async body => (await (await request.post(chat+'/messages',{headers:headers(a),data:{body}})).json());
+  const root = await send('Old proposal decision');
+  const otherRoot = await send('Unrelated root');
+  for(let i=0;i<52;i++) await send('Later main chat note '+i);
+  const postReply = async (person, rootId, body) => {
+    const r = await request.post(chat+'/threads/'+rootId,{headers:headers(person),data:{body,client_key:randomUUID()}});
+    expect(r.status()).toBe(201);
+    return r.json();
+  };
+  const scope = chat+'/unread-replies';
+  const unread = async person => (await (await request.get(scope,{headers:headers(person)})).json()).threads;
+  await postReply(a,root.id,'My own note is not unread');
+  expect(await unread(a)).toEqual([]);
+  const first = await postReply(b,root.id,'Partner’s first decision');
+  expect((await unread(a)).map(r=>[r.root_id,r.unread])).toEqual([[root.id,1]]);
+  expect(await unread(b)).toEqual([]);
+  expect(await unread(c)).toEqual([]);
+  expect((await request.get(scope,{headers:headers(d)})).status()).toBe(404);
+  const unrelated = await postReply(a,otherRoot.id,'Separate discussion');
+  const mark = (person, through) => request.post(chat+'/threads/'+root.id+'/read',{headers:headers(person),data:{through}});
+  expect((await mark(a,unrelated.id)).status()).toBe(404);
+  expect((await mark(d,first.id)).status()).toBe(404);
+  await postReply(a,root.id,'Owner responds');
+  expect((await unread(b)).map(r=>[r.root_id,r.unread])).toEqual([[root.id,1]]);
+  const later = await postReply(b,root.id,'Partner’s follow-up decision');
+  expect((await mark(a,first.id)).status()).toBe(200);
+  expect((await unread(a)).map(r=>[r.unread,r.latest_id])).toEqual([[1,later.id]]);
+  {
+    const result = await mark(a,first.id);
+    expect(result.status()).toBe(200);
+    expect((await unread(a))[0].latest_id).toBe(later.id);
+  }
+
+  await page.setViewportSize({width:320,height:680});
+  await installFixtureSession(page,{token:a.token,teamId:team.id,userId:a.user.id});
+  const open = async () => {
+    await page.getByRole('button',{name:'Messages',exact:true}).click();
+    await page.getByRole('button',{name:/Proposal crew/}).click();
+  };
+  await page.goto(base+'/app');
+  await open();
+  const opener = page.getByRole('button',{name:'1 thread has unread replies'});
+  await expect(opener).toBeVisible();
+  await expect(page.locator('[data-chat-message="'+root.id+'"]')).toHaveCount(0);
+  await opener.click();
+  await page.getByRole('button',{name:/Old proposal decision/}).click();
+  const dialog = page.getByRole('dialog',{name:'Thread'});
+  await expect(dialog.getByText('Partner’s follow-up decision',{exact:true})).toBeVisible();
+  await expect(opener).toHaveCount(1);
+  await dialog.getByRole('button',{name:'Mark replies read'}).click();
+  await expect(dialog.getByText('Marked through the latest reply you loaded.')).toBeVisible();
+  await expect(opener).toHaveCount(0);
+  await dialog.getByRole('button',{name:'Close',exact:true}).click();
+  expect(await unread(a)).toEqual([]);
+  await page.reload();
+  // Confirm the unread state comes from the server after reopening, not just this tab.
+  await open();
+  await expect(page.getByRole('button',{name:'Search this chat'})).toBeVisible();
+  await expect(opener).toHaveCount(0);
+  expect((await mark(a,first.id)).status()).toBe(200);
+  expect(await unread(a)).toEqual([]);
+  await postReply(b,root.id,'A new unread reply after reload');
+  await expect(opener).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+});

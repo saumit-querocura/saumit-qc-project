@@ -200,3 +200,14 @@
   .chat-thread-panel .modal-b { padding: 12px; }
   .chat-thread-panel .modal-f { padding: 10px 12px; }
 }
+
+.thread-inbox { flex: 0 0 auto; border-block-end: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.thread-inbox-toggle { width: 100%; min-height: 42px; padding: 7px 14px; display: flex; gap: 8px; align-items: center; text-align: start; border: none; background: var(--surface-2); color: var(--text); font-weight: 750; }
+.thread-inbox-toggle > svg:last-child { margin-inline-start: auto; }
+.thread-inbox-toggle[aria-expanded="true"] > svg:last-child { transform: rotate(90deg); }
+.thread-inbox-list { max-height: min(28vh, 240px); overflow: auto; padding: 4px 12px 10px; }
+.thread-inbox-list ul { list-style: none; padding: 0; margin: 0; }
+.thread-inbox-list li button { width: 100%; min-height: 44px; display: flex; gap: 9px; align-items: center; justify-content: space-between; text-align: start; color: var(--text); border: 0; border-block-end: 1px solid var(--line); background: var(--surface); }
+.thread-inbox-list li strong { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.thread-inbox-list li span, .thread-unread-pill { white-space: nowrap; color: var(--text); background: var(--accent-soft); border: 1px solid var(--line-strong); border-radius: 100px; padding: 1px 7px; font-size: .82em; }
+.thread-count.has-unread { flex-wrap: wrap; border-color: var(--accent); }

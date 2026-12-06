@@ -314,6 +314,29 @@ function threadRoot(req, res) {
   if (!result) bad(res, 'Thread not found', 404);
   return result || null;
 }
+// Only the root author and people who already replied are notified of unread
+// side replies. Merely reading a discussion does not subscribe someone.
+r.get('/conversations/:id/unread-replies', (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const id = Number(req.params.id), me = req.user.id;
+  if (!isMember(id, me)) return bad(res, 'Chat not found', 404);
+  const before = req.query.before === undefined ? Number.MAX_SAFE_INTEGER : Number(req.query.before);
+  if (!Number.isSafeInteger(before) || before < 1) return bad(res, 'Invalid reply cursor');
+  const rows = db.prepare(`SELECT m.id AS root_id, SUBSTR(m.body,1,160) AS preview,
+      COUNT(*) AS unread, MAX(reply.id) AS latest_id
+    FROM messages m
+    JOIN chat_thread_replies reply ON reply.root_id = m.id
+    LEFT JOIN chat_thread_reads seen ON seen.root_id = m.id AND seen.user_id = ?
+    WHERE m.conversation_id = ? AND reply.id > COALESCE(seen.last_read_id,0)
+      AND (reply.user_id IS NULL OR reply.user_id != ?)
+      AND (m.user_id = ? OR EXISTS (
+        SELECT 1 FROM chat_thread_replies prior WHERE prior.root_id=m.id AND prior.user_id=? AND prior.id<reply.id
+      ))
+    GROUP BY m.id HAVING MAX(reply.id) < ?
+    ORDER BY latest_id DESC LIMIT 16`).all(me, id, me, me, me, before);
+  const threads = rows.slice(0,15);
+  res.json({ threads, next: rows.length > 15 ? threads.at(-1).latest_id : null });
+});
 const threadPath = '/conversations/:id/threads/:root';
 const replyFields = 'id, root_id, user_id, body, created_at, edited_at';
 const findThreadReply = (root, reply) => db.prepare(`SELECT ${replyFields} FROM chat_thread_replies WHERE root_id = ? AND id = ?`).get(root, Number(reply));
@@ -331,6 +354,17 @@ r.get(threadPath, (req, res) => {
   const rows = db.prepare(`SELECT ${replyFields} FROM chat_thread_replies WHERE root_id = ? AND id < ? ORDER BY id DESC LIMIT 41`).all(root.id, before);
   const replies = rows.slice(0, 40).reverse();
   return res.json({ root, replies, next: rows.length > 40 ? replies[0].id : null, count: threadCount(root.id) });
+});
+r.post(threadPath + '/read', (req, res) => {
+  const root = threadRoot(req, res);
+  if (!root) return;
+  const through = req.body?.through;
+  if (!Number.isSafeInteger(through) || through < 1) return bad(res, 'Invalid reply position');
+  if (!findThreadReply(root.id, through)) return bad(res, 'Reply not found', 404);
+  db.prepare(`INSERT INTO chat_thread_reads (root_id,user_id,last_read_id) VALUES (?,?,?)
+    ON CONFLICT(root_id,user_id) DO UPDATE SET last_read_id = MAX(last_read_id,excluded.last_read_id)`).run(root.id, req.user.id, through);
+  res.json({ ok:true });
+  messageSideEffect('thread read', root.id, () => sendToUserInTeam(req.user.id, 'thread:read', { conversation_id:root.conversation_id, root_id:root.id }));
 });
 r.post(threadPath, (req, res) => {
   const root = threadRoot(req, res);

@@ -17,6 +17,7 @@ test('v16 chat databases safely add isolated threads and cascade deleted roots',
     INSERT INTO conversation_members (conversation_id, user_id, last_read_id) VALUES (7, 1, 9);
     INSERT INTO messages (id, conversation_id, user_id, body, reply_to_id)
       VALUES (9, 7, 1, 'Original message', NULL), (10, 7, 1, 'Existing quoted reply', 9);
+    DROP TABLE chat_thread_reads;
     DROP TABLE chat_thread_replies;
     PRAGMA user_version = 16;
   `);
@@ -30,7 +31,15 @@ test('v16 chat databases safely add isolated threads and cascade deleted roots',
   storage.closeTeamDb(teamId);
   const reopened = storage.teamDb(teamId);
   assert.equal(reopened.prepare('SELECT body FROM chat_thread_replies WHERE root_id=9').get().body, 'Side reply');
-  reopened.prepare('DELETE FROM messages WHERE id=9').run();
-  assert.equal(reopened.prepare('SELECT COUNT(*) n FROM chat_thread_replies').get().n, 0);
-  assert.deepEqual(reopened.prepare('PRAGMA foreign_key_check').all(), []);
+  // Reopen an older thread-capable database before read pointers existed.
+  reopened.exec('DROP TABLE chat_thread_reads; DROP INDEX idx_chat_thread_author; PRAGMA user_version=17');
+  storage.closeTeamDb(teamId);
+  const withReads = storage.teamDb(teamId);
+  assert.equal(withReads.prepare('PRAGMA user_version').get().user_version, 18);
+  const { id: reply } = withReads.prepare('SELECT id FROM chat_thread_replies WHERE root_id=9').get();
+  withReads.prepare('INSERT INTO chat_thread_reads (root_id,user_id,last_read_id) VALUES (9,1,?)').run(reply);
+  withReads.prepare('DELETE FROM messages WHERE id=9').run();
+  assert.equal(withReads.prepare('SELECT COUNT(*) n FROM chat_thread_replies').get().n, 0);
+  assert.equal(withReads.prepare('SELECT COUNT(*) n FROM chat_thread_reads').get().n, 0);
+  assert.deepEqual(withReads.prepare('PRAGMA foreign_key_check').all(), []);
 });

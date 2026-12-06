@@ -12,6 +12,7 @@ import { startCall } from '../components/Calls.jsx';
 import { setFlag } from '../achievements.js';
 import { ChatWallpaperPicker, useChatWallpaper } from './ChatWallpaper.jsx';
 import ChatThreadPanel from './ChatThreadPanel.jsx';
+import { useThreadUnread } from './ThreadUnread.jsx';
 import ChatHistorySearch from './ChatHistorySearch.jsx';
 import './messages.css';
 
@@ -196,6 +197,13 @@ function Thread({ c, draft, saveDraft }) {
   const [threadRoot, setThreadRoot] = useState(null);
   const [threadCounts, setThreadCounts] = useState({});
   const threadDrafts = useRef(new Map());
+  const unreadThreads = useThreadUnread({conversationId:c.id,teamId,subscribe,connected});
+  const threadUnreadById = useMemo(() => new Map(unreadThreads.rows.map(r=>[r.root_id,r.unread])), [unreadThreads.rows]);
+  const unreadHeading = useRef(null);
+  const [showUnreadThreads, setShowUnreadThreads] = useState(false);
+  const noticeCount = unreadThreads.rows.length;
+  const unreadLabel = `${noticeCount}${unreadThreads.next ? '+' : ''} ${noticeCount === 1 && !unreadThreads.next ? 'thread has' : 'threads have'} unread replies`;
+
   const reportThreadCount = useCallback(count => {
     if (threadRoot != null && Number.isInteger(count)) setThreadCounts(current => ({...current, [threadRoot]:count}));
   }, [threadRoot]);
@@ -544,6 +552,23 @@ function Thread({ c, draft, saveDraft }) {
         <button type="button" ref={wallpaperLauncher} className="icon-btn wp-launch" title="Chat wallpaper" aria-label="Chat wallpaper"
           aria-haspopup="dialog" aria-expanded={wallpaperOpen} onClick={() => setWallpaperOpen(true)}><Icon name="image" size={18} /></button>
       </header>
+      {noticeCount > 0 && <section className="thread-inbox" aria-label="Unread thread replies">
+        <button ref={unreadHeading} className="thread-inbox-toggle" type="button" aria-label={unreadLabel} aria-expanded={showUnreadThreads} onClick={() => setShowUnreadThreads(v=>!v)}>
+          <Icon name="chat" size={16} /> <span role="status">{unreadLabel}</span>
+          <Icon name="chevron" size={14} />
+        </button>
+        {showUnreadThreads && <div className="thread-inbox-list">
+          <ul>{unreadThreads.rows.map(row => <li key={row.root_id}>
+            <button type="button" onClick={() => {setShowUnreadThreads(false);setThreadRoot(row.root_id);}}>
+              <strong>{renderMentions(row.preview,users).map(p=>typeof p === 'string' ? p : '@'+p.mention).join('') || 'Earlier message'}</strong>
+              <span>{row.unread} unread</span>
+            </button>
+          </li>)}</ul>
+          {unreadThreads.moreError && <p role="status">Could not load more unread replies.</p>}
+          {unreadThreads.next && <button type="button" className="btn sm" disabled={unreadThreads.loading}
+            onClick={() => unreadThreads.refresh(unreadThreads.next)}>Show more unread threads</button>}
+        </div>}
+      </section>}
       <div className="wp-thread-canvas wp-canvas" data-wallpaper={wallpaper}>
       <div className="ct-body" tabIndex={-1} ref={scroller} onScroll={onScroll}>
         {historyStatus === 'loading' && !msgs.length && <div className="skeleton-list">{[0, 1, 2].map((i) => <div key={i} className="skeleton" />)}</div>}
@@ -559,7 +584,7 @@ function Thread({ c, draft, saveDraft }) {
               highlighted={r.m.id === highlighted} originalInView={r.m.reply && messageIds.has(r.m.reply.id)}
               onJumpReply={r.m.reply ? () => openOriginal(r.m.reply.id, r.m.id) : null}
               onReact={(e) => react(r.m, e)} onTask={() => toTask(r.m)}
-              threadCount={threadCounts[r.m.id] ?? r.m.thread_count ?? 0}
+              threadCount={threadCounts[r.m.id] ?? r.m.thread_count ?? 0} threadUnread={threadUnreadById.get(r.m.id) || 0}
               onOpenThread={() => setThreadRoot(r.m.id)}
               onReply={() => { if (savingEdit) return; setEditError(''); changeReply(r.m); composer.current?.focus(); }}
               seen={r.m.id === lastMineId ? seenText : null}
@@ -615,7 +640,7 @@ function Thread({ c, draft, saveDraft }) {
         </div>
       </footer>
       {threadRoot != null && <ChatThreadPanel key={threadRoot} rootId={threadRoot} conversationId={c.id} teamId={teamId}
-        me={me} isAdmin={isAdmin} users={users} subscribe={subscribe} connected={connected} setCount={reportThreadCount}
+        me={me} isAdmin={isAdmin} users={users} subscribe={subscribe} connected={connected} setCount={reportThreadCount} unread={threadUnreadById.get(threadRoot) || 0} onRead={unreadThreads.refresh}
         draft={threadDrafts.current.get(threadRoot)} saveDraft={draft => {
           if (draft.text) threadDrafts.current.set(threadRoot, draft);
           else threadDrafts.current.delete(threadRoot);
@@ -624,7 +649,7 @@ function Thread({ c, draft, saveDraft }) {
           setThreadRoot(null);
           requestAnimationFrame(() => {
             const row = rowFor(id);
-            (row?.querySelector('.thread-count') || row || scroller.current)?.focus({preventScroll:true});
+            (row?.querySelector('.thread-count') || row || unreadHeading.current || searchLauncher.current || scroller.current)?.focus({preventScroll:true});
           });
         }} />}
       {historySearch && <ChatHistorySearch conversationId={c.id} teamId={teamId} title={title} users={users}
@@ -662,7 +687,7 @@ function Thread({ c, draft, saveDraft }) {
   );
 }
 
-function MessageRow({ highlighted, originalInView, onJumpReply, m, grouped, users, me, onEdit, onDelete, canDelete, onReact, onTask, onReply, threadCount, onOpenThread, seen }) {
+function MessageRow({ highlighted, originalInView, onJumpReply, m, grouped, users, me, onEdit, onDelete, canDelete, onReact, onTask, onReply, threadCount, threadUnread, onOpenThread, seen }) {
   const [picking, setPicking] = useState(false);
   const [phoneActions, setPhoneActions] = useState(false);
   const collapse = (callback) => {
@@ -703,8 +728,8 @@ function MessageRow({ highlighted, originalInView, onJumpReply, m, grouped, user
             ))}
           </div>
         )}
-        {threadCount > 0 && <button className="thread-count" type="button" onClick={onOpenThread} aria-haspopup="dialog">
-          <Icon name="chat" size={14} /> {threadCount} {threadCount === 1 ? 'thread reply' : 'thread replies'}
+        {(threadCount > 0 || threadUnread > 0) && <button className={`thread-count ${threadUnread ? 'has-unread' : ''}`} type="button" onClick={onOpenThread} aria-haspopup="dialog">
+          <Icon name="chat" size={14} /> {threadCount} {threadCount === 1 ? 'thread reply' : 'thread replies'}{threadUnread > 0 && <span className="thread-unread-pill">{threadUnread} unread</span>}
         </button>}
         {seen && <span className="seen">{seen}</span>}
       </div>

@@ -8,7 +8,7 @@ const merge = (rows, extra) => [...new Map([...rows, ...extra].map(r => [r.id, r
 const copy = (body, users) => renderMentions(body, users).map(p => typeof p === 'string' ? p : '@' + p.mention).join('');
 const date = value => new Date(value).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-export default function ChatThreadPanel({ rootId, conversationId, teamId, users, me, isAdmin, subscribe, connected, onClose, draft, saveDraft, setCount }) {
+export default function ChatThreadPanel({ rootId, conversationId, teamId, users, me, isAdmin, subscribe, connected, onClose, draft, saveDraft, setCount, unread, onRead }) {
   const path = `/conversations/${conversationId}/threads/${rootId}`;
   const [root, setRoot] = useState(null);
   const [replies, setReplies] = useState([]);
@@ -25,6 +25,7 @@ export default function ChatThreadPanel({ rootId, conversationId, teamId, users,
   const [confirm, setConfirm] = useState(null);
   const [busy, setBusy] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [marking, setMarking] = useState(false);
   const closeRef = useRef(null);
   const compose = useRef(null);
   const replyList = useRef(null);
@@ -139,6 +140,20 @@ export default function ChatThreadPanel({ rootId, conversationId, teamId, users,
     } catch { if (active.current) setNotice('Could not delete the reply. Refresh the thread and try again.'); }
     finally { if (active.current) setBusy(false); }
   };
+  const markRead = async () => {
+    const through = replies.at(-1)?.id;
+    if (!through || marking) return;
+    setMarking(true); setNotice('');
+    try {
+      await api(path + '/read', {teamId, method:'POST', body:{through}, retries:0});
+      if (!active.current) return;
+      await onRead();
+      if (!active.current) return;
+      setNotice('Marked through the latest reply you loaded.');
+      requestAnimationFrame(() => compose.current?.focus({preventScroll:true}));
+    } catch { if (active.current) setNotice('Could not mark replies read. Try again.'); }
+    finally { if (active.current) setMarking(false); }
+  };
   const label = editing ? 'Edit thread reply' : 'Reply in thread';
   return <Modal title="Thread" onClose={() => { if (!busy) onClose(); }} closeRef={closeRef} trapFocus wide className="chat-thread-panel"
     footer={loadState === 'ready' && <form className="thread-compose" onSubmit={submit}>
@@ -156,6 +171,8 @@ export default function ChatThreadPanel({ rootId, conversationId, teamId, users,
       <p>{root.kind === 'file' ? 'Attachment: ' : ''}{copy(root.body,users)}</p>
     </article>}
     {loadState === 'ready' && <div className="thread-list-heading"><strong>Replies</strong>
+      {unread > 0 && replies.length > 0 && <button className="btn sm" type="button" disabled={marking} onClick={markRead}>
+        {marking ? 'Marking…' : 'Mark replies read'}</button>}
       <button className="btn ghost sm" type="button" disabled={loadingOlder} onClick={() => load()}>Refresh thread</button></div>}
     <p className="thread-notice" role="status">{notice || (loadState === 'ready' && !replies.length ? 'No replies yet. Keep the side conversation here.' : '')}</p>
     {older && <button className="btn sm" type="button" disabled={loadingOlder} onClick={() => load(older)}>{loadingOlder ? 'Loading…' : 'Show older replies'}</button>}
