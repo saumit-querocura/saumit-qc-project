@@ -18,7 +18,7 @@ import './foldling-landing.css';
  */
 const CHARACTER = { rest: 'orbit', plan: 'sprig', mail: 'pip', board: 'stack', done: 'comet' };
 
-export default function OrbitBuddy({ kind = 'rest', className = '', still = false, greeting = false, reactionKey }) {
+export default function OrbitBuddy({ kind = 'rest', className = '', still = false, greeting = false, reactionKey, pose }) {
   const character = CHARACTER[kind] || CHARACTER.rest;
   const artId = 'fold-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const ref = useRef(null);
@@ -53,7 +53,7 @@ export default function OrbitBuddy({ kind = 'rest', className = '', still = fals
       <FoldlingProps scene={routine?.name} layer="behind" />
       <g className="foldling-air"><g className="foldling-land" data-landing={landing}><g className="ob-figure">
         <FoldlingBody character={character}>
-          <FoldlingFace character={character} pose={greeting ? 'delighted' : routine?.pose} />
+          <FoldlingFace character={character} pose={pose ?? (greeting ? 'delighted' : routine?.pose)} />
         </FoldlingBody>
       </g></g></g>
       <FoldlingFlair character={character} />

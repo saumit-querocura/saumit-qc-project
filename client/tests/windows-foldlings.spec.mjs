@@ -153,6 +153,8 @@ test('Follings live in existing Home sections and let you join their conversatio
   await expect(greeting.locator('.foldling-air')).toHaveCSS('animation-name', 'living-hover');
   await greeting.click();
   await expect(greeting).toHaveAttribute('aria-pressed', 'true');
+  await expect(greeting.locator('[data-touch-beat=hello]')).toHaveCSS('animation-name','folling-hi-veylo');
+  await expect(greeting.locator('.folling-touch-motif')).toHaveCSS('pointer-events','none');
   const discussion = home.locator('[data-folling-chat=greeting]');
   await expect(discussion.getByRole('status', { name: 'Follings reply' })).toContainText('one orbit up');
   await expect(discussion.getByRole('button')).toHaveCount(0);
@@ -160,6 +162,7 @@ test('Follings live in existing Home sections and let you join their conversatio
   await page.clock.runFor(6000);
   const peer = home.locator('[data-folling-chat=glance]');
   await expect(peer.getByRole('status', { name: 'Follings reply' })).toContainText('best light');
+  await expect(home.locator('[data-folling-nook=glance] [data-touch-beat=aside]')).toHaveCSS('animation-name','folling-little-aside');
   await expect(greeting).toBeFocused();
   await page.clock.runFor(6000);
   await expect(greeting).toHaveAttribute('aria-pressed', 'false');
@@ -185,6 +188,12 @@ test('Follings fit among existing controls on a 320px phone with reduced motion'
   const greeting = home.getByRole('button', { name: 'The Follings: Say hi to Veylo' });
   await greeting.click();
   await expect(home.getByRole('status',{name:'Follings reply'})).toContainText('one orbit up');
+  await expect(greeting.locator('[data-touch-beat]')).toHaveCount(0);
+  await expect(home.locator('[data-speech-turn=hello] .home-folling-quote')).toHaveCSS('animation-name','none');
+  await greeting.press('Escape');
+  await greeting.press('Enter');
+  await expect(home.getByRole('status',{name:'Follings reply'})).toContainText('you’re back');
+  await expect(greeting).toBeFocused();
   await expect(home.getByRole('button', { name: 'Plan my day' })).toBeVisible();
   await page.evaluate(() => document.documentElement.setAttribute('data-no-playful', ''));
   await expect(home.locator('.home-folling-button:visible')).toHaveCount(0);
@@ -330,4 +339,34 @@ test('shared chrome finish keeps workspace navigation usable outside Home', asyn
   await page.emulateMedia({forcedColors:'active'});
   await expect(active).toHaveAttribute('aria-current','page');
   await expect(active).toHaveCSS('background-image','none');
+});
+
+test('each Folling gives a distinct reply gesture without opening a menu', async ({page,request}) => {
+  await page.setViewportSize({width:1400,height:1400});
+  await seed(page,request,false);
+  await page.goto(base+'/app');
+  const home=page.locator('[data-follings-home]');
+  for (const [character,animation,expression] of [
+    ['orbit','folling-hi-veylo','delighted'],
+    ['sprig','folling-hi-mimri','delighted'],
+    ['pip','folling-hi-pelliko','surprised'],
+    ['stack','folling-hi-brackit','rest'],
+    ['comet','folling-hi-zivelle','surprised'],
+  ]) {
+    const characterNook=home.locator(`[data-folling-character=${character}]`);
+    const button=characterNook.getByRole('button',{name:/Say hi to/});
+    await button.scrollIntoViewIfNeeded();
+    await button.focus();
+    await button.press('Enter');
+    await expect(button).toHaveAttribute('aria-pressed','true');
+    await expect(button.locator('[data-touch-beat=hello]')).toHaveCSS('animation-name',animation);
+    await expect(button.locator('[data-expression]')).toHaveAttribute('data-expression',expression);
+    const quote=home.locator('[data-speech-turn=hello]');
+    await expect(quote.getByRole('status',{name:'Follings reply'})).toBeVisible();
+    await expect(quote.getByRole('button')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await button.press('Escape');
+    await expect(quote).toHaveCount(0);
+    await expect(button).toBeFocused();
+  }
 });

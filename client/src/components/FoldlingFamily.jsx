@@ -4,6 +4,7 @@ import { FOLDLING_CAST } from './foldling-cast.js';
 import { askFollingsPeer, FOLLINGS_LABEL, follingsBeat, nextFollingsScene, talkToFolling } from './follings-conversation.js';
 import './foldling-family.css';
 import './follings-premium.css';
+import './follings-touch.css';
 import FoldlingJourney, { journeyGeometry } from './FoldlingJourney.jsx';
 
 const FamilyContext = createContext(null);
@@ -15,6 +16,8 @@ export default function FoldlingFamily({ children, paused, suspended, hasDue, ha
   const rootRef = useRef(null);
   const readiness = useRef({ scene: null, beat: 0 });
   const passes = useRef(0);
+  const greetings = useRef(new Map());
+  const tapSerial = useRef(0);
   const [spots, setSpots] = useState(initial);
   const [visibleNooks, setVisibleNooks] = useState([]);
   const [enabled, setEnabled] = useState(true);
@@ -36,7 +39,7 @@ export default function FoldlingFamily({ children, paused, suspended, hasDue, ha
         if (!current || current !== reply) return current;
         if (!current.follow) return null;
         const nook = visibleNooks.find(id => spots[id] === current.follow.character);
-        return nook ? { ...current.follow, nook, owner: current.owner, at: current.at } : null;
+        return nook ? { ...current.follow, nook, owner: current.owner, id: current.id, turn:'aside' } : null;
       });
     }, duration);
     return () => clearTimeout(timer);
@@ -118,10 +121,12 @@ export default function FoldlingFamily({ children, paused, suspended, hasDue, ha
     line: moving && !engaged ? line : null,
     talk(id, character) {
       cancel();
-      const current = talkToFolling(character, moving ? line?.topic : null);
+      const visits = greetings.current.get(character) || 0;
+      greetings.current.set(character, visits + 1);
+      const current = talkToFolling(character, moving ? line?.topic : null, visits);
       const listener = line?.listener && line.listener !== character ? line.listener : current.peer;
       const follow = moving && listener ? askFollingsPeer({ ...current, peer: listener }) : null;
-      setReply({ ...current, follow, nook: id, owner: id, at: Date.now() });
+      setReply({ ...current, follow, nook:id, owner:id, id:++tapSerial.current, turn:'hello' });
     },
     done() { setReply(null); },
   }), [spots, visibleNooks, moving, suspended, enabled, reply, line, engaged, journey, cancel]);
@@ -140,6 +145,8 @@ const signatures = {
   comet: 'M17 8v9m-4-4h8m7 4h.1m-16 2h.1',
 };
 
+const reactionFaces = { orbit:'delighted', sprig:'delighted', pip:'surprised', stack:'rest', comet:'surprised' };
+
 export function FoldlingNook({ id }) {
   const family = useContext(FamilyContext);
   const character = family.spots[id];
@@ -152,6 +159,8 @@ export function FoldlingNook({ id }) {
   const speaking = dialogue?.character === character;
   const listening = airborne && !!addressee && addressee === character &&
     speakerNook && family.visibleNooks.includes(speakerNook) && !family.journey;
+  const reply = family.reply?.character === character ? family.reply : null;
+  const performing = !!(airborne && reply);
   const lean = { greeting: 1, glance: 1, workspace: 1, summary: -1, wins: -1 }[id];
   return <span className="home-folling-nook" data-folling-nook={id} data-folling-character={character} data-departed={family.journey?.from === id ? '' : undefined}>
     <button className="home-folling-button" type="button" disabled={family.suspended || !family.enabled || family.journey?.from === id}
@@ -163,8 +172,14 @@ export function FoldlingNook({ id }) {
           <path d={signatures[character]} stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         <span className="folling-attention" style={listening ? { '--attention-lean': `${lean * 5}deg` } : undefined}>
-          <OrbitBuddy kind={kind} still={!airborne} greeting={speaking}
-            reactionKey={family.reply?.character === character ? family.reply.at : undefined} />
+          <span className="folling-touch-performance" data-touch-beat={performing ? reply.turn : undefined}>
+            <OrbitBuddy kind={kind} still={!airborne}
+              greeting={speaking} pose={reply ? reactionFaces[character] : undefined} />
+            {performing && <svg className="folling-touch-motif" key={reply.id+reply.turn}
+              viewBox="0 0 36 24" fill="none" aria-hidden="true" focusable="false">
+              <path d={signatures[character]} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>}
+          </span>
         </span>
       </span>
     </button>
@@ -179,9 +194,9 @@ export function FoldlingChat({ id }) {
   const words = family.suspended ? null : reply || ambient;
   if (!words || !family.enabled) return null;
   const name = FOLDLING_CAST[words.character].name;
-  return <div className="home-folling-chat" data-speaker={words.character} data-folling-chat={id} data-ambient={!reply ? '' : undefined}
+  return <div className="home-folling-chat" data-speaker={words.character} data-folling-chat={id} data-ambient={!reply ? '' : undefined} data-speech-turn={reply?.turn}
     >
     <p className="home-folling-quote" role={reply ? 'status' : undefined} aria-label={reply ? 'Follings reply' : undefined}
-      aria-hidden={reply ? undefined : true}><strong>{name}</strong><span>{words.words}</span></p>
+      aria-hidden={reply ? undefined : true}><strong>{reply && <svg className="folling-speech-mark" viewBox="0 0 36 24" fill="none" aria-hidden="true" focusable="false"><path d={signatures[words.character]} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}{name}</strong><span>{words.words}</span></p>
   </div>;
 }
