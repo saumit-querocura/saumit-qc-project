@@ -51,8 +51,8 @@ export default function OrbitBuddy({ kind = 'rest', className = '', still = fals
           <stop className="cast-ground" stopOpacity=".40" /><stop offset="1" className="cast-ground" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <ellipse className="cast-ground-shadow" cx="56" cy="87" rx="32" ry="5.2" />
-      <ellipse className="cast-contact-shadow" cx="56" cy="86.2" rx="18" ry="2.7" />
+      <g className="folling-shadow-hinge"><ellipse className="cast-ground-shadow" cx="56" cy="87" rx="32" ry="5.2" />
+      <ellipse className="cast-contact-shadow" cx="56" cy="86.2" rx="18" ry="2.7" /></g>
       <FoldlingProps scene={routine?.name} layer="behind" />
       <g className="foldling-air"><g className="foldling-land" data-landing={landing}><g className="folling-spring"><g className="ob-figure">
         <FoldlingBody character={character}>

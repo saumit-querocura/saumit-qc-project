@@ -437,7 +437,13 @@ test('visible SVG pupils follow pointer and focused input, touch is ignored, and
   await expect(actor).toHaveAttribute('data-rig-active','');
   await actor.evaluate(el => {
     const watch = new MutationObserver(records => {
-      for (const record of records) if (record.oldValue === null) el.dataset.testBlinkSeen = 'yes';
+      for (const record of records) {
+        if (record.oldValue === null) {
+          el.dataset.testBlinkSeen = 'yes';
+          const lid = el.querySelector('.folling-blink-lid');
+          if (lid && getComputedStyle(lid).animationName === 'rig-lid') el.dataset.testLidSeen = 'yes';
+        }
+      }
     });
     watch.observe(el, { attributes: true, attributeOldValue: true, attributeFilter: ['data-rig-blink'] });
   });
@@ -463,6 +469,8 @@ test('visible SVG pupils follow pointer and focused input, touch is ignored, and
   await page.locator('#rig-test-editor').evaluate(el => { el.blur(); el.remove(); });
   await page.clock.runFor(7100);
   await expect(actor).toHaveAttribute('data-test-blink-seen','yes');
+  await expect(actor).toHaveAttribute('data-test-lid-seen','yes');
+  await expect(actor.locator('.folling-blink-lid').first()).toHaveCSS('display','none');
   await actor.evaluate(el => { el.style.display = 'none'; });
   await expect(actor).not.toHaveAttribute('data-rig-active');
   await expect(pupil).not.toHaveAttribute('transform');
@@ -483,6 +491,8 @@ test.describe('touch greeting', () => {
     const button = page.locator('[data-folling-nook=greeting] button');
     const actor = button.locator('.orbit-buddy');
     const spring = actor.locator('.folling-spring');
+    const part = actor.locator('.folling-loose-part').first();
+    await expect(button).toHaveCSS('-webkit-tap-highlight-color','rgba(0, 0, 0, 0)');
     await expect(actor).toHaveAttribute('data-rig-active', '');
     await spring.evaluate(el => {
       const history = [];
@@ -493,17 +503,29 @@ test.describe('touch greeting', () => {
         el.dataset.testSpring = JSON.stringify(history);
       }).observe(el, {attributes:true, attributeFilter:['transform']});
     });
+    await part.evaluate(el => {
+      const history = [];
+      new MutationObserver(() => {
+        if (!el.transform.baseVal.numberOfItems) return;
+        history.push(el.transform.baseVal.getItem(0).angle);
+        el.dataset.testAngles = JSON.stringify(history);
+      }).observe(el, {attributes:true, attributeFilter:['transform']});
+    });
     await button.tap();
     await expect(button).toHaveAttribute('aria-pressed','true');
-    await page.clock.runFor(1180);
+    await page.clock.runFor(1600);
     const frames = JSON.parse(await spring.getAttribute('data-test-spring'));
     const windup = frames.findIndex(([y,scale]) => y >= 79.9 && scale < .97);
     const airborne = frames.findIndex(([y]) => y < 77);
     expect(windup).toBeGreaterThanOrEqual(0);
     expect(airborne).toBeGreaterThan(windup);
     expect(frames.at(-1)).toEqual([80,1]);
+    const angles = JSON.parse(await part.getAttribute('data-test-angles'));
+    expect(Math.max(...angles.map(Math.abs))).toBeGreaterThan(1);
+    expect(angles.at(-1)).toBe(0);
     await page.clock.runFor(410);
     expect(JSON.parse(await spring.getAttribute('data-test-spring'))).toHaveLength(frames.length);
+    expect(JSON.parse(await part.getAttribute('data-test-angles'))).toHaveLength(angles.length);
     await expect(page.getByRole('status', {name:'Follings reply'})).toBeVisible();
   });
 });

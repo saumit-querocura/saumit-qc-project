@@ -5,6 +5,14 @@ const TUNE = {
   orbit: [350, 25, 5.6, 175], sprig: [280, 23, 4.3, 150],
   pip: [410, 30, 4.9, 230], stack: [290, 29, 6.3, 125], comet: [370, 24, 4.7, 200],
 };
+// Each attachment rotates around the point where it's sewn, folded, or clipped.
+const ATTACHMENTS = {
+  orbit: [56, 42, -.85, 105, 13],
+  sprig: [55, 21, -.96, 140, 14],
+  pip: [56, 65, .74, 145, 17],
+  stack: [76, 10, -.57, 180, 20],
+  comet: [52, 56, -.98, 85, 12],
+};
 const EDITOR = 'textarea, input:not([type]), input:is([type=text],[type=search],[type=email],[type=url],[type=tel],[type=password],[type=number]), [contenteditable]:not([contenteditable="false"])';
 const QUIET = '[data-reduce-motion],[data-simple],[data-no-playful],[data-phone-keyboard]';
 const FRAME_MS = 1000 / 60;
@@ -38,13 +46,13 @@ function makeStage() {
     active.delete(entry);
     clearTimeout(entry.blink);
     clearTimeout(entry.unblink);
-    for (const key of ['x', 'y', 'hop', 'squash', 'lean']) entry[key] = axis();
+    for (const key of ['x', 'y', 'hop', 'squash', 'lean', 'headTilt', 'looseTilt']) entry[key] = axis();
     entry.goal = [0, 0];
     entry.thinking = false;
     entry.beat = null;
     entry.svg.removeAttribute('data-rig-active');
     entry.svg.removeAttribute('data-rig-blink');
-    for (const part of [entry.body, entry.face, ...entry.eyes.map(eye => eye.node)]) part.removeAttribute('transform');
+    for (const part of [entry.body, entry.face, entry.head, entry.shadow, ...entry.loose, ...entry.eyes.map(eye => eye.node)]) part.removeAttribute('transform');
   }
 
   function sync() {
@@ -98,18 +106,27 @@ function makeStage() {
       if (!target) entry.beat = null;
       const acting = entry.svg.hasAttribute('data-routine') && !target;
       const [gx, gy] = acting ? [0, 0] : entry.goal;
-      const busy = [
+      const torsoMoving = [
         stepSpring(entry.x, gx, dt, gazeK, 2 * Math.sqrt(gazeK)),
         stepSpring(entry.y, gy, dt, gazeK, 2 * Math.sqrt(gazeK)),
         stepSpring(entry.hop, target?.height ?? 0, dt, k, d),
         stepSpring(entry.lean, target?.lean ?? 0, dt, k, d),
         stepSpring(entry.squash, target?.squash ?? (entry.thinking && !acting ? .026 : 0), dt, k * 1.24, d),
       ].some(Boolean);
-      moving ||= busy || !!target;
+      const [px, py, sway, partK, partDamping] = entry.attachment;
+      // Follow the actual body velocity rather than replaying the body keyframes.
+      const follow = Math.max(-13, Math.min(13, sway * (entry.lean.v * .24 - entry.hop.v * .29)));
+      const looseMoving = stepSpring(entry.looseTilt, follow, dt, partK, partDamping);
+      const headMoving = stepSpring(entry.headTilt, -entry.lean.x * .32 + entry.x.x * .8, dt, 220, 24);
+      moving ||= torsoMoving || looseMoving || headMoving || !!target;
       const squash = Math.max(-.09, Math.min(.14, entry.squash.x));
       // Do not let damped bounce put the planted feet below the perch.
       const height = Math.min(0, entry.hop.x);
       write(entry.body, `translate(56 ${rounded(80 + height)}) rotate(${rounded(entry.lean.x)}) scale(${rounded(1 + squash * .72)} ${rounded(1 - squash)}) translate(-56 -80)`);
+      write(entry.head, `rotate(${rounded(entry.headTilt.x)} 56 56)`);
+      for (const part of entry.loose) write(part, `rotate(${rounded(entry.looseTilt.x)} ${px} ${py})`);
+      // Let the ground shadow narrow during the climb without moving the floor.
+      write(entry.shadow, `translate(56 87) scale(${rounded(1 + height * .025)} ${rounded(1 + height * .035)}) translate(-56 -87)`);
       const x = entry.x.x, y = entry.y.x;
       write(entry.face, `rotate(${rounded(x * 3.7)} 65 49) translate(${rounded(x * .55)} ${rounded(y * .50)})`);
       for (const { node, sin, cos } of entry.eyes) {
@@ -165,9 +182,12 @@ function makeStage() {
   return {
     add(svg, character) {
       const entry = {
-        svg, character, tune: TUNE[character], body: svg.querySelector('.folling-spring'),
-        face: svg.querySelector('.folling-face-aim'), eyes: [], goal: [0, 0],
-        x: axis(), y: axis(), hop: axis(), squash: axis(), lean: axis(),
+        svg, character, tune: TUNE[character], attachment: ATTACHMENTS[character], body: svg.querySelector('.folling-spring'),
+        face: svg.querySelector('.folling-face-aim'),
+        head: svg.querySelector('.folling-head-hinge'),
+        shadow: svg.querySelector('.folling-shadow-hinge'),
+        loose: [...svg.querySelectorAll('.folling-loose-part')], eyes: [], goal: [0, 0],
+        x: axis(), y: axis(), hop: axis(), squash: axis(), lean: axis(), headTilt: axis(), looseTilt: axis(),
       };
       actors.set(svg, entry);
       observer.observe(svg);

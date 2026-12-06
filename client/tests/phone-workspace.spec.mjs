@@ -501,7 +501,9 @@ test('Foldlings visit quietly on phone pages, respect focus and keep a shared co
   await expect(perch.locator('[data-character=orbit]')).toBeVisible();
   await expect(perch.locator('.foldling-air')).toHaveCSS('animation-name', 'living-hover');
   await expect(perch.locator('.foldling-air')).toHaveCSS('animation-iteration-count', 'infinite');
-  await expect(perch.locator('.face-eye-open').first()).toHaveCSS('animation-name', 'living-blink');
+  await expect(perch.locator('svg.orbit-buddy')).toHaveAttribute('data-rig-active', '');
+  await expect(perch.locator('.folling-blink-lid').first()).toHaveCount(1);
+  await expect(perch.locator('.face-eye-open').first()).not.toHaveCSS('animation-name', 'living-blink');
   await expect(quote).toHaveCount(0);
   const header = page.locator('.topbar');
   expect(await fits(page, '.list-panel > .empty')).toBeTruthy();

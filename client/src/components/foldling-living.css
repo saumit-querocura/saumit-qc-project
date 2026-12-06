@@ -1,3 +1,4 @@
+.folling-blink-lid { display:none; }
 /* A second, quiet rig sits outside the 40 gesture poses. It makes each character
    read as alive at rest without overwriting the transform used by its larger acts. */
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
@@ -16,6 +17,16 @@
     transform-box: fill-box;
     transform-origin: center center;
     animation: living-blink var(--blink-time) var(--quiet-phase) ease-in-out infinite;
+  }
+  :root:not([data-reduce-motion],[data-no-playful],[data-simple]) .orbit-buddy[data-rig-active][data-living] .face-eye-open {
+    animation:none;
+  }
+  :root:not([data-reduce-motion],[data-no-playful],[data-simple]) .orbit-buddy[data-rig-active][data-rig-blink][data-living] .face-eye-open {
+    animation:rig-blink 150ms ease-in-out both;
+  }
+  .orbit-buddy[data-rig-active][data-rig-blink] .folling-blink-lid {
+    display:inline;
+    animation:rig-lid 150ms ease-in-out both;
   }
   :root:not([data-reduce-motion],[data-no-playful],[data-simple]) .orbit-buddy[data-living]:not([data-routine]) :is(.cast-right-hand,.cast-head,.cast-ribbon,.cast-orbit.back,.cast-leaf.right) {
     animation: var(--idle-part, none) var(--quiet-time) var(--quiet-phase) ease-in-out infinite;
@@ -68,4 +79,11 @@
 @keyframes idle-peek { 30% {transform:rotate(.9deg)} 63% {transform:rotate(-2.25deg)} }
 @keyframes idle-ribbon { 16% {transform:translateY(.5px) rotate(-3deg)} 46% {transform:translateY(-1.4px) rotate(7deg)} 75% {transform:rotate(-2.5deg)} }
 
-@keyframes rig-blink { 43% {transform:scaleY(.10)} }
+@keyframes rig-blink {
+  0%, 100% { transform:scaleY(1); opacity:1; }
+  42%, 55% { transform:scaleY(.05); opacity:0; }
+}
+@keyframes rig-lid {
+  0%, 24%, 75%, 100% { opacity:0; }
+  42%, 55% { opacity:1; }
+}
