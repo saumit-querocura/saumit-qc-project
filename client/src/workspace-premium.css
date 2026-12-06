@@ -121,7 +121,7 @@
    grows to full height only when a Folling lands in it. */
 @media (min-width: 821px) {
   :root:is([data-windows-foldlings],[data-wide-foldlings]) .foldling-page-dock:empty {
-    min-height: 10px; margin-block: 0; padding-block: 0;
+    min-height: 16px; margin-block: 0; padding-block: 0; /* the visitor needs ≥14px to land */
   }
 }
 
