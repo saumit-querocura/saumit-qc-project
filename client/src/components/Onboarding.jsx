@@ -53,7 +53,7 @@ export function GettingStarted({ onQuickAdd }) {
 
 const TIPS = {
   messages: ['chat', 'Chat with your team', 'Use “Everyone” for team news, or start a private or group chat with New. Type @ to mention someone, drop files in, and use Call for voice or video.'],
-  all: ['board', 'The team board', 'Every task, in columns by status. Drag cards between columns, switch to List, Calendar or Timeline at the top right, and use Filter to narrow it down.'],
+  all: ['board', 'The team board', 'Use Overdue, Blocked or In review to focus the board. Drag a card or use its Move control to change columns.'],
   myday: ['sun', 'Plan your day', 'Add the few tasks you want to move forward today. Your daily goal is to move 3 tasks forward; finishing is great, but any real step counts.'],
   delegated: ['sub', 'Work you handed out', 'Everything you assigned to others: who has accepted, what is waiting, what is at risk, and deadlines that moved (open a task to see why).'],
   notebooks: ['book', 'Notes that look great', 'Make a notebook just for you, for a few people, or for the whole team. In a page, type / for headings, checklists, callouts, tables and images, and @ to mention someone.'],
@@ -75,7 +75,7 @@ export function PageTip({ view }) {
     <div className="page-tip" data-tip-view={view} role="note">
       <span className="pt-icon"><Icon name={icon} size={16} /></span>
       <div><b>{title}</b><span className="pt-default-copy">{text}</span>
-        {view === 'all' && <span className="pt-board-phone">Swipe or tap a status to jump between columns. Open a task to move it.</span>}
+        {view === 'all' && <span className="pt-board-phone">Swipe or tap a status to jump between columns. Use the arrows on a card to move it.</span>}
       </div>
       <button className="btn sm" onClick={() => { mark(key); setHidden(true); }}>Got it</button>
       {team && null}

@@ -90,7 +90,7 @@ test('Windows renderer shares roaming, remarks, empty-state art and Tivetti with
   await nav.getByRole('button', { name: 'Team board' }).click();
   const stack = page.locator('.board-empty-phone .orbit-buddy').first();
   await expect(stack).toBeVisible();
-  await expect(page.locator('.board-empty-desktop').first()).not.toBeVisible();
+  await expect(page.locator('.column-empty').first()).toContainText('No tasks in this column');
   await page.evaluate(() => window.dispatchEvent(new Event('qc:tour')));
   const tour = page.locator('.tour-layer[role=dialog]');
   await expect(tour.locator('.tivetti-stage')).toBeVisible();
@@ -109,7 +109,7 @@ test('Windows renderer shares roaming, remarks, empty-state art and Tivetti with
   await expect(perch).not.toBeVisible();
   await expect(stack).not.toBeVisible();
   await expect(page.locator('[data-foldling-dock]:visible')).toHaveCount(0);
-  await expect(page.locator('.board-empty-desktop').first()).toBeVisible();
+  await expect(page.locator('.column-empty').first()).toContainText('No tasks in this column');
 });
 
 test('wide browser gets a single roaming visitor without native Windows capabilities', async ({ page, request }) => {

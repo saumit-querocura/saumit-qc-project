@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
-import { dueInfo, fmtMinutes, PRIORITIES, PRIORITY } from '../lib.js';
+import { dueInfo, fmtMinutes, PRIORITIES, PRIORITY, STATUSES } from '../lib.js';
 import TaskRiskBadge from './TaskRiskBadge.jsx';
 import { AvatarStack, Icon, LabelChip, useOutside } from './ui.jsx';
 
@@ -15,7 +15,7 @@ export function DueChip({ task }) {
 }
 
 /** A calm card: title first, then only the details that matter. */
-export function TaskCard({ task, onOpen, draggable, onDragStart, onDragEnd, className = '', showProject = true }) {
+export function TaskCard({ task, onOpen, draggable, onDragStart, onDragEnd, className = '', showProject = true, onMove, movePending }) {
   const { labels, projects, timer } = useStore();
   const project = projects[task.project_id];
   const done = task.status === 'done';
@@ -36,7 +36,15 @@ export function TaskCard({ task, onOpen, draggable, onDragStart, onDragEnd, clas
       data-task={task.id}
     >
       {showProject && project && <span className="card-proj"><i className="dot" style={{ background: project.color }} />{project.name}</span>}
+      <div className="board-card-heading">
       <button type="button" className="title task-link" onClick={(e) => { e.stopPropagation(); onOpen(task.id); }}>{task.title}</button>
+        {onMove && <label className="board-move" onClick={e => e.stopPropagation()}>
+          <Icon name="transfer" size={14} />
+          <select aria-label={`Move ${task.title}`} title="Move to another column" value={task.status} disabled={movePending} onChange={e => onMove(task, e.target.value)}>
+            {STATUSES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
+          </select>
+        </label>}
+      </div>
       {(task.label_ids.length > 0 || task.is_blocked || task.priority === 'urgent') && (
         <div className="meta">
           {task.priority === 'urgent' && !done && <span className="chip urgent"><Icon name="bolt" size={11} /> Urgent</span>}
@@ -52,7 +60,7 @@ export function TaskCard({ task, onOpen, draggable, onDragStart, onDragEnd, clas
       )}
       <div className="foot">
         <DueChip task={task} />
-        <TaskRiskBadge task={task} />
+        {!done && (task.risk === 'at_risk' || task.risk_level === 'watch' && task.risk_score >= 1) && <TaskRiskBadge task={task} />}
         {running && <span className="chip live"><span className="pulse" /> {fmtMinutes(task.tracked_minutes)}</span>}
         {task.deadline_changes > 0 && !done && <span className="moved-badge" title={`Deadline moved ${task.deadline_changes} time${task.deadline_changes === 1 ? '' : 's'}. Open the task to see why`}><Icon name="calendar" size={10} />moved</span>}
         {task.comment_count > 0 && <span className="stat" title="Comments"><Icon name="comment" size={12} />{task.comment_count}</span>}

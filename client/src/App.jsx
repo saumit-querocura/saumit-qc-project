@@ -195,7 +195,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   const projectTab = route.tab || 'tasks';
   const foldlingsSuspended = !!(openTaskId || focusTaskId || quickAdd || palette || projectModal || shortcuts || help);
   const foldlingRoom = route.view === 'notebooks' && (route.id || route.page) ? null : route.view;
-  const useRoomPerch = wideFoldlings && foldlingRoom !== 'home' && canWanderIn(foldlingRoom);
+  const useRoomPerch = wideFoldlings && !['home', 'all'].includes(foldlingRoom) && canWanderIn(foldlingRoom);
   const roomNook = ['team', 'digest', 'archived', 'declined', 'person', 'saved'].includes(foldlingRoom) ? foldlingRoom + '-margin' : null;
   if (route.view === 'project' && projects[route.id] && projectTab === 'overview') body = <ProjectOverview project={projects[route.id]} onQuickAdd={openQuickAdd} />;
   else if (scope) body = <TasksView key={scope.key} scope={scope} defaultView={route.view === 'my' ? 'list' : 'board'} defaultGroup={route.view === 'my' || route.view === 'person' ? 'due' : 'status'} onQuickAdd={(p) => openQuickAdd({ ...scopePreset(route, me), ...p })} />;

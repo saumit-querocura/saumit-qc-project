@@ -36,6 +36,7 @@ import './phone-task-detail.css';
 import './workspace-finish.css';
 import './workspace-calm.css';
 import './work-records.css';
+import './board-ledger.css';
 import { startI18n } from './i18n.js';
 import { StoreProvider } from './store.jsx';
 import App from './App.jsx';
