@@ -45,36 +45,22 @@ for (const mode of ['light', 'dark']) {
     await page.goto(base+'/app');
     const welcome = page.locator('.home-hero');
     await expect(welcome.getByRole('heading', {name:/Good afternoon.*Studio/})).toBeVisible();
-    const toggle = welcome.getByRole('button', {name:/background motion/});
-    const scene = welcome.locator('.welcome-scene');
-    const orbit = scene.locator('.welcome-orbit');
+    await expect(welcome.locator('.welcome-scene')).toHaveCount(0);
+    await expect(welcome).toHaveCSS('background-image', 'none');
+    const priority = page.getByRole('region', {name:'Up next'});
+    await expect(priority.getByRole('button', {name:'Review the launch brief'})).toBeInViewport();
+    const companions = page.getByRole('complementary', {name:'Follings'});
+    const toggle = companions.getByRole('button', {name:/Follings motion/});
     await expect(toggle).toBeHidden();
-    await expect(orbit).toHaveCSS('animation-name','none');
     await page.emulateMedia({reducedMotion:'no-preference'});
-    await expect(toggle).toHaveAccessibleName('Pause background motion');
-    await expect(orbit).toHaveCSS('animation-play-state','running');
-    const firstFrame = await styles(orbit, 'transform');
-    await expect.poll(() => styles(orbit, 'transform')).not.toBe(firstFrame);
-    await toggle.focus();
-    await page.keyboard.press('Space');
-    await expect(toggle).toHaveAccessibleName('Resume background motion');
-    await expect(orbit).toHaveCSS('animation-play-state','paused');
-    await page.reload();
-    await expect(toggle).toHaveAccessibleName('Resume background motion');
-    await expect(orbit).toHaveCSS('animation-play-state','paused');
+    await expect(toggle).toHaveAccessibleName('Pause Follings motion');
     await toggle.click();
-    await expect(orbit).toHaveCSS('animation-play-state','running');
-    // A scrolled-out hero stops drawing until it returns to view.
-    await welcome.locator('xpath=..').evaluate(el => { el.scrollTop = el.scrollHeight; });
-    await expect(scene).toHaveAttribute('data-active','false');
-    await expect(orbit).toHaveCSS('animation-play-state','paused');
-    await welcome.locator('xpath=..').evaluate(el => { el.scrollTop = 0; });
-    await expect(orbit).toHaveCSS('animation-play-state','running');
+    await expect(toggle).toHaveAccessibleName('Resume Follings motion');
+    await page.reload();
+    await expect(toggle).toHaveAccessibleName('Resume Follings motion');
+    await toggle.click();
     await page.emulateMedia({reducedMotion:'reduce'});
-    const defaultGradient = await styles(welcome,'backgroundImage');
-    if (mobile) expect(defaultGradient).toMatch(/linear-gradient\(145deg, rgb\(8, 27, 67\)/);
-    else expect(defaultGradient).toMatch(/linear-gradient\(118deg, rgb\(8, 27, 67\).*rgb\(20, 61, 130\).*rgb\(59, 45, 130\)/);
-    await expect(welcome.getByRole('progressbar',{name:'Daily progress'})).toHaveAttribute('aria-valuenow','0');
+    await expect(page.getByRole('progressbar',{name:'Daily progress'})).toHaveAttribute('value','0');
     const originalViewport = page.viewportSize();
     for (const width of [320, 390, 820, 1440]) {
       await page.setViewportSize({width,height:originalViewport.height});
@@ -100,7 +86,7 @@ for (const mode of ['light', 'dark']) {
       expect((await footer.boundingBox()).y).toBe(before.y);
       await navigation.evaluate(el => { el.scrollTop = 0; });
     }
-    await page.screenshot({path:info.outputPath('Agram-welcome-'+mode+'.png'),animations:'disabled'});
+    await page.screenshot({path:info.outputPath('Agram-workspace-'+mode+'.png'),animations:'disabled'});
     const go = async (label) => {
       if (mobile) {
         const nav = page.locator('.tabbar');
@@ -133,7 +119,7 @@ for (const mode of ['light', 'dark']) {
     await page.getByRole('button',{name:'Discard changes',exact:true}).click();
     await expect.poll(() => stage(page)).toBe(original);
 
-    const seen = {gradient: new Set(),stage: new Set(), app: new Set(), chat: new Set(), home: new Set(), calendar: new Set(), notebook: new Set()};
+    const seen = {stage: new Set(), app: new Set(), chat: new Set(), home: new Set(), calendar: new Set(), notebook: new Set()};
     const picks = ['Forest','Sunset','Royal','Agram'];
     for (const label of picks) {
       await choice(label).click();
@@ -156,8 +142,8 @@ for (const mode of ['light', 'dark']) {
       await expect(alarm).toBeHidden();
 
       await go('Home');
-      seen.home.add(await styles(welcome,'backgroundColor'));
-      seen.gradient.add(await styles(welcome,'backgroundImage'));
+      seen.home.add(await styles(welcome.locator('.welcome-name'),'color'));
+      await expect(welcome).toHaveCSS('background-image', 'none');
       if (mobile) {
         const button = welcome.getByRole('button', { name: 'Plan my day' });
         expect(await button.evaluate(el => {
@@ -243,8 +229,7 @@ for (const mode of ['light', 'dark']) {
     await expect(page.getByRole('heading',{name:'My Day', exact:true})).toBeVisible();
     await go('Home');
     await page.locator('.focus-list').getByRole('button',{name:'Mark done',exact:true}).first().click();
-    await expect(welcome.getByRole('progressbar',{name:'Daily progress'})).toHaveAttribute('aria-valuenow','1');
-    await expect(welcome.locator('.welcome-meter .on')).toHaveCount(1);
+    await expect(page.getByRole('progressbar',{name:'Daily progress'})).toHaveAttribute('value','1');
     expect(errors).toEqual([]);
     await page.reload();
     await expect(page.locator('.home-hero')).toBeVisible();

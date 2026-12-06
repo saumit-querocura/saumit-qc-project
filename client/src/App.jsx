@@ -214,7 +214,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   else if (route.view === 'archived') body = <TaskCollection kind="archived" />;
   else if (route.view === 'delegated') body = <Delegated onQuickAdd={openQuickAdd} />;
   else if (route.view === 'myday') body = <MyDay />;
-  else body = <Home onQuickAdd={openQuickAdd} foldlingsSuspended={foldlingsSuspended} />;
+  else body = <Home onQuickAdd={openQuickAdd} foldlingsSuspended={foldlingsSuspended} theme={theme} />;
 
   return (
     <div className="app workspace-shell">

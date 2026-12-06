@@ -135,16 +135,17 @@ test('wide browser gets a single roaming visitor without native Windows capabili
 });
 
 
-test('Follings live in existing Home sections and let you join their conversation', async ({ page, request }) => {
+test('Follings stay below priorities and let you join their conversation', async ({ page, request }) => {
   await seed(page, request, false);
   await page.clock.install();
   await page.goto(base + '/app');
   const home = page.locator('[data-follings-home]');
-  await expect(home.locator('.home-hero [data-folling-nook=greeting]')).toBeVisible();
-  await expect(home.locator('.home-glance [data-folling-nook=glance]')).toBeVisible();
-  await expect(home.locator('.home-side [data-folling-nook=summary]')).toBeVisible();
+  await expect(home.locator('.home-companions [data-folling-nook=greeting]')).toBeVisible();
+  await expect(home.locator('.home-companions [data-folling-nook=glance]')).toBeVisible();
+  await expect(home.locator('.home-companions [data-folling-nook=summary]')).toBeVisible();
   await expect(home.locator('[data-folling-nook]')).toHaveCount(5);
   await expect(home.getByRole('group', { name: 'Living room destinations' })).toHaveCount(0);
+  await home.locator('.home-companions').scrollIntoViewIfNeeded();
   await page.clock.runFor(2800);
   await expect(home.locator('[data-folling-chat=greeting]')).toContainText('Mimri');
   const listener = home.locator('[data-folling-nook=glance] .home-folling-arrival');
@@ -310,7 +311,7 @@ test('Folling speech stays small without controls and can be dismissed by keyboa
   const chat=page.locator('[data-folling-chat=greeting]');
   await expect(chat.getByRole('status',{name:'Follings reply'})).toBeVisible();
   await expect(chat.getByRole('button')).toHaveCount(0);
-  await expect(page.locator('.tabbar')).toHaveCSS('background-image', /^linear-gradient/);
+  await expect(page.locator('.tabbar')).toHaveCSS('background-image', 'none');
   await expect(page.locator('.phone-workspace')).toBeVisible();
   await expect(page.locator('.home-folling-arrival[data-listening]')).toHaveCount(0);
   await expect(greeting.locator('.folling-attention')).toHaveCSS('animation-name', 'none');
@@ -335,8 +336,8 @@ test('shared chrome finish keeps workspace navigation usable outside Home', asyn
   await nav.getByRole('button', {name:'Messages'}).click();
   const active = nav.getByRole('button', {name:'Messages'});
   await expect(active).toHaveAttribute('aria-current', 'page');
-  await expect(active).toHaveCSS('background-image', /^linear-gradient/);
-  await expect(page.locator('.topbar')).toHaveCSS('background-image', /^linear-gradient/);
+  await expect(active).toHaveCSS('background-image', 'none');
+  await expect(page.locator('.topbar')).toHaveCSS('background-image', 'none');
   await page.emulateMedia({forcedColors:'active'});
   await expect(active).toHaveAttribute('aria-current','page');
   await expect(active).toHaveCSS('background-image','none');
@@ -434,6 +435,8 @@ test('visible SVG pupils follow pointer and focused input, touch is ignored, and
   const actor = page.locator('[data-folling-nook=greeting] .orbit-buddy');
   const pupil = actor.locator('[data-gaze-tilt]').first();
   const x = () => pupil.evaluate(el => el.transform.baseVal.getItem(0).matrix.e);
+  await actor.scrollIntoViewIfNeeded();
+  await page.clock.runFor(120);
   await expect(actor).toHaveAttribute('data-rig-active','');
   await actor.evaluate(el => {
     const watch = new MutationObserver(records => {
@@ -493,6 +496,8 @@ test.describe('touch greeting', () => {
     const spring = actor.locator('.folling-spring');
     const part = actor.locator('.folling-loose-part').first();
     await expect(button).toHaveCSS('-webkit-tap-highlight-color','rgba(0, 0, 0, 0)');
+    await button.scrollIntoViewIfNeeded();
+    await page.clock.runFor(120);
     await expect(actor).toHaveAttribute('data-rig-active', '');
     await spring.evaluate(el => {
       const history = [];

@@ -338,7 +338,7 @@ test('the phone workspace keeps real priorities and the main dock within reach',
   await expect(nav.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.home-hero .lede')).toHaveText('1 task is due today.');
   await expect(page.getByRole('progressbar', { name: 'Daily progress' })).toBeVisible();
-  await expect(page.getByRole('button', { name: taskTitle })).toBeVisible();
+  await expect(page.getByRole('button', { name: taskTitle })).toBeInViewport();
   await page.screenshot({ path: info.outputPath('agram-workspace-home.png'), animations: 'disabled' });
 
   await page.setViewportSize({ width: 320, height: 650 });
@@ -364,7 +364,7 @@ test('the phone workspace keeps real priorities and the main dock within reach',
   }
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(base + '/app');
-  await expect(page.getByRole('progressbar', { name: 'Daily progress' })).toHaveAttribute('aria-valuenow', '3');
+  await expect(page.getByRole('progressbar', { name: 'Daily progress' })).toHaveAttribute('value', '3');
   const goal = page.locator('.welcome-goal');
   await expect(goal).toContainText('Goal reached');
   await expect(goal.locator('svg')).toBeVisible();

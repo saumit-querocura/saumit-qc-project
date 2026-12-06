@@ -1,0 +1,185 @@
+/* Workspace materials: flat navigation, a paper-like work surface, and colour
+   reserved for controls and meaningful states. The team palette supplies ink. */
+.workspace-shell {
+  --app-round: 8px;
+  --app-panel: 12px;
+  --app-rule: color-mix(in srgb, var(--text) 15%, var(--surface));
+  --app-recess: color-mix(in srgb, var(--surface) 88%, var(--bg));
+}
+:root[data-custom-brand] .workspace-shell { --app-round: var(--radius-sm); --app-panel: var(--radius); --app-heading: var(--display); }
+:root[data-readable] .workspace-shell { --app-heading: var(--font); }
+:root[data-contrast] .workspace-shell { --app-rule: var(--line-strong); }
+.workspace-shell :is(.sidebar, .phone-workspace) {
+  background: var(--sidebar-bg);
+  box-shadow: none;
+}
+.workspace-shell :is(.sidebar .team-switch .brand, .phone-workspace .team-switch .brand) {
+  background: transparent;
+  box-shadow: none;
+  border-radius: var(--app-round);
+}
+.workspace-shell .sidebar :is(.nav-item.active, .sidebar-settings[aria-current='page']) {
+  background: color-mix(in srgb, var(--sidebar-text) 16%, var(--sidebar-bg));
+  border-radius: var(--app-round);
+  box-shadow: inset 2px 0 var(--studio-sun);
+}
+.workspace-shell .sidebar-nav .nav-item:hover:not(.active) { transform: none; }
+.workspace-shell :is(.topbar, .topbar:not(.bare), .tabbar, .cl-head, .ct-head, .ct-compose) {
+  background: var(--surface);
+  border-color: var(--app-rule);
+  box-shadow: none;
+}
+.workspace-shell .topbar .search-trigger { background: var(--app-recess); border-color: var(--app-rule); border-radius: var(--app-round); box-shadow: none; }
+.workspace-shell .topbar-title > h1 { font-family: var(--font); letter-spacing: -.03em; }
+.workspace-shell .tabbar button.on .phone-tab-icon { box-shadow: none; }
+.workspace-shell .tabbar .phone-fab { box-shadow: none; }
+.workspace-shell :is(.tabbar, .sidebar) button { text-shadow: none; }
+.workspace-shell :is(.btn, .input, .textarea, .select, .seg) { border-radius: var(--app-round); }
+.workspace-shell :is(.btn:hover, .btn:active) { transform: none; }
+.workspace-shell .btn.primary, .workspace-shell .btn.primary:hover { box-shadow: none; }
+
+/* The greeting is just a heading and actions. Priorities are the first
+   substantive Home panel and remain ahead of all summaries on phones. */
+.workspace-shell .home { max-width: 1280px; margin-inline: auto; background: var(--bg); }
+.workspace-shell .home .home-hero {
+  display: block;
+  border: 0;
+  border-block-end: 1px solid var(--app-rule);
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  color: var(--text);
+  margin: 0 0 clamp(16px, 2vw, 24px);
+  padding: 0 0 clamp(16px, 2vw, 24px);
+}
+.workspace-shell .home .home-hero::before, .workspace-shell .home .home-hero::after { content: none; }
+.workspace-shell .home .home-hero .welcome-meta {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 0;
+  gap: 8px;
+  margin: 0 0 5px;
+  padding: 0;
+  border: 0;
+}
+.workspace-shell .home .welcome-meta .welcome-brand-mark { width: 37px; height: 31px; margin: 0; filter: none; }
+.workspace-shell .home .home-hero .eyebrow {
+  display: block; min-width: 0; border: 0; padding: 0; margin: 0;
+  color: var(--muted); background: none; letter-spacing: .035em;
+  text-transform: none; font-size: calc(.8rem * var(--fs, 1)); overflow-wrap: anywhere;
+}
+.workspace-shell .home .home-hero .eyebrow::before { content: none; }
+.workspace-shell .home .home-hero .hero-tagline { color: inherit; }
+.workspace-shell .home .home-hero h1 {
+  color: var(--text); font: 600 calc(clamp(1.65rem, 4vw, 2.6rem) * var(--fs, 1))/1.17 var(--app-heading, "Lora", Georgia, serif);
+  letter-spacing: -.045em; margin: 0;
+}
+.workspace-shell .home .home-hero .welcome-name { display: inline; padding: 0; color: var(--accent); }
+.workspace-shell .home .home-hero :is(.lede, .home-calendar-note) {
+  color: var(--muted); background: none; box-shadow: none;
+  border: 0; padding: 0; margin: 6px 0 0; line-height: 1.45;
+}
+.workspace-shell .home .home-hero .home-calendar-note { font-size: calc(.76rem * var(--fs, 1)); margin-block-start: 3px; }
+.workspace-shell .home .home-hero .home-actions {
+  display: flex; flex-wrap: wrap; gap: 6px 8px; margin-block-start: 13px;
+}
+.workspace-shell .home .home-hero .home-actions .btn {
+  min-height: 40px; min-width: 0; flex: 0 1 auto; margin: 0; padding: 6px 12px;
+  border: 1px solid var(--app-rule); border-radius: var(--app-round);
+  color: var(--text); background: var(--surface); box-shadow: none;
+  white-space: normal; text-align: start; justify-content: flex-start;
+}
+.workspace-shell .home .home-hero .home-actions .btn svg { flex: none; }
+.workspace-shell .home .home-hero .home-actions .btn:hover { background: var(--surface-2); }
+.workspace-shell .home .home-hero .home-actions .btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.workspace-shell .home .home-hero .home-actions .btn:nth-child(3) { background: transparent; color: var(--accent); border-color: transparent; }
+.workspace-shell .home .home-hero .home-actions .btn:nth-child(3)::after { content: none; }
+.workspace-shell .home .home-hero .btn:focus-visible { outline-color: var(--accent); }
+
+.workspace-shell .home-grid { gap: clamp(12px, 2vw, 24px); }
+.workspace-shell .home-grid > * { animation: none; min-width: 0; }
+.workspace-shell .home :is(.soft-panel, .soft-panel:hover) { border-color: var(--app-rule); border-radius: var(--app-panel); background: var(--surface); box-shadow: none; }
+.workspace-shell .home-side .soft-panel:first-child { background: var(--surface); }
+.workspace-shell .home .soft-h { gap: 6px 12px; border-bottom: 1px solid var(--app-rule); }
+.workspace-shell .home .soft-h::before { content: none; }
+.workspace-shell .home :is(.soft-h, .home-glance) h2 {
+  color: var(--text); font: 750 calc(1rem * var(--fs, 1))/1.3 var(--font);
+  letter-spacing: -.02em; text-transform: none;
+}
+.workspace-shell .home .focus-list { gap: 0; }
+.workspace-shell .home .focus-item {
+  min-height: 55px; padding-inline: 3px; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none; transform: none;
+}
+.workspace-shell .home .focus-item + .focus-item { border-block-start: 1px solid var(--app-rule); }
+.workspace-shell .home .focus-item.first { box-shadow: none; }
+.workspace-shell .home .focus-item:hover { background: var(--app-recess); }
+.workspace-shell .home .empty-art { background: none; padding: 18px 8px; }
+.workspace-shell .home .home-glance { margin: 0; }
+.workspace-shell .home .home-glance-links { grid-template-columns: 1fr; gap: 0; padding: 0; border-color: var(--app-rule); }
+.workspace-shell .home .home-glance .glance-link {
+  min-height: 44px; padding: 5px 4px; gap: 10px; grid-template-columns: 30px minmax(0,1fr) auto;
+  background: none; border: 0; border-block-end: 1px solid var(--app-rule); border-radius: 0; box-shadow: none;
+}
+.workspace-shell .home .home-glance .glance-link:hover { background: var(--app-recess); }
+.workspace-shell .home .home-glance .glance-icon { width: 30px; height: 30px; color: var(--accent); background: none; border: 0; }
+.workspace-shell .home .home-glance .glance-copy { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 10px; }
+.workspace-shell .home .day-totals { gap: 7px; margin-block: 6px 12px; }
+.workspace-shell .home .day-totals > div { background: none; border: 0; border-radius: 0; box-shadow: none; }
+.workspace-shell .home .day-totals dd { color: var(--text); font-variant-numeric: tabular-nums; }
+.daily-goal { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; color: var(--muted); font-size: .85em; }
+.daily-goal progress { width: 100%; height: 7px; grid-column: 1/-1; accent-color: var(--accent); }
+.daily-goal .welcome-goal { display: inline-flex; gap: 4px; align-items: center; color: var(--accent); }
+.home-companions { border-block-start: 1px solid var(--app-rule); padding: 7px 0; min-width: 0; }
+.home-companions .home-folling-line { flex-wrap: wrap; margin: 0; }
+.home-companions .home-motion-toggle { margin-inline-start: auto; }
+:root:is([data-simple],[data-no-playful]) .home-companions { display: none; }
+@media (prefers-reduced-motion: reduce) { .home-companions .home-motion-toggle { display: none; } }
+
+/* Apply the same material to the places where work actually happens. Do not
+   override chat wallpaper, status colours, branding variables or selection. */
+:root .workspace-shell :is(.settings-group-body > .panel, .nb-home .nb-card, .list-panel, .events-calendar,
+  .events-toolbar, .board .column, .board .card, .inbox-notice, .inbox-overview) {
+  border-color: var(--app-rule);
+  border-radius: var(--app-panel);
+  background-image: none;
+  box-shadow: none;
+}
+:root .workspace-shell .board .column:not(.drop) { border-top-width: 1px; }
+:root .workspace-shell .board .column:not(.drop) .column-h { border-block-end-color: var(--app-rule); background-image: none; }
+:root .workspace-shell .board .card { border-radius: var(--app-round); }
+:root .workspace-shell .board .card:hover { transform: none; border-color: var(--accent); }
+:root .workspace-shell .board .card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--focus); }
+:root .workspace-shell .inbox-notice.is-unread { border-inline-start-color: var(--accent); }
+:root .workspace-shell .chat-list .cl-item.on {
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 var(--accent);
+}
+:root .workspace-shell :is(.ct-head, .ct-compose) { background-image: none; box-shadow: none; }
+.workspace-shell .ct-compose .composer-box { border-radius: var(--app-round); }
+.workspace-shell .inbox-filter { border-radius: var(--app-round); }
+/* The event composer and global quick-add are portalled outside the shell. */
+:root .event-composer .event-compose-head {
+  background: var(--surface);
+  color: var(--text);
+  border-block-end: 1px solid var(--line);
+}
+:root .event-composer .event-compose-head p { color: var(--muted); }
+:root .event-composer .event-compose-head :is(.event-compose-dismiss, .event-compose-mark) {
+  background: var(--accent-soft); color: var(--accent); border-color: var(--line);
+}
+:root .event-composer .event-compose-head :focus-visible { outline-color: var(--accent); }
+:root .event-composer .event-compose-panel { background-image: none; border-color: var(--line); border-radius: 8px; }
+:root .event-composer .event-compose-footer .event-compose-save {
+  background: var(--accent); color: var(--accent-text); border-color: var(--accent); box-shadow: none;
+}
+:root .event-composer .event-compose-footer .event-compose-save:hover { filter: brightness(1.06); }
+@media (max-width: 820px) {
+  .workspace-shell .home .home-hero .home-actions .btn { min-height: 44px; }
+  .workspace-shell .home .home-hero .home-actions .btn:nth-child(3) { display: none; }
+  .workspace-shell .home .focus-mini { min-width: 44px; min-height: 44px; }
+}
+.home-companions .home-folling-line { justify-content: flex-start; gap: 3px 10px; }
+.home-companions .home-folling-line > .home-folling-nook { margin-inline-start: 0; }
