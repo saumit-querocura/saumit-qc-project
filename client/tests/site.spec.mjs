@@ -228,3 +228,22 @@ test('search guides are linked, canonical, and readable at phone width', async (
   }
   expect(sitemap).not.toMatch(/<loc>[^<]+\/(app|index\.html)<\/loc>/);
 });
+
+test('product reference and campus guide can be read without JavaScript', async ({ browser, request }) => {
+  const context = await browser.newContext({ javaScriptEnabled:false, viewport:{width:320,height:800} });
+  try {
+    const page = await context.newPage();
+    await page.goto(url);
+    await page.getByRole('link',{name:'About Agram',exact:true}).click();
+    await expect(page.getByRole('heading',{level:1})).toHaveText('What is Agram?');
+    await expect(page.getByText(/Enterprise SSO and automated provisioning are listed as planned/)).toBeVisible();
+    const schema = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent());
+    expect(schema['@graph'][0].mainEntity['@id']).toBe('https://agram.querocura.com/#app');
+    await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href','https://agram.querocura.com/about.html');
+    await page.getByRole('link',{name:'Plan a campus club event',exact:true}).click();
+    await expect(page.getByRole('heading',{level:1})).toHaveText('A campus club event planning checklist');
+    await expect(page.getByRole('heading',{name:'Event day: keep a short run sheet'})).toBeVisible();
+    const sitemap = await (await request.get(new URL('/sitemap.xml',url).href)).text();
+    for (const slug of ['about','campus-event-planning']) expect(sitemap).toContain('<loc>https://agram.querocura.com/'+slug+'.html</loc>');
+  } finally { await context.close(); }
+});
