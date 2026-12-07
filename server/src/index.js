@@ -1192,7 +1192,11 @@ if (fs.existsSync(clientDist)) {
   // and on the office network (an IP address, localhost) "/" is the app as before. QC_LANDING=off turns the website off.
   const LANDING = path.join(clientDist, 'home.html');
   const APP_PAGE = path.join(clientDist, 'index.html');
-  const showLanding = (req) => process.env.QC_LANDING !== 'off' && publicAddress(req) && !Object.keys(req.query || {}).length && fs.existsSync(LANDING);
+  const landingAvailable = (req) => process.env.QC_LANDING !== 'off' && publicAddress(req) && fs.existsSync(LANDING);
+  // Do not steal app links (reset, invite, signup, or future application parameters).
+  const marketingParams = new Set(['utm_source','utm_medium','utm_campaign','utm_term','utm_content','utm_id','gclid','fbclid','msclkid']);
+  const showLanding = (req) => landingAvailable(req) && Object.keys(req.query || {}).every(key => marketingParams.has(key));
+  const originalSearch = (req) => req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
   const countPublicPage = (page) => (req, res) => {
     if (!productStats.enabled) return;
     res.once('finish', () => {
@@ -1201,18 +1205,22 @@ if (fs.existsSync(clientDist)) {
     });
   };
   const sendApp = (res) => { res.setHeader('X-Agram-Page', 'app'); res.setHeader('X-Robots-Tag', 'noindex'); res.setHeader('Cache-Control', 'no-cache'); res.sendFile(APP_PAGE); };
-  app.get(['/', '/index.html'], (req, res, next) => {
-    if (!showLanding(req)) return next();
+  app.get('/', (req, res) => {
+    if (!showLanding(req)) return sendApp(res);
     countPublicPage('home')(req, res);
     res.setHeader('X-Agram-Page', 'site');
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(LANDING);
   });
+  app.get('/index.html', (req, res) => showLanding(req)
+    ? res.redirect(301, '/' + originalSearch(req))
+    : sendApp(res));
   app.get('/home.html', (req, res, next) => {
-    if (showLanding(req)) return res.redirect(301, '/');
+    if (showLanding(req)) return res.redirect(301, '/' + originalSearch(req));
+    if (landingAvailable(req)) return sendApp(res);
     countPublicPage('home')(req, res); next();
   });
-  for (const page of ['privacy', 'terms', 'android']) app.get(`/${page}.html`, (req, res, next) => {
+  for (const page of ['privacy', 'terms', 'android', 'pricing', 'small-team-project-management', 'turn-chat-into-tasks']) app.get(`/${page}.html`, (req, res, next) => {
     if (fs.existsSync(path.join(clientDist, `${page}.html`))) countPublicPage(page)(req, res);
     next();
   });

@@ -208,3 +208,23 @@ test('pricing distinguishes available tiers from unreleased features and matches
     await expect(row.getByRole('cell')).toHaveText(statuses);
   }
 });
+
+test('search guides are linked, canonical, and readable at phone width', async ({ page, request }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(url);
+  await page.getByRole('link', { name: 'Set up a project board for a small team' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Set up a first project board for a small team');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://agram.querocura.com/small-team-project-management.html');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+  await page.getByRole('link', { name: 'Turn a chat message into a task' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('How to turn a chat message into an assigned task');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://agram.querocura.com/turn-chat-into-tasks.html');
+  const schema = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent());
+  expect(schema['@graph'].map(entry => entry['@type'])).toEqual(['Article', 'BreadcrumbList']);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+  const sitemap = await (await request.get(new URL('/sitemap.xml', url).href)).text();
+  for (const name of ['small-team-project-management', 'turn-chat-into-tasks', 'android']) {
+    expect(sitemap).toContain('<loc>https://agram.querocura.com/' + name + '.html</loc>');
+  }
+  expect(sitemap).not.toMatch(/<loc>[^<]+\/(app|index\.html)<\/loc>/);
+});

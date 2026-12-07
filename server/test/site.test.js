@@ -36,7 +36,7 @@ test('visitors to the public address see the website; the app is at /app', async
   assert.match(appPage.body, /APP/);
   assert.equal(appPage.headers['x-agram-page'], 'app');
   assert.equal(appPage.headers['x-robots-tag'], 'noindex');
-  assert.match((await get('/index.html')).body, /SITE/);
+  assert.equal((await get('/index.html')).headers.location, '/');
   const r = await get('/home.html');
   assert.equal(r.status, 301);
   assert.equal(r.headers.location, '/');
@@ -77,4 +77,22 @@ test('built files keep long caching; the API is untouched', async () => {
   const api = await get('/api/nope');
   assert.equal(api.status, 401);
   assert.doesNotMatch(api.body, /APP|SITE/);
+});
+
+test('campaign landing is public, canonical aliases preserve attribution, and app links stay noindex', async () => {
+  const query = '?utm_source=linkedin&utm_medium=organic_social&utm_campaign=one_real_project';
+  const landing = await get('/' + query);
+  assert.equal(landing.headers['x-agram-page'], 'site');
+  assert.equal(landing.headers['x-robots-tag'], undefined);
+  for (const alias of ['/home.html', '/index.html']) {
+    const r = await get(alias + query);
+    assert.equal(r.status, 301);
+    assert.equal(r.headers.location, '/' + query);
+  }
+  for (const p of ['/?reset=abc&utm_source=linkedin', '/?join=1234&utm_source=linkedin', '/?signup=1', '/?future_app_action=1', '/index.html?reset=abc', '/home.html?join=1234', '/app'+query]) {
+    const r = await get(p);
+    assert.equal(r.headers['x-robots-tag'], 'noindex', p);
+    assert.match(r.body, /APP/, p);
+  }
+  assert.match((await get('/' + query, 'localhost')).body, /APP/);
 });
