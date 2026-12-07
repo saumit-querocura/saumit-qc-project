@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
-import Assistant, { AssistantButton } from './components/Assistant.jsx';
+import { AssistantHost, AssistantButton } from './components/AssistantButton.jsx';
 import { useStore } from './store.jsx';
 import { useWindowsStats } from './product-stats.js';
 import { ProductStatsShortcut } from './components/ProductStats.jsx';
@@ -299,7 +299,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       <AppTour />
       <WhatsNew />
       <TabBar onNewTask={() => openQuickAdd(scopePreset(route, me))} onNewEvent={() => openEvent()} />
-      <Assistant />
+      <AssistantHost />
       <Toasts />
       <ConfirmDeleteHost />
       <CallLayer />

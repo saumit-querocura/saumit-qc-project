@@ -25,11 +25,11 @@ function tell(body, { view, taskId } = {}) {
 const clock = (wall) => new Date(`2000-01-01T${wall}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
 /** "Hey Agram": an optional assistant that listens on this device while the app is open, or can be typed to. */
-export default function Assistant() {
+export default function Assistant({ startOpen = false }) {
   const store = useStore();
   const { me, userList, conversationList, taskList, team, createTask, updateTask, setRoute, setOpenTaskId, teamId, unread, chatUnread, users, transferTask } = store;
   const [prefs, setPrefs] = useState(read);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [mode, setMode] = useState('off');
   const [progress, setProgress] = useState(null);
   const [log, setLog] = useState([]);
@@ -286,18 +286,3 @@ function chime() {
   } catch { /* no audio output */ }
 }
 
-/** The assistant's button in the header: opens the panel; the ring turns while Agram is listening. */
-export function AssistantButton({ className = '' }) {
-  const [s, setS] = useState({ state: 'off', open: false, voice: false });
-  useEffect(() => {
-    const on = (e) => setS(e.detail);
-    window.addEventListener('agram:assistant-state', on);
-    return () => window.removeEventListener('agram:assistant-state', on);
-  }, []);
-  return <button type="button" className={`agram-orb ${className}`} data-state={s.voice ? s.state : 'off'} aria-expanded={s.open}
-    onClick={() => window.dispatchEvent(new Event('agram:assistant'))}
-    aria-label={s.open ? 'Close the Agram assistant' : 'Agram assistant'} title={s.voice ? 'Agram assistant: say “Hey Agram” (Ctrl+Shift+A)' : 'Agram assistant (Ctrl+Shift+A)'}>
-    <span className="agram-orb-core" aria-hidden="true" />
-    {s.voice && <span className="agram-orb-dot" aria-hidden="true" />}
-  </button>;
-}
