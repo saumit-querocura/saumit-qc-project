@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
-import { api, newKey } from '../api.js';
+import { api, desktop, newKey } from '../api.js';
 import { respond, HELP } from '../assistant/brain.js';
 import { createEar } from '../assistant/ear.js';
 import { teamReferenceDate, toTeamInstant } from '../smart-schedule.js';
@@ -11,6 +11,17 @@ import './assistant.css';
 const SETTING = 'qc.assistant';
 const read = () => { try { return { voice: false, speak: true, ...JSON.parse(localStorage.getItem(SETTING) || '{}') }; } catch { return { voice: false, speak: true }; } };
 const save = (s) => { try { localStorage.setItem(SETTING, JSON.stringify(s)); } catch { /* private window */ } };
+// Agram isn't the window in front (another app, minimised, in the tray, or a background tab).
+const away = () => typeof document !== 'undefined' && (document.hidden || !document.hasFocus());
+function tell(body, { view, taskId } = {}) {
+  if (desktop?.notify) { desktop.notify({ title: 'Agram', body, view, taskId }); return; }
+  try {
+    if (window.Notification?.permission === 'granted') {
+      const n = new Notification('Agram', { body, icon: './logo.png', tag: 'agram-assistant', renotify: true });
+      n.onclick = () => { window.focus(); n.close(); };
+    }
+  } catch { /* notifications unavailable */ }
+}
 const clock = (wall) => new Date(`2000-01-01T${wall}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
 /** "Hey Agram": an optional assistant that listens on this device while the app is open, or can be typed to. */
@@ -50,21 +61,21 @@ export default function Assistant() {
   const perform = useCallback(async (action) => {
     const tz = team.timezone || 'UTC';
     if (action.type === 'open') { setRoute({ view: action.view }); return null; }
-    if (action.type === 'task') { const t = await createTask(action.task, { clientKey: newKey() }); return { link: () => setOpenTaskId(t.id), label: 'Open task' }; }
+    if (action.type === 'task') { const t = await createTask(action.task, { clientKey: newKey() }); return { link: () => setOpenTaskId(t.id), label: 'Open task', taskId: t.id }; }
     if (action.type === 'reminder') {
       const t = await createTask({ title: action.title, assignee_ids: [me.id], due_date: action.date, due_time: action.time, priority: 'medium', status: 'todo', description: '', label_ids: [], label_names: [], due_reminders: [] }, { clientKey: newKey() });
       const at = toTeamInstant(action.date, action.time, tz);
       if (at) await api('/reminders', { method: 'POST', body: { task_id: t.id, remind_at: at.toISOString() } });
-      return { link: () => setOpenTaskId(t.id), label: 'Open' };
+      return { link: () => setOpenTaskId(t.id), label: 'Open', taskId: t.id };
     }
     if (action.type === 'event') {
       const e = await api('/events', { method: 'POST', body: action.event });
-      return { link: () => setRoute({ view: 'events', id: e.id }), label: 'Open event' };
+      return { link: () => setRoute({ view: 'events', id: e.id }), label: 'Open event', view: 'events' };
     }
     if (action.type === 'message') {
       const c = action.to.conversation || await api('/conversations', { method: 'POST', body: { user_ids: [action.to.user.id] } });
       await api(`/conversations/${c.id}/messages`, { method: 'POST', body: { body: action.body, client_key: newKey() } });
-      return { link: () => setRoute({ view: 'messages', id: c.id }), label: 'Open chat' };
+      return { link: () => setRoute({ view: 'messages', id: c.id }), label: 'Open chat', view: 'messages' };
     }
     if (action.type === 'done') { await updateTask(action.task.id, { status: 'done' }); return null; }
     if (action.type === 'show') return action.tasks.length ? { tasks: action.tasks } : null;
@@ -84,16 +95,19 @@ export default function Assistant() {
     add('you', text, { voice });
     const r = respond(text, state.current, ctxRef.current);
     state.current = r.state;
-    let say = r.say, extra = {};
+    let say = r.say, extra = {}, target = {};
     if (r.action) {
       try {
         const out = await perform(r.action);
         if (out?.say) say = out.say;
         if (out?.link) extra = { link: out.link, linkLabel: out.label };
+        target = { view: out?.view, taskId: out?.taskId };
         if (out?.tasks) extra = { tasks: out.tasks };
       } catch (e) { say = `That didn’t work: ${e.message || 'please try again'}.`; state.current = null; }
     }
     if (say) add('agram', say, extra);
+    // Working in another app: the answer (or question) also arrives as a notification.
+    if (say && voice && away()) tell(say, target);
     await speak(say);
     // A question was asked: listen for the answer without needing "Hey Agram" again.
     if (state.current && ear.current?.mode !== 'off') ear.current.listen(10);
@@ -108,7 +122,7 @@ export default function Assistant() {
       onState: setMode,
       onProgress: (p) => setProgress(p.done ? null : p),
       onError: (m) => setError(`The speech model couldn’t load (${m}). Check your internet connection and try again.`),
-      onWake: () => { setOpen(true); chime(); },
+      onWake: () => { setOpen(true); chime(); if (away()) tell('Listening…'); },
       onHeard: (t) => { setOpen(true); handleRef.current(t, { voice: true }); },
       language: () => 'en', // English and Hinglish both transcribe well as English; Hindi commands come later
     });
@@ -156,9 +170,12 @@ export default function Assistant() {
         <button className="btn primary sm" type="submit" disabled={!draft.trim()}>Ask</button>
       </form>
       <footer className="aa-foot">
-        <label><input type="checkbox" checked={prefs.voice} onChange={(e) => { setError(''); update({ voice: e.target.checked }); }} /> “Hey Agram” while the app is open</label>
+        <label><input type="checkbox" checked={prefs.voice} onChange={(e) => {
+          setError(''); update({ voice: e.target.checked });
+          if (e.target.checked && !desktop && window.Notification?.permission === 'default') Notification.requestPermission().catch(() => {});
+        }} /> “Hey Agram”, even while you’re in other apps</label>
         <label><input type="checkbox" checked={prefs.speak} onChange={(e) => update({ speak: e.target.checked })} /> Speak replies</label>
-        <small>Speech is understood on this device. Nothing you say is recorded or sent anywhere. The first time, the voice model (about 80 MB) downloads once.</small>
+        <small>Works while Agram is open, including minimised or in the tray{desktop ? '' : ' (keep this tab open)'}; replies also arrive as notifications. Speech is understood on this device. Nothing you say is recorded or sent anywhere. The first time, the voice model (about 80 MB) downloads once.</small>
       </footer>
     </section>}
   </>;

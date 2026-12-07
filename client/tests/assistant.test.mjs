@@ -17,6 +17,17 @@ test('wake words as a speech model writes them', () => {
   for (const heard of ['Hey everyone', 'A program update', 'Instagram stories', 'Can you pass me the water bottle?', 'Hey Arjun', 'Agra trip']) assert.equal(detectWake(heard), null, heard);
 });
 
+test('every way of saying it, as Whisper actually wrote it ("uh-grum", "ah-gram", "ugrum"…), and look-alikes that must not wake', () => {
+  // Real transcripts of synthesized speech for each pronunciation.
+  const said = ['Hey, Igram.', 'Hey you groom!', 'Hey, your groom.', 'Hey, Agrum.', 'Hey all grown.', 'Hey, a Grim.', "Hey, ol' Graham.",
+    'Okay, I grim.', 'Hi, Eggroom.', 'Hailgram.', 'Hello, Agram.', 'Hey, orgrum, remind me to call mom.', 'Ugrum', 'AIGram'];
+  for (const heard of said) assert.ok(detectWake(heard), heard);
+  assert.equal(detectWake('Hey, orgrum, remind me to call mom.').rest, 'remind me to call mom.');
+  const decoys = ['Hey program!', 'Instagram', 'I agree with you.', 'A grand total.', 'Hey grandma.', 'Hey Graham.', 'Agra is beautiful.',
+    'upgrade the plan.', 'Hey, a Grimlin.', 'Hey everyone.', 'The diagram is ready', 'Telegram me the file', 'Hey, a grand idea'];
+  for (const heard of decoys) assert.equal(detectWake(heard), null, heard);
+});
+
 test('names misheard by speech recognition still find the right person', () => {
   assert.deepEqual(matchPeople('Utantica', users).map((u) => u.id), [6]);
   assert.deepEqual(matchPeople('Cavia', users).map((u) => u.id), [4]);
