@@ -77,7 +77,13 @@ app.use((req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), display-capture=(self), geolocation=()');
   if (req.secure || req.headers['x-forwarded-proto'] === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   // The web app only runs its own scripts; a stray script in someone's text can't run or send data away
-  if (!req.path.startsWith('/api')) res.setHeader('Content-Security-Policy', CSP);
+  if (!req.path.startsWith('/api')) {
+    res.setHeader('Content-Security-Policy', CSP);
+    // Cross-origin isolation lets the on-device speech engine use several CPU cores (shared memory),
+    // which makes "Hey Agram" answer several times faster. The app loads nothing third-party that this blocks.
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
+  }
   next();
 });
 app.use(compression({ threshold: 1024 }));

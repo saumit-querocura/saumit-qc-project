@@ -1,50 +1,69 @@
 // On-device speech recognition (Whisper, via ONNX Runtime WebAssembly). Audio never leaves this device.
-// The model (~80 MB) downloads once from Hugging Face and is then kept in the browser's cache.
 //
-// Whisper is given a short hint ("Hey Agram. Priya, Rohan, Udantika…") before each utterance, so it spells
-// the wake words and teammates' names the way they're written here instead of guessing ("Utantica").
+// Two models, for speed:
+//  - "wake": Whisper tiny (~40 MB). Listens for "Hey Agram" with a tiny hint and stops after a few words,
+//    so waking is quick even on modest laptops.
+//  - "main": Whisper base (~80 MB), or small (~250 MB) for best accuracy. Hears the request itself, with a
+//    hint naming the team ("Hey Agram. Udantika Dhar, Venkatesh Rao…") so Indian names come out spelled right.
+// In "Indian English + Hindi" mode the main model runs in Hindi with a Roman-script hint: it writes Indian
+// English and Hinglish ("kal shaam 5 baje Kavita ke saath call schedule karo") in Roman letters.
+// Models download once from Hugging Face and stay in the browser cache. Several CPU cores are used when the
+// page is cross-origin isolated.
 import { AutoProcessor, AutoTokenizer, WhisperForConditionalGeneration, env } from '@huggingface/transformers';
 
 env.allowLocalModels = false;
 env.useBrowserCache = true;
 env.backends.onnx.wasm.wasmPaths = new URL('../ort/', import.meta.url).href;
-env.backends.onnx.wasm.numThreads = 1;
+env.backends.onnx.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1;
 env.backends.onnx.wasm.proxy = false;
 
-const MODEL = 'onnx-community/whisper-base';
-let parts = null, loading = null, hint = 'Hey Agram.';
+const MODELS = { wake: 'onnx-community/whisper-tiny', base: 'onnx-community/whisper-base', small: 'onnx-community/whisper-small' };
+const loaded = {};
+let hint = 'Hey Agram.', mainSize = 'base';
 
-function load() {
-  const progress_callback = (p) => { if (p.status === 'progress' && p.total) self.postMessage({ type: 'progress', file: p.file, loaded: p.loaded, total: p.total }); };
-  loading ||= Promise.all([
-    AutoProcessor.from_pretrained(MODEL, { progress_callback }),
-    AutoTokenizer.from_pretrained(MODEL, { progress_callback }),
-    WhisperForConditionalGeneration.from_pretrained(MODEL, { dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, device: 'wasm', progress_callback }),
+function load(which) {
+  const id = MODELS[which];
+  const progress_callback = (p) => { if (p.status === 'progress' && p.total) self.postMessage({ type: 'progress', which, file: p.file, loaded: p.loaded, total: p.total }); };
+  loaded[id] ||= Promise.all([
+    AutoProcessor.from_pretrained(id, { progress_callback }),
+    AutoTokenizer.from_pretrained(id, { progress_callback }),
+    WhisperForConditionalGeneration.from_pretrained(id, { dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, device: 'wasm', progress_callback }),
   ]).then(([processor, tokenizer, model]) => {
-    const id = (t) => tokenizer.model.tokens_to_ids.get(t);
-    parts = { processor, tokenizer, model, prev: id('<|startofprev|>'), lang: (l) => id(`<|${l}|>`), start: id('<|startoftranscript|>'), transcribe: id('<|transcribe|>'), plain: id('<|notimestamps|>') };
-    self.postMessage({ type: 'ready' });
-    return parts;
-  }).catch((e) => { loading = null; self.postMessage({ type: 'error', message: String(e?.message || e) }); throw e; });
-  return loading;
+    const tid = (t) => tokenizer.model.tokens_to_ids.get(t);
+    const m = { processor, tokenizer, model, prev: tid('<|startofprev|>'), lang: (l) => tid(`<|${l}|>`), start: tid('<|startoftranscript|>'), transcribe: tid('<|transcribe|>'), plain: tid('<|notimestamps|>') };
+    self.postMessage({ type: 'ready', which });
+    return m;
+  }).catch((e) => { delete loaded[id]; self.postMessage({ type: 'error', which, message: String(e?.message || e) }); throw e; });
+  return loaded[id];
 }
 
-async function hear(audio, language) {
-  const p = parts || await load();
-  const inputs = await p.processor(audio);
-  const head = [p.start, p.lang(language) ?? p.lang('en'), p.transcribe, p.plain];
-  const promptIds = hint ? p.tokenizer.encode(` ${hint}`, { add_special_tokens: false }).slice(-120) : [];
-  const init = promptIds.length ? [p.prev, ...promptIds, ...head] : head;
-  const out = await p.model.generate({ ...inputs, decoder_input_ids: [init], max_new_tokens: 96 });
+async function hear(m, audio, { language, prompt, maxTokens }) {
+  const inputs = await m.processor(audio);
+  const head = [m.start, m.lang(language) ?? m.lang('en'), m.transcribe, m.plain];
+  const promptIds = prompt ? m.tokenizer.encode(` ${prompt}`, { add_special_tokens: false }).slice(-120) : [];
+  const init = promptIds.length ? [m.prev, ...promptIds, ...head] : head;
+  const out = await m.model.generate({ ...inputs, decoder_input_ids: [init], max_new_tokens: maxTokens });
   const ids = Array.from(out.tolist()[0]).map(Number).slice(init.length);
-  return p.tokenizer.decode(ids, { skip_special_tokens: true }).trim();
+  return m.tokenizer.decode(ids, { skip_special_tokens: true }).trim();
 }
 
 self.onmessage = async ({ data }) => {
-  if (data.type === 'load') { load().catch(() => {}); return; }
-  if (data.type === 'hint') { hint = String(data.text || '').slice(0, 400); return; }
+  if (data.type === 'load') { load('wake').catch(() => {}); load(mainSize).catch(() => {}); return; }
+  if (data.type === 'config') {
+    if (data.hint != null) hint = String(data.hint).slice(0, 500);
+    if (data.size && MODELS[data.size] && data.size !== mainSize) { mainSize = data.size; load(mainSize).catch(() => {}); }
+    return;
+  }
   if (data.type === 'hear') {
-    try { self.postMessage({ type: 'heard', id: data.id, text: await hear(data.audio, data.language || 'en') }); }
-    catch (e) { self.postMessage({ type: 'heard', id: data.id, text: '', error: String(e?.message || e) }); }
+    const t0 = performance.now();
+    try {
+      const wake = data.kind === 'wake';
+      const m = await load(wake ? 'wake' : mainSize);
+      // The wake check only needs the first few words; the request gets the team's names as a hint.
+      const text = await hear(m, data.audio, wake
+        ? { language: 'en', prompt: 'Hey Agram.', maxTokens: 10 }
+        : { language: data.language || 'en', prompt: hint, maxTokens: 120 });
+      self.postMessage({ type: 'heard', id: data.id, text, ms: Math.round(performance.now() - t0), threads: env.backends.onnx.wasm.numThreads });
+    } catch (e) { self.postMessage({ type: 'heard', id: data.id, text: '', error: String(e?.message || e) }); }
   }
 };

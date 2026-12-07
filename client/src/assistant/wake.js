@@ -4,7 +4,8 @@
 // the end of a word. Words with a hard consonant before the G ("program", "upgrade") or more sounds after
 // the M ("grandma", "gremlin") don't count, nor does a bare name like "Graham".
 // Returns null, or { rest } with whatever was said after the wake words.
-const GREETINGS = ['hello', 'hey', 'hay', 'hei', 'hi', 'okay', 'ok', 'hail', 'yo'];
+// Indian speakers and speech models also give "He Agram", "Here Agram", "Hai Agram", "Arey Agram", "Oye Agram".
+const GREETINGS = ['hello', 'hey', 'hay', 'hei', 'hi', 'hii', 'okay', 'ok', 'hail', 'yo', 'he', 'here', 'hai', 'hae', 'heya', 'arey', 'are', 'oye', 'oi', 'acha', 'achha'];
 const letters = (s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z]/g, '');
 
 // Is this run of letters the "agram" sound? `greeted` relaxes what may come first.
