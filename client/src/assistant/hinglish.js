@@ -52,11 +52,25 @@ const KI = '(?:ki|ke|k|kee|that)';
 
 /** Indian-English mishearings and Hinglish phrasing → the plain English the assistant understands.
  *  `isName(word)` (optional) says whether a word is a teammate's name, for Hindi word order ("Kavita ke saath…"). */
-export function normalizeSpeech(input, { isName = () => false } = {}) {
+export function normalizeSpeech(input, { isName = () => false, isExact = () => false } = {}) {
   let s = romanize(input).replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
   // Things speech models invent in silence.
   s = s.replace(/\b(?:thank you|thanks) for watching\b\.?|\bplease subscribe\b\.?|\bsubtitles? by\b.*$/gi, ' ').replace(/\s+/g, ' ').trim();
   // ---- Indian-English mishearings ---------------------------------------------------------------------------
+  // "Shed-yool" comes out as "should you", "Shetty will", "Shadula", "Shannul", "Shady ul", "Shredu", even
+  // "Shreya will"… When a sentence opens with a "sh" sound like that and a call or meeting follows, it was "schedule".
+  const CALLISH = String.raw`(?:a\s+|an\s+|her\s+|is\s+|and\s+|have\s+)?(?:call\w*|recall|meet\w*|kal\w*|kol\w*|col\w*|cor\w*|akal|akkal|akol|akar|amit\w*|i'?m\s+meeting|look\s+all|a\s+call)\b`;
+  s = s.replace(new RegExp(String.raw`^(?:(?:hey|hi|he|okay|ok)[\s,]+\p{L}+[\s,]+)?((?:sh|ch|sch|j)[\p{L}'-]*)((?:[\s,]+(?:you'?ll|you|your|yule|will|who will|ul|ule|ula|al|the will|is))*)[\s,]+(?=${CALLISH})`, 'iu'),
+    (all, word, tail) => {
+      if (/^sch?edule$/i.test(word)) return all;
+      // A teammate's name ("Shreya, call…") stays, unless "will"/"you'll" follows: "Shreya will call with Arjun".
+      if (isExact(word.replace(/[^\p{L}]/gu, '')) && !/will|you|ul/i.test(tail)) return all;
+      return 'schedule ';
+    })
+    .replace(/^schedule\s+(?:a\s+|an\s+|and\s+|have\s+)?(?:look\s+all|recall|call\w+|calls|kal\w*|kol\w*|col\w*|cor\w*|akal|akkal|akol|akar)\b/i, 'schedule a call')
+    .replace(/^schedule\s+(?:i'?m\s+meeting|amit\w*|meetin|meet\w*)\b/i, 'schedule a meeting')
+    .replace(/^schedule\s+(?:her|is)\s+(?=call|meeting)/i, 'schedule a ')
+    .replace(/^schedule\s+a[\s,]+(?!call|meeting|sync|review|demo)(?=\p{Lu})/u, 'schedule a call with ');
   s = s.replace(/\b(?:sh|s)[aeiy]{1,2}d+[iuyo]*[lr](?:e|a)?(?:karu|karo|kardo|karoop|kar)\b/gi, 'schedule karo')
     .replace(/\bkal(?=sh[aeiy]d)/gi, 'kal ')
     .replace(/\b(?:sh|s|ch)[aeiy]{1,2}d+[iuyo]*o?u?[lr](?:e|a)?\b|\bshidura\b|\bshr[ae]d[uy]*le?\b|\bsheryl\b|\bkajula\b/gi, 'schedule')
@@ -66,7 +80,7 @@ export function normalizeSpeech(input, { isName = () => false } = {}) {
     .replace(/^(?:this|the|same|thus)(?:\s*end)?,?\s+(?:is\s+)?a\s+message\s+to\b/i, 'Send a message to')
     .replace(/\b(\d{1,2})\s*p\s*[,.]?\s*m\b\.?/gi, '$1 pm').replace(/\b(\d{1,2})\s*a\s*[,.]?\s*m\b\.?/gi, '$1 am')
     .replace(/\bp\s*,\s*m\b\.?/gi, 'pm')
-    .replace(/\b8([1-9]|1[0-2])\s*(pm|am|p\.?n)\b/gi, 'at $1 $2').replace(/\b8([1-9])\s*pn\b/gi, 'at $1 pm').replace(/\bpn\b/gi, 'pm')
+    .replace(/\b8[\/.]?([1-9])0?\s*(?:[mn]|p\.?[mn]\.?)(?=\W|$)/gi, 'at $1 pm').replace(/\b8([1-9]|1[0-2])\s*(pm|am|p\.?n)\b/gi, 'at $1 $2').replace(/\b8([1-9])\s*pn\b/gi, 'at $1 pm').replace(/\bpn\b/gi, 'pm')
     .replace(/\b(?:ad|et)\s+(?=\d)/gi, 'at ')
     // "to 4 pm" heard as "24PM", "240m", "2.4 pm"
     .replace(/(\p{L})\s+2\s*([1-9]|1[0-2])\s*(?:(pm|am)\b|0?\s*[mn]\b|om\b)/giu, (_, a, h, ap) => `${a} to ${h} ${(ap || 'pm').toLowerCase()}`)
@@ -100,6 +114,7 @@ export function normalizeSpeech(input, { isName = () => false } = {}) {
   let m;
   if (/^(?:today|tomorrow)\s+(?:ky?a+|what)(?:\s+ky?a+)?\s+(?:ba+[kg]h?[ie]+|bacha|pending|hai|due|kaam|is the rest)/i.test(flat) || /^today what is (?:the )?rest/i.test(flat))
     return `what's due ${/^tomorrow/i.test(flat) ? 'tomorrow' : 'today'}`;
+  if (/^(?:but|bat|vat|wat|bhat)\s+did\s+i\s+miss/i.test(flat)) return 'what did I miss';
   if (/\b(?:ky?a+\s+miss|miss\s+(?:kiya|hua)|koi\s+naya\s+(?:message|update))/i.test(flat)) return 'what did I miss';
   // "X ke saath (kal 5 baje) call schedule karo"
   const CALL = '(call|kaur|kaul|kall|kol|cal|kal|meeting|meet|sync|review|baat)';
@@ -112,6 +127,7 @@ export function normalizeSpeech(input, { isName = () => false } = {}) {
   }
   // "kal 5 baje Kavita call schedule karo" — no "with"; find the teammate's name.
   m = flat.match(new RegExp(`^(.+?)\\s*\\b${CALL}?\\s*schedule\\s*${DO}?$`, 'i'));
+  if (m && /\bwith\s+\p{L}/iu.test(m[1])) return tidy(`schedule a ${/meeting|meet|review/i.test(m[2] || '') ? 'meeting' : 'call'} ${m[1]}`);
   if (m && !/\bwith\b/i.test(m[1])) {
     const words = m[1].split(' ');
     const at = words.findIndex((w) => /^\p{Lu}/u.test(w) && isName(w));

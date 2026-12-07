@@ -29,7 +29,12 @@ function tell(body, { view, taskId } = {}) {
 const clock = (wall) => new Date(`2000-01-01T${wall}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
 /** "Hey Agram": an optional assistant that listens on this device while the app is open, or can be typed to. */
-const hintFor = (users) => `Hey Agram. ${[...new Set(users.filter((u) => u.active !== false).map((u) => u.name.trim()))].slice(0, 30).join(', ')}.`;
+// What the speech model should expect: teammates' names, then the command words. Telling it "schedule" is coming
+// stops an Indian "shed-yool" being written as "should you" or "Shetty will". (The end of the hint is kept when
+// it's long, so the commands go last.)
+const hintFor = (users, lang) => `${[...new Set(users.filter((u) => u.active !== false).map((u) => u.name.trim()))].slice(0, 24).join(', ')}. `
+  + 'Hey Agram, schedule a call with. Schedule a meeting. Remind me to. Send a message to. Tell. Ask.'
+  + (lang === 'in' ? ' Call schedule karo. Message bhejo. Yaad dilana.' : '');
 
 export default function Assistant({ startOpen = false }) {
   const store = useStore();
@@ -57,7 +62,7 @@ export default function Assistant({ startOpen = false }) {
   const speechLang = prefs.lang === 'auto' ? (indianByDefault(team) ? 'in' : 'en') : prefs.lang;
   const langRef = useRef(speechLang); langRef.current = speechLang;
   // Names (first and last) so Whisper spells them the team's way; changes when people join.
-  useEffect(() => { ear.current?.configure({ hint: hintFor(userList), size: prefs.best ? 'small' : 'base' }); }, [userList, prefs.best]);
+  useEffect(() => { ear.current?.configure({ hint: hintFor(userList, langRef.current), size: prefs.best ? 'small' : 'base' }); }, [userList, prefs.best, speechLang]);
   const update = (patch) => setPrefs((p) => { const n = { ...p, ...patch }; save(n); return n; });
   const add = (who, text, extra) => setLog((l) => [...l.slice(-30), { who, text, key: Math.random(), ...extra }]);
 
@@ -227,7 +232,7 @@ export default function Assistant({ startOpen = false }) {
       language: () => (langRef.current === 'in' ? 'hi' : 'en'),
     });
     ear.current = e;
-    e.configure({ hint: hintFor(userList), size: prefs.best ? 'small' : 'base' });
+    e.configure({ hint: hintFor(userList, langRef.current), size: prefs.best ? 'small' : 'base' });
     e.start().catch((err) => {
       setError(err?.name === 'NotAllowedError' ? 'Allow the microphone to use “Hey Agram” (click the lock in the address bar).' : `The microphone couldn’t start: ${err?.message || err}`);
       update({ voice: false });

@@ -67,3 +67,15 @@ test('wake greetings Indian speakers use', () => {
 test('plain English is left alone', () => {
   for (const s of ['Add 5 minutes to the call', 'Remind me to call the bank at 5', 'Send the 8-9 pm slot', 'Pay rent today']) assert.equal(normalizeSpeech(s).replace('today', 'today'), s);
 });
+
+test('"shed-yool" however Whisper writes it is "schedule"', () => {
+  const heard = { 'Should you a call with Udantika at 6 pm.': '2026-12-07T18:00', 'Should you call with Udantika at 6 p.m.': '2026-12-07T18:00',
+    "Should you'll a meeting with Kavita tomorrow at 5.": '2026-12-08T17:00', 'Should your call with Shreya at 4.': '2026-12-07T16:00',
+    'Shetty will a call with Udantika at 6 p.m.': '2026-12-07T18:00', 'Shadul, a call with Udantika at 6 p.m.': '2026-12-07T18:00',
+    'Shady will recall with Udantika at 6 p.m.': '2026-12-07T18:00', 'Shreya will call with Aditya at 4.': '2026-12-07T16:00',
+    'Schedule a call with Udantika 860m.': '2026-12-07T18:00', 'Schedule a call with Udantika 8.6 p.m.': '2026-12-07T18:00' };
+  for (const [t, at] of Object.entries(heard)) assert.equal(say(t).action?.event?.starts_at, at, t);
+  for (const t of ['Shadula College here.', 'Shannul, a call mid-stay.', 'Schedule call with.']) assert.match(say(t).say, /When should the call be/, t);
+  // A teammate's name followed by a call is not a mishearing.
+  assert.equal(say('Shreya, call me back').action?.type, undefined);
+});

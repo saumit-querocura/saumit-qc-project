@@ -154,7 +154,7 @@ export function respond(input, state = null, ctx) {
   const { users = [], me, conversations = [], tasks = [], now = new Date() } = ctx;
   // Speech models write "5 p.m."; the trailing full stop would otherwise be lost and "p.m" misread.
   // Hinglish and Indian-English phrasing → plain commands; a dictated message body is kept exactly as said.
-  if (!(state && state.need === 'body')) input = normalizeSpeech(input, { isName: (w) => matchPeople(w, users, { me }).length > 0 });
+  if (!(state && state.need === 'body')) input = normalizeSpeech(input, { isName: (w) => matchPeople(w, users, { me }).length > 0, isExact: (w) => users.some((u) => u.name.split(/\s+/).some((p) => p.toLowerCase() === w.toLowerCase())) });
   const text = clean(String(input || '').replace(/\b(\d{1,2}(?::\d{2})?)\s*([ap])\.\s?m\.?/gi, '$1 $2m')).replace(/^(?:ok(?:ay)?|so|um+|uh+|please)[,\s]+/i, '');
   if (!text) return { say: state ? state.ask : 'I’m listening.', state };
   if (NO.test(text) && (state || /^(?:cancel|stop|never ?mind|forget it)$/i.test(text))) return { say: 'Okay, cancelled.', state: null };
