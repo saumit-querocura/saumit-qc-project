@@ -1,6 +1,6 @@
 # Turning on password-reset email and the call relay
 
-Both are free and need no payment card. Do these once the cloud server is running. On Fly.io, settings are saved with `fly secrets set NAME=value` and applied automatically.
+Both are free and need no payment card. Do these once the cloud server is running. On AWS, each setting is a SecureString parameter named `/agram/secrets/NAME` in Systems Manager → Parameter Store, applied when Agram restarts (see `deploy/aws/README.md` §4).
 
 ## 1. Password-reset emails with Brevo (free: 300 emails a day, no card)
 
@@ -30,11 +30,8 @@ Both are free and need no payment card. Do these once the cloud server is runnin
 
 If Settings → Email says **Off**, it lists what is missing. Usually Agram wasn't fully quit, or a line was mistyped. Run `echo $env:QC_SMTP_HOST` in a **new** PowerShell window to check the setting was saved.
 
-### When you move to the cloud
-Use the same values as secrets, replacing the public address with the cloud one:
-```
-fly secrets set QC_SMTP_HOST=smtp-relay.brevo.com QC_SMTP_PORT=587 QC_SMTP_USER="YOUR-LOGIN@smtp-brevo.com" QC_SMTP_PASS="YOUR-SMTP-KEY" QC_MAIL_FROM="Agram <no-reply@querocura.com>" QC_PUBLIC_URL="https://your-cloud-address"
-```
+### On the AWS server
+Create the same values in Parameter Store as `/agram/secrets/QC_SMTP_HOST`, `/agram/secrets/QC_SMTP_PORT`, `/agram/secrets/QC_SMTP_USER`, `/agram/secrets/QC_SMTP_PASS` and `/agram/secrets/QC_MAIL_FROM` (each a SecureString). `QC_PUBLIC_URL` is already set to the server's address. Then restart Agram (`deploy/aws/README.md` §4).
 
 Keep the SMTP key private, like a password. If it ever leaks, delete it in Brevo (SMTP & API → SMTP) and generate a new one.
 
@@ -56,7 +53,7 @@ Cloudflare has relay locations in many Indian cities, including Mumbai, Delhi, C
    setx QC_CF_TURN_KEY_ID "TURN-TOKEN-ID"
    setx QC_CF_TURN_TOKEN "API-TOKEN"
    ```
-   In the cloud: `fly secrets set QC_CF_TURN_KEY_ID=... QC_CF_TURN_TOKEN=...`. Fully quit and restart the server.
+   On AWS: Parameter Store, `/agram/secrets/QC_CF_TURN_KEY_ID` and `/agram/secrets/QC_CF_TURN_TOKEN` (SecureString), then restart Agram.
 5. Open **Settings → Calls**. You should see a **Cloudflare** tag. Press **Test the relay from this network**.
 
 Cloudflare includes a free monthly allowance of relayed data, then charges per GB. Check the current figures on the TURN page in the dashboard. Only the calls that can't connect directly use it. If your account asks for a card before you can create a TURN key, use Option C instead.
@@ -78,9 +75,7 @@ Any other Linux server works the same way with the same script.
 1. Go to **metered.ca → TURN Server → Sign up** and choose the free plan.
 2. Open **Developers → API key** and copy it. Also note your app's address, shown at the top (like `yourapp.metered.live`).
 3. Set:
-   ```
-   fly secrets set QC_METERED_DOMAIN=yourapp.metered.live QC_METERED_KEY=YOUR-API-KEY
-   ```
+   On AWS: Parameter Store, `/agram/secrets/QC_METERED_DOMAIN` (for example `yourapp.metered.live`) and `/agram/secrets/QC_METERED_KEY` (SecureString), then restart Agram.
 
 Any other TURN service with a fixed username and password also works: `QC_TURN_URL`, `QC_TURN_USER` and `QC_TURN_PASS`.
 
@@ -103,7 +98,7 @@ Agram understands most spoken requests by itself, instantly and on the device. W
 1. Create an API key in the Claude Console (console.anthropic.com → API keys). The Claude API is paid per use.
 2. Add it to the server as a secret, never in a file you commit:
    - On an office host computer (Windows): `setx ANTHROPIC_API_KEY "YOUR-KEY"`, then quit Agram fully and start it again.
-   - In the cloud: `fly secrets set ANTHROPIC_API_KEY="YOUR-KEY"`.
+   - On AWS: Parameter Store, `/agram/secrets/ANTHROPIC_API_KEY` (SecureString); see `deploy/aws/README.md` §4.
 3. Open the assistant: **Smarter understanding** appears in its settings when the key works.
 
 To turn it off for everyone, set `QC_ASSISTANT_AI=off` (or remove the key).

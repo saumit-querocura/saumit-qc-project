@@ -1,0 +1,646 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Agram production server: one Graviton EC2 machine in Mumbai with its data on its own encrypted disk,
+  HTTPS (Caddy, automatic certificates), daily disk snapshots and encrypted off-site backups to S3, alarms
+  by email with automatic recovery, logs in CloudWatch, and deployments from GitHub without stored keys.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: { default: Agram }
+        Parameters: [DomainName, AlertEmail, GitHubRepository, CreateGitHubOidcProvider]
+      - Label: { default: Size }
+        Parameters: [InstanceType, DataVolumeGiB]
+    ParameterLabels:
+      DomainName: { default: Web address (point its DNS A record at the ElasticIp output) }
+      AlertEmail: { default: Email for alerts and for the HTTPS certificate }
+      GitHubRepository: { default: GitHub repository allowed to deploy (owner/name) }
+      CreateGitHubOidcProvider: { default: Create the GitHub sign-in for AWS (choose false if this account already has it) }
+      InstanceType: { default: Server size }
+      DataVolumeGiB: { default: Data disk size (GiB; can be grown later) }
+
+Parameters:
+  DomainName:
+    Type: String
+    Default: agram.querocura.com
+    AllowedPattern: '^[a-z0-9.-]+\.[a-z]{2,}$'
+  AlertEmail:
+    Type: String
+    AllowedPattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$'
+    ConstraintDescription: an email address
+  GitHubRepository:
+    Type: String
+    Default: saumit-querocura/saumit-qc-project
+    AllowedPattern: '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
+  CreateGitHubOidcProvider:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+  InstanceType:
+    Type: String
+    Default: t4g.medium
+    AllowedValues: [t4g.small, t4g.medium, t4g.large, t4g.xlarge, m7g.large, m7g.xlarge, c7g.large, c7g.xlarge, c7g.2xlarge]
+    Description: >-
+      t4g.medium (2 vCPU, 4 GB) suits thousands of people. Change it here later to grow; the server restarts
+      once (about two minutes).
+  DataVolumeGiB:
+    Type: Number
+    Default: 30
+    MinValue: 10
+    MaxValue: 2000
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64
+
+Conditions:
+  MakeOidcProvider: !Equals [!Ref CreateGitHubOidcProvider, 'true']
+  Burstable: !Equals [!Select [0, !Split ['.', !Ref InstanceType]], t4g]
+
+Resources:
+  # ---- alerts --------------------------------------------------------------------------------------------
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: Agram alerts
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref AlertEmail
+
+  # ---- off-site backups (encrypted by the server before upload; the bucket is private and versioned) -------
+  BackupBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      VersioningConfiguration: { Status: Enabled }
+      LifecycleConfiguration:
+        Rules:
+          - Id: keep-replaced-copies-30-days
+            Status: Enabled
+            NoncurrentVersionExpiration: { NoncurrentDays: 30 }
+            AbortIncompleteMultipartUpload: { DaysAfterInitiation: 2 }
+
+  BackupBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref BackupBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: HttpsOnly
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt BackupBucket.Arn, !Sub '${BackupBucket.Arn}/*']
+            Condition: { Bool: { 'aws:SecureTransport': 'false' } }
+
+  # ---- where server images are kept (built by GitHub Actions) ----------------------------------------------
+  ImageRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: agram-server
+      ImageTagMutability: MUTABLE
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EncryptionConfiguration: { EncryptionType: AES256 }
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {"rules":[{"rulePriority":1,"description":"Keep the last 30 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":30},"action":{"type":"expire"}}]}
+
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /agram/server
+      RetentionInDays: 90
+
+  # ---- the server's permissions: its own backups, its logs, its settings, nothing else --------------------
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+        - arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy
+        - arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly
+      Policies:
+        - PolicyName: agram-server
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:PutObject, s3:GetObject, s3:DeleteObject]
+                Resource: !Sub '${BackupBucket.Arn}/*'
+              - Effect: Allow
+                Action: [s3:ListBucket, s3:ListBucketVersions]
+                Resource: !GetAtt BackupBucket.Arn
+              - Effect: Allow
+                Action: s3:DeleteObjectVersion
+                Resource: !Sub '${BackupBucket.Arn}/migration/*'
+              - Effect: Allow
+                Action: [ssm:GetParametersByPath, ssm:GetParameter]
+                Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/agram/*'
+              - Effect: Allow
+                Action: ssm:PutParameter
+                Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/agram/secrets/QC_BACKUP_KEY'
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents, logs:DescribeLogStreams]
+                Resource: !Sub '${LogGroup.Arn}:*'
+
+  ServerProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref ServerRole]
+
+  # ---- network: only web traffic in; administration goes through Systems Manager (no SSH port open) --------
+  ServerSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Agram web traffic only
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: HTTP (redirects to HTTPS; certificate checks) }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTPS }
+        - { IpProtocol: udp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTP/3 }
+
+  ServerLaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        MetadataOptions:
+          HttpTokens: required        # IMDSv2 only
+          HttpPutResponseHopLimit: 2  # so the server inside Docker can use the machine's role for backups
+          HttpEndpoint: enabled
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs: { VolumeSize: 20, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true }
+        CreditSpecification: !If [Burstable, { CpuCredits: unlimited }, !Ref 'AWS::NoValue']
+        Monitoring: { Enabled: true }
+
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref InstanceType
+      AvailabilityZone: !Select [0, !GetAZs '']
+      IamInstanceProfile: !Ref ServerProfile
+      SecurityGroupIds: [!GetAtt ServerSecurityGroup.GroupId]
+      LaunchTemplate:
+        LaunchTemplateId: !Ref ServerLaunchTemplate
+        Version: !GetAtt ServerLaunchTemplate.LatestVersionNumber
+      DisableApiTermination: true
+      Tags:
+        - { Key: Name, Value: agram-server }
+      UserData:
+        Fn::Base64: !Sub
+          - |
+            #!/bin/bash
+            # First boot: install Docker, the CloudWatch agent and Agram's service files, mount the data disk,
+            # and start. Everything here is safe to run again.
+            set -euxo pipefail
+            exec > >(tee /var/log/agram-setup.log) 2>&1
+            dnf -y install docker amazon-cloudwatch-agent cronie unzip
+            systemctl enable --now docker
+
+            # A little swap, so a memory spike slows things down instead of stopping the server.
+            if [ ! -f /swapfile ]; then fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile; fi
+            grep -q /swapfile /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+            swapon -a || true
+
+            # The data disk (its own encrypted volume, snapshotted daily) holds every team's data and certificates.
+            DEV=/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_${VolumeId}
+            for i in $(seq 1 300); do [ -e "$DEV" ] && break; sleep 2; done
+            [ -e "$DEV" ] || { echo "The data disk never appeared"; exit 1; }
+            blkid "$DEV" || mkfs.xfs -L agram-data "$DEV"
+            mkdir -p /srv/agram
+            grep -q agram-data /etc/fstab || echo 'LABEL=agram-data /srv/agram xfs defaults,nofail,noatime 0 2' >> /etc/fstab
+            mount -a
+            mkdir -p /srv/agram/data /srv/agram/caddy /etc/agram
+
+            cat > /etc/agram/agram.conf <<'CONF'
+            REGION=${AWS::Region}
+            DOMAIN=${DomainName}
+            ACME_EMAIL=${AlertEmail}
+            REGISTRY=${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com
+            IMAGE=${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/agram-server
+            BACKUP_BUCKET=${BackupBucket}
+            LOG_GROUP=/agram/server
+            CONF
+
+            cat > /etc/agram/Caddyfile <<'CADDY'
+            {
+            	email {$ACME_EMAIL}
+            }
+            {$DOMAIN} {
+            	encode zstd gzip
+            	reverse_proxy agram:4300 {
+            		flush_interval -1
+            	}
+            }
+            CADDY
+
+            cat > /usr/local/bin/agram-secrets <<'SH'
+            #!/bin/bash
+            # Settings and secrets live in Systems Manager Parameter Store under /agram/secrets/ (never in files in
+            # the code or on GitHub). This writes them to a root-only file the server container reads at start.
+            set -euo pipefail
+            . /etc/agram/agram.conf
+            # The off-site backup passphrase is made once, here, and kept in Parameter Store.
+            if ! aws ssm get-parameter --region "$REGION" --name /agram/secrets/QC_BACKUP_KEY >/dev/null 2>&1; then
+              aws ssm put-parameter --region "$REGION" --name /agram/secrets/QC_BACKUP_KEY --type SecureString \
+                --value "$(head -c 48 /dev/urandom | base64 | tr -d '/+=' | head -c 48)" >/dev/null
+            fi
+            umask 077
+            aws ssm get-parameters-by-path --region "$REGION" --path /agram/secrets/ --with-decryption --recursive \
+              --query 'Parameters[].[Name,Value]' --output text \
+              | while IFS=$'\t' read -r name value; do [ -n "$name" ] && printf '%s=%s\n' "$(basename "$name")" "$value"; done > /etc/agram/secrets.env.new
+            mv /etc/agram/secrets.env.new /etc/agram/secrets.env
+            SH
+
+            cat > /usr/local/bin/agram-run <<'SH'
+            #!/bin/bash
+            # Start (or replace) the two containers: Caddy (HTTPS) in front, the Agram server behind it.
+            # Usage: agram-run [image-tag]. With no tag, the tag that is running now (or "latest").
+            set -euo pipefail
+            . /etc/agram/agram.conf
+            TAG="${!1:-$(cat /srv/agram/current-tag 2>/dev/null || echo latest)}"
+            /usr/local/bin/agram-secrets
+            aws ecr get-login-password --region "$REGION" | docker login --username AWS --password-stdin "$REGISTRY" >/dev/null
+            docker network inspect agram >/dev/null 2>&1 || docker network create agram >/dev/null
+            if ! docker inspect -f '{{.State.Running}}' caddy 2>/dev/null | grep -q true; then
+              docker rm -f caddy >/dev/null 2>&1 || true
+              docker run -d --name caddy --network agram --restart unless-stopped \
+                -p 80:80 -p 443:443 -p 443:443/udp \
+                -e DOMAIN="$DOMAIN" -e ACME_EMAIL="$ACME_EMAIL" \
+                -v /etc/agram/Caddyfile:/etc/caddy/Caddyfile:ro -v /srv/agram/caddy:/data \
+                --log-driver awslogs --log-opt awslogs-region="$REGION" --log-opt awslogs-group="$LOG_GROUP" --log-opt awslogs-stream=caddy \
+                public.ecr.aws/docker/library/caddy:2.8 >/dev/null
+            fi
+            docker pull "$IMAGE:$TAG" >/dev/null
+            docker rm -f agram >/dev/null 2>&1 || true
+            docker run -d --name agram --network agram --restart unless-stopped \
+              -p 127.0.0.1:4300:4300 \
+              --env-file /etc/agram/secrets.env \
+              -e NODE_ENV=production -e PORT=4300 -e QC_DATA_DIR=/data -e QC_CLOUD=1 -e QC_TRUST_PROXY=1 \
+              -e QC_PUBLIC_URL="https://$DOMAIN" -e QC_S3_AWS_ROLE=1 -e QC_S3_BUCKET="$BACKUP_BUCKET" -e QC_S3_REGION="$REGION" \
+              -v /srv/agram/data:/data \
+              --stop-timeout 30 \
+              --log-driver awslogs --log-opt awslogs-region="$REGION" --log-opt awslogs-group="$LOG_GROUP" --log-opt awslogs-stream=agram \
+              "$IMAGE:$TAG" >/dev/null
+            echo "$TAG" > /srv/agram/current-tag
+            SH
+
+            cat > /usr/local/bin/agram-deploy <<'SH'
+            #!/bin/bash
+            # Run by GitHub Actions through Systems Manager: switch to a new image, check it answers, and go back to
+            # the previous one by itself if it doesn't. Usage: agram-deploy <image-tag>
+            set -uo pipefail
+            NEW="$1"; PREV="$(cat /srv/agram/current-tag 2>/dev/null || echo '')"
+            healthy() { for i in $(seq 1 45); do curl -fsS -m 3 http://127.0.0.1:4300/api/health >/dev/null 2>&1 && return 0; sleep 2; done; return 1; }
+            echo "Deploying $NEW (was: ${!PREV:-nothing})"
+            if /usr/local/bin/agram-run "$NEW" && healthy; then
+              echo "OK: $NEW is running"; curl -fsS http://127.0.0.1:4300/api/health; echo; exit 0
+            fi
+            echo "The new version did not start properly." >&2
+            docker logs --tail 60 agram 2>&1 || true
+            if [ -n "$PREV" ] && [ "$PREV" != "$NEW" ]; then
+              echo "Going back to $PREV" >&2
+              /usr/local/bin/agram-run "$PREV" && healthy && echo "Back on $PREV" >&2
+            fi
+            exit 1
+            SH
+
+            cat > /usr/local/bin/agram-import <<'SH'
+            #!/bin/bash
+            # Move a team's data onto this server. Usage: agram-import s3://<backup bucket>/migration/team-server.zip
+            # The zip is the "team-server" folder from the computer that hosted Agram before (accounts.db, teams\,
+            # .data-key, backups\). What is on this server now is kept aside in /srv/agram/before-import-<time>,
+            # never thrown away. The zip is deleted from S3 afterwards, all its versions, since it isn't encrypted.
+            set -euo pipefail
+            . /etc/agram/agram.conf
+            SRC="$1"
+            case "$SRC" in "s3://$BACKUP_BUCKET/migration/"*) ;; *) echo "Upload the zip to s3://$BACKUP_BUCKET/migration/ first" >&2; exit 1 ;; esac
+            KEY="${!SRC#s3://$BACKUP_BUCKET/}"
+            WORK=$(mktemp -d /srv/agram/import-XXXXXX)
+            # The unencrypted working copy never stays on the disk, whatever happens.
+            cleanup() { case "$WORK" in /srv/agram/import-??????) rm -rf -- "$WORK" ;; esac; }
+            trap cleanup EXIT
+            aws s3 cp --region "$REGION" "$SRC" "$WORK/data.zip"
+            unzip -q "$WORK/data.zip" -d "$WORK/x"
+            ROOT=$(dirname "$(find "$WORK/x" -name accounts.db -not -path '*/backups/*' | head -1)")
+            [ -f "$ROOT/accounts.db" ] || { echo "No accounts.db in that zip: zip the whole team-server folder" >&2; exit 1; }
+            echo "Found: $(ls "$ROOT" | tr '\n' ' ')"
+            docker stop -t 30 agram >/dev/null 2>&1 || true
+            STAMP=$(date -u +%Y%m%d-%H%M%S)
+            mv /srv/agram/data "/srv/agram/before-import-$STAMP"
+            mv "$ROOT" /srv/agram/data
+            /usr/local/bin/agram-run
+            for v in $(aws s3api list-object-versions --region "$REGION" --bucket "$BACKUP_BUCKET" --prefix "$KEY" --query 'Versions[].VersionId' --output text); do
+              [ "$v" = None ] || aws s3api delete-object --region "$REGION" --bucket "$BACKUP_BUCKET" --key "$KEY" --version-id "$v" >/dev/null
+            done
+            for _ in $(seq 1 30); do curl -fsS -m 3 http://127.0.0.1:4300/api/health && echo && break; sleep 2; done
+            echo "Done. The previous contents of this server are in /srv/agram/before-import-$STAMP"
+            SH
+
+            cat > /usr/local/bin/agram-health <<'SH'
+            #!/bin/bash
+            # Every minute: does Agram answer? Reports to CloudWatch (an alarm emails if it stops, including when
+            # the whole machine is down), and restarts the server after three failed checks in a row.
+            . /etc/agram/agram.conf
+            STATE=/run/agram-health-fails
+            if curl -fsS -m 5 http://127.0.0.1:4300/api/health >/dev/null 2>&1; then OK=1; echo 0 > $STATE; else OK=0; echo $(( $(cat $STATE 2>/dev/null || echo 0) + 1 )) > $STATE; fi
+            aws cloudwatch put-metric-data --region "$REGION" --namespace Agram --metric-name Healthy --value $OK --unit Count >/dev/null 2>&1 || true
+            if [ "$(cat $STATE)" -ge 3 ] && [ -s /srv/agram/current-tag ]; then
+              logger -t agram-health "Agram not answering; restarting it"
+              docker restart agram >/dev/null 2>&1 || /usr/local/bin/agram-run || true
+              echo 0 > $STATE
+            fi
+            SH
+            chmod 755 /usr/local/bin/agram-*
+
+            cat > /etc/systemd/system/agram.service <<'UNIT'
+            [Unit]
+            Description=Agram (Caddy + server containers)
+            After=docker.service network-online.target srv-agram.mount
+            Wants=network-online.target
+            Requires=docker.service
+            [Service]
+            Type=oneshot
+            RemainAfterExit=yes
+            ExecStart=/bin/bash -c '/usr/local/bin/agram-run || true'
+            [Install]
+            WantedBy=multi-user.target
+            UNIT
+            cat > /etc/systemd/system/agram-health.service <<'UNIT'
+            [Unit]
+            Description=Agram health check
+            [Service]
+            Type=oneshot
+            ExecStart=/usr/local/bin/agram-health
+            UNIT
+            cat > /etc/systemd/system/agram-health.timer <<'UNIT'
+            [Unit]
+            Description=Agram health check every minute
+            [Timer]
+            OnBootSec=2min
+            OnUnitActiveSec=1min
+            [Install]
+            WantedBy=timers.target
+            UNIT
+            # Security updates for the operating system, weekly.
+            cat > /etc/systemd/system/agram-updates.service <<'UNIT'
+            [Unit]
+            Description=Operating system security updates
+            [Service]
+            Type=oneshot
+            ExecStart=/usr/bin/dnf -y upgrade --releasever=latest --security
+            UNIT
+            cat > /etc/systemd/system/agram-updates.timer <<'UNIT'
+            [Unit]
+            Description=Weekly security updates
+            [Timer]
+            OnCalendar=Sun 21:30 UTC
+            Persistent=true
+            [Install]
+            WantedBy=timers.target
+            UNIT
+
+            # Memory and disk use, for the "disk almost full" alarm.
+            cat > /opt/aws/amazon-cloudwatch-agent/etc/agram.json <<'CW'
+            {"metrics":{"namespace":"Agram","append_dimensions":{"InstanceId":"${!aws:InstanceId}"},
+              "metrics_collected":{"mem":{"measurement":["mem_used_percent"]},
+              "disk":{"measurement":["used_percent"],"resources":["/srv/agram","/"],"drop_device":true}}}}
+            CW
+            /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s -c file:/opt/aws/amazon-cloudwatch-agent/etc/agram.json
+
+            systemctl daemon-reload
+            systemctl enable agram.service agram-health.timer agram-updates.timer
+            systemctl start agram-health.timer agram-updates.timer
+            # The first start: Caddy comes up now; the Agram server starts once GitHub has published an image.
+            /usr/local/bin/agram-run || echo "No Agram image yet: run the Deploy to AWS workflow."
+          - VolumeId: !Join ['', !Split ['-', !Ref DataVolume]]
+
+  DataVolume:
+    Type: AWS::EC2::Volume
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      AvailabilityZone: !Select [0, !GetAZs '']
+      Size: !Ref DataVolumeGiB
+      VolumeType: gp3
+      Iops: 3000
+      Throughput: 125
+      Encrypted: true
+      Tags:
+        - { Key: Name, Value: agram-data }
+        - { Key: agram-backup, Value: daily }
+
+  DataVolumeAttachment:
+    Type: AWS::EC2::VolumeAttachment
+    Properties:
+      InstanceId: !Ref Server
+      VolumeId: !Ref DataVolume
+      Device: /dev/sdf
+
+  ServerAddress:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      InstanceId: !Ref Server
+      Tags:
+        - { Key: Name, Value: agram-server }
+
+  # ---- daily snapshots of the data disk, last 14 kept ------------------------------------------------------
+  SnapshotRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: dlm.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSDataLifecycleManagerServiceRole
+
+  DailySnapshots:
+    Type: AWS::DLM::LifecyclePolicy
+    Properties:
+      Description: Agram data disk daily 14 kept
+      State: ENABLED
+      ExecutionRoleArn: !GetAtt SnapshotRole.Arn
+      PolicyDetails:
+        ResourceTypes: [VOLUME]
+        TargetTags:
+          - { Key: agram-backup, Value: daily }
+        Schedules:
+          - Name: daily
+            CopyTags: true
+            CreateRule: { Interval: 24, IntervalUnit: HOURS, Times: ['20:30'] }
+            RetainRule: { Count: 14 }
+
+  # ---- alarms: email, and fix what can be fixed automatically -----------------------------------------------
+  HardwareProblemRecover:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The AWS hardware under Agram failed; the machine is moved to healthy hardware (same disk and address).
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed_System
+      Dimensions: [{ Name: InstanceId, Value: !Ref Server }]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      AlarmActions: [!Sub 'arn:${AWS::Partition}:automate:${AWS::Region}:ec2:recover', !Ref AlertTopic]
+
+  MachineProblemReboot:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The Agram machine stopped responding; it is restarted.
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed_Instance
+      Dimensions: [{ Name: InstanceId, Value: !Ref Server }]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      AlarmActions: [!Sub 'arn:${AWS::Partition}:automate:${AWS::Region}:ec2:reboot', !Ref AlertTopic]
+
+  AgramDown:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Agram has not answered for 5 minutes (also fires if the whole machine is down).
+      Namespace: Agram
+      MetricName: Healthy
+      Statistic: Minimum
+      Period: 60
+      EvaluationPeriods: 5
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  BusyServer:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The Agram server has been busy (over 75% CPU) for 30 minutes. Time to choose a bigger server size.
+      Namespace: AWS/EC2
+      MetricName: CPUUtilization
+      Dimensions: [{ Name: InstanceId, Value: !Ref Server }]
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 6
+      Threshold: 75
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions: [!Ref AlertTopic]
+
+  DiskAlmostFull:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The Agram data disk is over 80% full. Grow it (Elastic Block Store, Modify volume).
+      Namespace: Agram
+      MetricName: disk_used_percent
+      Dimensions:
+        - { Name: InstanceId, Value: !Ref Server }
+        - { Name: path, Value: /srv/agram }
+        - { Name: fstype, Value: xfs }
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 80
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions: [!Ref AlertTopic]
+
+  MemoryHigh:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The Agram server has used over 90% of its memory for 15 minutes. Time to choose a bigger server size.
+      Namespace: Agram
+      MetricName: mem_used_percent
+      Dimensions: [{ Name: InstanceId, Value: !Ref Server }]
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      Threshold: 90
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions: [!Ref AlertTopic]
+
+  # ---- deployments from GitHub Actions: signed in by GitHub itself, no AWS keys stored on GitHub ----------
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: MakeOidcProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+      ThumbprintList: [6938fd4d98bab03faadb97b34396831e3780aea1, 1c58a3a8518e8759bf075b76b750d4f2df264fcd]
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: GitHub Actions on the main branch may publish server images and deploy them to the Agram server.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com'
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                'token.actions.githubusercontent.com:aud': sts.amazonaws.com
+                'token.actions.githubusercontent.com:sub': !Sub 'repo:${GitHubRepository}:ref:refs/heads/main'
+      Policies:
+        - PolicyName: agram-deploy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: '*'
+              - Effect: Allow
+                Action: [ecr:BatchCheckLayerAvailability, ecr:InitiateLayerUpload, ecr:UploadLayerPart, ecr:CompleteLayerUpload, ecr:PutImage, ecr:BatchGetImage, ecr:GetDownloadUrlForLayer, ecr:DescribeImages]
+                Resource: !GetAtt ImageRepository.Arn
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Server}'
+                  - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}::document/AWS-RunShellScript'
+              - Effect: Allow
+                Action: [ssm:GetCommandInvocation, ssm:ListCommandInvocations]
+                Resource: '*'
+
+Outputs:
+  ElasticIp:
+    Description: Point the DNS A record for your web address at this IP.
+    Value: !Ref ServerAddress
+  InstanceId:
+    Description: GitHub repository variable AWS_INSTANCE_ID
+    Value: !Ref Server
+  DeployRoleArn:
+    Description: GitHub repository variable AWS_DEPLOY_ROLE_ARN
+    Value: !GetAtt DeployRole.Arn
+  ImageRepositoryUri:
+    Description: GitHub repository variable AWS_ECR_REPOSITORY
+    Value: !GetAtt ImageRepository.RepositoryUri
+  BackupBucketName:
+    Description: Where the encrypted off-site backups go
+    Value: !Ref BackupBucket
+  Logs:
+    Description: Server logs in CloudWatch
+    Value: !Sub 'https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#logsV2:log-groups/log-group/$252Fagram$252Fserver'
