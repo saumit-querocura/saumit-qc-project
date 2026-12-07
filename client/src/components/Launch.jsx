@@ -16,6 +16,22 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.20.0': [
+    ['sparkle', 'Meet the Agram assistant: say “Hey Agram” (turn it on from the orb in the corner) or type to it. “Schedule a call at 6 with Udantika” sends the invite; “Remind me to pay rent tomorrow at 9”; “Send a message to Rohan” asks what to say, then sends it'],
+    ['lock', 'Your voice is understood on your own device. Nothing you say is recorded or sent anywhere'],
+    ['chat', 'Say it however you say it: “uh-grum”, “ah-gram”, “ugrum”. Agram hears you even while you’re in another app or it’s in the tray, does the task, and confirms with a notification'],
+    ['check', 'It also answers “What’s due today?”, “Any meetings tomorrow?” and “What did I miss?”, marks tasks done, opens pages, and asks when something is unclear'],
+    ['bolt', 'It remembers what it just did: “move it to 5”, “invite Arjun too”, “make it urgent”, “undo”. Two requests in one sentence work, and so does changing existing work: “Move my call with Kavya to 4”, “Give the invoice task to Arjun”, “Cancel the design review”'],
+    ['search', 'It knows your team’s names, so unusual names are heard and spelled right'],
+  ],
+  '2.19.1': [
+    ['chat', 'When someone asks you to do something by a date in chat, an “Add as task” button appears under their message, with the date already read'],
+    ['search', 'Search understands what you mean: “overdue”, “Rohan’s tasks”, “urgent this week”, “unassigned”, “due tomorrow”'],
+    ['copy', 'Adding a task that’s already open? Agram points you to the existing one first'],
+    ['star', 'Every page opens like Home: an open title, no heavy boxes. Inbox, Files, Notebooks, Events and My Day match'],
+    ['bolt', 'Agram touches where they help: a gradient New task button, a brand marker on the page you’re on, and the Agram film behind sign-in'],
+    ['check', 'Progress bars match everywhere: Agram blue while underway, teal when done. Calmer notices without glow'],
+  ],
   '2.19.0': [
     ['chat', 'Make a task or event from any message and it’s already filled in: a clean title, who it’s for, the date and time, and how urgent it is. Press Enter to create it'],
     ['plus', 'Home has one line for everything: type “Ask Rohan to send the invoice by Friday” or “Call with Kavya tomorrow 4pm” and it becomes a task or event as you type'],

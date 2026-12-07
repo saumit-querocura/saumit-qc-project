@@ -10,3 +10,10 @@
 .qa-docs-list :is(svg, button) { flex-shrink: 0; }
 .qa-docs-list .icon-btn { min-width: 44px; min-height: 44px; }
 .qa-docs-error { color: var(--coral-ink); margin: 0; overflow-wrap: anywhere; }
+/* A gentle heads-up when a new task repeats one that's already open. */
+.qa-twins { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  color: var(--text); font-size: calc(.84rem * var(--fs, 1)); }
+.qa-twins > svg { color: var(--accent); flex: none; }
+.qa-twin { border: 0; background: none; padding: 2px 0; color: var(--accent); font: inherit; font-weight: 650; text-align: start; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.qa-twin small { color: var(--muted); font-weight: 500; }

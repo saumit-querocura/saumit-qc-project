@@ -16,7 +16,8 @@ import ChatThreadPanel from './ChatThreadPanel.jsx';
 import { SaveDecision } from './DecisionTrail.jsx';
 import { useThreadUnread } from './ThreadUnread.jsx';
 import { messageSource } from '../components/MessageSource.jsx';
-import { readMessage } from '../smart-intent.js';
+import { readMessage, requestForMe } from '../smart-intent.js';
+import { similarTasks } from '../smart-find.js';
 import { teamReferenceDate } from '../smart-schedule.js';
 import ChatHistorySearch from './ChatHistorySearch.jsx';
 import './messages.css';
@@ -187,7 +188,7 @@ function NewChatModal({ onClose }) {
 }
 
 function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
-  const { users, me, subscribe, markChatRead, setRoute, toast, isAdmin, userList, conversations, teamId, team, savedOffline, connected } = useStore();
+  const { users, me, subscribe, markChatRead, setRoute, toast, isAdmin, userList, conversations, teamId, team, savedOffline, connected, taskList } = useStore();
   const [typing, setTyping] = useState({}); // userId -> until
   const [mention, setMention] = useState(null); // { q, start }
   const composer = useRef(null);
@@ -351,8 +352,9 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
   const react = (m, emoji) => api(`/messages/${m.id}/reactions`, { method: 'POST', body: { emoji } }).then((out) => setMsgs((l) => l.map((x) => (x.id === out.id ? out : x)))).catch((e) => toast(e.message, 'error'));
   // Read the message once: a clean title, when, who and how urgent. Nothing is saved until the person confirms.
   const convertMessage = (kind, message) => {
+    // Dates are read as of when the message was sent: "by Friday" in last week's message means that Friday.
     const smart = readMessage(message, { users: userList, me, members: c.member_ids, direct: c.kind === 'direct', group: c.kind === 'group',
-      mode: kind === 'task' ? 'task' : 'event', referenceDate: teamReferenceDate(team.timezone) });
+      mode: kind === 'task' ? 'task' : 'event', referenceDate: teamReferenceDate(team.timezone, new Date(message.created_at || Date.now())) });
     const source = { ...messageSource(message, users[message.user_id]?.name || 'a teammate', c.kind !== 'team'), smart };
     if (kind === 'task') onQuickAdd({ source, teamId });
     else onEvent(smart.title, source);
@@ -517,6 +519,21 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
   };
 
   const messageIds = useMemo(() => new Set(msgs.map(m => m.id)), [msgs]);
+  // Recent requests to me with a deadline that isn't on my list yet get a one-tap "Add as task".
+  const asks = useMemo(() => {
+    const out = new Map();
+    const today = new Date().toISOString().slice(0, 10);
+    const recent = Date.now() - 14 * 864e5;
+    for (const m of msgs.slice(-60)) {
+      if (!m.created_at || Date.parse(m.created_at) < recent) continue;
+      const read = requestForMe(m, { users: userList, me, members: c.member_ids, direct: c.kind === 'direct', referenceDate: teamReferenceDate(team.timezone, new Date(m.created_at)) });
+      if (!read || read.due_date < today || similarTasks(read.title, taskList, { limit: 1 }).length) continue;
+      const day = new Date(`${read.due_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+      const time = read.due_time ? ' ' + new Date(`2000-01-01T${read.due_time}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
+      out.set(m.id, { title: read.title, when: day + time });
+    }
+    return out;
+  }, [msgs, userList, me, c.member_ids, c.kind, team.timezone, taskList]);
   const rows = useMemo(() => {
     const out = [];
     let last = null;
@@ -584,6 +601,7 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
             <MessageRow m={r.m} grouped={r.grouped && r.m.id !== unreadMessage} users={users} me={me}
               highlighted={r.m.id === highlighted} originalInView={r.m.reply && messageIds.has(r.m.reply.id)}
               onJumpReply={r.m.reply ? () => openOriginal(r.m.reply.id, r.m.id) : null}
+              suggestion={asks.get(r.m.id)}
               onReact={(e) => react(r.m, e)} onTask={() => convertMessage('task', r.m)} onEvent={() => convertMessage('event', r.m)} onDecision={() => setDecision({messageId:r.m.id})}
               threadCount={threadCounts[r.m.id] ?? r.m.thread_count ?? 0} threadUnread={threadUnreadById.get(r.m.id) || 0}
               onOpenThread={() => setThreadRoot(r.m.id)}
@@ -691,7 +709,7 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
   );
 }
 
-function MessageRow({ highlighted, originalInView, onJumpReply, m, grouped, users, me, onEdit, onDelete, canDelete, onReact, onTask, onEvent, onDecision, onReply, threadCount, threadUnread, onOpenThread, seen }) {
+function MessageRow({ suggestion, highlighted, originalInView, onJumpReply, m, grouped, users, me, onEdit, onDelete, canDelete, onReact, onTask, onEvent, onDecision, onReply, threadCount, threadUnread, onOpenThread, seen }) {
   const [picking, setPicking] = useState(false);
   const [phoneActions, setPhoneActions] = useState(false);
   const collapse = (callback) => {
@@ -736,6 +754,8 @@ function MessageRow({ highlighted, originalInView, onJumpReply, m, grouped, user
           <Icon name="chat" size={14} /> {threadCount} {threadCount === 1 ? 'thread reply' : 'thread replies'}{threadUnread > 0 && <span className="thread-unread-pill">{threadUnread} unread</span>}
         </button>}
         {seen && <span className="seen">{seen}</span>}
+        {suggestion && <button type="button" className="msg-suggest" onClick={onTask} title={`Add “${suggestion.title}” as your task`}>
+          <Icon name="checklist" size={13} /> Add as task <span>· {suggestion.when}</span></button>}
       </div>
       <button className="phone-msg-more icon-btn" aria-label="Message actions" aria-expanded={phoneActions}
         onClick={() => { setPhoneActions(v => !v); setPicking(false); }}><Icon name="more" size={19} /></button>

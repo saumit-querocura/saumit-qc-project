@@ -59,3 +59,18 @@ export default function HomeFilm({ theme, paused, custom = false }) {
     </div>
   );
 }
+
+/** The same seamless film as a quiet backdrop (sign-in). Fills its positioned parent; still when motion is reduced. */
+export function AmbientFilm({ name = 'plain-dark', className = '' }) {
+  const [quiet] = useState(still);
+  return (
+    <div className={`ambient-film ${className}`} aria-hidden="true">
+      {quiet
+        ? <img src={`./media/${name}.webp`} alt="" />
+        : <video muted loop playsInline autoPlay preload="auto" poster={`./media/${name}.webp`} disablePictureInPicture disableRemotePlayback tabIndex={-1}>
+            <source src={`./media/${name}.webm`} type="video/webm" />
+            <source src={`./media/${name}.mp4`} type="video/mp4" />
+          </video>}
+    </div>
+  );
+}

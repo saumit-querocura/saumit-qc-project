@@ -194,3 +194,41 @@
 :root:root .workspace-shell .btn.primary,
 :root:root .workspace-shell .btn.primary:is(:hover, :active) { box-shadow: none; }
 :root:root .workspace-shell .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
+
+/* ---- 18. Page headers: open, not boxed. Each page opens like Home: the title on the canvas, a hairline below. */
+:root .workspace-shell :is(.inbox-overview, .library-overview, .notebook-library-head, .calendar-mast, .myday-head) {
+  background: transparent; border: 0; border-block-end: 1px solid var(--app-rule); border-radius: 0; box-shadow: none;
+  padding-inline: 2px;
+}
+html .workspace-shell .events-page .calendar-mast { background: transparent; border: 0; border-block-end: 1px solid var(--app-rule); border-radius: 0; box-shadow: none; }
+/* The icon tile beside a page title sits on the page, lightly framed. */
+:root .workspace-shell :is(.inbox-summary-icon, .library-overview [class*='icon'], .notebook-library-head [class*='icon']) {
+  background: var(--surface); border: 1px solid var(--app-rule); box-shadow: 0 1px 2px rgba(10, 20, 40, .05);
+}
+
+/* ---- 19. The rail: Agram's colours in two small places, and a list that fades instead of cutting off ---- */
+:root:not([data-custom-brand]) .workspace-shell .sidebar :is(.nav-item.active, .sidebar-settings[aria-current='page']) {
+  box-shadow: none; position: relative;
+}
+:root:not([data-custom-brand]) .workspace-shell .sidebar :is(.nav-item.active, .sidebar-settings[aria-current='page'])::before {
+  content: ''; position: absolute; inset-block: 7px; inset-inline-start: 0; width: 3px; border-radius: 3px;
+  background: linear-gradient(180deg, #35d7dd, #3f8cf0 55%, #8a5cf6);
+}
+:root:not([data-custom-brand]) .workspace-shell .sidebar .new-task-btn {
+  background: linear-gradient(120deg, #3ddbe0 0%, #5cc9ee 60%, #7fb6f5 100%);
+  border-color: transparent; color: #04223a;
+}
+:root:not([data-custom-brand]) .workspace-shell .sidebar .new-task-btn:hover { filter: brightness(1.05) saturate(1.05); }
+.workspace-shell .sidebar-nav {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+}
+/* Notices are calm: a solid status dot, no neon glow. */
+:root .toast::before { box-shadow: none; }
+
+/* ---- 20. Progress reads as progress: Agram's blue gradient while underway, teal when done --------------- */
+:root .pb-slider:is(.mid, .good) { background: linear-gradient(90deg, #35b8d6 0, var(--accent) var(--pct), var(--sunken) var(--pct) 100%); }
+:root .pb-slider:is(.mid, .good)::-webkit-slider-thumb { border-color: var(--accent); }
+:root .pb-slider.done { background: linear-gradient(90deg, var(--st-done, var(--teal)) 0 var(--pct), var(--sunken) var(--pct) 100%); }
+:root .pb-pct.mid { color: var(--accent); }
+:root .workspace-shell .drawer .progress > i, :root .workspace-shell .drawer .progress > span { background: linear-gradient(90deg, #35b8d6, var(--accent)); }

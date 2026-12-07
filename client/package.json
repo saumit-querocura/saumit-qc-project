@@ -1,6 +1,6 @@
 {
   "name": "x-factor-client",
-  "version": "2.19.0",
+  "version": "2.20.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,6 +14,7 @@
     "@fontsource/manrope": "^5.1.1",
     "@fontsource/nunito": "^5.3.0",
     "@fontsource/space-grotesk": "^5.1.1",
+    "@huggingface/transformers": "^3.7.5",
     "@tiptap/extension-highlight": "3.35.1",
     "@tiptap/extension-image": "3.35.1",
     "@tiptap/extension-list": "3.35.1",
@@ -28,6 +29,7 @@
     "@tiptap/starter-kit": "3.35.1",
     "@tiptap/suggestion": "3.35.1",
     "chrono-node": "^2.10.3",
+    "onnxruntime-common": "^1.22.0-dev.20250409-89f8206ba4",
     "pdfjs-dist": "6.5.438",
     "qrcode": "1.5.4",
     "react": "^19.0.0",
@@ -36,5 +38,9 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.7.0",
     "vite": "^6.0.7"
+  },
+  "overrides": {
+    "onnxruntime-node": "file:./vendor/node-only-stub",
+    "sharp": "file:./vendor/node-only-stub"
   }
 }

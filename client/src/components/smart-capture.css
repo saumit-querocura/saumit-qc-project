@@ -45,3 +45,4 @@
   .workspace-shell .home .home-hero .home-capture-row .home-actions .btn { min-height: 40px; }
 }
 .smart-capture-field { min-width: 0; }
+.smart-capture-read .sc-twin { cursor: pointer; border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); color: var(--accent); font: inherit; font-weight: 650; }
