@@ -19,7 +19,7 @@ const CHANGES = {
   '2.20.0': [
     ['sparkle', 'Meet the Agram assistant: say “Hey Agram” (turn it on from the orb in the corner) or type to it. “Schedule a call at 6 with Udantika” sends the invite; “Remind me to pay rent tomorrow at 9”; “Send a message to Rohan” asks what to say, then sends it'],
     ['lock', 'Your voice is understood on your own device. Nothing you say is recorded or sent anywhere'],
-    ['bell', 'Say it however you say it: “uh-grum”, “ah-gram”, “ugrum”. Agram hears you even while you’re in another app or it’s in the tray, does the task, and confirms with a notification'],
+    ['chat', 'Say it however you say it: “uh-grum”, “ah-gram”, “ugrum”. Agram hears you even while you’re in another app or it’s in the tray, does the task, and confirms with a notification'],
     ['check', 'It also answers “What’s due today?” and “Any meetings tomorrow?”, marks tasks done, opens pages, and asks when something is unclear'],
   ],
   '2.19.1': [
