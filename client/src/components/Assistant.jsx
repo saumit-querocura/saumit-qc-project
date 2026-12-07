@@ -33,7 +33,7 @@ const clock = (wall) => new Date(`2000-01-01T${wall}`).toLocaleTimeString(undefi
 // stops an Indian "shed-yool" being written as "should you" or "Shetty will". (The end of the hint is kept when
 // it's long, so the commands go last.)
 const hintFor = (users, lang) => `${[...new Set(users.filter((u) => u.active !== false).map((u) => u.name.trim()))].slice(0, 24).join(', ')}. `
-  + 'Hey Agram, schedule a call with. Schedule a meeting. Remind me to. Send a message to. Tell. Ask.'
+  + 'Hey Agram. Schedule a design review. Schedule a call with. Remind me to. Send a message to. Confirm. Cancel.'
   + (lang === 'in' ? ' Call schedule karo. Message bhejo. Yaad dilana.' : '');
 
 export default function Assistant({ startOpen = false }) {
@@ -47,8 +47,17 @@ export default function Assistant({ startOpen = false }) {
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const state = useRef(null);
+  const scopeRef = useRef(null);
+  const scope = `${teamId}:${me.id}`;
+  const dialogUntil = useRef(0);
   const last = useRef(null); // what Agram just did, so "undo", "move it to 5" and "invite Arjun too" work
+  if (scopeRef.current !== scope) {
+    scopeRef.current = scope;
+    state.current = last.current = null;
+    dialogUntil.current = 0;
+  }
   const [events, setEvents] = useState([]);
+  useEffect(() => { setEvents([]); setLog([]); setDraft(''); }, [scope]);
   const refreshEvents = useCallback(() => {
     const d = new Date(); const day = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
     const to = new Date(d); to.setDate(to.getDate() + 21);
@@ -58,7 +67,7 @@ export default function Assistant({ startOpen = false }) {
   const ear = useRef(null);
   const box = useRef(null);
   const ctxRef = useRef(null);
-  ctxRef.current = { users: userList, me, conversations: conversationList || [], tasks: taskList, events, last: last.current, now: teamReferenceDate(team.timezone) };
+  ctxRef.current = { users: userList, me, conversations: conversationList || [], tasks: taskList, events, last: last.current, timezone: team.timezone || 'UTC', now: teamReferenceDate(team.timezone) };
   const speechLang = prefs.lang === 'auto' ? (indianByDefault(team) ? 'in' : 'en') : prefs.lang;
   const langRef = useRef(speechLang); langRef.current = speechLang;
   // Names (first and last) so Whisper spells them the team's way; changes when people join.
@@ -68,13 +77,14 @@ export default function Assistant({ startOpen = false }) {
 
   const speak = useCallback((text) => new Promise((resolve) => {
     if (!prefs.speak || !text || !window.speechSynthesis) return resolve();
-    ear.current?.mute(true);
+    const speakingEar = ear.current;
+    speakingEar?.mute(true);
     const u = new SpeechSynthesisUtterance(text.replace(/[“”]/g, ''));
     const voices = speechSynthesis.getVoices();
     u.voice = voices.find((v) => /en-IN/i.test(v.lang)) || voices.find((v) => /^en/i.test(v.lang)) || null;
     u.rate = 1.04;
     let over = false;
-    const done = () => { if (over) return; over = true; clearTimeout(guard); ear.current?.mute(false); resolve(); };
+    const done = () => { if (over) return; over = true; clearTimeout(guard); speakingEar?.mute(false); resolve(); };
     const guard = setTimeout(done, 1500 + text.length * 90); // some voices never report the end
     u.onend = done; u.onerror = done;
     speechSynthesis.cancel(); speechSynthesis.speak(u);
@@ -83,7 +93,7 @@ export default function Assistant({ startOpen = false }) {
   // ---- carry out what the brain decided -------------------------------------------------------------------
   const perform = useCallback(async (action) => {
     const tz = team.timezone || 'UTC';
-    const remember = (x) => { last.current = { ...x, at: Date.now() }; };
+    const remember = (x) => { if (scopeRef.current === scope) last.current = { ...x, at: Date.now() }; };
     if (action.type === 'open') { setRoute({ view: action.view }); return null; }
     if (action.type === 'task') {
       const t = await createTask(action.task, { clientKey: newKey() });
@@ -189,14 +199,16 @@ export default function Assistant({ startOpen = false }) {
       return { say };
     }
     return null;
-  }, [createTask, me.id, setOpenTaskId, setRoute, team.timezone, updateTask, events, refreshEvents, conversationList, users, taskList, chatUnread, unread, transferTask, store]);
+  }, [createTask, me.id, scope, setOpenTaskId, setRoute, team.timezone, updateTask, events, refreshEvents, conversationList, users, taskList, chatUnread, unread, transferTask, store]);
 
   const handle = useCallback(async (text, { voice = false, chained = false } = {}) => {
-    if (!text.trim()) return;
+    if (!text.trim() || scopeRef.current !== scope) return;
+    if (Date.now() > dialogUntil.current) state.current = null;
     if (!chained) add('you', text, { voice });
-    const r = respond(text, state.current, ctxRef.current);
+    const r = respond(text, state.current, { ...ctxRef.current, now: teamReferenceDate(team.timezone), last: last.current });
     state.current = r.state;
-    let say = r.say, extra = {}, target = {};
+    dialogUntil.current = r.state ? Date.now() + 60_000 : 0;
+    let say = r.say, extra = {}, target = {}, failed = false;
     if (r.action) {
       try {
         const out = await perform(r.action);
@@ -205,17 +217,19 @@ export default function Assistant({ startOpen = false }) {
         if (out?.say && out?.link) extra = { link: out.link, linkLabel: out.label };
         target = { view: out?.view, taskId: out?.taskId };
         if (out?.tasks) extra = { tasks: out.tasks };
-      } catch (e) { say = `That didn’t work: ${e.message || 'please try again'}.`; state.current = null; }
+      } catch (e) { say = `That didn’t work: ${e.message || 'please try again'}.`; state.current = null; failed = true; }
     }
+    if (scopeRef.current !== scope) return;
     if (say) add('agram', say, extra);
-    if (r.then && !state.current) { await speak(say); return handleRef.current(r.then, { voice, chained: true }); }
+    if (r.then && !state.current && !failed) { await speak(say); if (scopeRef.current === scope) return handleRef.current(r.then, { voice, chained: true }); return; }
     // Working in another app: the answer (or question) also arrives as a notification.
     if (say && voice && away()) tell(say, target);
     await speak(say);
     // A question was asked: listen for the answer without needing "Hey Agram" again.
+    if (scopeRef.current !== scope) return;
     if (state.current && ear.current?.mode !== 'off') ear.current.listen(10);
     else ear.current?.idle();
-  }, [perform, speak]);
+  }, [perform, scope, speak, team.timezone]);
   const handleRef = useRef(handle); handleRef.current = handle;
 
   // ---- the microphone -------------------------------------------------------------------------------------
@@ -272,6 +286,10 @@ export default function Assistant({ startOpen = false }) {
         </div>)}
       </div>
       {error && <p className="aa-error" role="alert">{error}</p>}
+      {state.current?.kind === 'event' && state.current.need === 'confirm' && Date.now() <= dialogUntil.current && <div className="aa-confirm" role="group" aria-label="Event draft">
+        <button type="button" className="btn primary sm" onClick={() => handle('confirm')}>Confirm event</button>
+        <button type="button" className="btn sm" onClick={() => handle('cancel')}>Cancel draft</button>
+      </div>}
       <form className="aa-input" onSubmit={(e) => { e.preventDefault(); const t = draft; setDraft(''); handle(t); }}>
         <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={state.current?.ask || 'e.g. Schedule a call with Kavya at 4'} aria-label="Ask Agram" autoFocus />
         {prefs.voice && <button type="button" className={`icon-btn aa-mic ${mode === 'listening' ? 'on' : ''}`} aria-label="Speak now" title="Speak now (no wake words needed)" onClick={() => { ear.current?.listen(10); chime(); }}><DictateGlyph listening={mode === 'listening'} /></button>}

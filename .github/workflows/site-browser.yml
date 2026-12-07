@@ -21,7 +21,7 @@ jobs:
         run: |
           npm ci
           npm run build
-          node --test tests/alarm-state.test.mjs tests/brand-theme.test.mjs tests/android-notifications.test.mjs tests/smart-schedule.test.mjs tests/smart-intent.test.mjs tests/smart-find.test.mjs tests/assistant.test.mjs tests/hinglish.test.mjs tests/follings-fun.test.mjs
+          node --test tests/alarm-state.test.mjs tests/brand-theme.test.mjs tests/android-notifications.test.mjs tests/smart-schedule.test.mjs tests/smart-intent.test.mjs tests/smart-find.test.mjs tests/assistant.test.mjs tests/assistant-ear.test.mjs tests/hinglish.test.mjs tests/follings-fun.test.mjs
           node --test ../desktop/test/alarm-window.test.cjs ../desktop/test/chat-notifications.test.cjs
       - name: Install browser test runner
         working-directory: client
@@ -59,7 +59,7 @@ jobs:
           kill "$server_pid"
           wait "$server_pid" || true
           start_server /tmp/agram-workspace-settings-server.log
-          (cd client && npx playwright test tests/student-verification.spec.mjs tests/plan-access.spec.mjs tests/personal-space.spec.mjs tests/custom-task-fields.spec.mjs tests/workspace-toolkit.spec.mjs tests/task-repeat.spec.mjs tests/audit-report.spec.mjs tests/settings-page.spec.mjs tests/personal-insights.spec.mjs tests/early-access-plans.spec.mjs tests/early-access-rollout.spec.mjs --workers=1 --output=test-results/workspace-settings)
+          (cd client && npx playwright test tests/student-verification.spec.mjs tests/plan-access.spec.mjs tests/personal-space.spec.mjs tests/custom-task-fields.spec.mjs tests/workspace-toolkit.spec.mjs tests/task-repeat.spec.mjs tests/audit-report.spec.mjs tests/settings-page.spec.mjs tests/personal-insights.spec.mjs tests/early-access-plans.spec.mjs tests/early-access-rollout.spec.mjs tests/assistant-scheduling.spec.mjs --workers=1 --output=test-results/workspace-settings)
           # Each suite gets clean data and a fresh registration limit. Production limits stay on.
           kill "$server_pid"
           wait "$server_pid" || true

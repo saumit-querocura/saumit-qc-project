@@ -52,9 +52,9 @@ const NO0 = /^(?:no|nope|nah|cancel|stop|never ?mind|forget it|don'?t|nahi)\b/i;
 const YES = { test: (t) => YES0.test(t) || HI_YES.test(t) };
 const NO = { test: (t) => NO0.test(t) || HI_NO.test(t) };
 
-function spokenTime(date, time) {
+function spokenTime(date, time, now = new Date()) {
   const d = new Date(`${date}T${time || '12:00'}:00`);
-  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const today = new Date(now); today.setHours(0, 0, 0, 0);
   const diff = Math.round((new Date(`${date}T00:00:00`) - today) / 864e5);
   const day = diff === 0 ? 'today' : diff === 1 ? 'tomorrow' : d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
   return time ? `${day} at ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }).replace(':00', '')}` : day;
@@ -162,8 +162,18 @@ export function respond(input, state = null, ctx) {
   // ---- finishing a half-done request ------------------------------------------------------------------------
   if (state) {
     if (state.need === 'person') {
-      const pick = state.options ? state.options.find((u) => likeness(text, u.name) > 0.7 || likeness(text.split(/\s+/)[0], first(u)) > 0.75 || new RegExp(`\\b${first(u)}\\b`, 'i').test(text) || new RegExp(`\\b${u.name.split(' ').at(-1)}\\b`, 'i').test(text) || (/first|1st/.test(text) && u === state.options[0]) || (/second|2nd|other/.test(text) && u === state.options[1]))
-        : matchPeople(text.replace(/^(?:to|it'?s|send it to)\s+/i, ''), users, { me });
+      const eventPick = state.kind === 'event' && state.options && (() => {
+        const choices = state.options;
+        const ordinal = /^(?:the )?(first|1st|second|2nd|third|3rd)(?: one)?$/i.exec(text);
+        if (ordinal) {
+          const index = ['first', '1st', 'second', '2nd', 'third', '3rd'].indexOf(ordinal[1].toLowerCase()) >> 1;
+          return choices.slice(index, index + 1);
+        }
+        const exact = choices.filter((u) => u.name.toLowerCase() === text.toLowerCase() || u.name.split(/\s+/).at(-1).toLowerCase() === text.toLowerCase());
+        return exact.length ? exact : matchPeople(text, choices, { me });
+      })();
+      const pick = eventPick || (state.options ? state.options.find((u) => likeness(text, u.name) > 0.7 || likeness(text.split(/\s+/)[0], first(u)) > 0.75 || new RegExp(`\\b${first(u)}\\b`, 'i').test(text) || new RegExp(`\\b${u.name.split(' ').at(-1)}\\b`, 'i').test(text) || (/first|1st/.test(text) && u === state.options[0]) || (/second|2nd|other/.test(text) && u === state.options[1]))
+        : matchPeople(text.replace(/^(?:to|it'?s|send it to)\s+/i, ''), users, { me }));
       const found = Array.isArray(pick) ? pick : pick ? [pick] : [];
       if (found.length !== 1) return { say: found.length ? `Did you mean ${found.slice(0, 3).map((u) => u.name).join(' or ')}?` : 'I couldn’t find that person. Who should it go to?', state: { ...state, options: found.length ? found.slice(0, 3) : state.options } };
       if (state.kind === 'assign') return { say: `Gave “${state.task.title}” to ${first(found[0])}.`, state: null, action: { type: 'assign', task: state.task, user: found[0] } };
@@ -174,7 +184,7 @@ export function respond(input, state = null, ctx) {
       const kind = state.kind === 'event' ? 'event' : 'task';
       const w = interpretSchedule(`${kind === 'event' ? 'schedule meeting' : 'do it'} ${text}`, { mode: kind === 'event' ? 'event' : 'task', referenceDate: now });
       const loose = findWhen(text, now);
-      let date = w.date || loose?.date, time = w.time || loose?.time;
+      let date = w.date || loose?.date || state.date, time = w.time || loose?.time;
       const bare = !time && text.match(/\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?\b/i);
       if (bare && Number(bare[1]) <= 23) {
         let h = Number(bare[1]); if (bare[3] ? /p/i.test(bare[3]) && h < 12 : h >= 1 && h <= 7) h += 12;
@@ -186,6 +196,23 @@ export function respond(input, state = null, ctx) {
       return continueWith({ ...state, date, time, end: w.end || null, need: null }, ctx);
     }
     if (state.need === 'confirm') {
+      if (state.kind === 'event') {
+        if (/^(?:yes|yeah|yep|sure|ok(?:ay)?|confirm(?: it)?|schedule it|do it|go ahead|haan(?:ji)?|ha|ji(?: haan)?|theek hai|thik hai|kar ?do|haan kar ?do)(?: please)?$/i.test(text))
+          return { say: state.doneSay, state: null, action: state.action, then: state.then };
+        const edit = text.match(/^(?:(?:actually|instead|yes,? but)[,\s]+)?(?:move|change|make|set)\s+(?:it|that)\s+(?:to\s+)?(.+)$/i);
+        if (edit) {
+          const phrase = edit[1], when = whenOf(phrase, now);
+          if (when) {
+            const old = state.action.event;
+            const date = /^(?:at\s+)?\d{1,2}(?::\d{2})?\s*(?:am|pm)?$/i.test(phrase) ? state.date : when.date;
+            const time = when.time || state.time;
+            const minutes = (new Date(old.ends_at) - new Date(old.starts_at)) / 60000;
+            return continueWith({ ...state, date, time, end: plusMinutes(date + 'T' + time, minutes) }, ctx);
+          }
+        }
+        if (/^(?:schedule|book|arrange|set up)\b/i.test(text)) return respond(text, null, ctx);
+        return { say: 'Nothing scheduled yet. Say “confirm”, “cancel”, or “move it to 5 pm”.', state };
+      }
       if (YES.test(text)) return { say: state.doneSay, state: null, action: state.action };
       if (state.kind === 'message' && !NO.test(text)) return continueWith({ ...state, body: cap(text), need: null }, ctx); // a corrected message
       return { say: 'Okay, I won’t.', state: null };
@@ -206,6 +233,7 @@ export function respond(input, state = null, ctx) {
   if (split) {
     const first = respond(split[1], null, ctx);
     if (!first.state) return { ...first, then: split[2] };
+    if (first.state.kind === 'event') return { ...first, state: { ...first.state, then: split[2] } };
   }
 
   // ---- about the thing I just did: "undo", "move it to 5", "invite Arjun too", "make it urgent" -----------------
@@ -356,10 +384,17 @@ export function respond(input, state = null, ctx) {
   }
 
   // ---- reminder, event or task -----------------------------------------------------------------------------
-  const isEventWord = /\b(?:call|meeting|meet|sync|catch-?up|standup|stand-up|huddle|demo|interview|review meeting|lunch|coffee)\b/i;
-  const eventAsk = /^(?:(?:please |can you |could you )?(?:schedule|book|set up|setup|arrange|plan|organi[sz]e|put|add|create|start)\s+(?:a\s+|an\s+|the\s+)?(?:\w+\s+){0,2}?(?:call|meeting|sync|catch-?up|standup|stand-up|huddle|demo|interview|event|lunch|coffee)|(?:a\s+)?(?:call|meeting|sync)\s+with\b|meet\s+\p{L}+\s+(?:at|on|tomorrow|today))/iu.test(text);
-  if (eventAsk) {
-    const { people, unknown, text: t2 } = peopleAfter('with', text, users, me);
+  const isEventWord = /\b(?:call|meeting|meet|sync|catch-?up|standup|stand-up|huddle|demo|interview|review|workshop|lunch|coffee)\b/i;
+  const eventAsk = /^(?:(?:please |can you |could you )?(?:schedule|book|set up|setup|arrange|plan|organi[sz]e|put|add|create|start)\s+(?:a\s+|an\s+|the\s+)?(?:\w+\s+){0,2}?(?:call|meeting|sync|catch-?up|standup|stand-up|huddle|demo|interview|review|workshop|event|lunch|coffee)\b|(?:a\s+)?(?:call|meeting|sync)\s+with\b|meet\s+\p{L}+\s+(?:at|on|tomorrow|today))/iu.test(text);
+  if (eventAsk && !/^(?:(?:can you|could you)\s+)?(?:add|create|put|plan|schedule)\s+(?:(?:a|an|the|new)\s+)*(?:task|to-?do|item)\b/i.test(text)) {
+    const guests = text.match(/\bwith\s+(.+?)(?=\s+(?:at|on|from|by|for|about|regarding|in|today|tomorrow|tonight|next|this|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|\s+\d|$)/iu);
+    const people = [], unknown = [];
+    for (const heard of (guests?.[1] || '').split(/\s*(?:,|\band\b|&)\s*/i).map(clean).filter(Boolean)) {
+      const options = matchPeople(heard, users, { me });
+      if (options.length !== 1) unknown.push({ heard, options });
+      else if (!people.some((p) => p.id === options[0].id)) people.push(options[0]);
+    }
+    const t2 = guests ? text.replace(guests[0], ' ').replace(/\s+/g, ' ').trim() : text;
     const kindWord = (t2.match(isEventWord) || ['meeting'])[0].toLowerCase();
     const sched = interpretSchedule(t2.replace(/\bfrom\s+(\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)?)(?!\s*(?:to|until|till|-|–))/i, 'at $1'), { mode: 'event', referenceDate: now });
     const loose = sched.date ? null : findWhen(t2, now);
@@ -408,12 +443,12 @@ export function respond(input, state = null, ctx) {
     const g2 = interpretSchedule(tidy.text, { referenceDate: now });
     return { say: `Should I add “${cap(g2.title || tidy.text)}” as a task?`, state: { need: 'add-as-task', text, ask: 'Add it as a task?' } };
   }
-  return { say: 'Sorry, I didn’t get that. ' + HELP.replace('You can say things like: ', 'Try: '), state: null };
+  return { say: 'Sorry, I didn’t catch that. Try “what’s due today?” or say “help” for examples.', state: null };
 }
 
 // Fill the next missing piece, or finish.
 function continueWith(s, ctx) {
-  const { users = [], me, conversations = [] } = ctx;
+  const { users = [], me, conversations = [], now = new Date(), timezone } = ctx;
   if (s.kind === 'message') {
     if (!s.to) {
       const who = (s.who || '').replace(/^(?:to|the)\s+/i, '');
@@ -441,15 +476,21 @@ function continueWith(s, ctx) {
   if (s.kind === 'event') {
     if (s.unknown?.length) {
       const [u, ...rest] = s.unknown;
-      return { say: `Which ${u.heard}: ${u.options.slice(0, 3).map((o) => o.name).join(' or ')}?`, state: { ...s, unknown: rest, need: 'person', options: u.options.slice(0, 3), ask: `Which ${u.heard}?`, fill: (p) => ({ people: [...s.people, p], title: s.title.includes(first(p)) ? s.title : `${s.title}${s.people.length ? ' and' : ' with'} ${first(p)}` }) } };
+      const options = u.options.slice(0, 3);
+      const say = options.length ? `Which ${u.heard}: ${options.map((o) => o.name).join(' or ')}?` : `I couldn’t find “${u.heard}”. Who should I invite?`;
+      return { say, state: { ...s, unknown: rest, need: 'person', options: options.length ? options : null, ask: say, fill: (p) => s.people.some((o) => o.id === p.id) ? {} : ({ people: [...s.people, p], title: `${s.title}${s.people.length ? ' and' : ' with'} ${first(p)}` }) } };
     }
     if (!s.date || !s.time) return { say: `When should the ${/call/i.test(s.title) ? 'call' : 'meeting'} be?`, state: { ...s, need: 'time', ask: 'When?' } };
     const startsAt = `${s.date}T${s.time}`;
     let endsAt = s.end;
     if (!endsAt || endsAt <= startsAt) { const d = new Date(`${startsAt}:00`); d.setMinutes(d.getMinutes() + (s.minutes || 60)); endsAt = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
-    const invite = s.people.length ? ` and invited ${listNames(s.people)}` : '';
-    return { say: `Scheduled “${s.title}” ${spokenTime(s.date, s.time)}${invite}.`, state: null,
-      action: { type: 'event', event: { title: s.title, starts_at: startsAt, ends_at: endsAt, attendee_ids: s.people.map((p) => p.id), reminder_minutes: [15], description: '', location: '' } } };
+    const guests = s.people.map((p) => p.name).join(', ');
+    const action = { type: 'event', event: { title: s.title, starts_at: startsAt, ends_at: endsAt, attendee_ids: s.people.map((p) => p.id), reminder_minutes: [15], description: '', location: '' } };
+    const zone = timezone === 'Asia/Kolkata' || timezone === 'Asia/Calcutta' ? 'India time' : timezone?.replace(/_/g, ' ').replace(/\//g, ', ');
+    const endWhen = spokenTime(endsAt.slice(0, 10), endsAt.slice(11), now);
+    const range = `${spokenTime(s.date, s.time, now)} to ${endsAt.slice(0, 10) === s.date ? endWhen.split(' at ').at(-1) : endWhen}${zone ? ` (${zone})` : ''}`;
+    const say = `Schedule “${s.title}” ${range}? ${guests ? `Invite: ${guests}.` : 'No guests.'}`;
+    return { say, state: { ...s, need: 'confirm', action, doneSay: `Scheduled “${s.title}”${guests ? ' and sent the invites' : ''}.`, ask: say } };
   }
   if (s.kind === 'reminder') {
     if (!s.date || !s.time) return { say: `When should I remind you to ${s.title.toLowerCase()}?`, state: { ...s, need: 'time', ask: 'When?' } };

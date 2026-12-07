@@ -14,7 +14,7 @@ const say = (t) => respond(t, null, ctx);
 
 test('Hinglish: call with someone, verb last', () => {
   for (const heard of ['Kal shaam 5 baje Kavita ke saath kaur schedule karo.', 'kal shaam, 5 B. Kavita ke saath, Kall schedule karo.', 'Kalsham 5th Bajay Kavita, Kaur Shidulkaru.', 'Kal shaam paanch baje Kavita ke saath call rakho']) {
-    const { event } = say(heard).action || {};
+    const { event } = say(heard).state?.action || {};
     assert.ok(event, heard);
     assert.equal(event.starts_at, '2026-12-08T17:00', heard);
     assert.deepEqual(event.attendee_ids, [byName('Kavita')], heard);
@@ -38,9 +38,9 @@ test('Hinglish: reminders, messages, tasks, questions', () => {
 });
 
 test('Indian English as Whisper mishears it', () => {
-  let e = say('Shadyul, a call with Udantika at 6 p.m.').action.event;
+  let e = say('Shadyul, a call with Udantika at 6 p.m.').state?.action.event;
   assert.deepEqual([e.starts_at, e.attendee_ids], ['2026-12-07T18:00', [byName('Udantika')]]);
-  e = say('Schedule tomorrow with Udantika at 6 p.m.').action.event;
+  e = say('Schedule tomorrow with Udantika at 6 p.m.').state?.action.event;
   assert.equal(e.starts_at, '2026-12-08T18:00');
   for (const heard of ['Move my call with Lakshmi 24PM.', 'Move my call with Lakshmi 240m.']) assert.equal(say(heard).action?.changes?.starts_at, '2026-12-07T16:00', heard);
   for (const heard of ['Ask Vantesh to fix the login bug by Friday.', 'Ask Vikatesh to fix the login bug by Friday.']) {
@@ -52,7 +52,7 @@ test('Indian English as Whisper mishears it', () => {
 
 test('Hindi script is read too, and yes/no in Hindi', () => {
   assert.equal(romanize('कल शाम पांच बजे'), 'kal shaam paanch baje');
-  const e = say('कल शाम पांच बजे कविता के साथ कॉल शेड्यूल करो').action?.event;
+  const e = say('कल शाम पांच बजे कविता के साथ कॉल शेड्यूल करो').state?.action?.event;
   assert.equal(e?.starts_at, '2026-12-08T17:00');
   const first = say('Tell Ananya that the deck is ready');
   assert.equal(respond('haan bhej do', first.state, ctx).action?.type, 'message');
@@ -74,8 +74,18 @@ test('"shed-yool" however Whisper writes it is "schedule"', () => {
     'Shetty will a call with Udantika at 6 p.m.': '2026-12-07T18:00', 'Shadul, a call with Udantika at 6 p.m.': '2026-12-07T18:00',
     'Shady will recall with Udantika at 6 p.m.': '2026-12-07T18:00', 'Shreya will call with Aditya at 4.': '2026-12-07T16:00',
     'Schedule a call with Udantika 860m.': '2026-12-07T18:00', 'Schedule a call with Udantika 8.6 p.m.': '2026-12-07T18:00' };
-  for (const [t, at] of Object.entries(heard)) assert.equal(say(t).action?.event?.starts_at, at, t);
+  for (const [t, at] of Object.entries(heard)) assert.equal(say(t).state?.action?.event?.starts_at, at, t);
   for (const t of ['Shadula College here.', 'Shannul, a call mid-stay.', 'Schedule call with.']) assert.match(say(t).say, /When should the call be/, t);
   // A teammate's name followed by a call is not a mishearing.
   assert.equal(say('Shreya, call me back').action?.type, undefined);
+});
+
+test('named Hinglish events and Hindi half-hours become reviewable drafts', () => {
+  const named = say('Kal shaam 4:30 baje design review schedule karo');
+  assert.equal(named.action, undefined);
+  assert.equal(named.state.action.event.title, 'Design review');
+  assert.equal(named.state.action.event.starts_at, '2026-12-08T16:30');
+  const hindi = say('कल शाम साढ़े चार बजे कविता के साथ कॉल शेड्यूल करो');
+  assert.equal(hindi.state.action.event.starts_at, '2026-12-08T16:30');
+  assert.deepEqual(respond('haan kar do', hindi.state, ctx).action.event.attendee_ids, [byName('Kavita')]);
 });

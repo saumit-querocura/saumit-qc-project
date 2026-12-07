@@ -35,14 +35,14 @@ test('names misheard by speech recognition still find the right person', () => {
 });
 
 test('a call is scheduled with an invite; 30 minutes unless an end is given', () => {
-  const r = talk('Schedule a call from 6 p.m. with Utantica.');
+  const r = talk('Schedule a call from 6 p.m. with Utantica.', 'confirm');
   assert.deepEqual(r.action.event, { title: 'Call with Udantika', starts_at: '2026-12-07T18:00', ends_at: '2026-12-07T18:30', attendee_ids: [6], reminder_minutes: [15], description: '', location: '' });
-  const m = talk('Schedule a meeting with Arjun and Meera tomorrow 3 to 4 pm about the launch.').action.event;
+  const m = talk('Schedule a meeting with Arjun and Meera tomorrow 3 to 4 pm about the launch.', 'yes').action.event;
   assert.equal(m.title, 'Meeting about the launch with Arjun and Meera');
   assert.deepEqual([m.starts_at, m.ends_at, m.attendee_ids], ['2026-12-08T15:00', '2026-12-08T16:00', [2, 5]]);
   const asked = talk('Set up a call with Kavya.');
   assert.equal(asked.say, 'When should the call be?');
-  assert.equal(talk('Set up a call with Kavya.', 'tomorrow at 11').action.event.starts_at, '2026-12-08T11:00');
+  assert.equal(talk('Set up a call with Kavya.', 'tomorrow at 11', 'yes').action.event.starts_at, '2026-12-08T11:00');
 });
 
 test('sending a message asks who, what, and confirms', () => {
@@ -86,8 +86,10 @@ test('two requests in one sentence', () => {
   assert.deepEqual(r.action, { type: 'reminder', title: 'Call mom', date: '2026-12-07', time: '17:00' });
   assert.equal(r.then, 'add a task to buy milk tomorrow');
   const m = respond('Schedule a meeting with Arjun and Meera tomorrow at 3 and tell Kavya that the deck is ready', null, ctx);
-  assert.deepEqual([m.action.event.title, m.action.event.starts_at, m.action.event.attendee_ids], ['Meeting with Arjun and Meera', '2026-12-08T15:00', [2, 5]]);
-  assert.equal(m.then, 'tell Kavya that the deck is ready');
+  assert.equal(m.action, undefined);
+  const c = respond('confirm', m.state, ctx);
+  assert.deepEqual([c.action.event.title, c.action.event.starts_at, c.action.event.attendee_ids], ['Meeting with Arjun and Meera', '2026-12-08T15:00', [2, 5]]);
+  assert.equal(c.then, 'tell Kavya that the deck is ready');
 });
 
 test('existing work by name: reschedule, cancel (with a check), reassign; catching up', () => {
@@ -104,4 +106,26 @@ test('existing work by name: reschedule, cancel (with a check), reassign; catchi
   assert.deepEqual([g.type, g.task.id, g.user.id], ['assign', 2, 2]);
   assert.deepEqual(talkC('What did I miss?').action, { type: 'catchup' });
   assert.equal(talkC('Any messages from Cavia?').action.from.id, 4);
+});
+
+test('named event previews time, zone, full names, and requires a fresh confirmation after edits', () => {
+  const c = { ...ctx, timezone: 'Asia/Kolkata' };
+  const draft = respond('Schedule a design review with Kavya Reddy tomorrow at 4:30 p.m.', null, c);
+  assert.equal(draft.action, undefined);
+  assert.match(draft.say, /Design review.*tomorrow at 4:30 pm to 5:30 pm.*India time.*Kavya Reddy/i);
+  assert.equal(respond('yes but not tomorrow', draft.state, c).action, undefined);
+  const edit = respond('yes, but move it to 5 pm', draft.state, c);
+  assert.equal(edit.action, undefined);
+  assert.equal(respond('confirm', edit.state, c).action.event.starts_at, '2026-12-08T17:00');
+  assert.equal(respond('cancel', draft.state, c).action, undefined);
+  assert.equal(talk('Add a task to review the pricing page tomorrow').action?.type, 'task');
+});
+
+test('an unknown or ambiguous guest is not silently dropped or guessed', () => {
+  const q = talk('Schedule a design review with Kavya and Zebedee tomorrow at 4 pm');
+  assert.equal(q.state.need, 'person');
+  assert.match(q.say, /Zebedee/);
+  assert.equal(q.action, undefined);
+  assert.deepEqual(talk('Schedule a call with Rohan tomorrow at 4 pm', 'Rohan Mehta', 'confirm').action.event.attendee_ids, [7]);
+  assert.equal(talk('Schedule a call with Rohan tomorrow at 4 pm', 'Rohan').action, undefined);
 });
