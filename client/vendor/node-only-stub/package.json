@@ -1,0 +1,7 @@
+{
+  "name": "node-only-stub",
+  "version": "1.0.0",
+  "description": "Stands in for packages that @huggingface/transformers only needs under Node.js (onnxruntime-node, sharp). Agram runs the browser build in a Web Worker, so they are never loaded; replacing them keeps native binaries and their advisories out of the install.",
+  "main": "index.js",
+  "license": "MIT"
+}

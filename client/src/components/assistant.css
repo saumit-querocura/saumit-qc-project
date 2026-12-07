@@ -57,3 +57,8 @@
   .agram-assistant { right: 12px; left: 12px; width: auto; top: 72px; max-height: calc(100vh - 72px - var(--phone-nav, 64px) - 16px); }
 }
 :root:is([data-simple]) .agram-orb { display: none; }
+/* Phone header: team switcher, then the assistant, search and profile on one row. */
+@media (max-width: 820px) {
+  .workspace-shell .phone-workspace:has(.agram-orb) { grid-template-columns: minmax(0, 1fr) 44px 44px 44px; gap: 6px; }
+  .phone-workspace .agram-orb { background: color-mix(in srgb, var(--sidebar-text) 10%, transparent); border-color: color-mix(in srgb, var(--sidebar-text) 22%, transparent); }
+}
