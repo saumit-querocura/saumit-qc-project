@@ -21,7 +21,7 @@ jobs:
         run: |
           npm ci
           npm run build
-          node --test tests/alarm-state.test.mjs tests/brand-theme.test.mjs tests/android-notifications.test.mjs tests/smart-schedule.test.mjs tests/smart-intent.test.mjs tests/smart-find.test.mjs tests/assistant.test.mjs tests/hinglish.test.mjs tests/follings-fun.test.mjs
+          node --test tests/alarm-state.test.mjs tests/brand-theme.test.mjs tests/android-notifications.test.mjs tests/smart-schedule.test.mjs tests/smart-intent.test.mjs tests/smart-find.test.mjs tests/assistant.test.mjs tests/speech-fixes.test.mjs tests/follings-fun.test.mjs
           node --test ../desktop/test/alarm-window.test.cjs ../desktop/test/chat-notifications.test.cjs
       - name: Install browser test runner
         working-directory: client

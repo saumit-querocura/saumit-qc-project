@@ -1,14 +1,15 @@
 // Listens to the microphone, cuts speech into utterances (voice activity detection) and has the on-device
 // model transcribe them. Nothing is recorded or sent anywhere: audio lives in memory only until it's transcribed.
 import { detectWake } from './wake.js';
+import { tidyTranscript } from './speech-fixes.js';
 
 const RATE = 16000;
 const FRAME = 480; // 30 ms
 
-export function createEar({ onState, onHeard, onWake, onProgress, onError, onTiming, language = () => 'en' }) {
+export function createEar({ onState, onHeard, onWake, onProgress, onError, onTiming }) {
   let worker = null, ctx = null, stream = null, node = null, source = null;
   let mode = 'off'; // off | waiting (for "Hey Agram") | listening (to a request) | busy | muted
-  let ready = false, mainReady = false, seq = 0, awakeUntil = 0;
+  let ready = false, mainReady = false, seq = 0, awakeUntil = 0, hint = '';
   const pending = new Map();
   const set = (m) => { mode = m; onState?.(m); };
 
@@ -19,15 +20,15 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, onTim
       if (data.type === 'progress') onProgress?.(data);
       if (data.type === 'ready') { if (data.which === 'wake') ready = true; else mainReady = true; if (ready && mainReady) onProgress?.({ done: true }); }
       if (data.type === 'error') onError?.(data.message);
-      if (data.type === 'heard') { onTiming?.(data); pending.get(data.id)?.(data.text); pending.delete(data.id); }
+      if (data.type === 'heard') { onTiming?.(data); pending.get(data.id)?.(tidyTranscript(data.text, hint)); pending.delete(data.id); }
     };
     worker.postMessage({ type: 'load' });
   }
-  // kind: 'wake' (quick check for "Hey Agram") or 'request' (the full sentence, with names and language).
+  // kind: 'wake' (quick check for "Hey Agram") or 'request' (the full sentence, with teammates' names as a hint).
   const transcribe = (audio, kind = 'request') => new Promise((resolve) => {
     const id = ++seq; pending.set(id, resolve);
     const copy = kind === 'wake' ? audio.slice(0, RATE * 4) : audio; // the wake words are at the start
-    worker.postMessage({ type: 'hear', id, kind, audio: copy, language: language() }, [copy.buffer]);
+    worker.postMessage({ type: 'hear', id, kind, audio: copy }, [copy.buffer]);
   });
 
   // ---- voice activity: an adaptive noise floor, speech when a frame is clearly louder than the room ----------
@@ -57,9 +58,11 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, onTim
   function finish() {
     speaking = false; voiced = 0;
     const parts = chunks; chunks = [];
-    if (parts.length * 30 < 450 || mode === 'muted' || mode === 'off' || !ready) return;
+    // Speech heard while the models are still loading waits for them rather than being lost (a few at most).
+    if (parts.length * 30 < 450 || mode === 'muted' || mode === 'off') return;
     const audio = new Float32Array(parts.length * FRAME);
     parts.forEach((p, i) => audio.set(p, i * FRAME));
+    if (queue.length >= 4) queue.shift();
     queue.push(audio);
     drain();
   }
@@ -80,11 +83,21 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, onTim
           awakeUntil = 0; onHeard?.(text); continue;
         }
         const seconds = audio.length / RATE;
+        // Longer speech ("Hey Agram, schedule a call…") gets one full, careful hearing; a short "Hey Agram"
+        // gets the quick wake check. One pass instead of two answers sooner.
+        if (seconds >= 1.8 && mainReady) {
+          const full = await transcribe(audio, 'request');
+          if (mode === 'off') break;
+          const wake = detectWake(full);
+          if (!wake) continue;
+          if (!wake.rest || wake.rest.split(/\s+/).length < 2) { onWake?.(); listen(); continue; }
+          onWake?.({ quiet: true }); set('busy'); onHeard?.(wake.rest); continue;
+        }
         const quick = await transcribe(audio.slice(), 'wake');
         if (mode === 'off') break;
         const wake = detectWake(quick);
         if (!wake) continue;
-        // "Hey Agram" alone: chime and listen. "Hey Agram, remind me…": hear the whole sentence properly.
+        // "Hey Agram" alone: chime and listen. "Hey Agram, remind me…" (heard before the main model was ready).
         if (seconds < 1.8 || !wake.rest || wake.rest.split(/\s+/).length < 2) { onWake?.(); listen(); continue; }
         onWake?.({ quiet: true });
         set('busy');
@@ -129,7 +142,7 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, onTim
   return {
     start, stop, listen, preload: startWorker,
     /** Words Whisper should expect (the wake words and teammates' names) and the model size for requests. */
-    configure: ({ hint, size }) => { startWorker(); worker.postMessage({ type: 'config', hint, size }); },
+    configure: ({ hint: h, size }) => { if (h != null) hint = h; startWorker(); worker.postMessage({ type: 'config', hint: h, size }); },
     idle: () => { if (mode !== 'off') { awakeUntil = 0; set('waiting'); } },
     mute: (on) => { if (mode === 'off') return; set(on ? 'muted' : 'waiting'); if (on) { speaking = false; chunks = []; } },
     get mode() { return mode; }, get ready() { return ready; },

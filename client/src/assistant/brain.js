@@ -4,7 +4,7 @@
 import { interpretSchedule } from '../smart-schedule.js';
 import { actionTitle, findWhen, readIntent, REPEAT_LABEL } from '../smart-intent.js';
 import { readQuery, similarTasks } from '../smart-find.js';
-import { HI_NO, HI_YES, normalizeSpeech } from './hinglish.js';
+import { normalizeSpeech } from './speech-fixes.js';
 
 // ---- names heard by a speech model: "Utantica" is Udantika, "Cavia" is Kavya ------------------------------
 const sound = (w) => String(w || '').toLowerCase().normalize('NFKD').replace(/[^a-z]/g, '')
@@ -31,6 +31,10 @@ const likeness = (a, b) => {
 export function matchPeople(heard, users = [], { me = null } = {}) {
   const words = String(heard || '').trim().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
+  // A name said in full ("Rohan Gupta") is that person, even when another Rohan sounds close.
+  const said = words.join(' ').toLowerCase().replace(/[^\p{L} ]/gu, '');
+  const exact = users.filter((u) => u.active !== false && u.id !== me?.id && u.name.toLowerCase() === said);
+  if (exact.length === 1) return exact;
   const scored = users.filter((u) => u.active !== false && u.id !== me?.id).map((u) => {
     const parts = u.name.split(/\s+/);
     const full = likeness(words.join(''), parts.join(''));
@@ -47,10 +51,8 @@ const clean = (s) => String(s || '').replace(/[“”"]/g, '').replace(/\s+/g, '
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const first = (u) => u.name.split(' ')[0];
 const listNames = (us) => us.length < 2 ? us.map(first).join('') : `${us.slice(0, -1).map(first).join(', ')} and ${first(us.at(-1))}`;
-const YES0 = /^(?:yes|yeah|yep|yup|sure|ok(?:ay)?|send(?: it)?|do it|go ahead|confirm|correct|right|please do|haan|ha|ji)\b/i;
-const NO0 = /^(?:no|nope|nah|cancel|stop|never ?mind|forget it|don'?t|nahi)\b/i;
-const YES = { test: (t) => YES0.test(t) || HI_YES.test(t) };
-const NO = { test: (t) => NO0.test(t) || HI_NO.test(t) };
+const YES = /^(?:yes|yeah|yep|yup|sure|ok(?:ay)?|send(?: it)?|do it|go ahead|confirm|correct|right|please do)\b/i;
+const NO = /^(?:no|nope|nah|cancel|stop|never ?mind|forget it|don'?t)\b/i;
 
 function spokenTime(date, time) {
   const d = new Date(`${date}T${time || '12:00'}:00`);
@@ -64,7 +66,9 @@ const withoutWhenText = (text, when) => text.replace(when.text, ' ').replace(/\s
 
 // Pull "with Arjun and Kavya" out of a sentence; names that sound close count.
 function peopleAfter(word, text, users, me) {
-  const m = text.match(new RegExp(`\\b${word}\\s+((?:[\\p{L}.'-]+)(?:\\s*(?:,|and|&)\\s*[\\p{L}.'-]+)*)`, 'iu'));
+  // Each name may be one word or two ("Kavya" or "Kavya Reddy").
+  const NAME = String.raw`[\p{L}.'-]+(?:\s+(?!(?:and|or|at|on|to|for|from|by|in|the|a|an|tomorrow|today|tonight|next|this|about|regarding|saying|that)\b)[\p{L}.'-]+)?`;
+  const m = text.match(new RegExp(String.raw`\b${word}\s+(${NAME}(?:\s*(?:,|and|&)\s*${NAME})*)`, 'iu'));
   if (!m) return { people: [], unknown: [], text };
   const people = [], unknown = [];
   const stop = /^(?:the|a|an|my|our|team|everyone|at|on|from|to|by|tomorrow|today|tonight|next|this|for|about|regarding|in)$/i;
@@ -153,8 +157,8 @@ export const HELP = 'You can say things like: “Remind me to call the bank at 5
 export function respond(input, state = null, ctx) {
   const { users = [], me, conversations = [], tasks = [], now = new Date() } = ctx;
   // Speech models write "5 p.m."; the trailing full stop would otherwise be lost and "p.m" misread.
-  // Hinglish and Indian-English phrasing → plain commands; a dictated message body is kept exactly as said.
-  if (!(state && state.need === 'body')) input = normalizeSpeech(input, { isName: (w) => matchPeople(w, users, { me }).length > 0, isExact: (w) => users.some((u) => u.name.split(/\s+/).some((p) => p.toLowerCase() === w.toLowerCase())) });
+  // Common mishearings put right; a dictated message body is kept exactly as said.
+  if (!(state && state.need === 'body')) input = normalizeSpeech(input, { isExact: (w) => users.some((u) => u.name.split(/\s+/).some((p) => p.toLowerCase() === w.toLowerCase())) });
   const text = clean(String(input || '').replace(/\b(\d{1,2}(?::\d{2})?)\s*([ap])\.\s?m\.?/gi, '$1 $2m')).replace(/^(?:ok(?:ay)?|so|um+|uh+|please)[,\s]+/i, '');
   if (!text) return { say: state ? state.ask : 'I’m listening.', state };
   if (NO.test(text) && (state || /^(?:cancel|stop|never ?mind|forget it)$/i.test(text))) return { say: 'Okay, cancelled.', state: null };
@@ -301,8 +305,8 @@ export function respond(input, state = null, ctx) {
   }
 
   // ---- send a message --------------------------------------------------------------------------------------
-  if (/^(?:send|write)\s+(?:a\s+)?(?:quick\s+)?(?:message|msg|text)$|^message$/i.test(text)) return continueWith({ kind: 'message', who: '', body: '' }, ctx);
-  const msg = text.match(/^(?:(?:can you |could you |please )?(?:send|write|drop)\s+(?:a\s+)?(?:quick\s+)?(?:message|msg|text|note|dm)\s+(?:to\s+)?|(?:message|text|ping|dm)\s+|tell\s+|let\s+)(.+)$/i);
+  if (/^(?:send|write)\s+(?:a\s+|an\s+|the\s+)?(?:quick\s+)?(?:messages?|msg|text)$|^message$/i.test(text)) return continueWith({ kind: 'message', who: '', body: '' }, ctx);
+  const msg = text.match(/^(?:(?:can you |could you |please )?(?:send|write|drop)\s+(?:a\s+|an\s+|the\s+)?(?:quick\s+)?(?:messages?|msg|text|note|dm)\s+(?:to\s+)?|(?:message|text|ping|dm)\s+|tell\s+|let\s+)(.+)$/i);
   if (msg) {
     let rest = msg[1];
     const letKnow = /^let\s/i.test(text);
@@ -356,9 +360,11 @@ export function respond(input, state = null, ctx) {
   }
 
   // ---- reminder, event or task -----------------------------------------------------------------------------
-  const isEventWord = /\b(?:call|meeting|meet|sync|catch-?up|standup|stand-up|huddle|demo|interview|review meeting|lunch|coffee)\b/i;
-  const eventAsk = /^(?:(?:please |can you |could you )?(?:schedule|book|set up|setup|arrange|plan|organi[sz]e|put|add|create|start)\s+(?:a\s+|an\s+|the\s+)?(?:\w+\s+){0,2}?(?:call|meeting|sync|catch-?up|standup|stand-up|huddle|demo|interview|event|lunch|coffee)|(?:a\s+)?(?:call|meeting|sync)\s+with\b|meet\s+\p{L}+\s+(?:at|on|tomorrow|today))/iu.test(text);
-  if (eventAsk) {
+  const isEventWord = /\b(?:call|meeting|meet|sync|catch[- ]?up|standup|stand-up|huddle|demo|interview|review|discussion|session|presentation|workshop|walkthrough|lunch|coffee)\b/i;
+  const eventAsk = /^(?:(?:please |can you |could you )?(?:schedule|book|set up|setup|arrange|plan|organi[sz]e|put|add|create|start)\s+(?:a\s+|an\s+|the\s+)?(?:\w+\s+){0,2}?(?:call|meeting|sync|catch-?up|standup|stand-up|huddle|demo|interview|event|lunch|coffee|catch\s+up|review|discussion|session|presentation|workshop|walkthrough|one-on-one|1:1|chat)|(?:a\s+)?(?:call|meeting|sync)\s+with\b|meet\s+\p{L}+\s+(?:at|on|tomorrow|today))/iu.test(text);
+  // "Add a task to review…" is a task, whatever it's about.
+  const saysTask = /^(?:(?:please |can you |could you )?(?:add|create|make|put|new|log|note down|jot down)\s+(?:a\s+|an\s+)?(?:new\s+)?(?:task|to-?do|todo|item|reminder)\b)/i.test(text);
+  if (eventAsk && !saysTask) {
     const { people, unknown, text: t2 } = peopleAfter('with', text, users, me);
     const kindWord = (t2.match(isEventWord) || ['meeting'])[0].toLowerCase();
     const sched = interpretSchedule(t2.replace(/\bfrom\s+(\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)?)(?!\s*(?:to|until|till|-|–))/i, 'at $1'), { mode: 'event', referenceDate: now });
@@ -384,7 +390,7 @@ export function respond(input, state = null, ctx) {
   }
 
   const taskAsk = text.match(/^(?:(?:please |can you |could you )?(?:add|create|make|new|put|log|note down|jot down)\s+(?:a\s+|an\s+)?(?:new\s+)?(?:task|to-?do|todo|item)(?:\s+(?:to|for|called|that says|:))?\s*|(?:to-?do|todo|task)\s*[:\-]\s*|i need to\s+|i have to\s+|i must\s+)(.+)$/i);
-  const delegated = /^(?:ask|get|have|tell)\s+\S+\s+to\s+/i.test(text) || /^\S+\s+(?:needs to|has to|should|must)\s+/i.test(text);
+  const delegated = /^(?:ask|get|have|tell)\s+\S+(?:\s+(?!to\b)\S+)?\s+to\s+/i.test(text) || /^\S+\s+(?:needs to|has to|should|must)\s+/i.test(text);
   if (taskAsk || delegated) {
     const body = taskAsk ? taskAsk[1] : text;
     // "Add a task for Harpreet" — whose task we know; ask what it is.
@@ -393,7 +399,7 @@ export function respond(input, state = null, ctx) {
     const intent = readIntent(body, { users, me });
     // A name the speech model mangled: "Ask Cavia to …"
     if (!intent.assignee_ids.length) {
-      const asked = body.match(/^(?:ask|get|have|tell)\s+(\S+)\s+to\s+(.+)$/i) || body.match(/^(\S+)\s+(?:needs to|has to|should|must)\s+(.+)$/i);
+      const asked = body.match(/^(?:ask|get|have|tell)\s+(\S+(?:\s+(?!to\b)\S+)?)\s+to\s+(.+)$/i) || body.match(/^(\S+)\s+(?:needs to|has to|should|must)\s+(.+)$/i);
       if (asked) { const p = matchPeople(asked[1], users, { me }); if (p.length === 1) { const again = readIntent(asked[2], { users, me }); Object.assign(intent, again, { assignee_ids: [p[0].id], priority: again.priority || intent.priority }); } }
     }
     const s = interpretSchedule(intent.text, { referenceDate: now });
@@ -406,9 +412,9 @@ export function respond(input, state = null, ctx) {
   if (text.split(/\s+/).length >= 2 && (guess.date || /^(?:buy|call|email|send|pay|book|finish|review|prepare|submit|check|fix|update|write|draft|share|order|pick up|collect)\b/i.test(text))) {
     const tidy = readIntent(text, { users, me });
     const g2 = interpretSchedule(tidy.text, { referenceDate: now });
-    return { say: `Should I add “${cap(g2.title || tidy.text)}” as a task?`, state: { need: 'add-as-task', text, ask: 'Add it as a task?' } };
+    return { say: `Should I add “${cap(g2.title || tidy.text)}” as a task?`, state: { need: 'add-as-task', text, ask: 'Add it as a task?' }, unsure: true };
   }
-  return { say: 'Sorry, I didn’t get that. ' + HELP.replace('You can say things like: ', 'Try: '), state: null };
+  return { say: 'Sorry, I didn’t get that. ' + HELP.replace('You can say things like: ', 'Try: '), state: null, unsure: true };
 }
 
 // Fill the next missing piece, or finish.

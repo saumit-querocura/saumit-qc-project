@@ -95,3 +95,15 @@ In **Settings → Calls**, an admin can turn on **Always send calls through the 
 ### Check it
 
 Press **Test the relay from this network** in Settings → Calls. It tries each way of reaching the relay (UDP, TCP, TLS on port 443) and shows which work from where you are. Then call someone on a different network, such as a phone on mobile data. The call should connect within a few seconds. In the call, the connection badge shows **via relay** when the relay is carrying it.
+
+## 3. Smarter understanding for the Agram assistant (optional)
+
+Agram understands most spoken requests by itself, instantly and on the device. With a Claude API key on the server, requests it isn't sure about ("can you push my thing with Kavita to after lunch?") are read by Claude, which rewrites them as plain commands that Agram then carries out and confirms as usual. Only the words go to Anthropic, with the team's names, the person's open tasks and coming events; never audio. Everyone can switch it off in the assistant panel.
+
+1. Create an API key in the Claude Console (console.anthropic.com → API keys). The Claude API is paid per use.
+2. Add it to the server as a secret, never in a file you commit:
+   - On the Windows laptop: `setx ANTHROPIC_API_KEY "YOUR-KEY"`, then quit Agram fully and start it again.
+   - In the cloud: `fly secrets set ANTHROPIC_API_KEY="YOUR-KEY"`.
+3. Open the assistant: **Smarter understanding** appears in its settings when the key works.
+
+To turn it off for everyone, set `QC_ASSISTANT_AI=off` (or remove the key).

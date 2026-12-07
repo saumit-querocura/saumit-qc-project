@@ -25,6 +25,7 @@ The server lists anything missing in its log at start-up (`[setup] … not ready
 | `QC_S3_ENDPOINT`, `QC_S3_BUCKET`, `QC_S3_REGION`, `QC_S3_KEY_ID`, `QC_S3_SECRET`, `QC_BACKUP_KEY` | Encrypted off-site backups | §3 below |
 | `QC_OPS_TOKEN` | Your private status page | §4 below |
 | `QC_DATA_KEY` | The key that encrypts uploaded files and two-step secrets. **Set it as a secret and keep a copy in your password manager**: without it, uploaded files can't be opened. If it isn't set, the server makes one in `<data>/.data-key`. | §5 below |
+| `ANTHROPIC_API_KEY` | Optional. Smarter understanding for the Agram assistant: when it isn't sure what someone meant, the words (never audio) go to Claude, which rewrites them as commands the app carries out. Paid per use (Claude API). Set `QC_ASSISTANT_AI=off` to turn it off again. | `store/SETUP.md` §3 |
 | `QC_TRUST_PROXY=1` | Already set in `fly.toml` | – |
 | `QC_LANDING=off` | Optional. The website (`client/public/home.html`) shows at the front page of any public address (a domain name such as `agram.querocura.com`); the app is at `/app`. On the office network (IP addresses, computer names, `.local`) `/` stays the app. Set this to show the app at `/` everywhere. | – |
 

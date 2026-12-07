@@ -16,12 +16,15 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.20.2': [
+    ['bolt', 'The assistant answers sooner and no longer gets stuck repeating a sentence: “Hey Agram, …” is heard in one pass, and something said while it’s getting ready is kept, not lost'],
+    ['chat', 'English only: it no longer mistakes English for Hindi. Indian accents and names are still heard right, and “schedule” is understood however it’s said'],
+    ['sparkle', 'Smarter understanding: when Agram isn’t sure what you meant, it can ask Claude AI to read your words (never your voice) and then does it as usual. Your admin turns this on; you can switch it off in the assistant'],
+    ['check', 'Full names, “design review”, “catch up”, “1:1” and “send the message to…” all work now'],
+  ],
   '2.20.1': [
     ['bolt', 'Agram wakes up much faster: a small, quick model listens for “Hey Agram”, and your computer’s cores share the work'],
-    ['chat', 'It understands Indian accents, Hinglish and Hindi: “Kal shaam 5 baje Kavita ke saath call schedule karo”, “Siddharth ko message bhejo ki meeting saadhe chaar baje hai”, “Mujhe kal subah 9 baje bill bharna yaad dilana”'],
     ['check', '“Schedule” is heard however you say it: “shed-yool”, “sked-jool”, even when the speech model writes “should you”'],
-    ['search', 'Indian names are heard right even when said fast or softly (“Vantesh” is Venkatesh), and “He Agram”, “Arey Agram” and “Oye Agram” wake it too'],
-    ['sparkle', 'Choose the language you speak in the assistant, and turn on “Best accuracy” for a larger model that’s even better with Hinglish'],
   ],
   '2.20.0': [
     ['sparkle', 'Meet the Agram assistant: say “Hey Agram” (turn it on from the orb in the corner) or type to it. “Schedule a call at 6 with Udantika” sends the invite; “Remind me to pay rent tomorrow at 9”; “Send a message to Rohan” asks what to say, then sends it'],

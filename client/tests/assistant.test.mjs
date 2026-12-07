@@ -105,3 +105,28 @@ test('existing work by name: reschedule, cancel (with a check), reassign; catchi
   assert.deepEqual(talkC('What did I miss?').action, { type: 'catchup' });
   assert.equal(talkC('Any messages from Cavia?').action.from.id, 4);
 });
+
+test('every command shape the smarter model is told to write is carried out', () => {
+  const c = { ...ctx, tasks: [...ctx.tasks, { id: 2, title: 'Send the invoice', status: 'todo', assignee_ids: [1], due_date: '2026-12-09' }],
+    events: [{ id: 9, title: 'Design review', starts_at: '2026-12-08T10:00', ends_at: '2026-12-08T11:00', attendee_ids: [2] }] };
+  const run = (t) => respond(t, null, c);
+  const expect = {
+    'Schedule a call with Udantika Dhar tomorrow at 6 pm': (r) => r.action?.event?.starts_at === '2026-12-08T18:00' && r.action.event.title === 'Call with Udantika',
+    'Schedule a meeting with Arjun Nair and Kavya Reddy on Friday at 10:30 am': (r) => r.action?.event?.starts_at === '2026-12-11T10:30' && r.action.event.attendee_ids.length === 2,
+    'Schedule a design review with Meera Iyer on 12 December at 4 pm': (r) => r.action?.event?.starts_at === '2026-12-12T16:00',
+    'Remind me to pay rent tomorrow at 9 am': (r) => r.action?.type === 'reminder' && r.action.time === '09:00',
+    'Add a task: prepare the pitch deck due Friday': (r) => r.action?.task?.due_date === '2026-12-11',
+    'Ask Arjun Nair to fix the login bug by Friday': (r) => r.action?.task?.assignee_ids?.[0] === 2,
+    'Send a message to Rohan Gupta saying the deck is ready': (r) => r.state?.need === 'confirm' && r.state.action.body === 'The deck is ready',
+    'Tell Meera Iyer that the client approved the banner': (r) => r.state?.need === 'confirm',
+    'Mark Send the invoice as done': (r) => r.action?.type === 'done' && r.action.task.id === 2,
+    'Move my Design review to Friday at 3 pm': (r) => r.action?.changes?.starts_at === '2026-12-11T15:00',
+    'Cancel Design review': (r) => r.action?.type === 'delete-event' || r.state?.need === 'confirm',
+    'Give Send the invoice to Arjun Nair': (r) => r.action?.type === 'assign' || r.state?.need === 'confirm',
+    "What's due today": (r) => r.action?.type === 'show',
+    'Any meetings tomorrow': (r) => r.action?.type === 'events',
+    'What did I miss': (r) => r.action?.type === 'catchup',
+    'Open calendar': (r) => r.action?.type === 'open',
+  };
+  for (const [t, ok] of Object.entries(expect)) { const r = run(t); assert.ok(ok(r), `${t} → ${r.say}`); }
+});
