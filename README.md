@@ -42,7 +42,7 @@ Any host that runs a Dockerfile with a persistent disk also works: Railway, Rend
 
 **Built for thousands of teams:** team databases are opened on demand and the least recently used are closed (500 open by default, 512 KB cache each). Each team's next reminder and morning-brief time is stored in `accounts.db`, so a restart opens no team. Compiled queries are reused. Password checks run on worker threads, so a burst of sign-ins never stalls the server. In a test with 3,000 teams on one server: restart in 0.26 s, 6,000 requests spread randomly across all teams at about 600 per second with 0 wrong answers, other requests answering in 1 ms during 300 simultaneous sign-ins, and 440 MB of memory. Reminders and morning briefs only open a team when something is due. Daily backups skip teams that haven't changed. Responses are compressed and app files are cached for a year. In a test, 300 teams on one server answered random requests in about 4 ms each, with no data crossing between teams.
 
-**Moving the existing QueroCura team to the cloud:** stop Agram on the host laptop, copy `%APPDATA%\Agram\team-server` (`accounts.db` and the `teams` folder) to the cloud disk's `/data`, then start the cloud server. Everyone's accounts, passwords, tasks and the invite code carry over.
+**Moving the existing QueroCura team to the cloud:** stop Agram on the computer that hosts the team, copy `%APPDATA%\Agram\team-server` (`accounts.db` and the `teams` folder) to the cloud disk's `/data`, then start the cloud server. Everyone's accounts, passwords, tasks and the invite code carry over.
 
 **Upgrading from 1.x** happens automatically. The first start of 2.0 turns the single-team database into `accounts.db` plus `teams/1.db`, keeping everyone's sign-in, roles, tasks and invite code. Apps from before 2.0 keep working against a 2.0 server while they update, because a person in exactly one team gets that team automatically.
 
@@ -55,7 +55,7 @@ Any host that runs a Dockerfile with a persistent disk also works: Railway, Rend
 
 ## Password reset by email (optional)
 
-Set `QC_SMTP_HOST`, `QC_SMTP_PORT`, `QC_SMTP_USER` and `QC_SMTP_PASS` (or a single `QC_SMTP_URL`; any SMTP provider, e.g. `smtps://user:password@smtp-relay.brevo.com:465`; Brevo, Mailgun, Amazon SES or Gmail with an app password all work) and `QC_PUBLIC_URL` (the address people open Agram at, e.g. `https://app.example.com`). Optionally set `QC_MAIL_FROM`. Admins can check it in **Settings → Email → Send me a test email**. Step-by-step Brevo setup, for the host laptop and for the cloud, is in `store/SETUP.md`. "Forgot password?" then emails a one-hour, single-use link. Using it signs the account out everywhere. Reset links are built only from `QC_PUBLIC_URL`, never from request headers. Without email, team admins can still set a temporary password for people who are only in their team. Anyone can use **Settings → Sign out of all other devices**.
+Set `QC_SMTP_HOST`, `QC_SMTP_PORT`, `QC_SMTP_USER` and `QC_SMTP_PASS` (or a single `QC_SMTP_URL`; any SMTP provider, e.g. `smtps://user:password@smtp-relay.brevo.com:465`; Brevo, Mailgun, Amazon SES or Gmail with an app password all work) and `QC_PUBLIC_URL` (the address people open Agram at, e.g. `https://app.example.com`). Optionally set `QC_MAIL_FROM`. Admins can check it in **Settings → Email → Send me a test email**. Step-by-step Brevo setup, for an office host computer and for the cloud, is in `store/SETUP.md`. "Forgot password?" then emails a one-hour, single-use link. Using it signs the account out everywhere. Reset links are built only from `QC_PUBLIC_URL`, never from request headers. Without email, team admins can still set a temporary password for people who are only in their team. Anyone can use **Settings → Sign out of all other devices**.
 
 ## Notifications when Agram is closed
 
@@ -88,7 +88,7 @@ In the Store version, "Host the team on this computer" is turned off, and update
 
 1. **Signing certificate (one time, about 5 minutes).** Follow *Updates → One-time setup: the permanent signing certificate* below and add the two GitHub secrets. Until they exist, no release is published.
 2. **Publish the release.** Re-run the latest **Build Windows app** run on `main` (Actions tab → the run → *Re-run jobs*), or push any change to `main`. That publishes `Agram-Setup.exe` at <https://github.com/saumit-querocura/saumit-qc-project/releases/latest>.
-3. **The host computer** (your laptop for now):
+3. **The host computer** (an office computer, if you aren't using the cloud server):
    - Install Agram and choose **Host the team on this computer**.
    - Allow it through Windows Firewall on **Private networks**.
    - Create the admin account.
@@ -183,13 +183,9 @@ To publish a new version later, run `npm run version:set -- 1.7.0`, add a line f
 | `+project` | project (matches the start of the name) | `+website` |
 | `~hours` | estimate | `~2h`, `~0.5` |
 
-## Reaching the team from anywhere (Tailscale Funnel)
+## Reaching the team from anywhere
 
-Colleagues work from different networks, so the host laptop is published on the internet with **Tailscale Funnel**. It's free and needs no card. Its address, `https://laptop-n88n18uo.tail37cd2d.ts.net`, is built into the desktop app, and people whose PCs block the app (Smart App Control) can open the same address in a browser.
-
-To set it up on the host (already done):
-1. Install Tailscale and sign in.
-2. In an administrator Command Prompt, run `"C:\Program Files\Tailscale\tailscale.exe" funnel --bg 4300`.
+Agram runs on a cloud server at `https://agram.querocura.com`. That address is built into the Windows, Mac and Android apps, and anyone can also open it in a browser. Setting up and running the server is described in `store/PRODUCTION.md`.
 
 To change the address later, set the repository variable `XFACTOR_SERVER_URL` and publish a new version.
 
@@ -198,13 +194,13 @@ To change the address later, set the repository variable `XFACTOR_SERVER_URL` an
 No separate server setup is needed. The Agram desktop app can host the team itself.
 
 1. **Get the installer.** Download it from the latest release: <https://github.com/saumit-querocura/saumit-qc-project/releases/latest/download/Agram-Setup.exe>. This link always points to the newest version. Every build is also available from the Actions tab as **Agram-Windows**, together with *How to install Agram.txt*.
-2. **Host computer** (for now, your laptop): run the `.exe`. On "No team found yet", choose **Host the team on this computer**. When Windows Firewall asks, allow **Private networks**. Then create the admin account.
+2. **Host computer** (an always-on office computer): run the `.exe`. On "No team found yet", choose **Host the team on this computer**. When Windows Firewall asks, allow **Private networks**. Then create the admin account.
 3. **Everyone else:** send them the `.exe`. They double-click it (**More info → Run anyway** on the SmartScreen warning), and their app finds the host on the office network automatically. They create an account with the invite code from Settings → Team administration.
 
 How it works:
 - The host app runs the team server internally (port 4300, plus UDP 4301 so other apps can find it).
 - Colleagues' apps find it by broadcasting on the local network. They remember the team, so if the host's IP address changes they find it again by themselves.
-- The host keeps the laptop from idle-sleeping while it hosts. Closing the lid still sleeps it, and colleagues then see "Reconnecting…" until it's back.
+- The host keeps the computer from idle-sleeping while it hosts. Closing the lid still sleeps it, and colleagues then see "Reconnecting…" until it's back.
 - Data and daily backups live in `%APPDATA%\Agram\team-server` on the host. Settings → Team server shows the addresses, so people can also use a browser at `http://<host-ip>:4300`.
 
 Moving to an always-on machine later: copy the `team-server` folder (or a backup) to the new machine, start hosting there (either the desktop app or `server/` with Docker), and colleagues' apps follow automatically because the team ID is the same.
@@ -215,7 +211,7 @@ The installed `.exe` updates itself. Nobody needs to be sent a new file.
 
 - Agram checks this repository's **GitHub Releases** a little after start-up and then every 4 hours, and downloads a new version in the background.
 - A banner offers **Restart now**. Otherwise the update installs when the app next restarts, or by itself when nobody is using it (window hidden, or the PC idle for 30 minutes).
-- That includes the host laptop: its team server restarts in a few seconds, and colleagues reconnect automatically.
+- That includes a host computer: its team server restarts in a few seconds, and colleagues reconnect automatically.
 - **Settings → App version** shows the current version and has a **Check for updates** button.
 - The MSIX version doesn't auto-update. Use the `.exe` for that.
 
@@ -225,7 +221,7 @@ The installed `.exe` updates itself. Nobody needs to be sent a new file.
 - From then on, updates install by themselves.
 - If someone clicks No, nothing breaks. They just stay on their current version until they turn updates on.
 
-**One-time setup: the permanent signing certificate.** Every version must be signed by the *same* certificate, or PCs would reject updates. The workflow therefore refuses to publish a release until the certificate is saved in GitHub. On your Windows laptop:
+**One-time setup: the permanent signing certificate.** Every version must be signed by the *same* certificate, or PCs would reject updates. The workflow therefore refuses to publish a release until the certificate is saved in GitHub. On a Windows computer:
 
 1. Open **PowerShell** and run:
    ```powershell

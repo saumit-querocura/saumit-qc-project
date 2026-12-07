@@ -10,7 +10,7 @@ Both are free and need no payment card. Do these once the cloud server is runnin
 3. **Add the sender**: **Senders → Add a sender** with name `Agram` and email `no-reply@querocura.com`. That address doesn't need a real mailbox once the domain is authenticated.
 4. **Get the SMTP details**: **Settings → SMTP & API → SMTP tab**. Note the **Login** (it looks like `8a1b2c001@smtp-brevo.com`), then click **Generate a new SMTP key**, name it `Agram`, and **copy the key now**, because Brevo only shows it once.
 
-### B. On the laptop that hosts Agram (Windows)
+### B. On an office computer that hosts Agram (Windows)
 1. Open **PowerShell** (Start → type `PowerShell` → Enter) and paste these four lines, replacing the two values in capitals:
    ```powershell
    setx QC_SMTP_HOST "smtp-relay.brevo.com"
@@ -21,7 +21,7 @@ Both are free and need no payment card. Do these once the cloud server is runnin
    Then these two, as they are:
    ```powershell
    setx QC_MAIL_FROM "Agram <no-reply@querocura.com>"
-   setx QC_PUBLIC_URL "https://laptop-n88n18uo.tail37cd2d.ts.net"
+   setx QC_PUBLIC_URL "https://agram.querocura.com"
    ```
    Each line should answer `SUCCESS: Specified value was saved.`
 2. **Restart Agram fully**: right-click the Agram icon by the clock → **Quit** → **Quit anyway**, then open Agram from the Start menu. Settings are read when it starts.
@@ -102,7 +102,7 @@ Agram understands most spoken requests by itself, instantly and on the device. W
 
 1. Create an API key in the Claude Console (console.anthropic.com → API keys). The Claude API is paid per use.
 2. Add it to the server as a secret, never in a file you commit:
-   - On the Windows laptop: `setx ANTHROPIC_API_KEY "YOUR-KEY"`, then quit Agram fully and start it again.
+   - On an office host computer (Windows): `setx ANTHROPIC_API_KEY "YOUR-KEY"`, then quit Agram fully and start it again.
    - In the cloud: `fly secrets set ANTHROPIC_API_KEY="YOUR-KEY"`.
 3. Open the assistant: **Smarter understanding** appears in its settings when the key works.
 

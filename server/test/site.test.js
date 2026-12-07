@@ -50,7 +50,7 @@ test('links for the app still open the app', async () => {
 });
 
 test('any public domain shows the website; the office network (IPs, computer names, .local) gets the app', async () => {
-  for (const host of ['laptop-n88.tail37cd2d.ts.net', 'www.agram.example.in']) assert.match((await get('/', host)).body, /SITE/, host);
+  for (const host of ['office-pc.example.ts.net', 'www.agram.example.in']) assert.match((await get('/', host)).body, /SITE/, host);
   for (const host of [`127.0.0.1:${PORT}`, `192.168.1.20:${PORT}`, 'localhost', 'desktop-abc:4300', 'office-pc.local', '[::1]']) assert.match((await get('/', host)).body, /APP/, host);
 });
 
