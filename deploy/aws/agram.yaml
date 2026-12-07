@@ -8,7 +8,7 @@ Metadata:
   AWS::CloudFormation::Interface:
     ParameterGroups:
       - Label: { default: Agram }
-        Parameters: [DomainName, AlertEmail, GitHubRepository, CreateGitHubOidcProvider]
+        Parameters: [DomainName, AlertEmail, GitHubRepository, GitHubOwnerId, GitHubRepositoryId, CreateGitHubOidcProvider]
       - Label: { default: Size }
         Parameters: [InstanceType, DataVolumeGiB]
     ParameterLabels:
@@ -32,6 +32,16 @@ Parameters:
     Type: String
     Default: saumit-querocura/saumit-qc-project
     AllowedPattern: '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
+  GitHubOwnerId:
+    Type: String
+    Default: '332872899'
+    AllowedPattern: '^[0-9]+$'
+    Description: The GitHub account's number (GitHub's sign-in may name the repository by its numbers)
+  GitHubRepositoryId:
+    Type: String
+    Default: '1383203094'
+    AllowedPattern: '^[0-9]+$'
+    Description: The repository's number
   CreateGitHubOidcProvider:
     Type: String
     Default: 'true'
@@ -604,7 +614,14 @@ Resources:
             Condition:
               StringEquals:
                 'token.actions.githubusercontent.com:aud': sts.amazonaws.com
-                'token.actions.githubusercontent.com:sub': !Sub 'repo:${GitHubRepository}:ref:refs/heads/main'
+                # Only the main branch of this one repository, whichever way GitHub writes its name: by name, or
+                # by name and its fixed numbers (which can never be reused by another account or repository).
+                'token.actions.githubusercontent.com:sub':
+                  - !Sub 'repo:${GitHubRepository}:ref:refs/heads/main'
+                  - !Sub
+                    - 'repo:${Owner}@${GitHubOwnerId}/${Repo}@${GitHubRepositoryId}:ref:refs/heads/main'
+                    - Owner: !Select [0, !Split ['/', !Ref GitHubRepository]]
+                      Repo: !Select [1, !Split ['/', !Ref GitHubRepository]]
       Policies:
         - PolicyName: agram-deploy
           PolicyDocument:
