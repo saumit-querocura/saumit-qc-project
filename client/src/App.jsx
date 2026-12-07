@@ -370,6 +370,7 @@ function TabBar({ onNewTask, onNewEvent }) {
           <section className="phone-menu-section"><h3>Account &amp; support</h3><div className="phone-menu-grid">
             <button onClick={() => go('settings')}><Icon name="settings" size={18} /><span>Settings</span></button>
             <button aria-current={route.view === 'plans' ? 'page' : undefined} onClick={() => go('plans')}><Icon name="tag" size={18} /><span>Plans &amp; access</span></button>
+            <button onClick={() => { close(false); window.dispatchEvent(new Event('agram:assistant')); }}><Icon name="sparkle" size={18} /><span>Agram assistant</span></button>
             <button onClick={() => { close(false); window.dispatchEvent(new Event('qc:help')); }}><Icon name="help" size={18} /><span>Help</span></button>
             <a href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer"><Icon name="external" size={18} /><span>Agram website</span></a>
           </div></section>

@@ -62,3 +62,8 @@
   .workspace-shell .phone-workspace:has(.agram-orb) { grid-template-columns: minmax(0, 1fr) 44px 44px 44px; gap: 6px; }
   .phone-workspace .agram-orb { background: color-mix(in srgb, var(--sidebar-text) 10%, transparent); border-color: color-mix(in srgb, var(--sidebar-text) 22%, transparent); }
 }
+/* Narrow phones keep the header as it was; the assistant is in the More menu (and still answers to “Hey Agram”). */
+@media (max-width: 380px) {
+  .phone-workspace .agram-orb.phone { display: none; }
+  .workspace-shell .phone-workspace:has(.agram-orb) { grid-template-columns: minmax(0, 1fr) 44px 44px; gap: 7px; }
+}
