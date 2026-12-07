@@ -59,6 +59,7 @@ test('sending a message asks who, what, and confirms', () => {
 test('reminders, tasks, done and questions', () => {
   assert.deepEqual(talk('Remind me to pay the electricity bill tomorrow at 9am.').action, { type: 'reminder', title: 'Pay the electricity bill', date: '2026-12-08', time: '09:00' });
   assert.equal(talk('Remind me to call mom.').say, 'When should I remind you to call mom?');
+  assert.deepEqual(talk('Remind me to call the bank at 5 p.m.').action, { type: 'reminder', title: 'Call the bank', date: '2026-12-07', time: '17:00' });
   const t = talk('Ask Cavia to fix the mobile menu by tomorrow, urgent.').action.task;
   assert.deepEqual([t.title, t.assignee_ids, t.due_date, t.priority], ['Fix the mobile menu', [4], '2026-12-08', 'urgent']);
   assert.equal(talk("Mark the print vendor's task is done.").action.task.id, 1);
@@ -66,4 +67,41 @@ test('reminders, tasks, done and questions', () => {
   assert.equal(talk('Buy milk tomorrow', 'yes').action.task.title, 'Buy milk');
   assert.equal(talk('Open my calendar').action.view, 'events');
   assert.match(talk('Can you pass me the water bottle please?').say, /^Sorry/);
+});
+
+test('it remembers what it just did: undo, move it, invite more people, urgency, reassign', () => {
+  const lastEvent = { kind: 'event', id: 60, label: 'Call with Udantika', starts_at: '2026-12-07T18:00', minutes: 30, attendee_ids: [6] };
+  const lastTask = { kind: 'task', id: 7, label: 'Buy milk', assignee_ids: [1] };
+  const say = (text, last) => respond(text, null, { ...ctx, last });
+  assert.deepEqual(say('Move it to 7 pm', lastEvent).action.changes, { starts_at: '2026-12-07T19:00', ends_at: '2026-12-07T19:30' });
+  assert.deepEqual(say('Actually make it tomorrow', lastEvent).action.changes, { starts_at: '2026-12-08T18:00', ends_at: '2026-12-08T18:30' });
+  assert.deepEqual(say('Invite Arjun too', lastEvent).action.changes, { attendee_ids: [6, 2] });
+  assert.equal(say('Undo that', lastEvent).action.type, 'undo');
+  assert.deepEqual(say('Make it urgent', lastTask).action.changes, { priority: 'urgent' });
+  assert.equal(say('Assign it to Kavya', lastTask).action.user.id, 4);
+});
+
+test('two requests in one sentence', () => {
+  const r = respond('Remind me to call mom at 5 and add a task to buy milk tomorrow', null, ctx);
+  assert.deepEqual(r.action, { type: 'reminder', title: 'Call mom', date: '2026-12-07', time: '17:00' });
+  assert.equal(r.then, 'add a task to buy milk tomorrow');
+  const m = respond('Schedule a meeting with Arjun and Meera tomorrow at 3 and tell Kavya that the deck is ready', null, ctx);
+  assert.deepEqual([m.action.event.title, m.action.event.starts_at, m.action.event.attendee_ids], ['Meeting with Arjun and Meera', '2026-12-08T15:00', [2, 5]]);
+  assert.equal(m.then, 'tell Kavya that the deck is ready');
+});
+
+test('existing work by name: reschedule, cancel (with a check), reassign; catching up', () => {
+  const events = [{ id: 50, title: 'Call with Kavya', starts_at: '2026-12-07T18:00', ends_at: '2026-12-07T18:30', attendee_ids: [4] },
+    { id: 51, title: 'Design review', starts_at: '2026-12-08T15:00', ends_at: '2026-12-08T16:00', attendee_ids: [2, 5] }];
+  const tasks = [{ id: 1, title: 'Send GST invoice to Kaveri', status: 'todo', assignee_ids: [1] }, { id: 2, title: 'Compare print vendors in Mumbai', status: 'todo', assignee_ids: [1] }];
+  const c = { ...ctx, events, tasks };
+  const talkC = (...turns) => { let state = null, last; for (const t of turns) { last = respond(t, state, c); state = last.state; } return last; };
+  assert.deepEqual(talkC('Move my call with Kavya to 4 pm').action.changes, { starts_at: '2026-12-07T16:00', ends_at: '2026-12-07T16:30' });
+  assert.deepEqual(talkC('Push the GST invoice to Friday').action.changes, { due_date: '2026-12-11', due_time: null });
+  assert.equal(talkC('Cancel the design review').action, undefined);
+  assert.deepEqual(talkC('Cancel the design review', 'yes').action, { type: 'delete-event', id: 51 });
+  const g = talkC('Give the print vendors task to Arjun').action;
+  assert.deepEqual([g.type, g.task.id, g.user.id], ['assign', 2, 2]);
+  assert.deepEqual(talkC('What did I miss?').action, { type: 'catchup' });
+  assert.equal(talkC('Any messages from Cavia?').action.from.id, 4);
 });

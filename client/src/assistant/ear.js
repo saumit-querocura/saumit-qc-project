@@ -114,6 +114,8 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, langu
   }
   return {
     start, stop, listen, preload: startWorker,
+    /** Words Whisper should expect: the wake words and teammates' names. */
+    hint: (text) => { startWorker(); worker.postMessage({ type: 'hint', text }); },
     idle: () => { if (mode !== 'off') { awakeUntil = 0; set('waiting'); } },
     mute: (on) => { if (mode === 'off') return; set(on ? 'muted' : 'waiting'); if (on) { speaking = false; chunks = []; } },
     get mode() { return mode; }, get ready() { return ready; },

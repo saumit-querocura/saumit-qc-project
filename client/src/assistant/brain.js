@@ -77,11 +77,63 @@ function peopleAfter(word, text, users, me) {
   return { people, unknown, text: text.replace(re, ' ').replace(/\s+/g, ' ').trim() };
 }
 
+const COMMAND = '(?:remind|add|create|schedule|set up|book|send|tell|message|text|let|mark|ask|put|make a|cancel|move)\\b';
+const pad2 = (n) => String(n).padStart(2, '0');
+function plusMinutes(wall, mins) {
+  const d = new Date(`${wall}:00`); d.setMinutes(d.getMinutes() + mins);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+// A date and/or time from a short phrase: "5 pm", "tomorrow", "Friday at 3", "next Monday morning".
+function whenOf(phrase, now) {
+  const w = interpretSchedule(`do it ${phrase}`, { referenceDate: now });
+  const loose = findWhen(phrase, now);
+  let date = w.date || loose?.date || null, time = w.time || loose?.time || null;
+  const bare = !time && phrase.match(/^(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?$/i);
+  if (bare && Number(bare[1]) <= 23) {
+    let h = Number(bare[1]); if (bare[3] ? /p/i.test(bare[3]) && h < 12 : h >= 1 && h <= 7) h += 12;
+    time = `${pad2(h)}:${bare[2] || '00'}`;
+  }
+  if (!date && time) {
+    const d = new Date(now); if (`${pad2(d.getHours())}:${pad2(d.getMinutes())}` > time) d.setDate(d.getDate() + 1);
+    date = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  }
+  return date ? { date, time } : null;
+}
+// "at 5" / "at 3:30" with no am/pm, inside a longer sentence: working hours (1–7 means afternoon).
+function bareHour(text) {
+  const m = text.match(/\bat\s+(\d{1,2})(?::(\d{2}))?\b(?!\s*(?:a\.?m|p\.?m|o'?clock in the morning))/i);
+  if (!m || Number(m[1]) > 23) return null;
+  let h = Number(m[1]); if (h >= 1 && h <= 7) h += 12;
+  return { time: `${pad2(h)}:${m[2] || '00'}`, text: m[0] };
+}
+function fillBareTime(date, time, text, now) {
+  if (time) return { date, time };
+  const b = bareHour(text);
+  if (!b) return { date, time };
+  if (date) return { date, time: b.time };
+  const d = new Date(now); if (/\btomorrow\b/i.test(text)) d.setDate(d.getDate() + 1);
+  else if (`${pad2(d.getHours())}:${pad2(d.getMinutes())}` > b.time) d.setDate(d.getDate() + 1);
+  return { date: `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`, time: b.time };
+}
+
+// An upcoming event or an open task, named the way people say it: "my call with Kavya", "the invoice task".
+function findThing(phrase, { events = [], tasks = [], users = [], me }) {
+  const want = phrase.replace(/\b(?:task|to-?do)\b/gi, '').replace(/\s+/g, ' ').trim();
+  const isEvent = /\b(?:call|meeting|sync|event|catch-?up|standup|stand-up|review|demo|interview|lunch)\b/i.test(phrase);
+  const people = peopleAfter('with', want, users, me).people;
+  const score = (title) => Math.max(likeness(want, title), similarTasks(want, [{ title, status: 'todo' }]).length ? 0.9 : 0,
+    want.split(/\s+/).filter((w) => w.length > 2).every((w) => title.toLowerCase().includes(w.toLowerCase().replace(/s$/, ''))) ? 0.85 : 0);
+  const ev = events.map((e) => ({ kind: 'event', item: e, s: (people.length && people.every((p) => e.attendee_ids?.includes(p.id) || e.title.includes(first(p))) ? 0.95 : 0) || score(e.title) }));
+  const ts = isEvent ? [] : tasks.filter((t) => t.status !== 'done' && !t.archived_at).map((t) => ({ kind: 'task', item: t, s: score(t.title) }));
+  const best = [...ev, ...ts].filter((x) => x.s >= 0.6).sort((a, b) => b.s - a.s);
+  return best[0] || null;
+}
+
 const VIEWS = [[/messages?|chats?/, 'messages'], [/inbox|notifications?/, 'inbox'], [/calendar|events?|schedule/, 'events'], [/my day|today'?s plan/, 'myday'],
   [/my work|my tasks/, 'my'], [/board|team board|all tasks/, 'all'], [/notebooks?|notes/, 'notebooks'], [/files?|documents?/, 'files'], [/settings/, 'settings'],
   [/insights?|dashboard/, 'dashboard'], [/people|team/, 'team'], [/home/, 'home']];
 
-export const HELP = 'You can say things like: “Remind me to call the bank at 5”, “Schedule a call with Kavya tomorrow at 3”, “Send a message to Rohan”, “Add a task to review the pricing page by Friday”, “What’s due today?” or “Mark the invoice task as done”.';
+export const HELP = 'You can say things like: “Remind me to call the bank at 5”, “Schedule a call with Kavya tomorrow at 3”, “Send a message to Rohan”, “Add a task to review the pricing page by Friday”, “What’s due today?”, “What did I miss?”, “Move my call with Kavya to 4”, “Give the invoice task to Arjun” or “Mark the invoice task as done”. After I do something you can say “undo”, “move it to Friday” or “invite Meera too”.';
 
 /**
  * respond(text, state, ctx) → { say, state, action? }
@@ -89,7 +141,8 @@ export const HELP = 'You can say things like: “Remind me to call the bank at 5
  */
 export function respond(input, state = null, ctx) {
   const { users = [], me, conversations = [], tasks = [], now = new Date() } = ctx;
-  const text = clean(input).replace(/^(?:ok(?:ay)?|so|um+|uh+|please)[,\s]+/i, '');
+  // Speech models write "5 p.m."; the trailing full stop would otherwise be lost and "p.m" misread.
+  const text = clean(String(input || '').replace(/\b(\d{1,2}(?::\d{2})?)\s*([ap])\.\s?m\.?/gi, '$1 $2m')).replace(/^(?:ok(?:ay)?|so|um+|uh+|please)[,\s]+/i, '');
   if (!text) return { say: state ? state.ask : 'I’m listening.', state };
   if (NO.test(text) && (state || /^(?:cancel|stop|never ?mind|forget it)$/i.test(text))) return { say: 'Okay, cancelled.', state: null };
 
@@ -100,6 +153,7 @@ export function respond(input, state = null, ctx) {
         : matchPeople(text.replace(/^(?:to|it'?s|send it to)\s+/i, ''), users, { me });
       const found = Array.isArray(pick) ? pick : pick ? [pick] : [];
       if (found.length !== 1) return { say: found.length ? `Did you mean ${found.slice(0, 3).map((u) => u.name).join(' or ')}?` : 'I couldn’t find that person. Who should it go to?', state: { ...state, options: found.length ? found.slice(0, 3) : state.options } };
+      if (state.kind === 'assign') return { say: `Gave “${state.task.title}” to ${first(found[0])}.`, state: null, action: { type: 'assign', task: state.task, user: found[0] } };
       return continueWith({ ...state, ...state.fill(found[0]), need: null, options: null }, ctx);
     }
     if (state.need === 'body') return continueWith(state.kind === 'task' ? { ...state, title: cap(actionTitle(text)), need: null } : { ...state, body: cap(String(input).trim().replace(/^["“]|["”]$/g, '')), need: null }, ctx);
@@ -115,6 +169,7 @@ export function respond(input, state = null, ctx) {
         if (!date) { const d = new Date(now); if (/tomorrow/i.test(text)) d.setDate(d.getDate() + 1); else if (`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` > time) d.setDate(d.getDate() + 1); date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
       }
       if (!date || !time) return { say: 'Sorry, what time? For example “tomorrow at 4 pm”.', state };
+      if (state.kind === 'move-reminder') return { say: `Moved “${state.last.label}” to ${spokenTime(date, time)}.`, state: null, action: { type: 'edit', last: state.last, changes: { due_date: date, due_time: time } } };
       return continueWith({ ...state, date, time, end: w.end || null, need: null }, ctx);
     }
     if (state.need === 'confirm') {
@@ -131,6 +186,94 @@ export function respond(input, state = null, ctx) {
       if (YES.test(text)) return respond(`add a task ${state.text}`, null, ctx);
       // Anything else: treat it as a new request.
     }
+  }
+
+  // ---- two requests in one breath: "Remind me to call mom at 5 and add a task to buy milk" ----------------------
+  const split = text.match(new RegExp(`^(.{6,}?)(?:,\\s*|\\s+)(?:and then|then|and also|also|and)\\s+(${COMMAND}.+)$`, 'i'));
+  if (split) {
+    const first = respond(split[1], null, ctx);
+    if (!first.state) return { ...first, then: split[2] };
+  }
+
+  // ---- about the thing I just did: "undo", "move it to 5", "invite Arjun too", "make it urgent" -----------------
+  const last = ctx.last;
+  if (last) {
+    if (/^(?:undo(?: that| it)?|cancel (?:that|it)|delete (?:that|it)|remove (?:that|it)|take (?:that|it) back|scratch that|revert(?: that)?)$/i.test(text)) {
+      return { say: `Undone: ${last.label}.`, state: null, action: { type: 'undo', last } };
+    }
+    const move = text.match(/^(?:(?:actually|no|wait)[,\s]+)?(?:move|change|push|shift|reschedule|make|set|put)\s+(?:it|that|this)(?:\s+(?:to|for|till|until|at|on))?\s+(.+)$/i)
+      || text.match(/^(?:actually|no|wait)[,\s]+(?:make it\s+|at\s+|on\s+)?(.+)$/i);
+    if (move && /\b(?:urgent|high|low|important|asap)\b/i.test(move[1]) && last.kind !== 'event') {
+      const priority = /urgent|asap/i.test(move[1]) ? 'urgent' : /low/i.test(move[1]) ? 'low' : 'high';
+      return { say: `Made “${last.label}” ${priority}.`, state: null, action: { type: 'edit', last, changes: { priority } } };
+    }
+    if (move) {
+      const when = whenOf(move[1], now);
+      if (when) {
+        if (last.kind === 'event') {
+          const mins = last.minutes || 60;
+          const start = `${when.date}T${when.time || last.starts_at.slice(11)}`;
+          return { say: `Moved “${last.label}” to ${spokenTime(when.date, when.time || last.starts_at.slice(11))}.`, state: null,
+            action: { type: 'edit', last, changes: { starts_at: start, ends_at: plusMinutes(start, mins) } } };
+        }
+        if (last.kind === 'task' || last.kind === 'reminder') {
+          if (last.kind === 'reminder' && !when.time) return { say: 'What time should I remind you?', state: { kind: 'move-reminder', need: 'time', last, ask: 'What time?' } };
+          return { say: `Moved “${last.label}” to ${spokenTime(when.date, when.time)}.`, state: null,
+            action: { type: 'edit', last, changes: { due_date: when.date, due_time: when.time || null } } };
+        }
+      }
+    }
+    const invite = text.match(/^(?:also\s+)?(?:invite|add)\s+(.+?)(?:\s+(?:too|as well|also|to (?:it|that|the (?:call|meeting|event))))?$/i);
+    if (invite && last.kind === 'event') {
+      const { people } = peopleAfter('with', `with ${invite[1]}`, users, me);
+      if (people.length) return { say: `Invited ${listNames(people)} too.`, state: null, action: { type: 'edit', last, changes: { attendee_ids: [...new Set([...(last.attendee_ids || []), ...people.map((p) => p.id)])] } } };
+    }
+    const give = text.match(/^(?:assign|give|hand)\s+(?:it|that|this)\s+(?:over\s+)?to\s+(.+)$/i);
+    if (give && (last.kind === 'task' || last.kind === 'reminder')) {
+      const who = matchPeople(give[1], users, { me });
+      if (who.length === 1) return { say: `Gave “${last.label}” to ${first(who[0])}.`, state: null, action: { type: 'assign', task: { id: last.id, assignee_ids: last.assignee_ids || [me?.id] }, user: who[0] } };
+    }
+  }
+
+  // ---- catching up --------------------------------------------------------------------------------------------
+  const from = text.match(/^(?:any|did i get any|are there any|read(?: me)?)\s+(?:new\s+|unread\s+)?messages?\s+from\s+(.+)$/i);
+  if (from) { const who = matchPeople(from[1], users, { me }); return { say: '', state: null, action: { type: 'catchup', from: who[0] || null, heard: from[1] } }; }
+  if (/^(?:what did i miss|catch me up|what'?s new|anything new|any (?:new |unread )?(?:messages|updates|notifications)|read (?:me )?my (?:new )?messages|did i get any messages)\b/i.test(text)) {
+    return { say: '', state: null, action: { type: 'catchup' } };
+  }
+
+  // ---- changing existing work by name: "move my call with Kavya to 4", "cancel the design review",
+  //      "give the invoice task to Arjun", "push the GST invoice to Friday" -------------------------------------
+  const resched = text.match(/^(?:move|reschedule|push|shift|postpone|change|delay|bring forward)\s+(?:my\s+|the\s+|our\s+)?(.+?)\s+(?:to|till|until|for|by)\s+(.+)$/i);
+  if (resched) {
+    const target = findThing(resched[1], ctx);
+    const when = whenOf(resched[2], now);
+    if (target && when) {
+      if (target.kind === 'event') {
+        const e = target.item, mins = Math.max(15, Math.round((new Date(`${e.ends_at}:00`) - new Date(`${e.starts_at}:00`)) / 60000) || 60);
+        const start = `${when.date}T${when.time || e.starts_at.slice(11)}`;
+        return { say: `Moved “${e.title}” to ${spokenTime(when.date, when.time || e.starts_at.slice(11))}.`, state: null, action: { type: 'edit', last: { kind: 'event', id: e.id, label: e.title }, changes: { starts_at: start, ends_at: plusMinutes(start, mins) } } };
+      }
+      return { say: `Moved “${target.item.title}” to ${spokenTime(when.date, when.time)}.`, state: null, action: { type: 'edit', last: { kind: 'task', id: target.item.id, label: target.item.title }, changes: { due_date: when.date, due_time: when.time || null } } };
+    }
+    if (!target && /\b(?:call|meeting|sync|event|task)\b/i.test(resched[1])) return { say: `I couldn’t find “${resched[1]}”.`, state: null };
+  }
+  const drop = text.match(/^(?:cancel|call off|delete|remove|scrap)\s+(?:my\s+|the\s+|our\s+)?(.+)$/i);
+  if (drop && !/^(?:that|it|this)$/i.test(drop[1])) {
+    const target = findThing(drop[1], ctx);
+    if (target) {
+      const label = target.item.title;
+      const action = target.kind === 'event' ? { type: 'delete-event', id: target.item.id } : { type: 'delete-task', id: target.item.id };
+      return { say: `${target.kind === 'event' ? 'Cancel' : 'Delete'} “${label}”${target.kind === 'event' ? ` (${spokenTime(target.item.starts_at.slice(0, 10), target.item.starts_at.slice(11))})` : ''}?`,
+        state: { need: 'confirm', action, doneSay: `${target.kind === 'event' ? 'Cancelled' : 'Deleted'} “${label}”.`, ask: 'Are you sure?' } };
+    }
+  }
+  const handover = text.match(/^(?:assign|give|hand(?: over)?|transfer|reassign|pass)\s+(?:the\s+)?(.+?)\s+(?:task\s+)?to\s+(\S+(?:\s+\S+)?)$/i);
+  if (handover && !/^(?:it|that|this)$/i.test(handover[1])) {
+    const target = findThing(handover[1], { ...ctx, events: [] });
+    const who = matchPeople(handover[2], users, { me });
+    if (target && who.length === 1) return { say: `Gave “${target.item.title}” to ${first(who[0])}.`, state: null, action: { type: 'assign', task: target.item, user: who[0] } };
+    if (target && who.length > 1) return { say: `Did you mean ${who.slice(0, 3).map((u) => u.name).join(' or ')}?`, state: { need: 'person', options: who.slice(0, 3), ask: 'Which person?', kind: 'assign', task: target.item, fill: (u) => ({ user: u }) } };
   }
 
   // ---- what can you do / thanks -----------------------------------------------------------------------------
@@ -213,14 +356,18 @@ export function respond(input, state = null, ctx) {
     const title = people.length ? `${titleBase} with ${listNames(people)}` : titleBase;
     const explicitEnd = /\b(?:to|until|till|and)\s+\d|\d\s*[-–]\s*\d|\bfor\s+\d+\s*(?:min|hour|hr)/i.test(t2);
     const minutes = /\b(?:call|sync|huddle|standup|stand-up|catch-?up|coffee)\b/i.test(kindWord) ? 30 : 60;
-    return continueWith({ kind: 'event', title, people, unknown, date: sched.date || loose?.date || null, time: sched.time || loose?.time || null, end: explicitEnd ? sched.end : null, minutes }, ctx);
+    const at = fillBareTime(sched.date || loose?.date || null, sched.time || loose?.time || null, t2, now);
+    const cleanTitle = at.time && !sched.time ? title.replace(/\s+at\s+\d{1,2}(?::\d{2})?\b/i, '').replace(/\s+(?:tomorrow|today)\b/i, '') : title;
+    return continueWith({ kind: 'event', title: cleanTitle, people, unknown, date: at.date, time: at.time, end: explicitEnd ? sched.end : null, minutes }, ctx);
   }
 
   const reminder = /^(?:(?:can you |could you |please )?remind me|set (?:a |an )?(?:reminder|alarm)|alarm|don'?t let me forget)\b/i.test(text);
   if (reminder) {
     const r = interpretSchedule(text, { referenceDate: now });
-    const what = cap(clean(r.title.replace(/^(?:me\s+)?(?:to|about|that)\s+/i, ''))) || 'Reminder';
-    return continueWith({ kind: 'reminder', title: what, date: r.date, time: r.time }, ctx);
+    const at = fillBareTime(r.date, r.time, text, now);
+    let what = cap(clean(r.title.replace(/^(?:me\s+)?(?:to|about|that)\s+/i, ''))) || 'Reminder';
+    if (at.time && !r.time) what = cap(clean(what.replace(/\s+at\s+\d{1,2}(?::\d{2})?\b.*$/i, '').replace(/\s+(?:tomorrow|today)\b/i, '')));
+    return continueWith({ kind: 'reminder', title: what, date: at.date, time: at.time }, ctx);
   }
 
   const taskAsk = text.match(/^(?:(?:please |can you |could you )?(?:add|create|make|new|put|log|note down|jot down)\s+(?:a\s+|an\s+)?(?:new\s+)?(?:task|to-?do|todo|item)(?:\s+(?:to|for|called|that says|:))?\s*|(?:to-?do|todo|task)\s*[:\-]\s*|i need to\s+|i have to\s+|i must\s+)(.+)$/i);
