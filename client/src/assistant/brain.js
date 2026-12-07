@@ -4,6 +4,7 @@
 import { interpretSchedule } from '../smart-schedule.js';
 import { actionTitle, findWhen, readIntent, REPEAT_LABEL } from '../smart-intent.js';
 import { readQuery, similarTasks } from '../smart-find.js';
+import { HI_NO, HI_YES, normalizeSpeech } from './hinglish.js';
 
 // ---- names heard by a speech model: "Utantica" is Udantika, "Cavia" is Kavya ------------------------------
 const sound = (w) => String(w || '').toLowerCase().normalize('NFKD').replace(/[^a-z]/g, '')
@@ -16,7 +17,15 @@ function distance(a, b) {
     d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
   return d[a.length][b.length];
 }
-const likeness = (a, b) => { const x = sound(a), y = sound(b); return x && y ? 1 - distance(x, y) / Math.max(x.length, y.length) : 0; };
+// Indian accents and speech models blur vowels ("Vantesh" for Venkatesh, "Sidarth" for Siddharth), so the
+// consonants alone count too, a little less.
+const skeleton = (w) => sound(w).replace(/^([aeiou])[aeiou]*/, '$1').replace(/(?<=.)[aeiou]+/g, '').replace(/(.)\1+/g, '$1');
+const near = (x, y) => (x && y ? 1 - distance(x, y) / Math.max(x.length, y.length) : 0);
+const likeness = (a, b) => {
+  const plain = near(sound(a), sound(b));
+  const x = skeleton(a), y = skeleton(b);
+  return Math.max(plain, x.length >= 3 && y.length >= 3 ? near(x, y) * 0.92 : 0);
+};
 
 /** People whose name sounds like what was heard, best first. */
 export function matchPeople(heard, users = [], { me = null } = {}) {
@@ -38,8 +47,10 @@ const clean = (s) => String(s || '').replace(/[“”"]/g, '').replace(/\s+/g, '
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const first = (u) => u.name.split(' ')[0];
 const listNames = (us) => us.length < 2 ? us.map(first).join('') : `${us.slice(0, -1).map(first).join(', ')} and ${first(us.at(-1))}`;
-const YES = /^(?:yes|yeah|yep|yup|sure|ok(?:ay)?|send(?: it)?|do it|go ahead|confirm|correct|right|please do|haan|ha|ji)\b/i;
-const NO = /^(?:no|nope|nah|cancel|stop|never ?mind|forget it|don'?t|nahi)\b/i;
+const YES0 = /^(?:yes|yeah|yep|yup|sure|ok(?:ay)?|send(?: it)?|do it|go ahead|confirm|correct|right|please do|haan|ha|ji)\b/i;
+const NO0 = /^(?:no|nope|nah|cancel|stop|never ?mind|forget it|don'?t|nahi)\b/i;
+const YES = { test: (t) => YES0.test(t) || HI_YES.test(t) };
+const NO = { test: (t) => NO0.test(t) || HI_NO.test(t) };
 
 function spokenTime(date, time) {
   const d = new Date(`${date}T${time || '12:00'}:00`);
@@ -142,6 +153,8 @@ export const HELP = 'You can say things like: “Remind me to call the bank at 5
 export function respond(input, state = null, ctx) {
   const { users = [], me, conversations = [], tasks = [], now = new Date() } = ctx;
   // Speech models write "5 p.m."; the trailing full stop would otherwise be lost and "p.m" misread.
+  // Hinglish and Indian-English phrasing → plain commands; a dictated message body is kept exactly as said.
+  if (!(state && state.need === 'body')) input = normalizeSpeech(input, { isName: (w) => matchPeople(w, users, { me }).length > 0 });
   const text = clean(String(input || '').replace(/\b(\d{1,2}(?::\d{2})?)\s*([ap])\.\s?m\.?/gi, '$1 $2m')).replace(/^(?:ok(?:ay)?|so|um+|uh+|please)[,\s]+/i, '');
   if (!text) return { say: state ? state.ask : 'I’m listening.', state };
   if (NO.test(text) && (state || /^(?:cancel|stop|never ?mind|forget it)$/i.test(text))) return { say: 'Okay, cancelled.', state: null };
@@ -374,6 +387,9 @@ export function respond(input, state = null, ctx) {
   const delegated = /^(?:ask|get|have|tell)\s+\S+\s+to\s+/i.test(text) || /^\S+\s+(?:needs to|has to|should|must)\s+/i.test(text);
   if (taskAsk || delegated) {
     const body = taskAsk ? taskAsk[1] : text;
+    // "Add a task for Harpreet" — whose task we know; ask what it is.
+    const onlyFor = taskAsk && /\bfor\s*$/i.test(text.slice(0, text.length - body.length)) ? matchPeople(body, users, { me }) : [];
+    if (onlyFor.length === 1 && body.split(/\s+/).length <= 2) return { say: `What’s the task for ${first(onlyFor[0])}?`, state: { kind: 'task', title: '', owners: [onlyFor[0].id], need: 'body', ask: 'What’s the task?' } };
     const intent = readIntent(body, { users, me });
     // A name the speech model mangled: "Ask Cavia to …"
     if (!intent.assignee_ids.length) {

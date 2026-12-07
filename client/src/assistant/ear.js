@@ -5,10 +5,10 @@ import { detectWake } from './wake.js';
 const RATE = 16000;
 const FRAME = 480; // 30 ms
 
-export function createEar({ onState, onHeard, onWake, onProgress, onError, language = () => 'en' }) {
+export function createEar({ onState, onHeard, onWake, onProgress, onError, onTiming, language = () => 'en' }) {
   let worker = null, ctx = null, stream = null, node = null, source = null;
   let mode = 'off'; // off | waiting (for "Hey Agram") | listening (to a request) | busy | muted
-  let ready = false, seq = 0, awakeUntil = 0;
+  let ready = false, mainReady = false, seq = 0, awakeUntil = 0;
   const pending = new Map();
   const set = (m) => { mode = m; onState?.(m); };
 
@@ -17,15 +17,17 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, langu
     worker = new Worker(new URL('./stt.worker.js', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       if (data.type === 'progress') onProgress?.(data);
-      if (data.type === 'ready') { ready = true; onProgress?.({ done: true }); }
+      if (data.type === 'ready') { if (data.which === 'wake') ready = true; else mainReady = true; if (ready && mainReady) onProgress?.({ done: true }); }
       if (data.type === 'error') onError?.(data.message);
-      if (data.type === 'heard') { pending.get(data.id)?.(data.text); pending.delete(data.id); }
+      if (data.type === 'heard') { onTiming?.(data); pending.get(data.id)?.(data.text); pending.delete(data.id); }
     };
     worker.postMessage({ type: 'load' });
   }
-  const transcribe = (audio) => new Promise((resolve) => {
+  // kind: 'wake' (quick check for "Hey Agram") or 'request' (the full sentence, with names and language).
+  const transcribe = (audio, kind = 'request') => new Promise((resolve) => {
     const id = ++seq; pending.set(id, resolve);
-    worker.postMessage({ type: 'hear', id, audio, language: language() }, [audio.buffer]);
+    const copy = kind === 'wake' ? audio.slice(0, RATE * 4) : audio; // the wake words are at the start
+    worker.postMessage({ type: 'hear', id, kind, audio: copy, language: language() }, [copy.buffer]);
   });
 
   // ---- voice activity: an adaptive noise floor, speech when a frame is clearly louder than the room ----------
@@ -44,7 +46,8 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, langu
     chunks.push(f);
     quiet = loud ? 0 : quiet + 1;
     const ms = chunks.length * 30;
-    const endAfter = mode === 'listening' ? 900 : 600;
+    // Waiting for "Hey Agram": decide quickly. Hearing a request: allow a natural pause mid-sentence.
+    const endAfter = mode === 'listening' ? 800 : 420;
     if (quiet * 30 >= endAfter || ms > (mode === 'listening' ? 15000 : 7000)) finish();
   }
   // Utterances are handled one at a time, in order. Speech heard while Agram is busy waits its turn;
@@ -69,15 +72,26 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, langu
         await settled();
         const audio = queue.shift();
         const wasListening = mode === 'listening' || Date.now() < awakeUntil;
-        if (wasListening) set('busy');
-        const text = await transcribe(audio);
+        if (wasListening) {
+          set('busy');
+          const text = await transcribe(audio, 'request');
+          if (mode === 'off') break;
+          if (!text || /^\[.*\]$|^\(.*\)$/.test(text)) { set('listening'); continue; } // [Music], (silence)
+          awakeUntil = 0; onHeard?.(text); continue;
+        }
+        const seconds = audio.length / RATE;
+        const quick = await transcribe(audio.slice(), 'wake');
         if (mode === 'off') break;
-        if (!text || /^\[.*\]$|^\(.*\)$/.test(text)) { if (wasListening) set('listening'); continue; } // [Music], (silence)
-        if (wasListening) { awakeUntil = 0; onHeard?.(text); continue; }
-        const wake = detectWake(text);
+        const wake = detectWake(quick);
         if (!wake) continue;
-        if (wake.rest && wake.rest.split(/\s+/).length >= 2) { set('busy'); onHeard?.(wake.rest); }
-        else { onWake?.(); listen(); }
+        // "Hey Agram" alone: chime and listen. "Hey Agram, remind me…": hear the whole sentence properly.
+        if (seconds < 1.8 || !wake.rest || wake.rest.split(/\s+/).length < 2) { onWake?.(); listen(); continue; }
+        onWake?.({ quiet: true });
+        set('busy');
+        const full = mainReady ? await transcribe(audio, 'request') : quick;
+        const again = detectWake(full);
+        const rest = again ? again.rest : full.replace(/^[^,.!?]*?\b(?:a|u|e|i|o)?\s*gr\w*m\w*[\s,.!?]*/i, '');
+        if (rest && rest.split(/\s+/).length >= 2) onHeard?.(rest); else { onWake?.(); listen(); }
       }
     } finally { draining = false; }
   }
@@ -114,8 +128,8 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, langu
   }
   return {
     start, stop, listen, preload: startWorker,
-    /** Words Whisper should expect: the wake words and teammates' names. */
-    hint: (text) => { startWorker(); worker.postMessage({ type: 'hint', text }); },
+    /** Words Whisper should expect (the wake words and teammates' names) and the model size for requests. */
+    configure: ({ hint, size }) => { startWorker(); worker.postMessage({ type: 'config', hint, size }); },
     idle: () => { if (mode !== 'off') { awakeUntil = 0; set('waiting'); } },
     mute: (on) => { if (mode === 'off') return; set(on ? 'muted' : 'waiting'); if (on) { speaking = false; chunks = []; } },
     get mode() { return mode; }, get ready() { return ready; },

@@ -6,10 +6,14 @@ import { createEar } from '../assistant/ear.js';
 import { teamReferenceDate, toTeamInstant } from '../smart-schedule.js';
 import { Icon } from './ui.jsx';
 import { DictateGlyph } from './ComposerGlyph.jsx';
+import { getLang } from '../i18n.js';
 import './assistant.css';
 
 const SETTING = 'qc.assistant';
-const read = () => { try { return { voice: false, speak: true, ...JSON.parse(localStorage.getItem(SETTING) || '{}') }; } catch { return { voice: false, speak: true }; } };
+const DEFAULTS = { voice: false, speak: true, lang: 'auto', best: false };
+const read = () => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTING) || '{}') }; } catch { return { ...DEFAULTS }; } };
+// "Indian English + Hindi" understands Indian accents, Indian names and Hinglish; it's the default in India.
+const indianByDefault = (team) => /-IN$/i.test(navigator.language || '') || getLang() === 'hi' || /Kolkata|Calcutta/.test(team?.timezone || '');
 const save = (s) => { try { localStorage.setItem(SETTING, JSON.stringify(s)); } catch { /* private window */ } };
 // Agram isn't the window in front (another app, minimised, in the tray, or a background tab).
 const away = () => typeof document !== 'undefined' && (document.hidden || !document.hasFocus());
@@ -25,6 +29,8 @@ function tell(body, { view, taskId } = {}) {
 const clock = (wall) => new Date(`2000-01-01T${wall}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
 /** "Hey Agram": an optional assistant that listens on this device while the app is open, or can be typed to. */
+const hintFor = (users) => `Hey Agram. ${[...new Set(users.filter((u) => u.active !== false).map((u) => u.name.trim()))].slice(0, 30).join(', ')}.`;
+
 export default function Assistant({ startOpen = false }) {
   const store = useStore();
   const { me, userList, conversationList, taskList, team, createTask, updateTask, setRoute, setOpenTaskId, teamId, unread, chatUnread, users, transferTask } = store;
@@ -48,6 +54,10 @@ export default function Assistant({ startOpen = false }) {
   const box = useRef(null);
   const ctxRef = useRef(null);
   ctxRef.current = { users: userList, me, conversations: conversationList || [], tasks: taskList, events, last: last.current, now: teamReferenceDate(team.timezone) };
+  const speechLang = prefs.lang === 'auto' ? (indianByDefault(team) ? 'in' : 'en') : prefs.lang;
+  const langRef = useRef(speechLang); langRef.current = speechLang;
+  // Names (first and last) so Whisper spells them the team's way; changes when people join.
+  useEffect(() => { ear.current?.configure({ hint: hintFor(userList), size: prefs.best ? 'small' : 'base' }); }, [userList, prefs.best]);
   const update = (patch) => setPrefs((p) => { const n = { ...p, ...patch }; save(n); return n; });
   const add = (who, text, extra) => setLog((l) => [...l.slice(-30), { who, text, key: Math.random(), ...extra }]);
 
@@ -208,14 +218,16 @@ export default function Assistant({ startOpen = false }) {
     if (!prefs.voice) { ear.current?.stop(); return; }
     const e = createEar({
       onState: setMode,
+      // For checking speed: localStorage "qc.voiceDebug" = "1" logs how long each hearing took.
+      onTiming: (d) => { try { if (localStorage.getItem('qc.voiceDebug') === '1') console.info('[agram] heard', d.ms, 'ms', d.threads, 'threads:', d.text); } catch { /* storage blocked */ } },
       onProgress: (p) => setProgress(p.done ? null : p),
       onError: (m) => setError(`The speech model couldn’t load (${m}). Check your internet connection and try again.`),
       onWake: () => { setOpen(true); chime(); if (away()) tell('Listening…'); },
       onHeard: (t) => { setOpen(true); handleRef.current(t, { voice: true }); },
-      language: () => 'en', // English and Hinglish both transcribe well as English; Hindi commands come later
+      language: () => (langRef.current === 'in' ? 'hi' : 'en'),
     });
     ear.current = e;
-    e.hint(`Hey Agram. ${[...new Set(userList.filter((u) => u.active !== false).map((u) => u.name.split(' ')[0]))].slice(0, 40).join(', ')}.`);
+    e.configure({ hint: hintFor(userList), size: prefs.best ? 'small' : 'base' });
     e.start().catch((err) => {
       setError(err?.name === 'NotAllowedError' ? 'Allow the microphone to use “Hey Agram” (click the lock in the address bar).' : `The microphone couldn’t start: ${err?.message || err}`);
       update({ voice: false });
@@ -266,6 +278,16 @@ export default function Assistant({ startOpen = false }) {
           if (e.target.checked && !desktop && window.Notification?.permission === 'default') Notification.requestPermission().catch(() => {});
         }} /> “Hey Agram”, even while you’re in other apps</label>
         <label><input type="checkbox" checked={prefs.speak} onChange={(e) => update({ speak: e.target.checked })} /> Speak replies</label>
+        {prefs.voice && <>
+          <label className="aa-select">I speak
+            <select value={prefs.lang} onChange={(e) => update({ lang: e.target.value })}>
+              <option value="auto">{indianByDefault(team) ? 'Indian English, Hindi & Hinglish (auto)' : 'English (auto)'}</option>
+              <option value="in">Indian English, Hindi & Hinglish</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+          <label><input type="checkbox" checked={prefs.best} onChange={(e) => update({ best: e.target.checked })} /> Best accuracy (bigger voice model, about 250 MB; slower on older computers)</label>
+        </>}
         <small>Works while Agram is open, including minimised or in the tray{desktop ? '' : ' (keep this tab open)'}; replies also arrive as notifications. Speech is understood on this device. Nothing you say is recorded or sent anywhere. The first time, the voice model (about 80 MB) downloads once.</small>
       </footer>
     </section>}

@@ -69,3 +69,5 @@
 }
 /* Phones have their own header button (or the More menu); the desktop top-bar button stays out of the page title row. */
 @media (max-width: 820px) { .topbar .agram-orb { display: none; } }
+.aa-foot .aa-select { display: flex; align-items: center; gap: 8px; }
+.aa-foot .aa-select select { flex: 1; min-width: 0; min-height: 30px; border-radius: 8px; border: 1px solid var(--app-rule, var(--line)); background: var(--surface); color: var(--text); font: inherit; }

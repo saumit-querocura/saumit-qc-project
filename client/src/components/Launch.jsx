@@ -16,6 +16,12 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.20.1': [
+    ['bolt', 'Agram wakes up much faster: a small, quick model listens for “Hey Agram”, and your computer’s cores share the work'],
+    ['chat', 'It understands Indian accents, Hinglish and Hindi: “Kal shaam 5 baje Kavita ke saath call schedule karo”, “Siddharth ko message bhejo ki meeting saadhe chaar baje hai”, “Mujhe kal subah 9 baje bill bharna yaad dilana”'],
+    ['search', 'Indian names are heard right even when said fast or softly (“Vantesh” is Venkatesh), and “He Agram”, “Arey Agram” and “Oye Agram” wake it too'],
+    ['sparkle', 'Choose the language you speak in the assistant, and turn on “Best accuracy” for a larger model that’s even better with Hinglish'],
+  ],
   '2.20.0': [
     ['sparkle', 'Meet the Agram assistant: say “Hey Agram” (turn it on from the orb in the corner) or type to it. “Schedule a call at 6 with Udantika” sends the invite; “Remind me to pay rent tomorrow at 9”; “Send a message to Rohan” asks what to say, then sends it'],
     ['lock', 'Your voice is understood on your own device. Nothing you say is recorded or sent anywhere'],
