@@ -1,0 +1,104 @@
+# Deploy the Agram server to AWS (deploy/aws/agram.yaml) whenever main changes, or by hand from the Actions tab.
+# GitHub signs in to AWS on its own (OpenID Connect): no AWS keys are stored on GitHub.
+# Until the repository variables below exist, this workflow does nothing.
+#   AWS_DEPLOY_ROLE_ARN  AWS_INSTANCE_ID  AWS_ECR_REPOSITORY   (from the stack's Outputs)
+#   AGRAM_URL            optional, e.g. https://agram.querocura.com (checked after deploying)
+name: Deploy to AWS
+
+on:
+  push:
+    branches: [main]
+    paths: ['server/**', 'client/**', 'Dockerfile', '.github/workflows/deploy-aws.yml']
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+
+jobs:
+  test:
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+      - name: Server tests
+        working-directory: server
+        run: npm ci && npm test
+      - name: App unit tests
+        working-directory: client
+        run: |
+          npm ci
+          node --test tests/*.test.mjs
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-24.04-arm   # the AWS server is ARM (Graviton); build the image natively
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sign in to AWS (no stored keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: agram-deploy-${{ github.run_id }}
+
+      - name: Sign in to the image registry
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and publish the server image
+        env:
+          REPO: ${{ vars.AWS_ECR_REPOSITORY }}
+          TAG: ${{ github.sha }}
+        run: |
+          docker build --pull -t "$REPO:$TAG" -t "$REPO:latest" .
+          docker push "$REPO:$TAG"
+          docker push "$REPO:latest"
+
+      - name: Switch the server to the new image (goes back by itself if it doesn't start)
+        env:
+          INSTANCE: ${{ vars.AWS_INSTANCE_ID }}
+          TAG: ${{ github.sha }}
+        run: |
+          id=$(aws ssm send-command --instance-ids "$INSTANCE" --document-name AWS-RunShellScript \
+            --comment "Agram ${TAG:0:12}" --timeout-seconds 900 \
+            --parameters "commands=[\"/usr/local/bin/agram-deploy $TAG\"]" \
+            --query Command.CommandId --output text)
+          echo "Command $id"
+          for _ in $(seq 1 120); do
+            sleep 5
+            status=$(aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE" --query Status --output text 2>/dev/null || echo Pending)
+            case "$status" in Pending|InProgress|Delayed) continue ;; *) break ;; esac
+          done
+          aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE" --query StandardOutputContent --output text
+          aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE" --query StandardErrorContent --output text >&2
+          echo "Result: $status"
+          [ "$status" = "Success" ]
+
+      - name: Check it from the internet
+        if: vars.AGRAM_URL != ''
+        env:
+          URL: ${{ vars.AGRAM_URL }}
+        run: |
+          want=$(node -p "require('./server/package.json').version")
+          for _ in $(seq 1 20); do
+            got=$(curl -fsS -m 10 "$URL/api/health" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).version)}catch{console.log('')}})" || true)
+            [ "$got" = "$want" ] && { echo "Live: $URL is on $got"; exit 0; }
+            sleep 6
+          done
+          echo "::error::$URL does not answer with version $want (got '$got')"; exit 1

@@ -7,18 +7,44 @@
 //   QC_S3_KEY_ID / QC_S3_SECRET                               (an application key limited to that bucket)
 //   QC_BACKUP_KEY    a long passphrase (keep it in a password manager: without it the copies cannot be opened)
 //
+// On AWS, leave out the key: set QC_S3_AWS_ROLE=1 and the server uses its own short-lived credentials from the
+// machine's IAM role (nothing secret stored anywhere). QC_S3_ENDPOINT then defaults to the region's S3 address.
+//
 // Each copy goes to a fixed "day slot" (day number modulo QC_BACKUP_KEEP), so the bucket always holds the
 // last N days and old copies are replaced without listing or extra deletes.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 
 const env = (k) => (process.env[k] || '').trim();
-const cfg = () => ({
-  endpoint: env('QC_S3_ENDPOINT').replace(/\/+$/, ''), bucket: env('QC_S3_BUCKET'), region: env('QC_S3_REGION') || 'us-east-1',
-  keyId: env('QC_S3_KEY_ID'), secret: env('QC_S3_SECRET'), pass: env('QC_BACKUP_KEY'),
-});
+const useRole = () => /^(1|true|yes)$/i.test(env('QC_S3_AWS_ROLE'));
+const cfg = () => {
+  const region = env('QC_S3_REGION') || 'us-east-1';
+  return {
+    endpoint: (env('QC_S3_ENDPOINT') || (useRole() ? `https://s3.${region}.amazonaws.com` : '')).replace(/\/+$/, ''), bucket: env('QC_S3_BUCKET'), region,
+    keyId: env('QC_S3_KEY_ID'), secret: env('QC_S3_SECRET'), pass: env('QC_BACKUP_KEY'), role: useRole(),
+  };
+};
 export const KEEP = Number(process.env.QC_BACKUP_KEEP || 14);
-export const offsiteConfigured = () => { const c = cfg(); return !!(c.endpoint && c.bucket && c.keyId && c.secret); };
+export const offsiteConfigured = () => { const c = cfg(); return !!(c.endpoint && c.bucket && (c.role || (c.keyId && c.secret))); };
+
+// ---- the machine's own AWS credentials (EC2 instance role, via the metadata service, IMDSv2) ----------------
+const IMDS = process.env.QC_IMDS_URL || 'http://169.254.169.254';
+let roleCreds = null;
+/** Short-lived keys from the instance's IAM role, refreshed five minutes before they expire. */
+export async function instanceCredentials({ now = Date.now(), fetcher = fetch } = {}) {
+  if (roleCreds && new Date(roleCreds.Expiration).getTime() - now > 5 * 60e3) return roleCreds;
+  const t = AbortSignal.timeout(3000);
+  const token = await (await fetcher(`${IMDS}/latest/api/token`, { method: 'PUT', headers: { 'X-aws-ec2-metadata-token-ttl-seconds': '21600' }, signal: t })).text();
+  const h = { 'X-aws-ec2-metadata-token': token };
+  const base = `${IMDS}/latest/meta-data/iam/security-credentials/`;
+  const role = (await (await fetcher(base, { headers: h, signal: AbortSignal.timeout(3000) })).text()).split('\n')[0].trim();
+  if (!role) throw new Error('This machine has no IAM role for backups');
+  const c = await (await fetcher(base + role, { headers: h, signal: AbortSignal.timeout(3000) })).json();
+  if (!c.AccessKeyId || !c.SecretAccessKey) throw new Error('The machine role returned no credentials');
+  roleCreds = c;
+  return c;
+}
+export const _resetInstanceCredentials = () => { roleCreds = null; };
 /** What is missing (for the status page and startup log). Never reveals values. */
 export function offsiteProblems() {
   const c = cfg();
@@ -76,7 +102,9 @@ export function signV4({ method, host, path, query = '', headers = {}, payloadHa
 async function s3(method, key, body = Buffer.alloc(0)) {
   const c = cfg();
   const url = new URL(`${c.endpoint}/${c.bucket}/${key}`);
-  const h = signV4({ method, host: url.host, path: url.pathname, payloadHash: sha256(body), region: c.region, keyId: c.keyId, secret: c.secret });
+  let keyId = c.keyId, secret = c.secret, extra = {};
+  if (c.role) { const r = await instanceCredentials(); keyId = r.AccessKeyId; secret = r.SecretAccessKey; if (r.Token) extra = { 'x-amz-security-token': r.Token }; }
+  const h = signV4({ method, host: url.host, path: url.pathname, headers: extra, payloadHash: sha256(body), region: c.region, keyId, secret });
   delete h.host; delete h.signature;
   const res = await fetch(url, { method, headers: h, body: method === 'PUT' ? body : undefined, signal: AbortSignal.timeout(180e3) });
   if (!res.ok && !(method === 'DELETE' && res.status === 404)) {

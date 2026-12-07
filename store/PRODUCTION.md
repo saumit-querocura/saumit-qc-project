@@ -6,9 +6,9 @@ What Agram needs before many teams rely on it. **Done** items are built into the
 
 | | Item | Status |
 |---|---|---|
-| Done | `fly.toml` now uses the **Mumbai** region (`bom`), so Indian teams' data stays in India and pages load fast. | ✅ new |
-| You | **Where the server runs.** Today it runs on the laptop (Tailscale address). For the public Store app it should run in the cloud (`fly.toml` is ready; about US$2–5 a month, the same for 1 or 1,000 teams). Cloud hosts, Fly.io included, normally ask for a payment card, so someone with a company card has to create the account. Until then, keep the laptop on and Agram running. | Waiting |
-| You | **A domain**, for example `app.querocura.com`, pointed at the server (`fly certs add app.querocura.com`). | Waiting |
+| Done | **AWS, Mumbai** (`ap-south-1`): the whole setup is in `deploy/aws/agram.yaml`, with daily disk snapshots, encrypted off-site copies to S3, alarms by email, automatic recovery, logs and deploys from GitHub. Indian teams' data stays in India. | ✅ new |
+| You | **Where the server runs.** Agram runs on AWS at `agram.querocura.com` (one machine for every team). Follow `deploy/aws/README.md`: create the AWS account, build the stack, connect GitHub, then move the data. | In progress |
+| You | **The domain**: point the `agram.querocura.com` A record at the AWS Elastic IP (`deploy/aws/README.md` §6). HTTPS is then automatic. | Waiting |
 | Done | Health check (`/api/health`), automatic restart, safe shutdown, gzip, caching, HTTPS-only cookies and headers. | ✅ |
 | Done | Security headers: Content Security Policy (only Agram's own scripts can run), no framing, HSTS, nosniff. | ✅ |
 | Done | Rate limits on sign-in, sign-up, password reset and invites; fair-use limit on the API; file-storage quota per team. | ✅ |
@@ -25,7 +25,8 @@ The server lists anything missing in its log at start-up (`[setup] … not ready
 | `QC_S3_ENDPOINT`, `QC_S3_BUCKET`, `QC_S3_REGION`, `QC_S3_KEY_ID`, `QC_S3_SECRET`, `QC_BACKUP_KEY` | Encrypted off-site backups | §3 below |
 | `QC_OPS_TOKEN` | Your private status page | §4 below |
 | `QC_DATA_KEY` | The key that encrypts uploaded files and two-step secrets. **Set it as a secret and keep a copy in your password manager**: without it, uploaded files can't be opened. If it isn't set, the server makes one in `<data>/.data-key`. | §5 below |
-| `QC_TRUST_PROXY=1` | Already set in `fly.toml` | – |
+| `ANTHROPIC_API_KEY` | Optional. Smarter understanding for the Agram assistant: when it isn't sure what someone meant, the words (never audio) go to Claude, which rewrites them as commands the app carries out. Paid per use (Claude API). Set `QC_ASSISTANT_AI=off` to turn it off again. | `store/SETUP.md` §3 |
+| `QC_TRUST_PROXY=1` | Already set on the AWS server | – |
 | `QC_LANDING=off` | Optional. The website (`client/public/home.html`) shows at the front page of any public address (a domain name such as `agram.querocura.com`); the app is at `/app`. On the office network (IP addresses, computer names, `.local`) `/` stays the app. Set this to show the app at `/` everywhere. | – |
 
 ## 3. Backups
@@ -42,7 +43,7 @@ The server lists anything missing in its log at start-up (`[setup] … not ready
 1. Create an account at backblaze.com and choose B2 Cloud Storage. It has a free allowance (check the current amount at sign-up). Create a **private** bucket, e.g. `xfactor-backups`.
 2. Under **Application Keys**, add a key limited to that bucket with read and write access. Note the *keyID*, *applicationKey* and the bucket's *Endpoint* (like `s3.us-west-004.backblazeb2.com`).
 3. Make a long passphrase (6+ random words) and **save it in a password manager**. Without it, nobody (including us) can open the copies.
-4. Set the settings (cloud: `fly secrets set …`; laptop: `setx …`, then fully quit and reopen Agram):
+4. Set the settings (AWS: Parameter Store, `/agram/secrets/NAME`, see `deploy/aws/README.md` §4; an office host computer: `setx …`, then fully quit and reopen Agram):
    ```
    QC_S3_ENDPOINT=https://s3.us-west-004.backblazeb2.com
    QC_S3_REGION=us-west-004

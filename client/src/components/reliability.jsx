@@ -381,7 +381,7 @@ function PublicAddressCheck() {
         {res === 'other' && <span className="tag danger">Points to a different team</span>}
         <button className="btn ghost sm" onClick={check}>Check again</button>
       </div>
-      {res === 'down' && <span className="hint">Colleagues outside your network can't connect yet. Make sure Tailscale is running on this computer and Funnel is on (in an administrator Command Prompt: "C:\\Program Files\\Tailscale\\tailscale.exe" funnel --bg 4300).</span>}
+      {res === 'down' && <span className="hint">Colleagues outside your network can't connect yet. Check that this computer is switched on, connected to the internet, and published at this address.</span>}
     </div>
   );
 }

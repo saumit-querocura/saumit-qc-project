@@ -63,7 +63,7 @@ Cloudflare → **querocura.com → DNS → Records → Add record**:
 
 ## 5. Log in to the server (5 min)
 
-On your Windows laptop, open **PowerShell** and run these lines (fixes the key's permissions, which SSH insists on):
+On your Windows computer, open **PowerShell** and run these lines (fixes the key's permissions, which SSH insists on):
 ```
 icacls "$env:USERPROFILE\.ssh\agram-relay.key" /inheritance:r
 icacls "$env:USERPROFILE\.ssh\agram-relay.key" /grant:r "$($env:USERNAME):R"
@@ -85,7 +85,7 @@ step 4 isn't there yet, or is still orange).
 
 ## 7. Connect Agram to it (2 min)
 
-1. On the laptop running Agram, open **Command Prompt** and paste the two `setx` lines from step 6.
+1. On the computer running the Agram server, open **Command Prompt** and paste the two `setx` lines from step 6.
 2. Remove Metered so it stops using your balance (optional but recommended):
    ```
    reg delete HKCU\Environment /v QC_METERED_KEY /f
