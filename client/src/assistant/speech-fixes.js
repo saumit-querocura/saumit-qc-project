@@ -38,6 +38,23 @@ export function normalizeSpeech(input, { isExact = () => false } = {}) {
   // "schedule tomorrow with Kavya at 6" — a call.
   s = s.replace(/^schedule\s+(?!(?:a|an|the|my|our)\b|(?:call|meeting|sync|review|demo|interview|standup|lunch|coffee)\b)(?=.*\bwith\b)/i, 'schedule a call ');
   s = s.replace(/^(?:but|bat|vat|wat|bhat|bartid?)\s+did\s+i\.?\s+miss\b/i, 'What did I miss');
+  // Times said in words, or written run together: "at six", "half past four", "at 430", "10-30 am".
+  const N = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+  const NW = Object.keys(N).join('|');
+  s = s.replace(new RegExp(`\\bhalf\\s+past\\s+(${NW}|\\d{1,2})\\b`, 'gi'), (_, h) => `${N[h.toLowerCase()] ?? h}:30`)
+    .replace(new RegExp(`\\bquarter\\s+past\\s+(${NW}|\\d{1,2})\\b`, 'gi'), (_, h) => `${N[h.toLowerCase()] ?? h}:15`)
+    .replace(new RegExp(`\\bquarter\\s+to\\s+(${NW}|\\d{1,2})\\b`, 'gi'), (_, h) => `${(N[h.toLowerCase()] ?? Number(h)) - 1}:45`)
+    .replace(new RegExp(`\\b(at|by|to|till|until|from|around|after|before)\\s+(${NW})(?:\\s+(thirty|fifteen|forty[- ]five|o'?\\s?clock))?\\b`, 'gi'),
+      (_, w, h, m) => `${w} ${N[h.toLowerCase()]}${m ? { thirty: ':30', fifteen: ':15' }[m.toLowerCase()] || (/forty/i.test(m) ? ':45' : '') : ''}`)
+    .replace(/\b(at|by|to|till|until|from)\s+([1-9]|1[0-2])[-.\s]?([0-5]\d)\b(?!\s*(?:minutes|mins|hours|days))/gi, '$1 $2:$3')
+    .replace(/\b([1-9]|1[0-2])-([0-5]\d)\s*(am|pm)\b/gi, '$1:$2 $3');
+  // Small slips: "a meet with" (meeting), "add a test" (task), "send a reminder" (set), a dropped "Send a message".
+  s = s.replace(/\b(a|the)\s+meet(?:-?in)?\b(?=\s+(?:with|on|at|tomorrow|today|next|for)\b)/gi, '$1 meeting')
+    .replace(/^add\s+(?:a|the)\s+(?:test|taft|tusk|tax|desk|tas|tusks?)\b/i, 'Add a task')
+    .replace(/^send\s+(?:a|the)\s+reminder\b/i, 'Set a reminder')
+    .replace(/^(?:council|cancer|kansal|consul)\s+(?=the\s|my\s)/i, 'Cancel ')
+    .replace(/^marks?\s+(?:and\s+|an\s+|in\s+)?(.+?)\s+(?:is|as|are|has been)\s+done\b/i, 'Mark $1 as done')
+    .replace(/^(?:[Tt]o\s+)?(\p{Lu}[\p{L}]+)(?:'s)?,?\s+saying\s+/u, 'Send a message to $1 saying ');
   return s.replace(/\s+/g, ' ').trim();
 }
 

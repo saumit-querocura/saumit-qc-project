@@ -11,30 +11,76 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, onTim
   let mode = 'off'; // off | waiting (for "Hey Agram") | listening (to a request) | busy | muted
   let ready = false, mainReady = false, seq = 0, awakeUntil = 0, hint = '';
   const pending = new Map();
-  const set = (m) => { mode = m; onState?.(m); };
+  const set = (m) => { if (m !== mode) since = Date.now(); mode = m; onState?.(m); };
+  let since = Date.now();
 
+  // ---- the speech engine (a worker). If it crashes, hangs or can't download its model, it's restarted and
+  // whatever was waiting gets an empty answer, so listening never stops for good. -----------------------------
+  let config = { hint: '', size: 'base' }, retryIn = 5000, retryTimer = null;
   function startWorker() {
     if (worker) return;
     worker = new Worker(new URL('./stt.worker.js', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       if (data.type === 'progress') onProgress?.(data);
-      if (data.type === 'ready') { if (data.which === 'wake') ready = true; else mainReady = true; if (ready && mainReady) onProgress?.({ done: true }); }
-      if (data.type === 'error') onError?.(data.message);
-      if (data.type === 'heard') { onTiming?.(data); pending.get(data.id)?.(tidyTranscript(data.text, hint)); pending.delete(data.id); }
+      if (data.type === 'ready') {
+        if (data.which === 'wake') ready = true; else mainReady = true;
+        if (ready && mainReady) { retryIn = 5000; onProgress?.({ done: true }); }
+      }
+      if (data.type === 'error') { onError?.(data.message); scheduleReload(); }
+      if (data.type === 'heard') settle(data.id, data.error ? '' : tidyTranscript(data.text, hint), data);
     };
+    worker.onerror = (e) => { e.preventDefault?.(); restartWorker(); };
+    worker.postMessage({ type: 'config', hint: config.hint, size: config.size });
     worker.postMessage({ type: 'load' });
   }
+  function settle(id, text, data) {
+    const p = pending.get(id);
+    if (!p) return;
+    clearTimeout(p.timer); pending.delete(id);
+    if (data) onTiming?.(data);
+    p.resolve(text);
+  }
+  function restartWorker() {
+    try { worker?.terminate(); } catch { /* already gone */ }
+    worker = null; ready = false; mainReady = false;
+    const waiting = [...pending.entries()];
+    if (mode !== 'off') startWorker();
+    // What was being heard when the engine stopped is heard again once (not lost); a second failure gives up.
+    for (const [id, p] of waiting) {
+      clearTimeout(p.timer);
+      if (p.retried || mode === 'off' || !worker) { settle(id, ''); continue; }
+      p.retried = true;
+      p.timer = setTimeout(() => { if (pending.has(id)) restartWorker(); }, 5 * 60_000);
+      const again = p.audio.slice();
+      worker.postMessage({ type: 'hear', id, kind: p.kind, audio: again }, [again.buffer]);
+    }
+  }
+  // A model that couldn't download is tried again: after 5 s, 15 s, 45 s… and as soon as the internet is back.
+  function scheduleReload() {
+    if (retryTimer || mode === 'off') return;
+    retryTimer = setTimeout(() => { retryTimer = null; if (mode !== 'off' && !(ready && mainReady)) worker?.postMessage({ type: 'load' }); }, retryIn);
+    retryIn = Math.min(retryIn * 3, 5 * 60_000);
+  }
+  const onOnline = () => { if (mode !== 'off' && !(ready && mainReady)) { clearTimeout(retryTimer); retryTimer = null; worker?.postMessage({ type: 'load' }); } };
   // kind: 'wake' (quick check for "Hey Agram") or 'request' (the full sentence, with teammates' names as a hint).
+  // A hearing that takes far too long (a stuck engine) gives up and restarts the engine.
   const transcribe = (audio, kind = 'request') => new Promise((resolve) => {
-    const id = ++seq; pending.set(id, resolve);
-    const copy = kind === 'wake' ? audio.slice(0, RATE * 4) : audio; // the wake words are at the start
+    startWorker();
+    const id = ++seq;
+    const limit = (kind === 'wake' ? ready : mainReady) ? 30_000 : 5 * 60_000; // first use waits for the download
+    const timer = setTimeout(() => { if (pending.has(id)) restartWorker(); }, limit);
+    const keep = kind === 'wake' ? audio.slice(0, RATE * 4) : audio.slice(); // the wake words are at the start
+    pending.set(id, { resolve, timer, kind, audio: keep });
+    const copy = keep.slice();
     worker.postMessage({ type: 'hear', id, kind, audio: copy }, [copy.buffer]);
   });
 
   // ---- voice activity: an adaptive noise floor, speech when a frame is clearly louder than the room ----------
   let noise = 0.004, speaking = false, quiet = 0, voiced = 0;
   let chunks = [], pre = [];
+  let lastFrame = 0;
   function frame(f) {
+    lastFrame = Date.now();
     let e = 0; for (let i = 0; i < f.length; i++) e += f[i] * f[i];
     const rms = Math.sqrt(e / f.length);
     const loud = rms > Math.max(0.01, noise * 3.2);
@@ -111,9 +157,7 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, onTim
 
   // ScriptProcessor keeps this to one file (an AudioWorklet would need its own module); 4096 samples ≈ 256 ms.
   let carry = new Float32Array(0);
-  async function start() {
-    if (mode !== 'off') return;
-    startWorker();
+  async function openMic() {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     ctx = new AudioContext({ sampleRate: RATE });
     source = ctx.createMediaStreamSource(stream);
@@ -125,11 +169,57 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, onTim
       carry = all.slice(i);
     };
     source.connect(node); node.connect(ctx.destination);
-    set('waiting');
+    // The microphone was unplugged, switched or taken away: open it again.
+    for (const t of stream.getAudioTracks()) t.onended = () => reopen('the microphone stopped');
+    ctx.onstatechange = () => { if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); };
+    lastFrame = Date.now();
   }
+  function closeMic() {
+    try { node?.disconnect(); source?.disconnect(); } catch { /* already disconnected */ }
+    ctx?.close().catch(() => {}); stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
+    node = source = ctx = stream = null; speaking = false; chunks = []; carry = new Float32Array(0);
+  }
+  let reopening = false;
+  async function reopen(why) {
+    if (reopening || mode === 'off') return;
+    reopening = true;
+    closeMic();
+    for (let attempt = 0; attempt < 6 && mode !== 'off'; attempt++) {
+      try { await openMic(); reopening = false; return; } catch { await new Promise((r) => setTimeout(r, 1000 * (attempt + 1))); }
+    }
+    reopening = false;
+    if (mode !== 'off') onError?.(`Agram can’t hear the microphone (${why}). Check it’s connected, then turn “Hey Agram” off and on.`);
+  }
+  // Every few seconds: is sound still arriving, and is Agram stuck? Both put right without anyone noticing.
+  let watchdog = null;
+  function check() {
+    if (mode === 'off') return;
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (!reopening && Date.now() - lastFrame > 6000) reopen('no sound was arriving');
+    else if (!reopening && stream && stream.getAudioTracks().every((t) => t.readyState === 'ended')) reopen('the microphone stopped');
+    // Busy or muted for over a minute means something never finished: go back to listening.
+    if ((mode === 'busy' || mode === 'muted') && Date.now() - since > 60_000) { awakeUntil = 0; set('waiting'); }
+  }
+  const wake = () => { if (mode !== 'off') { if (ctx?.state === 'suspended') ctx.resume().catch(() => {}); check(); } };
+  async function start() {
+    if (mode !== 'off') return;
+    startWorker();
+    await openMic();
+    set('waiting');
+    clearInterval(watchdog); watchdog = setInterval(check, 3000);
+    navigator.mediaDevices.addEventListener?.('devicechange', onDevices);
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', wake); window.addEventListener('focus', wake);
+  }
+  // A headset plugged in or out: follow the system's default microphone.
+  let deviceTimer = null;
+  function onDevices() { clearTimeout(deviceTimer); deviceTimer = setTimeout(() => { if (mode !== 'off' && !speaking) reopen('the microphone changed'); }, 800); }
   function stop() {
-    node?.disconnect(); source?.disconnect(); ctx?.close().catch(() => {}); stream?.getTracks().forEach((t) => t.stop());
-    node = source = ctx = stream = null; speaking = false; chunks = []; set('off');
+    clearInterval(watchdog); watchdog = null; clearTimeout(retryTimer); retryTimer = null;
+    navigator.mediaDevices.removeEventListener?.('devicechange', onDevices);
+    window.removeEventListener('online', onOnline);
+    document.removeEventListener('visibilitychange', wake); window.removeEventListener('focus', wake);
+    closeMic(); queue.length = 0; set('off');
   }
   /** Listen to the next thing said, without the wake words (after a question, or the mic button). */
   function listen(seconds = 8) {
@@ -142,9 +232,18 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, onTim
   return {
     start, stop, listen, preload: startWorker,
     /** Words Whisper should expect (the wake words and teammates' names) and the model size for requests. */
-    configure: ({ hint: h, size }) => { if (h != null) hint = h; startWorker(); worker.postMessage({ type: 'config', hint: h, size }); },
+    configure: ({ hint: h, size }) => {
+      if (h != null) { hint = h; config.hint = h; }
+      if (size) config.size = size;
+      startWorker(); worker.postMessage({ type: 'config', hint: h, size });
+    },
     idle: () => { if (mode !== 'off') { awakeUntil = 0; set('waiting'); } },
     mute: (on) => { if (mode === 'off') return; set(on ? 'muted' : 'waiting'); if (on) { speaking = false; chunks = []; } },
     get mode() { return mode; }, get ready() { return ready; },
+    /** How listening is going, for checks: mode, models ready, and how long since sound last arrived. */
+    get health() { return { mode, ready, mainReady, silentFor: Date.now() - lastFrame, queued: queue.length, hearing: pending.size, mic: stream ? stream.getAudioTracks().map((t) => t.readyState).join(',') : 'none' }; },
+    /** For tests: restart the engine as if it had crashed, or cut the microphone as if it were unplugged. */
+    _crash: restartWorker,
+    _dropMic: () => { stream?.getTracks().forEach((t) => t.stop()); },
   };
 }

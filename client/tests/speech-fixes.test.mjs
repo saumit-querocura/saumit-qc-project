@@ -63,3 +63,26 @@ test('as the browser heard it: capitals, plurals and "the"', () => {
   assert.match(say('Send the messages to Aditya').say, /What’s the message for Aditya/);
   assert.match(say('schedule a, Siddharth at 4').say + (say('schedule a, Siddharth at 4').action?.event?.title || ''), /Siddharth/);
 });
+
+test('names the speech model split or glued are put back together, ordinary words are left alone', async () => {
+  const { repairNames } = await import('../src/assistant/brain.js');
+  const team = [...users, { id: 20, name: 'Meera Iyer' }, { id: 21, name: 'Rohan Gupta' }];
+  const fix = (t) => repairNames(t, team, users[0]);
+  assert.equal(fix('Schedule a call with you dantika tomorrow at 6 pm'), 'Schedule a call with Udantika tomorrow at 6 pm');
+  assert.equal(fix('Send a message to sit earth saying hi'), 'Send a message to Siddharth saying hi');
+  assert.equal(fix('Ask an Ananya to prepare the deck'), 'Ask Ananya to prepare the deck');
+  assert.equal(fix('Set up a call with VenkatesHat4'), 'Set up a call with Venkatesh at 4');
+  for (const t of ['Send a message to everyone saying hi', 'Schedule a call with the team at 4', 'Remind me to call the bank at 5',
+    'Ask the vendor to send the quote', 'Add a task to book flights for the Mumbai trip', 'Tell them that the office is closed']) assert.equal(fix(t), t, t);
+});
+
+test('times in words and run together, and small slips', () => {
+  const r = say('Hey Agram remind me to water the plants at six'.replace(/^Hey Agram /, ''));
+  assert.equal(r.action?.time, '18:00');
+  assert.equal(say('Send a message to Siddharth saying the meeting is at 430').state?.action?.body, 'The meeting is at 4:30');
+  assert.equal(say('Schedule a call with Kavita at half past four').action?.event?.starts_at, '2026-12-07T16:30');
+  assert.equal(say('Schedule a meet with Kavita tomorrow at 11 am').action?.event?.starts_at, '2026-12-08T11:00');
+  assert.equal(say('Add a test to review the pricing page by Thursday').action?.task?.due_date, '2026-12-10');
+  assert.equal(say('Send a reminder for the dentist tomorrow at 11 am').action?.type, 'reminder');
+  assert.equal(say('To Aditya saying I will be late').state?.action?.to?.user?.id, byName('Aditya'));
+});

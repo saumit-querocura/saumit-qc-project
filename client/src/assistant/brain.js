@@ -8,7 +8,7 @@ import { normalizeSpeech } from './speech-fixes.js';
 
 // ---- names heard by a speech model: "Utantica" is Udantika, "Cavia" is Kavya ------------------------------
 const sound = (w) => String(w || '').toLowerCase().normalize('NFKD').replace(/[^a-z]/g, '')
-  .replace(/ph/g, 'f').replace(/[cq]/g, 'k').replace(/[dt]+/g, 't').replace(/[bp]+/g, 'p').replace(/[vw]+/g, 'v')
+  .replace(/ph/g, 'f').replace(/c(?=[eiy])/g, 's').replace(/[cq]/g, 'k').replace(/[dt]+/g, 't').replace(/[bp]+/g, 'p').replace(/[vw]+/g, 'v')
   .replace(/[sz]+/g, 's').replace(/[gj]+/g, 'g').replace(/y/g, 'i').replace(/(?<=[^aeiou])h/g, '').replace(/(.)\1+/g, '$1');
 function distance(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
@@ -122,7 +122,17 @@ function bareHour(text) {
   return { time: `${pad2(h)}:${m[2] || '00'}`, text: m[0] };
 }
 function fillBareTime(date, time, text, now) {
-  if (time) return { date, time };
+  if (time) {
+    // "at 4:30" with no am/pm during the working day means the afternoon, as a bare "at 4" does.
+    const m = text.match(/\b(?:at|by|to|from|till|until)\s+([1-7]):([0-5]\d)\b(?!\s*(?:a\.?m|p\.?m|in the morning))/i);
+    if (!m || time !== `0${m[1]}:${m[2]}`) return { date, time };
+    const pm = `${pad2(Number(m[1]) + 12)}:${m[2]}`;
+    const n = new Date(now), today = `${n.getFullYear()}-${pad2(n.getMonth() + 1)}-${pad2(n.getDate())}`;
+    const named = /\b(?:tomorrow|today|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next|on\s+\d|\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i.test(text);
+    // The morning time had already gone, so it was put on tomorrow; this afternoon it still is today.
+    const day = !named && `${pad2(n.getHours())}:${pad2(n.getMinutes())}` < pm ? today : date;
+    return { date: day, time: pm };
+  }
   const b = bareHour(text);
   if (!b) return { date, time };
   if (date) return { date, time: b.time };
@@ -154,11 +164,63 @@ export const HELP = 'You can say things like: “Remind me to call the bank at 5
  * respond(text, state, ctx) → { say, state, action? }
  * ctx: { users, me, conversations, tasks, now }. state carries a half-finished request between turns.
  */
+// Names a speech model split or glued: "with you dantika" (Udantika), "Ask an Anya" (Ananya), "to sit earth"
+// (Siddharth), "with VenkatesHat4" (Venkatesh at 4). After a word that's followed by a name ("with", "to",
+// "ask"…), up to four words are tried together and compared by sound with the team's first names.
+const BEFORE_NAME = /^(?:with|to|ask|tell|and|&|message|text|ping|from|invite|cc|for|assign|remind)$/i;
+const NOT_NAME = /^(?:the|a|an|my|our|me|us|everyone|team|all|at|on|by|in|for|from|to|tomorrow|today|tonight|next|this|saying|that|about|regarding|and|or|is|was|be|do|call|meeting|task|message|\d.*)$/i;
+export function repairNames(text, users = [], me = null) {
+  const people = users.filter((u) => u.active !== false && u.id !== me?.id).map((u) => ({ u, first: u.name.split(/\s+/)[0], full: u.name.replace(/\s+/g, '') }));
+  if (!people.length) return text;
+  const words = String(text).split(/\s+/);
+  const bare = (w) => w.replace(/[^\p{L}\d:]/gu, '');
+  const best = (heard) => {
+    let top = null;
+    // Names starting with an "oo" sound are often written "you…": "you dantika" is Udantika.
+    const variants = [heard, heard.replace(/^you/i, 'u')];
+    for (const p of people) {
+      const sc = Math.max(...variants.map((h) => Math.max(likeness(h, p.first), likeness(h, p.full) - 0.02)));
+      if (!top || sc > top.sc) top = { p, sc };
+    }
+    return top;
+  };
+  for (let i = 1; i < words.length; i++) {
+    if (!BEFORE_NAME.test(bare(words[i - 1])) && !/,$/.test(words[i - 1])) continue;
+    if (!bare(words[i]) || people.some((p) => bare(words[i]).toLowerCase() === p.first.toLowerCase())) continue;
+    // A name glued to "at 4": "VenkatesHat4", "Venkateshet", "Venkateshad".
+    const glued = bare(words[i]).match(/^(\p{L}{3,}?)(?:h?[ae][td])(\d{1,2}(?::\d{2})?)?$/iu);
+    if (glued) {
+      const g = best(glued[1]);
+      const whole = best(bare(words[i]));
+      if (g && g.sc >= 0.85 && g.sc > (whole?.sc || 0) + 0.05) { words[i] = `${g.p.first} at${glued[2] ? ` ${glued[2]}` : ''}`; continue; }
+    }
+    // "Ask an Ananya": a stray article before a name.
+    if (/^(?:a|an|the)$/i.test(bare(words[i])) && words[i + 1]) {
+      const nx = best(bare(words[i + 1]));
+      if (nx && nx.sc >= 0.8) { words.splice(i, 1); }
+    }
+    let pick = null;
+    for (let n = 1; n <= 4 && i + n <= words.length; n++) {
+      const span = words.slice(i, i + n).map(bare);
+      if (span.some((w, k) => !w || (k > 0 && NOT_NAME.test(w)) || (k === 0 && NOT_NAME.test(w) && !/^(?:an|a)$/i.test(w)))) break;
+      const b = best(span.join(''));
+      if (b && b.sc >= (n === 1 ? 0.8 : 0.84) && (!pick || b.sc > pick.sc)) pick = { ...b, n };
+    }
+    // Only a real improvement: a single word that already matches is left for the usual matching.
+    if (pick && pick.n > 1) {
+      const trail = words[i + pick.n - 1].match(/[,.;:!?]+$/)?.[0] || '';
+      words.splice(i, pick.n, pick.p.first + trail);
+    }
+  }
+  return words.join(' ');
+}
+
 export function respond(input, state = null, ctx) {
   const { users = [], me, conversations = [], tasks = [], now = new Date() } = ctx;
   // Speech models write "5 p.m."; the trailing full stop would otherwise be lost and "p.m" misread.
   // Common mishearings put right; a dictated message body is kept exactly as said.
   if (!(state && state.need === 'body')) input = normalizeSpeech(input, { isExact: (w) => users.some((u) => u.name.split(/\s+/).some((p) => p.toLowerCase() === w.toLowerCase())) });
+  if (!(state && state.need === 'body')) input = repairNames(input, users, me);
   const text = clean(String(input || '').replace(/\b(\d{1,2}(?::\d{2})?)\s*([ap])\.\s?m\.?/gi, '$1 $2m')).replace(/^(?:ok(?:ay)?|so|um+|uh+|please)[,\s]+/i, '');
   if (!text) return { say: state ? state.ask : 'I’m listening.', state };
   if (NO.test(text) && (state || /^(?:cancel|stop|never ?mind|forget it)$/i.test(text))) return { say: 'Okay, cancelled.', state: null };
@@ -334,6 +396,11 @@ export function respond(input, state = null, ctx) {
       found = keys.length ? open.filter((t) => keys.every((k) => t.title.toLowerCase().includes(k))).slice(0, 3) : [];
     }
     if (!found.length) found = open.map((t) => ({ t, s: likeness(want, t.title) })).filter((x) => x.s > 0.55).sort((a, b) => b.s - a.s).slice(0, 3).map((x) => x.t);
+    // Every important word sounds like a word in the title: "the inverse" is "Send the invoice".
+    if (!found.length) {
+      const keys = want.toLowerCase().split(/\s+/).filter((w) => w.length > 3 && !/^(?:task|that|this|done)$/.test(w));
+      if (keys.length) found = open.filter((t) => keys.every((k) => t.title.toLowerCase().split(/\s+/).some((w) => likeness(k, w) >= 0.7))).slice(0, 3);
+    }
     const mine = found.filter((t) => t.assignee_ids?.includes(me?.id));
     const pick = mine.length === 1 ? mine : found;
     if (!pick.length) return { say: `I couldn’t find an open task called “${want}”.`, state: null };

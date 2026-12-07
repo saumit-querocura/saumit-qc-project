@@ -248,12 +248,21 @@ export default function Assistant({ startOpen = false }) {
       onState: setMode,
       // For checking speed: localStorage "qc.voiceDebug" = "1" logs how long each hearing took.
       onTiming: (d) => { try { if (localStorage.getItem('qc.voiceDebug') === '1') console.info('[agram] heard', d.ms, 'ms', d.threads, 'threads:', d.text); } catch { /* storage blocked */ } },
-      onProgress: (p) => setProgress(p.done ? null : p),
-      onError: (m) => setError(`The speech model couldn’t load (${m}). Check your internet connection and try again.`),
+      onProgress: (p) => { setProgress(p.done ? null : p); if (p.done) setError(''); },
+      onError: (m) => setError(/^Agram/.test(m) ? m : `The voice model couldn’t download (${m}). Agram will keep trying by itself.`),
       onWake: () => { setOpen(true); chime(); if (away()) tell('Listening…'); },
-      onHeard: (t) => { setOpen(true); handleRef.current(t, { voice: true }); },
+      // Whatever goes wrong while handling a request, Agram says so and goes back to listening.
+      onHeard: (t) => {
+        setOpen(true);
+        Promise.resolve().then(() => handleRef.current(t, { voice: true })).catch(() => {
+          state.current = null; queue.current = [];
+          add('agram', 'Sorry, something went wrong there. Please say that again.');
+          ear.current?.idle();
+        });
+      },
     });
     ear.current = e;
+    try { if (localStorage.getItem('qc.voiceDebug') === '1') window.__agramEar = e; } catch { /* storage blocked */ }
     e.configure({ hint: hintFor(userList), size: prefs.best ? 'small' : 'base' });
     e.start().catch((err) => {
       setError(err?.name === 'NotAllowedError' ? 'Allow the microphone to use “Hey Agram” (click the lock in the address bar).' : `The microphone couldn’t start: ${err?.message || err}`);
@@ -295,7 +304,7 @@ export default function Assistant({ startOpen = false }) {
         {thinking && <div className="aa-msg agram aa-thinking"><p>Thinking…</p></div>}
       </div>
       {error && <p className="aa-error" role="alert">{error}</p>}
-      <form className="aa-input" onSubmit={(e) => { e.preventDefault(); const t = draft; setDraft(''); handle(t); }}>
+      <form className="aa-input" onSubmit={(e) => { e.preventDefault(); const t = draft; setDraft(''); handle(t).catch(() => { state.current = null; add('agram', 'Sorry, something went wrong there. Please try again.'); }); }}>
         <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={state.current?.ask || 'e.g. Schedule a call with Kavya at 4'} aria-label="Ask Agram" autoFocus />
         {prefs.voice && <button type="button" className={`icon-btn aa-mic ${mode === 'listening' ? 'on' : ''}`} aria-label="Speak now" title="Speak now (no wake words needed)" onClick={() => { ear.current?.listen(10); chime(); }}><DictateGlyph listening={mode === 'listening'} /></button>}
         <button className="btn primary sm" type="submit" disabled={!draft.trim()}>Ask</button>
