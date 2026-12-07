@@ -8,6 +8,7 @@ const FRAME = 480; // 30 ms
 export function createEar({ onState, onHeard, onWake, onProgress, onError, onTiming, language = () => 'en' }) {
   let worker = null, ctx = null, stream = null, node = null, source = null;
   let mode = 'off'; // off | waiting (for "Hey Agram") | listening (to a request) | busy | muted
+  let generation = 0;
   let ready = false, mainReady = false, seq = 0, awakeUntil = 0;
   const pending = new Map();
   const set = (m) => { mode = m; onState?.(m); };
@@ -34,6 +35,7 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, onTim
   let noise = 0.004, speaking = false, quiet = 0, voiced = 0;
   let chunks = [], pre = [];
   function frame(f) {
+    if (mode === 'off' || mode === 'muted') return;
     let e = 0; for (let i = 0; i < f.length; i++) e += f[i] * f[i];
     const rms = Math.sqrt(e / f.length);
     const loud = rms > Math.max(0.01, noise * 3.2);
@@ -47,7 +49,7 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, onTim
     quiet = loud ? 0 : quiet + 1;
     const ms = chunks.length * 30;
     // Waiting for "Hey Agram": decide quickly. Hearing a request: allow a natural pause mid-sentence.
-    const endAfter = mode === 'listening' ? 800 : 420;
+    const endAfter = mode === 'listening' ? 800 : 360;
     if (quiet * 30 >= endAfter || ms > (mode === 'listening' ? 15000 : 7000)) finish();
   }
   // Utterances are handled one at a time, in order. Speech heard while Agram is busy waits its turn;
@@ -70,6 +72,7 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, onTim
     try {
       while (queue.length && mode !== 'off') {
         await settled();
+        if (mode === 'off' || !queue.length) break;
         const audio = queue.shift();
         const wasListening = mode === 'listening' || Date.now() < awakeUntil;
         if (wasListening) {
@@ -80,7 +83,7 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, onTim
           awakeUntil = 0; onHeard?.(text); continue;
         }
         const seconds = audio.length / RATE;
-        const quick = await transcribe(audio.slice(), 'wake');
+        const quick = await transcribe(audio, 'wake');
         if (mode === 'off') break;
         const wake = detectWake(quick);
         if (!wake) continue;
@@ -89,6 +92,7 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, onTim
         onWake?.({ quiet: true });
         set('busy');
         const full = mainReady ? await transcribe(audio, 'request') : quick;
+        if (mode === 'off') break;
         const again = detectWake(full);
         const rest = again ? again.rest : full.replace(/^[^,.!?]*?\b(?:a|u|e|i|o)?\s*gr\w*m\w*[\s,.!?]*/i, '');
         if (rest && rest.split(/\s+/).length >= 2) onHeard?.(rest); else { onWake?.(); listen(); }
@@ -96,15 +100,18 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, onTim
     } finally { draining = false; }
   }
 
-  // ScriptProcessor keeps this to one file (an AudioWorklet would need its own module); 4096 samples ≈ 256 ms.
+  // ScriptProcessor keeps this to one file (an AudioWorklet would need its own module); 2048 samples ≈ 128 ms.
   let carry = new Float32Array(0);
   async function start() {
     if (mode !== 'off') return;
+    const starting = ++generation;
     startWorker();
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    const inputStream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    if (starting !== generation) { inputStream.getTracks().forEach((t) => t.stop()); return; }
+    stream = inputStream;
     ctx = new AudioContext({ sampleRate: RATE });
     source = ctx.createMediaStreamSource(stream);
-    node = ctx.createScriptProcessor(4096, 1, 1);
+    node = ctx.createScriptProcessor(2048, 1, 1);
     node.onaudioprocess = (e) => {
       const input = e.inputBuffer.getChannelData(0);
       const all = new Float32Array(carry.length + input.length); all.set(carry); all.set(input, carry.length);
@@ -115,6 +122,12 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, onTim
     set('waiting');
   }
   function stop() {
+    generation++;
+    clearTimeout(listen.t);
+    awakeUntil = 0;
+    worker?.terminate(); worker = null; ready = mainReady = false;
+    for (const resolve of pending.values()) resolve('');
+    pending.clear(); queue.length = 0; pre = []; voiced = 0; carry = new Float32Array(0);
     node?.disconnect(); source?.disconnect(); ctx?.close().catch(() => {}); stream?.getTracks().forEach((t) => t.stop());
     node = source = ctx = stream = null; speaking = false; chunks = []; set('off');
   }
@@ -131,7 +144,7 @@ export function createEar({ onState, onHeard, onWake, onProgress, onError, onTim
     /** Words Whisper should expect (the wake words and teammates' names) and the model size for requests. */
     configure: ({ hint, size }) => { startWorker(); worker.postMessage({ type: 'config', hint, size }); },
     idle: () => { if (mode !== 'off') { awakeUntil = 0; set('waiting'); } },
-    mute: (on) => { if (mode === 'off') return; set(on ? 'muted' : 'waiting'); if (on) { speaking = false; chunks = []; } },
+    mute: (on) => { if (mode === 'off') return; set(on ? 'muted' : 'waiting'); if (on) { queue.length = 0; speaking = false; voiced = 0; chunks = []; pre = []; carry = new Float32Array(0); } },
     get mode() { return mode; }, get ready() { return ready; },
   };
 }

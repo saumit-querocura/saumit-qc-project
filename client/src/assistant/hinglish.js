@@ -92,8 +92,8 @@ export function normalizeSpeech(input, { isName = () => false, isExact = () => f
   s = s.replace(/\bmuj[aeih]*k?(?=kal)/gi, 'mujhe ').replace(/\bkall?[\s,]*subh?a+h?a?n?\b/gi, 'kal subah')
     .replace(/\bkall?[\s,]*sh?(?:aa|a|y)a?m\b/gi, 'kal shaam').replace(/\bkall?sh(?:aa|a)m\b/gi, 'kal shaam')
     .replace(/\bkall?\s*subh?a?h?n?\b/gi, 'kal subah').replace(/\bsubaha?no\b/gi, 'subah nau').replace(/\bsh(?:aa|a)m(paanch|panch|pach|paath|pa+ch)\b/gi, 'shaam paanch')
-    .replace(new RegExp(`(\\d:\\d{2})\\s*${BAJE}(?=\\W|$)`, 'gi'), '$1')
-    .replace(new RegExp(`\\b(?:saadhe|sadhe|sarhe|sarha|sarh|saade|sade)\\s*(\\d{1,2}|${NUMWORD})(?:\\s*${BAJE})?(?=\\W|$)`, 'gi'), (_, n) => `at ${NUM[n.toLowerCase()] ?? n}:30`)
+    .replace(new RegExp(`(\\d{1,2}:\\d{2})\\s*${BAJE}(?=\\W|$)`, 'gi'), 'at $1')
+    .replace(new RegExp(`\\b(?:saadhe|sadhe|saarhe|sarhe|sarha|sarh|saade|sade)\\s*(\\d{1,2}|${NUMWORD})(?:\\s*${BAJE})?(?=\\W|$)`, 'gi'), (_, n) => `at ${NUM[n.toLowerCase()] ?? n}:30`)
     .replace(new RegExp(`\\bsawa\\s*(\\d{1,2}|${NUMWORD})(?:\\s*${BAJE})?(?=\\W|$)`, 'gi'), (_, n) => `at ${NUM[n.toLowerCase()] ?? n}:15`)
     .replace(new RegExp(`\\bpaune\\s*(\\d{1,2}|${NUMWORD})(?:\\s*${BAJE})?(?=\\W|$)`, 'gi'), (_, n) => `at ${(NUM[n.toLowerCase()] ?? Number(n)) - 1}:45`)
     .replace(new RegExp(`\\bdedh\\s*${BAJE}`, 'gi'), 'at 1:30').replace(new RegExp(`\\bdhai\\s*${BAJE}`, 'gi'), 'at 2:30')
@@ -138,6 +138,13 @@ export function normalizeSpeech(input, { isName = () => false, isExact = () => f
       const kind = /meeting|meet|review/i.test(m[2] || '') ? 'meeting' : 'call';
       return tidy(`schedule a ${kind} with ${name} ${rest}`);
     }
+  }
+  // Named event, verb last: "kal shaam 4:30 baje design review schedule karo".
+  m = flat.match(/^(.+?)\s+(?:schedule|book|fix)\s+(?:karo|kar\s*do|kardo|kijiye)$/i);
+  if (m && /\b(?:review|workshop|demo|call|meeting|sync|interview|event)\b/i.test(m[1])) {
+    const title = m[1].replace(/^(?:(?:today|tomorrow|in 2 days)\s+)?(?:at\s+\d{1,2}(?::\d{2})?(?:\s+[ap]m)?\s+)?/i, '');
+    const timing = m[1].slice(0, m[1].length - title.length).trim();
+    if (title) return tidy('schedule ' + title + ' ' + timing);
   }
   // "mujhe ... yaad dilana" → remind me
   m = flat.match(/^(.+?)\s*(?:yaa?d|yad)\s*(?:dil+a+n+a+|dila+\s*de+na+|dila+o|dila+\s*do|dila+iye|karwa+na+|karwa+\s*dena)(?:\s*hai)?$/i)
