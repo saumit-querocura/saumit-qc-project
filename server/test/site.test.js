@@ -22,6 +22,8 @@ before(async () => {
   fs.writeFileSync(path.join(client, 'index.html'), '<title>APP</title>');
   fs.writeFileSync(path.join(client, 'home.html'), '<title>SITE</title>');
   fs.writeFileSync(path.join(client, 'assets', 'a.js'), 'x');
+  fs.mkdirSync(path.join(client, 'templates'));
+  for (const file of ['robots.txt', 'about.html', 'sitemap.xml', 'weekly-team-planning-template.html', 'templates/agram-weekly-team-plan.txt']) fs.copyFileSync(new URL('../../client/public/' + file, import.meta.url), path.join(client,file));
   server = spawn(process.execPath, ['--no-warnings', 'src/index.js'], { env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: path.join(dir, 'data'), QC_CLIENT_DIR: client, QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_PUBLIC_URL: 'https://agram.example.in', QC_VERIFY_EMAIL: 'off' }, stdio: 'ignore' });
   for (let i = 0; i < 60; i++) { try { if ((await get('/api/health')).status === 200) return; } catch { /* starting */ } await new Promise((r) => setTimeout(r, 100)); }
   throw new Error('server did not start');
@@ -36,7 +38,8 @@ test('visitors to the public address see the website; the app is at /app', async
   assert.match(appPage.body, /APP/);
   assert.equal(appPage.headers['x-agram-page'], 'app');
   assert.equal(appPage.headers['x-robots-tag'], 'noindex');
-  assert.match((await get('/index.html')).body, /SITE/);
+  assert.match(appPage.headers['permissions-policy'], /microphone=\(self\)/);
+  assert.equal((await get('/index.html')).headers.location, '/');
   const r = await get('/home.html');
   assert.equal(r.status, 301);
   assert.equal(r.headers.location, '/');
@@ -77,4 +80,54 @@ test('built files keep long caching; the API is untouched', async () => {
   const api = await get('/api/nope');
   assert.equal(api.status, 401);
   assert.doesNotMatch(api.body, /APP|SITE/);
+});
+
+test('campaign landing is public, canonical aliases preserve attribution, and app links stay noindex', async () => {
+  const query = '?utm_source=linkedin&utm_medium=organic_social&utm_campaign=one_real_project';
+  const landing = await get('/' + query);
+  assert.equal(landing.headers['x-agram-page'], 'site');
+  assert.equal(landing.headers['x-robots-tag'], undefined);
+  for (const alias of ['/home.html', '/index.html']) {
+    const r = await get(alias + query);
+    assert.equal(r.status, 301);
+    assert.equal(r.headers.location, '/' + query);
+  }
+  for (const p of ['/?reset=abc&utm_source=linkedin', '/?join=1234&utm_source=linkedin', '/?signup=1', '/?future_app_action=1', '/index.html?reset=abc', '/home.html?join=1234', '/app'+query]) {
+    const r = await get(p);
+    assert.equal(r.headers['x-robots-tag'], 'noindex', p);
+    assert.match(r.body, /APP/, p);
+  }
+  assert.match((await get('/' + query, 'localhost')).body, /APP/);
+});
+
+test('search crawlers receive the public site, while API and app remain separate', async () => {
+  for (const agent of ['Googlebot', 'bingbot', 'OAI-SearchBot']) {
+    const fetchAs = p => fetch('http://127.0.0.1:' + PORT + p, { headers:{host:'agram.example.in','user-agent':agent} });
+    const rules = await (await fetchAs('/robots.txt')).text();
+    assert.match(rules,/User-agent: \*/);
+    assert.match(rules,/Disallow: \/api\//);
+    assert.doesNotMatch(rules,/Disallow: \/app/);
+    const app = await fetchAs('/app');
+    assert.equal(app.headers.get('x-robots-tag'), 'noindex');
+    const about = await fetchAs('/about.html');
+    assert.equal(about.status, 200);
+    assert.equal(about.headers.get('x-robots-tag'), null);
+    assert.match(await about.text(), /<h1>What is Agram\?<\/h1>/);
+  }
+});
+
+test('weekly planning resource remains publicly discoverable and downloadable', async () => {
+  const sitemap = await get('/sitemap.xml');
+  assert.equal(sitemap.status, 200);
+  assert.match(sitemap.headers['content-type'], /xml/);
+  assert.equal([...sitemap.body.matchAll(/<loc>/g)].length, 10);
+  assert.match(sitemap.body, /weekly-team-planning-template\.html<\/loc>/);
+  const guide = await get('/weekly-team-planning-template.html');
+  assert.equal(guide.status, 200);
+  assert.match(guide.body, /href="\/templates\/agram-weekly-team-plan\.txt"/);
+  const template = await get('/templates/agram-weekly-team-plan.txt');
+  assert.equal(template.status, 200);
+  assert.match(template.headers['content-type'], /text\/plain/);
+  assert.match(template.body, /weekly/i);
+  assert.doesNotMatch(template.body, /<!doctype html>/i);
 });

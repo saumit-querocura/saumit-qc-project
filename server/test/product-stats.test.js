@@ -116,3 +116,17 @@ test('period comparisons use equally sized finished UTC windows, not today or th
   assert.equal(restarted.snapshot(7).comparison.previous.counts.views,null);
   db.close();
 });
+
+test('ChatGPT referral counts use the known host and exclude crawlers and privacy opt-outs', () => {
+  const db = new DatabaseSync(':memory:');
+  const stats = createProductStats(db,cfg,()=>Date.parse('2026-12-04T12:00:00Z'));
+  const base = {page:'about',method:'GET',hostname:'agram.example.test',status:200};
+  const headers = {'user-agent':'Chromium',referer:'https://chatgpt.com/?private_test=discard'};
+  assert.equal(stats.recordPage({...base,headers}),true);
+  assert.equal(stats.recordPage({...base,page:'campus-event-planning',headers:{...headers,referer:'https://chatgpt.com.other.test'}}),true);
+  assert.equal(stats.recordPage({...base,headers:{...headers,'user-agent':'OAI-SearchBot'}}),false);
+  assert.equal(stats.recordPage({...base,headers:{...headers,dnt:'1'}}),false);
+  assert.equal(stats.recordPage({...base,headers:{...headers,'sec-gpc':'1'}}),false);
+  assert.deepEqual(db.prepare('SELECT source,views FROM product_stats_site_breakdown ORDER BY source').all().map(row=>({...row})), [{source:'chatgpt',views:1},{source:'external',views:1}]);
+  db.close();
+});

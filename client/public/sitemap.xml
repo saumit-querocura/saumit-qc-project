@@ -2,9 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://agram.querocura.com/</loc>
-    <lastmod>2026-12-02</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
+    <lastmod>2026-12-06</lastmod>
     <image:image><image:loc>https://agram.querocura.com/site/img/board.webp</image:loc></image:image>
     <image:image><image:loc>https://agram.querocura.com/site/img/chat.webp</image:loc></image:image>
     <image:image><image:loc>https://agram.querocura.com/site/img/notebook.webp</image:loc></image:image>
@@ -13,19 +11,19 @@
   <url>
     <loc>https://agram.querocura.com/pricing.html</loc>
     <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://agram.querocura.com/privacy.html</loc>
     <lastmod>2026-12-02</lastmod>
-    <changefreq>yearly</changefreq>
-    <priority>0.3</priority>
   </url>
   <url>
     <loc>https://agram.querocura.com/terms.html</loc>
     <lastmod>2026-12-02</lastmod>
-    <changefreq>yearly</changefreq>
-    <priority>0.3</priority>
   </url>
+  <url><loc>https://agram.querocura.com/android.html</loc></url>
+  <url><loc>https://agram.querocura.com/small-team-project-management.html</loc></url>
+  <url><loc>https://agram.querocura.com/turn-chat-into-tasks.html</loc></url>
+  <url><loc>https://agram.querocura.com/about.html</loc></url>
+  <url><loc>https://agram.querocura.com/campus-event-planning.html</loc></url>
+  <url><loc>https://agram.querocura.com/weekly-team-planning-template.html</loc></url>
 </urlset>

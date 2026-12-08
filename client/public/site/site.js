@@ -35,8 +35,9 @@
   document.querySelectorAll('[data-theme-img]').forEach(function (b) {
     b.addEventListener('click', function () {
       document.querySelectorAll('[data-theme-img]').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+      if (b.dataset.themeSrcset) img.srcset = b.dataset.themeSrcset;
       img.src = b.dataset.themeImg;
-      img.parentElement.href = img.src;
+      img.parentElement.href = b.dataset.themeImg;
     });
   });
 
