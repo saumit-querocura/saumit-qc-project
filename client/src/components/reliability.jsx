@@ -199,6 +199,25 @@ export function BackupSettings() {
   );
 }
 
+function useUpdateState() {
+  const [st, setSt] = useState(null);
+  useEffect(() => {
+    if (!desktop?.updateStatus) return;
+    desktop.updateStatus().then(setSt).catch(() => {});
+    return desktop.onUpdate?.(setSt);
+  }, []);
+  return st;
+}
+
+function useTrust() {
+  const [t, setT] = useState(null);
+  useEffect(() => { desktop?.trustStatus?.().then(setT).catch(() => {}); }, []);
+  const [busy, setBusy] = useState(false);
+  const enable = async (mode) => { setBusy(true); try { const r = await desktop.trustCertificate(mode); setT(r); return r; } finally { setBusy(false); } };
+  return [t, enable, busy];
+}
+
+/** Desktop: one-time step so updates verify, then a quiet banner once a new version has downloaded. */
 /** Desktop: one-time step so updates verify, then a quiet banner once a new version has downloaded. */
 export function UpdateBanner() {
   const st = useUpdateState();
