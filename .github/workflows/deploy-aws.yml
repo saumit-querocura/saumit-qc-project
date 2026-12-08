@@ -2,13 +2,13 @@
 # GitHub signs in to AWS on its own (OpenID Connect): no AWS keys are stored on GitHub.
 # Until the repository variables below exist, this workflow does nothing.
 #   AWS_DEPLOY_ROLE_ARN  AWS_INSTANCE_ID  AWS_ECR_REPOSITORY   (from the stack's Outputs)
-#   AGRAM_URL            optional, e.g. https://agram.querocura.com (checked after deploying)
+#   AGRAM_URL            optional public URL override (defaults to https://agram.querocura.com)
 name: Deploy to AWS
 
 on:
   push:
     branches: [main]
-    paths: ['server/**', 'client/**', 'Dockerfile', '.github/workflows/deploy-aws.yml']
+    paths: ['server/**', 'client/**', 'Dockerfile', 'scripts/check-public-site.mjs', '.github/workflows/deploy-aws.yml']
   workflow_dispatch:
 
 permissions:
@@ -72,6 +72,17 @@ jobs:
           TAG: ${{ github.sha }}
         run: |
           docker build --pull -t "$REPO:$TAG" -t "$REPO:latest" .
+          # Verify the actual image against an empty, disposable database before promotion.
+          smoke=$(docker run -d --rm -p 127.0.0.1::4300 -e QC_DIGEST=off -e QC_BACKUPS=off "$REPO:$TAG")
+          trap 'docker stop "$smoke" >/dev/null 2>&1 || true' EXIT
+          base="http://$(docker port "$smoke" 4300/tcp)"
+          ready=false
+          for _ in $(seq 1 30); do
+            if curl -fsS -m 3 "$base/api/health" >/dev/null 2>&1; then ready=true; break; fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then docker logs "$smoke"; exit 1; fi
+          AGRAM_SMOKE_HOST=agram.querocura.com node scripts/check-public-site.mjs "$base"
           docker push "$REPO:$TAG"
           docker push "$REPO:latest"
 
@@ -96,14 +107,13 @@ jobs:
           [ "$status" = "Success" ]
 
       - name: Check it from the internet
-        if: vars.AGRAM_URL != ''
         env:
-          URL: ${{ vars.AGRAM_URL }}
+          URL: ${{ vars.AGRAM_URL || 'https://agram.querocura.com' }}
         run: |
           want=$(node -p "require('./server/package.json').version")
           for _ in $(seq 1 20); do
             got=$(curl -fsS -m 10 "$URL/api/health" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).version)}catch{console.log('')}})" || true)
-            [ "$got" = "$want" ] && { echo "Live: $URL is on $got"; exit 0; }
+            [ "$got" = "$want" ] && { node scripts/check-public-site.mjs "$URL"; exit $?; }
             sleep 6
           done
           echo "::error::$URL does not answer with version $want (got '$got')"; exit 1
