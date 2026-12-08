@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { db, DATA_DIR, currentTeamId, now, tx, purgeWal, sqlLocal, localDay, getSetting, setSetting } from '../db.js';
 import { requireRole, teamAccess } from '../auth.js';
 import { iceServersFor, relayHealth, relayConfigured } from '../relay.js';
+import { callTimeToday, currentLimits } from '../call-budget.js';
 import { sendToUserInTeam, sendToUser, sendCrossTeamMessage, broadcast } from '../realtime.js';
 import { pushToUser } from '../push.js';
 import { currentTeam } from '../db.js';
@@ -624,12 +625,16 @@ export function relayTyping(userId, convId) {
 /** STUN plus every working relay (see relay.js), with short-lived logins made for this person. */
 const relayOnly = () => getSetting('relay_only', '0') === '1';
 r.get('/calls/config', async (req, res) => {
-  const ice = (await iceServersFor(`t${currentTeamId()}-u${req.user.id}`)).map(({ provider, ...s }) => s);
+  const budget = currentLimits();
+  let ice = (await iceServersFor(`t${currentTeamId()}-u${req.user.id}`)).map(({ provider, ...s }) => s);
+  // This month's relay traffic is used up: until the 1st, calls connect directly only (most do anyway).
+  if (!budget.relay_open) ice = ice.filter((x) => ![].concat(x.urls || []).some((u) => /^turns?:/.test(u)));
   const isAdmin = req.user.role === 'admin';
   res.json({
     iceServers: ice,
     relay: ice.some((x) => [].concat(x.urls || []).some((u) => /^turns?:/.test(u))),
-    relay_only: relayOnly(),
+    relay_only: relayOnly() && budget.relay_open,
+    call_time: callTimeToday(req.user.id),
     ...(isAdmin ? { providers: relayHealth() } : {}),
   });
 });

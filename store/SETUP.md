@@ -21,29 +21,17 @@ Most calls connect directly. A relay lets the rest connect too: strict office fi
 
 Agram makes a **separate short-lived login for each person** (12 hours by default; change it with `QC_TURN_TTL` in seconds). A login copied out of the app stops working by itself. Your provider keys stay on the server and are never sent to the app.
 
-### Option A: Cloudflare (recommended)
+### Option A: Agram's own relay on Oracle Cloud "Always Free" (recommended)
 
-Cloudflare has relay locations in many Indian cities, including Mumbai, Delhi, Chennai, Bengaluru, Hyderabad and Kolkata, and it reaches people through UDP, TCP and TLS on port 443.
+A permanently free server in Mumbai with 10 TB of outgoing traffic a month, built for you from a stack you upload in Oracle's console (no command line). Agram shares that traffic fairly as **daily voice and video call time** per person, and never goes past the free amount. Full steps: [`deploy/oracle/README.md`](../deploy/oracle/README.md).
 
-1. Sign in at **dash.cloudflare.com**. You can use the same account as your domain.
-2. Open **Realtime → TURN Server** (in some accounts it's under **Calls**), then **Create**. Name it `Agram`.
-3. Cloudflare shows a **Turn Token ID** and an **API Token**. Copy both now: the API token is shown only once.
-4. Set them on the server, never in the app or in chat: in AWS Parameter Store, create `/agram/secrets/QC_CF_TURN_KEY_ID` and `/agram/secrets/QC_CF_TURN_TOKEN` (SecureString), then restart Agram.
-5. Open **Settings → Calls**. You should see a **Cloudflare** tag. Press **Test the relay from this network**.
+### Option B: Cloudflare
 
-Cloudflare includes a free monthly allowance of relayed data, then charges per GB. Check the current figures on the TURN page in the dashboard. Only the calls that can't connect directly use it. If your account asks for a card before you can create a TURN key, use Option C instead.
+Cloudflare has relay locations in many Indian cities and reaches people through UDP, TCP and TLS on port 443. It includes a free monthly allowance, then **charges per GB**. Agram's daily call time limits also count Cloudflare's traffic, but against the Oracle budget settings, so set `QC_RELAY_MONTHLY_GB` to Cloudflare's free amount if Cloudflare is your only relay.
 
-### Option B: your own relay on Oracle Cloud "Always Free" (recommended for heavy use)
-
-A permanently free server in Mumbai or Hyderabad with about 10 TB of outgoing traffic a month. Sign-up needs a card for identity checking only; Always Free resources are not charged. Full steps: [`scripts/relay/ORACLE.md`](../scripts/relay/ORACLE.md). Summary:
-
-1. Create the Oracle account (home region **India West (Mumbai)** or **India South (Hyderabad)**; this can't be changed later).
-2. Create an **Ampere (VM.Standard.A1.Flex)** Ubuntu server, 2 OCPU / 12 GB, and open TCP 80, 443, 3478 and UDP 3478, 49152–65535 in its security list.
-3. In Cloudflare DNS add `relay` → the server's public IP, **DNS only** (grey cloud).
-4. On the server: `sudo bash setup-relay.sh relay.querocura.com you@querocura.com`
-5. Set the two values it prints (`QC_TURN_URL`, `QC_TURN_SECRET`) on the Agram server and restart Agram.
-
-Any other Linux server works the same way with the same script.
+1. Sign in at **dash.cloudflare.com** → **Realtime → TURN Server** → **Create**, name it `Agram`.
+2. Copy the **Turn Token ID** and **API Token** (shown only once).
+3. In AWS Parameter Store, create `/agram/secrets/QC_CF_TURN_KEY_ID` and `/agram/secrets/QC_CF_TURN_TOKEN` (SecureString), then restart Agram.
 
 ### Option C: Metered (free plan)
 

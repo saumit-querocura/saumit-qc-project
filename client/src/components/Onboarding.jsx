@@ -287,7 +287,7 @@ export function CallSettings() {
     } catch (e) { toast(e.message, 'error'); }
   };
   const sum = Array.isArray(test) ? summarise(test) : null;
-  const names = { cloudflare: 'Cloudflare', coturn: 'Own relay server', turn: 'Relay server', metered: 'Metered' };
+  const names = { cloudflare: 'Cloudflare', coturn: 'Agram relay (Oracle)', turn: 'Relay server', metered: 'Metered' };
   return (
     <section className="panel">
       <div className="panel-h"><h2 className="h3">Calls</h2><span className={`tag ${cfg.relay ? 'accent' : 'warn'}`}>{cfg.relay ? (cfg.relay_only ? 'Always via relay' : 'Relay on') : 'Relay off'}</span></div>
@@ -295,6 +295,11 @@ export function CallSettings() {
         {cfg.relay
           ? <span className="hint">Calls connect directly when they can, and through the relay when a network blocks direct calls, so they connect from anywhere.</span>
           : <span className="hint">Most calls connect directly. Without a relay, calls between some strict office or mobile networks take long to connect or don't connect at all.{isAdmin && ' Whoever runs the server can turn one on for free (store/SETUP.md, “Call relay”).'}</span>}
+        {cfg.call_time?.limits_on && (
+          <span className="hint" role="status">
+            Your call time today: {cfg.call_time.voice.used_min} of {cfg.call_time.voice.limit_min} min of voice, {cfg.call_time.video.used_min} of {cfg.call_time.video.limit_min} min of video. Daily times are shared fairly from the call relay’s free monthly traffic, so they change with how many people use Agram, and reset at midnight.
+          </span>
+        )}
         {isAdmin && cfg.providers?.length > 0 && (
           <div className="relay-prov">
             {cfg.providers.map((p) => (
