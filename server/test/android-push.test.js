@@ -16,7 +16,7 @@ writeFileSync(process.env.QC_ANDROID_FCM_CREDENTIALS, JSON.stringify({
   private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
 }));
 const { accounts, closeAll } = await import('../src/db.js');
-const { androidPushReady, registerAndroidPush, testAndroidPush, sendAndroidPush, nativeMessage } = await import('../src/android-push.js');
+const { androidPushReady, registerAndroidPush, testAndroidPush, sendAndroidPush, nativeMessage, readAndroidNote, parseCredentials, hasNativeAndroid } = await import('../src/android-push.js');
 const { pushToUser } = await import('../src/push.js');
 const { stopHashing } = await import('../src/hashing.js');
 await import('../src/security.js');
@@ -31,14 +31,21 @@ test('native Android push sends only to the signed-in installation and no messag
   session.run('s3', other);
   const token = 'token-A'.repeat(9);
   const second = 'token-B'.repeat(9);
-  assert.equal(androidPushReady(user), false); // credentials alone do not enable notifications
+  assert.equal(androidPushReady(user), true); // on for everyone once the Firebase key is set
+  process.env.QC_ANDROID_FCM_ACCOUNTS = 'none';
+  assert.equal(androidPushReady(user), false);
   assert.equal(registerAndroidPush('s1', token), null);
   process.env.QC_ANDROID_FCM_ACCOUNTS = `${user},oops`;
   assert.equal(androidPushReady(user), false);
   process.env.QC_ANDROID_FCM_ACCOUNTS = String(user);
   assert.equal(registerAndroidPush('s3', token), null);
-  const binding = registerAndroidPush('s1', token);
-  assert.equal(registerAndroidPush('s1', token), binding);
+  assert.equal(hasNativeAndroid(Number(user)), false);
+  const first = registerAndroidPush('s1', token);
+  const { binding, key } = first;
+  assert.match(key, /^[\w-]{32}$/);
+  assert.notEqual(key, binding);
+  assert.deepEqual(registerAndroidPush('s1', token), first);
+  assert.equal(hasNativeAndroid(Number(user)), true);
   assert.equal(registerAndroidPush('s2', 'bad'), null);
   registerAndroidPush('s2', second);
   let sent = [];
@@ -64,6 +71,16 @@ test('native Android push sends only to the signed-in installation and no messag
   assert.equal(sent.length, 2);
   assert.ok(sent.every(x => x.data.team_id === '7' && x.data.conversation_id === '2' && x.android.ttl === '45s'));
   assert.ok(sent.every(x => !JSON.stringify(x).includes('Private') && !x.data.link && !x.notification));
+  assert.ok(sent.every(x => !JSON.stringify(x).includes(key)));
+  // The phone fetches the words with its own key, once. Wrong keys, bindings or ids get nothing.
+  const mine = sent.find(x => x.data.binding === binding);
+  assert.match(mine.data.note, /^[\w-]{22}$/);
+  assert.equal(readAndroidNote({ binding, key: 'x'.repeat(32), id: mine.data.note }), null);
+  const otherDevice = sent.find(x => x.data.binding !== binding);
+  assert.equal(readAndroidNote({ binding, key, id: otherDevice.data.note }), null);
+  assert.equal(readAndroidNote({ binding, key }), null);
+  assert.deepEqual(readAndroidNote({ binding, key, id: mine.data.note }), { title: 'Private team', body: 'Private text' });
+  assert.equal(readAndroidNote({ binding, key, id: mine.data.note }), null);
   sent = [];
   // Use the actual common push router that receives the task assignment event.
   // The fallback Web Push list is deliberately empty for a native-only user.
@@ -88,7 +105,8 @@ test('native Android push sends only to the signed-in installation and no messag
   assert.equal(await testAndroidPush('s1'), false);
   delete process.env.QC_PUSH;
   const changed = registerAndroidPush('s3', token);
-  assert.notEqual(changed, binding);
+  assert.notEqual(changed.binding, binding);
+  assert.notEqual(changed.key, key);
   assert.equal(await testAndroidPush('s1'), false); // token reassigned, previous account loses it
   accounts.prepare("DELETE FROM sessions WHERE id = 's2'").run();
   assert.equal(await testAndroidPush('s2'), false);
@@ -101,4 +119,15 @@ test('native Android push sends only to the signed-in installation and no messag
     { kind: 'assignment', binding, task_id: '8' });
   assert.deepEqual(nativeMessage({ kind: 'bad', view: 'x ;', link: 'event:43' }, binding),
     { kind: 'notification', binding, link: 'event:43' });
+});
+
+test('the Firebase key can be a file path, the JSON itself, or base64 JSON (Parameter Store)', () => {
+  const json = JSON.stringify({ project_id: 'agram-abc12', client_email: 'a@b.invalid', private_key: 'k' });
+  const file = join(mkdtempSync(join(tmpdir(), 'agram-fcm-')), 'key.json');
+  writeFileSync(file, json);
+  for (const raw of [json, file, Buffer.from(json).toString('base64'), `  ${json}\n`]) {
+    assert.equal(parseCredentials(raw).project_id, 'agram-abc12');
+  }
+  assert.equal(parseCredentials(''), null);
+  assert.throws(() => parseCredentials(Buffer.from('{"project_id":"x"}').toString('base64')));
 });

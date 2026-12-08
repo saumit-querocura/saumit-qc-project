@@ -16,6 +16,10 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.20.4': [
+    ['bell', 'Android app: messages, calls, task reminders and new tasks now arrive as notifications from Agram itself, showing who wrote and what, and no longer twice through Chrome'],
+    ['check', 'No pop-ups on top of Agram while you are using it, except incoming calls'],
+  ],
   '2.20.3': [
     ['check', 'Every Agram app now connects to the Agram cloud server. Computers no longer host a team themselves, so there is nothing to keep switched on'],
   ],

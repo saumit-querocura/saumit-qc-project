@@ -1,7 +1,8 @@
-// Installed Android push bypasses browser push entirely. The provider sees only
-// a generic alert type and routing IDs, never a sender, message, or team name.
-import { createSign, randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+// Installed Android push bypasses browser push entirely. The provider (Google's FCM) sees only a generic alert
+// type and routing IDs, never a sender, message, or team name. The phone then asks this server for the words to
+// show ("Rohan: are we still on for 4?") with a key only that installation holds, which never passes through FCM.
+import { createSign, randomBytes, timingSafeEqual } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { accounts } from './db.js';
 import './security.js'; // create the sessions table before the foreign key
 
@@ -11,42 +12,97 @@ CREATE TABLE IF NOT EXISTS android_push_devices (
   token TEXT NOT NULL UNIQUE,
   binding TEXT NOT NULL UNIQUE
 );
+CREATE TABLE IF NOT EXISTS android_push_notes (
+  id TEXT PRIMARY KEY,
+  binding TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_android_push_notes_age ON android_push_notes(created_at);
 `);
+if (!accounts.prepare('PRAGMA table_info(android_push_devices)').all().some((c) => c.name === 'fetch_key')) {
+  accounts.exec("ALTER TABLE android_push_devices ADD COLUMN fetch_key TEXT NOT NULL DEFAULT ''");
+}
 
 const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
 const find = accounts.prepare('SELECT session_id, binding, token FROM android_push_devices WHERE session_id = ?');
 const del = accounts.prepare('DELETE FROM android_push_devices WHERE session_id = ? AND binding = ?');
+// The Firebase service account: a path to its JSON file, the JSON itself, or the JSON in base64 (one line, which
+// is what fits in AWS Parameter Store / an environment variable).
+export function parseCredentials(raw) {
+  const value = String(raw || '').trim();
+  if (!value) return null;
+  let text;
+  if (value.startsWith('{')) text = value;
+  else if (value.length < 4096 && existsSync(value)) text = readFileSync(value, 'utf8');
+  else text = Buffer.from(value, 'base64').toString('utf8');
+  const json = JSON.parse(text);
+  if (/^[a-z][a-z0-9-]{4,29}$/.test(json.project_id) &&
+      typeof json.client_email === 'string' && typeof json.private_key === 'string') return json;
+  throw new Error('not a Firebase service account');
+}
 const config = (() => {
   if (!process.env.QC_ANDROID_FCM_CREDENTIALS) return null;
-  try {
-    const value = JSON.parse(readFileSync(process.env.QC_ANDROID_FCM_CREDENTIALS, 'utf8'));
-    if (/^[a-z][a-z0-9-]{4,29}$/.test(value.project_id) &&
-        typeof value.client_email === 'string' && typeof value.private_key === 'string') return value;
-  } catch { /* never print credentials or their contents */ }
+  try { return parseCredentials(process.env.QC_ANDROID_FCM_CREDENTIALS); } catch { /* never print credentials or their contents */ }
   console.error('Android push disabled: invalid Firebase service account configuration.');
   return null;
 })();
-// A configured sender does not enable delivery. Start with explicit account IDs
-// for device qualification; use "all" only after the pilot is verified.
+export const androidPushConfigured = () => !!config;
+// On for everyone once the Firebase key is set. QC_ANDROID_FCM_ACCOUNTS can narrow it to listed account IDs
+// (for trying a change on a few phones first) or turn it off ("none").
 export function androidPushReady(userId) {
   if (!config || process.env.QC_PUSH === 'off' || !Number.isSafeInteger(userId) || userId < 1) return false;
-  const scope = (process.env.QC_ANDROID_FCM_ACCOUNTS || '').trim();
-  if (scope === 'all') return true;
+  const scope = (process.env.QC_ANDROID_FCM_ACCOUNTS || 'all').trim();
+  if (scope === 'all' || scope === '') return true;
+  if (scope === 'none' || scope === 'off') return false;
   const ids = scope.split(',').map(id => id.trim());
   return ids.every(id => /^[1-9]\d*$/.test(id)) && ids.includes(String(userId));
 }
 const sessionUser = accounts.prepare('SELECT user_id FROM sessions WHERE id = ?');
 
+/** Register this installation. Returns { binding, key }: the binding travels in each push; the key never does. */
 export function registerAndroidPush(sid, token) {
   if (!sid || typeof token !== 'string' || !/^[A-Za-z0-9_:.-]{20,1024}$/.test(token) ||
       !androidPushReady(sessionUser.get(sid)?.user_id)) return null;
-  const previous = find.get(sid);
-  if (previous?.token === token) return previous.binding;
+  const previous = accounts.prepare('SELECT * FROM android_push_devices WHERE session_id = ?').get(sid);
+  if (previous?.token === token && previous.fetch_key) return { binding: previous.binding, key: previous.fetch_key };
   // An FCM installation may be re-used after sign-out. A fresh binding prevents
   // an already queued push for an older account or token from being displayed.
   const binding = randomBytes(24).toString('base64url');
-  accounts.prepare('INSERT OR REPLACE INTO android_push_devices (session_id, token, binding) VALUES (?, ?, ?)').run(sid, token, binding);
-  return binding;
+  const key = randomBytes(24).toString('base64url');
+  accounts.prepare('INSERT OR REPLACE INTO android_push_devices (session_id, token, binding, fetch_key) VALUES (?, ?, ?, ?)').run(sid, token, binding, key);
+  return { binding, key };
+}
+/** Does this person have the Agram Android app set up for notifications? (Then their phone needs no browser push.) */
+export function hasNativeAndroid(userId) {
+  if (!androidPushReady(userId)) return false;
+  return !!accounts.prepare(`SELECT 1 FROM android_push_devices d JOIN sessions s ON s.id = d.session_id
+    WHERE s.user_id = ? AND s.created_at > strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 days') LIMIT 1`).get(userId);
+}
+
+// ---- the words to show, kept here for the phone to fetch (one day at most, deleted once read) -----------------
+const DAY = 86400e3;
+function keepNote(binding, payload) {
+  const title = String(payload.title || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+  const body = String(payload.body || '').replace(/\s+/g, ' ').trim().slice(0, 400);
+  if (!title && !body) return null;
+  const id = randomBytes(16).toString('base64url');
+  const now = Date.now();
+  accounts.prepare('DELETE FROM android_push_notes WHERE created_at < ?').run(now - DAY);
+  accounts.prepare('INSERT INTO android_push_notes (id, binding, title, body, created_at) VALUES (?, ?, ?, ?, ?)').run(id, binding, title, body, now);
+  return id;
+}
+const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+/** The phone asks for a notification's words with its binding, its private key and the note id. */
+export function readAndroidNote({ binding, key, id } = {}) {
+  if (![binding, key, id].every((v) => typeof v === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(v))) return null;
+  const device = accounts.prepare('SELECT fetch_key FROM android_push_devices WHERE binding = ?').get(binding);
+  if (!device || !same(device.fetch_key, key)) return null;
+  const note = accounts.prepare('SELECT title, body, created_at FROM android_push_notes WHERE id = ? AND binding = ?').get(id, binding);
+  if (!note || Date.now() - note.created_at > DAY) return null;
+  accounts.prepare('DELETE FROM android_push_notes WHERE id = ?').run(id);
+  return { title: note.title, body: note.body };
 }
 export function removeAndroidPush(sid) {
   const device = sid && find.get(sid);
@@ -90,13 +146,15 @@ async function getAccessToken() {
 }
 
 async function send(device, payload, ttl) {
+  let note = null;
+  try { note = payload.kind === 'test' ? null : keepNote(device.binding, payload); } catch { /* the phone falls back to a plain alert */ }
   try {
     const access = await getAccessToken();
     const res = await fetch(`https://fcm.googleapis.com/v1/projects/${config.project_id}/messages:send`, {
       method: 'POST', signal: AbortSignal.timeout(8000),
       headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: {
-        token: device.token, data: nativeMessage(payload, device.binding),
+        token: device.token, data: { ...nativeMessage(payload, device.binding), ...(note ? { note } : {}) },
         android: { priority: 'HIGH', ttl: `${Math.min(3600, Math.max(0, ttl))}s` },
       } }),
     });

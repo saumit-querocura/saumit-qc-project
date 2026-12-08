@@ -98,6 +98,7 @@ Open **Systems Manager → Parameter Store**. For each setting you use, click **
 | `QC_SMTP_HOST`, `QC_SMTP_PORT`, `QC_SMTP_USER`, `QC_SMTP_PASS`, `QC_MAIL_FROM` | Password-reset and sign-up emails (Brevo; see `store/SETUP.md` §1) |
 | `QC_OPS_TOKEN` | Your private status page at `/api/ops/status` (24+ random characters) |
 | `QC_CF_TURN_KEY_ID`, `QC_CF_TURN_TOKEN` | Calls on strict networks (see `store/SETUP.md` §2) |
+| `QC_ANDROID_FCM_CREDENTIALS` | Android app notifications: the Firebase service account key, base64 on one line (see `docs/android-native-notifications.md`) |
 
 `QC_BACKUP_KEY` is created for you on first start. **Open it, show the value, and copy it into your password manager.** Without it, the off-site copies can't be opened.
 

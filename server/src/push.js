@@ -4,7 +4,7 @@ import webpush from 'web-push';
 import { appendFileSync } from 'node:fs';
 import { accounts, accountSetting, setAccountSetting } from './db.js';
 import { isUserConnected } from './realtime.js';
-import { sendAndroidPush } from './android-push.js';
+import { hasNativeAndroid, sendAndroidPush } from './android-push.js';
 
 accounts.exec(`
 CREATE TABLE IF NOT EXISTS push_subscriptions (
@@ -56,10 +56,13 @@ export const hasPush = (userId) => !!accounts.prepare('SELECT 1 FROM push_subscr
 export function pushToUser(userId, payload, { always = false, ttl = 86400, urgency = 'normal', teamId = null, androidOnly = false } = {}) {
   if (process.env.QC_PUSH === 'off') return;
   const mobileOnly = androidOnly || (!always && isUserConnected(userId, teamId));
-  const subs = mobileOnly
+  // With the Agram Android app set up, the phone gets its alerts from Agram itself, not a second copy from Chrome.
+  const native = hasNativeAndroid(userId);
+  const subs = (mobileOnly
     ? accounts.prepare("SELECT * FROM push_subscriptions WHERE user_id = ? AND (client_kind = 'android' OR (? = 1 AND client_kind = 'phone'))")
         .all(userId, Number(!androidOnly && payload.event_type === 'assigned'))
-    : accounts.prepare('SELECT * FROM push_subscriptions WHERE user_id = ?').all(userId);
+    : accounts.prepare('SELECT * FROM push_subscriptions WHERE user_id = ?').all(userId))
+    .filter((s) => !(native && (s.client_kind === 'android' || s.client_kind === 'phone')));
   if (process.env.QC_PUSH_TEST_LOG) {
     if (!mobileOnly || subs.length) appendFileSync(process.env.QC_PUSH_TEST_LOG,
       `${JSON.stringify({ userId, payload, targets: [...new Set(subs.map(s => s.client_kind))],

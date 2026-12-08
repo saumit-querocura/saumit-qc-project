@@ -38,8 +38,10 @@ export async function registerNativeAndroid() {
     if (result.status !== 'granted') return result.status;
     if (session !== getToken()) return 'unavailable';
     if (!result.value) return 'unavailable';
-    const { binding } = await api('/push/android', { method: 'PUT', body: { token: result.value }, teamId: null, retries: 0 });
+    const { binding, fetch_key: key } = await api('/push/android', { method: 'PUT', body: { token: result.value }, teamId: null, retries: 0 });
     if (session !== getToken()) return 'unavailable';
+    // Lets the phone show the real words ("Priya: lunch at 1?"). Older Agram apps ignore it, so don't wait on it.
+    if (key) void request('key', key);
     return (await request('bind', binding)).status;
   })().catch(() => 'unavailable');
   registered = { session, promise };

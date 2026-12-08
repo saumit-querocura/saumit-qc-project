@@ -7,9 +7,15 @@ APK uses an Agram Android activity and receives **data-only** Firebase Cloud Mes
 Agram Play Store listing, Google Play Console, or Firebase Analytics. FCM does require
 supported Google Play services on the phone. The app inbox is still available without it.
 
-FCM receives an installation token, an opaque binding, an alert category, and the
-IDs needed to open the relevant Agram screen. It does not receive message previews,
-user names, account IDs, or team names. Android displays generic text. Sign-out clears
+FCM receives an installation token, an opaque binding, an alert category, a one-time
+note ID, and the IDs needed to open the relevant Agram screen. It does not receive message
+previews, user names, account IDs, or team names. When the push arrives, the phone fetches
+the words to show ("Priya · Sales", "lunch at 1?") straight from Agram
+(`POST /api/push/android/note`) with the note ID and a private key the installation got at
+sign-in, which never passes through FCM. Each note can be read once and is deleted after a
+day at most. If the fetch fails within 5 seconds, Android shows generic text instead.
+While Agram is open on screen, pushes other than calls don't pop up (the app shows its
+own alerts). Phones with the configured app get no second copy through Chrome Web Push. Sign-out clears
 the local binding and the session's server registration. Logged out or expired
 sessions cannot receive new pushes. Browser and desktop delivery are unchanged.
 
@@ -24,14 +30,13 @@ sessions cannot receive new pushes. Browser and desktop delivery are unchanged.
    `AGRAM_FCM_API_KEY`. Restrict usage to the Android APIs this SDK needs;
    this client key is embedded in the APK and is not the server credential.
 3. Give a dedicated server service account the minimum permission to send FCM
-   messages for that project (`cloudmessaging.messages.create`). Store its credential
-   JSON in a private file readable only by the service user. Set
-   `QC_ANDROID_FCM_CREDENTIALS` to that file's path on the server. Never commit
-   the file or include it in an APK, workflow artifact, or chat. Credentials
-   alone leave native delivery off. Set `QC_ANDROID_FCM_ACCOUNTS` to a comma-separated
-   list of positive account IDs for a limited pilot, or leave it unset to keep
-   native registration and all sends off. Set to `all` only after device qualification.
-   Apply with a controlled server restart. This gate does not change web push.
+   messages for that project (`cloudmessaging.messages.create`), or use the Firebase
+   Admin SDK service account. On AWS, put its key JSON **base64-encoded on one line** in
+   Parameter Store as SecureString `/agram/secrets/QC_ANDROID_FCM_CREDENTIALS` (a file path
+   or the raw JSON also work elsewhere), then restart with `/usr/local/bin/agram-run`.
+   Never commit the key or include it in an APK, workflow artifact, or chat. Once set,
+   native delivery is on for everyone. `QC_ANDROID_FCM_ACCOUNTS` can narrow it to a
+   comma-separated list of account IDs, or turn it off with `none`.
 4. Without all four Android config values, the build does not switch to the new
    shell. The existing public release remains unchanged. Do not bump the public
    APK until the tests below pass on a configured candidate. Do not overwrite an
