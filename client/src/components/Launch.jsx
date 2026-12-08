@@ -17,12 +17,11 @@ const cmp = (a, b) => {
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
   '2.20.3': [
-    ['check', 'Fixed: a computer that hosts its own team could not start its team server after the last update'],
+    ['check', 'Every Agram app now connects to the Agram cloud server. Computers no longer host a team themselves, so there is nothing to keep switched on'],
   ],
   '2.20.2': [
     ['bolt', 'The assistant answers sooner and no longer gets stuck repeating a sentence: “Hey Agram, …” is heard in one pass, and something said while it’s getting ready is kept, not lost'],
     ['chat', 'English only: it no longer mistakes English for Hindi. Indian accents and names are still heard right, and “schedule” is understood however it’s said'],
-    ['sparkle', 'Smarter understanding: when Agram isn’t sure what you meant, it can ask Claude AI to read your words (never your voice) and then does it as usual. Your admin turns this on; you can switch it off in the assistant'],
     ['check', 'Understands far more of what’s said: names the speech model splits (“you dantika” is Udantika), times in words (“at half past four”), and small slips like “a meet with” or “add a test”'],
     ['lock', 'Keeps listening by itself: if the microphone is unplugged or switched, the voice engine stops, or the computer wakes from sleep, Agram recovers on its own without losing what you just said'],
   ],

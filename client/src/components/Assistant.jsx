@@ -9,7 +9,7 @@ import { DictateGlyph } from './ComposerGlyph.jsx';
 import './assistant.css';
 
 const SETTING = 'qc.assistant';
-const DEFAULTS = { voice: false, speak: true, best: false, smart: true };
+const DEFAULTS = { voice: false, speak: true, best: false };
 const read = () => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTING) || '{}') }; } catch { return { ...DEFAULTS }; } };
 const save = (s) => { try { localStorage.setItem(SETTING, JSON.stringify(s)); } catch { /* private window */ } };
 // Agram isn't the window in front (another app, minimised, in the tray, or a background tab).
@@ -24,18 +24,6 @@ function tell(body, { view, taskId } = {}) {
   } catch { /* notifications unavailable */ }
 }
 const clock = (wall) => new Date(`2000-01-01T${wall}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-
-// What the smarter model needs to understand a request: who is on the team, your open work and coming events.
-function smartContext(ctx, tz) {
-  const now = new Date(ctx.now);
-  const people = (ctx.users || []).filter((u) => u.active !== false).map((u) => (u.id === ctx.me?.id ? `${u.name} (you)` : u.name));
-  const tasks = (ctx.tasks || []).filter((t) => t.status !== 'done' && !t.archived_at && (t.assignee_ids?.includes(ctx.me?.id) || t.created_by === ctx.me?.id))
-    .slice(0, 40).map((t) => `${t.title}${t.due_date ? ` (due ${t.due_date}${t.due_time ? ` ${t.due_time}` : ''})` : ''}`);
-  const events = (ctx.events || []).slice(0, 30).map((e) => `${e.title} (${e.starts_at.replace('T', ' ')})`);
-  const last = ctx.last ? `${ctx.last.kind}: ${ctx.last.label || ''}` : '';
-  return { now: `${now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} (${tz || 'UTC'})`,
-    me: ctx.me?.name || '', people, tasks, events, last };
-}
 
 /** "Hey Agram": an optional assistant that listens on this device while the app is open, or can be typed to. */
 // What the speech model should expect: teammates' names, then the command words. Telling it "schedule" is coming
@@ -54,11 +42,6 @@ export default function Assistant({ startOpen = false }) {
   const [log, setLog] = useState([]);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
-  const [thinking, setThinking] = useState(false);
-  // Smarter understanding (Claude, on the server) for requests the quick rules aren't sure about.
-  const [smartReady, setSmartReady] = useState(false);
-  useEffect(() => { api('/assistant').then((x) => setSmartReady(!!x?.available)).catch(() => setSmartReady(false)); }, [teamId]);
-  const queue = useRef([]); // further commands from one sentence ("…and tell Arjun")
   const state = useRef(null);
   const last = useRef(null); // what Agram just did, so "undo", "move it to 5" and "invite Arjun too" work
   const [events, setEvents] = useState([]);
@@ -204,18 +187,8 @@ export default function Assistant({ startOpen = false }) {
 
   const handle = useCallback(async (text, { voice = false, chained = false } = {}) => {
     if (!text.trim()) return;
-    if (!chained) { add('you', text, { voice }); if (!state.current) queue.current = []; }
-    let r = respond(text, state.current, ctxRef.current);
-    // Not sure what was meant: ask the smarter model to put it in plain words, then carry that out as usual.
-    if (r.unsure && !chained && prefs.smart && smartReady) {
-      setThinking(true);
-      const out = await api('/assistant/understand', { method: 'POST', body: { text, context: smartContext(ctxRef.current, team.timezone) } }).catch(() => null);
-      setThinking(false);
-      const [next, ...rest] = out?.commands || [];
-      const again = next ? respond(next, state.current, ctxRef.current) : null;
-      if (again && !again.unsure) { r = again; queue.current = rest; }
-      else if (out?.reply && !r.state) r = { say: out.reply, state: null };
-    }
+    if (!chained) add('you', text, { voice });
+    const r = respond(text, state.current, ctxRef.current);
     state.current = r.state;
     let say = r.say, extra = {}, target = {};
     if (r.action) {
@@ -233,12 +206,10 @@ export default function Assistant({ startOpen = false }) {
     // Working in another app: the answer (or question) also arrives as a notification.
     if (say && voice && away()) tell(say, target);
     await speak(say);
-    // More from the same sentence: do it next.
-    if (!state.current && queue.current.length) return handleRef.current(queue.current.shift(), { voice, chained: true });
     // A question was asked: listen for the answer without needing "Hey Agram" again.
     if (state.current && ear.current?.mode !== 'off') ear.current.listen(10);
     else ear.current?.idle();
-  }, [perform, speak, prefs.smart, smartReady, team.timezone]);
+  }, [perform, speak]);
   const handleRef = useRef(handle); handleRef.current = handle;
 
   // ---- the microphone -------------------------------------------------------------------------------------
@@ -255,7 +226,7 @@ export default function Assistant({ startOpen = false }) {
       onHeard: (t) => {
         setOpen(true);
         Promise.resolve().then(() => handleRef.current(t, { voice: true })).catch(() => {
-          state.current = null; queue.current = [];
+          state.current = null;
           add('agram', 'Sorry, something went wrong there. Please say that again.');
           ear.current?.idle();
         });
@@ -301,7 +272,6 @@ export default function Assistant({ startOpen = false }) {
           {m.tasks && <ul>{m.tasks.map((t) => <li key={t.id}><button type="button" onClick={() => setOpenTaskId(t.id)}>{t.title}</button></li>)}</ul>}
           {m.link && <button type="button" className="aa-link" onClick={m.link}>{m.linkLabel} <Icon name="chevron" size={12} /></button>}
         </div>)}
-        {thinking && <div className="aa-msg agram aa-thinking"><p>Thinking…</p></div>}
       </div>
       {error && <p className="aa-error" role="alert">{error}</p>}
       <form className="aa-input" onSubmit={(e) => { e.preventDefault(); const t = draft; setDraft(''); handle(t).catch(() => { state.current = null; add('agram', 'Sorry, something went wrong there. Please try again.'); }); }}>
@@ -318,7 +288,6 @@ export default function Assistant({ startOpen = false }) {
         {prefs.voice && <>
           <label><input type="checkbox" checked={prefs.best} onChange={(e) => update({ best: e.target.checked })} /> Best accuracy (bigger voice model, about 250 MB; slower on older computers)</label>
         </>}
-        {smartReady && <label><input type="checkbox" checked={prefs.smart} onChange={(e) => update({ smart: e.target.checked })} /> Smarter understanding: when Agram isn’t sure what you meant, the words (never your voice) are read by Claude AI</label>}
         <small>Works while Agram is open, including minimised or in the tray{desktop ? '' : ' (keep this tab open)'}; replies also arrive as notifications. Your voice is turned into words on this device and never recorded or sent anywhere. The first time, the voice model (about 80 MB) downloads once.</small>
       </footer>
     </section>}

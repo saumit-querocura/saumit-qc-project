@@ -1,7 +1,8 @@
 // Connection to the Agram team server.
 // In the browser the UI is served by the server itself (same origin).
-// In the desktop app the server address is built in at build time (VITE_XFACTOR_SERVER),
-// so people can install and start straight away; it can still be changed on the sign-in screen.
+// In the desktop app the server address is built in at build time (VITE_XFACTOR_SERVER): every app connects to
+// the Agram cloud server. An address saved by an older version (for example "localhost" on a computer that used
+// to host the team) is ignored and forgotten.
 
 const isFile = typeof location !== 'undefined' && location.protocol === 'file:';
 const safeGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -11,9 +12,13 @@ export const desktop = typeof window !== 'undefined' ? window.qcDesktop || null 
 export const BUILT_IN_SERVER = (import.meta.env.VITE_XFACTOR_SERVER || '').replace(/\/+$/, '');
 
 export function getServerUrl() {
+  if ((isFile || desktop) && BUILT_IN_SERVER) {
+    if (safeGet('qc.server')) safeSet('qc.server', null);
+    return BUILT_IN_SERVER;
+  }
   const saved = safeGet('qc.server');
   if (saved) return saved.replace(/\/+$/, '');
-  if (isFile || desktop) return BUILT_IN_SERVER || 'http://localhost:4300';
+  if (isFile || desktop) return 'http://localhost:4300';
   return location.origin;
 }
 export function setServerUrl(url) { safeSet('qc.server', url ? url.replace(/\/+$/, '') : null); }

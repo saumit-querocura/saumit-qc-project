@@ -21,7 +21,7 @@ import TasksView from './views/TasksView.jsx';
 import Home from './views/Home.jsx';
 import { EarlyAccessGate, useAccountPlanGate } from './views/EarlyAccessPlans.jsx';
 import MyDay from './views/MyDay.jsx';
-import { ErrorBoundary, HostErrorBanner, OfflineBanner, NotifyPrompt, UpdateBanner } from './components/reliability.jsx';
+import { ErrorBoundary, OfflineBanner, NotifyPrompt, UpdateBanner } from './components/reliability.jsx';
 import { Achievements, Inbox, Login, Settings, Team } from './views/pages.jsx';
 import Messages from './views/Messages.jsx';
 import { NeedsTwoFactor, VerifyEmail } from './components/Security.jsx';
@@ -281,7 +281,6 @@ function Shell({ theme, setTheme, accent, setAccent }) {
           <div className={`conn ${connected ? '' : 'off'}`} title={connected ? 'Live: everyone sees changes instantly' : 'Reconnecting to the team server…'}><i /><span>{connected ? 'Live' : 'Reconnecting'}</span></div>
           <ProductStatsShortcut />
         </header>
-        <HostErrorBanner />
         <OfflineBanner />
         <UpdateBanner />
         <VersionBanner />
@@ -386,30 +385,20 @@ function Connecting() {
   const opening = teams?.find((t) => t.id === teamId);
   const dark = useDark();
   const [slow, setSlow] = useState(false);
-  const [host, setHost] = useState(null);
   useEffect(() => {
     const t = setTimeout(() => setSlow(true), 5000);
-    desktop?.hostStatus?.().then(setHost).catch(() => {});
     return () => clearTimeout(t);
   }, []);
-  const hostFailed = host?.enabled && !host.running;
   return (
     <div className="connecting">
       <div className="connecting-card">
-        <img src={logoOf(opening?.brand, dark)} alt="" className={hostFailed ? '' : 'breathing'} />
-        <h2>{hostFailed ? "The team server didn't start" : opening ? `Opening ${opening.name}…` : 'Connecting to your team…'}</h2>
-        {hostFailed ? (
-          <>
-            <p className="error-text">{host.error || 'Something stopped the team server on this computer from starting.'}</p>
-            <button className="btn primary" onClick={() => desktop.relaunch()}>Restart Agram</button>
-            <p className="hint">Your team's data is safe on this computer; nothing was lost.</p>
-          </>
-        ) : slow ? (
+        <img src={logoOf(opening?.brand, dark)} alt="" className="breathing" />
+        <h2>{opening ? `Opening ${opening.name}…` : 'Connecting to your team…'}</h2>
+        {slow ? (
           <>
             <p className="muted">This is taking longer than usual. Agram keeps trying by itself. Please check that:</p>
             <ul className="connect-tips">
               <li>this device is connected to the internet,</li>
-              {desktop?.hostStatus && host?.enabled === false && !import.meta.env.VITE_XFACTOR_STORE && <li>if your team hosts Agram on its own computer, that computer is on.</li>}
             </ul>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
               <button className="btn" onClick={() => location.reload()}>Try again now</button>

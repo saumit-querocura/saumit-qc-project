@@ -2,7 +2,6 @@ const { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeIma
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { installationStats } = require('./installation-stats.js');
-const host = require('./host.js');
 const updater = require('./updater.js');
 const trust = require('./trust.js');
 const { createAlarmWindowController } = require('./alarm-window.js');
@@ -188,16 +187,8 @@ ipcMain.handle('autostart:set', (_e, enabled) => {
 });
 ipcMain.handle('autostart:windows-settings', () => shell.openExternal('ms-settings:startupapps'));
 ipcMain.handle('notify:supported', () => Notification.isSupported());
-// Microsoft Store installs connect to Agram cloud; hosting a team server on the PC is for the direct-download app.
-const STORE = process.windowsStore === true;
-ipcMain.handle('host:status', () => (STORE ? { enabled: false, running: false, store: true } : host.status()));
-ipcMain.handle('host:enable', async () => { if (STORE) throw new Error('Hosting is not available in the Microsoft Store app'); host.writeConfig({ host: true }); return host.startHost(); });
-ipcMain.handle('host:disable', async () => {
-  host.writeConfig({ host: false });
-  await host.stopHost();
-  return host.status();
-});
-ipcMain.handle('discover', () => host.discover());
+// Every Agram app connects to the Agram cloud server. Computers no longer host a team themselves; a computer that
+// used to host keeps its old data folder untouched and simply connects to the cloud like everyone else.
 ipcMain.handle('app:relaunch', () => { quitting = true; app.relaunch(); app.quit(); });
 ipcMain.handle('dialog:folder', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'Choose a folder for backup copies', properties: ['openDirectory', 'createDirectory'] });
@@ -295,23 +286,11 @@ app.whenReady().then(async () => {
     } catch (error) { console.error(error.message); app.exit(1); return; }
   }
   ensureDefaultAutoStart();
-  // Host mode: start the team server before the window loads so the UI connects straight away.
-  if (!STORE && host.readConfig().host) {
-    try { await host.startHost(); } catch (e) { logError('team server', e); }
-  }
   createWindow();
   createTray();
   updater.init();
   app.on('activate', showWindow);
 });
 
-app.on('before-quit', async (e) => {
-  quitting = true;
-  if (!gotLock) return;
-  if (host.status().running && !app.__hostStopped) {
-    e.preventDefault();
-    app.__hostStopped = true;
-    try { await host.stopHost(); } finally { app.quit(); }
-  }
-});
+app.on('before-quit', () => { quitting = true; });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
