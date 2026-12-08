@@ -16,6 +16,9 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.20.3': [
+    ['check', 'Fixed: a computer that hosts its own team could not start its team server after the last update'],
+  ],
   '2.20.2': [
     ['bolt', 'The assistant answers sooner and no longer gets stuck repeating a sentence: “Hey Agram, …” is heard in one pass, and something said while it’s getting ready is kept, not lost'],
     ['chat', 'English only: it no longer mistakes English for Hindi. Indian accents and names are still heard right, and “schedule” is understood however it’s said'],

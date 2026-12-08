@@ -3,7 +3,6 @@
 // half-misheard), it asks here: Claude reads the words with the team's names, open tasks and coming events, and
 // rewrites them as plain commands the app already knows how to carry out (and confirm). Claude never acts on its
 // own; it only rephrases. Only text is sent, never audio. Off unless the server has an Anthropic API key.
-import Anthropic from '@anthropic-ai/sdk';
 import { Router } from 'express';
 
 const r = Router();
@@ -12,7 +11,15 @@ const MODEL = 'claude-opus-5-5';
 export const assistantAiAvailable = () => process.env.QC_ASSISTANT_AI !== 'off' && Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
 
 let client = null;
-const anthropic = () => (client ||= new Anthropic({ timeout: 12_000, maxRetries: 1 }));
+// The Anthropic SDK is loaded only when this feature is used. A computer hosting its own team (the desktop app)
+// doesn't ship it, and must start normally without it.
+let Anthropic = null;
+async function anthropic() {
+  if (client) return client;
+  Anthropic ||= (await import('@anthropic-ai/sdk')).default;
+  client = new Anthropic({ timeout: 12_000, maxRetries: 1 });
+  return client;
+}
 /** Tests swap in a fake client. */
 export function setAssistantClient(c) { client = c; }
 
@@ -76,7 +83,7 @@ export function promptFor(body = {}) {
 
 /** Ask Claude; returns { commands, reply } or null when it can't help. */
 export async function understand(body) {
-  const res = await anthropic().beta.messages.create({
+  const res = await (await anthropic()).beta.messages.create({
     model: MODEL,
     max_tokens: 1024,
     betas: ['server-side-fallback-2026-07-01'],
@@ -116,9 +123,10 @@ r.post('/understand', async (req, res) => {
     const out = await understand(req.body);
     res.json(out || { commands: [], reply: '' });
   } catch (e) {
-    if (e instanceof Anthropic.RateLimitError) return res.status(503).json({ error: 'The AI service is busy; try again shortly' });
-    if (e instanceof Anthropic.AuthenticationError) return res.status(503).json({ error: 'The AI service key on this server is not valid' });
-    if (e instanceof Anthropic.APIError) return res.status(502).json({ error: 'The AI service could not answer' });
+    if (e?.code === 'ERR_MODULE_NOT_FOUND') return res.status(404).json({ error: 'Smarter understanding is not set up on this server' });
+    if (Anthropic && e instanceof Anthropic.RateLimitError) return res.status(503).json({ error: 'The AI service is busy; try again shortly' });
+    if (Anthropic && e instanceof Anthropic.AuthenticationError) return res.status(503).json({ error: 'The AI service key on this server is not valid' });
+    if (Anthropic && e instanceof Anthropic.APIError) return res.status(502).json({ error: 'The AI service could not answer' });
     res.status(502).json({ error: 'The AI service could not be reached' });
   }
 });
