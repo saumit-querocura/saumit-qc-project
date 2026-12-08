@@ -53,6 +53,16 @@ jobs:
         run: |
           set -euo pipefail
           [[ -n "$DIRECT_KEYSTORE" && -n "$AGRAM_ANDROID_STORE_PASSWORD" ]]
+          # The published app must post its own notifications (Agram, not Chrome), which needs the Firebase app settings.
+          missing=""
+          for name in AGRAM_FCM_PROJECT_ID AGRAM_FCM_APP_ID AGRAM_FCM_SENDER_ID AGRAM_FCM_API_KEY; do
+            [[ -n "${!name}" ]] || missing="$missing $name"
+          done
+          if [[ -n "$missing" ]]; then
+            echo "::error::Firebase settings missing on GitHub:$missing (see docs/android-native-notifications.md)"
+            exit 1
+          fi
+          echo "Firebase app settings present: notifications will come from the Agram app itself."
           umask 077
           export AGRAM_ANDROID_KEYSTORE="$(mktemp "$RUNNER_TEMP/agram-direct.XXXXXX")"
           trap 'rm -f "$AGRAM_ANDROID_KEYSTORE"' EXIT

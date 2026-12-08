@@ -31,6 +31,8 @@ import org.json.JSONObject;
 public final class NativeActivity extends ComponentActivity {
     static final String ORIGIN = "https://agram.querocura.com";
     static final String APP = ORIGIN + "/app";
+    /** Agram is on screen: it shows its own alerts, so pushes (other than calls) don't pop up on top of it. */
+    static volatile boolean visible;
     private static final int ASK = 110;
     private static final int MEDIA = 111;
     private static final int PICK = 112;
@@ -154,9 +156,17 @@ public final class NativeActivity extends ComponentActivity {
                                 send(reply, id, "granted", "");
                             } else send(reply, id, "default", "");
                             break;
+                        case "key":
+                            // The private key the phone uses to fetch a notification's words from Agram.
+                            String key = data.optString("value");
+                            if (key.matches("[A-Za-z0-9_-]{32}")) {
+                                getSharedPreferences("agram-notifications", MODE_PRIVATE).edit().putString("key", key).apply();
+                                send(reply, id, "granted", "");
+                            } else send(reply, id, "default", "");
+                            break;
                         case "clear":
                             requestEpoch++;
-                            getSharedPreferences("agram-notifications", MODE_PRIVATE).edit().remove("binding").apply();
+                            getSharedPreferences("agram-notifications", MODE_PRIVATE).edit().remove("binding").remove("key").apply();
                             getSystemService(NotificationManager.class).cancelAll();
                             send(reply, id, "cleared", "");
                             break;
@@ -167,6 +177,9 @@ public final class NativeActivity extends ComponentActivity {
         shell.requestApplyInsets();
         open(getIntent());
     }
+
+    @Override protected void onResume() { super.onResume(); visible = true; }
+    @Override protected void onPause() { visible = false; super.onPause(); }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);

@@ -43,7 +43,7 @@ import { registerBulkOnboardingAdmin, registerBulkOnboardingRecipient, revokeBul
 
 import { androidAssetLinks } from './android-app-links.js';
 import studentVerification, { eraseStudentEvidence, sweepStudentEvidence, closeStudentEvidence, studentVerificationSummary } from './student-verification.js';
-import { androidPushReady, registerAndroidPush, removeAndroidPush, testAndroidPush } from './android-push.js';
+import { androidPushReady, readAndroidNote, registerAndroidPush, removeAndroidPush, testAndroidPush } from './android-push.js';
 import { createProductStats, githubDownloads } from './product-stats.js';
 
 const productStats = createProductStats(accounts);
@@ -360,6 +360,21 @@ app.post('/api/auth/2fa', rateLimit, (req, res) => {
   res.json({ ...out, used_recovery_code: how === 'recovery' });
 });
 
+// The Agram Android app fetches a notification's words here when its push arrives. It proves who it is with the
+// installation's private key (never sent through Google), so this needs no sign-in token; each note is read once.
+const noteReads = new Map();
+app.post('/api/push/android/note', (req, res) => {
+  const t = Date.now(), ip = clientIp(req);
+  if (noteReads.size > 5000) for (const [k, v] of noteReads) if (t - v.at > 60_000) noteReads.delete(k);
+  const seen = noteReads.get(ip);
+  const now = seen && t - seen.at < 60_000 ? seen : { at: t, n: 0 };
+  if (++now.n > 120) return bad(res, 'Too many requests', 429);
+  noteReads.set(ip, now);
+  const note = readAndroidNote({ binding: req.body?.binding, key: req.body?.key, id: req.body?.note });
+  res.set('Cache-Control', 'no-store');
+  return note ? res.json(note) : res.status(404).json({ error: 'Not found' });
+});
+
 // ---- signed in: the person's own account and their teams ---------------------
 app.use('/api', requireAuth);
 app.use('/api/student', studentVerification);
@@ -446,8 +461,8 @@ app.patch('/api/me', async (req, res) => {
 // ---- push notifications (browser / installed web app, even when Agram is closed) ----
 app.put('/api/push/android', (req, res) => {
   if (!androidPushReady(req.account.id)) return bad(res, 'Native Android notifications are not enabled for this account yet.', 503);
-  const binding = registerAndroidPush(req.account.session_id, req.body?.token);
-  return binding ? res.json({ binding }) : bad(res, 'Invalid Android registration');
+  const device = registerAndroidPush(req.account.session_id, req.body?.token);
+  return device ? res.json({ binding: device.binding, fetch_key: device.key }) : bad(res, 'Invalid Android registration');
 });
 app.delete('/api/push/android', (req, res) => {
   removeAndroidPush(req.account.session_id);
