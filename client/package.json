@@ -29,7 +29,7 @@
     "@tiptap/starter-kit": "3.35.1",
     "@tiptap/suggestion": "3.35.1",
     "chrono-node": "^2.10.3",
-    "onnxruntime-common": "^1.22.0-dev.20250409-89f8206ba4",
+    "onnxruntime-common": "^1.31.1",
     "pdfjs-dist": "6.5.438",
     "qrcode": "1.5.4",
     "react": "^19.0.0",
