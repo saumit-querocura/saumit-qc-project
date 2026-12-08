@@ -115,20 +115,34 @@ export function CallLayer() {
   useEffect(() => {
     if (!call || call.status !== 'live') return undefined;
     const last = new Map();
+    const relayed = new Map(); // uid -> bytes through our relay connection so far
+    let owed = 0, reportedAt = Date.now();
     const iv = setInterval(() => {
+      // Every 30 s, tell the server how much traffic went through the relay (it sets everyone's daily call time).
+      if (Date.now() - reportedAt >= 30e3) {
+        reportedAt = Date.now();
+        send('call:usage', { relay_bytes: owed, relayed: [...pcs.current.values()].some((pc) => pc.__ownRelay) });
+        owed = 0;
+      }
       pcs.current.forEach(async (pc, uid) => {
         try {
           const stats = await pc.getStats();
-          let rtt = null, lost = 0, recv = 0, relay = false;
+          let rtt = null, lost = 0, recv = 0, relay = false, own = false, bytes = 0;
           const byId = new Map([...stats.values()].map((r) => [r.id, r]));
           stats.forEach((r) => {
             if (r.type === 'candidate-pair' && (r.nominated || r.selected) && r.state === 'succeeded') {
               rtt = r.currentRoundTripTime ?? rtt;
               const lc = byId.get(r.localCandidateId), rc = byId.get(r.remoteCandidateId);
               relay = lc?.candidateType === 'relay' || rc?.candidateType === 'relay';
+              own = lc?.candidateType === 'relay';
+              if (own) bytes = (r.bytesSent || 0) + (r.bytesReceived || 0);
             }
             if (r.type === 'inbound-rtp') { lost += r.packetsLost || 0; recv += r.packetsReceived || 0; }
           });
+          // Our side's relay connection: the relay sends what we send and what we receive (the other side counts theirs).
+          if (own) { const before = relayed.get(uid); if (before != null && bytes >= before) owed += bytes - before; relayed.set(uid, bytes); } else relayed.delete(uid);
+          pc.__ownRelay = own;
+          if (pc.__relay !== relay) { pc.__relay = relay; tuneSenders(); }
           const prev = last.get(uid) || { lost: 0, recv: 0 };
           last.set(uid, { lost, recv });
           const dl = lost - prev.lost, dr = recv - prev.recv;
@@ -313,6 +327,8 @@ export function CallLayer() {
     const saver = dataSaver();
     const camKbps = saver ? (n <= 2 ? 350 : 220) : n === 1 ? 2500 : n === 2 ? 1500 : n <= 4 ? 900 : 600;
     pcs.current.forEach((pc) => {
+      // Through the relay, the free monthly traffic is shared by everyone: still clear, a little lighter.
+      const viaRelay = !!pc.__relay;
       for (const sender of pc.getSenders()) {
         const kind = sender.track?.kind;
         if (!kind) continue;
@@ -320,7 +336,9 @@ export function CallLayer() {
           const p = sender.getParameters();
           if (!p.encodings?.length) p.encodings = [{}];
           const screen = kind === 'video' && sender.track === screenTrack.current;
-          p.encodings[0].maxBitrate = kind === 'audio' ? (saver ? 24000 : 64000) : (screen ? (saver ? 600 : 2500) : camKbps) * 1000;
+          const audioBps = saver ? 24000 : viaRelay ? 40000 : 64000;
+          const videoKbps = screen ? (saver ? 600 : viaRelay ? 900 : 2500) : viaRelay ? Math.min(camKbps, 800) : camKbps;
+          p.encodings[0].maxBitrate = kind === 'audio' ? audioBps : videoKbps * 1000;
           if (kind === 'video') { p.encodings[0].maxFramerate = screen ? (saver ? 5 : 15) : saver ? 15 : 30; p.degradationPreference = screen ? 'maintain-resolution' : 'balanced'; }
           if (kind === 'audio') p.encodings[0].priority = 'high';
           sender.setParameters(p).catch(() => {});
@@ -537,9 +555,15 @@ export function CallLayer() {
       return;
     }
     if (!c || p.call_id !== c.id) return;
-    if (type === 'call:started' || type === 'call:invited') setCall((x) => x && { ...x, id: p.call_id, invited: p.invited });
+    if (type === 'call:started' || type === 'call:invited') setCall((x) => x && { ...x, id: p.call_id, invited: p.invited, ...(p.seconds_left != null ? { timeLeft: p.seconds_left, timeLeftAt: Date.now() } : {}) });
+    if (type === 'call:limit') {
+      // Today's call time (shared fairly from the relay's free monthly traffic) is nearly or fully used.
+      if (p.ended) { toast(p.message || "Today's call time is used up", 'error'); cleanup(); return; }
+      toast(p.message);
+      setCall((x) => x && { ...x, timeLeft: p.seconds_left, timeLeftAt: Date.now() });
+    }
     if (type === 'call:joined') {
-      setCall((x) => x && { ...x, status: 'live', startedAt: Date.now() });
+      setCall((x) => x && { ...x, status: 'live', startedAt: Date.now(), ...(p.seconds_left != null ? { timeLeft: p.seconds_left, timeLeftAt: Date.now() } : {}) });
       for (const uid of p.peers) await offerTo(uid).catch((e) => console.warn(e));
     }
     if (type === 'call:peer-joined') {
@@ -607,7 +631,9 @@ export function CallLayer() {
 
   const list = Object.entries(peers);
   const secs = call.startedAt ? Math.floor((Date.now() - call.startedAt) / 1000) : 0;
-  const status = call.status === 'calling' ? `Calling ${other?.name?.split(' ')[0] || ''}${call.invited?.length > 1 ? ` and ${call.invited.length - 1} more` : ''}…` : call.status === 'connecting' ? 'Connecting…' : fmtDur(secs);
+  const left = call.timeLeft != null ? Math.max(0, call.timeLeft - Math.floor((Date.now() - call.timeLeftAt) / 1000)) : null;
+  const leftText = call.status === 'live' && left != null && left <= 600 ? ` · ${Math.max(1, Math.ceil(left / 60))} min left today` : '';
+  const status = (call.status === 'calling' ? `Calling ${other?.name?.split(' ')[0] || ''}${call.invited?.length > 1 ? ` and ${call.invited.length - 1} more` : ''}…` : call.status === 'connecting' ? 'Connecting…' : fmtDur(secs)) + leftText;
   if (mini) {
     return createPortal(
       <button className="call-mini" onClick={() => setMini(false)}>

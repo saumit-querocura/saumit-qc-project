@@ -16,6 +16,10 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.21.0': [
+    ['phone', 'Calls connect from strict office and mobile networks through Agram’s own call relay'],
+    ['clock', 'Daily call time: everyone gets a fair share of voice and video minutes each day, shown in Settings → Calls. A call shows the minutes left near the end, and times reset at midnight'],
+  ],
   '2.20.4': [
     ['bell', 'Android app: messages, calls, task reminders and new tasks now arrive as notifications from Agram itself, showing who wrote and what, and no longer twice through Chrome'],
     ['check', 'No pop-ups on top of Agram while you are using it, except incoming calls'],
