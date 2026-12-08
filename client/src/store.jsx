@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { kvSet, isNetworkError, loadSnapshot, saveSnapshot, queue, flushOutbox, onOutbox, outboxItems, clearOfflineData } from './offline.js';
-import { api, connectRealtime, desktop, getServerUrl, getTeamId, getToken, newKey, setServerUrl, setTeamId, setToken } from './api.js';
+import { api, connectRealtime, desktop, getServerUrl, getTeamId, getToken, newKey, setTeamId, setToken } from './api.js';
 import { celebrate, cheer, lastPointer } from './celebrate.js';
 import { checkAchievements, chime, personalStats } from './achievements.js';
 import { disablePush, enablePush, isAndroidApp, isPhonePushClient, showPushNotification } from './push.js';
@@ -500,21 +500,6 @@ export function StoreProvider({ children }) {
   const savedOffline = useCallback(() => {
     if (Date.now() - offlineToastAt.current > 60e3) { offlineToastAt.current = Date.now(); toast("You're offline. Saved on this device: it will sync when you're back online."); }
   }, [toast]);
-
-  // Desktop: if the host computer's network address changed, find the same team again automatically.
-  useEffect(() => {
-    if (!authed || s.connected || !desktop?.discover) return;
-    let cancelled = false;
-    const t = setTimeout(async () => {
-      let teamId = null;
-      try { teamId = localStorage.getItem('qc.team_id'); } catch { /* ignore */ }
-      if (!teamId) return;
-      const found = await desktop.discover().catch(() => []);
-      const same = found.find((f) => f.team_id === teamId && f.url !== getServerUrl());
-      if (!cancelled && same) { setServerUrl(same.url); toast(`Reconnected to ${same.team} at its new address`, 'success'); }
-    }, 8000);
-    return () => { cancelled = true; clearTimeout(t); };
-  }, [authed, s.connected, toast]);
 
   /** Celebrate any newly earned achievement (computed on this device). */
   const announceAchievements = useCallback(() => {

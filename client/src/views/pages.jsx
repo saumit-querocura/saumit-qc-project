@@ -3,10 +3,10 @@ import { AmbientFilm } from '../components/HomeFilm.jsx';
 import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
-import { api, BUILT_IN_SERVER, desktop, getServerUrl, setServerUrl, setToken } from '../api.js';
+import { api, getServerUrl, setToken } from '../api.js';
 import { timeAgo, todayStr } from '../lib.js';
 import { Avatar, Icon, Modal, MoreMenu, Swatches } from '../components/ui.jsx';
-import { BackupSettings, HostingSettings, NotificationSettings, UpdateSettings } from '../components/reliability.jsx';
+import { BackupSettings, NotificationSettings, UpdateSettings } from '../components/reliability.jsx';
 import ImportCsv from '../components/ImportCsv.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { InviteModal } from '../components/Launch.jsx';
@@ -560,7 +560,6 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         <SettingsGroup id="data-devices" title="Data & devices" icon="download" description="Find exports, data controls and connection settings.">
         <MyData />
         <UpdateSettings />
-        <HostingSettings />
         {isAdmin && <BackupSettings />}
         {canManage && <ImportCsv />}
         <ProductStatsSettings />
@@ -606,37 +605,17 @@ function DigestSettings() {
 }
 
 // ---------------------------------------------------------------------------
-/** Finds the team server: the saved/built-in address first, then (desktop) the office network. */
+/** Checks that the Agram server answers. */
 export async function locateServer() {
-  const tryHealth = async () => { try { const h = await api('/health', { retries: 0 }); return h.app === 'x-factor' || h.ok ? h : null; } catch { return null; } };
-  const remember = (x) => { try { localStorage.setItem('qc.team_id', x.team_id || ''); } catch { /* ignore */ } };
-  const h = await tryHealth();
-  if (h) { remember(h); return { state: 'ok', health: h }; }
-  // The remembered address didn't answer: try the team's public address built into the app.
-  if (BUILT_IN_SERVER && getServerUrl() !== BUILT_IN_SERVER) {
-    const saved = getServerUrl();
-    setServerUrl(BUILT_IN_SERVER);
-    const hb = await tryHealth();
-    if (hb) { remember(hb); return { state: 'ok', health: hb }; }
-    setServerUrl(saved);
-  }
-  if (!desktop?.discover) return { state: 'none' };
-  const found = await desktop.discover().catch(() => []);
-  let known = null;
-  try { known = localStorage.getItem('qc.team_id'); } catch { /* ignore */ }
-  const mine = found.filter((f) => !known || f.team_id === known);
-  const list = mine.length ? mine : found;
-  const unique = [...new Map(list.map((f) => [f.team_id, f])).values()];
-  if (unique.length === 1) {
-    setServerUrl(unique[0].url);
-    const h2 = await tryHealth();
-    if (h2) { try { localStorage.setItem('qc.team_id', h2.team_id || ''); } catch { /* ignore */ } return { state: 'ok', health: h2, found: true }; }
-  }
-  if (unique.length > 1) return { state: 'choose', servers: unique };
+  try {
+    const h = await api('/health', { retries: 0 });
+    if (h.app === 'x-factor' || h.ok) {
+      try { localStorage.setItem('qc.team_id', h.team_id || ''); } catch { /* ignore */ }
+      return { state: 'ok', health: h };
+    }
+  } catch { /* not answering */ }
   return { state: 'none' };
 }
-
-const STORE_BUILD = !!import.meta.env.VITE_XFACTOR_STORE;
 
 export function Login() {
   const { signedIn } = useStore();
@@ -657,39 +636,12 @@ export function Login() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [conn, setConn] = useState({ state: 'checking' });
-  const [server, setServer] = useState(getServerUrl());
-  const [editServer, setEditServer] = useState(false);
 
   const check = async () => {
     setConn({ state: 'checking' });
-    const hs = await desktop?.hostStatus?.().catch(() => null);
-    if (hs?.enabled && !hs.running) { setConn({ state: 'hostError', error: hs.error }); return; }
-    const r = await locateServer();
-    setConn(r);
-    setServer(getServerUrl());
+    setConn(await locateServer());
   };
   useEffect(() => { check(); }, []);
-
-  const [hostingHere, setHostingHere] = useState(false);
-  useEffect(() => { desktop?.hostStatus?.().then((s) => setHostingHere(!!s?.running)).catch(() => {}); }, [conn.state]);
-  /** Undo "Host the team on this computer" and go back to finding the team. */
-  const leaveHosting = async () => {
-    setConn({ state: 'checking' });
-    try { await desktop.disableHost(); } catch { /* ignore */ }
-    setServerUrl(null);
-    try { localStorage.removeItem('qc.team_id'); } catch { /* ignore */ }
-    setHostingHere(false);
-    setMode('login');
-    await check();
-  };
-  const host = async () => {
-    setConn({ state: 'starting' });
-    try {
-      await desktop.enableHost();
-      setServerUrl('http://localhost:4300');
-      await check();
-    } catch (e) { setConn({ state: 'none', error: e.message }); }
-  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -710,17 +662,7 @@ export function Login() {
         if (r.used_recovery_code) setTimeout(() => window.dispatchEvent(new CustomEvent('qc:toast', { detail: 'You used a recovery code. Each one works once: make new ones in Settings → Security if you are running low.' })), 1500);
       } else {
         const body = mode === 'login' ? { email: f.email, password: f.password } : { ...f, invite_code: parseInviteCode(f.invite_code) || undefined };
-        try {
-          r = await api(mode === 'login' ? '/auth/login' : '/auth/register', { method: 'POST', body });
-        } catch (e1) {
-          // Windows app pointed at another server (an old address, or this computer hosting its own after a
-          // reinstall): if the account works on the team's main address, use that instead of "wrong password".
-          if (!(mode === 'login' && desktop && BUILT_IN_SERVER && getServerUrl() !== BUILT_IN_SERVER && e1.status === 401)) throw e1;
-          const before = getServerUrl();
-          setServerUrl(BUILT_IN_SERVER);
-          try { r = await api('/auth/login', { method: 'POST', body, retries: 0 }); } catch { setServerUrl(before); throw e1; }
-          window.dispatchEvent(new CustomEvent('qc:toast', { detail: `Found your account at ${BUILT_IN_SERVER.replace(/^https?:\/\//, '')}: this app now uses your team's main address.` }));
-        }
+        r = await api(mode === 'login' ? '/auth/login' : '/auth/register', { method: 'POST', body });
         // Two-step sign-in is on: ask for the code from the authenticator app
         if (r.two_factor) { setTicket(r); setF((x) => ({ ...x, code: '' })); setMode('code'); return; }
       }
@@ -740,63 +682,20 @@ export function Login() {
   };
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const health = conn.health;
-  const canHost = !!desktop?.enableHost && !STORE_BUILD && !health?.cloud;
-
-  const manual = editServer ? (
-    <div style={{ display: 'flex', gap: 8 }}>
-      <input className="input sm" style={{ flex: 1 }} value={server} onChange={(e) => setServer(e.target.value)} placeholder="http://192.168.1.20:4300" />
-      <button type="button" className="btn sm" onClick={() => { setServerUrl(server); setEditServer(false); check(); }}>Connect</button>
-    </div>
-  ) : null;
 
   let body;
-  if (conn.state === 'checking' || conn.state === 'starting') {
+  if (conn.state === 'checking') {
     body = (
       <div className="auth-card">
-        <div className="finding"><span className="radar" /><b>{conn.state === 'starting' ? 'Starting the team server on this computer…' : 'Looking for your team…'}</b><span className="hint">{conn.state === 'starting' ? 'If Windows asks, choose “Allow” so colleagues can connect.' : 'Checking the office network for Agram.'}</span></div>
-      </div>
-    );
-  } else if (conn.state === 'hostError') {
-    body = (
-      <div className="auth-card">
-        <h2>The team server didn't start</h2>
-        <p className="error-text" style={{ margin: 0 }}>{conn.error || 'Something stopped the team server on this computer from starting.'}</p>
-        <button className="btn primary" style={{ justifyContent: 'center', padding: 11 }} onClick={() => desktop.relaunch()}>Restart Agram</button>
-        <p className="hint" style={{ margin: 0 }}>Your team's data is safe; it's stored on this computer and nothing was lost.</p>
-      </div>
-    );
-  } else if (conn.state === 'choose') {
-    body = (
-      <div className="auth-card">
-        <h2>Choose your team</h2>
-        <p className="hint" style={{ margin: 0 }}>More than one Agram team was found on this network.</p>
-        {conn.servers.map((sv) => (
-          <button key={sv.team_id} className="server-choice" onClick={() => { setServerUrl(sv.url); check(); }}>
-            <b>{sv.team}</b><span className="hint">hosted on {sv.host} · {sv.address}</span><Icon name="chevron" size={14} />
-          </button>
-        ))}
+        <div className="finding"><span className="radar" /><b>Connecting to {PRODUCT}…</b></div>
       </div>
     );
   } else if (conn.state === 'none') {
     body = (
       <div className="auth-card">
-        <h2>{canHost ? 'No team found yet' : `Can't reach ${PRODUCT}`}</h2>
-        {canHost ? (
-          <>
-            <p className="hint" style={{ margin: 0 }}>If your team already uses Agram, make sure you're on the office network and the host computer is switched on with Agram open, then search again.</p>
-            <button className="btn primary" style={{ justifyContent: 'center', padding: 11 }} onClick={check}><Icon name="search" size={14} /> Search again</button>
-            <div className="or"><span>or, if you're setting Agram up for the team</span></div>
-            <button className="host-choice" onClick={host}>
-              <Icon name="home" size={20} />
-              <div><b>Host the team on this computer</b><span>This computer keeps the team's data and colleagues connect to it automatically. Keep it switched on during work hours.</span></div>
-            </button>
-          </>
-        ) : <>
-          <p className="hint" style={{ margin: 0 }}>{PRODUCT} at <code>{getServerUrl().replace(/^https?:\/\//, '')}</code> isn't answering. Check your internet connection, then try again.</p>
-          <button className="btn primary" style={{ justifyContent: 'center', padding: 11 }} onClick={check}>Try again</button>
-        </>}
-        {conn.error && <div className="error-text">{conn.error}</div>}
-        {manual || <button type="button" className="btn ghost sm" style={{ justifySelf: 'center' }} onClick={() => setEditServer(true)}>Enter the server address manually</button>}
+        <h2>Can't reach {PRODUCT}</h2>
+        <p className="hint" style={{ margin: 0 }}>{PRODUCT} at <code>{getServerUrl().replace(/^https?:\/\//, '')}</code> isn't answering. Check your internet connection, then try again.</p>
+        <button className="btn primary" style={{ justifyContent: 'center', padding: 11 }} onClick={check}>Try again</button>
       </div>
     );
   } else {
@@ -834,13 +733,6 @@ export function Login() {
         {invite && mode === 'register' && (
           <div className="invite-preview"><TeamMark team={invite} size={44} /><div><b>{invite.name}</b><span className="hint">invited you · {invite.members} {invite.members === 1 ? 'person' : 'people'}</span></div></div>
         )}
-        {hostingHere && mode === 'login' && (
-          <div className="host-here-note" role="note">
-            <b>This computer is running its own {PRODUCT} team server</b>
-            <span className="hint">You're signing in to the team kept on this computer. If your account is on your team's usual address (the one you use on the web), stop hosting here and {PRODUCT} will find it.</span>
-            <button type="button" className="btn sm" onClick={leaveHosting}>Stop hosting on this computer</button>
-          </div>
-        )}
         <p className="hint" style={{ margin: 0 }}>
           {mode === 'login' ? `Sign in with your ${PRODUCT} account. One account works for every team you're in.` : invite ? 'Create your account and you\'re straight in.' : 'Free to start. After this you can create a team for your company or group, or join one.'}
         </p>
@@ -855,16 +747,6 @@ export function Login() {
         <div className="auth-switch">
           {mode === 'login' ? <>New here? <button type="button" onClick={() => setMode('register')}>Create an account</button></> : <>Already have an account? <button type="button" onClick={() => setMode('login')}>Sign in</button></>}
         </div>
-        {/* Which server this is: only useful in the Windows app (on the website, the server is the page itself) */}
-        {manual || (!health?.cloud && desktop && (
-          <div className="server-line">
-            <i className="dot" style={{ borderRadius: '50%', background: 'var(--teal)' }} />
-            <span>{health.team || 'Server'}</span>
-            <code title={getServerUrl()}>{getServerUrl().replace(/^https?:\/\//, '')}</code>
-            <button type="button" className="btn ghost sm" onClick={() => setEditServer(true)}>Change</button>
-          </div>
-        ))}
-        {health?.cloud && desktop && !manual && <button type="button" className="btn ghost sm" style={{ justifySelf: 'center', opacity: 0.7 }} onClick={() => setEditServer(true)}>Use a self-hosted server</button>}
       </form>
       )
     );

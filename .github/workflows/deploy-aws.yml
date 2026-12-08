@@ -51,6 +51,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Show the identity GitHub presents to AWS (names only, not the token)
+        run: |
+          tok=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | node -pe 'JSON.parse(require("fs").readFileSync(0)).value')
+          echo "$tok" | cut -d. -f2 | node -pe 'const c=JSON.parse(Buffer.from(require("fs").readFileSync(0,"utf8").trim(),"base64url"));JSON.stringify({sub:c.sub,aud:c.aud,repository:c.repository,ref:c.ref,event_name:c.event_name,job_workflow_ref:c.job_workflow_ref},null,1)'
+
       - name: Sign in to AWS (no stored keys)
         uses: aws-actions/configure-aws-credentials@v4
         with:

@@ -3,7 +3,7 @@ import { askForNotifications, isAndroidApp } from '../push.js';
 import { isNativeAndroid, nativeAndroidStatus, sendNativeAndroidTest } from '../android-notifications.js';
 import { Component, useEffect, useState } from 'react';
 import { useStore } from '../store.jsx';
-import { api, BUILT_IN_SERVER, desktop } from '../api.js';
+import { api, desktop } from '../api.js';
 import { Icon } from './ui.jsx';
 
 /** Keeps one broken screen from taking down the whole app. */
@@ -199,56 +199,6 @@ export function BackupSettings() {
   );
 }
 
-/** Desktop: hosting the team on this computer, and how colleagues connect. */
-export function HostingSettings() {
-  const { toast, isAdmin } = useStore();
-  const [st, setSt] = useState(null);
-  useEffect(() => { desktop?.hostStatus?.().then(setSt).catch(() => {}); }, []);
-  if (!desktop?.hostStatus || !st) return null;
-  if (st.enabled && !st.running) {
-    return (
-      <section className="panel">
-        <div className="panel-h"><h2 className="h3">Team server</h2><span className="tag danger">Not running</span></div>
-        <div className="panel-b" style={{ display: 'grid', gap: 10 }}>
-          <span className="error-text">{st.error || 'The team server on this computer could not start.'}</span>
-          <div><button className="btn sm primary" onClick={() => desktop.relaunch()}>Restart Agram</button></div>
-        </div>
-      </section>
-    );
-  }
-  if (!st.running) {
-    return (
-      <section className="panel">
-        <div className="panel-h"><h2 className="h3">Team server</h2><span className="tag plain">Connected as a member</span></div>
-        <div className="panel-b"><span className="hint">This computer connects to the team server hosted on another computer. It finds the server on the office network automatically, even if the server's address changes.</span></div>
-      </section>
-    );
-  }
-  return (
-    <section className="panel">
-      <div className="panel-h"><h2 className="h3">Team server</h2><span className="tag accent">Hosted on this computer</span></div>
-      <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
-        <span className="hint">The team's data lives on this computer ({st.hostname}). <b>Keep it switched on and Agram running</b> (it stays in the system tray) during work hours. Colleagues on the same network are connected automatically when they open Agram.</span>
-        {st.addresses.length > 0 && (
-          <div className="field">If someone needs the address (for example from a browser):
-            <div className="addr-list">{st.addresses.map((a) => (
-              <button key={a.url} className="chip" onClick={() => { navigator.clipboard?.writeText(a.url); toast('Address copied'); }} title="Copy">{a.url}</button>
-            ))}</div>
-          </div>
-        )}
-        <PublicAddressCheck />
-        <span className="hint">Data folder: <code>{st.dataDir}</code>. Daily backups are kept in its <code>backups</code> folder.</span>
-        {isAdmin && (
-          <div><button className="btn sm danger" onClick={() => {
-            if (!confirm('Stop hosting the team on this computer? Colleagues will be disconnected until it is hosted again.')) return;
-            desktop.disableHost().then(() => { setSt({ ...st, running: false }); toast('Hosting stopped. Restart Agram to connect to another host.'); });
-          }}>Stop hosting</button></div>
-        )}
-      </div>
-    </section>
-  );
-}
-
 function useUpdateState() {
   const [st, setSt] = useState(null);
   useEffect(() => {
@@ -267,6 +217,7 @@ function useTrust() {
   return [t, enable, busy];
 }
 
+/** Desktop: one-time step so updates verify, then a quiet banner once a new version has downloaded. */
 /** Desktop: one-time step so updates verify, then a quiet banner once a new version has downloaded. */
 export function UpdateBanner() {
   const st = useUpdateState();
@@ -339,49 +290,5 @@ export function UpdateSettings() {
         {st.notes && <p className="hint" style={{ margin: 0 }}>What's new: {st.notes}</p>}
       </div>
     </section>
-  );
-}
-
-/** Desktop host: the team server on this computer failed to start. */
-export function HostErrorBanner() {
-  const [st, setSt] = useState(null);
-  useEffect(() => { desktop?.hostStatus?.().then(setSt).catch(() => {}); }, []);
-  if (!st?.enabled || st.running) return null;
-  return (
-    <div className="offline-banner" role="alert">
-      <span className="pulse" />
-      <span style={{ flex: 1 }}>{st.error || "The team server on this computer didn't start, so colleagues can't connect."}</span>
-      <button className="btn sm primary" onClick={() => desktop.relaunch()}>Restart Agram</button>
-    </div>
-  );
-}
-
-/** Host: is the public address (Cloudflare Tunnel) really reaching this team? */
-function PublicAddressCheck() {
-  const [res, setRes] = useState(null);
-  const check = async () => {
-    setRes('checking');
-    try {
-      const mine = await api('/health', { retries: 0 });
-      const r = await fetch(`${BUILT_IN_SERVER}/api/health`, { cache: 'no-store' });
-      const theirs = await r.json();
-      setRes(theirs.team_id && theirs.team_id === mine.team_id ? 'ok' : 'other');
-    } catch { setRes('down'); }
-  };
-  useEffect(() => { if (BUILT_IN_SERVER) check(); }, []);
-  if (!BUILT_IN_SERVER) return null;
-  return (
-    <div className="field">
-      Address for colleagues anywhere
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontWeight: 500 }}>
-        <code className="addr">{BUILT_IN_SERVER}</code>
-        {res === 'ok' && <span className="tag accent">✓ Reaching this team from the internet</span>}
-        {res === 'checking' && <span className="tag">Checking…</span>}
-        {res === 'down' && <span className="tag danger">Not reachable yet</span>}
-        {res === 'other' && <span className="tag danger">Points to a different team</span>}
-        <button className="btn ghost sm" onClick={check}>Check again</button>
-      </div>
-      {res === 'down' && <span className="hint">Colleagues outside your network can't connect yet. Check that this computer is switched on, connected to the internet, and published at this address.</span>}
-    </div>
   );
 }

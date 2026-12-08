@@ -10,27 +10,7 @@ Both are free and need no payment card. Do these once the cloud server is runnin
 3. **Add the sender**: **Senders → Add a sender** with name `Agram` and email `no-reply@querocura.com`. That address doesn't need a real mailbox once the domain is authenticated.
 4. **Get the SMTP details**: **Settings → SMTP & API → SMTP tab**. Note the **Login** (it looks like `8a1b2c001@smtp-brevo.com`), then click **Generate a new SMTP key**, name it `Agram`, and **copy the key now**, because Brevo only shows it once.
 
-### B. On an office computer that hosts Agram (Windows)
-1. Open **PowerShell** (Start → type `PowerShell` → Enter) and paste these four lines, replacing the two values in capitals:
-   ```powershell
-   setx QC_SMTP_HOST "smtp-relay.brevo.com"
-   setx QC_SMTP_PORT "587"
-   setx QC_SMTP_USER "YOUR-LOGIN@smtp-brevo.com"
-   setx QC_SMTP_PASS "YOUR-SMTP-KEY"
-   ```
-   Then these two, as they are:
-   ```powershell
-   setx QC_MAIL_FROM "Agram <no-reply@querocura.com>"
-   setx QC_PUBLIC_URL "https://agram.querocura.com"
-   ```
-   Each line should answer `SUCCESS: Specified value was saved.`
-2. **Restart Agram fully**: right-click the Agram icon by the clock → **Quit** → **Quit anyway**, then open Agram from the Start menu. Settings are read when it starts.
-3. **Check it**: in Agram, go to **Settings → Email**. It should say **On**. Click **Send me a test email** and look in your inbox (and spam, the first time).
-4. **Try the real thing**: sign out, click **Forgot password?**, and enter your email.
-
-If Settings → Email says **Off**, it lists what is missing. Usually Agram wasn't fully quit, or a line was mistyped. Run `echo $env:QC_SMTP_HOST` in a **new** PowerShell window to check the setting was saved.
-
-### On the AWS server
+### B. On the AWS server
 Create the same values in Parameter Store as `/agram/secrets/QC_SMTP_HOST`, `/agram/secrets/QC_SMTP_PORT`, `/agram/secrets/QC_SMTP_USER`, `/agram/secrets/QC_SMTP_PASS` and `/agram/secrets/QC_MAIL_FROM` (each a SecureString). `QC_PUBLIC_URL` is already set to the server's address. Then restart Agram (`deploy/aws/README.md` §4).
 
 Keep the SMTP key private, like a password. If it ever leaks, delete it in Brevo (SMTP & API → SMTP) and generate a new one.
@@ -48,12 +28,7 @@ Cloudflare has relay locations in many Indian cities, including Mumbai, Delhi, C
 1. Sign in at **dash.cloudflare.com**. You can use the same account as your domain.
 2. Open **Realtime → TURN Server** (in some accounts it's under **Calls**), then **Create**. Name it `Agram`.
 3. Cloudflare shows a **Turn Token ID** and an **API Token**. Copy both now: the API token is shown only once.
-4. Set them on the server, never in the app or in chat:
-   ```
-   setx QC_CF_TURN_KEY_ID "TURN-TOKEN-ID"
-   setx QC_CF_TURN_TOKEN "API-TOKEN"
-   ```
-   On AWS: Parameter Store, `/agram/secrets/QC_CF_TURN_KEY_ID` and `/agram/secrets/QC_CF_TURN_TOKEN` (SecureString), then restart Agram.
+4. Set them on the server, never in the app or in chat: in AWS Parameter Store, create `/agram/secrets/QC_CF_TURN_KEY_ID` and `/agram/secrets/QC_CF_TURN_TOKEN` (SecureString), then restart Agram.
 5. Open **Settings → Calls**. You should see a **Cloudflare** tag. Press **Test the relay from this network**.
 
 Cloudflare includes a free monthly allowance of relayed data, then charges per GB. Check the current figures on the TURN page in the dashboard. Only the calls that can't connect directly use it. If your account asks for a card before you can create a TURN key, use Option C instead.
@@ -90,15 +65,3 @@ In **Settings → Calls**, an admin can turn on **Always send calls through the 
 ### Check it
 
 Press **Test the relay from this network** in Settings → Calls. It tries each way of reaching the relay (UDP, TCP, TLS on port 443) and shows which work from where you are. Then call someone on a different network, such as a phone on mobile data. The call should connect within a few seconds. In the call, the connection badge shows **via relay** when the relay is carrying it.
-
-## 3. Smarter understanding for the Agram assistant (optional)
-
-Agram understands most spoken requests by itself, instantly and on the device. With a Claude API key on the server, requests it isn't sure about ("can you push my thing with Kavita to after lunch?") are read by Claude, which rewrites them as plain commands that Agram then carries out and confirms as usual. Only the words go to Anthropic, with the team's names, the person's open tasks and coming events; never audio. Everyone can switch it off in the assistant panel.
-
-1. Create an API key in the Claude Console (console.anthropic.com → API keys). The Claude API is paid per use.
-2. Add it to the server as a secret, never in a file you commit:
-   - On an office host computer (Windows): `setx ANTHROPIC_API_KEY "YOUR-KEY"`, then quit Agram fully and start it again.
-   - On AWS: Parameter Store, `/agram/secrets/ANTHROPIC_API_KEY` (SecureString); see `deploy/aws/README.md` §4.
-3. Open the assistant: **Smarter understanding** appears in its settings when the key works.
-
-To turn it off for everyone, set `QC_ASSISTANT_AI=off` (or remove the key).
