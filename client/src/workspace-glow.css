@@ -185,3 +185,11 @@
 }
 :root[data-reduce-motion] :is(.workspace-shell .sidebar, .workspace-shell .sidebar *, .workspace-shell .sidebar *::before, .task-detail-drawer *, .task-detail-drawer *::before, .task-detail-drawer *::after) { animation-name: none !important; }
 :root[data-contrast] :is(.workspace-shell .sidebar .nav-label, .task-detail-drawer .side-title, .task-detail-drawer .pb-pct) { background: none; color: inherit; }
+
+/* Windows high contrast: plain system colours, no gradients or glow */
+@media (forced-colors: active) {
+  .workspace-shell .sidebar, .workspace-shell .sidebar :is(a, button).nav-item.active, .workspace-shell .sidebar .new-task-btn,
+  .workspace-shell .sidebar .team-activity-alert, .task-detail-drawer .drawer-h, .task-detail-drawer .drawer-side { background-image: none !important; animation: none !important; box-shadow: none !important; }
+  .workspace-shell .sidebar *::before, .workspace-shell .sidebar *::after, .task-detail-drawer::before, .task-detail-drawer *::before, .task-detail-drawer *::after { animation: none !important; }
+  .workspace-shell .sidebar .nav-label, .task-detail-drawer .side-title, .task-detail-drawer .pb-pct { background: none !important; color: CanvasText !important; }
+}
