@@ -65,6 +65,7 @@ test('desktop Plans lives in Settings, shows personal and workspace scope, and d
   await page.evaluate(() => window.__setRoute({ view:'achievements' }));
   await expect(page.getByText('Journey is off in this workspace')).toBeVisible();
   await page.locator('.sidebar-profile').click();
+  await page.locator('.settings-index').getByRole('button',{name:'Plans & access',exact:true}).click();
   await page.getByRole('button', { name:'Compare Agram plans' }).click();
   await expect(page.getByRole('heading', { name:'Plans & access', exact:true })).toBeVisible();
   const scope = page.getByRole('region', { name:'Your current access' });

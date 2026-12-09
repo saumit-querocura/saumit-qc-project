@@ -20,8 +20,8 @@ export function GettingStarted({ onQuickAdd }) {
   const f = flags(me.id);
   const notifOn = !!desktop || (typeof Notification !== 'undefined' && Notification.permission === 'granted');
   const steps = useMemo(() => [
-    { done: !!me.avatar, label: 'Add your photo', hint: 'So teammates recognise you on tasks and in chats', cta: 'Settings', run: () => setRoute({ view: 'settings' }) },
-    { done: notifOn, label: 'Turn on notifications', hint: 'Get assignments, messages and calls even when the app is closed', cta: 'Turn on', run: () => setRoute({ view: 'settings' }) },
+    { done: !!me.avatar, label: 'Add your photo', hint: 'So teammates recognise you on tasks and in chats', cta: 'Settings', run: () => setRoute({ view: 'settings', tab: 'profile' }) },
+    { done: notifOn, label: 'Turn on notifications', hint: 'Get assignments, messages and calls even when the app is closed', cta: 'Turn on', run: () => setRoute({ view: 'settings', tab: 'notifications' }) },
     { done: taskList.some((t) => t.assignee_ids.includes(me.id) && (t.status !== 'todo' && t.status !== 'backlog' || t.progress_pct > 0)), label: 'Move a task forward', hint: 'Tick a checklist step, drag the progress bar, or mark something done', cta: 'My work', run: () => setRoute({ view: 'my' }) },
     { done: conversationList.some((c) => c.last_message?.user_id === me.id) || !!f.sentMessage, label: 'Say hello in Messages', hint: 'Everyone in the team is in the “Everyone” chat', cta: 'Messages', run: () => setRoute({ view: 'messages' }) },
     { done: !!f.plannedDay, label: 'Plan today in My Day', hint: 'Pick the few things that matter today', cta: 'My Day', run: () => setRoute({ view: 'myday' }) },

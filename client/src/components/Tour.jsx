@@ -22,7 +22,7 @@ function buildSteps({ isAdmin, canManage, teams, app, team, callsOn = true }) {
     { target: '.search-trigger, [aria-label="Search workspace"]', title: 'Search everything', text: 'Open workspace search or press Ctrl K to find any task, message, file, person or project, or to jump anywhere in the app.', place: 'bottom' },
     { target: '[data-tour="nav-inbox"]', title: 'Inbox', text: 'Assignments, mentions, deadline changes and reminders land here, and as notifications on your computer or phone.', place: 'right' },
     ...(canManage ? [{ route: { view: 'dashboard' }, target: '[data-tour="nav-dashboard"]', title: 'Insights and Digest', text: 'See workload, overdue and at-risk work across the team. Digest writes a daily summary you can copy into email or chat.', place: 'right' }] : []),
-    ...(isAdmin ? [{ route: { view: 'settings' }, target: '.brand-panel', title: 'Make it yours', text: 'As an admin you can add your logo, colours and app name here, and the whole app takes on your look for everyone. Invites, starter packs, backups and the team’s time zone are in Settings too.', place: 'top' }] : []),
+    ...(isAdmin ? [{ route: { view: 'settings', tab: 'branding' }, target: '.brand-panel', title: 'Make it yours', text: 'As an admin you can add your logo, colours and app name here, and the whole app takes on your look for everyone. Invites, starter packs, backups and the team’s time zone are in Settings too.', place: 'top' }] : []),
     { target: '.help-btn, .tabbar button[aria-haspopup="dialog"]:last-child', title: 'Help is always here', text: 'Answers to common questions, keyboard shortcuts, and this tour again. That’s it: you’re ready to go!', place: 'bottom', last: true },
   ];
 }

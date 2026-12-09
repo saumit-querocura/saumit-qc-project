@@ -457,11 +457,11 @@ export function LaunchChecklist() {
   useEffect(() => { if (isAdmin) api('/admin/status').then((s) => setBackupCopy(s.cloud ? 'cloud' : !!s.backup_copy?.dir)).catch(() => {}); }, [isAdmin]);
   const invited = (() => { try { return localStorage.getItem('qc.invited') === '1'; } catch { return false; } })();
   const steps = useMemo(() => [
-    { done: !!(team.brand?.logo || team.brand?.primary || team.brand?.app_name), label: 'Make it yours: add your logo and colours', hint: 'Settings → Branding. The whole app takes on your look', action: () => setRoute({ view: 'settings' }), cta: 'Branding' },
+    { done: !!(team.brand?.logo || team.brand?.primary || team.brand?.app_name), label: 'Make it yours: add your logo and colours', hint: 'Settings → Branding. The whole app takes on your look', action: () => setRoute({ view: 'settings', tab: 'branding' }), cta: 'Branding' },
     { done: projectList.length > 0, label: 'Create your first project', hint: 'Group related work, e.g. Website launch', action: () => setRoute({ view: 'all' }), cta: 'Use + next to Projects' },
     { done: invited || userList.length > 1, label: 'Invite the team', hint: 'Copy an invite link to send by email, WhatsApp or Teams', action: () => setInviting(true), cta: 'Invite' },
     { done: templateList.length > 0, label: 'Save a template for repeat work', hint: 'Open any task → ⋯ → Save as template', action: () => setRoute({ view: 'all' }), cta: 'Open board' },
-    ...(backupCopy === 'cloud' ? [] : [{ done: backupCopy === true, label: 'Keep a second copy of backups', hint: 'Copy daily backups to OneDrive or a USB drive', action: () => setRoute({ view: 'settings' }), cta: 'Set up' }]),
+    ...(backupCopy === 'cloud' ? [] : [{ done: backupCopy === true, label: 'Keep a second copy of backups', hint: 'Copy daily backups to OneDrive or a USB drive', action: () => setRoute({ view: 'settings', tab: 'data' }), cta: 'Set up' }]),
   ], [team.name, team.brand, projectList.length, invited, userList.length, templateList.length, backupCopy, setRoute]);
   if (!isAdmin || dismissed) return null;
   const left = steps.filter((s) => !s.done).length;

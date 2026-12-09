@@ -47,16 +47,22 @@ test('phone settings section shortcuts focus visible headings and do not adverti
   await page.getByRole('dialog').getByRole('button', { name: 'Settings', exact: true }).click();
   const index = page.getByRole('navigation', { name: 'Settings sections' });
   await expect(index).toBeVisible();
-  expect(await index.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(await index.evaluate(el => el.clientWidth) + 1);
-  for (const name of ['Personal', 'Workspace', 'Security', 'Data & devices', 'Plans & access']) {
+  // One topic per tab; choosing one moves focus to its heading
+  for (const [name, heading] of [['Profile', 'Profile'], ['Appearance', 'Appearance'], ['Security', 'Account security'], ['Data & devices', 'Data & devices'], ['Plans & access', 'Plans & access']]) {
     await index.getByRole('button', { name, exact: true }).click();
-    await expect(page.getByRole('heading', { name: name === 'Security' ? 'Account security' : name, exact: true })).toBeFocused();
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeFocused();
   }
-  await expect(page.locator('#settings-profile')).toHaveText('Your profile');
-  await expect(page.locator('#settings-password')).toHaveText('Change password');
+  // Members don't see admin-only tabs or controls
+  for (const name of ['Branding', 'Invite people', 'Calendar & holidays', 'Task workflow']) await expect(index.getByRole('button', { name, exact: true })).toHaveCount(0);
+  await index.getByRole('button', { name: 'Security', exact: true }).click();
   await expect(page.getByText('Team security', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Task workflows', exact: true })).toHaveCount(0);
+  await index.getByRole('button', { name: 'Appearance', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Change workspace look' })).toHaveCount(0);
+  await index.getByRole('button', { name: 'Profile', exact: true }).click();
+  await expect(page.locator('#settings-profile')).toHaveText('Your profile');
+  await index.getByRole('button', { name: 'Password & sign-in', exact: true }).click();
+  await expect(page.locator('#settings-password')).toHaveText('Change password');
+  await index.getByRole('button', { name: 'Plans & access', exact: true }).click();
   await page.getByRole('button', { name: 'Compare Agram plans' }).click();
   await expect(page.getByRole('navigation', { name: 'Settings sections' })).toHaveCount(0);
 });

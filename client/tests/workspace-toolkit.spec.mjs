@@ -45,6 +45,7 @@ test('Business workspace exposes real capacity, a status rule, and verified bulk
   },{token,user,team,version});
   await page.goto(base+'/app');
   await page.locator('.sidebar-profile').click();
+  await page.locator('.settings-index').getByRole('button',{name:'Task workflow',exact:true}).click();
   const workflow=page.locator('.wf-settings');
   await expect(workflow.getByRole('heading',{name:'Task workflows'})).toBeVisible();
   const progress=workflow.locator('.wf-rule').filter({has:page.locator('summary').getByText('In progress',{exact:true})});
@@ -58,6 +59,7 @@ test('Business workspace exposes real capacity, a status rule, and verified bulk
   expect(moved.ok()).toBeTruthy();
   expect((await moved.json()).priority).toBe('urgent');
 
+  await page.locator('.settings-index').getByRole('button',{name:'Invite people',exact:true}).click();
   const bulk=page.getByRole('region',{name:'Bulk employee onboarding'});
   await bulk.getByLabel('Employee email addresses').fill('employee@example.test\nnot-an-address');
   await bulk.getByRole('button',{name:'Preview addresses'}).click();
@@ -75,6 +77,8 @@ test('Business workspace exposes real capacity, a status rule, and verified bulk
   await page.reload();
   await expect(page.getByRole('heading',{name:'Weekly capacity'})).toHaveCount(0);
   await page.locator('.sidebar-profile').click();
+  await page.locator('.settings-index').getByRole('button',{name:'Invite people',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Bulk employee onboarding'})).toHaveCount(0);
+  await page.locator('.settings-index').getByRole('button',{name:'Task workflow',exact:true}).click();
   await expect(page.locator('.wf-settings')).toContainText('Saved rules stay here but do not run on this plan');
 });

@@ -23,6 +23,7 @@
     var(--sheen),
     linear-gradient(135deg, color-mix(in srgb, var(--accent) 72%, #5eead4) 0%, var(--accent) 55%, color-mix(in srgb, var(--accent) 78%, #6d5dfc) 100%);
   color: var(--accent-text, #fff);
+  background-color: var(--accent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 1px 2px rgba(3, 10, 30, .25), 0 8px 22px -10px color-mix(in srgb, var(--accent) 70%, transparent);
   border: 0;
   transition: transform var(--t-quick) var(--ease-out), box-shadow var(--t-base) var(--ease-out), filter var(--t-base) var(--ease-out);
@@ -33,6 +34,7 @@
 }
 .btn.primary {
   background: var(--sheen), linear-gradient(135deg, color-mix(in srgb, var(--accent) 88%, white), var(--accent) 60%, color-mix(in srgb, var(--accent) 86%, black));
+  background-color: var(--accent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 1px 2px rgba(3, 10, 30, .18);
 }
 .topbar {
@@ -121,14 +123,13 @@
 }
 :root .workspace-shell .chat-studio .msg.mine .bubble {
   border-radius: 12px 12px 4px 12px;
-  color: var(--accent-text, #fff);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 78%, #5eead4) 0%, var(--accent) 52%, color-mix(in srgb, var(--accent) 80%, #6d5dfc) 100%);
-  border-color: transparent;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 8px 20px -12px color-mix(in srgb, var(--accent) 80%, transparent);
+  /* The chat's own colours (tested for contrast on every wallpaper), with a soft sheen and the accent's glow */
+  color: var(--chat-ink, var(--ink));
+  background-color: var(--chat-own, var(--accent-soft));
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 60%);
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: 0 1px 1px rgba(3, 10, 30, .05), 0 8px 20px -14px color-mix(in srgb, var(--accent) 70%, transparent);
 }
-:root .workspace-shell .chat-studio .msg.mine .bubble :is(a, .mention) { color: inherit; text-decoration-color: color-mix(in srgb, currentColor 60%, transparent); }
-:root .workspace-shell .chat-studio .msg.mine .bubble .mention { background: rgba(255, 255, 255, .18); }
-:root .workspace-shell .chat-studio .msg.mine .bubble .msg-reply-preview { color: inherit; opacity: .85; border-color: rgba(255, 255, 255, .45); }
 :root .workspace-shell .chat-studio .msg.grouped .bubble { border-top-left-radius: 4px; }
 :root .workspace-shell .chat-studio .msg.mine.grouped .bubble { border-top-left-radius: 12px; border-top-right-radius: 4px; }
 /* The newest message arrives with a small lift */
@@ -305,14 +306,13 @@ canvas.message-effect.out { opacity: 0; }
   .auth .auth-form { background:
     radial-gradient(70% 30% at 15% 4%, rgba(255, 61, 61, .5), transparent 70%), radial-gradient(60% 28% at 50% 0%, rgba(255, 138, 31, .5), transparent 70%),
     radial-gradient(60% 30% at 85% 6%, rgba(56, 210, 122, .45), transparent 70%), radial-gradient(80% 40% at 50% 100%, rgba(255, 210, 63, .12), transparent 70%), #07060a; }
-  .auth .auth-orbit { display: grid; }
   .auth .auth-orbit-track { stroke: rgba(255, 220, 160, .45); }
 }
 .auth .auth-form .input { min-height: 46px; border-radius: 8px; transition: border-color var(--t-quick) var(--ease-out), box-shadow var(--t-base) var(--ease-out); }
 .auth .auth-form .input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); outline: none; }
 .auth .auth-form .btn.primary { min-height: 48px; border-radius: 8px; font-size: 15px; }
 .auth .auth-form .field > span { display: flex; gap: 6px; align-items: baseline; }
-.auth .auth-orbit { display: none; }
+@media (min-width: 761px) { .auth .auth-orbit { display: none; } }
 .auth .auth-language select { border-radius: 999px; }
 @media (prefers-reduced-motion: reduce) { .auth-aurora i, .auth-cinema h1 em { animation: none; } }
 :root[data-reduce-motion] :is(.auth-aurora i, .auth-cinema h1 em) { animation: none; }

@@ -186,7 +186,7 @@ export default function Plans() {
     <section className="pl-scope" aria-label="Your current access">
       <div><span><Icon name="user" /> Your personal plan</span><strong>{personal || (scope === undefined ? 'Checking access…' : 'Not confirmed')}</strong></div>
       <div><span><Icon name="team" /> {team?.name || 'Current workspace'}</span><strong>{workspace || (scope === undefined ? 'Checking access…' : 'Not confirmed')}</strong></div>
-      <button className="btn sm pl-settings-back" onClick={() => setRoute({ view:'settings' })}><Icon name="settings" size={14} /> Settings</button>
+      <button className="btn sm pl-settings-back" onClick={() => setRoute({ view:'settings', tab:'plans' })}><Icon name="settings" size={14} /> Settings</button>
     </section>
 
     <EarlyAccessControls scope={scope} team={team} teamId={teamId} isAdmin={isAdmin} onSaved={apply} />

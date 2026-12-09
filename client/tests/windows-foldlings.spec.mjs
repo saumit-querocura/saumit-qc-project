@@ -104,6 +104,7 @@ test('Windows renderer shares roaming, remarks, empty-state art and Tivetti with
   await page.keyboard.press('Escape');
 
   await page.locator('.sidebar-profile').click();
+  await page.locator('.settings-index').getByRole('button',{name:'Accessibility',exact:true}).click();
   await page.getByRole('checkbox', { name: 'Playful details' }).uncheck();
   await nav.getByRole('button', { name: 'Team board' }).click();
   await expect(perch).not.toBeVisible();

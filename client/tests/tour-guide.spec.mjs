@@ -27,6 +27,9 @@ test('Tivetti leads a responsive, keyboard-friendly welcome tour', async ({ page
   }, { token, teamId: team.id, meId: me.id, version });
 
   await page.goto(base + '/app');
+  // New accounts first get a few skippable questions; skipping them starts the tour
+  await expect(page.getByRole('dialog', { name: /What should we call you/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Skip for now' }).click();
   const sheet = page.locator('.tour-layer[role=dialog]');
   const headline = sheet.getByRole('heading');
   const guide = sheet.locator('.tivetti-stage');

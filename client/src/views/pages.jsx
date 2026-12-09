@@ -331,6 +331,7 @@ export function Achievements() {
 
 /** Settings → Sounds & alarms: the ringtone for task alarms and reminders, and how loud it is. */
 function RingtoneSettings() {
+  const { testAlarm } = useStore();
   const [tone, setTone] = useState(ringtone);
   const [vol, setVol] = useState(ringVolume);
   return (
@@ -351,7 +352,10 @@ function RingtoneSettings() {
             onChange={(e) => { const v = Number(e.target.value); setVol(v); setRingVolume(v); }}
             onPointerUp={() => previewRingtone(tone, vol)} onKeyUp={(e) => ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) && previewRingtone(tone, vol)} />
         </label>
-        <p className="hint" style={{ margin: 0 }}>Click a ringtone to hear it. Your choice is kept on this device.</p>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <button className="btn sm" onClick={testAlarm}><Icon name="clock" size={15} /> Try alarm</button>
+          <span className="hint">Click a ringtone to hear it, or try a full-screen alarm. Your choice is kept on this device.</span>
+        </div>
       </div>
     </section>
   );
@@ -392,7 +396,7 @@ function SettingsGroup({ id, title, description, icon, children }) {
 }
 
 export function Settings({ theme, setTheme, accent, setAccent }) {
-  const { me, team, isAdmin, canManage, updateMe, updateTeam, labelList, deleteLabel, createLabel, toast, signOut, templateList, deleteTemplate, setRoute, workspacePlan, callsOn } = useStore();
+  const { me, team, isAdmin, canManage, updateMe, updateTeam, labelList, deleteLabel, createLabel, toast, signOut, templateList, deleteTemplate, setRoute, workspacePlan, callsOn, route } = useStore();
   const [profile, setProfile] = useState({ name: me.name, title: me.title || '', color: me.color });
   const [pw, setPw] = useState({ current_password: '', new_password: '' });
   const [newLabel, setNewLabel] = useState({ name: '', color: '#7c6fdb' });
@@ -421,33 +425,37 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
     ]],
     [workspaceTitle, [
       ['plans', 'Plans & access', 'tag', 'Your personal plan and the plan for this workspace.'],
-      ...(enterpriseSetup ? [['enterprise', 'Enterprise setup', 'team', 'Draft how your organisation will work in Agram.']] : []),
+      ...(enterpriseSetup ? [['enterprise', 'Enterprise setup', 'team', 'Draft how your organisation will work in Agram.', 'Enterprise onboarding']] : []),
       ...(personalSpace ? [] : [['team', 'Members & roles', 'team', 'Who is in the workspace and what they can do.']]),
       ...(isAdmin && !personalSpace ? [['invite', 'Invite people', 'link', 'Invite link, invite message and the morning brief.']] : []),
       ...(isAdmin && !personalSpace ? [['branding', 'Branding', 'sparkle', 'Your logo, colours, font and app name.']] : []),
       ['labels', 'Labels & templates', 'tag', 'Labels for tasks, and saved task templates.'],
-      ['workflow', 'Task workflow', 'board', 'Statuses, starter projects and how tasks move.'],
+      ...(canManage ? [['workflow', 'Task workflow', 'board', 'Statuses, starter projects and how tasks move.']] : []),
       ...(isAdmin ? [['calendar', 'Calendar & holidays', 'calendar', 'Working days and your holiday list.']] : []),
       ['email', 'Email', 'inbox', 'Emails Agram sends you.'],
       ...(callsOn !== false ? [['calls', 'Calls', 'phone', 'Call relay and today’s call time.']] : []),
     ]],
     ['Account', [
       ['password', 'Password & sign-in', 'lock', 'Change your password, or sign out everywhere else.'],
-      ['security', 'Security', 'lock', 'Two-step sign-in, signed-in devices and security alerts.'],
+      ['security', 'Security', 'lock', 'Two-step sign-in, signed-in devices and security alerts.', 'Account security'],
       ['data', 'Data & devices', 'download', 'Exports, imports, updates and your account.'],
       ['about', 'About Agram', 'help', 'Version, what’s new and legal pages.'],
     ]],
   ];
   const allTabs = TABS.flatMap(([, list]) => list);
-  const [tab, setTabState] = useState(() => { try { const t = localStorage.getItem('qc.settings.tab'); return allTabs.some(([id]) => id === t) ? t : 'profile'; } catch { return 'profile'; } });
-  const setTab = (id) => { setTabState(id); try { localStorage.setItem('qc.settings.tab', id); } catch { /* ignore */ } };
+  const [tab, setTabState] = useState(() => { if (route?.tab && allTabs.some(([id]) => id === route.tab)) return route.tab; try { const t = localStorage.getItem('qc.settings.tab'); return allTabs.some(([id]) => id === t) ? t : 'profile'; } catch { return 'profile'; } });
+  // Other screens can open a tab directly: setRoute({ view: 'settings', tab: 'branding' })
+  useEffect(() => { if (route?.tab && allTabs.some(([id]) => id === route.tab)) { setTabState(route.tab); remember(route.tab); } }, [route?.tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const remember = (id) => { try { localStorage.setItem('qc.settings.tab', id); } catch { /* ignore */ } };
+  // A chosen tab moves keyboard and screen-reader focus to its heading (also when it's already open)
+  const setTab = (id) => { setTabState(id); remember(id); requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(`settings-tab-${id}`)?.focus({ preventScroll: true }))); };
   const active = allTabs.find(([id]) => id === tab) || allTabs[0];
   const is = (id) => active[0] === id;
 
   return (
     <div className="content settings-page">
       <div className="settings-layout tabbed">
-        <nav className="settings-index" aria-label="Settings">
+        <nav className="settings-index" aria-label="Settings sections">
           {TABS.map(([caption, list]) => <div className="settings-index-group" key={caption}>
             <span className="settings-index-caption">{caption}</span>
             {list.map(([id, label, icon]) => <button type="button" key={id} className={active[0] === id ? 'on' : ''} aria-current={active[0] === id ? 'page' : undefined} onClick={() => setTab(id)}>
@@ -456,7 +464,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
           </div>)}
         </nav>
         <div className="settings-grid" key={active[0]}>
-        <SettingsGroup id={active[0]} title={active[1]} icon={active[2]} description={active[3]}>
+        <SettingsGroup id={`tab-${active[0]}`} title={active[4] || active[1]} icon={active[2]} description={active[3]}>
         {is('plans') && <SettingsPlans />}
         {is('enterprise') && <EnterpriseBlueprint key={me.id + ':' + team.id} teamId={team.id} workspaceName={team.name} />}
         {is('profile') && <>
@@ -491,7 +499,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         </>}
         {is('appearance') && <>
         <section className="panel">
-          <div className="panel-h"><h2 className="h3">Appearance</h2></div>
+          <div className="panel-h"><h2 className="h3">Theme, colour and language</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
             <div className="seg" role="group" aria-label="Color mode" style={{ justifySelf: 'start' }}>
               {[['light', 'Light', 'sun'], ['dark', 'Dark', 'moon'], ['system', 'System', 'settings']].map(([k, l, i]) => (

@@ -398,6 +398,7 @@ test('the phone workspace keeps real priorities and the main dock within reach',
   await expect(page.locator('.empty-art .orbit-buddy[data-buddy="mail"]')).toBeVisible();
 
   await page.getByRole('button', { name: /settings for /i }).tap();
+  await page.locator('.settings-index').getByRole('button', { name: 'Accessibility' }).tap();
   const preference = page.getByRole('checkbox', { name: /Playful details/ });
   await expect(preference).toBeChecked();
   await preference.uncheck();
@@ -576,6 +577,7 @@ test('Foldlings visit quietly on phone pages, respect focus and keep a shared co
   await page.setViewportSize({ width: 320, height: 740 });
 
   await page.getByRole('button', { name: /settings for /i }).tap();
+  await page.locator('.settings-index').getByRole('button', { name: 'Accessibility' }).tap();
   const off = page.getByRole('checkbox', { name: /Playful details/ });
   await off.uncheck();
   await nav.getByRole('button', { name: 'My work', exact: true }).tap();
@@ -1041,7 +1043,7 @@ test('audit fixes hold at 320px in dark mode across Notebook, Digest, Insights, 
   const full=page.locator('.agram-plan-header');
   await expect(full.getByRole('heading')).toHaveText('A plan for the way you work.');
   const planColor=await full.evaluate(e=>getComputedStyle(e).backgroundColor);
-  await go({view:'settings'});
+  await go({view:'settings', tab:'plans'});
   const compact=page.locator('.agram-plan-header-compact');
   await expect(compact.getByRole('heading')).toHaveText('Make Agram yours.');
   await expect(compact).toHaveCSS('background-color',planColor);
