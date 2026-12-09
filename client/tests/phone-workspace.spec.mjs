@@ -306,8 +306,8 @@ test.describe('mobile sign-in arrival', () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(page.locator('.auth-orbit-mark img')).toHaveCSS('animation-name', 'none');
     const locale = page.getByRole('combobox', { name: 'Language' });
-    await expect(locale).toHaveCSS('color', 'rgb(242, 246, 255)');
-    await expect(locale).toHaveCSS('background-color', 'rgb(32, 43, 81)');
+    await expect(locale).toHaveCSS('color', 'rgb(247, 243, 236)');
+    await expect(locale).toHaveCSS('background-color', 'rgb(24, 21, 31)');
     expect(await fits(page, '.auth-tools')).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
     await page.screenshot({ path: info.outputPath('agram-android-sign-in.png'), animations: 'disabled', fullPage: true });

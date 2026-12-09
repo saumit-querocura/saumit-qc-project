@@ -35,7 +35,8 @@
 <link rel="stylesheet" href="/site/site.css?v=studio2">
 <link rel="stylesheet" href="/site/home.css?v=field1">
 <link rel="stylesheet" href="/site/cinema.css?v=cine1">
-<script src="/site/site.js?v=cine1" defer></script>
+<link rel="stylesheet" href="/site/finale.css?v=fin1">
+<script src="/site/site.js?v=fin1" defer></script>
 
 <script type="application/ld+json">
 {
@@ -147,10 +148,6 @@
         <a class="dl" data-os="android" href="/android.html">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.5 9.4l1.6-2.8a.4.4 0 00-.7-.4l-1.6 2.8a9.7 9.7 0 00-9.6 0L5.6 6.2a.4.4 0 00-.7.4l1.6 2.8A8.9 8.9 0 002 16.5h20a8.9 8.9 0 00-4.5-7.1zM7.5 13.8a1 1 0 110-2 1 1 0 010 2zm9 0a1 1 0 110-2 1 1 0 010 2z"/></svg>
           <span><small>Get the app for</small>Android</span>
-        </a>
-        <a class="dl" data-os="mac" href="/mac.html">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>
-          <span><small>Get it for</small>macOS</span>
         </a>
         <a class="dl" data-os="web" href="/app">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 21a9 9 0 100-18 9 9 0 000 18zm0 0c2.2-2.3 3.4-5.4 3.4-9S14.2 5.3 12 3m0 18c-2.2-2.3-3.4-5.4-3.4-9S9.8 5.3 12 3M3.5 9h17M3.5 15h17"/></svg>
@@ -326,12 +323,11 @@
   <!-- WHAT'S NEW -->
   <section class="section news" id="new" aria-labelledby="new-h">
     <div class="wrap">
-
-      <div class="section-intro"><p class="section-number">03 / Product journal</p><div><h2 id="new-h">Always getting better.</h2><p class="sub">Recent improvements to the way Agram works. Updates are available through the Windows app and your team server.</p></div></div>
+      <div class="section-intro"><p class="section-number">03 / Product journal</p><div><h2 id="new-h">Always getting better.</h2><p class="sub">Recent improvements to the way Agram works. Agram updates itself on every device, so everyone gets them at once.</p></div></div>
       <div class="grid news-grid">
-        <article class="card news-card"><p class="journal-tag">01 / PERSONAL</p><h3>Know why a deadline is at risk</h3><p>Personal Insights explains what puts a task at risk, including overdue work, missing estimates and progress lagging behind the time available.</p></article>
-        <article class="card news-card"><p class="journal-tag">02 / MESSAGES</p><h3>Make each chat yours</h3><p>Try Agram Orbit, pick another wallpaper or keep it plain. Chat backgrounds respect high contrast mode.</p></article>
-        <article class="card news-card"><p class="journal-tag">03 / EARLY ACCESS</p><h3>Switch plans in Settings</h3><p>Choose your personal plan under Plans &amp; access. Workspace admins can choose a plan for their workspace, with no automatic billing.</p></article>
+        <article class="card news-card"><p class="journal-tag">01 / MESSAGES</p><h3>Send it with a flourish</h3><p>Add confetti, fireworks, hearts or a rangoli to a message. Everyone in the chat sees it play, and can replay it.</p></article>
+        <article class="card news-card"><p class="journal-tag">02 / REMINDERS</p><h3>Alarms that sound like you</h3><p>Choose from seven alarm tones, from a soft chime to sitar and temple bells, and set how loud they ring.</p></article>
+        <article class="card news-card"><p class="journal-tag">03 / INSIGHTS</p><h3>Know why a deadline is at risk</h3><p>Insights explains what puts a task at risk, including overdue work, missing estimates and progress lagging behind the time available.</p></article>
       </div>
     </div>
   </section>
@@ -340,90 +336,86 @@
   <section class="section alt" aria-labelledby="more-h">
     <div class="wrap">
       <div class="section-intro"><p class="section-number">04 / Your workspace</p><div><h2 id="more-h">Make it feel like yours.</h2><p class="sub">A workspace that adapts to the way your team already works.</p></div></div>
-      <div class="grid">
-        <article class="card"><h3>Works offline</h3><p>Agram opens without internet and shows your latest work. Changes wait in an outbox and go out the moment you're back online.</p></article>
-        <article class="card"><h3>Your brand, your colours</h3><p>Each team can set its own name, logo and colours, so Agram feels like your company's own tool.</p></article>
-        <article class="card"><h3>Simple mode</h3><p>One switch hides everything but the essentials. Perfect for colleagues who just need their tasks and chats.</p></article>
-        <article class="card"><h3>Search everything</h3><p>Tasks, messages, files, notebook pages and people, from one search box. Press <kbd>Ctrl</kbd> + <kbd>K</kbd>.</p></article>
-        <article class="card"><h3>Ready-made starters</h3><p>Start with a template for marketing, events, software, office admin, clinics, or GST and TDS deadlines.</p></article>
-        <article class="card"><h3>Fast for power users</h3><p>Keyboard shortcuts for everything, a command palette, focus sessions and saved views.</p></article>
+      <div class="grid fx-grid">
+        <article class="card fx-card"><span class="fx-tile"><svg class="fx-icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.4a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1"/></svg></span><h3>Works offline</h3><p>Agram opens without internet and shows your latest work. Changes wait in an outbox and go out the moment you’re back online.</p></article>
+        <article class="card fx-card"><span class="fx-tile"><svg class="fx-icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.3"/><circle cx="17.5" cy="10.5" r="1.3"/><circle cx="8.5" cy="7.5" r="1.3"/><circle cx="6.5" cy="12.5" r="1.3"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2z"/></svg></span><h3>Your brand, your colours</h3><p>Each team can set its own name, logo and colours, so Agram feels like your company’s own tool.</p></article>
+        <article class="card fx-card"><span class="fx-tile"><svg class="fx-icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="10" rx="5"/><circle cx="16" cy="12" r="2.6"/></svg></span><h3>Simple mode</h3><p>One switch hides everything but the essentials. Perfect for colleagues who just need their tasks and chats.</p></article>
+        <article class="card fx-card"><span class="fx-tile"><svg class="fx-icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span><h3>Search everything</h3><p>Tasks, messages, files, notebook pages and people, from one search box. Press <kbd>Ctrl</kbd> + <kbd>K</kbd>.</p></article>
+        <article class="card fx-card"><span class="fx-tile"><svg class="fx-icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></span><h3>Ready-made starters</h3><p>Start with a template for marketing, events, software, office admin, clinics, or GST and TDS deadlines.</p></article>
+        <article class="card fx-card"><span class="fx-tile"><svg class="fx-icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg></span><h3>Fast for power users</h3><p>Keyboard shortcuts for everything, a command palette, focus sessions and saved views.</p></article>
       </div>
     </div>
   </section>
 
   <!-- INDIA -->
-  <section class="section" id="india">
-    <div class="wrap split">
-      <div>
-        <p class="kicker">Made for India</p>
-        <h2>Plan around your team’s calendar</h2>
-        <ul class="ticks big">
-          <li><b>हिन्दी या English:</b> everyone picks their own language</li>
-          <li><b>Monday-to-Saturday weeks</b> and your team's own holiday list, with warnings when a deadline lands on a day off</li>
-          <li><b>Festival calendar:</b> add national holidays and suggested festival dates in one click</li>
-          <li><b>GST &amp; TDS starter:</b> monthly and quarterly filing deadlines as ready-made tasks</li>
-          <li><b>Invite on WhatsApp:</b> share your team's invite link where your team already is</li>
-          <li><b>Dates, times and numbers</b> in Indian format</li>
+  <section class="section india" id="india" aria-labelledby="india-h">
+    <div class="wrap">
+      <div class="section-intro"><p class="section-number">05 / Made for India</p><div><h2 id="india-h">Plan around your team’s calendar.</h2><p class="sub">Built for how teams here actually work: the languages, the working week, the festivals and the filings.</p></div></div>
+      <div class="split india-split">
+        <ul class="facts">
+          <li><b>हिन्दी या English</b><span>Everyone picks their own language.</span></li>
+          <li><b>Monday-to-Saturday weeks</b><span>Your own holiday list, with a warning when a deadline lands on a day off.</span></li>
+          <li><b>Festival calendar</b><span>National holidays and suggested festival dates in one click.</span></li>
+          <li><b>GST &amp; TDS starter</b><span>Monthly and quarterly filing deadlines as ready-made tasks.</span></li>
+          <li><b>Invite on WhatsApp</b><span>Share your team’s invite link where your team already is.</span></li>
+          <li><b>Indian formats</b><span>Dates, times and numbers the way you write them.</span></li>
         </ul>
+        <figure class="shot glow-shot">
+          <img src="/site/img/hindi.webp?v=2180" width="1400" height="542" loading="lazy" decoding="async" alt="Agram Home with the task list and daily summary in Hindi">
+        </figure>
       </div>
-      <figure class="shot tilt">
-        <img src="/site/img/hindi.webp?v=2180" width="1400" height="542" loading="lazy" decoding="async" alt="Agram Home with the task list and daily summary in Hindi">
-      </figure>
     </div>
   </section>
 
   <!-- SECURITY -->
-  <section class="section dark" id="security">
-
+  <section class="section dark" id="security" aria-labelledby="security-h">
     <div class="wrap">
-      <p class="kicker light">Security &amp; privacy</p>
-      <h2>Your work.<br>Your boundaries.</h2>
-
-      <div class="grid sec">
-        <article class="card glass"><h3>Two-step sign-in</h3><p>A 6-digit code by email, no extra app needed. Or use an authenticator app with recovery codes. Admins can require it for everyone.</p></article>
-        <article class="card glass"><h3>Encrypted files</h3><p>Every uploaded file is encrypted on the server with AES-256-GCM, and backups are encrypted before they leave it.</p></article>
-        <article class="card glass"><h3>Locked pages</h3><p>Lock a notebook page with a passphrase. It's encrypted on your device, so not even the server can read it.</p></article>
-        <article class="card glass"><h3>Devices &amp; audit log</h3><p>See and sign out signed-in devices, get an email on a new sign-in, and let admins review every security change.</p></article>
-        <article class="card glass"><h3>Control your data</h3><p>Export your data or delete your account in Settings. See the <a href="/privacy.html">privacy policy</a> for details.</p></article>
-        <article class="card glass"><h3>Signed updates</h3><p>The Windows app checks every update's digital signature before installing it.</p></article>
+      <div class="section-intro"><p class="section-number">06 / Security &amp; privacy</p><div><h2 id="security-h">Your work.<br>Your boundaries.</h2><p class="sub">Protection that is on by default, with the controls admins need. <a href="/privacy.html">Read our privacy policy</a>.</p></div></div>
+      <div class="grid fx-grid sec">
+        <article class="card glass fx-card"><span class="fx-tile"><svg class="fx-icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span><h3>Two-step sign-in</h3><p>A 6-digit code by email, no extra app needed. Or use an authenticator app with recovery codes. Admins can require it for everyone.</p></article>
+        <article class="card glass fx-card"><span class="fx-tile"><svg class="fx-icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><rect x="9" y="13" width="6" height="5" rx="1"/><path d="M10.5 13v-1.5a1.5 1.5 0 0 1 3 0V13"/></svg></span><h3>Encrypted files</h3><p>Every uploaded file is encrypted on the server with AES-256-GCM, and backups are encrypted before they leave it.</p></article>
+        <article class="card glass fx-card"><span class="fx-tile"><svg class="fx-icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><h3>Locked pages</h3><p>Lock a notebook page with a passphrase. It’s encrypted on your device, so not even the server can read it.</p></article>
+        <article class="card glass fx-card"><span class="fx-tile"><svg class="fx-icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="14" height="10" rx="1.5"/><path d="M6 18h6"/><rect x="17" y="8" width="5" height="12" rx="1.2"/></svg></span><h3>Devices &amp; audit log</h3><p>See and sign out signed-in devices, get an email on a new sign-in, and let admins review every security change.</p></article>
+        <article class="card glass fx-card"><span class="fx-tile"><svg class="fx-icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span><h3>Control your data</h3><p>Export your data or delete your account in Settings, whenever you like.</p></article>
+        <article class="card glass fx-card"><span class="fx-tile"><svg class="fx-icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 2.1 3.2-.3.9 3.1 2.8 1.6-1.2 3 1.2 3-2.8 1.6-.9 3.1-3.2-.3L12 22l-2.4-2.1-3.2.3-.9-3.1-2.8-1.6 1.2-3-1.2-3 2.8-1.6.9-3.1 3.2.3z"/><path d="M9 12l2 2 4-4"/></svg></span><h3>Signed updates</h3><p>The Windows app checks every update’s digital signature before installing it.</p></article>
       </div>
-      <p class="fine"><a href="/privacy.html">Read our privacy policy</a></p>
     </div>
   </section>
 
   <!-- ACCESSIBILITY -->
-  <section class="section" aria-labelledby="ease-h">
-    <div class="wrap split rev">
-      <figure class="shot">
-        <img src="/site/img/home.webp?v=2180" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram Home showing upcoming tasks, a daily summary and setup steps">
-      </figure>
-      <div>
-        <p class="kicker">Easy for everyone</p>
-        <h2 id="ease-h">Choose how you work</h2>
-
-        <ul class="ticks big">
-          <li>Bigger text, high contrast and a very readable font in one tap</li>
-          <li>Less motion for people who prefer it</li>
-          <li>Full keyboard use and screen reader support</li>
-          <li>Speak instead of type, in Hindi or English</li>
-          <li>Light and dark themes</li>
+  <section class="section ease" aria-labelledby="ease-h">
+    <div class="wrap">
+      <div class="section-intro"><p class="section-number">07 / Easy for everyone</p><div><h2 id="ease-h">Choose how you work.</h2><p class="sub">Agram adjusts to the person using it, not the other way round.</p></div></div>
+      <div class="split rev ease-split">
+        <figure class="shot glow-shot">
+          <img src="/site/img/home.webp?v=2180" width="1600" height="1000" loading="lazy" decoding="async" alt="Agram Home showing upcoming tasks, a daily summary and setup steps">
+        </figure>
+        <ul class="facts">
+          <li><b>Easier to read</b><span>Bigger text, high contrast and a very readable font, in one tap.</span></li>
+          <li><b>Calmer motion</b><span>Less movement for people who prefer it.</span></li>
+          <li><b>Keyboard and screen readers</b><span>Everything works without a mouse.</span></li>
+          <li><b>Speak instead of type</b><span>Voice typing in Hindi or English.</span></li>
+          <li><b>Light or dark</b><span>Plus accent colours and chat wallpapers.</span></li>
         </ul>
       </div>
     </div>
   </section>
 
   <!-- FAQ -->
-  <section class="section alt" id="faq">
-    <div class="wrap narrow">
-      <h2>Common questions</h2>
-      <details><summary>Does Agram work in Hindi?</summary><p>Yes. Everyone can choose Hindi or English for the interface in Settings, and voice typing understands both Hindi and Indian English.</p></details>
-      <details><summary>Can my team use Agram on phones?</summary><p>Yes. Use Agram in your phone browser or <a href="./android.html">get the Android app</a>. Browser notifications depend on your device and permissions.</p></details>
-      <details><summary>Does Agram work without internet?</summary><p>Yes. Agram keeps a copy of your team's work on your device, so it opens offline. Changes you make offline are sent automatically when the connection is back.</p></details>
-      <details><summary>Is Agram free?</summary><p>Yes, during early access every available feature is free, and there is no automatic billing. You will always be told before anything changes.</p></details>
-      <details><summary>How do I install it on Windows?</summary><p>Click <b>Download for Windows</b> and open the file. If Windows shows “Windows protected your PC”, click <b>More info</b>, then <b>Run anyway</b>: Agram is new, so Windows doesn’t know it yet. Agram opens by itself, and you sign up or sign in. Agram is also coming to the Microsoft Store.</p></details>
-      <details><summary>How is our data protected?</summary><p>Two-step sign-in, a list of signed-in devices, an audit log for admins, uploaded files encrypted on the server with AES-256-GCM, and notebook pages you can lock with end-to-end encryption. People can download or delete their data at any time.</p></details>
-      <details><summary>Can Agram remind people before a deadline?</summary><p>Yes. On any task with a due date, choose reminders 4 hours, 1 hour, 30 minutes or 5 minutes before it, or any mix. Everyone assigned gets them in Agram and as phone and computer notifications. Move the deadline and the reminders move with it.</p></details>
-      <details><summary>How do I invite my team?</summary><p>Create a team and share its invite link by email or WhatsApp. People join in a minute, and admins choose who can manage tasks and settings.</p></details>
+  <section class="section alt faq" id="faq" aria-labelledby="faq-h">
+    <div class="wrap faq-in">
+      <div class="faq-head"><p class="section-number">08 / Questions</p><h2 id="faq-h">Common questions</h2><p class="sub">Short answers to what teams ask us most.</p></div>
+      <div class="faq-list">
+      <details class="faq-item"><summary>Does Agram work in Hindi?</summary><p>Yes. Everyone can choose Hindi or English for the interface in Settings, and voice typing understands both Hindi and Indian English.</p></details>
+      <details class="faq-item"><summary>Can my team use Agram on phones?</summary><p>Yes. Use Agram in your phone browser or <a href="./android.html">get the Android app</a>. Browser notifications depend on your device and permissions.</p></details>
+      <details class="faq-item"><summary>Can I use Agram on a Mac or iPhone?</summary><p>Yes. Open <a href="/app">agram.work/app</a> in Safari or Chrome and sign in. On a Mac, choose <b>File → Add to Dock</b> in Safari; on an iPhone, tap <b>Share → Add to Home Screen</b>. Agram then opens like an app.</p></details>
+      <details class="faq-item"><summary>Does Agram work without internet?</summary><p>Yes. Agram keeps a copy of your team's work on your device, so it opens offline. Changes you make offline are sent automatically when the connection is back.</p></details>
+      <details class="faq-item"><summary>Is Agram free?</summary><p>Yes, during early access every available feature is free, and there is no automatic billing. You will always be told before anything changes.</p></details>
+      <details class="faq-item"><summary>How do I install it on Windows?</summary><p>Click <b>Download for Windows</b> and open the file. If Windows shows “Windows protected your PC”, click <b>More info</b>, then <b>Run anyway</b>: Agram is new, so Windows doesn’t know it yet. Agram opens by itself, and you sign up or sign in. Agram is also coming to the Microsoft Store.</p></details>
+      <details class="faq-item"><summary>How is our data protected?</summary><p>Two-step sign-in, a list of signed-in devices, an audit log for admins, uploaded files encrypted on the server with AES-256-GCM, and notebook pages you can lock with end-to-end encryption. People can download or delete their data at any time.</p></details>
+      <details class="faq-item"><summary>Can Agram remind people before a deadline?</summary><p>Yes. On any task with a due date, choose reminders 4 hours, 1 hour, 30 minutes or 5 minutes before it, or any mix. Everyone assigned gets them in Agram and as phone and computer notifications. Move the deadline and the reminders move with it.</p></details>
+      <details class="faq-item"><summary>How do I invite my team?</summary><p>Create a team and share its invite link by email or WhatsApp. People join in a minute, and admins choose who can manage tasks and settings.</p></details>
+      </div>
     </div>
   </section>
 
@@ -431,7 +423,7 @@
   <section class="pricing-section section" id="pricing" aria-labelledby="pricing-title">
     <div class="wrap">
       <div class="pricing-heading">
-        <div><p class="kicker">05 / A plan that fits</p><h2 id="pricing-title">Your pace. <em>Your plan.</em></h2><p>Start on your own or bring the whole team. Explore what each plan includes, then choose in Agram.</p></div>
+        <div><p class="kicker">09 / A plan that fits</p><h2 id="pricing-title">Your pace. <em>Your plan.</em></h2><p>Start on your own or bring the whole team. Explore what each plan includes, then choose in Agram.</p></div>
         <span class="pricing-status"><span aria-hidden="true"></span> Free during early access</span>
       </div>
       <div class="plan-overview">
@@ -452,13 +444,15 @@
 
   <!-- CTA -->
   <section class="cta" id="download" aria-labelledby="download-title">
-    <div class="wrap cta-in">
-      <div class="download-heading"><p class="kicker light">06 / TAKE AGRAM WITH YOU</p><h2 id="download-title">Pick up where<br>you left off.</h2><p>Download it, create your team, invite people with a link. That’s it.</p></div>
-      <div class="download-grid">
-        <a href="/app"><strong>Web</strong><span>Open in your browser <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></a>
-        <a href="https://github.com/saumit-querocura/saumit-qc-project/releases/latest/download/Agram-Setup.exe" rel="nofollow"><strong>Windows</strong><span>Download installer <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></a>
-        <a href="./android.html"><strong>Android</strong><span>View APK download <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></a>
-        <a href="./mac.html"><strong>macOS</strong><span>Check availability <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></a>
+    <div class="wrap">
+      <div class="cta-stage cta-in">
+        <div class="cta-glow" aria-hidden="true"></div>
+        <div class="download-heading"><p class="kicker light">10 / Take Agram with you</p><h2 id="download-title">Pick up where<br>you left off.</h2><p>Download it, create your team, invite people with a link. That’s it.</p></div>
+        <div class="download-grid">
+          <a href="https://github.com/saumit-querocura/saumit-qc-project/releases/latest/download/Agram-Setup.exe" rel="nofollow"><span class="fx-tile"><svg class="fx-icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M3 5.1l7.4-1v7.2H3V5.1zm8.4-1.2L21 2.5v8.8h-9.6V3.9zM3 12.6h7.4v7.3L3 18.9v-6.3zm8.4 0H21v8.9l-9.6-1.4v-7.5z"/></svg></span><strong>Windows</strong><span>Download installer <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></a>
+          <a href="./android.html"><span class="fx-tile"><svg class="fx-icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M17.5 9.4l1.6-2.8a.4.4 0 00-.7-.4l-1.6 2.8a9.7 9.7 0 00-9.6 0L5.6 6.2a.4.4 0 00-.7.4l1.6 2.8A8.9 8.9 0 002 16.5h20a8.9 8.9 0 00-4.5-7.1zM7.5 13.8a1 1 0 110-2 1 1 0 010 2zm9 0a1 1 0 110-2 1 1 0 010 2z"/></svg></span><strong>Android</strong><span>Get the app <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></a>
+          <a href="/app"><span class="fx-tile"><svg class="fx-icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3c2.3 2.4 3.5 5.6 3.5 9S14.3 18.6 12 21m0-18C9.7 5.4 8.5 8.6 8.5 12s1.2 6.6 3.5 9M3.5 9h17M3.5 15h17"/></svg></span><strong>Browser</strong><span>Mac, iPhone and any computer <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></a>
+        </div>
       </div>
     </div>
   </section>
@@ -466,20 +460,15 @@
 
 <footer class="foot">
   <div class="wrap foot-in">
-    <div>
+    <div class="foot-brand">
       <a class="brand dark-text" href="/"><img src="/logo.png" width="28" height="28" alt="" loading="lazy"><span>Agram</span></a>
-      <p>A product of QueroCura.</p>
+      <p>One app for your team’s tasks, chat and notes. A product of QueroCura.</p>
+      <a class="btn primary foot-cta" href="/app?signup">Start free</a>
     </div>
-    <nav aria-label="Footer">
-      <a href="/app">Sign in</a>
-      <a href="/pricing.html">Pricing</a>
-      <a href="#download">Download</a>
-      <a href="#india">Made for India</a>
-      <a href="#security">Security</a>
-      <a href="#faq">FAQ</a>
-      <a href="/privacy.html">Privacy policy</a>
-      <a href="/terms.html">Terms of service</a>
-      <a href="mailto:grievance@querocura.com">Grievance Officer</a>
+    <nav aria-label="Footer" class="foot-cols">
+      <div><p class="foot-h">Product</p><a href="#features">Features</a><a href="/pricing.html">Pricing</a><a href="#download">Download</a><a href="/app">Sign in</a></div>
+      <div><p class="foot-h">Why Agram</p><a href="#india">Made for India</a><a href="#security">Security</a><a href="#new">What’s new</a><a href="#faq">FAQ</a></div>
+      <div><p class="foot-h">Legal</p><a href="/privacy.html">Privacy policy</a><a href="/terms.html">Terms of service</a><a href="mailto:grievance@querocura.com">Grievance Officer</a></div>
     </nav>
     <p class="copy">© <span data-year>2026</span> QueroCura. All rights reserved.</p>
   </div>

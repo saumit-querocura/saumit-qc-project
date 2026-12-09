@@ -254,8 +254,8 @@ export function UpdateSettings() {
   if (desktop.platform === 'darwin') return (
     <section className="panel">
       <div className="panel-h"><h2 className="h3">App version</h2><span className="tag plain">Agram {st.version}</span></div>
-      <div className="panel-b"><p className="hint">Mac updates are installed manually. Quit Agram before replacing it in Applications.</p>
-        <a href="https://agram.work/mac.html" className="btn sm" target="_blank" rel="noreferrer">Check Mac downloads</a></div>
+      <div className="panel-b"><p className="hint">On a Mac, the newest Agram is always at agram.work/app in your browser.</p>
+        <a href="https://agram.work/app" className="btn sm" target="_blank" rel="noreferrer">Open Agram in the browser</a></div>
     </section>
   );
   const label = {

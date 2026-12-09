@@ -5,7 +5,7 @@
 
   // Reveal sections as they enter the viewport without hiding content before JavaScript runs.
   if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    var reveal = document.querySelectorAll('.landing .pillar, .landing .start-steps li, .landing .what h2, .landing .section-intro, .landing .playground, .landing .section .card, .landing .cta-in, .landing .day-step, .landing .split > *, .landing .tabs, .landing .pricing-heading, .landing .plan-path, .landing .download-grid a, .landing #faq details');
+    var reveal = document.querySelectorAll('.landing .pillar, .landing .start-steps li, .landing .what h2, .landing .section-intro, .landing .playground, .landing .section .card, .landing .cta-in, .landing .day-step, .landing .split > *, .landing .tabs, .landing .pricing-heading, .landing .plan-path, .landing .download-grid a, .landing #faq details, .landing .facts li, .landing .foot-cols > div');
     var observer = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
         if (!entry.isIntersecting) return;
@@ -13,7 +13,12 @@
         observer.unobserve(entry.target);
       });
     }, { threshold: .08, rootMargin: '0px 0px -24px 0px' });
-    reveal.forEach(function (element) { element.classList.add('can-reveal'); observer.observe(element); });
+    reveal.forEach(function (element) {
+      // Siblings arrive one after another, not all at once
+      var index = Array.prototype.indexOf.call(element.parentNode.children, element);
+      element.style.setProperty('--reveal-delay', Math.min(index, 6) * 70 + 'ms');
+      element.classList.add('can-reveal'); observer.observe(element);
+    });
   }
 
   // Navigation turns to glass once the page scrolls; the hero screenshot straightens up as it rises
@@ -50,7 +55,7 @@
 
   // Downloads: put the visitor's own device first and light it up
   var ua = navigator.userAgent || '', platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
-  var os = /android/i.test(ua) ? 'android' : /iphone|ipad|ipod/i.test(ua) ? 'web' : /mac/i.test(platform) ? 'mac' : /win/i.test(platform) ? 'windows' : null;
+  var os = /android/i.test(ua) ? 'android' : /iphone|ipad|ipod/i.test(ua) ? 'web' : /mac/i.test(platform) ? 'web' : /win/i.test(platform) ? 'windows' : null;
   var row = document.querySelector('.downloads');
   if (row && os) {
     var mine = row.querySelector('[data-os="' + os + '"]');

@@ -40,6 +40,10 @@ test('visitors to the public address see the website; the app is at /app', async
   const r = await get('/home.html');
   assert.equal(r.status, 301);
   assert.equal(r.headers.location, '/');
+  // There is no Mac installer: old links to the Mac page land on the downloads
+  const mac = await get('/mac.html');
+  assert.equal(mac.status, 301);
+  assert.equal(mac.headers.location, '/#download');
 });
 
 test('links for the app still open the app', async () => {

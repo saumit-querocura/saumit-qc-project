@@ -16,7 +16,7 @@ for (const colorScheme of ['light','dark']) {
     await expect(page.locator('.cine-hero')).toHaveCSS('background-color', 'rgb(7, 6, 10)');
     await expect(page.locator('#hero-title em')).toHaveCSS('color', 'rgba(0, 0, 0, 0)');
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(7, 6, 10)');
-    await expect(page.locator('.cine-hero .downloads a')).toHaveCount(4);
+    await expect(page.locator('.cine-hero .downloads a')).toHaveCount(3);
     await page.goto(base+'/terms.html');
     const paper = 'rgb(7, 6, 10)';
     await expect(page.locator('body')).toHaveCSS('background-color',paper);
