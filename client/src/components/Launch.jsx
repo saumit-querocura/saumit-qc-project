@@ -16,6 +16,9 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.26.1': [
+    ['sparkle', 'Agram for Android has a new icon: the Agram mark lit by a sunrise of red, orange, yellow and green'],
+  ],
   '2.26.0': [
     ['sparkle', 'A new sign-in screen, with a show-password button'],
     ['sparkle', 'Moving light in the sidebar, and a warm red, orange and yellow glow on every task'],

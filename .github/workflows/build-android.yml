@@ -128,8 +128,19 @@ jobs:
           AGRAM_ANDROID_STORE_PASSWORD: ${{ secrets.AGRAM_ANDROID_STORE_PASSWORD }}
           AGRAM_ANDROID_KEY_ALIAS: ${{ secrets.AGRAM_ANDROID_KEY_ALIAS }}
           AGRAM_ANDROID_KEY_PASSWORD: ${{ secrets.AGRAM_ANDROID_KEY_PASSWORD }}
+          # The same Firebase settings as the website APK, so Play installs get Agram's own notifications
+          AGRAM_FCM_PROJECT_ID: ${{ vars.AGRAM_FCM_PROJECT_ID }}
+          AGRAM_FCM_APP_ID: ${{ vars.AGRAM_FCM_APP_ID }}
+          AGRAM_FCM_SENDER_ID: ${{ vars.AGRAM_FCM_SENDER_ID }}
+          AGRAM_FCM_API_KEY: ${{ secrets.AGRAM_FCM_API_KEY }}
         run: |
           set -euo pipefail
+          for key in AGRAM_FCM_PROJECT_ID AGRAM_FCM_APP_ID AGRAM_FCM_SENDER_ID AGRAM_FCM_API_KEY; do
+            if [[ -z "${!key:-}" ]]; then
+              echo "::error::The Play build needs the Firebase settings the website APK uses ($key is empty)."
+              exit 1
+            fi
+          done
           for key in AGRAM_ANDROID_UPLOAD_KEYSTORE_BASE64 AGRAM_ANDROID_STORE_PASSWORD AGRAM_ANDROID_KEY_ALIAS AGRAM_ANDROID_KEY_PASSWORD; do
             if [[ -z "${!key:-}" ]]; then
               echo "::error::Android upload signing is not configured. See docs/android-release.md."
