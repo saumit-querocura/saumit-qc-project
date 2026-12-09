@@ -9,7 +9,7 @@
     row-gap: 13px;
     padding: clamp(14px, 4.5vw, 24px);
     margin-block-end: var(--phone-section-space);
-    border-radius: 18px;
+    border-radius: 8px;
     box-shadow: none;
   }
   .home .welcome-meta {
@@ -63,7 +63,7 @@
     gap: 6px;
   }
   .home .home-hero .home-actions .btn {
-    border-radius: 8px;
+    border-radius: 4px;
     line-height: 1.2;
   }
   .home .home-hero .home-actions .btn:nth-child(3) {
@@ -105,7 +105,7 @@
   }
   .workspace-shell .home-glance .glance-link { min-height: 52px; padding: 5px 2px; }
   .workspace-shell .home-glance .glance-link:hover { background: var(--surface); }
-  .workspace-shell .home-glance .glance-icon { border-radius: 8px; }
+  .workspace-shell .home-glance .glance-icon { border-radius: 4px; }
   .workspace-shell .home-glance .glance-copy { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
   .workspace-shell .home-grid .soft-panel,
   .workspace-shell .home .incoming { box-shadow: none; }
@@ -117,7 +117,7 @@
     box-shadow: 0 -7px 17px -16px color-mix(in srgb, var(--text) 28%, transparent);
     padding-inline: var(--phone-left) var(--phone-right);
   }
-  .workspace-shell .tabbar button > .phone-tab-icon { width: min(36px, 100%); border-radius: 10px; }
+  .workspace-shell .tabbar button > .phone-tab-icon { width: min(36px, 100%); border-radius: 5px; }
   .workspace-shell .tabbar button.on > .phone-tab-label { color: var(--accent); }
   .workspace-shell .tabbar button.on:not(.add) { position: relative; }
   .workspace-shell .tabbar button.on:not(.add)::after {
@@ -134,7 +134,7 @@
   .workspace-shell .tabbar button.add .plus {
     width: 43px;
     height: 43px;
-    border-radius: 12px;
+    border-radius: 6px;
     background: var(--accent);
     box-shadow: none;
   }
@@ -160,9 +160,9 @@
   }
 
   /* A quieter inbox keeps unread state visible without relying on colour alone. */
-  .workspace-shell .chat-list { border-radius: 13px; }
+  .workspace-shell .chat-list { border-radius: 7px; }
   .workspace-shell .phone-chat-filters { background: var(--surface); }
-  .workspace-shell .phone-chat-filters button { border-radius: 6px; }
+  .workspace-shell .phone-chat-filters button { border-radius: 3px; }
   .workspace-shell .phone-chat-filters button[aria-pressed=true] {
     background: transparent;
     color: var(--accent);
@@ -192,7 +192,7 @@
       color-mix(in srgb, var(--welcome-mid) 74%, var(--welcome-start)) 68%,
       color-mix(in srgb, var(--welcome-end) 87%, var(--welcome-start)));
     border-color: color-mix(in srgb, var(--welcome-hi) 30%, var(--welcome-start));
-    border-radius: 21px;
+    border-radius: 10px;
     box-shadow: 0 14px 25px -22px color-mix(in srgb, var(--text) 66%, transparent);
   }
   .home .welcome-meta {
@@ -267,7 +267,7 @@
   .workspace-shell .home .focus-item .focus-mini {
     min-width: 44px;
     min-height: 44px;
-    border-radius: 10px;
+    border-radius: 5px;
     border: 1px solid var(--phone-rule);
     background: color-mix(in srgb, var(--accent) 7%, var(--surface));
     color: var(--accent);

@@ -89,15 +89,15 @@
     width: min(440px, 100%);
     gap: 12px;
     padding: clamp(15px, 4.5vw, 24px);
-    border-radius: 22px;
+    border-radius: 10px;
     border-color: color-mix(in srgb, var(--text) 15%, var(--surface));
     box-shadow: 0 16px 38px -23px #02071c;
   }
   .auth-card h2 { font-size: calc(clamp(27px, 7.6vw, 34px) * var(--fs, 1)); line-height: 1.1; margin: 0; }
-  .auth-card .input { background: var(--surface-2); border-color: var(--line-strong); border-radius: 12px; width: 100%; }
+  .auth-card .input { background: var(--surface-2); border-color: var(--line-strong); border-radius: 6px; width: 100%; }
   .auth-card .btn.primary {
     min-height: 48px;
-    border-radius: 12px;
+    border-radius: 6px;
     color: #fff;
     background: linear-gradient(110deg, #104bb3, #4c31a4);
     border-color: #244abb;
@@ -121,7 +121,7 @@
     background: color-mix(in srgb, var(--sidebar-text) 7%, transparent);
     border-color: color-mix(in srgb, var(--sidebar-text) 25%, transparent);
   }
-  .phone-workspace > .icon-btn { border-color: color-mix(in srgb, var(--sidebar-text) 23%, transparent); border-radius: 14px; }
+  .phone-workspace > .icon-btn { border-color: color-mix(in srgb, var(--sidebar-text) 23%, transparent); border-radius: 7px; }
   .phone-workspace .phone-profile { border-radius: 50%; }
 
   :root[data-phone-keyboard] .auth-orbit { display: none; }

@@ -16,6 +16,9 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.22.0': [
+    ['sparkle', 'A calmer, sharper look: tighter corners, softer gradients in your team’s colours, and smoother motion when pages, dialogs and tasks open'],
+  ],
   '2.21.2': [
     ['chat', 'Messages page and tips tidied up'],
   ],

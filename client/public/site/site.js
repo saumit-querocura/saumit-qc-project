@@ -5,7 +5,7 @@
 
   // Reveal sections as they enter the viewport without hiding content before JavaScript runs.
   if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    var reveal = document.querySelectorAll('.landing .section-intro, .landing .playground, .landing .section .card, .landing .cta-in');
+    var reveal = document.querySelectorAll('.landing .section-intro, .landing .playground, .landing .section .card, .landing .cta-in, .landing .day-step, .landing .split > *, .landing .tabs, .landing .pricing-heading, .landing .plan-path, .landing .download-grid a, .landing #faq details');
     var observer = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
         if (!entry.isIntersecting) return;
@@ -15,6 +15,44 @@
     }, { threshold: .08, rootMargin: '0px 0px -24px 0px' });
     reveal.forEach(function (element) { element.classList.add('can-reveal'); observer.observe(element); });
   }
+
+  // Navigation turns to glass once the page scrolls; the hero screenshot straightens up as it rises
+  var nav = document.querySelector('.nav'), frame = document.querySelector('.cine-frame');
+  var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var ticking = false;
+  var onScroll = function () {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () {
+      ticking = false;
+      if (nav) nav.classList.toggle('scrolled', window.scrollY > 24);
+      if (frame && !still) {
+        var r = frame.getBoundingClientRect(), vh = window.innerHeight || 1;
+        var rise = Math.max(0, Math.min(1, (vh - r.top) / (vh * .75)));
+        frame.style.setProperty('--rise', rise.toFixed(3));
+      }
+    });
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+  onScroll();
+
+  // Downloads: put the visitor's own device first and light it up
+  var ua = navigator.userAgent || '', platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+  var os = /android/i.test(ua) ? 'android' : /iphone|ipad|ipod/i.test(ua) ? 'web' : /mac/i.test(platform) ? 'mac' : /win/i.test(platform) ? 'windows' : null;
+  var row = document.querySelector('.downloads');
+  if (row && os) {
+    var mine = row.querySelector('[data-os="' + os + '"]');
+    if (mine) { mine.classList.add('recommended'); row.insertBefore(mine, row.firstChild); }
+  }
+
+  // Pictures inside tabs and story steps are hidden until chosen: fetch them once the page has loaded,
+  // so switching tabs never shows an empty frame.
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      document.querySelectorAll('img[loading="lazy"]').forEach(function (im) { im.loading = 'eager'; });
+    }, 600);
+  });
 
   // Mobile menu
   var btn = document.querySelector('.menu-btn'), menu = document.getElementById('mobile-menu');

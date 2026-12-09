@@ -7,7 +7,7 @@
 <meta name="description" content="Agram brings your team's tasks, chat, video calls and notebooks into one fast, private app. Use Agram in Hindi or English, on Windows, Android and the web.">
 <link rel="canonical" href="https://agram.querocura.com/">
 <meta name="robots" content="index, follow, max-image-preview:large">
-<meta name="theme-color" content="#071f48">
+<meta name="theme-color" content="#07060a">
 <meta name="application-name" content="Agram">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/site/img/mark.png" type="image/png">
@@ -34,7 +34,8 @@
 <link rel="preload" href="/site/img/board.webp?v=2180" as="image" type="image/webp" fetchpriority="high">
 <link rel="stylesheet" href="/site/site.css?v=studio2">
 <link rel="stylesheet" href="/site/home.css?v=field1">
-<script src="/site/site.js?v=field1" defer></script>
+<link rel="stylesheet" href="/site/cinema.css?v=cine1">
+<script src="/site/site.js?v=cine1" defer></script>
 
 <script type="application/ld+json">
 {
@@ -102,7 +103,7 @@
 }
 </script>
 </head>
-<body class="landing home-orbit">
+<body class="landing home-orbit cinema">
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="nav" id="top">
@@ -119,7 +120,7 @@
     </nav>
     <div class="nav-cta">
       <a class="btn sign-in" href="/app">Sign in</a>
-      <a class="btn primary sm hide-sm" href="/app?signup=1">Get started</a>
+      <a class="btn primary sm hide-sm" href="#get">Download</a>
       <button class="menu-btn" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Menu"><span></span><span></span></button>
     </div>
   </div>
@@ -130,47 +131,39 @@
 </header>
 
 <main id="main">
-  <section class="hero-stage" aria-labelledby="hero-title">
-    <svg class="hero-orbits" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 708" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" fill="none">
-      <defs><linearGradient id="orbit-ink" x1="0%" x2="100%" y1="0%" y2="100%"><stop stop-color="#32dcf5"/><stop offset=".58" stop-color="#6688ff"/><stop offset="1" stop-color="#bb91ff"/></linearGradient></defs>
-      <g stroke="url(#orbit-ink)" transform="rotate(-19 1070 352)">
-        <ellipse cx="1070" cy="352" rx="610" ry="250" opacity=".35"/>
-        <ellipse cx="1070" cy="352" rx="668" ry="290" opacity=".18"/>
-        <ellipse cx="1070" cy="352" rx="735" ry="330" opacity=".23" stroke-dasharray="2 9"/>
-        <circle cx="460" cy="352" r="4" fill="#55d6ed" stroke="none"/>
-        <circle cx="1168" cy="65" r="5" fill="#b497ff" stroke="none"/>
-        <circle cx="780" cy="572" r="3" fill="#7b9dff" stroke="none"/>
-      </g>
-    </svg>
-    <div class="hero wrap">
-    <div class="hero-copy">
-      <p class="hero-index"><span class="brand-stroke" aria-hidden="true"></span> THE WORKSPACE BY QUEROCURA</p>
-      <h1 id="hero-title">Bring everything<br><em>into focus.</em></h1>
-      <div class="hero-intro">
-        <p class="lead">Give your work a home. Plan tasks, talk through decisions, and keep the notes that matter, in one workspace for you or your team.</p>
-        <div>
-          <div class="hero-cta">
-            <a class="btn primary" href="/app?signup=1">Get started free <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></a>
-            <a class="btn secondary" href="#day">See a day in Agram</a>
-          </div>
-          <p class="platforms"><span aria-hidden="true"></span> Early access is free. No automatic billing.</p>
-        </div>
+  <section class="cine-hero" aria-labelledby="hero-title">
+    <div class="aurora" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i><i class="a5"></i></div>
+    <div class="cine-vignette" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+    <div class="wrap cine-in">
+      <p class="cine-kicker"><span class="cine-rule" aria-hidden="true"></span>The workspace by QueroCura</p>
+      <h1 id="hero-title">Bring everything <em>into focus.</em></h1>
+      <p class="cine-lead">Plan tasks, talk through decisions and keep the notes that matter, in one workspace for you or your team.</p>
+      <div class="downloads" id="get" aria-label="Get Agram">
+        <a class="dl" data-os="windows" href="https://github.com/saumit-querocura/saumit-qc-project/releases/latest/download/Agram-Setup.exe" rel="nofollow">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.1l7.4-1v7.2H3V5.1zm8.4-1.2L21 2.5v8.8h-9.6V3.9zM3 12.6h7.4v7.3L3 18.9v-6.3zm8.4 0H21v8.9l-9.6-1.4v-7.5z"/></svg>
+          <span><small>Download for</small>Windows</span>
+        </a>
+        <a class="dl" data-os="android" href="/android.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.5 9.4l1.6-2.8a.4.4 0 00-.7-.4l-1.6 2.8a9.7 9.7 0 00-9.6 0L5.6 6.2a.4.4 0 00-.7.4l1.6 2.8A8.9 8.9 0 002 16.5h20a8.9 8.9 0 00-4.5-7.1zM7.5 13.8a1 1 0 110-2 1 1 0 010 2zm9 0a1 1 0 110-2 1 1 0 010 2z"/></svg>
+          <span><small>Get the app for</small>Android</span>
+        </a>
+        <a class="dl" data-os="mac" href="/mac.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>
+          <span><small>Get it for</small>macOS</span>
+        </a>
+        <a class="dl" data-os="web" href="/app">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 21a9 9 0 100-18 9 9 0 000 18zm0 0c2.2-2.3 3.4-5.4 3.4-9S14.2 5.3 12 3m0 18c-2.2-2.3-3.4-5.4-3.4-9S9.8 5.3 12 3M3.5 9h17M3.5 15h17"/></svg>
+          <span><small>Open in your</small>Browser</span>
+        </a>
       </div>
+      <p class="cine-note"><span class="live-dot" aria-hidden="true"></span> Free during early access · No automatic billing · English and हिन्दी</p>
     </div>
-    <figure class="board-preview">
-      <div class="preview-mast">
-        <div class="preview-caption"><span class="preview-dot" aria-hidden="true"></span><span>Agram / Team workspace</span></div>
-        <div class="theme-switch" role="group" aria-label="Board preview theme">
-          <button type="button" data-theme-img="/site/img/board.webp?v=2180" aria-pressed="true">Light</button>
-          <button type="button" data-theme-img="/site/img/boarddark.webp?v=2180" aria-pressed="false">Dark</button>
-        </div>
-      </div>
-      <a class="board-crop" href="/site/img/board.webp?v=2180" aria-label="Open the full team board preview">
+    <figure class="cine-shot">
+      <div class="cine-frame">
         <img id="hero-img" src="/site/img/board.webp?v=2180" width="1600" height="1000" fetchpriority="high" alt="Example Agram team board with tasks arranged by status">
-      </a>
-      <figcaption><span>01 / The team board</span><span>Open full preview <svg class="orbit-arrow" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l8-8m-6 0h6v6"/></svg></span></figcaption>
+      </div>
     </figure>
-    </div>
   </section>
 
   <nav class="hero-foot wrap" aria-label="Explore the workspace">
