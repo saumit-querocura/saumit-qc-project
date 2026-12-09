@@ -1,9 +1,9 @@
 name: Public website browser checks
 on:
   push:
-    paths: ['client/**', 'server/**', 'desktop/**', '.github/workflows/site-browser.yml']
+    paths: ['client/**', 'server/**', 'desktop/**', 'scripts/check-public-site.mjs', '.github/workflows/site-browser.yml']
   pull_request:
-    paths: ['client/**', 'server/**', 'desktop/**', '.github/workflows/site-browser.yml']
+    paths: ['client/**', 'server/**', 'desktop/**', 'scripts/check-public-site.mjs', '.github/workflows/site-browser.yml']
 permissions:
   contents: read
 jobs:
@@ -55,6 +55,7 @@ jobs:
           }
           trap 'kill "${server_pid:-}" 2>/dev/null || true' EXIT
           start_server /tmp/agram-workspace-server.log
+          AGRAM_SMOKE_HOST=agram.querocura.com node scripts/check-public-site.mjs http://127.0.0.1:4174
           (cd client && npx playwright test tests/workspace-theme.spec.mjs tests/phone-workspace.spec.mjs tests/tour-guide.spec.mjs tests/task-attachments.spec.mjs tests/chat-wallpaper.spec.mjs --workers=1 --output=test-results/workspace-ui)
           kill "$server_pid"
           wait "$server_pid" || true

@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 
 const DAY = 864e5;
 const DAYS = new Set([7, 30, 90, 365]);
-const PAGES = new Set(['home', 'privacy', 'terms']);
+const PAGES = new Set(['home', 'privacy', 'terms', 'android', 'pricing', 'small-team-project-management', 'turn-chat-into-tasks', 'about', 'campus-event-planning', 'weekly-team-planning-template']);
 const INSTALL_ID = /^[a-z0-9_-]{22,64}$/i;
 const VERSION = /^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-[a-z0-9.-]{1,30})?$/i;
 const BOTS = /bot|crawl|spider|slurp|preview|curl|wget|headless|python|uptime|monitor/i;
@@ -38,6 +38,7 @@ function sourceOf(referrer, hostname) {
   try {
     const h = new URL(String(referrer || '')).hostname.toLowerCase();
     if (h === hostname) return 'internal';
+    if (h === 'chatgpt.com' || h === 'www.chatgpt.com') return 'chatgpt';
     if (/(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|search\.yahoo\.com)$/.test(h)) return 'search';
     if (/(^|\.)(linkedin\.com|facebook\.com|instagram\.com|x\.com|twitter\.com|reddit\.com|youtube\.com|t\.co)$/.test(h)) return 'social';
     return 'external';
