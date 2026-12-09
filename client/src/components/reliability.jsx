@@ -255,7 +255,7 @@ export function UpdateSettings() {
     <section className="panel">
       <div className="panel-h"><h2 className="h3">App version</h2><span className="tag plain">Agram {st.version}</span></div>
       <div className="panel-b"><p className="hint">Mac updates are installed manually. Quit Agram before replacing it in Applications.</p>
-        <a href="https://agram.querocura.com/mac.html" className="btn sm" target="_blank" rel="noreferrer">Check Mac downloads</a></div>
+        <a href="https://agram.work/mac.html" className="btn sm" target="_blank" rel="noreferrer">Check Mac downloads</a></div>
     </section>
   );
   const label = {

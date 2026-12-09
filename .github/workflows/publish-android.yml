@@ -154,7 +154,7 @@ jobs:
             gh release edit "$tag" --title "$title" --latest=false --draft=false
           else
             gh release create "$tag" "$name" "$name.sha256" --target "$GITHUB_SHA" --title "$title" \
-              --notes 'Official signed Android installer from agram.querocura.com/android.html. Install a newer APK over the existing app to update.' --latest=false
+              --notes 'Official signed Android installer from agram.work/android.html. Install a newer APK over the existing app to update.' --latest=false
           fi
           gh release view "$tag" --json name,isDraft,isPrerelease,assets | jq -e --arg n "$name" --arg t "$title" \
             '.name == $t and .isDraft == false and .isPrerelease == false and (.assets | any(.name == $n and .state == "uploaded"))'

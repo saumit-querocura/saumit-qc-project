@@ -4,7 +4,7 @@ Agram by QueroCura: how to install
 1. Double-click "Agram-Setup.exe".
 2. Windows may show "Windows protected your PC". Click "More info", then "Run anyway".
    (This appears because Agram is an internal app, not from the Microsoft Store.)
-3. Agram opens and connects to the Agram cloud (agram.querocura.com) by itself.
+3. Agram opens and connects to the Agram cloud (agram.work) by itself.
 4. Click "Create an account", fill in your name, email and a password,
    and type the team invite code you got from your admin. That's it.
 
@@ -19,4 +19,4 @@ If it says "Can't reach Agram":
 - Check this computer is connected to the internet.
 - Click "Try again".
 
-You can also use Agram in a browser at https://agram.querocura.com
+You can also use Agram in a browser at https://agram.work

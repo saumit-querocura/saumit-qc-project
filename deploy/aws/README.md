@@ -12,7 +12,7 @@ All steps below are done in the AWS website and on GitHub. No command line is ne
 |---|---|
 | **Server** | One Graviton (ARM) machine in Mumbai (`ap-south-1`), Amazon Linux 2023, **t4g.medium** (2 vCPU, 4 GB) to start. |
 | **Data disk** | A separate encrypted disk holds every team's data and the HTTPS certificates. A new server can be attached to it. |
-| **Address** | A fixed public IP (Elastic IP). `agram.querocura.com` points at it. |
+| **Address** | A fixed public IP (Elastic IP). `agram.work` points at it. |
 | **HTTPS** | Caddy in front of Agram gets and renews the certificate by itself. HTTP/2 and HTTP/3 are supported, and HTTP redirects to HTTPS. |
 | **Backups, layer 1** | The server copies every team's data every day and keeps 14 days (on the data disk). |
 | **Backups, layer 2** | AWS takes a snapshot of the whole data disk every night at 02:00 IST and keeps 14 days. |
@@ -83,7 +83,7 @@ On GitHub, go to the repository's *Settings → Secrets and variables → Action
 | `AWS_INSTANCE_ID` | InstanceId |
 | `AWS_ECR_REPOSITORY` | ImageRepositoryUri |
 
-Add `AGRAM_URL` = `https://agram.querocura.com` only after step 6. Once it's set, each deploy also checks the live site.
+Add `AGRAM_URL` = `https://agram.work` only after step 6. Once it's set, each deploy also checks the live site.
 
 ## 4. Settings and secrets (Parameter Store)
 
@@ -116,9 +116,9 @@ Settings are read when Agram starts. After you add or change one, either restart
 
 Merging the pull request into `main` deploys Agram to the new server automatically: *Actions → Deploy to AWS* turns green. You can also start it from *Actions → Deploy to AWS → Run workflow*.
 
-The server now runs but is empty. Nobody uses it yet, because `agram.querocura.com` still points at the old host.
+The server now runs but is empty. Nobody uses it yet, because `agram.work` still points at the old host.
 
-**Before merging**, open <https://agram.querocura.com> in a browser. It should show Agram with your team; the Mac and Android apps already use this address. The new Windows version built from `main` uses it too.
+**Before merging**, open <https://agram.work> in a browser. It should show Agram with your team; the Mac and Android apps already use this address. The new Windows version built from `main` uses it too.
 
 ## 6. Moving day
 
@@ -140,7 +140,7 @@ This takes about 15 minutes of downtime; an evening is best.
    - The import keeps whatever was on the server before, and deletes the zip from S3 afterwards.
 7. **Point the address at AWS:** change the `agram` **A record** to the *Outputs → ElasticIp* value. Within a few minutes the server gets its HTTPS certificate by itself.
 8. **Check:**
-   1. Open <https://agram.querocura.com> and sign in.
+   1. Open <https://agram.work> and sign in.
    2. Check your tasks, chats and files are there.
    3. Add the `AGRAM_URL` GitHub variable (step 3).
 9. **Retire the old host:**
@@ -152,7 +152,7 @@ This takes about 15 minutes of downtime; an evening is best.
 - **Updates:** merging into `main` deploys automatically. There are about 7 seconds of "Reconnecting…", and the apps reconnect on their own. If the new version doesn't answer, the server goes back to the previous version and the GitHub run fails, so you'll see it.
 - **Alerts** come by email.
 - **Logs:** open the *Outputs → Logs* link. The `agram` stream is the server; the `caddy` stream is HTTPS.
-- **Status page:** `https://agram.querocura.com/api/ops/status` with your `QC_OPS_TOKEN`.
+- **Status page:** `https://agram.work/api/ops/status` with your `QC_OPS_TOKEN`.
 
 ## Bigger server, bigger disk
 
@@ -163,6 +163,17 @@ This takes about 15 minutes of downtime; an evening is best.
 - **Bigger disk:**
   1. Open **EC2 → Volumes**, select `agram-data`, then **Actions → Modify volume** and enter the new size.
   2. Then run this with Run Command: `xfs_growfs /srv/agram`.
+
+## Moving to a new web address
+
+Agram moved from `agram.querocura.com` to `agram.work` this way, and the same steps work for any later move:
+
+1. Point the new domain's DNS at the *Outputs → ElasticIp* value, **DNS only**: an `A` record for the domain itself (`@`) and one for `www`.
+2. In **Run Command → AWS-RunShellScript** on `agram-server`, run:
+   `curl -fsSL https://raw.githubusercontent.com/saumit-querocura/saumit-qc-project/main/deploy/aws/move-domain.sh | bash -s -- NEW.DOMAIN OLD.DOMAIN`
+3. The new address becomes Agram's address. The old one keeps serving the app for installed apps and signed-in browsers, and its website pages forward to the new one.
+4. On GitHub, set the `AGRAM_URL` variable to the new address. If the Store build is set up, set `XFACTOR_CLOUD_URL` too.
+5. Optional: update the stack's **Web address** parameter, so a rebuilt server starts with the new address.
 
 ## Restoring
 

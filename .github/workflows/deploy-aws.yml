@@ -2,7 +2,7 @@
 # GitHub signs in to AWS on its own (OpenID Connect): no AWS keys are stored on GitHub.
 # Until the repository variables below exist, this workflow does nothing.
 #   AWS_DEPLOY_ROLE_ARN  AWS_INSTANCE_ID  AWS_ECR_REPOSITORY   (from the stack's Outputs)
-#   AGRAM_URL            optional, e.g. https://agram.querocura.com (checked after deploying)
+#   AGRAM_URL            optional, e.g. https://agram.work (checked after deploying)
 name: Deploy to AWS
 
 on:

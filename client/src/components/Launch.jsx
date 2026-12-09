@@ -16,6 +16,9 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.25.0': [
+    ['sparkle', 'Agram has a new home: agram.work. The old address keeps working, so nothing changes for you'],
+  ],
   '2.24.1': [
     ['activity', 'Analytics can be opened by more than one person, and lists everyone who has signed up, with when they last signed in'],
   ],

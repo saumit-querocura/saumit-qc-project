@@ -1,8 +1,8 @@
 # Microsoft Store listing (copy into Partner Center)
 
 **Category:** Productivity (secondary: Business)
-**Privacy policy URL:** `https://agram.querocura.com/privacy.html`
-**Terms URL (Additional license terms → Terms of use):** `https://agram.querocura.com/terms.html`
+**Privacy policy URL:** `https://agram.work/privacy.html`
+**Terms URL (Additional license terms → Terms of use):** `https://agram.work/terms.html`
 **Support contact:** a real mailbox (also replace `privacy@querocura.com` in `client/public/privacy.html` and `terms.html`)
 **Screenshots (1920×1080, in this order):** `store/screenshots/1-home.png` … `6-branding.png`
 

@@ -32,7 +32,7 @@ jobs:
       MSIX_CERT_BASE64: ${{ secrets.MSIX_CERT_BASE64 }}
       MSIX_CERT_PASSWORD: ${{ secrets.MSIX_CERT_PASSWORD }}
       # Public team address built into the app: the Agram cloud server.
-      VITE_XFACTOR_SERVER: ${{ inputs.server_url || vars.XFACTOR_SERVER_URL || 'https://agram.querocura.com' }}
+      VITE_XFACTOR_SERVER: ${{ inputs.server_url || vars.XFACTOR_SERVER_URL || 'https://agram.work' }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4

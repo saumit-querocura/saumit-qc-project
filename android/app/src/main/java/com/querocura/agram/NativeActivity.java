@@ -42,7 +42,9 @@ import org.json.JSONObject;
 
 /** First-party UI in Agram's own process with an origin- and main-frame-bound bridge. */
 public final class NativeActivity extends ComponentActivity {
-    static final String ORIGIN = "https://agram.querocura.com";
+    static final String ORIGIN = "https://agram.work";
+    /** The earlier address keeps working, so links and pages from it are still Agram's own. */
+    static final String OLD_HOST = "agram.querocura.com";
     static final String APP = ORIGIN + "/app";
     /** Agram is on screen: it shows its own alerts, so pushes (other than calls) don't pop up on top of it. */
     static volatile boolean visible;
@@ -303,7 +305,7 @@ public final class NativeActivity extends ComponentActivity {
     }
     private boolean enabled() { return getSystemService(NotificationManager.class).areNotificationsEnabled(); }
     private static boolean firstParty(Uri uri) {
-        return uri != null && "https".equals(uri.getScheme()) && "agram.querocura.com".equals(uri.getEncodedAuthority());
+        return uri != null && "https".equals(uri.getScheme()) && ("agram.work".equals(uri.getEncodedAuthority()) || OLD_HOST.equals(uri.getEncodedAuthority()));
     }
     private static void send(JavaScriptReplyProxy reply, String id, String status, String value) {
         try { reply.postMessage(new JSONObject().put("id", id).put("status", status).put("value", value).toString()); }

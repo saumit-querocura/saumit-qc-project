@@ -7,8 +7,8 @@ What Agram needs before many teams rely on it. **Done** items are built into the
 | | Item | Status |
 |---|---|---|
 | Done | **AWS, Mumbai** (`ap-south-1`): the whole setup is in `deploy/aws/agram.yaml`, with daily disk snapshots, encrypted off-site copies to S3, alarms by email, automatic recovery, logs and deploys from GitHub. Indian teams' data stays in India. | ✅ new |
-| You | **Where the server runs.** Agram runs on AWS at `agram.querocura.com` (one machine for every team). Follow `deploy/aws/README.md`: create the AWS account, build the stack, connect GitHub, then move the data. | In progress |
-| You | **The domain**: point the `agram.querocura.com` A record at the AWS Elastic IP (`deploy/aws/README.md` §6). HTTPS is then automatic. | Waiting |
+| You | **Where the server runs.** Agram runs on AWS at `agram.work` (one machine for every team). Follow `deploy/aws/README.md`: create the AWS account, build the stack, connect GitHub, then move the data. | In progress |
+| You | **The domain**: point the `agram.work` A record at the AWS Elastic IP (`deploy/aws/README.md` §6). HTTPS is then automatic. | Waiting |
 | Done | Health check (`/api/health`), automatic restart, safe shutdown, gzip, caching, HTTPS-only cookies and headers. | ✅ |
 | Done | Security headers: Content Security Policy (only Agram's own scripts can run), no framing, HSTS, nosniff. | ✅ |
 | Done | Rate limits on sign-in, sign-up, password reset and invites; fair-use limit on the API; file-storage quota per team. | ✅ |
@@ -26,7 +26,7 @@ The server lists anything missing in its log at start-up (`[setup] … not ready
 | `QC_OPS_TOKEN` | Your private status page | §4 below |
 | `QC_DATA_KEY` | The key that encrypts uploaded files and two-step secrets. **Set it as a secret and keep a copy in your password manager**: without it, uploaded files can't be opened. If it isn't set, the server makes one in `<data>/.data-key`. | §5 below |
 | `QC_TRUST_PROXY=1` | Already set on the AWS server | – |
-| `QC_LANDING=off` | Optional. The website (`client/public/home.html`) shows at the front page of any public address (a domain name such as `agram.querocura.com`); the app is at `/app`. On the office network (IP addresses, computer names, `.local`) `/` stays the app. Set this to show the app at `/` everywhere. | – |
+| `QC_LANDING=off` | Optional. The website (`client/public/home.html`) shows at the front page of any public address (a domain name such as `agram.work`); the app is at `/app`. On the office network (IP addresses, computer names, `.local`) `/` stays the app. Set this to show the app at `/` everywhere. | – |
 
 ## 3. Backups
 
@@ -116,7 +116,7 @@ The hosted app's top-right **Analytics** shortcut (also **Settings → Product s
 - `QC_STATS_OWNER_ACCOUNT_ID`: the immutable numeric ID of the intended existing account in the production `accounts.db` `users` table (not the email or a team ID).
 - `QC_STATS_OWNER_EMAIL`: the same account's verified login email. Look up only that existing account by email on the host; do not grant a role based on email alone.
 - `QC_STATS_KEY`: a separate stable secret of at least 32 characters, preferably 32 random bytes encoded as hex. Don't check it in or rotate it routinely; rotation breaks Windows install deduplication.
-- `QC_STATS_ORIGIN`: the public site origin (for Agram, `https://agram.querocura.com`); falls back to `QC_PUBLIC_URL`.
+- `QC_STATS_ORIGIN`: the public site origin (for Agram, `https://agram.work`); falls back to `QC_PUBLIC_URL`.
 
 The owner uses their normal signed-in account. The server independently checks the account ID, verified email, and a current session on every stats request. Restart with the configuration only when ready to begin measuring, including the public privacy notice. The desktop setting allows an app copy to opt in explicitly; test/unpackaged builds and alternate team hosts do not report.
 
@@ -127,7 +127,7 @@ The main numbers include the current UTC day. Period comparisons use equal-lengt
 ### Host rollout and smoke test
 
 1. Identify the process actually serving the public `/api/health`. Record its current revision, launch settings and persistent data path. Back up the existing database and team data with the host's normal backup procedure; verify it before restarting. Do not point the new build at a fresh data directory. For a desktop-hosted server, the live database sits in the host's Electron user data under `team-server/accounts.db`. Updating GitHub alone does not update that embedded server.
-2. Build the server and web assets from the same reviewed revision, and first start it on the host with collection unset. For a Node checkout use `npm ci --prefix server`, `npm ci --prefix client`, and `npm run build:web`; restart through the existing process manager. For an embedded desktop host, build the installer from that revision and update the host through its approved installer channel. Confirm `https://agram.querocura.com/api/health`, public landing, privacy notice and app login still work. The dashboard must not appear before configuration is set.
+2. Build the server and web assets from the same reviewed revision, and first start it on the host with collection unset. For a Node checkout use `npm ci --prefix server`, `npm ci --prefix client`, and `npm run build:web`; restart through the existing process manager. For an embedded desktop host, build the installer from that revision and update the host through its approved installer channel. Confirm `https://agram.work/api/health`, public landing, privacy notice and app login still work. The dashboard must not appear before configuration is set.
 3. On the host, look up exactly one verified existing owner account. For Node 22+ this read-only check accepts the absolute database path and the requested account email as arguments, prints only the ID, and fails closed on an absent or unverified account:
 
    ```sh

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const script = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-const scope = 'https://agram.querocura.com/';
+const scope = 'https://agram.work/';
 const tab = (pathname, extra = {}) => ({
   url: new URL(pathname, scope).href, focused: true, visibilityState: 'visible',
   async focus() {}, postMessage() {}, ...extra,

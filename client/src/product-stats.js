@@ -2,7 +2,7 @@
 import { useEffect } from 'react';
 import { api, desktop, getServerUrl } from './api.js';
 
-export const STATS_ORIGIN = 'https://agram.querocura.com';
+export const STATS_ORIGIN = 'https://agram.work';
 const OPT_IN = 'qc.windowsStatsOptIn';
 const CHANGE = 'qc:windows-stats-preference';
 const reportKey = 'qc.windowsStatsLastReport';
