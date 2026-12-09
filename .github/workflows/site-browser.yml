@@ -21,7 +21,7 @@ jobs:
         run: |
           npm ci
           npm run build
-          node --test tests/alarm-state.test.mjs tests/brand-theme.test.mjs tests/android-notifications.test.mjs tests/smart-schedule.test.mjs tests/smart-intent.test.mjs tests/smart-find.test.mjs tests/follings-fun.test.mjs
+          node --test tests/alarm-state.test.mjs tests/brand-theme.test.mjs tests/android-notifications.test.mjs tests/smart-schedule.test.mjs tests/smart-intent.test.mjs tests/smart-find.test.mjs tests/follings-fun.test.mjs tests/seo.test.mjs
           node --test ../desktop/test/alarm-window.test.cjs ../desktop/test/chat-notifications.test.cjs
       - name: Install browser test runner
         working-directory: client
@@ -38,7 +38,7 @@ jobs:
           done
           curl -fsS http://127.0.0.1:4173/home.html > /dev/null
           npx playwright test tests/site-brand.spec.mjs --workers=2
-          npx playwright test tests/site.spec.mjs tests/android-download.spec.mjs --workers=2
+          npx playwright test tests/site.spec.mjs tests/android-download.spec.mjs tests/seo.spec.mjs --workers=2
       - name: Test alarms and chat against an isolated team server
         run: |
           npm ci --prefix server

@@ -21,6 +21,10 @@ before(async () => {
   fs.mkdirSync(path.join(client, 'assets'), { recursive: true });
   fs.writeFileSync(path.join(client, 'index.html'), '<title>APP</title>');
   fs.writeFileSync(path.join(client, 'home.html'), '<title>SITE</title>');
+  fs.mkdirSync(path.join(client, 'blog'), { recursive: true });
+  fs.writeFileSync(path.join(client, 'blog.html'), '<title>GUIDES</title>');
+  fs.writeFileSync(path.join(client, 'blog', 'sample.html'), '<title>ARTICLE</title>');
+  fs.writeFileSync(path.join(client, 'sitemap.xml'), '<urlset><url><loc>https://agram.work/blog.html</loc></url></urlset>');
   fs.writeFileSync(path.join(client, 'assets', 'a.js'), 'x');
   server = spawn(process.execPath, ['--no-warnings', 'src/index.js'], { env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: path.join(dir, 'data'), QC_CLIENT_DIR: client, QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_PUBLIC_URL: 'https://agram.example.in', QC_VERIFY_EMAIL: 'off' }, stdio: 'ignore' });
   for (let i = 0; i < 60; i++) { try { if ((await get('/api/health')).status === 200) return; } catch { /* starting */ } await new Promise((r) => setTimeout(r, 100)); }
@@ -51,6 +55,23 @@ test('links for the app still open the app', async () => {
   const slash = await get('/app/?signup=1');
   assert.equal(slash.status, 301);
   assert.equal(slash.headers.location, '/app?signup=1');
+});
+
+test('public guides and sitemap are served as crawlable files while unknown pages remain noindex', async () => {
+  const guide = await get('/blog.html');
+  assert.equal(guide.status, 200);
+  assert.match(guide.body, /GUIDES/);
+  assert.match(guide.headers['content-type'], /text\/html/);
+  assert.equal(guide.headers['x-robots-tag'], undefined);
+  const article = await get('/blog/sample.html');
+  assert.equal(article.status, 200);
+  assert.match(article.body, /ARTICLE/);
+  const sitemap = await get('/sitemap.xml');
+  assert.equal(sitemap.status, 200);
+  assert.match(sitemap.body, /https:\/\/agram\.work\/blog\.html/);
+  const unknown = await get('/blog/does-not-exist.html');
+  assert.equal(unknown.status, 404);
+  assert.equal(unknown.headers['x-robots-tag'], 'noindex');
 });
 
 test('any public domain shows the website; the office network (IPs, computer names, .local) gets the app', async () => {

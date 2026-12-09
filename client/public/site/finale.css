@@ -151,3 +151,23 @@
   .landing.cinema .cta-stage::before, .cta-glow, .faq-item[open] p { animation: none !important; }
   .js .can-reveal { opacity: 1 !important; animation: none !important; }
 }
+
+/* Discoverable editorial guides, integrated with the homepage's dark rhythm. */
+.landing.cinema .home-guides { background:#08070b; color:#d8d7e5; }
+.landing.cinema .home-guides .guides-heading { display:flex; justify-content:space-between; align-items:end; gap:2rem; margin-bottom:2rem; }
+.landing.cinema .home-guides .guides-heading h2 { max-width:16ch; margin:.4rem 0 1rem; color:#fff; font-size:clamp(2.3rem,5vw,4.5rem); line-height:1.05; }
+.landing.cinema .home-guides .guides-heading h2 em { color:#61dfe8; font-style:normal; }
+.landing.cinema .home-guides .guides-heading p:last-child { max-width:40rem; }
+.landing.cinema .home-guides .guides-heading>a { flex:none; color:#9deef2; font-weight:800; text-decoration:none; }
+.landing.cinema .home-guides .guides-heading>a:hover { text-decoration:underline; }
+.landing.cinema .home-guides .guides-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
+.landing.cinema .home-guides .guides-grid article { display:flex; flex-direction:column; min-width:0; min-height:17rem; padding:clamp(1.2rem,2vw,2rem); background:#12121b; border:1px solid #343749; border-radius:15px; }
+.landing.cinema .home-guides .guides-grid article:nth-child(2) { background:#101c2d; }
+.landing.cinema .home-guides .guides-grid article:nth-child(3) { background:#1d1734; }
+.landing.cinema .home-guides .guides-grid span { color:#80e4ea; font-size:.7rem; font-weight:800; letter-spacing:.13em; }
+.landing.cinema .home-guides .guides-grid h3 { margin:auto 0 .8rem; font-size:clamp(1.4rem,2.2vw,2rem); line-height:1.16; }
+.landing.cinema .home-guides .guides-grid h3 a { color:#fff; text-decoration:none; }
+.landing.cinema .home-guides .guides-grid h3 a:hover { color:#8be6eb; text-decoration:underline; }
+.landing.cinema .home-guides .guides-grid p { margin:0; color:#c5c8db; font-size:.9rem; }
+@media(max-width:850px){.landing.cinema .home-guides .guides-grid{grid-template-columns:1fr}.landing.cinema .home-guides .guides-grid article{min-height:12rem}}
+@media(max-width:650px){.landing.cinema .home-guides .guides-heading{align-items:start;flex-direction:column}}
