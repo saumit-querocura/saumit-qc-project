@@ -27,6 +27,7 @@ import organizeRouter, { deliverAllReminders } from './routes/organize.js';
 import notebooksRouter from './routes/notebooks.js';
 import { relayHealth } from './relay.js';
 import { currentLimits } from './call-budget.js';
+import { callsEnabled } from './calls.js';
 import collabRouter, { sweepFiles, removeTeamFiles, storageUsed, relayConfigured } from './routes/collab.js';
 import { removeTeamCopies, offsiteStatus, offsiteProblems, offsiteConfigured } from './offsite.js';
 import { listAccountBackups } from './backup.js';
@@ -113,7 +114,7 @@ function rateLimit(req, res, next) {
 
 // ---- public ---------------------------------------------------------------
 /**
- * Is this request for a public address (a real domain name such as agram.querocura.com or a tunnel), rather than the
+ * Is this request for a public address (a real domain name such as agram.work or a tunnel), rather than the
  * office network (an IP address, a computer name, localhost, *.local)? Public visitors get the website at "/" and
  * never see the name of a team they aren't in.
  */
@@ -403,6 +404,7 @@ const requireStatsOwner = (req, res, next) => {
 };
 app.get('/api/product-stats', requireStatsOwner, (req, res) => res.json(productStats.snapshot(req.query.days)));
 app.get('/api/product-stats/downloads', requireStatsOwner, async (_req, res) => res.json(await readDownloads()));
+app.get('/api/product-stats/people', requireStatsOwner, (req, res) => { res.set('Cache-Control', 'no-store'); res.json(productStats.people({ q: req.query.q, limit: req.query.limit })); });
 app.post('/api/product-stats/windows', (req, res) => {
   const allowed = productStats.recordWindows({ account: req.account, headers: req.headers, id: req.body?.installation_id, version: req.body?.version });
   if (!allowed) return bad(res, 'Not found', 404);
@@ -701,6 +703,7 @@ app.get('/api/bootstrap', (req, res) => {
   const isAdmin = req.user.role === 'admin';
   const team = currentTeam();
   res.json({
+    calls: callsEnabled(),
     me: publicUser(req.user),
     team: { ...teamPublic(team), ...(isAdmin && team.kind === 'team' ? { invite_code: team.invite_code } : {}) },
     workspace_plan: workspacePlan(),
@@ -1203,7 +1206,7 @@ const clientDist = process.env.QC_CLIENT_DIR || path.resolve(__dirname, '../../c
 if (fs.existsSync(clientDist)) {
   express.static.mime.define({ 'application/manifest+json': ['webmanifest'] });
   // Built files have content hashes in their names, so browsers can keep them for a year; the page itself is always fresh
-  // The website (home.html) greets visitors at a public address (any real domain name, e.g. https://agram.querocura.com/);
+  // The website (home.html) greets visitors at a public address (any real domain name, e.g. https://agram.work/);
   // the app itself lives at /app. Links that carry something for the app (?reset=, ?join=, /join/…) still open the app,
   // and on the office network (an IP address, localhost) "/" is the app as before. QC_LANDING=off turns the website off.
   const LANDING = path.join(clientDist, 'home.html');

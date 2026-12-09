@@ -24,7 +24,7 @@ jobs:
           - { arch: x64, runner: macos-15-intel }
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      VITE_XFACTOR_SERVER: https://agram.querocura.com
+      VITE_XFACTOR_SERVER: https://agram.work
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -59,7 +59,7 @@ jobs:
           - { arch: arm64, runner: macos-15 }
           - { arch: x64, runner: macos-15-intel }
     env:
-      VITE_XFACTOR_SERVER: https://agram.querocura.com
+      VITE_XFACTOR_SERVER: https://agram.work
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

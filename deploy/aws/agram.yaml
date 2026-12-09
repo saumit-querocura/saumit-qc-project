@@ -22,7 +22,7 @@ Metadata:
 Parameters:
   DomainName:
     Type: String
-    Default: agram.querocura.com
+    Default: agram.work
     AllowedPattern: '^[a-z0-9.-]+\.[a-z]{2,}$'
   AlertEmail:
     Type: String
@@ -252,6 +252,9 @@ Resources:
             cat > /etc/agram/Caddyfile <<'CADDY'
             {
             	email {$ACME_EMAIL}
+            }
+            www.{$DOMAIN} {
+            	redir https://{$DOMAIN}{uri} permanent
             }
             {$DOMAIN} {
             	encode zstd gzip

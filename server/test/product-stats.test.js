@@ -116,3 +116,16 @@ test('period comparisons use equally sized finished UTC windows, not today or th
   assert.equal(restarted.snapshot(7).comparison.previous.counts.views,null);
   db.close();
 });
+
+test('several people can see product stats by email, and the key can come from the data key', () => {
+  const multi = statsConfig({ QC_STATS_OWNERS: 'Founder@Example.test, ceo@example.test', QC_DATA_KEY: 'd'.repeat(48), QC_PUBLIC_URL: 'https://agram.example.test' });
+  assert.equal(multi.enabled, true);
+  assert.equal(multi.key.length, 64);
+  const acct = (email, extra = {}) => ({ id: 3, email, email_verified: true, session_id: 's', ...extra });
+  assert.equal(canSeeStats(multi, acct('founder@example.test')), true);
+  assert.equal(canSeeStats(multi, acct('CEO@example.test')), true);
+  assert.equal(canSeeStats(multi, acct('ceo@example.test', { email_verified: false })), false, 'an unverified email is not enough');
+  assert.equal(canSeeStats(multi, acct('someone@example.test')), false);
+  assert.equal(canSeeStats(multi, acct('ceo@example.test', { session_id: null })), false);
+  assert.equal(statsConfig({ QC_STATS_OWNERS: 'not-an-email', QC_DATA_KEY: 'd'.repeat(48), QC_PUBLIC_URL: 'https://a.example' }).enabled, false);
+});

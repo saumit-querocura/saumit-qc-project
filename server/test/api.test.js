@@ -1262,3 +1262,15 @@ test('two-step sign-in by email: no app needed', async () => {
   assert.equal((await call('esha', 'POST', '/me/2fa/disable', { password: 'green paper window', code: lastCode('esha@x.com') }, null)).status, 200);
   assert.equal((await call('esha', 'GET', '/me', undefined, null)).data.two_factor, false);
 });
+
+test('a message can carry a send effect everyone sees; unknown effects are ignored', async () => {
+  const dm = (await call('ada', 'POST', '/conversations', { user_ids: [ids.ben] })).data;
+  const fx = await call('ada', 'POST', `/conversations/${dm.id}/messages`, { body: 'We shipped it!', effect: 'fireworks' });
+  assert.equal(fx.status, 201);
+  assert.equal(fx.data.data.effect, 'fireworks');
+  const plain = await call('ada', 'POST', `/conversations/${dm.id}/messages`, { body: 'and again', effect: '<script>' });
+  assert.equal(plain.data.data.effect, undefined);
+  const seen = (await call('ben', 'GET', `/conversations/${dm.id}/messages`)).data;
+  const list = Array.isArray(seen) ? seen : seen.messages;
+  assert.equal(list.find((m) => m.id === fx.data.id).data.effect, 'fireworks');
+});

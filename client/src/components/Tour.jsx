@@ -4,11 +4,12 @@ import { createPortal } from 'react-dom';
 import { useStore } from '../store.jsx';
 import { appName } from '../brand.js';
 import { TourGuide } from './TourGuide.jsx';
+import { welcomePending } from './WelcomeQuestions.jsx';
 
 /** route: page to show first; target: what to light up (CSS selector); falls back to a centred card. */
-function buildSteps({ isAdmin, canManage, teams, app, team }) {
+function buildSteps({ isAdmin, canManage, teams, app, team, callsOn = true }) {
   return [
-    { icon: 'star', title: `Welcome to ${app}`, text: `I’m Tivetti. I’ll show you around ${team.name}, one stop at a time. Use the buttons or arrow keys, and come back anytime from Help.`, route: { view: 'home' } },
+    { icon: 'star', title: `Welcome to ${app}`, text: `${app} is where ${team.name} hands out work, talks it through and keeps what was decided. I’m Tivetti: in two minutes I’ll show you how. Use the buttons or arrow keys, and come back anytime from Help.`, route: { view: 'home' } },
     { target: '.team-switch', title: 'Your team', text: `${teams > 1 ? 'You are in several teams. ' : ''}Click here to switch teams, or to create or join another. One account works for all of them.`, place: 'right' },
     { target: '[data-tour="new-task"], .tabbar .add', title: 'Create and assign tasks', practice: true, text: 'Tap Create, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.', place: 'right' },
     { route: { view: 'home' }, target: '.home-hero', title: 'Home and your daily goal', text: 'Your day at a glance. The ring fills as you move tasks forward: finishing one, ticking a step, updating its progress or logging time all count. Aim for 3 a day to build a streak.', place: 'bottom' },
@@ -16,22 +17,28 @@ function buildSteps({ isAdmin, canManage, teams, app, team }) {
     { route: { view: 'all' }, target: '.view-seg', title: 'The team board', text: 'Every task in the team. Drag cards between columns, or switch to List, Calendar or Timeline. Filter by person, project or label, and save a view for later.', place: 'bottom' },
     { route: { view: 'all' }, target: '.board, .content', title: 'Open any task', text: 'Click a card to open it: set its progress, tick its checklist, attach documents, comment and @mention people, transfer it to someone else, or move its deadline (you’ll be asked why, and whoever delegated it is told).', place: 'top' },
     { route: { view: 'delegated' }, target: '[data-tour="nav-delegated"]', title: 'Delegated', text: 'Everything you handed to others: who accepted it, what is waiting, what is at risk, and deadlines that moved, with the reason.', place: 'right' },
-    { route: { view: 'messages' }, target: '.chat', title: 'Messages and calls', text: 'Chat with everyone, one-to-one or in groups. Type @ to mention someone, drop in files, react, and press Call for voice or video with screen sharing. If you’ve enabled notifications, you can catch updates when you’re away.', place: 'left' },
+    { route: { view: 'messages' }, target: '.chat', title: callsOn ? 'Messages and calls' : 'Messages', text: callsOn ? 'Chat with everyone, one-to-one or in groups. Type @ to mention someone, drop in files, react, and press Call for voice or video with screen sharing. If you’ve enabled notifications, you can catch updates when you’re away.' : 'Chat with everyone, one-to-one or in groups. Type @ to mention someone, drop in files and react. If you’ve enabled notifications, you can catch updates when you’re away.', place: 'left' },
     { route: { view: 'files' }, target: '[data-tour="nav-files"]', title: 'Files', text: 'Every document shared on tasks or in chats, in one place.', place: 'right' },
     { target: '.search-trigger, [aria-label="Search workspace"]', title: 'Search everything', text: 'Open workspace search or press Ctrl K to find any task, message, file, person or project, or to jump anywhere in the app.', place: 'bottom' },
     { target: '[data-tour="nav-inbox"]', title: 'Inbox', text: 'Assignments, mentions, deadline changes and reminders land here, and as notifications on your computer or phone.', place: 'right' },
     ...(canManage ? [{ route: { view: 'dashboard' }, target: '[data-tour="nav-dashboard"]', title: 'Insights and Digest', text: 'See workload, overdue and at-risk work across the team. Digest writes a daily summary you can copy into email or chat.', place: 'right' }] : []),
-    ...(isAdmin ? [{ route: { view: 'settings' }, target: '.brand-panel', title: 'Make it yours', text: 'As an admin you can add your logo, colours and app name here, and the whole app takes on your look for everyone. Invites, starter packs, backups and the team’s time zone are in Settings too.', place: 'top' }] : []),
+    ...(isAdmin ? [{ route: { view: 'settings', tab: 'branding' }, target: '.brand-panel', title: 'Make it yours', text: 'As an admin you can add your logo, colours and app name here, and the whole app takes on your look for everyone. Invites, starter packs, backups and the team’s time zone are in Settings too.', place: 'top' }] : []),
     { target: '.help-btn, .tabbar button[aria-haspopup="dialog"]:last-child', title: 'Help is always here', text: 'Answers to common questions, keyboard shortcuts, and this tour again. That’s it: you’re ready to go!', place: 'bottom', last: true },
   ];
 }
 
 export function AppTour() {
   const store = useStore();
-  const { me, team, isAdmin, canManage, teams, setRoute, setOpenTaskId, loaded } = store;
+  const { me, team, isAdmin, canManage, teams, setRoute, setOpenTaskId, loaded, callsOn } = store;
   const key = `qc.welcomed.${me.id}`;
-  const [i, setI] = useState(() => { try { return localStorage.getItem(key) ? -1 : 0; } catch { return -1; } });
-  const steps = useMemo(() => buildSteps({ isAdmin, canManage, teams: teams?.length || 1, app: appName(team.brand), team }), [isAdmin, canManage, teams, team]);
+  const [i, setI] = useState(() => { try { return localStorage.getItem(key) || welcomePending(me) ? -1 : 0; } catch { return -1; } });
+  // New here: the welcome questions come first, then the tour starts
+  useEffect(() => {
+    const go = () => { try { if (!localStorage.getItem(key)) setI(0); } catch { /* ignore */ } };
+    window.addEventListener('agram:welcome-done', go);
+    return () => window.removeEventListener('agram:welcome-done', go);
+  }, [key]);
+  const steps = useMemo(() => buildSteps({ isAdmin, canManage, teams: teams?.length || 1, app: appName(team.brand), team, callsOn: callsOn !== false }), [isAdmin, canManage, teams, team, callsOn]);
   const [rect, setRect] = useState(null);
   const [practice, setPractice] = useState('');
   const [cardHeight, setCardHeight] = useState(340);

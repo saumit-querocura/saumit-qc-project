@@ -46,8 +46,8 @@
 .task-detail-drawer .task-risk-detail { background: transparent; border-radius: var(--app-round); }
 .task-detail-drawer .drawer-actions .focus-btn { background: transparent; color: var(--accent); border-color: var(--app-rule); }
 
-:root .events-modal.event-composer { border-radius: 14px; }
-:root .event-composer .event-compose-mark { background: transparent; border-color: var(--line); border-radius: 8px; }
+:root .events-modal.event-composer { border-radius: 7px; }
+:root .event-composer .event-compose-mark { background: transparent; border-color: var(--line); border-radius: 4px; }
 :root .event-composer .event-compose-head p { letter-spacing: .035em; font-weight: 650; }
 :root .event-composer .event-compose-head h2 { font-size: calc(1.26rem * var(--fs, 1)); }
 :root .event-composer .event-compose-title-field input {
@@ -65,7 +65,7 @@
   .task-detail-drawer .drawer-side { order: 0; }
   .task-detail-drawer .task-facts { grid-template-columns: minmax(0, 1fr); }
   .task-detail-drawer .task-fact { grid-template-columns: minmax(70px, .38fr) minmax(0, 1fr); min-height: 44px; }
-  :root .events-modal.event-composer { border-radius: 12px 12px 0 0; }
+  :root .events-modal.event-composer { border-radius: 6px 6px 0 0; }
 }
 .task-detail-drawer .task-brief .desc-view {
   width: 100%; text-align: start; font: inherit; color: var(--text);

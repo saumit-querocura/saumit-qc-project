@@ -32,7 +32,7 @@
         <activity android:name=".LaunchActivity" android:exported="true"
             android:configChanges="orientation|screenSize">
             <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL"
-                android:value="https://agram.querocura.com/app" />
+                android:value="https://agram.work/app" />
             <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR"
                 android:resource="@color/agram_system_bar" />
             <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR_DARK"
@@ -47,6 +47,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="agram.work" android:path="/app" />
                 <data android:scheme="https" android:host="agram.querocura.com" android:path="/app" />
             </intent-filter>
         </activity>

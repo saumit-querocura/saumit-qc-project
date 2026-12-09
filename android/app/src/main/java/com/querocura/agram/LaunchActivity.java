@@ -24,7 +24,7 @@ import com.google.androidbrowserhelper.trusted.SharedPreferencesTokenStore;
 
 /** The verified Custom Tabs session authorizes Chrome to show Agram’s native notifications. */
 public final class LaunchActivity extends Activity {
-    private static final Uri AGRAM = Uri.parse("https://agram.querocura.com/app");
+    private static final Uri AGRAM = Uri.parse("https://agram.work/app");
     private static final String CHROME = "com.android.chrome";
     private Uri launchUrl;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -119,7 +119,7 @@ public final class LaunchActivity extends Activity {
     private Uri safeAppUrl(Uri inbound) {
         Uri.Builder url = AGRAM.buildUpon().appendQueryParameter("source", "android-app");
         if (inbound != null && inbound.isHierarchical() && "https".equals(inbound.getScheme())
-                && "agram.querocura.com".equals(inbound.getEncodedAuthority())
+                && ("agram.work".equals(inbound.getEncodedAuthority()) || "agram.querocura.com".equals(inbound.getEncodedAuthority()))
                 && "/app".equals(inbound.getPath())) {
             for (String key : new String[]{"team", "chat", "task", "page", "event", "call", "view"}) {
                 String val = inbound.getQueryParameter(key);

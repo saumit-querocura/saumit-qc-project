@@ -30,7 +30,7 @@ export const HI = {
   Files: 'फ़ाइलें', Digest: 'सारांश', Insights: 'इनसाइट्स', People: 'लोग', Projects: 'प्रोजेक्ट', Views: 'व्यू', Settings: 'सेटिंग्स', Notebooks: 'नोटबुक',
   'New task': 'नया टास्क', 'Search anything': 'कुछ भी खोजें', More: 'और', Help: 'मदद', 'Switch team': 'टीम बदलें', Board: 'बोर्ड',
   'Your plan for today': 'आज की आपकी योजना', 'Everything assigned to you': 'आपको सौंपा गया सब कुछ', 'Work you assigned to other people': 'आपके द्वारा दूसरों को सौंपा गया काम',
-  'Every task across the team': 'पूरी टीम के सभी टास्क', 'Assignments, mentions and updates': 'असाइनमेंट, मेंशन और अपडेट', 'Chats and calls with your team': 'टीम के साथ चैट और कॉल',
+  'Every task across the team': 'पूरी टीम के सभी टास्क', 'Assignments, mentions and updates': 'असाइनमेंट, मेंशन और अपडेट', 'Chats and calls with your team': 'टीम के साथ चैट और कॉल', 'Chats with your team': 'टीम के साथ चैट',
   'Every document shared on tasks and in chats': 'टास्क और चैट में साझा हर दस्तावेज़', 'Summaries, standups and what needs attention': 'सारांश, स्टैंडअप और किस पर ध्यान देना है',
   'How the team is doing': 'टीम कैसा कर रही है', 'Everyone in this team': 'इस टीम के सभी लोग', 'Notes for you, for a few people, or for the whole team': 'आपके लिए, कुछ लोगों के लिए या पूरी टीम के लिए नोट्स',
   // reminders before the deadline

@@ -125,3 +125,28 @@ test('a real server refuses a video call when the day\'s video time is used up, 
   ws.send(JSON.stringify({ type: 'call:leave', call_id: 'limit-call-0002' }));
   ws.close();
 });
+
+test('QC_CALLS=off turns calls off for everyone: the apps hide them and the server refuses to start one', async (t) => {
+  const PORT = 5600 + Math.floor(Math.random() * 300);
+  const BASE = `http://127.0.0.1:${PORT}/api`;
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'agram-calls-off-'));
+  const server = spawn(process.execPath, ['--no-warnings', 'src/index.js'], {
+    env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: data, QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_VERIFY_EMAIL: 'off',
+      QC_PUSH_TEST_LOG: path.join(data, 'push.log'), QC_MAIL_TEST_LOG: path.join(data, 'mail.log'), QC_CALLS: 'off' },
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  t.after(() => { server.kill('SIGTERM'); fs.rmSync(data, { recursive: true, force: true }); });
+  for (let i = 0; i < 80; i++) { try { if ((await fetch(BASE + '/health')).ok) break; } catch { /* starting */ } await new Promise((r) => setTimeout(r, 100)); }
+  const post = async (url, body, token) => (await fetch(BASE + url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })).json();
+  const a = await post('/auth/register', { name: 'Ana', email: 'ana@x.com', password: 'mango river lantern' });
+  const team = (await post('/teams', { name: 'Quiet', timezone: 'Asia/Kolkata' }, a.token)).team.id;
+  const boot = await (await fetch(BASE + '/bootstrap', { headers: { Authorization: `Bearer ${a.token}`, 'X-Team': String(team) } })).json();
+  assert.equal(boot.calls, false);
+  const b = await post('/auth/register', { name: 'Bo', email: 'bo@x.com', password: 'mango river lantern', invite_code: boot.team.invite_code });
+  const ws = await new Promise((resolve) => { const w = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${a.token}&team=${team}`); w.inbox = []; w.onmessage = (e) => w.inbox.push(JSON.parse(e.data)); w.onopen = () => resolve(w); });
+  ws.send(JSON.stringify({ type: 'call:start', call_id: 'off-call-0001', to: [b.user.id], video: false }));
+  for (let i = 0; i < 50 && !ws.inbox.some((m) => m.type === 'call:error'); i++) await new Promise((r) => setTimeout(r, 40));
+  assert.match(ws.inbox.find((m) => m.type === 'call:error').payload.error, /not available/);
+  assert.ok(!ws.inbox.some((m) => m.type === 'call:started'));
+  ws.close();
+});

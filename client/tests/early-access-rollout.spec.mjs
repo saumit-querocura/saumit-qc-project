@@ -114,6 +114,7 @@ test('members on a narrow phone can update personal access without switching the
   await page.goto(base + '/app');
   await page.getByRole('navigation', { name:'Main', exact:true }).getByRole('button', { name:'More', exact:true }).click();
   await page.getByRole('dialog').getByRole('button', { name:'Settings', exact:true }).click();
+  await page.locator('.settings-index').getByRole('button',{name:'Plans & access',exact:true}).click();
   const access = page.getByRole('region', { name:'Plans & access', exact:true });
   await expect(access.getByText('Only workspace admins can change the workspace plan.')).toBeVisible();
   await expect(access.locator('summary').filter({ hasText:'Change workspace plan' })).toHaveCount(0);
@@ -151,7 +152,7 @@ async function prepareEnterprise(page,request,browserName='Enterprise test admin
   },{team,token,user,version});
   await page.goto(base+'/app');
   await expect(page.locator('.sidebar')).toBeAttached();
-  await page.evaluate(()=>window.__setRoute({view:'settings'}));
+  await page.evaluate(()=>window.__setRoute({view:'settings',tab:'enterprise'}));
   return {headers,team};
 }
 

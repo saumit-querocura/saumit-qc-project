@@ -25,7 +25,7 @@
 .workspace-shell .task-board-view .board { background: var(--bg); column-gap: clamp(9px, 1.2vw, 16px); }
 .workspace-shell .task-board-view .column:not(.drop) {
   background: var(--app-recess); box-shadow: none; border-color: var(--app-rule);
-  border-radius: 8px; border-block-start: 1px solid var(--app-rule);
+  border-radius: 4px; border-block-start: 1px solid var(--app-rule);
 }
 .workspace-shell .task-board-view .column-h {
   min-height: 47px; margin-inline: 8px; padding-inline: 3px;
@@ -42,7 +42,7 @@
 .workspace-shell .task-board-view .column-b { padding-inline: 7px; gap: 7px; }
 :root .workspace-shell .task-board-view .board .card {
   min-width: 0; padding: 9px 9px 8px; gap: 6px;
-  border-color: var(--app-rule); border-radius: 6px;
+  border-color: var(--app-rule); border-radius: 3px;
   background: var(--surface); box-shadow: none;
 }
 :root .workspace-shell .task-board-view .board .card:hover { border-color: var(--line-strong); }
@@ -51,7 +51,7 @@
 .workspace-shell .board .card.done .title { text-decoration: none; }
 .workspace-shell .board-card-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; min-width: 0; gap: 4px; }
 .board-move {
-  position: relative; color: var(--muted); border: 1px solid transparent; border-radius: 5px;
+  position: relative; color: var(--muted); border: 1px solid transparent; border-radius: 3px;
   display: grid; place-items: center; width: 28px; height: 28px;
 }
 .board-move:is(:hover,:focus-within) { color: var(--accent); border-color: var(--app-rule); background: var(--app-recess); }
@@ -62,10 +62,10 @@
 }
 .board-move select:disabled { cursor: wait; }
 .workspace-shell .board .card .foot { gap: 4px 6px; min-width: 0; flex-wrap: wrap; }
-.workspace-shell .board .card .foot .chip { border-radius: 4px; }
+.workspace-shell .board .card .foot .chip { border-radius: 3px; }
 .workspace-shell .board .card .card-proj { min-width: 0; overflow-wrap: anywhere; }
 .workspace-shell .task-board-view .column .add-inline {
-  justify-content: flex-start; border: 0; border-radius: 5px; color: var(--accent); background: transparent;
+  justify-content: flex-start; border: 0; border-radius: 3px; color: var(--accent); background: transparent;
 }
 .workspace-shell .task-board-view .column .add-inline:hover { background: var(--surface); }
 @media (min-width: 821px) {
@@ -84,4 +84,4 @@
 @media (forced-colors: active) {
   .workspace-shell .board-signal[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -3px; }
 }
-.workspace-shell .task-board-view .board .task-risk-badge { border-radius: 4px; }
+.workspace-shell .task-board-view .board .task-risk-badge { border-radius: 3px; }

@@ -1,7 +1,9 @@
+import { haptic } from './android-notifications.js';
 // Small, dependency-free confetti burst in Agram's colours (the logo's cyan → blue → violet, plus one warm accent).
 const COLORS = ['#06c8d4', '#1aa7f5', '#3b5bdb', '#7c4dff', '#22d3ee', '#f5a524'];
 
 export function celebrate(origin) {
+  haptic('success');
   // The Follings cheer too (in words, even when motion is reduced)
   try { window.dispatchEvent(new CustomEvent('agram:celebrate')); } catch { /* old browsers */ }
   try {

@@ -1,8 +1,8 @@
 /* Workspace materials: flat navigation, a paper-like work surface, and colour
    reserved for controls and meaningful states. The team palette supplies ink. */
 .workspace-shell {
-  --app-round: 8px;
-  --app-panel: 12px;
+  --app-round: 4px;
+  --app-panel: 6px;
   --app-rule: color-mix(in srgb, var(--text) 15%, var(--surface));
   --app-recess: color-mix(in srgb, var(--surface) 88%, var(--bg));
 }
@@ -169,7 +169,7 @@
   background: var(--accent-soft); color: var(--accent); border-color: var(--line);
 }
 :root .event-composer .event-compose-head :focus-visible { outline-color: var(--accent); }
-:root .event-composer .event-compose-panel { background-image: none; border-color: var(--line); border-radius: 8px; }
+:root .event-composer .event-compose-panel { background-image: none; border-color: var(--line); border-radius: 4px; }
 :root .event-composer .event-compose-footer .event-compose-save {
   background: var(--accent); color: var(--accent-text); border-color: var(--accent); box-shadow: none;
 }

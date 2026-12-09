@@ -39,12 +39,14 @@ import './work-records.css';
 import './board-ledger.css';
 import './chat-studio.css';
 import './workspace-audit-fixes.css';
-import './workspace-premium.css'; // last: the premium refinements
+import './workspace-premium.css'; // the premium refinements
+import './workspace-cinema.css'; // last: corners, gradients and motion
 import { startI18n } from './i18n.js';
 import { StoreProvider } from './store.jsx';
 import App from './App.jsx';
 import ReminderAlarm from './components/ReminderAlarm.jsx';
 import StudentVerificationLayer from './components/StudentVerification.jsx';
+import { startAndroidTouches } from './android-notifications.js';
 
 createRoot(document.getElementById('root')).render(
   <StoreProvider>
@@ -59,3 +61,5 @@ startI18n();
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !window.qcDesktop) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
+
+startAndroidTouches();

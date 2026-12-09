@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
-import { AssistantHost, AssistantButton } from './components/AssistantButton.jsx';
 import { useStore } from './store.jsx';
 import { useWindowsStats } from './product-stats.js';
 import { ProductStatsShortcut } from './components/ProductStats.jsx';
@@ -30,6 +29,7 @@ import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx
 import { inviteFromUrl, TeamGate, TeamSwitcher } from './components/Teams.jsx';
 import { HelpCentre, PageTip } from './components/Onboarding.jsx';
 import { hasTeamPalette, logoOf, useDark, useTeamBrand } from './brand.js';
+import WelcomeQuestions from './components/WelcomeQuestions.jsx';
 
 // Screens used less often load when first opened, keeping the first start quick. They are fetched in the
 // background once Agram is idle, so the offline copy (service worker) still has every screen.
@@ -92,7 +92,7 @@ export default function App() {
 function Shell({ theme, setTheme, accent, setAccent }) {
   // Unsent chat text follows navigation, but stays in the signed-in app's memory.
   const chatDrafts = useRef(new Map());
-  const { route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, me, team, users, projects, views, connected } = useStore();
+  const { route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, me, team, users, projects, views, connected, callsOn } = useStore();
   const [quickAdd, setQuickAdd] = useState(null);
   const [eventDraft, setEventDraft] = useState(null);
   const openEvent = useCallback((text = '', source = null, extra = {}) => { setQuickAdd(null); setEventDraft({ ...extra, text, source, teamId: team.id }); setRoute({ view: 'events' }); }, [setRoute, team.id]);
@@ -201,7 +201,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
     achievements: ['Achievements', 'Your milestones and progress'],
     declined: ['Declined tasks', 'Assignments your team could not take'],
     archived: ['Archived tasks', 'Tasks kept for reference'],
-    messages: ['Messages', 'Chats and calls with your team'],
+    messages: ['Messages', callsOn === false ? 'Chats with your team' : 'Chats and calls with your team'],
     events: ['Events', 'Plan time together'],
     files: ['Files', 'Every document shared on tasks and in chats'],
     notebooks: route.id ? ['', ''] : ['Notebooks', 'Notes for you, for a few people, or for the whole team'],
@@ -246,7 +246,6 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       <main className="main" id="main-content" tabIndex={-1}>
         <div className="phone-workspace" aria-label="Workspace controls">
           <TeamSwitcher compact />
-          <AssistantButton className="phone" />
           <button className="icon-btn" aria-label="Search workspace" onClick={openSearch}><Icon name="search" size={20} /></button>
           <button className="icon-btn phone-profile" aria-label={me.avatar ? `Settings for ${me.name}` : `${initials(me.name)}, settings for ${me.name}`} title="Open settings" onClick={() => setRoute({ view: 'settings' })}><span aria-hidden="true"><Avatar user={me} size={29} /></span></button>
         </div>
@@ -276,7 +275,6 @@ function Shell({ theme, setTheme, accent, setAccent }) {
           <span className="spacer" />
           <TimerPill />
           <button className="search-trigger" aria-keyshortcuts="Control+K" onClick={openSearch}><Icon name="search" size={14} /> <span className="st-label">Search anything</span> <span className="kbd" aria-hidden="true">Ctrl K</span></button>
-          <AssistantButton />
           <button className="icon-btn help-btn" onClick={() => setHelp(true)} title="Help and how-tos"><Icon name="help" size={17} /></button>
           <div className={`conn ${connected ? '' : 'off'}`} title={connected ? 'Live: everyone sees changes instantly' : 'Reconnecting to the team server…'}><i /><span>{connected ? 'Live' : 'Reconnecting'}</span></div>
           <ProductStatsShortcut />
@@ -295,10 +293,10 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       {projectModal && <ProjectModal project={projectModal.id ? projectModal : null} onClose={() => setProjectModal(null)} />}
       {shortcuts && <ShortcutsSheet onClose={() => setShortcuts(false)} />}
       {help && <HelpCentre onClose={() => setHelp(false)} onShortcuts={() => { setHelp(false); setShortcuts(true); }} onTour={() => { setHelp(false); window.dispatchEvent(new Event('qc:tour')); }} />}
+      <WelcomeQuestions theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />
       <AppTour />
       <WhatsNew />
       <TabBar onNewTask={() => openQuickAdd(scopePreset(route, me))} onNewEvent={() => openEvent()} />
-      <AssistantHost />
       <Toasts />
       <ConfirmDeleteHost />
       <CallLayer />
@@ -369,7 +367,6 @@ function TabBar({ onNewTask, onNewEvent }) {
           <section className="phone-menu-section"><h3>Account &amp; support</h3><div className="phone-menu-grid">
             <button onClick={() => go('settings')}><Icon name="settings" size={18} /><span>Settings</span></button>
             <button aria-current={route.view === 'plans' ? 'page' : undefined} onClick={() => go('plans')}><Icon name="tag" size={18} /><span>Plans &amp; access</span></button>
-            <button onClick={() => { close(false); window.dispatchEvent(new Event('agram:assistant')); }}><Icon name="sparkle" size={18} /><span>Agram assistant</span></button>
             <button onClick={() => { close(false); window.dispatchEvent(new Event('qc:help')); }}><Icon name="help" size={18} /><span>Help</span></button>
             <a href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer"><Icon name="external" size={18} /><span>Agram website</span></a>
           </div></section>

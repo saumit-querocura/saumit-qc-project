@@ -82,7 +82,7 @@ In the Store version, update prompts are replaced by Store updates. Like every A
 
 1. **Signing certificate (one time, about 5 minutes).** Follow *Updates → One-time setup: the permanent signing certificate* below and add the two GitHub secrets. Until they exist, no release is published.
 2. **Publish the release.** Re-run the latest **Build Windows app** run on `main` (Actions tab → the run → *Re-run jobs*), or push any change to `main`. That publishes `Agram-Setup.exe` at <https://github.com/saumit-querocura/saumit-qc-project/releases/latest>.
-3. **The admin:** install Agram (or open <https://agram.querocura.com>), create an account and create the team. Every app connects to the Agram cloud server; computers don't host teams.
+3. **The admin:** install Agram (or open <https://agram.work>), create an account and create the team. Every app connects to the Agram cloud server; computers don't host teams.
 4. **Work through *Get your team set up* on Home:**
    - name the team
    - create a project or two
@@ -175,7 +175,7 @@ To publish a new version later, run `npm run version:set -- 1.7.0`, add a line f
 
 ## Reaching the team from anywhere
 
-Agram runs on a cloud server at `https://agram.querocura.com`. That address is built into the Windows, Mac and Android apps, and anyone can also open it in a browser. Setting up and running the server is described in `store/PRODUCTION.md`.
+Agram runs on a cloud server at `https://agram.work`. That address is built into the Windows, Mac and Android apps, and anyone can also open it in a browser. Setting up and running the server is described in `store/PRODUCTION.md`.
 
 To change the address later, set the repository variable `XFACTOR_SERVER_URL` and publish a new version.
 

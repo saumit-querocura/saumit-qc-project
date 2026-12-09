@@ -77,3 +77,45 @@ if (isNativeAndroid()) {
   window.addEventListener('online', refresh);
   setInterval(refresh, 10 * 60 * 1000);
 }
+
+// ---- Finer touches inside the Agram Android app ---------------------------------------------------------
+const post = (action, extra = {}) => { try { bridge().postMessage(JSON.stringify({ id: newKey().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || 'x', action, ...extra })); } catch { /* not in the app */ } };
+
+/** A light tap on the phone, for moments like finishing a task or sending a message. */
+export function haptic(kind = 'light') { if (isNativeAndroid()) post('haptic', { value: kind === 'success' ? 'success' : 'light' }); }
+
+const MAX_SAVE = 20 * 1024 * 1024;
+async function saveToPhone(href, name) {
+  const blob = await (await fetch(href)).blob();
+  if (blob.size > MAX_SAVE) throw new Error('too large');
+  const data = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(',')[1] || ''); r.onerror = reject; r.readAsDataURL(blob); });
+  post('save', { name: String(name || 'download').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 120), mime: blob.type || 'application/octet-stream', value: data });
+}
+
+/**
+ * Downloads: the app's web view ignores "save this file" links, so they are handed to Android instead, which
+ * saves them to Downloads. Status and navigation bars: they follow Agram's light or dark look.
+ */
+export function startAndroidTouches() {
+  if (!isNativeAndroid() || window.__agramTouches) return;
+  window.__agramTouches = true;
+  const native = HTMLAnchorElement.prototype.click;
+  const takeOver = (a) => a.hasAttribute('download') && /^(blob:|data:)/.test(a.href || '');
+  HTMLAnchorElement.prototype.click = function click() {
+    if (!takeOver(this)) return native.call(this);
+    saveToPhone(this.href, this.getAttribute('download') || this.download).catch(() => native.call(this));
+  };
+  document.addEventListener('click', (e) => {
+    const a = e.target?.closest?.('a[download]');
+    if (!a || !takeOver(a)) return;
+    e.preventDefault();
+    saveToPhone(a.href, a.getAttribute('download')).catch(() => {});
+  }, true);
+  const bars = () => {
+    const bg = getComputedStyle(document.body).backgroundColor.match(/\d+/g);
+    if (!bg || bg.length < 3) return;
+    post('bars', { value: '#' + bg.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('') });
+  };
+  new MutationObserver(bars).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-contrast'] });
+  setTimeout(bars, 300);
+}

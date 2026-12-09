@@ -115,6 +115,7 @@ for (const mode of ['light', 'dark']) {
     };
     const settings = async () => {
       await go('Settings');
+      await page.locator('.settings-index').getByRole('button',{name:'Appearance'}).click();
       await page.getByRole('button',{name:'Change workspace look'}).click();
     };
     const picker = page.getByRole('group',{name:'Workspace look',exact:true});
@@ -145,6 +146,7 @@ for (const mode of ['light', 'dark']) {
       seen.stage.add(color);
       seen.app.add(await styles(page.locator('body'),'backgroundColor'));
 
+      await page.locator('.settings-index').getByRole('button',{name:'Sounds & alarms'}).click();
       await page.getByRole('button',{name:'Try alarm',exact:true}).click();
       const alarm = page.getByRole('dialog',{name:'Your alarm is ready'});
       await expect(alarm).toBeVisible();
@@ -317,6 +319,7 @@ test('long team and task labels wrap, and the greeting follows the current team 
   await page.setViewportSize({width:1200,height:850});
 
   await page.locator('.sidebar-foot').getByRole('button',{name:'Settings',exact:true}).click();
+  await page.locator('.settings-index').getByRole('button',{name:'Appearance'}).click();
   await page.getByRole('button',{name:'Change workspace look'}).click();
   const settings = page.locator('#settings-branding');
   await settings.locator('input[type=file]').first().setInputFiles({

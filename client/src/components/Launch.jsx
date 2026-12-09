@@ -16,6 +16,30 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.25.0': [
+    ['sparkle', 'Agram has a new home: agram.work. The old address keeps working, so nothing changes for you'],
+  ],
+  '2.24.1': [
+    ['activity', 'Analytics can be opened by more than one person, and lists everyone who has signed up, with when they last signed in'],
+  ],
+  '2.24.0': [
+    ['sparkle', 'Message effects: send with confetti, fireworks, hearts, balloons, sparkles or a rangoli, and words like “congratulations” or “happy Diwali” bring their own'],
+    ['chat', 'Messages look richer, and the team board’s columns now fit their cards'],
+    ['settings', 'Settings has a menu on the left with a tab for each topic, including Sounds & alarms with seven ringtones'],
+    ['activity', 'Insights now say what stands out: on-time delivery, how long tasks take, who is overloaded, what is stuck and how each project is doing'],
+    ['user', 'New here? A few quick questions set your name, look, alarm sound and language (skip any time)'],
+    ['download', 'Android app: files save to Downloads, the status bar matches light or dark mode, and a calm screen shows when you’re offline'],
+  ],
+  '2.23.0': [
+    ['check', 'Tidier everywhere: board columns line up, every page header is the same height, and row buttons appear when you point at a row'],
+    ['sparkle', 'The voice assistant is paused for now while we make it better. Voice typing in chats and Add anything still works'],
+  ],
+  '2.22.0': [
+    ['sparkle', 'A calmer, sharper look: tighter corners, softer gradients in your team’s colours, and smoother motion when pages, dialogs and tasks open'],
+  ],
+  '2.21.2': [
+    ['chat', 'Messages page and tips tidied up'],
+  ],
   '2.21.1': [
     ['phone', 'Call relay through Cloudflare: calls connect from strict office and mobile networks, and daily call time follows Cloudflare’s free monthly traffic'],
   ],
@@ -31,17 +55,14 @@ const CHANGES = {
     ['check', 'Every Agram app now connects to the Agram cloud server. Computers no longer host a team themselves, so there is nothing to keep switched on'],
   ],
   '2.20.2': [
-    ['bolt', 'The assistant answers sooner and no longer gets stuck repeating a sentence: “Hey Agram, …” is heard in one pass, and something said while it’s getting ready is kept, not lost'],
     ['chat', 'English only: it no longer mistakes English for Hindi. Indian accents and names are still heard right, and “schedule” is understood however it’s said'],
     ['check', 'Understands far more of what’s said: names the speech model splits (“you dantika” is Udantika), times in words (“at half past four”), and small slips like “a meet with” or “add a test”'],
     ['lock', 'Keeps listening by itself: if the microphone is unplugged or switched, the voice engine stops, or the computer wakes from sleep, Agram recovers on its own without losing what you just said'],
   ],
   '2.20.1': [
-    ['bolt', 'Agram wakes up much faster: a small, quick model listens for “Hey Agram”, and your computer’s cores share the work'],
     ['check', '“Schedule” is heard however you say it: “shed-yool”, “sked-jool”, even when the speech model writes “should you”'],
   ],
   '2.20.0': [
-    ['sparkle', 'Meet the Agram assistant: say “Hey Agram” (turn it on from the orb in the corner) or type to it. “Schedule a call at 6 with Udantika” sends the invite; “Remind me to pay rent tomorrow at 9”; “Send a message to Rohan” asks what to say, then sends it'],
     ['lock', 'Your voice is understood on your own device. Nothing you say is recorded or sent anywhere'],
     ['chat', 'Say it however you say it: “uh-grum”, “ah-gram”, “ugrum”. Agram hears you even while you’re in another app or it’s in the tray, does the task, and confirms with a notification'],
     ['check', 'It also answers “What’s due today?”, “Any meetings tomorrow?” and “What did I miss?”, marks tasks done, opens pages, and asks when something is unclear'],
@@ -372,7 +393,7 @@ export function VersionBanner() {
 
 /** Shown once after an update: what's new in this version. */
 export function WhatsNew() {
-  const { me } = useStore();
+  const { me, callsOn } = useStore();
   const key = `qc.seenVersion.${me.id}`;
   const [prev, setPrev] = useState(() => {
     try {
@@ -385,7 +406,9 @@ export function WhatsNew() {
   const mark = () => { try { localStorage.setItem(key, APP_VERSION); } catch { /* ignore */ } setPrev(APP_VERSION); };
   useEffect(() => { if (prev === null) mark(); }, []); // first install: the welcome tour covers it
   if (!prev || cmp(prev, APP_VERSION) >= 0) return null;
-  const items = Object.entries(CHANGES).filter(([v]) => cmp(v, prev) > 0 && cmp(v, APP_VERSION) <= 0).flatMap(([, list]) => list).slice(0, 8);
+  const items = Object.entries(CHANGES).filter(([v]) => cmp(v, prev) > 0 && cmp(v, APP_VERSION) <= 0).flatMap(([, list]) => list)
+    // While calls are switched off on the server, leave out notes about calls
+    .filter(([, text]) => callsOn !== false || !/\bcall/i.test(text)).slice(0, 8);
   if (!items.length) { mark(); return null; }
   return (
     <Modal title={`What's new in Agram ${APP_VERSION}`} onClose={mark} footer={<button className="btn primary" onClick={mark}>Got it</button>}>
@@ -437,11 +460,11 @@ export function LaunchChecklist() {
   useEffect(() => { if (isAdmin) api('/admin/status').then((s) => setBackupCopy(s.cloud ? 'cloud' : !!s.backup_copy?.dir)).catch(() => {}); }, [isAdmin]);
   const invited = (() => { try { return localStorage.getItem('qc.invited') === '1'; } catch { return false; } })();
   const steps = useMemo(() => [
-    { done: !!(team.brand?.logo || team.brand?.primary || team.brand?.app_name), label: 'Make it yours: add your logo and colours', hint: 'Settings → Branding. The whole app takes on your look', action: () => setRoute({ view: 'settings' }), cta: 'Branding' },
+    { done: !!(team.brand?.logo || team.brand?.primary || team.brand?.app_name), label: 'Make it yours: add your logo and colours', hint: 'Settings → Branding. The whole app takes on your look', action: () => setRoute({ view: 'settings', tab: 'branding' }), cta: 'Branding' },
     { done: projectList.length > 0, label: 'Create your first project', hint: 'Group related work, e.g. Website launch', action: () => setRoute({ view: 'all' }), cta: 'Use + next to Projects' },
     { done: invited || userList.length > 1, label: 'Invite the team', hint: 'Copy an invite link to send by email, WhatsApp or Teams', action: () => setInviting(true), cta: 'Invite' },
     { done: templateList.length > 0, label: 'Save a template for repeat work', hint: 'Open any task → ⋯ → Save as template', action: () => setRoute({ view: 'all' }), cta: 'Open board' },
-    ...(backupCopy === 'cloud' ? [] : [{ done: backupCopy === true, label: 'Keep a second copy of backups', hint: 'Copy daily backups to OneDrive or a USB drive', action: () => setRoute({ view: 'settings' }), cta: 'Set up' }]),
+    ...(backupCopy === 'cloud' ? [] : [{ done: backupCopy === true, label: 'Keep a second copy of backups', hint: 'Copy daily backups to OneDrive or a USB drive', action: () => setRoute({ view: 'settings', tab: 'data' }), cta: 'Set up' }]),
   ], [team.name, team.brand, projectList.length, invited, userList.length, templateList.length, backupCopy, setRoute]);
   if (!isAdmin || dismissed) return null;
   const left = steps.filter((s) => !s.done).length;

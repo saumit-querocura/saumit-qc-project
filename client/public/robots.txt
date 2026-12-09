@@ -4,4 +4,4 @@ Allow: /
 Disallow: /api/
 Disallow: /app
 
-Sitemap: https://agram.querocura.com/sitemap.xml
+Sitemap: https://agram.work/sitemap.xml

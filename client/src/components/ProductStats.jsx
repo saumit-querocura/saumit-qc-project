@@ -160,7 +160,7 @@ function ProductStats({onClose}) {
       {!data ? <p role="status">{error ? 'Product stats are unavailable right now.' : 'Loading product stats…'} {error && <button type="button" className="btn sm" onClick={()=>setRefresh(n=>n+1)}>Retry</button>}</p> :
         <>
           <nav className="ps-jumps" aria-label="Jump to analytics section">
-            {[['ps-trends','Daily trends'],['ps-compare','Compare periods'],['ps-activity','Activity'],['ps-downloads','Downloads']].map(([id,label])=>
+            {[['ps-people','People'],['ps-trends','Daily trends'],['ps-compare','Compare periods'],['ps-activity','Activity'],['ps-downloads','Downloads']].map(([id,label])=>
               <button type="button" className="btn sm ghost" onClick={()=>jumpTo(id)} key={id}>{label}</button>)}
           </nav>
           <div className="ps-cards">
@@ -171,6 +171,7 @@ function ProductStats({onClose}) {
           <div className="ps-coverage">
             <b>Data coverage</b><p>Account history uses records still on this server, starting {dayLabel(data.accounts.earliest)}. Website and opted-in Windows tracking began {dayLabel(data.started_at)}. Earlier days show as “Not tracked”; today’s totals are partial.</p>
           </div>
+          <PeopleList />
           <Comparison comparison={data.comparison} days={days} />
           <section className="ps-section">
             <h3 id="ps-activity" tabIndex={-1}>Activity snapshot</h3>
@@ -208,6 +209,47 @@ function ProductStats({onClose}) {
       <DownloadHistory />
     </div>
   </StatsSheet>;
+}
+
+/** Everyone who has an Agram account: email, name, joined, last signed in and last active. */
+function PeopleList() {
+  const [q,setQ] = useState('');
+  const [data,setData] = useState(null);
+  const [error,setError] = useState(false);
+  useEffect(()=>{
+    let current = true;
+    const t = setTimeout(()=>{
+      api(`/product-stats/people?q=${encodeURIComponent(q)}&limit=2000`,{retries:0}).then(d=>{if(current){setData(d);setError(false);}}).catch(()=>{if(current) setError(true);});
+    }, q ? 250 : 0);
+    return ()=>{current=false;clearTimeout(t);};
+  },[q]);
+  const when = (iso) => iso ? new Date(iso).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '—';
+  const exportCsv = () => {
+    const cell = (v) => `"${String(v ?? '').replace(/"/g,'""')}"`;
+    const rows = data.people.map(p=>[p.email,p.name,p.created_at,p.last_sign_in,p.last_seen,p.email_verified ? 'yes' : 'no',p.workspaces,p.devices].map(cell).join(','));
+    const blob = new Blob(['email,name,joined_utc,last_sign_in_utc,last_active_utc,email_verified,workspaces,signed_in_devices\n',rows.join('\n')],{type:'text/csv'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href=url; a.download='agram-accounts.csv'; a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+  };
+  return <section className="ps-section ps-people">
+    <div className="ps-section-heading"><h3 id="ps-people" tabIndex={-1}>People</h3>
+      {data && <button type="button" className="btn sm" onClick={exportCsv}><Icon name="download" size={14}/> Download CSV</button>}</div>
+    <p className="hint">Every account on this server, most recently active first. Private: only the people allowed to see product stats can see this list.</p>
+    <input className="input" type="search" placeholder="Search by email or name" aria-label="Search people" value={q} onChange={(e)=>setQ(e.target.value)} />
+    {error && <p role="status">The list is unavailable right now.</p>}
+    {data && <>
+      <p className="ps-people-count">{q ? `${fmt(data.people.length)} matching` : `${fmt(data.total)} accounts`}</p>
+      <div className="ps-table-wrap"><table>
+        <thead><tr><th>Email</th><th>Name</th><th>Joined</th><th>Last signed in</th><th>Last active</th><th>Workspaces</th></tr></thead>
+        <tbody>{data.people.map(p=><tr key={p.id}>
+          <td><a href={`mailto:${p.email}`}>{p.email}</a>{!p.email_verified && <span className="ps-unverified" title="Email not verified"> · unverified</span>}</td>
+          <td>{p.name}</td><td>{when(p.created_at)}</td><td>{when(p.last_sign_in)}</td><td>{when(p.last_seen)}</td><td>{fmt(p.workspaces)}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </>}
+  </section>;
 }
 
 function useStatsAccess() {

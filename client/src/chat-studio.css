@@ -16,7 +16,7 @@
 .workspace-shell .chat-studio .chat-index-heading .btn { min-height: 36px; }
 .workspace-shell .chat-studio .cl-head { padding: 0 14px; border: 0; background: transparent; box-shadow: none; }
 .workspace-shell .chat-studio .cl-head .search-box {
-  width: 100%; border-radius: 6px; background: var(--surface); box-shadow: none;
+  width: 100%; border-radius: 3px; background: var(--surface); box-shadow: none;
 }
 .workspace-shell .chat-studio .chat-index-filters {
   display: flex; align-items: stretch; gap: 2px; padding: 0;
@@ -36,10 +36,10 @@
   min-height: 58px; padding: 8px 7px; border: 1px solid transparent;
   border-block-end-color: var(--app-rule); border-radius: 0;
 }
-.workspace-shell .chat-studio .cl-item.on { border-block-end-color: transparent; border-radius: 6px; }
-.workspace-shell .chat-studio .cl-item .count { border-radius: 5px; font-variant-numeric: tabular-nums; }
+.workspace-shell .chat-studio .cl-item.on { border-block-end-color: transparent; border-radius: 3px; }
+.workspace-shell .chat-studio .cl-item .count { border-radius: 3px; font-variant-numeric: tabular-nums; }
 .workspace-shell .chat-studio .chat-reading-room .chat-room-mark {
-  width: 46px; height: 46px; display: grid; place-items: center; border: 1px solid var(--app-rule); border-radius: 9px;
+  width: 46px; height: 46px; display: grid; place-items: center; border: 1px solid var(--app-rule); border-radius: 5px;
   background: var(--surface); color: var(--accent);
 }
 .chat-reading-room p { margin: 0 0 5px; }
@@ -59,19 +59,19 @@
 .workspace-shell .chat-studio .ct-day::before, .workspace-shell .chat-studio .ct-day::after {
   content: ''; height: 1px; flex: 1; background: var(--app-rule);
 }
-.workspace-shell .chat-studio .ct-day span { border-radius: 4px; }
+.workspace-shell .chat-studio .ct-day span { border-radius: 3px; }
 .workspace-shell .chat-studio .msg .bubble {
   border-color: color-mix(in srgb, var(--chat-edge) 27%, transparent);
-  border-radius: 10px 10px 10px 4px;
+  border-radius: 5px 5px 5px 3px;
 }
-.workspace-shell .chat-studio .msg.mine .bubble { border-radius: 10px 10px 4px 10px; }
+.workspace-shell .chat-studio .msg.mine .bubble { border-radius: 5px 5px 3px 5px; }
 .workspace-shell .chat-studio .msg.reply-preview .bubble { border-style: solid; }
 .workspace-shell .chat-studio .ct-compose {
   padding-inline: max(var(--chat-gutter), calc((100% - var(--chat-width)) / 2));
   box-shadow: none; border-color: var(--app-rule);
 }
-.workspace-shell .chat-studio .ct-compose textarea { border-radius: 8px; }
-.workspace-shell .chat-studio .ct-compose .send-btn { border-radius: 7px; }
+.workspace-shell .chat-studio .ct-compose textarea { border-radius: 4px; }
+.workspace-shell .chat-studio .ct-compose .send-btn { border-radius: 4px; }
 :root[data-contrast] .workspace-shell .chat-studio .msg .bubble { border-color: var(--chat-edge); }
 @media (min-width: 821px) {
   .workspace-shell .chat-studio .chat-index-filters { justify-content: flex-start; }

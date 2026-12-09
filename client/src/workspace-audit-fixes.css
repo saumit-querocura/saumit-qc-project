@@ -6,9 +6,9 @@
 }
 .workspace-shell :is(.insights-page,.digest-page) .grid-2 > .panel,
 .workspace-shell .digest-page .grid-2 .panel,
-.workspace-shell .achievements-panel { background: var(--ledger-paper); border-color: var(--ledger-rule); box-shadow: none; border-radius: 12px; }
+.workspace-shell .achievements-panel { background: var(--ledger-paper); border-color: var(--ledger-rule); box-shadow: none; border-radius: 6px; }
 .workspace-shell .insights-page .stats {
-  background: var(--ledger-paper); border: 1px solid var(--ledger-rule); border-radius: 10px; gap: 0; overflow: hidden;
+  background: var(--ledger-paper); border: 1px solid var(--ledger-rule); border-radius: 5px; gap: 0; overflow: hidden;
 }
 .workspace-shell .insights-page .stats .stat-tile {
   min-width: 0; padding: 11px 13px; border: 0; border-radius: 0; box-shadow: none; background: transparent; transform: none; overflow-wrap: anywhere;
