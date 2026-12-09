@@ -46,8 +46,9 @@ for (const mode of ['light', 'dark']) {
     const welcome = page.locator('.home-hero');
     await expect(welcome.getByRole('heading', {name:/Good afternoon.*Studio/})).toBeVisible();
     await expect(welcome.locator('.welcome-scene')).toHaveCount(0);
-    await expect(welcome).toHaveCSS('background-image', 'none');
+    await expect(welcome).toHaveCSS('background-image', /radial-gradient/);
     const priority = page.getByRole('region', {name:'Up next'});
+    const sunsetBackground = await styles(welcome, 'backgroundImage');
     await expect(priority.getByRole('button', {name:'Review the launch brief'})).toBeInViewport();
     const companions = page.getByRole('complementary', {name:'Follings'});
     const toggle = companions.getByRole('button', {name:/^(?:Pause|Resume) motion$/});
@@ -65,7 +66,7 @@ for (const mode of ['light', 'dark']) {
     for (const width of [320, 390, 820, 1440]) {
       await page.setViewportSize({width,height:originalViewport.height});
       expect(await welcome.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `welcome at ${width}px`).toBe(true);
-      await expect(welcome.getByRole('button',{name:'Plan my day'})).toBeVisible();
+      await expect(page.locator('.home-work-tools').getByRole('button',{name:'Plan my day'})).toBeVisible();
       const glance = page.getByRole('region', {name:'At a glance'});
       expect(await glance.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `quick links at ${width}px`).toBe(true);
       await expect(glance.getByRole('button', {name:/1 due today/})).toBeVisible();
@@ -156,10 +157,10 @@ for (const mode of ['light', 'dark']) {
       await expect(alarm).toBeHidden();
 
       await go('Home');
-      seen.home.add(await styles(welcome.locator('.welcome-name'),'color'));
-      await expect(welcome).toHaveCSS('background-image', 'none');
+      seen.home.add(await styles(priority,'backgroundColor'));
+      await expect(welcome).toHaveCSS('background-image', sunsetBackground);
       if (mobile) {
-        const button = welcome.getByRole('button', { name: 'Plan my day' });
+        const button = welcome.getByRole('button', { name: 'New task', exact: true });
         expect(await button.evaluate(el => {
           const ctx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d');
           const luma = color => {
@@ -239,7 +240,7 @@ for (const mode of ['light', 'dark']) {
     await expect(focus).toBeHidden();
     await page.reload();
     await expect(welcome).toBeVisible();
-    await welcome.getByRole('button',{name:'Plan my day'}).click();
+    await page.locator('.home-work-tools').getByRole('button',{name:'Plan my day'}).click();
     await expect(page.getByRole('heading',{name:'My Day', exact:true})).toBeVisible();
     await go('Home');
     await page.locator('.focus-list').getByRole('button',{name:'Mark done',exact:true}).first().click();
