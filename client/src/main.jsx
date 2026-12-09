@@ -41,6 +41,7 @@ import './chat-studio.css';
 import './workspace-audit-fixes.css';
 import './workspace-premium.css'; // the premium refinements
 import './workspace-cinema.css'; // corners, gradients and motion
+import './workspace-glow.css'; // moving light in the sidebar and task panel
 import './auth-fancy.css'; // last: the sign-in stage
 import { startI18n } from './i18n.js';
 import { StoreProvider } from './store.jsx';
