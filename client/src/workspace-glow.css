@@ -1,0 +1,195 @@
+/* Agram workspace, lit edition: slow moving light in the sidebar and the task panel.
+   Colours come from the team's accent, with Agram's own aurora (teal, violet, sunrise) when the team
+   hasn't set its own brand colours. Everything moves slowly and stops for "reduce motion".
+   Loaded after workspace-cinema.css. */
+
+:root {
+  --glow-1: var(--accent);
+  --glow-2: #2dd4bf;
+  --glow-3: #8b7bff;
+  --glow-4: #ff9a2e;
+  --glow-line: linear-gradient(90deg, var(--glow-2), var(--glow-1) 30%, var(--glow-3) 60%, var(--glow-4) 85%, var(--glow-2));
+}
+:root[data-custom-brand] {
+  --glow-2: color-mix(in srgb, var(--accent) 60%, white);
+  --glow-3: color-mix(in srgb, var(--accent) 70%, black);
+  --glow-4: color-mix(in srgb, var(--accent) 80%, white);
+}
+@keyframes glow-drift { 0% { background-position: 0% 0%, 100% 100%, 50% 30%, 0 0; } 50% { background-position: 60% 20%, 30% 70%, 0% 60%, 0 0; } 100% { background-position: 100% 0%, 0% 100%, 80% 10%, 0 0; } }
+@keyframes glow-flow { to { background-position: 200% 0; } }
+
+/* ---- Sidebar: an aurora that drifts behind the navigation ---------------------------------------------------- */
+.workspace-shell .sidebar {
+  background:
+    radial-gradient(70% 28% at 50% 50%, color-mix(in srgb, var(--glow-2) 42%, transparent), transparent 70%),
+    radial-gradient(80% 30% at 50% 50%, color-mix(in srgb, var(--glow-3) 50%, transparent), transparent 70%),
+    radial-gradient(60% 24% at 50% 50%, color-mix(in srgb, var(--glow-4) 30%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--sidebar-bg) 92%, white), var(--sidebar-bg) 38%, color-mix(in srgb, var(--sidebar-bg) 86%, black));
+  background-size: 180% 60%, 200% 70%, 160% 55%, 100% 100%;
+  background-repeat: no-repeat;
+  background-color: var(--sidebar-bg);
+  animation: glow-drift 26s ease-in-out infinite alternate;
+  border-right: 1px solid color-mix(in srgb, var(--sidebar-text) 8%, transparent);
+}
+
+/* The team card: a slowly flowing edge of light */
+.workspace-shell .sidebar .team-switch > .brand {
+  position: relative; isolation: isolate; border-color: transparent;
+  background: color-mix(in srgb, var(--sidebar-text) 5%, transparent);
+  box-shadow: 0 10px 30px -18px color-mix(in srgb, var(--glow-3) 80%, transparent);
+}
+.workspace-shell .sidebar .team-switch > .brand::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: var(--glow-line); background-size: 200% 100%; animation: glow-flow 8s linear infinite;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: .75;
+}
+.workspace-shell .sidebar .team-activity-alert {
+  background: linear-gradient(100deg, var(--glow-3), color-mix(in srgb, var(--glow-1) 80%, var(--glow-3)), var(--glow-3)); background-size: 200% 100%;
+  background-color: var(--glow-3); animation: glow-flow 6s linear infinite; box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--glow-3) 90%, transparent);
+}
+
+/* New task: colour that flows, and a sheen that passes on hover */
+.workspace-shell .sidebar .new-task-btn {
+  position: relative; overflow: hidden;
+  background:
+    var(--sheen),
+    linear-gradient(110deg, color-mix(in srgb, var(--accent) 70%, var(--glow-2)), var(--accent) 35%, color-mix(in srgb, var(--accent) 70%, var(--glow-3)) 65%, color-mix(in srgb, var(--accent) 70%, var(--glow-2)));
+  background-size: 100% 100%, 220% 100%;
+  background-color: var(--accent);
+  animation: glow-flow-2 9s linear infinite;
+}
+@keyframes glow-flow-2 { to { background-position: 0 0, 220% 0; } }
+.workspace-shell .sidebar .new-task-btn::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .38) 48%, transparent 66%);
+  transform: translateX(-120%); transition: transform .9s cubic-bezier(.16, 1, .3, 1);
+}
+.workspace-shell .sidebar .new-task-btn:hover::after { transform: translateX(120%); }
+.workspace-shell .sidebar .new-event-btn { transition: border-color .3s ease, background-color .3s ease, box-shadow .3s ease; }
+.workspace-shell .sidebar .new-event-btn:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--glow-2) 50%, transparent), 0 8px 22px -12px var(--glow-2); }
+
+/* Navigation: a glowing bar and a gently moving wash on the current page */
+.workspace-shell .sidebar .nav-item { position: relative; transition: background-color .25s ease, color .25s ease, transform .25s ease; }
+.workspace-shell .sidebar .nav-item:hover:not(.active) { background: linear-gradient(90deg, color-mix(in srgb, var(--sidebar-text) 9%, transparent), transparent); }
+.workspace-shell .sidebar .nav-item:hover:not(.active) svg { color: var(--glow-2); }
+.workspace-shell .sidebar :is(a, button).nav-item.active {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--glow-1) 34%, transparent), color-mix(in srgb, var(--glow-3) 18%, transparent) 50%, color-mix(in srgb, var(--glow-1) 34%, transparent));
+  background-size: 200% 100%; animation: glow-flow 7s linear infinite;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sidebar-text) 10%, transparent), 0 8px 24px -14px color-mix(in srgb, var(--glow-1) 90%, transparent);
+}
+.workspace-shell .sidebar .nav-item.active::before {
+  content: ''; position: absolute; left: -6px; top: 18%; bottom: 18%; width: 3px; border-radius: 3px;
+  background: linear-gradient(180deg, var(--glow-2), var(--glow-1), var(--glow-3)); box-shadow: 0 0 12px var(--glow-2);
+}
+.workspace-shell .sidebar .nav-item.active svg { color: var(--glow-2); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--glow-2) 60%, transparent)); }
+.workspace-shell .sidebar .nav-label { background: linear-gradient(90deg, var(--sidebar-muted), color-mix(in srgb, var(--sidebar-muted) 55%, var(--glow-2))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* The bottom: a line of light above settings, and a glowing avatar */
+.workspace-shell .sidebar .sidebar-foot { position: relative; }
+.workspace-shell .sidebar .sidebar-foot::before {
+  content: ''; position: absolute; left: 4px; right: 4px; top: -1px; height: 1px; pointer-events: none;
+  background: var(--glow-line); background-size: 200% 100%; animation: glow-flow 10s linear infinite; opacity: .6;
+}
+.workspace-shell .sidebar .sidebar-settings { transition: background-color .25s ease, border-color .25s ease, box-shadow .3s ease; }
+.workspace-shell .sidebar .sidebar-settings:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--glow-2) 40%, transparent), 0 10px 24px -16px var(--glow-2); }
+.workspace-shell .sidebar .sidebar-profile .avatar { box-shadow: 0 0 0 2px var(--sidebar-bg), 0 0 0 3.5px color-mix(in srgb, var(--glow-2) 70%, transparent), 0 0 16px -2px var(--glow-2); }
+
+/* ---- Task panel ---------------------------------------------------------------------------------------------- */
+/* The task panel burns warm: red, orange and yellow, whatever the team's colours */
+.task-detail-drawer {
+  --glow-1: #ff4a3d; --glow-2: #ff9a2e; --glow-3: #ffc93d; --glow-4: #ff6b35;
+  --glow-line: linear-gradient(90deg, #ff3d3d, #ff8a1f 30%, #ffd23f 55%, #ff8a1f 80%, #ff3d3d);
+}
+.task-detail-drawer { box-shadow: -40px 0 90px -50px color-mix(in srgb, var(--glow-3) 90%, transparent), var(--shadow-lg); }
+.task-detail-drawer::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; z-index: 3; pointer-events: none;
+  background: linear-gradient(180deg, var(--glow-2), var(--glow-1), var(--glow-3), var(--glow-4), var(--glow-2)); background-size: 100% 200%; animation: glow-flow-y 10s linear infinite; }
+@keyframes glow-flow-y { to { background-position: 0 200%; } }
+.task-detail-drawer .drawer-h { position: relative; background: linear-gradient(90deg, color-mix(in srgb, var(--glow-1) 12%, var(--surface)), color-mix(in srgb, var(--glow-2) 9%, var(--surface)) 45%, color-mix(in srgb, var(--glow-3) 14%, var(--surface))); background-size: 200% 100%; background-color: var(--surface); animation: glow-flow 14s linear infinite alternate; }
+.task-detail-drawer .drawer-h::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none;
+  background: var(--glow-line); background-size: 200% 100%; animation: glow-flow 9s linear infinite; opacity: .85;
+}
+.task-detail-drawer .focus-btn { position: relative; isolation: isolate; border-color: transparent; }
+.task-detail-drawer .focus-btn::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: var(--glow-line); background-size: 200% 100%; animation: glow-flow 5s linear infinite;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.task-detail-drawer .focus-btn:hover { box-shadow: 0 10px 24px -14px var(--glow-3); }
+.task-detail-drawer .focus-btn svg { color: var(--glow-4); }
+
+/* Soft moving light behind the title */
+.task-detail-drawer .drawer-main { position: relative; isolation: isolate; }
+.task-detail-drawer .drawer-main::before {
+  content: ''; position: absolute; inset: 0 0 auto; height: 420px; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(40% 60% at 50% 50%, color-mix(in srgb, var(--glow-2) 30%, transparent), transparent 70%),
+    radial-gradient(45% 70% at 50% 50%, color-mix(in srgb, var(--glow-3) 28%, transparent), transparent 70%),
+    radial-gradient(35% 55% at 50% 50%, color-mix(in srgb, var(--glow-4) 24%, transparent), transparent 70%),
+    linear-gradient(transparent, transparent);
+  background-size: 120% 100%, 140% 110%, 110% 90%, 100% 100%; background-repeat: no-repeat;
+  -webkit-mask: linear-gradient(#000 55%, transparent); mask: linear-gradient(#000 55%, transparent);
+  animation: glow-drift 22s ease-in-out infinite alternate;
+}
+:root[data-theme='dark'] .task-detail-drawer .drawer-main::before { opacity: 1.4; }
+
+/* A short line of light under the title */
+.task-detail-drawer .title-row { position: relative; padding-bottom: 18px; }
+.task-detail-drawer .title-row::after { content: ''; position: absolute; left: 46px; bottom: 4px; width: 120px; height: 3px; border-radius: 3px; pointer-events: none;
+  background: var(--glow-line); background-size: 200% 100%; animation: glow-flow 5s linear infinite; box-shadow: 0 0 14px -2px var(--glow-3); }
+/* The done circle wears a ring of light */
+.task-detail-drawer .title-row .check:not(.on) { border-color: transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, conic-gradient(var(--glow-2), var(--glow-1), var(--glow-3), var(--glow-4), var(--glow-2)) border-box; }
+/* The done circle fills with light on hover */
+.task-detail-drawer .title-row .check, .task-detail-drawer .title-row [role="checkbox"] { transition: box-shadow .3s ease, border-color .3s ease, background-color .3s ease; }
+.task-detail-drawer .title-row :is(.check, [role="checkbox"]):hover { border-color: var(--glow-2); box-shadow: 0 0 0 4px color-mix(in srgb, var(--glow-2) 18%, transparent), 0 0 18px -2px var(--glow-2); }
+
+/* Facts: a wash of light under the row you're on */
+.task-detail-drawer .task-fact { position: relative; transition: background-color .25s ease; }
+.task-detail-drawer .task-fact::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; pointer-events: none;
+  background: var(--glow-line); transform: scaleX(0); transform-origin: left; transition: transform .5s cubic-bezier(.16, 1, .3, 1);
+}
+.task-detail-drawer .task-fact:hover::after, .task-detail-drawer .task-fact:focus-within::after { transform: scaleX(1); }
+.task-detail-drawer .task-fact:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--glow-1) 5%, transparent), transparent 80%); }
+
+/* Progress: a flowing fill and a glowing handle */
+/* Only the part up to the handle shows the colour */
+.task-detail-drawer .pb-slider, .task-detail-drawer .pb-slider:is(.mid, .good) { height: 10px; background-color: var(--sunken); background-repeat: no-repeat; background-image: linear-gradient(90deg, transparent var(--pct), var(--sunken) var(--pct)), linear-gradient(90deg, var(--glow-2), var(--glow-1), var(--glow-3), var(--glow-4), var(--glow-2)); background-size: 100% 100%, 200% 100%; animation: glow-flow-2 6s linear infinite; }
+.task-detail-drawer .pb-slider::-webkit-slider-thumb { border-color: var(--glow-1); box-shadow: 0 0 0 4px color-mix(in srgb, var(--glow-1) 18%, transparent), 0 0 16px -2px var(--glow-1); transition: transform .2s ease, box-shadow .3s ease; }
+.task-detail-drawer .pb-slider:hover::-webkit-slider-thumb { transform: scale(1.12); box-shadow: 0 0 0 6px color-mix(in srgb, var(--glow-1) 20%, transparent), 0 0 22px var(--glow-1); }
+.task-detail-drawer .pb-track i { background: linear-gradient(90deg, var(--glow-2), var(--glow-1), var(--glow-3), var(--glow-2)); background-size: 200% 100%; animation: glow-flow 6s linear infinite; }
+.task-detail-drawer .pb-pct { background: linear-gradient(90deg, var(--glow-1), var(--glow-3)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Cards in the panel light their edge on hover */
+.task-detail-drawer :is(.points-box, .custom-fields, .custom-task-fields, .tidy-box) { position: relative; isolation: isolate; transition: box-shadow .4s ease; }
+.task-detail-drawer :is(.points-box, .custom-fields, .custom-task-fields, .tidy-box)::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; padding: 1px; pointer-events: none; opacity: 0;
+  background: var(--glow-line); background-size: 200% 100%; animation: glow-flow 8s linear infinite; transition: opacity .4s ease;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.task-detail-drawer :is(.points-box, .custom-fields, .custom-task-fields, .tidy-box):hover::before { opacity: .9; }
+.task-detail-drawer :is(.points-box, .custom-fields, .custom-task-fields, .tidy-box):hover { box-shadow: 0 18px 40px -30px var(--glow-3); }
+
+/* The settings column: glass with a line of light down its edge */
+.task-detail-drawer .drawer-side { position: relative; background: linear-gradient(180deg, color-mix(in srgb, var(--glow-3) 5%, var(--surface)), var(--surface) 45%, color-mix(in srgb, var(--glow-2) 4%, var(--surface))); background-color: var(--surface); }
+.task-detail-drawer .drawer-side::before {
+  content: ''; position: absolute; left: -1px; top: 0; bottom: 0; width: 1px; pointer-events: none;
+  background: linear-gradient(180deg, var(--glow-2), var(--glow-1) 30%, var(--glow-3) 60%, transparent); opacity: .55;
+}
+.task-detail-drawer .side-title { background: linear-gradient(90deg, var(--text), color-mix(in srgb, var(--text) 55%, var(--glow-3))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* ---- Quiet down for people who prefer less motion ------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  .workspace-shell .sidebar, .workspace-shell .sidebar *, .workspace-shell .sidebar *::before,
+  .task-detail-drawer, .task-detail-drawer *, .task-detail-drawer *::before, .task-detail-drawer *::after { animation-name: none !important; }
+}
+:root[data-reduce-motion] :is(.workspace-shell .sidebar, .workspace-shell .sidebar *, .workspace-shell .sidebar *::before, .task-detail-drawer *, .task-detail-drawer *::before, .task-detail-drawer *::after) { animation-name: none !important; }
+:root[data-contrast] :is(.workspace-shell .sidebar .nav-label, .task-detail-drawer .side-title, .task-detail-drawer .pb-pct) { background: none; color: inherit; }
+
+/* Windows high contrast: plain system colours, no gradients or glow */
+@media (forced-colors: active) {
+  .workspace-shell .sidebar, .workspace-shell .sidebar :is(a, button).nav-item.active, .workspace-shell .sidebar .new-task-btn,
+  .workspace-shell .sidebar .team-activity-alert, .task-detail-drawer .drawer-h, .task-detail-drawer .drawer-side { background-image: none !important; animation: none !important; box-shadow: none !important; }
+  .workspace-shell .sidebar *::before, .workspace-shell .sidebar *::after, .task-detail-drawer::before, .task-detail-drawer *::before, .task-detail-drawer *::after { animation: none !important; }
+  .workspace-shell .sidebar .nav-label, .task-detail-drawer .side-title, .task-detail-drawer .pb-pct { background: none !important; color: CanvasText !important; }
+}

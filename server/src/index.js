@@ -1227,6 +1227,8 @@ if (fs.existsSync(clientDist)) {
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(LANDING);
   });
+  // Agram no longer offers a Mac installer: old links to the Mac page land on the downloads (the browser works on a Mac)
+  app.get('/mac.html', (req, res) => res.redirect(301, '/#download'));
   app.get('/home.html', (req, res, next) => {
     if (showLanding(req)) return res.redirect(301, '/');
     countPublicPage('home')(req, res); next();

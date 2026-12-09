@@ -16,7 +16,7 @@ test.use({viewport:{width:360,height:780},hasTouch:true,isMobile:true,serviceWor
 test('Android site path shows the matching direct APK, checksum and browser fallback', async ({page}) => {
   await page.route(match, route=>route.fulfill({json:release}));
   await page.goto(root + '/home.html');
-  await page.getByRole('link', {name:/Android View APK download/}).tap();
+  await page.getByRole('link', {name:/Android Get the app/}).tap();
   const button=page.getByRole('link',{name:'Download Android app',exact:true});
   await expect(button).toHaveAttribute('href',url);
   await expect(page.getByRole('status')).toHaveText('Agram 2.17.8 · Signed APK · 2.7 MB');

@@ -689,6 +689,23 @@ export async function locateServer() {
   return { state: 'none' };
 }
 
+// A password box with a show/hide toggle (the toggle sits outside the label's text, so "Password" stays the field's name)
+function PasswordField({ label = 'Password', value, onChange, autoComplete, minLength, autoFocus, placeholder }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <label className="field">{label}
+      <span className="auth-secret">
+        <input className="input" type={shown ? 'text' : 'password'} required minLength={minLength} autoFocus={autoFocus} value={value} onChange={onChange} autoComplete={autoComplete} placeholder={placeholder} />
+        <button type="button" className="auth-reveal" aria-label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown} onClick={() => setShown((v) => !v)}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />{shown && <path d="M4 4l16 16" />}
+          </svg>
+        </button>
+      </span>
+    </label>
+  );
+}
+
 export function Login() {
   const { signedIn } = useStore();
   const urlInvite = inviteFromUrl();
@@ -794,13 +811,14 @@ export function Login() {
           {mode === 'forgot' && !forgotSent && <p className="hint" style={{ margin: 0 }}>{health?.password_reset ? "Enter your email and we'll send you a link to choose a new one." : "Password reset by email isn't set up on this server. Ask your team admin to set a temporary password for you (People → ⋯ → Reset password)."}</p>}
           {mode === 'forgot' && forgotSent && <div className="invite-preview"><Icon name="inbox" size={22} /><div><b>Check your email</b><span className="hint">If {f.email} has an account, a link is on its way. It works for one hour.</span></div></div>}
           {mode === 'forgot' && health?.password_reset && !forgotSent && <label className="field">Email<input className="input" type="email" required autoFocus value={f.email} onChange={set('email')} autoComplete="email" /></label>}
-          {mode === 'reset' && <label className="field">New password<input className="input" type="password" required minLength={8} autoFocus value={f.password} onChange={set('password')} autoComplete="new-password" placeholder="At least 8 characters" /></label>}
+          {mode === 'reset' && <PasswordField label="New password" minLength={8} autoFocus value={f.password} onChange={set('password')} autoComplete="new-password" placeholder="At least 8 characters" />}
           {err && <div className="error-text">{err}</div>}
           {(mode === 'reset' || (health?.password_reset && !forgotSent)) && <button className="btn primary" style={{ justifyContent: 'center', padding: '11px' }} disabled={busy}>{busy ? 'Please wait…' : mode === 'reset' ? 'Save and sign in' : 'Send reset link'}</button>}
           <div className="auth-switch"><button type="button" onClick={() => { setMode('login'); setForgotSent(false); setErr(''); try { history.replaceState(null, '', location.pathname); } catch { /* ignore */ } }}>Back to sign in</button></div>
         </form>
       ) : (
-      <form className="auth-card" onSubmit={submit}>
+      <form className="auth-card auth-main" onSubmit={submit}>
+        <span className="auth-card-mark" aria-hidden="true">{invite ? <TeamMark team={invite} size={30} /> : <img src="./logo.png" alt="" width="30" height="30" />}</span>
         <h2>{mode === 'login' ? 'Welcome back' : invite ? `Join ${invite.name}` : 'Create your account'}</h2>
         {invite && mode === 'register' && (
           <div className="invite-preview"><TeamMark team={invite} size={44} /><div><b>{invite.name}</b><span className="hint">invited you · {invite.members} {invite.members === 1 ? 'person' : 'people'}</span></div></div>
@@ -810,11 +828,11 @@ export function Login() {
         </p>
         {mode === 'register' && <label className="field">Full name<input className="input" required value={f.name} onChange={set('name')} autoComplete="name" /></label>}
         <label className="field">Email<input className="input" type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></label>
-        <label className="field">Password<input className="input" type="password" required minLength={mode === 'register' ? 8 : undefined} value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
+        <PasswordField minLength={mode === 'register' ? 8 : undefined} value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
         {mode === 'login' && <button type="button" className="link-btn" onClick={() => { setMode('forgot'); setErr(''); }}>Forgot password?</button>}
         {mode === 'register' && !urlInvite && <label className="field"><span>Invite link or code <span className="hint" style={{ fontWeight: 500 }}>(optional)</span></span><input className="input" value={f.invite_code} onChange={set('invite_code')} placeholder="If someone invited you, paste it here" /></label>}
         {err && <div className="error-text">{err}</div>}
-        <button className="btn primary" style={{ justifyContent: 'center', padding: '11px' }} disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : invite ? `Create account & join` : 'Create account'}</button>
+        <button className="btn primary auth-go" style={{ justifyContent: 'center', padding: '11px' }} disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : invite ? `Create account & join` : 'Create account'}{!busy && <svg className="auth-go-arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>}</button>
         {mode === 'register' && <span className="hint" style={{ textAlign: 'center', fontSize: 12 }}>By creating an account you agree to the <a href={`${getServerUrl()}/terms.html`} target="_blank" rel="noreferrer">Terms</a> and <a href={`${getServerUrl()}/privacy.html`} target="_blank" rel="noreferrer">Privacy policy</a>.</span>}
         <div className="auth-switch">
           {mode === 'login' ? <>New here? <button type="button" onClick={() => setMode('register')}>Create an account</button></> : <>Already have an account? <button type="button" onClick={() => setMode('login')}>Sign in</button></>}
@@ -838,14 +856,21 @@ export function Login() {
           <h1>Bring everything<br /><em>into focus.</em></h1>
           <p>One app where your team hands out work, talks it through and keeps what was decided.</p>
           <ul className="auth-points">
-            <li><Icon name="checklist" size={18} /><span><b>Hand out work, and see it done</b>Owners, deadlines and reminders that people actually accept.</span></li>
-            <li><Icon name="chat" size={18} /><span><b>Talk where the work is</b>Team and group chats right beside the tasks.</span></li>
-            <li><Icon name="book" size={18} /><span><b>Keep what was decided</b>Notebooks for plans, notes and how-tos.</span></li>
+            <li><Icon name="checklist" size={18} /><span><b>Hand out work, and see it done</b>Owners, deadlines and reminders that people actually accept.</span><i className="auth-live auth-live-task" aria-hidden="true"><i /><i /></i></li>
+            <li><Icon name="chat" size={18} /><span><b>Talk where the work is</b>Team and group chats right beside the tasks.</span><i className="auth-live auth-live-chat" aria-hidden="true"><i /><i /><i /></i></li>
+            <li><Icon name="book" size={18} /><span><b>Keep what was decided</b>Notebooks for plans, notes and how-tos.</span><i className="auth-live auth-live-note" aria-hidden="true"><i /><i /><i /></i></li>
           </ul>
         </div>
         <p className="auth-note"><span aria-hidden="true" /> Free during early access · English and हिन्दी · Your data stays private</p>
       </div>
-      <div className="auth-form">
+      <div className="auth-form" onPointerMove={(e) => {
+        const card = e.currentTarget.querySelector('.auth-card');
+        if (!card || e.pointerType !== 'mouse') return;
+        const r = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${Math.round(e.clientX - r.left)}px`);
+        card.style.setProperty('--my', `${Math.round(e.clientY - r.top)}px`);
+      }}>
+        <div className="auth-sky" aria-hidden="true"><i /><i /><i /></div>
         <div className="auth-arrival">
           <header className="auth-tools">
             <span className="auth-mobile-brand"><strong>{invite?.name || PRODUCT}</strong></span>

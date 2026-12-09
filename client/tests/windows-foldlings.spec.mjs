@@ -339,7 +339,8 @@ test('shared chrome finish keeps workspace navigation usable outside Home', asyn
   await nav.getByRole('button', {name:'Messages'}).click();
   const active = nav.getByRole('button', {name:'Messages'});
   await expect(active).toHaveAttribute('aria-current', 'page');
-  await expect(active).toHaveCSS('background-image', 'none');
+  // The current page wears a slowly moving highlight; the top bar stays plain
+  await expect(active).toHaveCSS('background-image', /gradient/);
   await expect(page.locator('.topbar')).toHaveCSS('background-image', 'none');
   await page.emulateMedia({forcedColors:'active'});
   await expect(active).toHaveAttribute('aria-current','page');
