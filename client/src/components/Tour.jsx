@@ -8,7 +8,7 @@ import { TourGuide } from './TourGuide.jsx';
 /** route: page to show first; target: what to light up (CSS selector); falls back to a centred card. */
 function buildSteps({ isAdmin, canManage, teams, app, team, callsOn = true }) {
   return [
-    { icon: 'star', title: `Welcome to ${app}`, text: `I’m Tivetti. I’ll show you around ${team.name}, one stop at a time. Use the buttons or arrow keys, and come back anytime from Help.`, route: { view: 'home' } },
+    { icon: 'star', title: `Welcome to ${app}`, text: `${app} is where ${team.name} hands out work, talks it through and keeps what was decided. I’m Tivetti: in two minutes I’ll show you how. Use the buttons or arrow keys, and come back anytime from Help.`, route: { view: 'home' } },
     { target: '.team-switch', title: 'Your team', text: `${teams > 1 ? 'You are in several teams. ' : ''}Click here to switch teams, or to create or join another. One account works for all of them.`, place: 'right' },
     { target: '[data-tour="new-task"], .tabbar .add', title: 'Create and assign tasks', practice: true, text: 'Tap Create, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.', place: 'right' },
     { route: { view: 'home' }, target: '.home-hero', title: 'Home and your daily goal', text: 'Your day at a glance. The ring fills as you move tasks forward: finishing one, ticking a step, updating its progress or logging time all count. Aim for 3 a day to build a streak.', place: 'bottom' },

@@ -16,6 +16,10 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.23.0': [
+    ['check', 'Tidier everywhere: board columns line up, every page header is the same height, and row buttons appear when you point at a row'],
+    ['sparkle', 'The voice assistant is paused for now while we make it better. Voice typing in chats and Add anything still works'],
+  ],
   '2.22.0': [
     ['sparkle', 'A calmer, sharper look: tighter corners, softer gradients in your team’s colours, and smoother motion when pages, dialogs and tasks open'],
   ],
@@ -37,17 +41,14 @@ const CHANGES = {
     ['check', 'Every Agram app now connects to the Agram cloud server. Computers no longer host a team themselves, so there is nothing to keep switched on'],
   ],
   '2.20.2': [
-    ['bolt', 'The assistant answers sooner and no longer gets stuck repeating a sentence: “Hey Agram, …” is heard in one pass, and something said while it’s getting ready is kept, not lost'],
     ['chat', 'English only: it no longer mistakes English for Hindi. Indian accents and names are still heard right, and “schedule” is understood however it’s said'],
     ['check', 'Understands far more of what’s said: names the speech model splits (“you dantika” is Udantika), times in words (“at half past four”), and small slips like “a meet with” or “add a test”'],
     ['lock', 'Keeps listening by itself: if the microphone is unplugged or switched, the voice engine stops, or the computer wakes from sleep, Agram recovers on its own without losing what you just said'],
   ],
   '2.20.1': [
-    ['bolt', 'Agram wakes up much faster: a small, quick model listens for “Hey Agram”, and your computer’s cores share the work'],
     ['check', '“Schedule” is heard however you say it: “shed-yool”, “sked-jool”, even when the speech model writes “should you”'],
   ],
   '2.20.0': [
-    ['sparkle', 'Meet the Agram assistant: say “Hey Agram” (turn it on from the orb in the corner) or type to it. “Schedule a call at 6 with Udantika” sends the invite; “Remind me to pay rent tomorrow at 9”; “Send a message to Rohan” asks what to say, then sends it'],
     ['lock', 'Your voice is understood on your own device. Nothing you say is recorded or sent anywhere'],
     ['chat', 'Say it however you say it: “uh-grum”, “ah-gram”, “ugrum”. Agram hears you even while you’re in another app or it’s in the tray, does the task, and confirms with a notification'],
     ['check', 'It also answers “What’s due today?”, “Any meetings tomorrow?” and “What did I miss?”, marks tasks done, opens pages, and asks when something is unclear'],

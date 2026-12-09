@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
-import { AssistantHost, AssistantButton } from './components/AssistantButton.jsx';
 import { useStore } from './store.jsx';
 import { useWindowsStats } from './product-stats.js';
 import { ProductStatsShortcut } from './components/ProductStats.jsx';
@@ -246,7 +245,6 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       <main className="main" id="main-content" tabIndex={-1}>
         <div className="phone-workspace" aria-label="Workspace controls">
           <TeamSwitcher compact />
-          <AssistantButton className="phone" />
           <button className="icon-btn" aria-label="Search workspace" onClick={openSearch}><Icon name="search" size={20} /></button>
           <button className="icon-btn phone-profile" aria-label={me.avatar ? `Settings for ${me.name}` : `${initials(me.name)}, settings for ${me.name}`} title="Open settings" onClick={() => setRoute({ view: 'settings' })}><span aria-hidden="true"><Avatar user={me} size={29} /></span></button>
         </div>
@@ -276,7 +274,6 @@ function Shell({ theme, setTheme, accent, setAccent }) {
           <span className="spacer" />
           <TimerPill />
           <button className="search-trigger" aria-keyshortcuts="Control+K" onClick={openSearch}><Icon name="search" size={14} /> <span className="st-label">Search anything</span> <span className="kbd" aria-hidden="true">Ctrl K</span></button>
-          <AssistantButton />
           <button className="icon-btn help-btn" onClick={() => setHelp(true)} title="Help and how-tos"><Icon name="help" size={17} /></button>
           <div className={`conn ${connected ? '' : 'off'}`} title={connected ? 'Live: everyone sees changes instantly' : 'Reconnecting to the team server…'}><i /><span>{connected ? 'Live' : 'Reconnecting'}</span></div>
           <ProductStatsShortcut />
@@ -298,7 +295,6 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       <AppTour />
       <WhatsNew />
       <TabBar onNewTask={() => openQuickAdd(scopePreset(route, me))} onNewEvent={() => openEvent()} />
-      <AssistantHost />
       <Toasts />
       <ConfirmDeleteHost />
       <CallLayer />
@@ -369,7 +365,6 @@ function TabBar({ onNewTask, onNewEvent }) {
           <section className="phone-menu-section"><h3>Account &amp; support</h3><div className="phone-menu-grid">
             <button onClick={() => go('settings')}><Icon name="settings" size={18} /><span>Settings</span></button>
             <button aria-current={route.view === 'plans' ? 'page' : undefined} onClick={() => go('plans')}><Icon name="tag" size={18} /><span>Plans &amp; access</span></button>
-            <button onClick={() => { close(false); window.dispatchEvent(new Event('agram:assistant')); }}><Icon name="sparkle" size={18} /><span>Agram assistant</span></button>
             <button onClick={() => { close(false); window.dispatchEvent(new Event('qc:help')); }}><Icon name="help" size={18} /><span>Help</span></button>
             <a href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer"><Icon name="external" size={18} /><span>Agram website</span></a>
           </div></section>

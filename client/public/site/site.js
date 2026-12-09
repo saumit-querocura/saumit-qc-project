@@ -5,7 +5,7 @@
 
   // Reveal sections as they enter the viewport without hiding content before JavaScript runs.
   if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    var reveal = document.querySelectorAll('.landing .section-intro, .landing .playground, .landing .section .card, .landing .cta-in, .landing .day-step, .landing .split > *, .landing .tabs, .landing .pricing-heading, .landing .plan-path, .landing .download-grid a, .landing #faq details');
+    var reveal = document.querySelectorAll('.landing .pillar, .landing .start-steps li, .landing .what h2, .landing .section-intro, .landing .playground, .landing .section .card, .landing .cta-in, .landing .day-step, .landing .split > *, .landing .tabs, .landing .pricing-heading, .landing .plan-path, .landing .download-grid a, .landing #faq details');
     var observer = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
         if (!entry.isIntersecting) return;
@@ -36,6 +36,17 @@
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', onScroll);
   onScroll();
+
+  // Windows: once Agram is in the Microsoft Store (data-store holds its link), send people there instead.
+  // The Store installs in one click, with no security warning, and keeps Agram up to date.
+  document.querySelectorAll('[data-os="windows"][data-store]').forEach(function (a) {
+    var store = a.getAttribute('data-store');
+    if (!/^https:\/\/apps\.microsoft\.com\//.test(store)) return;
+    a.href = store;
+    a.removeAttribute('rel');
+    var small = a.querySelector('small');
+    if (small) small.textContent = 'Get it from the Microsoft Store for';
+  });
 
   // Downloads: put the visitor's own device first and light it up
   var ua = navigator.userAgent || '', platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';

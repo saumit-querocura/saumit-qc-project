@@ -80,3 +80,12 @@
 }
 :root[data-reduce-motion] :is(.view-enter > *, .modal, .modal-wrap, .drawer, .toasts > *) { animation: none; }
 :root[data-reduce-motion] .card:hover, :root[data-reduce-motion] .btn:active { transform: none; }
+
+/* ---- Evenness: the same header height on every page, board columns of one height, quiet row actions ----- */
+@media (min-width: 761px) {
+  .workspace-shell .topbar { min-height: 72px; box-sizing: border-box; }
+  .board { align-items: stretch; }
+  .board > .column { min-height: min(560px, calc(100vh - 250px)); }
+}
+/* Row actions appear on hover or keyboard focus, the same on every row */
+.focus-item.first:not(:hover):not(:focus-within) .focus-mini { opacity: 0; }

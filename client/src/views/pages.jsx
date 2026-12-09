@@ -762,8 +762,8 @@ export function Login() {
           <div>{invite ? <><b>{invite.name}</b><small>{brand?.tagline || appName(brand)}</small></> : <Wordmark />}</div>
         </div>
         <div className="auth-intro">
-          <h1>A shared desk<br /><em>for your team.</em></h1>
-          <p>Plan tasks, talk with your team and keep decisions in one workspace.</p>
+          <h1>Bring everything<br /><em>into focus.</em></h1>
+          <p>Hand out work, talk it through and keep what was decided, in one app for your team. Nothing gets lost between chats, emails and spreadsheets.</p>
         </div>
         <img className="auth-board" src="./site/img/board.webp?v=2180" alt="" />
       </div>

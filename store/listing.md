@@ -93,7 +93,7 @@ tarefas, equipe, gestão de projetos, lista de tarefas, chat, notas, planejament
 
 - **Age rating questionnaire:** the app lets users communicate with each other (chat) and share user-generated content. Answer *Yes* to "user-to-user communication" and "shares user-generated content". There is no violence, gambling or mature content.
 - **Restricted capability `runFullTrust` (asked during submission):** *"Agram is a desktop app built with Electron. It needs full trust to show Windows notifications, keep a tray icon so messages and reminders arrive while the window is closed, and start with Windows if the user allows it."*
-- **Device capabilities:** microphone (voice messages, the voice assistant and, later, calls) and webcam (video calls, when they are switched on). Both are used only when the user starts them.
+- **Device capabilities:** microphone (voice messages and voice typing, and later calls) and webcam (video calls, when they are switched on). Both are used only when the user starts them.
 - **Pricing:** Free. Markets: all (or choose).
 - **Notes for certification (testing account):** create a test account on your cloud and give the reviewers its email and password, plus an invite link to a demo team. Example: "Sign in with reviewer@yourdomain.com / <password>. The team 'Demo' has sample tasks; open Messages to try chat."
 
