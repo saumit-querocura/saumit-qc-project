@@ -13,6 +13,7 @@
 // Each day the numbers are worked out again, so limits grow when traffic is spare and shrink as more people join.
 // If the month's budget is ever used up, the relay is switched off until the 1st: calls still connect directly.
 import { accounts } from './db.js';
+import { relayProviders } from './relay.js';
 
 accounts.exec(`
 CREATE TABLE IF NOT EXISTS call_time (
@@ -31,8 +32,18 @@ CREATE TABLE IF NOT EXISTS relay_traffic (
 
 const num = (k, d) => { const v = Number(process.env[k]); return Number.isFinite(v) && v >= 0 && process.env[k] !== '' && process.env[k] != null ? v : d; };
 const GB = 1024 ** 3;
+/**
+ * The relay's free traffic a month, unless QC_RELAY_MONTHLY_GB says otherwise: Agram's own relay (coturn, e.g. on
+ * Oracle Always Free) 10 TB; Cloudflare's relay 1,000 GB free; anything else a cautious 50 GB.
+ */
+function freeMonthlyGb() {
+  const p = relayProviders();
+  if (p.includes('coturn')) return 10240;
+  if (p.includes('cloudflare')) return 1000;
+  return 50;
+}
 export const settings = () => ({
-  monthly_gb: num('QC_RELAY_MONTHLY_GB', 10240), // Oracle Always Free: 10 TB of outbound traffic a month
+  monthly_gb: num('QC_RELAY_MONTHLY_GB', freeMonthlyGb()),
   share: Math.min(1, num('QC_RELAY_BUDGET_SHARE', 0.8)),
   max_voice_min: num('QC_CALL_MAX_VOICE_MIN', 240),
   max_video_min: num('QC_CALL_MAX_VIDEO_MIN', 120),

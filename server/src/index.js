@@ -156,7 +156,7 @@ function productionChecks() {
   const warn = (ok, what, fix) => out.push({ ok: !!ok, what, fix: ok ? undefined : fix });
   warn(process.env.QC_PUBLIC_URL, 'Public address set', 'Set QC_PUBLIC_URL to the address people open Agram at (needed for reset links).');
   warn(resetAvailable(), 'Password-reset email', 'Set QC_SMTP_HOST/PORT/USER/PASS (see store/SETUP.md).');
-  warn(relayConfigured(), 'Call relay (TURN)', 'Set QC_TURN_URL and QC_TURN_SECRET (the free Oracle relay, deploy/oracle/README.md) so calls connect on strict networks.');
+  warn(relayConfigured(), 'Call relay (TURN)', 'Set QC_CF_TURN_KEY_ID and QC_CF_TURN_TOKEN (Cloudflare relay, 1,000 GB a month free; store/SETUP.md §2) so calls connect on strict networks.');
   warn(offsiteConfigured() && !offsiteProblems().length, 'Off-site backups', offsiteProblems()[0] || 'Set QC_S3_* and QC_BACKUP_KEY so backups survive the loss of this server (see store/PRODUCTION.md).');
   warn(process.env.QC_BACKUPS !== 'off', 'Daily backups on', 'Remove QC_BACKUPS=off.');
   warn(!CLOUD || process.env.QC_TRUST_PROXY, 'Proxy setting', 'Set QC_TRUST_PROXY=1 behind a load balancer so sign-in limits are per visitor.');

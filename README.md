@@ -44,7 +44,7 @@ Any host that runs a Dockerfile with a persistent disk also works: Railway, Rend
 
 - **Messages:** every team has an *Everyone* chat, plus direct and group chats (up to 50 people). Messages arrive live, unread counts show in the sidebar, and you get desktop notifications. Sending is retried safely (no duplicates), and you can edit or delete your own messages; admins can delete any.
 - **Calls:** voice and video calls with screen sharing, for up to 8 people. Calls use WebRTC: sound and video go directly between the people in the call, and the server only rings and connects them. Calls are noted in the chat, including missed calls.
-  - Most calls connect directly. About 1 in 10, between strict office or mobile networks, needs a **TURN relay**. Agram's own relay runs free on Oracle Cloud (`deploy/oracle/README.md`), and daily call time per person is set from its free monthly traffic.
+  - Most calls connect directly. About 1 in 10, between strict office or mobile networks, needs a **TURN relay**. Cloudflare's relay (1,000 GB a month free) or Agram's own on Oracle Cloud both work (`store/SETUP.md` §2), and daily call time per person is set from the relay's free monthly traffic.
 - **Documents:** attach files to tasks, or send them in chats (25 MB each by default). Images preview; other files download. Files are stored in `data/files/team-<id>/` and are deleted from disk when their task, message or team is deleted. `QC_MAX_FILE_MB` (default 25) and `QC_TEAM_STORAGE_MB` (default 2048) set the limits. The daily database backups don't include files, so back up `data/files` with your hosting provider's disk snapshots.
 
 ## Password reset by email (optional)

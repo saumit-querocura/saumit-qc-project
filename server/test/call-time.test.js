@@ -9,7 +9,9 @@ import path from 'node:path';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agram-call-time-'));
 process.env.QC_DATA_DIR = dir;
-for (const k of ['QC_RELAY_MONTHLY_GB', 'QC_RELAY_BUDGET_SHARE', 'QC_CALL_MAX_VOICE_MIN', 'QC_CALL_MAX_VIDEO_MIN', 'QC_CALL_MIN_VOICE_MIN', 'QC_CALL_MIN_VIDEO_MIN', 'QC_CALL_LIMITS']) delete process.env[k];
+process.env.QC_TURN_URL = 'turn:turn.example.test:3478';
+process.env.QC_TURN_SECRET = 'test-only-secret';
+for (const k of ['QC_CF_TURN_KEY_ID', 'QC_CF_TURN_TOKEN', 'QC_METERED_DOMAIN', 'QC_METERED_KEY', 'QC_RELAY_MONTHLY_GB', 'QC_RELAY_BUDGET_SHARE', 'QC_CALL_MAX_VOICE_MIN', 'QC_CALL_MAX_VIDEO_MIN', 'QC_CALL_MIN_VOICE_MIN', 'QC_CALL_MIN_VIDEO_MIN', 'QC_CALL_LIMITS']) delete process.env[k];
 const { accounts, closeAll } = await import('../src/db.js');
 const budget = await import('../src/call-budget.js');
 test.after(() => { closeAll(); fs.rmSync(dir, { recursive: true, force: true }); });
@@ -70,6 +72,19 @@ test('the share of calls that use the relay is measured, starting from a cautiou
   budget.addCallTime(u, 'voice', 100 * 3600, false); // lots of direct calls
   assert.ok(budget.relayShare() < before);
   assert.ok(budget.relayShare() >= 0.05);
+});
+
+test('the free monthly traffic follows the relay in use: own relay 10 TB, Cloudflare 1,000 GB', () => {
+  assert.equal(budget.settings().monthly_gb, 10240);
+  const keep = { url: process.env.QC_TURN_URL, secret: process.env.QC_TURN_SECRET };
+  delete process.env.QC_TURN_URL; delete process.env.QC_TURN_SECRET;
+  process.env.QC_CF_TURN_KEY_ID = 'id'; process.env.QC_CF_TURN_TOKEN = 'token';
+  assert.equal(budget.settings().monthly_gb, 1000);
+  process.env.QC_RELAY_MONTHLY_GB = '1500';
+  assert.equal(budget.settings().monthly_gb, 1500, 'an explicit setting wins');
+  delete process.env.QC_RELAY_MONTHLY_GB; delete process.env.QC_CF_TURN_KEY_ID; delete process.env.QC_CF_TURN_TOKEN;
+  assert.equal(budget.settings().monthly_gb, 50, 'unknown relays: cautious');
+  process.env.QC_TURN_URL = keep.url; process.env.QC_TURN_SECRET = keep.secret;
 });
 
 test('days reset at midnight India time', () => {
