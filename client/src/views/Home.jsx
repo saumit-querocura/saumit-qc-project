@@ -126,32 +126,25 @@ export default function Home({ onQuickAdd, onEvent, foldlingsSuspended, theme })
   return (
     <FoldlingFamily hasDue={dueToday > 0} hasProgress={n > 0} paused={motionPaused} suspended={foldlingsSuspended || !!declining}
       moment={follingMoment}>
-      <section className="home-hero sunset-welcome" aria-labelledby="home-welcome-title">
-        <svg className="sunset-landscape" viewBox="0 0 1100 380" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" focusable="false">
-          <circle cx="822" cy="151" r="34" fill="#ffe181" />
-          <path d="M0 252 138 206 225 230 410 198 516 230 701 174 768 190 866 166 946 185 1100 138V380H0Z" fill="#84603b" />
-          <path d="M0 254 163 225 257 244 367 218 520 248 663 215 755 237 897 199 1007 213 1100 179V380H0Z" fill="#555638" />
-          <path d="M0 271 158 248 278 275 409 257 534 281 643 255 764 285 939 253 1100 234V380H0Z" fill="#353d2b" />
-          <path d="M0 308C170 245 278 320 434 295S708 320 837 290 998 282 1100 273V380H0Z" fill="#202c22" />
-          <path d="M0 323C182 295 299 356 471 325S725 352 893 321 1015 322 1100 307V380H0Z" fill="#17221c" />
-        </svg>
+      <section className={`home-hero sunset-welcome${motionPaused ? ' sunset-still' : ''}`} aria-labelledby="home-welcome-title">
+        <SunsetLandscape still={motionPaused} />
         <div className="sunset-welcome-inner">
           <div className="welcome-meta">
             <img key={welcomeLogo} className="welcome-brand-mark" src={welcomeLogo} alt="" width={44} height={34}
               onError={(event) => {
                 if (event.currentTarget.getAttribute('src') !== DEFAULT_LOGO) event.currentTarget.src = DEFAULT_LOGO;
               }} />
-            <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+            <p className="eyebrow"><span className="sunset-chip-dot" aria-hidden="true" />{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           </div>
           <h1 id="home-welcome-title">{greet}, <span className="welcome-name">{me.name.split(' ')[0]}.</span></h1>
           <p className="lede">{mood}</p>
           {calendarNote && <p className="home-calendar-note">{calendarNote}</p>}
           <div className="sunset-shortcuts" role="group" aria-label="Quick actions">
             <span className="sunset-shortcuts-label" aria-hidden="true">Quick actions</span>
-            <button type="button" onClick={() => onQuickAdd({ assignee_ids: [me.id] })}><Icon name="checklist" size={22} />New task</button>
-            <button type="button" onClick={() => setRoute({ view: 'messages' })}><Icon name="chat" size={22} />Messages</button>
-            <button type="button" onClick={() => setRoute({ view: 'notebooks' })}><Icon name="book" size={22} />Notebooks</button>
-            <button type="button" onClick={() => onEvent()}><Icon name="calendar" size={22} />Schedule event</button>
+            <button type="button" onClick={() => onQuickAdd({ assignee_ids: [me.id] })}><span className="sunset-tile" aria-hidden="true"><Icon name="checklist" size={20} /></span>New task</button>
+            <button type="button" onClick={() => setRoute({ view: 'messages' })}><span className="sunset-tile" aria-hidden="true"><Icon name="chat" size={20} /></span>Messages</button>
+            <button type="button" onClick={() => setRoute({ view: 'notebooks' })}><span className="sunset-tile" aria-hidden="true"><Icon name="book" size={20} /></span>Notebooks</button>
+            <button type="button" onClick={() => onEvent()}><span className="sunset-tile" aria-hidden="true"><Icon name="calendar" size={20} /></span>Schedule event</button>
           </div>
         </div>
       </section>
@@ -312,6 +305,75 @@ export default function Home({ onQuickAdd, onEvent, foldlingsSuspended, theme })
       </div>
 
     </FoldlingFamily>
+  );
+}
+
+/** The Home welcome: an amber sun setting behind layered hills, with haze, mist, rim light and a few birds.
+    Pure SVG (no images), so it is crisp at any size; motion is slow and stops with "reduce motion" or Pause motion. */
+function SunsetLandscape({ still }) {
+  return (
+    <svg className={`sunset-landscape${still ? ' still' : ''}`} viewBox="0 0 1100 380" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="sl-sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#1b1220" />
+          <stop offset=".32" stopColor="#4a2228" />
+          <stop offset=".55" stopColor="#a9482a" />
+          <stop offset=".7" stopColor="#ee8e3c" />
+          <stop offset=".82" stopColor="#ffc867" />
+        </linearGradient>
+        <radialGradient id="sl-bloom" cx="822" cy="186" r="330" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#fff1c2" stopOpacity=".95" />
+          <stop offset=".12" stopColor="#ffd06a" stopOpacity=".75" />
+          <stop offset=".35" stopColor="#ff9a3c" stopOpacity=".38" />
+          <stop offset="1" stopColor="#ff7a2e" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="sl-sun" cx=".5" cy=".42" r=".6">
+          <stop offset="0" stopColor="#fffdf2" />
+          <stop offset=".55" stopColor="#ffe9a6" />
+          <stop offset="1" stopColor="#ffc158" />
+        </radialGradient>
+        <linearGradient id="sl-h1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#c8743f" /><stop offset="1" stopColor="#8a4f33" /></linearGradient>
+        <linearGradient id="sl-h2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#93603a" /><stop offset="1" stopColor="#5b4430" /></linearGradient>
+        <linearGradient id="sl-h3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5f5d39" /><stop offset="1" stopColor="#3b412f" /></linearGradient>
+        <linearGradient id="sl-h4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#334030" /><stop offset="1" stopColor="#222c24" /></linearGradient>
+        <linearGradient id="sl-h5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1a251e" /><stop offset="1" stopColor="#0f1612" /></linearGradient>
+        {/* Warm light catching each ridge, strongest near the sun */}
+        <linearGradient id="sl-rim" x1="0" y1="0" x2="1100" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#ffb054" stopOpacity="0" />
+          <stop offset=".55" stopColor="#ffc46a" stopOpacity=".55" />
+          <stop offset=".75" stopColor="#ffe2a0" stopOpacity=".95" />
+          <stop offset="1" stopColor="#ffb054" stopOpacity=".2" />
+        </linearGradient>
+        <filter id="sl-soft" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="14" /></filter>
+        <filter id="sl-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" /></filter>
+        <filter id="sl-grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch" /><feColorMatrix values="0 0 0 0 1  0 0 0 0 .9  0 0 0 0 .8  0 0 0 .55 0" /></filter>
+      </defs>
+      <rect width="1100" height="380" fill="url(#sl-sky)" />
+      <g className="sl-light">
+        <g className="sl-bloom"><circle cx="822" cy="186" r="330" fill="url(#sl-bloom)" /></g>
+        <g className="sl-rays" opacity=".13" filter="url(#sl-soft)">
+          <path d="M822 186 520 0h70Z" fill="#ffd88a" /><path d="M822 186 700 0h46Z" fill="#ffd88a" />
+          <path d="M822 186 900 0h60Z" fill="#ffd88a" /><path d="M822 186 1080 0h70Z" fill="#ffd88a" />
+        </g>
+        <circle cx="822" cy="186" r="44" fill="#ffd57a" opacity=".55" filter="url(#sl-glow)" />
+        <circle className="sl-sun" cx="822" cy="186" r="31" fill="url(#sl-sun)" />
+        <g className="sl-birds" fill="none" stroke="#2a1612" strokeWidth="1.6" strokeLinecap="round" opacity=".55">
+          <path d="M676 112q6-6 12 0q6-6 12 0" /><path d="M708 98q4-4 8 0q4-4 8 0" /><path d="M650 128q4-4 8 0q4-4 8 0" />
+        </g>
+      </g>
+      <path d="M0 232C120 206 200 224 300 210S480 184 560 198 720 178 800 190 960 162 1100 174V380H0Z" fill="url(#sl-h1)" />
+      <path d="M0 232C120 206 200 224 300 210S480 184 560 198 720 178 800 190 960 162 1100 174" fill="none" stroke="url(#sl-rim)" strokeWidth="1.6" />
+      <ellipse className="sl-mist" cx="760" cy="228" rx="420" ry="20" fill="#ffd9a0" opacity=".28" filter="url(#sl-soft)" />
+      <path d="M0 252C110 234 210 252 330 238S520 216 640 234 840 208 940 222 1060 206 1100 210V380H0Z" fill="url(#sl-h2)" />
+      <path d="M0 252C110 234 210 252 330 238S520 216 640 234 840 208 940 222 1060 206 1100 210" fill="none" stroke="url(#sl-rim)" strokeWidth="1.3" opacity=".8" />
+      <ellipse className="sl-mist two" cx="560" cy="262" rx="520" ry="18" fill="#f6c48a" opacity=".2" filter="url(#sl-soft)" />
+      <path d="M0 274C140 254 250 278 380 264S600 246 720 268 940 242 1100 252V380H0Z" fill="url(#sl-h3)" />
+      <path d="M0 274C140 254 250 278 380 264S600 246 720 268 940 242 1100 252" fill="none" stroke="url(#sl-rim)" strokeWidth="1.1" opacity=".55" />
+      <path d="M0 302C160 278 300 312 460 294S720 302 860 286 1020 290 1100 282V380H0Z" fill="url(#sl-h4)" />
+      <path d="M0 302C160 278 300 312 460 294S720 302 860 286 1020 290 1100 282" fill="none" stroke="url(#sl-rim)" strokeWidth="1" opacity=".35" />
+      <path d="M0 332C180 308 330 348 520 326S800 342 960 320 1060 322 1100 316V380H0Z" fill="url(#sl-h5)" />
+      <rect width="1100" height="380" filter="url(#sl-grain)" opacity=".07" />
+    </svg>
   );
 }
 

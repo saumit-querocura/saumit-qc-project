@@ -1,109 +1,282 @@
-/* A static, lightweight landscape. Only the welcome uses these colours;
-   navigation, work lists and controls below keep their workspace tokens. */
+/* The Home welcome: an amber sun setting behind layered hills. Only the welcome uses these colours;
+   navigation, work lists and controls below keep their workspace tokens. The scene is SVG in Home.jsx. */
 :root .workspace-shell .content.home .home-hero.sunset-welcome {
   position: relative;
   isolation: isolate;
   overflow: hidden;
   display: block;
   margin: 0 0 clamp(16px, 2vw, 25px);
-  padding: clamp(19px, 4vw, 48px);
+  padding: clamp(20px, 4vw, 52px) clamp(20px, 4vw, 52px) clamp(22px, 3.6vw, 44px);
+  min-height: clamp(260px, 28vw, 360px);
   color: #fff9ee;
-  background: radial-gradient(ellipse at 75% 42%, #eb9a3d 0%, #a45626 23%, transparent 55%),
-    linear-gradient(125deg, #30201d 12%, #693c28 61%, #62603a 100%);
-  border: 1px solid #ffffff2b;
-  border-radius: var(--app-panel, 16px);
+  /* Shown for a moment before the scene paints, and behind it on very wide screens */
+  background: radial-gradient(ellipse at 75% 46%, #f2a24a 0%, #a8502a 24%, transparent 56%),
+    linear-gradient(180deg, #1b1220 0%, #4a2228 40%, #2a2a22 100%);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
+
+/* Edge to edge: the scene runs to the sides of the page and right up to the top bar, then melts into the page
+   below. Home sets its own padding so the scene can cancel it exactly at every size. */
+:root .workspace-shell .content.home { --home-pad-top: 28px; --home-pad-x: 42px; padding-top: var(--home-pad-top); padding-left: var(--home-pad-x); padding-right: var(--home-pad-x); }
+@media (max-width: 1100px) { :root .workspace-shell .content.home { --home-pad-top: 24px; --home-pad-x: 28px; } }
+@media (max-width: 760px) { :root .workspace-shell .content.home { --home-pad-top: 12px; --home-pad-x: 16px; } }
+:root .workspace-shell .content.home .home-hero.sunset-welcome {
+  --melt: clamp(34px, 4.5vw, 60px);
+  margin: calc(-1 * var(--home-pad-top)) calc(-1 * var(--home-pad-x)) calc(clamp(16px, 2vw, 25px) - var(--melt) * .55);
+  padding-left: calc(var(--home-pad-x) + clamp(0px, 1.2vw, 12px));
+  padding-right: calc(var(--home-pad-x) + clamp(0px, 1.2vw, 12px));
+  padding-top: calc(var(--home-pad-top) + clamp(12px, 2vw, 26px));
+  padding-bottom: calc(clamp(18px, 2.6vw, 32px) + var(--melt));
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - var(--melt)), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - var(--melt)), transparent);
+}
+/* The top bar takes the colour of the sky, so there is no seam above the scene */
+:root .workspace-shell .topbar.bare:not(.nb-topbar) {
+  background: #1b1220;
+  background-image: none;
+  border-bottom-color: transparent;
+  box-shadow: none;
+  color: #f6e9dc;
+}
+:root .workspace-shell .topbar.bare:not(.nb-topbar) :is(.workspace-location, .workspace-location b, .workspace-name, .icon-btn, .conn span) { color: #f6e9dc; }
+:root .workspace-shell .topbar.bare:not(.nb-topbar) .workspace-location svg { color: #ffc46a; }
+:root .workspace-shell .topbar.bare:not(.nb-topbar) :is(.search-trigger, .icon-btn, .ps-topbar) {
+  color: #f6e9dc;
+  background: rgba(255, 255, 255, .06);
+  border-color: rgba(255, 228, 190, .18);
+}
+:root .workspace-shell .topbar.bare:not(.nb-topbar) :is(.search-trigger, .icon-btn, .ps-topbar):hover { background: rgba(255, 255, 255, .11); }
+:root .workspace-shell .topbar.bare:not(.nb-topbar) .kbd { color: #f6e9dc; background: rgba(255, 255, 255, .08); border-color: rgba(255, 228, 190, .2); }
 .workspace-shell .home .home-hero.sunset-welcome > .sunset-landscape {
   position: absolute;
   inset: 0;
+  z-index: -2;
   width: 100%;
   height: 100%;
   pointer-events: none;
 }
+/* Legibility: the words sit on the darker left side of the sky */
 .workspace-shell .home .home-hero.sunset-welcome::after {
   content: "";
   position: absolute;
   inset: 0;
+  z-index: -1;
   pointer-events: none;
-  background: linear-gradient(90deg, #211713e8, #211713a1 36%, #21171300 77%),
-    linear-gradient(0deg, #161f1bd9, transparent 47%);
+  background: linear-gradient(90deg, rgba(22, 12, 16, .86), rgba(22, 12, 16, .52) 38%, rgba(22, 12, 16, 0) 72%),
+    linear-gradient(0deg, rgba(12, 18, 14, .8), transparent 44%);
 }
-.workspace-shell .home .home-hero.sunset-welcome .sunset-welcome-inner {
-  position: relative;
-  z-index: 1;
-}
+.workspace-shell .home .home-hero.sunset-welcome .sunset-welcome-inner { position: relative; z-index: 1; }
+
+/* Date chip */
 .workspace-shell .home .home-hero.sunset-welcome .welcome-meta {
   justify-content: flex-start;
   flex-direction: row;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px 12px;
-  margin: 0 0 clamp(14px, 2.5vw, 30px);
+  margin: 0 0 clamp(12px, 2vw, 22px);
 }
 .workspace-shell .home .home-hero.sunset-welcome .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
   color: #ffefd7;
   font-weight: 700;
-  letter-spacing: .065em;
+  letter-spacing: .06em;
+  background: rgba(30, 18, 16, .42);
+  border: 1px solid rgba(255, 220, 170, .2);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
+.sunset-chip-dot { width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 40% 40%, #fff6d6, #ffb84d); box-shadow: 0 0 10px #ffc25e; }
+
+/* Greeting */
 .workspace-shell .home .home-hero.sunset-welcome h1 {
+  margin: 0;
   color: #fffaf1;
-  font: 800 calc(clamp(1.8rem, 5vw, 3.6rem) * var(--fs, 1))/1.12 "Manrope", system-ui, sans-serif;
-  letter-spacing: -.045em;
+  font: 800 calc(clamp(2rem, 5vw, 3.7rem) * var(--fs, 1))/1.06 "Manrope", system-ui, sans-serif;
+  letter-spacing: -.05em;
   max-width: 14ch;
   text-wrap: balance;
+  text-shadow: 0 2px 24px rgba(20, 8, 4, .35);
 }
-.workspace-shell .home .home-hero.sunset-welcome .welcome-name { color: inherit; }
+.workspace-shell .home .home-hero.sunset-welcome .welcome-name {
+  color: #ffd27a;
+  background: linear-gradient(100deg, #fff0bf, #ffd06a 40%, #ffa24e 80%, #ff8a3d);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 18px rgba(255, 150, 60, .35));
+}
 .workspace-shell .home .home-hero.sunset-welcome :is(.lede, .home-calendar-note) {
-  color: #fff0d9;
+  color: #ffeedd;
   max-width: min(42ch, 78%);
+  margin-top: 10px;
+  font-size: calc(1.02rem * var(--fs, 1));
 }
+
+/* Quick actions: frosted glass tiles with a glowing icon */
 .sunset-shortcuts {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: clamp(19px, 3vw, 32px);
-  max-width: 620px;
+  gap: 10px;
+  margin-top: clamp(16px, 2.4vw, 26px);
+  max-width: 640px;
 }
 .sunset-shortcuts-label {
   grid-column: 1 / -1;
-  font-size: calc(.8rem * var(--fs, 1));
+  font-size: calc(.78rem * var(--fs, 1));
   font-weight: 700;
-  color: #fff0d9;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #ffe3bf;
   margin-block-end: 2px;
 }
 .sunset-shortcuts button {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  align-items: flex-start;
-  gap: 5px;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
   min-height: 64px;
-  padding: 8px 11px;
-  text-align: start;
+  padding: 14px 10px 12px;
+  text-align: center;
   overflow-wrap: anywhere;
-  font: 700 calc(.8rem * var(--fs, 1))/1.3 "Manrope", system-ui, sans-serif;
-  background: #1c2620;
+  font: 700 calc(.82rem * var(--fs, 1))/1.25 "Manrope", system-ui, sans-serif;
   color: #fffaf1;
-  border: 1px solid #887e66;
-  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .03)), rgba(24, 16, 14, .46);
+  border: 1px solid rgba(255, 228, 190, .2);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 14px 30px -20px rgba(0, 0, 0, .8);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
   cursor: pointer;
+  transition: transform .35s cubic-bezier(.16, 1, .3, 1), background-color .3s ease, border-color .3s ease, box-shadow .35s ease;
 }
-.sunset-shortcuts button:hover { background: #344334; }
+.sunset-shortcuts button:hover {
+  transform: translateY(-3px);
+  border-color: rgba(255, 214, 150, .5);
+  background-color: rgba(40, 26, 20, .58);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 20px 40px -22px rgba(255, 150, 60, .65);
+}
+.sunset-shortcuts button:active { transform: translateY(-1px) scale(.98); }
 .sunset-shortcuts button:focus-visible { outline: 2px solid #ffe181; outline-offset: 2px; }
-.sunset-shortcuts button svg { flex: none; color: #d8eeb0; }
-.sunset-shortcuts button:nth-of-type(3) svg { color: #ffe181; }
-.sunset-shortcuts button:nth-of-type(4) svg { color: #f4cde8; }
+.sunset-tile {
+  --tint: #7fe0a0;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: var(--tint);
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--tint) 30%, transparent), color-mix(in srgb, var(--tint) 8%, transparent) 70%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 45%, transparent), 0 0 18px -4px var(--tint);
+  transition: box-shadow .35s ease, transform .35s cubic-bezier(.16, 1, .3, 1);
+}
+.sunset-tile svg { flex: none; }
+.sunset-shortcuts button:nth-of-type(2) .sunset-tile { --tint: #ffc46a; }
+.sunset-shortcuts button:nth-of-type(3) .sunset-tile { --tint: #ffe08a; }
+.sunset-shortcuts button:nth-of-type(4) .sunset-tile { --tint: #f7a8cf; }
+.sunset-shortcuts button:hover .sunset-tile { transform: scale(1.06); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 70%, transparent), 0 0 26px -2px var(--tint); }
+
+/* Slow life in the scene: the sun breathes, the mist drifts, the birds glide */
+.sunset-landscape .sl-bloom { transform-origin: 822px 186px; animation: sl-breathe 9s ease-in-out infinite alternate; }
+.sunset-landscape .sl-sun { transform-origin: 822px 186px; animation: sl-sun 9s ease-in-out infinite alternate; }
+.sunset-landscape .sl-mist { animation: sl-drift 26s ease-in-out infinite alternate; }
+.sunset-landscape .sl-mist.two { animation-duration: 34s; animation-direction: alternate-reverse; }
+.sunset-landscape .sl-birds { animation: sl-birds 40s linear infinite; }
+@keyframes sl-breathe { from { opacity: .82; transform: scale(.97); } to { opacity: 1; transform: scale(1.04); } }
+@keyframes sl-sun { to { transform: scale(1.025); } }
+@keyframes sl-drift { from { transform: translateX(-30px); } to { transform: translateX(30px); } }
+@keyframes sl-birds { from { transform: translate(40px, 6px); } 50% { transform: translate(-30px, -4px); } to { transform: translate(-100px, 6px); opacity: 0; } }
+.sunset-landscape.still *, .sunset-still .sunset-landscape * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .sunset-landscape * { animation: none !important; } }
+:root[data-reduce-motion] .sunset-landscape * { animation: none !important; }
+
 .workspace-shell .home .home-task-more { margin-top: clamp(15px, 2vw, 24px); }
 .home-work-tools { margin-top: 16px; }
 .home-work-tools .home-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+
 @media (max-width: 675px) {
-  .sunset-landscape circle { transform: translate(190px, -14px); }
+  :root .workspace-shell .content.home .home-hero.sunset-welcome { min-height: 0; }
   .sunset-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* On a narrow card the sun rises into the free space at the top right */
+  .sunset-landscape .sl-light { transform: translate(215px, -78px); }
   .workspace-shell .home .home-hero.sunset-welcome::after {
-    background: linear-gradient(90deg, #211713e8, #21171368), linear-gradient(0deg, #161f1b, transparent 50%);
+    background: linear-gradient(90deg, rgba(22, 12, 16, .78), rgba(22, 12, 16, .3) 58%, rgba(22, 12, 16, 0) 82%), linear-gradient(0deg, rgba(12, 18, 14, .92), transparent 46%);
   }
+  .workspace-shell .home .home-hero.sunset-welcome :is(.lede, .home-calendar-note) { max-width: none; }
 }
 @media (forced-colors: active) {
   .sunset-welcome .sunset-landscape, .workspace-shell .home .home-hero.sunset-welcome::after { display: none; }
-  :root .workspace-shell .content.home .home-hero.sunset-welcome { border-color: CanvasText; }
+  :root .workspace-shell .content.home .home-hero.sunset-welcome { border: 1px solid CanvasText; -webkit-mask-image: none; mask-image: none; }
+  .sunset-shortcuts button { background: ButtonFace; color: ButtonText; border-color: ButtonText; }
+  .sunset-tile { box-shadow: none; background: none; color: ButtonText; }
+  .workspace-shell .home .home-hero.sunset-welcome .welcome-name { -webkit-text-fill-color: currentColor; background: none; }
 }
+:root[data-contrast] .workspace-shell .home .home-hero.sunset-welcome .welcome-name { -webkit-text-fill-color: #fff4da; background: none; }
+
+/* ---- The whole Home page carries on from the sunset: dusk below the hills, warm dark glass cards ---------------
+   Cards keep a tint of the team's accent colour, so every workspace theme still looks like itself. */
+:root .workspace-shell .content.home {
+  color-scheme: dark;
+  --bg: #120f0e;
+  --sunken: #17110f;
+  --surface: color-mix(in srgb, var(--accent) 9%, #1c1513);
+  --surface-2: color-mix(in srgb, var(--accent) 13%, #241b17);
+  --text: #f7ede1;
+  --ink: #ecdcc8;
+  --muted: #c9b6a2;
+  --line: rgba(255, 226, 190, .13);
+  --line-strong: rgba(255, 226, 190, .26);
+  --app-rule: rgba(255, 226, 190, .13);
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--text);
+  background:
+    radial-gradient(60% 40% at 78% 0%, rgba(255, 150, 60, .1), transparent 70%),
+    radial-gradient(50% 50% at 10% 70%, rgba(90, 140, 90, .1), transparent 70%),
+    radial-gradient(60% 45% at 90% 100%, rgba(170, 70, 60, .14), transparent 70%),
+    linear-gradient(180deg, #0f1612 0, #121512 22%, #171312 60%, #1b1220 100%);
+  background-attachment: local;
+}
+.workspace-shell .content.home :is(.soft-panel, .panel, .home-glance, .home-task-more, .home-today, .home-activity) {
+  background-color: color-mix(in srgb, var(--accent) 8%, rgba(30, 22, 19, .72));
+  background-image: linear-gradient(180deg, rgba(255, 236, 210, .05), rgba(255, 236, 210, 0) 40%);
+  border: 1px solid rgba(255, 226, 190, .13);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 220, .06), 0 24px 50px -34px rgba(0, 0, 0, .9);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: var(--text);
+}
+.workspace-shell .content.home :is(h2, h3, .soft-h h2, b, strong) { color: #fbf1e5; }
+.workspace-shell .content.home :is(.muted, .hint, .small, .sub, .soft-h .muted) { color: #c9b6a2; }
+.workspace-shell .content.home .focus-item { background: rgba(255, 240, 220, .03); border-color: rgba(255, 226, 190, .1); }
+.workspace-shell .content.home .focus-item:hover { background: rgba(255, 240, 220, .07); }
+.workspace-shell .content.home .focus-item.first {
+  background: linear-gradient(90deg, rgba(255, 180, 90, .16), rgba(255, 180, 90, .04));
+  border-color: rgba(255, 190, 110, .32);
+  box-shadow: inset 3px 0 0 #ffb547;
+}
+.workspace-shell .content.home .focus-title { color: #fbf1e5; }
+.workspace-shell .content.home .tag { background: rgba(255, 240, 220, .08); color: #f2e2cf; border-color: rgba(255, 226, 190, .14); }
+.workspace-shell .content.home .tag.warn { background: rgba(255, 180, 70, .16); color: #ffd79a; }
+.workspace-shell .content.home .tag.danger { background: rgba(255, 90, 70, .16); color: #ffb3a6; }
+.workspace-shell .content.home .prio-pill { background: rgba(255, 180, 70, .16); color: #ffd28a; }
+.workspace-shell .content.home :is(.btn, .btn.ghost) { color: #f7ede1; border-color: rgba(255, 226, 190, .2); background-color: rgba(255, 240, 220, .05); }
+.workspace-shell .content.home .btn:hover { background-color: rgba(255, 240, 220, .1); }
+.workspace-shell .content.home .btn.primary { color: #1a0c03; border: 0; background: linear-gradient(100deg, #ff7a45, #ffa24e 45%, #ffcf6a); }
+.workspace-shell .content.home :is(.input, input, textarea, select) { color: #f7ede1; background-color: rgba(255, 240, 220, .05); border-color: rgba(255, 226, 190, .18); }
+.workspace-shell .content.home :is(.input, input, textarea)::placeholder { color: #a8968a; }
+.workspace-shell .content.home a, .workspace-shell .content.home .link-btn, .workspace-shell .content.home .glance-link { color: #ffcf8a; }
+.workspace-shell .content.home .home-glance-links > * { border-color: rgba(255, 226, 190, .1); }
+.workspace-shell .content.home .progress, .workspace-shell .content.home progress { background: rgba(255, 240, 220, .08); }
+.workspace-shell .content.home .progress i { background: linear-gradient(90deg, #ff7a45, #ffb547, #ffd86a); }
