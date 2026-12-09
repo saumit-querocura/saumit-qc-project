@@ -149,12 +149,12 @@ export default function Home({ onQuickAdd, onEvent, foldlingsSuspended, theme })
               <span className="sunset-action-text" aria-hidden="true"><b>New task</b><small>Plan or hand out work</small></span>
               <svg className="sunset-go" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
             </button>
-            <button type="button" aria-label="Messages" onClick={() => setRoute({ view: 'messages' })}>
+            <button type="button" aria-label="Open messages" onClick={() => setRoute({ view: 'messages' })}>
               <span className="sunset-tile" aria-hidden="true"><Icon name="chat" size={20} /></span>
               <span className="sunset-action-text" aria-hidden="true"><b>Messages</b><small>Talk with your team</small></span>
               <svg className="sunset-go" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
             </button>
-            <button type="button" aria-label="Notebooks" onClick={() => setRoute({ view: 'notebooks' })}>
+            <button type="button" aria-label="Open notebooks" onClick={() => setRoute({ view: 'notebooks' })}>
               <span className="sunset-tile" aria-hidden="true"><Icon name="book" size={20} /></span>
               <span className="sunset-action-text" aria-hidden="true"><b>Notebooks</b><small>Notes, plans and how-tos</small></span>
               <svg className="sunset-go" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
