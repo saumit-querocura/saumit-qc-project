@@ -106,8 +106,10 @@ export default function Home({ onQuickAdd, onEvent, foldlingsSuspended, theme })
 
   const welcomeLogo = logoOf(team?.brand, theme === 'dark');
   const hour = new Date().getHours();
-  const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const sky = useSkyPhase();
+  const { phase: sky, pinned: skyPinned } = useSkyPhase();
+  // The greeting follows the clock; a pinned preview sky (?sky=…) brings its own greeting so the two always match
+  const greet = skyPinned ? { dawn: 'Good morning', day: 'Good afternoon', dusk: 'Good evening', night: 'Good evening' }[sky]
+    : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const n = moved.length;
   const activeTasks = [...upNext, ...later];
   const overdue = activeTasks.filter((t) => dueInfo(t)?.overdue).length;
@@ -343,7 +345,7 @@ function useSkyPhase() {
     document.documentElement.dataset.homeSky = phase;
     return () => { delete document.documentElement.dataset.homeSky; };
   }, [phase]);
-  return phase;
+  return { phase, pinned: !!pinned() };
 }
 
 /* Colours for each time of day: sky stops, light (sun or moon), five hill layers (top, bottom), rim light and mist. */
