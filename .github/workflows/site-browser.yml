@@ -55,7 +55,12 @@ jobs:
           }
           trap 'kill "${server_pid:-}" 2>/dev/null || true' EXIT
           start_server /tmp/agram-workspace-server.log
-          (cd client && npx playwright test tests/workspace-theme.spec.mjs tests/phone-workspace.spec.mjs tests/tour-guide.spec.mjs tests/task-attachments.spec.mjs tests/chat-wallpaper.spec.mjs --workers=1 --output=test-results/workspace-ui)
+          (cd client && npx playwright test tests/phone-workspace.spec.mjs tests/tour-guide.spec.mjs tests/task-attachments.spec.mjs tests/chat-wallpaper.spec.mjs --workers=1 --output=test-results/workspace-ui)
+          kill "$server_pid"
+          wait "$server_pid" || true
+          # The theme suite signs up many accounts of its own: a fresh server keeps it under the sign-up limit
+          start_server /tmp/agram-workspace-theme-server.log
+          (cd client && npx playwright test tests/workspace-theme.spec.mjs --workers=1 --output=test-results/workspace-theme)
           kill "$server_pid"
           wait "$server_pid" || true
           start_server /tmp/agram-workspace-settings-server.log
