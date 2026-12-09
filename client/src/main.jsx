@@ -46,6 +46,7 @@ import { StoreProvider } from './store.jsx';
 import App from './App.jsx';
 import ReminderAlarm from './components/ReminderAlarm.jsx';
 import StudentVerificationLayer from './components/StudentVerification.jsx';
+import { startAndroidTouches } from './android-notifications.js';
 
 createRoot(document.getElementById('root')).render(
   <StoreProvider>
@@ -60,3 +61,5 @@ startI18n();
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !window.qcDesktop) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
+
+startAndroidTouches();

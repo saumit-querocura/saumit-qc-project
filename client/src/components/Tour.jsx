@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { useStore } from '../store.jsx';
 import { appName } from '../brand.js';
 import { TourGuide } from './TourGuide.jsx';
+import { welcomePending } from './WelcomeQuestions.jsx';
 
 /** route: page to show first; target: what to light up (CSS selector); falls back to a centred card. */
 function buildSteps({ isAdmin, canManage, teams, app, team, callsOn = true }) {
@@ -30,7 +31,13 @@ export function AppTour() {
   const store = useStore();
   const { me, team, isAdmin, canManage, teams, setRoute, setOpenTaskId, loaded, callsOn } = store;
   const key = `qc.welcomed.${me.id}`;
-  const [i, setI] = useState(() => { try { return localStorage.getItem(key) ? -1 : 0; } catch { return -1; } });
+  const [i, setI] = useState(() => { try { return localStorage.getItem(key) || welcomePending(me.id) ? -1 : 0; } catch { return -1; } });
+  // New here: the welcome questions come first, then the tour starts
+  useEffect(() => {
+    const go = () => { try { if (!localStorage.getItem(key)) setI(0); } catch { /* ignore */ } };
+    window.addEventListener('agram:welcome-done', go);
+    return () => window.removeEventListener('agram:welcome-done', go);
+  }, [key]);
   const steps = useMemo(() => buildSteps({ isAdmin, canManage, teams: teams?.length || 1, app: appName(team.brand), team, callsOn: callsOn !== false }), [isAdmin, canManage, teams, team, callsOn]);
   const [rect, setRect] = useState(null);
   const [practice, setPractice] = useState('');

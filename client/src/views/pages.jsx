@@ -1,15 +1,15 @@
 import FoldlingDock from '../components/FoldlingDock.jsx';
-import { AmbientFilm } from '../components/HomeFilm.jsx';
 import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store.jsx';
-import { api, getServerUrl, setToken } from '../api.js';
+import { api, desktop, getServerUrl, setToken } from '../api.js';
 import { timeAgo, todayStr } from '../lib.js';
 import { Avatar, Icon, Modal, MoreMenu, Swatches } from '../components/ui.jsx';
 import { BackupSettings, NotificationSettings, UpdateSettings } from '../components/reliability.jsx';
 import ImportCsv from '../components/ImportCsv.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
-import { InviteModal } from '../components/Launch.jsx';
+import { InviteModal, APP_VERSION } from '../components/Launch.jsx';
+import { RINGTONES, previewRingtone, ringVolume, ringtone, setRingVolume, setRingtone } from '../ringtones.js';
 import { BulkOnboarding } from '../components/BulkOnboarding.jsx';
 import { EnterpriseBlueprint } from '../components/EnterpriseBlueprint.jsx';
 import { BrandingSettings, inviteFromUrl, inviteLink, parseInviteCode, TeamMark, TeamSettings, Wordmark } from '../components/Teams.jsx';
@@ -22,6 +22,7 @@ import ProductStatsSettings from '../components/ProductStats.jsx';
 import TaskWorkflowSettings from '../components/TaskWorkflowSettings.jsx';
 import { CallSettings, DeleteAccount, EmailSettings, MyData, StarterSettings } from '../components/Onboarding.jsx';
 import { getLang, languages, setLang } from '../i18n.js';
+import { ACCENTS } from '../accents.js';
 import { ACHIEVEMENTS, personalStats, setSound, soundOn, unlockedIds, chime } from '../achievements.js';
 import { SettingsPlans } from './Plans.jsx';
 import './settings-page.css';
@@ -280,7 +281,6 @@ function resizePhoto(file) {
 }
 
 // ---------------------------------------------------------------------------
-const ACCENTS = [['teal', '#087cc4', 'Agram'], ['violet', '#6b8050', 'Moss'], ['blue', '#2f7392', 'Blue'], ['coral', '#c65e4a', 'Coral'], ['amber', '#a77c33', 'Amber']];
 
 export function Achievements() {
   const { taskList, me, teamId, workspacePlan } = useStore();
@@ -329,6 +329,55 @@ export function Achievements() {
   );
 }
 
+/** Settings → Sounds & alarms: the ringtone for task alarms and reminders, and how loud it is. */
+function RingtoneSettings() {
+  const [tone, setTone] = useState(ringtone);
+  const [vol, setVol] = useState(ringVolume);
+  return (
+    <section className="panel">
+      <div className="panel-h"><h2 className="h3">Alarm ringtone</h2><span className="hint">Plays when a task alarm or reminder goes off</span></div>
+      <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
+        <div className="ringtone-grid" role="radiogroup" aria-label="Alarm ringtone">
+          {RINGTONES.map((r) => (
+            <button key={r.id} type="button" role="radio" aria-checked={tone === r.id} className={`ringtone ${tone === r.id ? 'on' : ''}`}
+              onClick={() => { setTone(r.id); setRingtone(r.id); previewRingtone(r.id, vol); }}>
+              <span className="ringtone-play" aria-hidden="true"><Icon name="play" size={13} /></span>
+              <span><b>{r.name}</b><small>{r.hint}</small></span>
+            </button>
+          ))}
+        </div>
+        <label className="field ringtone-volume">Volume
+          <input type="range" min="0.1" max="1" step="0.05" value={vol} aria-label="Alarm volume"
+            onChange={(e) => { const v = Number(e.target.value); setVol(v); setRingVolume(v); }}
+            onPointerUp={() => previewRingtone(tone, vol)} onKeyUp={(e) => ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) && previewRingtone(tone, vol)} />
+        </label>
+        <p className="hint" style={{ margin: 0 }}>Click a ringtone to hear it. Your choice is kept on this device.</p>
+      </div>
+    </section>
+  );
+}
+
+/** Settings → About Agram */
+function AboutAgram() {
+  const { me } = useStore();
+  const web = desktop ? `${getServerUrl()}` : '';
+  return (
+    <section className="panel about-agram">
+      <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
+        <div className="about-mark"><img src="./logo.png" alt="" width="44" height="44" /><div><b>Agram</b><span className="hint">Version {APP_VERSION} · A product of QueroCura</span></div></div>
+        <p style={{ margin: 0 }}>Agram is where your team hands out work, talks it through and keeps what was decided, in one app.</p>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn" onClick={() => { try { localStorage.setItem(`qc.seenVersion.${me.id}`, '1.5.0'); } catch { /* ignore */ } location.reload(); }}><Icon name="sparkle" size={14} /> See what’s new</button>
+          <button className="btn" onClick={() => { try { localStorage.removeItem(`qc.welcome-questions.${me.id}`); } catch { /* ignore */ } location.reload(); }}><Icon name="user" size={14} /> Set my preferences again</button>
+          <a className="btn" href={`${web}/home.html`} target="_blank" rel="noopener noreferrer"><Icon name="external" size={14} /> Agram website</a>
+          <a className="btn ghost" href={`${web}/privacy.html`} target="_blank" rel="noopener noreferrer">Privacy policy</a>
+          <a className="btn ghost" href={`${web}/terms.html`} target="_blank" rel="noopener noreferrer">Terms of service</a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function SettingsGroup({ id, title, description, icon, children }) {
   return <section className="settings-group" aria-labelledby={`settings-${id}`}>
     <header className="settings-group-header">
@@ -361,37 +410,56 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
   const personalSpace = team.kind === 'personal';
   const workspaceTitle = personalSpace ? 'Personal workspace' : 'Workspace';
   const enterpriseSetup = isAdmin && !personalSpace && workspacePlan?.plan === 'enterprise';
-  const groups = [
-    ['plan-details', 'Plans & access', 'tag'],
-    ...(enterpriseSetup ? [['enterprise-setup', 'Enterprise setup', 'team']] : []),
-    ['personal-settings', 'Personal', 'user'],
-    ['workspace-tools', workspaceTitle, 'team'],
-    ['account-security', 'Security', 'lock'],
-    ['data-devices', 'Data & devices', 'download'],
+  // One topic per tab, chosen from the menu on the left (remembered on this device)
+  const TABS = [
+    ['You', [
+      ['profile', 'Profile', 'user', 'Your name, photo and job title.'],
+      ['appearance', 'Appearance', 'sun', 'Light or dark, accent colour and language.'],
+      ['sounds', 'Sounds & alarms', 'bell', 'Alarm ringtone, reminder sounds and volume.'],
+      ['notifications', 'Notifications', 'inbox', 'What reaches your phone and computer, and when.'],
+      ['ease', 'Accessibility', 'expand', 'Text size, contrast, motion and a simpler layout.'],
+    ]],
+    [workspaceTitle, [
+      ['plans', 'Plans & access', 'tag', 'Your personal plan and the plan for this workspace.'],
+      ...(enterpriseSetup ? [['enterprise', 'Enterprise setup', 'team', 'Draft how your organisation will work in Agram.']] : []),
+      ...(personalSpace ? [] : [['team', 'Members & roles', 'team', 'Who is in the workspace and what they can do.']]),
+      ...(isAdmin && !personalSpace ? [['invite', 'Invite people', 'link', 'Invite link, invite message and the morning brief.']] : []),
+      ...(isAdmin && !personalSpace ? [['branding', 'Branding', 'sparkle', 'Your logo, colours, font and app name.']] : []),
+      ['labels', 'Labels & templates', 'tag', 'Labels for tasks, and saved task templates.'],
+      ['workflow', 'Task workflow', 'board', 'Statuses, starter projects and how tasks move.'],
+      ...(isAdmin ? [['calendar', 'Calendar & holidays', 'calendar', 'Working days and your holiday list.']] : []),
+      ['email', 'Email', 'inbox', 'Emails Agram sends you.'],
+      ...(callsOn !== false ? [['calls', 'Calls', 'phone', 'Call relay and today’s call time.']] : []),
+    ]],
+    ['Account', [
+      ['password', 'Password & sign-in', 'lock', 'Change your password, or sign out everywhere else.'],
+      ['security', 'Security', 'lock', 'Two-step sign-in, signed-in devices and security alerts.'],
+      ['data', 'Data & devices', 'download', 'Exports, imports, updates and your account.'],
+      ['about', 'About Agram', 'help', 'Version, what’s new and legal pages.'],
+    ]],
   ];
-  const jump = id => {
-    const heading = document.getElementById(`settings-${id}`);
-    heading?.focus({ preventScroll: true });
-    heading?.scrollIntoView({ block: 'start' });
-  };
+  const allTabs = TABS.flatMap(([, list]) => list);
+  const [tab, setTabState] = useState(() => { try { const t = localStorage.getItem('qc.settings.tab'); return allTabs.some(([id]) => id === t) ? t : 'profile'; } catch { return 'profile'; } });
+  const setTab = (id) => { setTabState(id); try { localStorage.setItem('qc.settings.tab', id); } catch { /* ignore */ } };
+  const active = allTabs.find(([id]) => id === tab) || allTabs[0];
+  const is = (id) => active[0] === id;
 
   return (
     <div className="content settings-page">
-      <div className="settings-layout">
-        <nav className="settings-index" aria-label="Settings sections">
-          <span className="settings-index-caption">On this page</span>
-          {groups.map(([id, label, icon]) => <button type="button" key={id} onClick={() => jump(id)}>
-            <Icon name={icon} size={16} /><span>{label}</span>
-          </button>)}
+      <div className="settings-layout tabbed">
+        <nav className="settings-index" aria-label="Settings">
+          {TABS.map(([caption, list]) => <div className="settings-index-group" key={caption}>
+            <span className="settings-index-caption">{caption}</span>
+            {list.map(([id, label, icon]) => <button type="button" key={id} className={active[0] === id ? 'on' : ''} aria-current={active[0] === id ? 'page' : undefined} onClick={() => setTab(id)}>
+              <Icon name={icon} size={16} /><span>{label}</span>
+            </button>)}
+          </div>)}
         </nav>
-        <div className="settings-grid">
-        <SettingsGroup id="plan-details" title="Plans & access" icon="tag" description="Manage your personal plan and the plan for this workspace.">
-          <SettingsPlans />
-        </SettingsGroup>
-        {enterpriseSetup && <SettingsGroup id="enterprise-setup" title="Enterprise onboarding" icon="team" description="Draft how your organisation will work in Agram.">
-          <EnterpriseBlueprint key={me.id + ':' + team.id} teamId={team.id} workspaceName={team.name} />
-        </SettingsGroup>}
-        <SettingsGroup id="personal-settings" title="Personal" icon="user" description="Make Agram work and feel the way you want.">
+        <div className="settings-grid" key={active[0]}>
+        <SettingsGroup id={active[0]} title={active[1]} icon={active[2]} description={active[3]}>
+        {is('plans') && <SettingsPlans />}
+        {is('enterprise') && <EnterpriseBlueprint key={me.id + ':' + team.id} teamId={team.id} workspaceName={team.name} />}
+        {is('profile') && <>
         <section className="panel">
           <div className="panel-h"><h2 className="h3" id="settings-profile" tabIndex={-1}>Your profile</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
@@ -420,8 +488,8 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
             <div><button className="btn primary" onClick={() => updateMe(profile).then(() => toast('Profile saved', 'success')).catch(() => {})}>Save profile</button></div>
           </div>
         </section>
-
-        <div id="settings-preferences" tabIndex={-1}><EaseSettings /></div>
+        </>}
+        {is('appearance') && <>
         <section className="panel">
           <div className="panel-h"><h2 className="h3">Appearance</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
@@ -436,11 +504,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
             </label>
             <div className="appearance-look">
               <div><b>{personalSpace ? 'Workspace colours' : 'Workspace look'}</b><span className="hint">{brandPreset(team.brand)?.name || 'Custom'}{!personalSpace && ' · Set by team admins'}</span></div>
-              {isAdmin && !personalSpace && workspacePlan?.capabilities?.workspace_branding !== false && <button type="button" className="btn sm" onClick={() => {
-                const target = document.getElementById('settings-branding');
-                target?.focus({ preventScroll: true });
-                target?.scrollIntoView({ block: 'start' });
-              }}>Change workspace look</button>}
+              {isAdmin && !personalSpace && workspacePlan?.capabilities?.workspace_branding !== false && <button type="button" className="btn sm" onClick={() => setTab('branding')}>Change workspace look</button>}
             </div>
             {!hasTeamPalette(team.brand) && <div className="field">Personal accent
               <div className="accent-row">
@@ -449,68 +513,22 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
                 ))}
               </div>
             </div>}
+          </div>
+        </section>
+        </>}
+        {is('sounds') && <>
+        <RingtoneSettings />
+        <section className="panel">
+          <div className="panel-h"><h2 className="h3">Other sounds</h2></div>
+          <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
             <label className="toggle-row"><input type="checkbox" defaultChecked={soundOn()} onChange={(e) => { setSound(e.target.checked); if (e.target.checked) chime(); }} /> Play a soft sound when I finish a task</label>
           </div>
         </section>
-
-        <NotificationSettings />
-        </SettingsGroup>
-
-        <SettingsGroup id="workspace-tools" title={workspaceTitle} icon="team"
-          description={personalSpace ? 'Labels, templates and working days for your private space.' : 'Tools and preferences for this workspace.'}>
-
-        <section className="panel">
-          <div className="panel-h"><h2 className="h3" id="settings-workspace" tabIndex={-1}>Labels</h2></div>
-          <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {labelList.map((l) => (
-                <span key={l.id} className="chip label" style={{ '--c': l.color, padding: '4px 6px 4px 10px' }}>{l.name}
-                  {canManage && <button className="icon-btn" style={{ width: 18, height: 18 }} onClick={async () => { if (await confirmDelete({ title: 'Delete this label?', what: l.name, removes: ['The label is taken off every task (the tasks stay)'], backupNote: false })) deleteLabel(l.id); }} aria-label={`Delete ${l.name}`}><Icon name="close" size={11} /></button>}
-                </span>
-              ))}
-              {!labelList.length && <span className="hint">No labels yet.</span>}
-            </div>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-              <input className="input sm" aria-label="New label" placeholder="New label" value={newLabel.name} onChange={(e) => setNewLabel({ ...newLabel, name: e.target.value })} />
-              <Swatches value={newLabel.color} onChange={(color) => setNewLabel({ ...newLabel, color })} />
-              <button className="btn sm" disabled={!newLabel.name.trim()} onClick={() => createLabel(newLabel.name.trim(), newLabel.color).then(() => setNewLabel({ ...newLabel, name: '' }))}>Add label</button>
-            </div>
-          </div>
-        </section>
-
-        {templateList.length > 0 && (
-          <section className="panel">
-            <div className="panel-h"><h2 className="h3">Templates</h2><span className="hint">{templateList.length} saved</span></div>
-            <div className="panel-b tpl-list">
-              {templateList.map((t) => (
-                <div key={t.id} className="tpl-row">
-                  <Icon name="copy" size={14} />
-                  <b>{t.name}</b>
-                  <span className="muted small">{[t.data?.checklist?.length && `${t.data.checklist.length} checklist items`, t.data?.subtasks?.length && `${t.data.subtasks.length} subtasks`].filter(Boolean).join(' · ')}</span>
-                  {(t.created_by === me.id || canManage) && (
-                    <button className="icon-btn" style={{ marginLeft: 'auto' }} title="Delete template" aria-label={`Delete template ${t.name}`}
-                      onClick={async () => { if (await confirmDelete({ title: 'Delete this template?', what: t.name, removes: ['Only the template. Tasks already made from it stay'], backupNote: false })) deleteTemplate(t.id).then(() => toast('Template deleted')).catch(() => {}); }}>
-                      <Icon name="trash" size={14} />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        <TeamSettings />
-        {isAdmin && team.kind !== 'personal' && (workspacePlan?.capabilities?.workspace_branding === false
-          ? <section className="panel"><div className="panel-h"><h2 className="h3">Workspace branding</h2></div><div className="panel-b">
-              <p className="hint">Editing your team’s logo and palette is part of Teams Pro, Business and Enterprise. Existing branding is preserved.</p>
-              <button className="btn sm" onClick={() => setRoute({ view:'plans' })}>See branding in plans</button>
-            </div></section>
-          : <BrandingSettings />)}
-        <TaskWorkflowSettings />
-        <StarterSettings />
-        <EmailSettings />
-        {callsOn !== false && <CallSettings />}
-
+        </>}
+        {is('notifications') && <NotificationSettings />}
+        {is('ease') && <div id="settings-preferences" tabIndex={-1}><EaseSettings /></div>}
+        {is('team') && <TeamSettings />}
+        {is('invite') && <>
         {isAdmin && team.kind !== 'personal' && (
           <section className="panel">
             <div className="panel-h"><h2 className="h3">Invites & morning brief</h2><span className="role-badge admin">admin</span></div>
@@ -531,14 +549,62 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
             </div>
           </section>
         )}
-
         {isAdmin && workspacePlan?.capabilities?.bulk_onboarding &&
           <BulkOnboarding key={team.id} teamId={team.id} teamName={team.name} />}
-        {isAdmin && <CalendarSettings />}
-
-        </SettingsGroup>
-
-        <SettingsGroup id="account-security" title="Account security" icon="lock" description="Manage passwords, sign-ins and account recovery.">
+        </>}
+        {is('branding') && <>
+        {isAdmin && team.kind !== 'personal' && (workspacePlan?.capabilities?.workspace_branding === false
+          ? <section className="panel"><div className="panel-h"><h2 className="h3">Workspace branding</h2></div><div className="panel-b">
+              <p className="hint">Editing your team’s logo and palette is part of Teams Pro, Business and Enterprise. Existing branding is preserved.</p>
+              <button className="btn sm" onClick={() => setRoute({ view:'plans' })}>See branding in plans</button>
+            </div></section>
+          : <BrandingSettings />)}
+        </>}
+        {is('labels') && <>
+        <section className="panel">
+          <div className="panel-h"><h2 className="h3" id="settings-workspace" tabIndex={-1}>Labels</h2></div>
+          <div className="panel-b" style={{ display: 'grid', gap: 12 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {labelList.map((l) => (
+                <span key={l.id} className="chip label" style={{ '--c': l.color, padding: '4px 6px 4px 10px' }}>{l.name}
+                  {canManage && <button className="icon-btn" style={{ width: 18, height: 18 }} onClick={async () => { if (await confirmDelete({ title: 'Delete this label?', what: l.name, removes: ['The label is taken off every task (the tasks stay)'], backupNote: false })) deleteLabel(l.id); }} aria-label={`Delete ${l.name}`}><Icon name="close" size={11} /></button>}
+                </span>
+              ))}
+              {!labelList.length && <span className="hint">No labels yet.</span>}
+            </div>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              <input className="input sm" aria-label="New label" placeholder="New label" value={newLabel.name} onChange={(e) => setNewLabel({ ...newLabel, name: e.target.value })} />
+              <Swatches value={newLabel.color} onChange={(color) => setNewLabel({ ...newLabel, color })} />
+              <button className="btn sm" disabled={!newLabel.name.trim()} onClick={() => createLabel(newLabel.name.trim(), newLabel.color).then(() => setNewLabel({ ...newLabel, name: '' }))}>Add label</button>
+            </div>
+          </div>
+        </section>
+        {templateList.length > 0 && (
+          <section className="panel">
+            <div className="panel-h"><h2 className="h3">Templates</h2><span className="hint">{templateList.length} saved</span></div>
+            <div className="panel-b tpl-list">
+              {templateList.map((t) => (
+                <div key={t.id} className="tpl-row">
+                  <Icon name="copy" size={14} />
+                  <b>{t.name}</b>
+                  <span className="muted small">{[t.data?.checklist?.length && `${t.data.checklist.length} checklist items`, t.data?.subtasks?.length && `${t.data.subtasks.length} subtasks`].filter(Boolean).join(' · ')}</span>
+                  {(t.created_by === me.id || canManage) && (
+                    <button className="icon-btn" style={{ marginLeft: 'auto' }} title="Delete template" aria-label={`Delete template ${t.name}`}
+                      onClick={async () => { if (await confirmDelete({ title: 'Delete this template?', what: t.name, removes: ['Only the template. Tasks already made from it stay'], backupNote: false })) deleteTemplate(t.id).then(() => toast('Template deleted')).catch(() => {}); }}>
+                      <Icon name="trash" size={14} />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+        </>}
+        {is('workflow') && <><TaskWorkflowSettings /><StarterSettings /></>}
+        {is('calendar') && <CalendarSettings />}
+        {is('email') && <EmailSettings />}
+        {is('calls') && <CallSettings />}
+        {is('password') && <>
         <section className="panel">
           <div className="panel-h"><h2 className="h3" id="settings-password" tabIndex={-1}>Change password</h2></div>
           <div className="panel-b" style={{ display: 'grid', gap: 14 }}>
@@ -552,12 +618,9 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
             </div>
           </div>
         </section>
-
-        <div id="settings-security" tabIndex={-1}><SecuritySettings /></div>
-        {isAdmin && <TeamSecurity />}
-        </SettingsGroup>
-
-        <SettingsGroup id="data-devices" title="Data & devices" icon="download" description="Find exports, data controls and connection settings.">
+        </>}
+        {is('security') && <><div id="settings-security" tabIndex={-1}><SecuritySettings /></div>{isAdmin && <TeamSecurity />}</>}
+        {is('data') && <>
         <MyData />
         <UpdateSettings />
         {isAdmin && <BackupSettings />}
@@ -575,8 +638,9 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
           </div>
         </section>
         <DeleteAccount />
+        </>}
+        {is('about') && <AboutAgram />}
         </SettingsGroup>
-
         </div>
       </div>
     </div>
@@ -740,7 +804,7 @@ export function Login() {
         <label className="field">Email<input className="input" type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></label>
         <label className="field">Password<input className="input" type="password" required minLength={mode === 'register' ? 8 : undefined} value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
         {mode === 'login' && <button type="button" className="link-btn" onClick={() => { setMode('forgot'); setErr(''); }}>Forgot password?</button>}
-        {mode === 'register' && !urlInvite && <label className="field">Invite link or code <span className="hint" style={{ fontWeight: 500 }}>(optional)</span><input className="input" value={f.invite_code} onChange={set('invite_code')} placeholder="If someone invited you, paste it here" /></label>}
+        {mode === 'register' && !urlInvite && <label className="field"><span>Invite link or code <span className="hint" style={{ fontWeight: 500 }}>(optional)</span></span><input className="input" value={f.invite_code} onChange={set('invite_code')} placeholder="If someone invited you, paste it here" /></label>}
         {err && <div className="error-text">{err}</div>}
         <button className="btn primary" style={{ justifyContent: 'center', padding: '11px' }} disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : invite ? `Create account & join` : 'Create account'}</button>
         {mode === 'register' && <span className="hint" style={{ textAlign: 'center', fontSize: 12 }}>By creating an account you agree to the <a href={`${getServerUrl()}/terms.html`} target="_blank" rel="noreferrer">Terms</a> and <a href={`${getServerUrl()}/privacy.html`} target="_blank" rel="noreferrer">Privacy policy</a>.</span>}
@@ -755,17 +819,23 @@ export function Login() {
   const brand = invite?.brand;
   return (
     <main className="auth">
-      <div className="auth-art">
-        <AmbientFilm />
+      <div className="auth-art auth-cinema">
+        <div className="auth-aurora" aria-hidden="true"><i /><i /><i /><i /></div>
+        <div className="auth-grain" aria-hidden="true" />
         <div className="auth-brand">
           {invite ? <TeamMark team={invite} size={40} /> : <img src="./logo.png" alt="" className="auth-logo" />}
           <div>{invite ? <><b>{invite.name}</b><small>{brand?.tagline || appName(brand)}</small></> : <Wordmark />}</div>
         </div>
         <div className="auth-intro">
           <h1>Bring everything<br /><em>into focus.</em></h1>
-          <p>Hand out work, talk it through and keep what was decided, in one app for your team. Nothing gets lost between chats, emails and spreadsheets.</p>
+          <p>One app where your team hands out work, talks it through and keeps what was decided.</p>
+          <ul className="auth-points">
+            <li><Icon name="checklist" size={18} /><span><b>Hand out work, and see it done</b>Owners, deadlines and reminders that people actually accept.</span></li>
+            <li><Icon name="chat" size={18} /><span><b>Talk where the work is</b>Team and group chats right beside the tasks.</span></li>
+            <li><Icon name="book" size={18} /><span><b>Keep what was decided</b>Notebooks for plans, notes and how-tos.</span></li>
+          </ul>
         </div>
-        <img className="auth-board" src="./site/img/board.webp?v=2180" alt="" />
+        <p className="auth-note"><span aria-hidden="true" /> Free during early access · English and हिन्दी · Your data stays private</p>
       </div>
       <div className="auth-form">
         <div className="auth-arrival">

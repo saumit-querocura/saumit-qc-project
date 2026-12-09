@@ -226,6 +226,7 @@ r.get('/conversations/:id/messages', (req, res) => {
   res.json(rows.reverse().map(messageOut));
 });
 
+export const MESSAGE_EFFECTS = ['confetti', 'fireworks', 'hearts', 'balloons', 'sparkles', 'rangoli'];
 function postMessage(c, userId, { kind = 'text', body = '', data = {}, clientKey = null, replyToId = null }) {
   if (clientKey) {
     const dup = db.prepare('SELECT * FROM messages WHERE client_key = ?').get(clientKey);
@@ -288,7 +289,9 @@ r.post('/conversations/:id/messages', (req, res) => {
     if (!Number.isSafeInteger(replyToId) || replyToId <= 0 || !db.prepare('SELECT 1 FROM messages WHERE id = ? AND conversation_id = ?').get(replyToId, c.id)) return bad(res, 'Reply target not found', 400);
   }
   const { m, out } = tx(() => {
-    const m = postMessage(c, req.user.id, { body, clientKey, replyToId });
+    // An optional send effect (confetti, fireworks…) that everyone in the chat sees when the message arrives
+    const effect = MESSAGE_EFFECTS.includes(req.body?.effect) ? req.body.effect : null;
+    const m = postMessage(c, req.user.id, { body, clientKey, replyToId, data: effect ? { effect } : {} });
     return { m, out: messageOut(m) };
   });
   res.status(201).json(out);

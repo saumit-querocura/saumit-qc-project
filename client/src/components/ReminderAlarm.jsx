@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { desktop } from '../api.js';
 import './reminder-alarm.css';
+import { PHRASE_GAP, playPhrase, ringVolume, ringtone } from '../ringtones.js';
 
-// Original, repeating four-note alarm. Stop all oscillators immediately by closing the context.
+// The alarm repeats the chosen ringtone (Settings → Sounds & alarms). Closing the context stops it at once.
 function useAlarmSound(key, muted) {
   const [blocked, setBlocked] = useState(false);
   const resume = useRef(null);
@@ -17,21 +18,11 @@ function useAlarmSound(key, muted) {
       clearTimeout(cutoff);
       if (ctx && ctx.state !== 'closed') ctx.close().catch(() => {});
     }
+    let round = 0;
+    const tone = ringtone();
     function phrase() {
       if (stopped || ctx?.state !== 'running') return;
-      const t = ctx.currentTime;
-      [659.25, 880, 1046.5, 880].forEach((freq, i) => {
-        const o = ctx.createOscillator(), gain = ctx.createGain();
-        const start = t + i * .28;
-        // Triangle carries more audible harmonics than the old soft sine chime.
-        // Keep each note below a quarter of full scale to avoid clipping.
-        o.type = 'triangle'; o.frequency.value = freq;
-        gain.gain.setValueAtTime(.0001, start);
-        gain.gain.exponentialRampToValueAtTime(.24, start + .035);
-        gain.gain.exponentialRampToValueAtTime(.0001, start + .24);
-        o.connect(gain).connect(ctx.destination);
-        o.start(start); o.stop(start + .26);
-      });
+      playPhrase(ctx, tone, ringVolume(), round++);
     }
     try {
       const Audio = window.AudioContext || window.webkitAudioContext;
@@ -39,7 +30,7 @@ function useAlarmSound(key, muted) {
       ctx = new Audio();
       const begin = () => {
         if (stopped || interval || ctx.state !== 'running') return;
-        setBlocked(false); phrase(); interval = setInterval(phrase, 2600);
+        setBlocked(false); phrase(); interval = setInterval(phrase, (PHRASE_GAP[tone] || 2.6) * 1000);
         cutoff = setTimeout(stop, 120_000); // bounded sound; the alarm remains visible until action
       };
       resume.current = () => { if (!stopped) ctx.resume().then(begin).catch(() => setBlocked(true)); };

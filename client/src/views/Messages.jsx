@@ -18,6 +18,8 @@ import { useThreadUnread } from './ThreadUnread.jsx';
 import { messageSource } from '../components/MessageSource.jsx';
 import { readMessage, requestForMe } from '../smart-intent.js';
 import { similarTasks } from '../smart-find.js';
+import { EFFECTS, effectFor, playEffect } from '../components/message-effects.js';
+import { haptic } from '../android-notifications.js';
 import { teamReferenceDate } from '../smart-schedule.js';
 import ChatHistorySearch from './ChatHistorySearch.jsx';
 import './messages.css';
@@ -226,6 +228,8 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
   const [more, setMore] = useState(true);
   const [pending, setPending] = useState([]); // { key, body, file, progress, error, queued }
   const [replying, setReplying] = useState(() => draft()?.reply || null);
+  const [sendEffect, setSendEffect] = useState(null); // confetti, fireworks… for the next message
+  const [effectMenu, setEffectMenu] = useState(false);
   // Messages written offline: shown as waiting, sent when the connection is back
   useEffect(() => {
     outboxItems(teamId).then((l) => setPending((p) => [...p, ...l.filter((x) => x.kind === 'message' && x.ref === c.id && !p.some((y) => y.key === x.key)).map((x) => ({ key: x.key, body: x.body.body, reply_to_id: x.body.reply_to_id, queued: true }))])).catch(() => {});
@@ -313,6 +317,8 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
     if (payload?.conversation_id !== c.id) return;
     if (type === 'message:new') {
       setMsgs((m) => mergeMessages([payload], m));
+      // Someone else's message with an effect (picked, or asked for by its words) plays here too
+      if (payload.user_id !== me.id && payload.kind === 'text') { const fx = payload.data?.effect || effectFor(payload.body); if (fx) playEffect(fx); }
       if (document.hasFocus()) markChatRead(c.id, payload.id);
     }
     if (type === 'message:updated') setMsgs((m) => m?.map((x) => (x.id === payload.id ? payload : x.reply_to_id === payload.id ? { ...x, reply: { id: payload.id, user_id: payload.user_id, kind: payload.kind, body: payload.body } } : x)));
@@ -450,20 +456,23 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
   };
 
   // Sending: shown at once, retried safely (the server ignores duplicates of the same key)
-  const sendText = async (body, key = newKey(), replyToId = null) => {
-    setPending((p) => [...p.filter((x) => x.key !== key), { key, body, reply_to_id: replyToId }]);
+  const sendText = async (body, key = newKey(), replyToId = null, effect = null) => {
+    setPending((p) => [...p.filter((x) => x.key !== key), { key, body, reply_to_id: replyToId, effect }]);
     atBottom.current = true;
     setAwayFromLatest(false);
     try {
-      const m = await api(`/conversations/${c.id}/messages`, { method: 'POST', body: { body, client_key: key, reply_to_id: replyToId } });
+      const m = await api(`/conversations/${c.id}/messages`, { method: 'POST', body: { body, client_key: key, reply_to_id: replyToId, ...(effect ? { effect } : {}) } });
       if (!Number.isSafeInteger(m?.id) || m.conversation_id !== c.id) throw new Error('Could not confirm delivery');
+      const fx = m.data?.effect || effectFor(body);
+      if (fx) playEffect(fx);
+      haptic();
       setMsgs((list) => mergeMessages([m], list));
       setPending((p) => p.filter((x) => x.key !== key));
       setFlag(me.id, 'sentMessage');
     } catch (e) {
       if (isNetworkError(e)) {
         try {
-          await queue({ key, team: teamId, method: 'POST', path: `/conversations/${c.id}/messages`, body: { body, client_key: key, reply_to_id: replyToId }, kind: 'message', ref: c.id, label: 'message' });
+          await queue({ key, team: teamId, method: 'POST', path: `/conversations/${c.id}/messages`, body: { body, client_key: key, reply_to_id: replyToId, ...(effect ? { effect } : {}) }, kind: 'message', ref: c.id, label: 'message' });
           setPending(p => p.map(x => x.key === key ? { ...x, queued: true, error: null } : x));
           savedOffline();
           return;
@@ -504,7 +513,9 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
       endEdit();
       return;
     } else {
-      sendText(body, newKey(), replying?.id);
+      sendText(body, newKey(), replying?.id, sendEffect);
+      setSendEffect(null);
+      setEffectMenu(false);
       saveDraft('', null);
     }
     setAwayFromLatest(false);
@@ -617,7 +628,7 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
               {p.file ? <span className="file-chip"><Icon name="file" size={14} /> {p.file.name} · {p.error ? '' : `${Math.round((p.progress || 0) * 100)}%`}</span> : p.body}
               {!p.file && !p.queued && !p.error && <span className="msg-queued" role="status">Sending…</span>}
               {p.queued && <span className="msg-queued">⏳ Will send when you're back online</span>}
-              {p.error && <span className="msg-err">{p.error} {p.body && <button onClick={() => sendText(p.body, p.key, p.reply_to_id)}>Retry</button>} <button onClick={() => setPending((x) => x.filter((y) => y.key !== p.key))}>Dismiss</button></span>}
+              {p.error && <span className="msg-err">{p.error} {p.body && <button onClick={() => sendText(p.body, p.key, p.reply_to_id, p.effect)}>Retry</button>} <button onClick={() => setPending((x) => x.filter((y) => y.key !== p.key))}>Dismiss</button></span>}
             </div>
           </div>
         ))}
@@ -655,7 +666,19 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
               else if (e.key === 'Escape' && replying) changeReply(null);
             }} />
           <VoiceButton className="ct-input-tool" label="Say your message" onText={(t) => voiceAppend.current?.(t)} />
-          <button className="btn primary send-btn" disabled={savingEdit || !text.trim() || text.trim().length > MAX_MESSAGE_LENGTH} onClick={submit} title="Send message" aria-label="Send"><Icon name="send" size={16} /></button>
+          {!editing && <div className="fx-wrap">
+            <button type="button" className={`icon-btn ct-input-tool fx-btn ${sendEffect ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={effectMenu}
+              title={sendEffect ? `Sending with ${EFFECTS.find((e) => e.id === sendEffect)?.label}` : 'Send with an effect'} aria-label="Send with an effect"
+              onClick={() => setEffectMenu((o) => !o)}>{sendEffect ? EFFECTS.find((e) => e.id === sendEffect)?.icon : '✨'}</button>
+            {effectMenu && <div className="fx-menu" role="menu" aria-label="Message effects">
+              {EFFECTS.map((e) => <button key={e.id} type="button" role="menuitemradio" aria-checked={sendEffect === e.id}
+                className={sendEffect === e.id ? 'on' : ''}
+                onClick={() => { setSendEffect(sendEffect === e.id ? null : e.id); setEffectMenu(false); playEffect(e.id); composer.current?.focus(); }}>
+                <span aria-hidden="true">{e.icon}</span>{e.label}</button>)}
+              {sendEffect && <button type="button" className="fx-none" onClick={() => { setSendEffect(null); setEffectMenu(false); }}>No effect</button>}
+            </div>}
+          </div>}
+          <button className={`btn primary send-btn ${sendEffect ? 'with-fx' : ''}`} disabled={savingEdit || !text.trim() || text.trim().length > MAX_MESSAGE_LENGTH} onClick={submit} title={sendEffect ? `Send with ${EFFECTS.find((e) => e.id === sendEffect)?.label}` : 'Send message'} aria-label="Send"><Icon name="send" size={16} /></button>
         </div>
       </footer>
       {threadRoot != null && <ChatThreadPanel key={threadRoot} rootId={threadRoot} conversationId={c.id} teamId={teamId}
@@ -753,6 +776,8 @@ function MessageRow({ suggestion, highlighted, originalInView, onJumpReply, m, g
         {(threadCount > 0 || threadUnread > 0) && <button className={`thread-count ${threadUnread ? 'has-unread' : ''}`} type="button" onClick={onOpenThread} aria-haspopup="dialog">
           <Icon name="chat" size={14} /> {threadCount} {threadCount === 1 ? 'thread reply' : 'thread replies'}{threadUnread > 0 && <span className="thread-unread-pill">{threadUnread} unread</span>}
         </button>}
+        {m.data?.effect && EFFECTS.some((e) => e.id === m.data.effect) && <button type="button" className="fx-replay" onClick={() => playEffect(m.data.effect)} title="Play the effect again">
+          {EFFECTS.find((e) => e.id === m.data.effect).icon} Replay</button>}
         {seen && <span className="seen">{seen}</span>}
         {suggestion && <button type="button" className="msg-suggest" onClick={onTask} title={`Add “${suggestion.title}” as your task`}>
           <Icon name="checklist" size={13} /> Add as task <span>· {suggestion.when}</span></button>}

@@ -29,6 +29,7 @@ import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx
 import { inviteFromUrl, TeamGate, TeamSwitcher } from './components/Teams.jsx';
 import { HelpCentre, PageTip } from './components/Onboarding.jsx';
 import { hasTeamPalette, logoOf, useDark, useTeamBrand } from './brand.js';
+import WelcomeQuestions from './components/WelcomeQuestions.jsx';
 
 // Screens used less often load when first opened, keeping the first start quick. They are fetched in the
 // background once Agram is idle, so the offline copy (service worker) still has every screen.
@@ -292,6 +293,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       {projectModal && <ProjectModal project={projectModal.id ? projectModal : null} onClose={() => setProjectModal(null)} />}
       {shortcuts && <ShortcutsSheet onClose={() => setShortcuts(false)} />}
       {help && <HelpCentre onClose={() => setHelp(false)} onShortcuts={() => { setHelp(false); setShortcuts(true); }} onTour={() => { setHelp(false); window.dispatchEvent(new Event('qc:tour')); }} />}
+      <WelcomeQuestions theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />
       <AppTour />
       <WhatsNew />
       <TabBar onNewTask={() => openQuickAdd(scopePreset(route, me))} onNewEvent={() => openEvent()} />

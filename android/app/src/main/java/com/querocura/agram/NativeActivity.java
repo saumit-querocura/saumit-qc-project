@@ -8,7 +8,20 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.content.ContentValues;
+import android.graphics.Color;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.view.HapticFeedbackConstants;
+import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.webkit.WebResourceError;
+import android.widget.Toast;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
 import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -60,6 +73,7 @@ public final class NativeActivity extends ComponentActivity {
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER); // no stretchy glow past the ends of a page
         // Draw our own backdrop behind the transparent system bars on edge-to-edge Android.
         // Inset the container, not the web document, so the keyboard resizes the actual viewport.
         FrameLayout shell = new FrameLayout(this);
@@ -117,6 +131,12 @@ public final class NativeActivity extends ComponentActivity {
                 }
                 return true;
             }
+
+            // No connection or the server can't be reached: a calm Agram page that retries by itself
+            @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (!request.isForMainFrame() || !firstParty(request.getUrl())) return;
+                view.loadDataWithBaseURL(null, offlinePage(), "text/html", "utf-8", null);
+            }
         });
         WebViewCompat.addWebMessageListener(web, "AgramAndroid", Collections.singleton(ORIGIN),
             (view, message, origin, mainFrame, reply) -> {
@@ -164,6 +184,17 @@ public final class NativeActivity extends ComponentActivity {
                                 send(reply, id, "granted", "");
                             } else send(reply, id, "default", "");
                             break;
+                        case "haptic":
+                            web.performHapticFeedback(Build.VERSION.SDK_INT >= 30 && "success".equals(data.optString("value"))
+                                ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.CLOCK_TICK);
+                            break;
+                        case "bars":
+                            String color = data.optString("value");
+                            if (color.matches("#[0-9a-fA-F]{6}")) tintBars(Color.parseColor(color));
+                            break;
+                        case "save":
+                            saveDownload(data.optString("name"), data.optString("mime"), data.optString("value"));
+                            break;
                         case "clear":
                             requestEpoch++;
                             getSharedPreferences("agram-notifications", MODE_PRIVATE).edit().remove("binding").remove("key").apply();
@@ -176,6 +207,59 @@ public final class NativeActivity extends ComponentActivity {
         setContentView(shell);
         shell.requestApplyInsets();
         open(getIntent());
+    }
+
+    /** Status and navigation bars take the app's own background, with icons that stay readable on it. */
+    private void tintBars(int color) {
+        getWindow().setStatusBarColor(color);
+        getWindow().setNavigationBarColor(color);
+        boolean light = (Color.red(color) * 299 + Color.green(color) * 587 + Color.blue(color) * 114) / 1000 > 150;
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController bars = getWindow().getInsetsController();
+            if (bars != null) {
+                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                bars.setSystemBarsAppearance(light ? mask : 0, mask);
+            }
+        }
+        if (web != null && web.getParent() instanceof View) ((View) web.getParent()).setBackgroundColor(color);
+    }
+
+    /** Save a file the app hands over (attachments, exports) to the phone's Downloads folder. */
+    private void saveDownload(String name, String mime, String base64) {
+        if (name == null || name.isEmpty() || base64 == null || base64.length() > 28_000_000) return;
+        String safe = name.replaceAll("[\\\\/:*?\"<>|]+", "_");
+        if (safe.length() > 120) safe = safe.substring(0, 120);
+        String type = mime != null && mime.matches("[\\w.+-]+/[\\w.+-]+") ? mime : "application/octet-stream";
+        try {
+            byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Downloads.DISPLAY_NAME, safe);
+                values.put(MediaStore.Downloads.MIME_TYPE, type);
+                Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) throw new IllegalStateException("no uri");
+                try (OutputStream out = getContentResolver().openOutputStream(uri)) { out.write(bytes); }
+            } else {
+                File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                if (dir == null) throw new IllegalStateException("no storage");
+                try (FileOutputStream out = new FileOutputStream(new File(dir, safe))) { out.write(bytes); }
+            }
+            Toast.makeText(this, "Saved to Downloads: " + safe, Toast.LENGTH_SHORT).show();
+            web.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        } catch (Exception ex) {
+            Toast.makeText(this, "Couldn't save " + safe, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private static String offlinePage() {
+        return "<!doctype html><html><head><meta name=viewport content='width=device-width,initial-scale=1'><style>"
+            + "html,body{margin:0;height:100%;background:#07060a;color:#f7f3ec;font-family:system-ui,sans-serif}"
+            + "body{display:grid;place-items:center;text-align:center;padding:24px;box-sizing:border-box;"
+            + "background:radial-gradient(60% 40% at 20% 10%,rgba(255,61,61,.35),transparent 70%),radial-gradient(60% 40% at 80% 10%,rgba(56,210,122,.3),transparent 70%),radial-gradient(70% 40% at 50% 0%,rgba(255,138,31,.35),transparent 70%),#07060a}"
+            + "h1{font-size:26px;margin:0 0 8px}p{margin:0 0 22px;color:#cfc6b8;line-height:1.5}"
+            + "a{display:inline-block;padding:13px 22px;border-radius:10px;background:#f7f3ec;color:#0b0a0f;font-weight:700;text-decoration:none}"
+            + "</style></head><body><div><h1>You're offline</h1><p>Agram will open again as soon as you're back online.</p>"
+            + "<a href='" + APP + "'>Try again</a></div><script>addEventListener('online',function(){location.href='" + APP + "'})</script></body></html>";
     }
 
     @Override protected void onResume() { super.onResume(); visible = true; }

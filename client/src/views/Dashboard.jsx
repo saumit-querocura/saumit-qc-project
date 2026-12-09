@@ -8,6 +8,8 @@ import { describeActivity } from '../components/TaskDrawer.jsx';
 import { Avatar, Icon, PriorityBadge } from '../components/ui.jsx';
 import WorkloadCapacity from '../components/WorkloadCapacity.jsx';
 import PersonalInsights from '../components/PersonalInsights.jsx';
+import InsightsMore from './InsightsMore.jsx';
+
 
 export default function Dashboard({ onQuickAdd }) {
   const { api, me, users, tasks, projects, setOpenTaskId, setRoute, activity, loadActivity, subscribe, workspacePlan } = useStore();
@@ -40,6 +42,8 @@ export default function Dashboard({ onQuickAdd }) {
         <Tile label="Overdue" value={d.overdue.length} sub={d.overdue.length ? 'Needs attention' : 'All on track'} color={d.overdue.length ? 'var(--coral)' : undefined} onClick={() => setRoute({ view: 'all' })} />
         <Tile label="Completed (14 days)" value={d.trend.reduce((a, x) => a + x.completed, 0)} sub={`${d.trend.reduce((a, x) => a + x.created, 0)} created`} />
       </div>
+
+      <InsightsMore taskList={Object.values(tasks)} users={users} projects={projects} onOpenTask={setOpenTaskId} onOpenProject={(id) => setRoute({ view: 'project', id })} />
 
       <div className="grid-2">
         <div className="panel">

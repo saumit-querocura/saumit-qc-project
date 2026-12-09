@@ -16,6 +16,14 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.24.0': [
+    ['sparkle', 'Message effects: send with confetti, fireworks, hearts, balloons, sparkles or a rangoli, and words like “congratulations” or “happy Diwali” bring their own'],
+    ['chat', 'Messages look richer, and the team board’s columns now fit their cards'],
+    ['settings', 'Settings has a menu on the left with a tab for each topic, including Sounds & alarms with seven ringtones'],
+    ['activity', 'Insights now say what stands out: on-time delivery, how long tasks take, who is overloaded, what is stuck and how each project is doing'],
+    ['user', 'New here? A few quick questions set your name, look, alarm sound and language (skip any time)'],
+    ['download', 'Android app: files save to Downloads, the status bar matches light or dark mode, and a calm screen shows when you’re offline'],
+  ],
   '2.23.0': [
     ['check', 'Tidier everywhere: board columns line up, every page header is the same height, and row buttons appear when you point at a row'],
     ['sparkle', 'The voice assistant is paused for now while we make it better. Voice typing in chats and Add anything still works'],
