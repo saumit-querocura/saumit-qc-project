@@ -212,7 +212,7 @@ jobs:
           Get-ChildItem out | Format-Table Name, Length
           if ($env:XF_PUBLISH -eq 'always') { Write-Host "Published release v$env:XF_VERSION: https://github.com/$env:GITHUB_REPOSITORY/releases/tag/v$env:XF_VERSION" }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Agram-Windows
           path: out/*
@@ -284,7 +284,7 @@ jobs:
             }
             Write-Host "Declared microphone and camera in $($f.Name)"
           }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Agram-Microsoft-Store
           path: desktop/release/Agram-Store-*.appx
