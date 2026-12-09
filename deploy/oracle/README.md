@@ -1,5 +1,7 @@
 # Agram's call relay on Oracle Cloud (Always Free)
 
+> The simpler choice is Cloudflare's relay (1,000 GB a month free, nothing to run): see `store/SETUP.md` §2. Use this when you want 10 TB a month and Oracle has free servers available.
+
 Most calls go directly between people. The rest go through a **relay** (TURN): calls from strict office firewalls, some mobile networks, and hotel Wi-Fi. This folder builds that relay on Oracle Cloud's **Always Free** tier:
 
 | | Always Free allowance | This relay uses |

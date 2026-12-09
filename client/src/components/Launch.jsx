@@ -16,6 +16,9 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.21.1': [
+    ['phone', 'Call relay through Cloudflare: calls connect from strict office and mobile networks, and daily call time follows Cloudflare’s free monthly traffic'],
+  ],
   '2.21.0': [
     ['phone', 'Calls connect from strict office and mobile networks through Agram’s own call relay'],
     ['clock', 'Daily call time: everyone gets a fair share of voice and video minutes each day, shown in Settings → Calls. A call shows the minutes left near the end, and times reset at midnight'],
