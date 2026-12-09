@@ -27,7 +27,7 @@ jobs:
     if: vars.AWS_DEPLOY_ROLE_ARN != ''
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -49,7 +49,7 @@ jobs:
     runs-on: ubuntu-24.04-arm   # the AWS server is ARM (Graviton); build the image natively
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Show the identity GitHub presents to AWS (names only, not the token)
         run: |
