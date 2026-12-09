@@ -7,7 +7,10 @@
   display: block;
   margin: 0 0 clamp(16px, 2vw, 25px);
   padding: clamp(20px, 4vw, 52px) clamp(20px, 4vw, 52px) clamp(22px, 3.6vw, 44px);
-  min-height: clamp(260px, 28vw, 360px);
+  /* Tall enough to feel like a view, short enough that the top task still shows on the first screen */
+  min-height: clamp(400px, calc(100vh - 380px), 600px);
+  display: flex;
+  flex-direction: column;
   color: #fff9ee;
   /* Shown for a moment before the scene paints, and behind it on very wide screens */
   background: radial-gradient(ellipse at 75% 46%, #f2a24a 0%, #a8502a 24%, transparent 56%),
@@ -34,7 +37,7 @@
 }
 /* The top bar takes the colour of the sky, so there is no seam above the scene */
 :root .workspace-shell .topbar.bare:not(.nb-topbar) {
-  background: #1b1220;
+  background: var(--sky-top);
   background-image: none;
   border-bottom-color: transparent;
   box-shadow: none;
@@ -64,10 +67,10 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(90deg, rgba(22, 12, 16, .86), rgba(22, 12, 16, .52) 38%, rgba(22, 12, 16, 0) 72%),
-    linear-gradient(0deg, rgba(12, 18, 14, .8), transparent 44%);
+  background: linear-gradient(90deg, rgb(var(--sky-shade) / .86), rgb(var(--sky-shade) / .5) 38%, rgb(var(--sky-shade) / 0) 72%),
+    linear-gradient(0deg, rgb(var(--ground-rgb) / .8), transparent 44%);
 }
-.workspace-shell .home .home-hero.sunset-welcome .sunset-welcome-inner { position: relative; z-index: 1; }
+.workspace-shell .home .home-hero.sunset-welcome .sunset-welcome-inner { position: relative; z-index: 1; margin-top: auto; }
 
 /* Date chip */
 .workspace-shell .home .home-hero.sunset-welcome .welcome-meta {
@@ -121,72 +124,118 @@
   font-size: calc(1.02rem * var(--fs, 1));
 }
 
-/* Quick actions: frosted glass tiles with a glowing icon */
+/* Quick actions: frosted glass cards: a glowing icon, a title and a hint, an edge that lights up on hover */
 .sunset-shortcuts {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: clamp(16px, 2.4vw, 26px);
-  max-width: 640px;
+  gap: 12px;
+  margin-top: clamp(18px, 2.6vw, 30px);
+  max-width: 1040px;
 }
 .sunset-shortcuts-label {
   grid-column: 1 / -1;
-  font-size: calc(.78rem * var(--fs, 1));
+  font-size: calc(.76rem * var(--fs, 1));
   font-weight: 700;
-  letter-spacing: .08em;
+  letter-spacing: .1em;
   text-transform: uppercase;
-  color: #ffe3bf;
+  color: #ffe9cf;
+  opacity: .9;
   margin-block-end: 2px;
 }
 .sunset-shortcuts button {
+  --tint: #7fe0a0;
   position: relative;
   isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   min-width: 0;
   min-height: 64px;
-  padding: 14px 10px 12px;
-  text-align: center;
-  overflow-wrap: anywhere;
-  font: 700 calc(.82rem * var(--fs, 1))/1.25 "Manrope", system-ui, sans-serif;
+  padding: 16px 16px;
+  text-align: start;
   color: #fffaf1;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .03)), rgba(24, 16, 14, .46);
-  border: 1px solid rgba(255, 228, 190, .2);
-  border-radius: 14px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 14px 30px -20px rgba(0, 0, 0, .8);
-  -webkit-backdrop-filter: blur(14px) saturate(1.3);
-  backdrop-filter: blur(14px) saturate(1.3);
+  background: linear-gradient(150deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .04) 45%, rgba(255, 255, 255, .02)), rgba(18, 12, 14, .42);
+  border: 1px solid rgba(255, 236, 210, .18);
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 18px 36px -22px rgba(0, 0, 0, .85);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
   cursor: pointer;
-  transition: transform .35s cubic-bezier(.16, 1, .3, 1), background-color .3s ease, border-color .3s ease, box-shadow .35s ease;
+  transition: transform .45s cubic-bezier(.16, 1, .3, 1), border-color .3s ease, box-shadow .45s ease, background-color .3s ease;
+}
+/* An edge of the button's own colour that fades in on hover */
+.sunset-shortcuts button::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(135deg, var(--tint), transparent 45%, color-mix(in srgb, var(--tint) 60%, white));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: 0; transition: opacity .4s ease;
+}
+/* A sheen that passes across on hover */
+.sunset-shortcuts button::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .16) 48%, transparent 66%);
+  transform: translateX(-120%); transition: transform .9s cubic-bezier(.16, 1, .3, 1);
 }
 .sunset-shortcuts button:hover {
-  transform: translateY(-3px);
-  border-color: rgba(255, 214, 150, .5);
-  background-color: rgba(40, 26, 20, .58);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 20px 40px -22px rgba(255, 150, 60, .65);
+  transform: translateY(-4px);
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 26px 46px -24px color-mix(in srgb, var(--tint) 70%, black);
 }
-.sunset-shortcuts button:active { transform: translateY(-1px) scale(.98); }
-.sunset-shortcuts button:focus-visible { outline: 2px solid #ffe181; outline-offset: 2px; }
+.sunset-shortcuts button:hover::before { opacity: 1; }
+.sunset-shortcuts button:hover::after { transform: translateX(120%); }
+.sunset-shortcuts button:active { transform: translateY(-1px) scale(.985); }
+.sunset-shortcuts button:focus-visible { outline: 2px solid #ffe181; outline-offset: 3px; }
+.sunset-shortcuts button:nth-of-type(2) { --tint: #ffc46a; }
+.sunset-shortcuts button:nth-of-type(3) { --tint: #ffe08a; }
+.sunset-shortcuts button:nth-of-type(4) { --tint: #f7a8cf; }
 .sunset-tile {
-  --tint: #7fe0a0;
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
   color: var(--tint);
-  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--tint) 30%, transparent), color-mix(in srgb, var(--tint) 8%, transparent) 70%);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 45%, transparent), 0 0 18px -4px var(--tint);
-  transition: box-shadow .35s ease, transform .35s cubic-bezier(.16, 1, .3, 1);
+  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--tint) 38%, transparent), color-mix(in srgb, var(--tint) 10%, transparent) 75%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 45%, transparent), 0 8px 22px -8px var(--tint);
+  transition: box-shadow .4s ease, transform .45s cubic-bezier(.16, 1, .3, 1);
 }
 .sunset-tile svg { flex: none; }
-.sunset-shortcuts button:nth-of-type(2) .sunset-tile { --tint: #ffc46a; }
-.sunset-shortcuts button:nth-of-type(3) .sunset-tile { --tint: #ffe08a; }
-.sunset-shortcuts button:nth-of-type(4) .sunset-tile { --tint: #f7a8cf; }
-.sunset-shortcuts button:hover .sunset-tile { transform: scale(1.06); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 70%, transparent), 0 0 26px -2px var(--tint); }
+.sunset-shortcuts button:hover .sunset-tile { transform: scale(1.06) rotate(-4deg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 75%, transparent), 0 10px 30px -6px var(--tint); }
+.sunset-action-text { display: grid; gap: 2px; min-width: 0; }
+.sunset-action-text b { font: 700 calc(.95rem * var(--fs, 1))/1.2 "Manrope", system-ui, sans-serif; color: #fffaf1; letter-spacing: -.01em; }
+.sunset-action-text small { font: 500 calc(.78rem * var(--fs, 1))/1.3 "Manrope", system-ui, sans-serif; color: #f1dfca; opacity: .85; overflow-wrap: anywhere; }
+.sunset-go { color: var(--tint); opacity: 0; transform: translateX(-6px); transition: opacity .3s ease, transform .45s cubic-bezier(.16, 1, .3, 1); }
+.sunset-shortcuts button:hover .sunset-go, .sunset-shortcuts button:focus-visible .sunset-go { opacity: 1; transform: none; }
+
+/* ---- Time of day: every colour around the scene follows the sky --------------------------------------------- */
+:root {
+  --sky-top: #1b1220; --sky-shade: 22 12 16; --ground-rgb: 15 22 18;
+  --page-mid: #121512; --page-low: #171312; --card-base: #1d1614;
+  --page-glow-a: rgba(255, 150, 60, .1); --page-glow-b: rgba(90, 140, 90, .1); --page-glow-c: rgba(170, 70, 60, .14);
+}
+:root[data-home-sky='dawn'] {
+  --sky-top: #2b2140; --sky-shade: 34 22 46; --ground-rgb: 23 24 40;
+  --page-mid: #1a1a2c; --page-low: #22192c; --card-base: #221a2a;
+  --page-glow-a: rgba(255, 160, 140, .12); --page-glow-b: rgba(140, 120, 200, .1); --page-glow-c: rgba(230, 120, 140, .12);
+}
+:root[data-home-sky='day'] {
+  --sky-top: #1d4f8a; --sky-shade: 10 30 54; --ground-rgb: 21 41 27;
+  --page-mid: #13241d; --page-low: #12212b; --card-base: #16242a;
+  --page-glow-a: rgba(255, 240, 190, .1); --page-glow-b: rgba(110, 180, 120, .12); --page-glow-c: rgba(90, 150, 220, .12);
+}
+:root[data-home-sky='night'] {
+  --sky-top: #05070f; --sky-shade: 4 6 14; --ground-rgb: 7 11 21;
+  --page-mid: #0a1020; --page-low: #0b1228; --card-base: #121a2e;
+  --page-glow-a: rgba(180, 200, 255, .08); --page-glow-b: rgba(90, 110, 200, .1); --page-glow-c: rgba(120, 90, 200, .1);
+}
+
+/* On phones the app header takes the colour of the sky too, while Home is open */
+:root[data-home-sky] .workspace-shell .phone-workspace { background: var(--sky-top); background-image: none; border-block-end-color: transparent; }
+/* The ridges catch the light of the moment; stars twinkle at night */
+.sunset-landscape .sl-stars circle { animation: sl-twinkle 3.6s ease-in-out infinite alternate; }
+@keyframes sl-twinkle { from { opacity: .35; } to { opacity: 1; } }
 
 /* Slow life in the scene: the sun breathes, the mist drifts, the birds glide */
 .sunset-landscape .sl-bloom { transform-origin: 822px 186px; animation: sl-breathe 9s ease-in-out infinite alternate; }
@@ -207,12 +256,15 @@
 .home-work-tools .home-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
 
 @media (max-width: 675px) {
-  :root .workspace-shell .content.home .home-hero.sunset-welcome { min-height: 0; }
-  .sunset-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root .workspace-shell .content.home .home-hero.sunset-welcome { min-height: clamp(440px, calc(100vh - 300px), 600px); }
+  .sunset-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .sunset-shortcuts button { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 10px; padding: 14px; }
+  .sunset-shortcuts .sunset-go, .sunset-action-text small { display: none; }
+  .sunset-tile { width: 40px; height: 40px; border-radius: 12px; }
   /* On a narrow card the sun rises into the free space at the top right */
-  .sunset-landscape .sl-light { transform: translate(215px, -78px); }
+  .sunset-landscape .sl-light { transform: translate(var(--dx, 215px), var(--dy, -78px)); }
   .workspace-shell .home .home-hero.sunset-welcome::after {
-    background: linear-gradient(90deg, rgba(22, 12, 16, .78), rgba(22, 12, 16, .3) 58%, rgba(22, 12, 16, 0) 82%), linear-gradient(0deg, rgba(12, 18, 14, .92), transparent 46%);
+    background: linear-gradient(90deg, rgb(var(--sky-shade) / .78), rgb(var(--sky-shade) / .3) 58%, rgb(var(--sky-shade) / 0) 82%), linear-gradient(0deg, rgb(var(--ground-rgb) / .92), transparent 46%);
   }
   .workspace-shell .home .home-hero.sunset-welcome :is(.lede, .home-calendar-note) { max-width: none; }
 }
@@ -231,8 +283,8 @@
   color-scheme: dark;
   --bg: #120f0e;
   --sunken: #17110f;
-  --surface: color-mix(in srgb, var(--accent) 9%, #1c1513);
-  --surface-2: color-mix(in srgb, var(--accent) 13%, #241b17);
+  --surface: color-mix(in srgb, var(--accent) 9%, var(--card-base));
+  --surface-2: color-mix(in srgb, var(--accent) 13%, var(--card-base));
   --text: #f7ede1;
   --ink: #ecdcc8;
   --muted: #c9b6a2;
@@ -242,14 +294,14 @@
   --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
   color: var(--text);
   background:
-    radial-gradient(60% 40% at 78% 0%, rgba(255, 150, 60, .1), transparent 70%),
-    radial-gradient(50% 50% at 10% 70%, rgba(90, 140, 90, .1), transparent 70%),
-    radial-gradient(60% 45% at 90% 100%, rgba(170, 70, 60, .14), transparent 70%),
-    linear-gradient(180deg, #0f1612 0, #121512 22%, #171312 60%, #1b1220 100%);
+    radial-gradient(60% 40% at 78% 0%, var(--page-glow-a), transparent 70%),
+    radial-gradient(50% 50% at 10% 70%, var(--page-glow-b), transparent 70%),
+    radial-gradient(60% 45% at 90% 100%, var(--page-glow-c), transparent 70%),
+    linear-gradient(180deg, rgb(var(--ground-rgb)) 0, var(--page-mid) 30%, var(--page-low) 65%, var(--sky-top) 100%);
   background-attachment: local;
 }
 .workspace-shell .content.home :is(.soft-panel, .panel, .home-glance, .home-task-more, .home-today, .home-activity) {
-  background-color: color-mix(in srgb, var(--accent) 8%, rgba(30, 22, 19, .72));
+  background-color: color-mix(in srgb, var(--accent) 8%, color-mix(in srgb, var(--card-base) 74%, transparent));
   background-image: linear-gradient(180deg, rgba(255, 236, 210, .05), rgba(255, 236, 210, 0) 40%);
   border: 1px solid rgba(255, 226, 190, .13);
   box-shadow: inset 0 1px 0 rgba(255, 240, 220, .06), 0 24px 50px -34px rgba(0, 0, 0, .9);
