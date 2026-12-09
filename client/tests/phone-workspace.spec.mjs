@@ -1151,3 +1151,52 @@ test('notebook library and page finder work on a narrow phone', async ({ page, r
   await expect(page.getByRole('button',{name:'Save checkpoint'})).toHaveCount(0);
   expect(await page.locator('body').evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(321);
 });
+
+for (const width of [320, 1280]) {
+  test.describe(`Sunset Home at ${width}px`, () => {
+    test.use({ viewport: { width, height: 820 }, isMobile: width === 320, hasTouch: width === 320, reducedMotion: 'reduce' });
+    test('keeps the greeting local and opens the task list and shortcuts', async ({ page, request }, info) => {
+      const { teamHeaders } = await init(page, request);
+      const { me } = await (await request.get(base + '/api/bootstrap', { headers: teamHeaders })).json();
+      for (let i = 1; i <= 6; i++) {
+        const response = await request.post(base + '/api/tasks', {
+          headers: teamHeaders, data: { title: `Sunset work ${i}`, assignee_ids: [me.id], status: 'todo' },
+        });
+        expect(response.ok()).toBeTruthy();
+      }
+      await page.goto(base + '/app');
+      const hero = page.getByRole('region', { name: /Good (morning|afternoon|evening), Nila/ });
+      await expect(hero.locator('.sunset-landscape')).toBeVisible();
+      const actions = hero.getByRole('group', { name: 'Quick actions' });
+      await expect(actions.getByRole('button')).toHaveCount(4);
+      const work = page.getByRole('region', { name: 'More tasks' });
+      await expect(work.getByRole('listitem')).toHaveCount(1);
+      expect(await work.evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThan(await actions.evaluate(el => el.getBoundingClientRect().bottom));
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await expect(actions.getByRole('button', { name: 'New task' })).toHaveCSS('min-height', '64px');
+      expect(await actions.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(width === 320 ? 2 : 4);
+      const notificationPrompt = page.getByRole('button', { name: 'Not now', exact: true });
+      if (await notificationPrompt.isVisible()) await notificationPrompt.click();
+      await page.screenshot({ path: info.outputPath('sunset-home.png'), animations: 'disabled' });
+      await actions.getByRole('button', { name: 'New task' }).click();
+      await expect(page.getByRole('dialog', { name: 'New task' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await actions.getByRole('button', { name: 'Schedule event' }).click();
+      await expect(page.getByRole('form', { name: 'Schedule event' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Home', exact: true }).click();
+      await expect(hero).toBeVisible();
+      await actions.getByRole('button', { name: 'Notebooks' }).click();
+      await expect(page.getByRole('button', { name: 'New notebook' })).toBeVisible();
+      await page.getByRole('button', { name: 'Home', exact: true }).click();
+      await expect(hero).toBeVisible();
+      await actions.getByRole('button', { name: 'Messages' }).click();
+      await expect(hero).toBeHidden();
+      await page.goto(base + '/app');
+      const later = work.getByRole('button', { name: /Sunset work/ }).first();
+      await later.scrollIntoViewIfNeeded();
+      await later.click();
+      await expect(page.locator('.drawer')).toBeVisible();
+    });
+  });
+}

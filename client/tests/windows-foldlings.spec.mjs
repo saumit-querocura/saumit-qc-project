@@ -253,6 +253,8 @@ test('Home animates a Folling between spots without adding a click-blocking laye
   await page.goto(base + '/app');
   const home=page.locator('[data-follings-home]');
   await expect(home.locator('[data-folling-nook=greeting]')).toBeVisible();
+  // The sunset welcome and task lists sit above the Follings; they only travel once their row is on screen
+  await home.locator('[data-folling-nook=greeting]').scrollIntoViewIfNeeded();
   await expect(home.locator('[data-folling-nook=greeting] .home-folling-arrival')).toHaveAttribute('data-airborne', 'true');
   const runner=page.locator('.folling-travel-layer');
   // Observe an actual departure, rather than assuming layout settled at t=0.
