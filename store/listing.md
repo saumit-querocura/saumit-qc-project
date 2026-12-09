@@ -5,6 +5,7 @@
 **Terms URL (Additional license terms → Terms of use):** `https://agram.work/terms.html`
 **Support contact:** a real mailbox (also replace `privacy@querocura.com` in `client/public/privacy.html` and `terms.html`)
 **Screenshots (1920×1080, in this order):** `store/screenshots/1-home.png` … `6-branding.png`
+**Store logos (optional, recommended):** `store/art/poster-9x16-1440x2160.png` (9:16 poster art), `store/art/boxart-1x1-2160x2160.png` (1:1 box art), and `store/art/tile-300x300.png`, `tile-150x150.png`, `tile-71x71.png` (Store display images)
 
 > **Name:** reserve **Agram** in Partner Center → *Reserve a name* before submitting (it must match `productName` in `desktop/electron-builder.yml` and `PRODUCT` in `client/src/brand.js`). If it is taken, try **Agram Teams** or **Agram Workspace**, then change those two places to match.
 > **Tagline:** Bring everything into focus.
