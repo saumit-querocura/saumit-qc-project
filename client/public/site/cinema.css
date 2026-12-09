@@ -165,7 +165,7 @@ kbd { background: rgba(255, 255, 255, .08); color: var(--ink); border-color: var
 .plans-page .nav { background: rgba(9, 8, 12, .72); }
 .plans-page .btn.primary { color: #0b0a0f; }
 .plans-hero { background: radial-gradient(70% 120% at 85% 0%, rgba(255, 138, 31, .28), transparent 60%), radial-gradient(60% 100% at 0% 100%, rgba(255, 61, 61, .18), transparent 60%), radial-gradient(50% 80% at 60% 100%, rgba(56, 210, 122, .16), transparent 60%), #08070b; }
-.plans-hero h1 em { background: var(--sun); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.plans-hero h1 em { color: #ffb547; }
 
 /* Scroll reveals (site.js marks them; without JavaScript everything is simply visible) */
 .js .can-reveal { opacity: 0; transform: translateY(26px); filter: blur(6px); transition: opacity 1s var(--ease), transform 1s var(--ease), filter 1s var(--ease); }

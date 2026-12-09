@@ -83,3 +83,9 @@
 .ps-axis { display: flex; justify-content: space-between; margin-top: 4px; }
 .ps-partial { padding: 1px 7px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
 .ps-sheet-footer { padding-bottom: max(14px,env(safe-area-inset-bottom)); }
+.ps-people input[type="search"] { max-width: 360px; margin: 6px 0 10px; }
+.ps-people-count { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+.ps-people td a { color: var(--accent); text-decoration: none; }
+.ps-people td a:hover { text-decoration: underline; }
+.ps-people .ps-table-wrap { max-height: 480px; overflow: auto; }
+.ps-unverified { color: var(--muted); font-size: 12px; }

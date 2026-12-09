@@ -31,7 +31,7 @@ export function AppTour() {
   const store = useStore();
   const { me, team, isAdmin, canManage, teams, setRoute, setOpenTaskId, loaded, callsOn } = store;
   const key = `qc.welcomed.${me.id}`;
-  const [i, setI] = useState(() => { try { return localStorage.getItem(key) || welcomePending(me.id) ? -1 : 0; } catch { return -1; } });
+  const [i, setI] = useState(() => { try { return localStorage.getItem(key) || welcomePending(me) ? -1 : 0; } catch { return -1; } });
   // New here: the welcome questions come first, then the tour starts
   useEffect(() => {
     const go = () => { try { if (!localStorage.getItem(key)) setI(0); } catch { /* ignore */ } };

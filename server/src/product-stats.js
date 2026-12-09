@@ -9,25 +9,35 @@ const BOTS = /bot|crawl|spider|slurp|preview|curl|wget|headless|python|uptime|mo
 const dayOf = (at) => new Date(at).toISOString().slice(0, 10);
 const instant = (at) => new Date(at).toISOString();
 
+const EMAIL = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
+/**
+ * Who may see product stats: QC_STATS_OWNERS (comma-separated emails), plus the older single
+ * QC_STATS_OWNER_EMAIL / QC_STATS_OWNER_ACCOUNT_ID pair. The pseudonymisation key is QC_STATS_KEY, or one derived
+ * from QC_DATA_KEY so a server that already has its data key needs nothing extra.
+ */
 export function statsConfig(env = process.env) {
   const ownerId = Number(env.QC_STATS_OWNER_ACCOUNT_ID);
   const ownerEmail = String(env.QC_STATS_OWNER_EMAIL || '').trim().toLowerCase();
-  const key = String(env.QC_STATS_KEY || '');
+  const owners = [...new Set([...String(env.QC_STATS_OWNERS || '').split(','), ownerEmail].map((e) => e.trim().toLowerCase()).filter((e) => EMAIL.test(e)))];
+  const dataKey = String(env.QC_DATA_KEY || '');
+  const key = String(env.QC_STATS_KEY || '') || (dataKey.length >= 32 ? createHmac('sha256', dataKey).update('agram product stats').digest('hex') : '');
   let origin;
   try {
     const link = new URL(env.QC_STATS_ORIGIN || env.QC_PUBLIC_URL || '');
     if (link.protocol === 'https:' || (link.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(link.hostname))) origin = link.origin;
   } catch { /* No collection without an explicit origin. */ }
   return {
-    enabled: Number.isSafeInteger(ownerId) && ownerId > 0 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail) && key.length >= 32 && !!origin,
-    ownerId, ownerEmail, key, origin, hostname: origin ? new URL(origin).hostname : '',
+    enabled: owners.length > 0 && key.length >= 32 && !!origin,
+    ownerId: Number.isSafeInteger(ownerId) && ownerId > 0 ? ownerId : null, ownerEmail, owners, key, origin, hostname: origin ? new URL(origin).hostname : '',
   };
 }
 
-/** One deployment, one configured account. A workspace-admin role or an editable profile is not a grant. */
+/** Only the configured people, signed in with a verified email. A workspace-admin role is not a grant. */
 export function canSeeStats(config, account) {
-  return !!(config.enabled && account?.session_id && account.email_verified &&
-    account.id === config.ownerId && account.email?.toLowerCase() === config.ownerEmail);
+  const email = account?.email?.toLowerCase();
+  if (!(config.enabled && account?.session_id && account.email_verified && email && config.owners.includes(email))) return false;
+  // The older single-owner setting also pinned the account ID
+  return !(config.ownerId && email === config.ownerEmail && account.id !== config.ownerId);
 }
 
 function privacyOptOut(headers) {
@@ -47,7 +57,7 @@ function sourceOf(referrer, hostname) {
 export function createProductStats(connection, config = statsConfig(), clock = Date.now) {
   const enabled = config.enabled;
   const access = account => canSeeStats(config, account);
-  if (!enabled) return { enabled, origin: null, access, recordPage() {}, recordWindows() {}, snapshot() { return null; } };
+  if (!enabled) return { enabled, origin: null, access, recordPage() {}, recordWindows() {}, snapshot() { return null; }, people() { return null; } };
 
   connection.exec(`
     CREATE TABLE IF NOT EXISTS product_stats_meta (
@@ -180,7 +190,21 @@ export function createProductStats(connection, config = statsConfig(), clock = D
     };
   }
 
-  return { enabled, origin: config.origin, access, recordPage, recordWindows, snapshot };
+  /** Everyone with an account: email, name, when they joined and when they last signed in or used Agram. */
+  function people({ q = '', limit = 500 } = {}) {
+    const term = `%${String(q).trim().toLowerCase().replace(/[%_\\]/g, (c) => '\\' + c).slice(0, 80)}%`;
+    const rows = connection.prepare(`SELECT u.id, u.email, u.name, u.created_at, u.email_verified,
+        MAX(COALESCE(u.last_seen, ''), COALESCE((SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id), '')) AS last_seen,
+        (SELECT MAX(s.created_at) FROM sessions s WHERE s.user_id = u.id) AS last_sign_in,
+        (SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id) AS devices,
+        (SELECT COUNT(*) FROM memberships m WHERE m.user_id = u.id) AS workspaces
+      FROM users u WHERE lower(u.email) LIKE ? ESCAPE '\\' OR lower(u.name) LIKE ? ESCAPE '\\'
+      ORDER BY last_seen DESC, u.created_at DESC LIMIT ?`).all(term, term, Math.min(Math.max(Number(limit) || 500, 1), 5000));
+    const total = connection.prepare('SELECT COUNT(*) n FROM users').get().n;
+    return { total, people: rows.map((r) => ({ ...r, email_verified: !!r.email_verified, last_seen: r.last_seen || null })) };
+  }
+
+  return { enabled, origin: config.origin, access, recordPage, recordWindows, snapshot, people };
 }
 
 const GITHUB = 'https://api.github.com/repos/saumit-querocura/saumit-qc-project/releases';

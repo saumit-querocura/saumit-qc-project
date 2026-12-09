@@ -404,6 +404,7 @@ const requireStatsOwner = (req, res, next) => {
 };
 app.get('/api/product-stats', requireStatsOwner, (req, res) => res.json(productStats.snapshot(req.query.days)));
 app.get('/api/product-stats/downloads', requireStatsOwner, async (_req, res) => res.json(await readDownloads()));
+app.get('/api/product-stats/people', requireStatsOwner, (req, res) => { res.set('Cache-Control', 'no-store'); res.json(productStats.people({ q: req.query.q, limit: req.query.limit })); });
 app.post('/api/product-stats/windows', (req, res) => {
   const allowed = productStats.recordWindows({ account: req.account, headers: req.headers, id: req.body?.installation_id, version: req.body?.version });
   if (!allowed) return bad(res, 'Not found', 404);

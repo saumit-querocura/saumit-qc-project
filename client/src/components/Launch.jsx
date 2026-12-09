@@ -16,6 +16,9 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.24.1': [
+    ['activity', 'Analytics can be opened by more than one person, and lists everyone who has signed up, with when they last signed in'],
+  ],
   '2.24.0': [
     ['sparkle', 'Message effects: send with confetti, fireworks, hearts, balloons, sparkles or a rangoli, and words like “congratulations” or “happy Diwali” bring their own'],
     ['chat', 'Messages look richer, and the team board’s columns now fit their cards'],

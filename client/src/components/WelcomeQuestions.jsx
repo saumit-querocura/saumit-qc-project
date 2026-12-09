@@ -11,12 +11,16 @@ import { hasTeamPalette } from '../brand.js';
 
 const doneKey = (id) => `qc.welcome-questions.${id}`;
 const seen = (key) => { try { return !!localStorage.getItem(key); } catch { return true; } };
-/** Is this person still to answer (a newcomer on this device who hasn't had the tour either)? */
-export const welcomePending = (id) => !!id && !seen(doneKey(id)) && !seen(`qc.welcomed.${id}`);
+/** Is this person still to answer? Only people who joined in the last 3 days, who haven't answered or had the tour. */
+export const welcomePending = (me) => {
+  if (!me?.id || seen(doneKey(me.id)) || seen(`qc.welcomed.${me.id}`)) return false;
+  const joined = Date.parse(me.created_at || '');
+  return Number.isFinite(joined) && Date.now() - joined < 3 * 86400e3;
+};
 
 export default function WelcomeQuestions({ theme, setTheme, accent, setAccent }) {
   const { me, team, updateMe, toast } = useStore();
-  const [open, setOpen] = useState(() => welcomePending(me?.id));
+  const [open, setOpen] = useState(() => welcomePending(me));
   const [step, setStep] = useState(0);
   const [name, setName] = useState(me?.name || '');
   const [title, setTitle] = useState(me?.title || '');

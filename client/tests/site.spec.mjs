@@ -21,10 +21,11 @@ for (const colorScheme of ['light', 'dark']) {
       expect(overflow).toBe(false);
       await expect(page.locator('#hero-img')).toBeVisible();
       await expect.poll(() => page.locator('#hero-img').evaluate(el => el.complete && el.naturalWidth > 0)).toBe(true);
-      await page.getByRole('button', { name: 'Dark', exact: true }).click();
-      await expect(page.locator('#hero-img')).toHaveAttribute('src', /boarddark/);
-      await expect.poll(() => page.locator('#hero-img').evaluate(el => el.complete && el.naturalWidth > 0)).toBe(true);
-      await page.getByRole('button', { name: 'Light', exact: true }).click();
+      // Downloads come right under the headline: Windows, Android, macOS and the browser
+      const downloads = page.getByRole('region', { name: 'Get Agram' }).or(page.locator('#get'));
+      await expect(downloads.getByRole('link')).toHaveCount(4);
+      await expect(downloads.getByRole('link', { name: /Windows/ })).toBeVisible();
+      await expect(downloads.getByRole('link', { name: /Android/ })).toHaveAttribute('href', '/android.html');
       await page.getByRole("tab", { name: /Get a decision/ }).click();
       await page.getByRole('link', { name: 'Messages and calls', exact: true }).click();
       await expect(page.getByRole('tabpanel', { name: 'Messages' })).toBeVisible();
