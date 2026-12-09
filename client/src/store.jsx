@@ -22,7 +22,7 @@ function reducer(s, a) {
     case 'calendar': return { ...s, calendar: a.calendar };
     case 'workspace:plan': return { ...s, workspacePlan: a.plan };
     case 'boot':
-      return { ...s, loaded: true, calendar: a.data.calendar || { work_days: [1, 2, 3, 4, 5], holidays: [] }, me: a.data.me, team: a.data.team, workspacePlan: a.data.workspace_plan || null, users: byId(a.data.users), projects: byId(a.data.projects),
+      return { ...s, loaded: true, callsOn: a.data.calls !== false, calendar: a.data.calendar || { work_days: [1, 2, 3, 4, 5], holidays: [] }, me: a.data.me, team: a.data.team, workspacePlan: a.data.workspace_plan || null, users: byId(a.data.users), projects: byId(a.data.projects),
         labels: byId(a.data.labels), tasks: byId(a.tasks), online: a.data.online, timer: a.data.timer, unread: a.data.unread, templates: byId(a.data.templates || []), views: byId(a.data.views || []) };
     case 'reset': return initial;
     case 'conversations': return { ...s, conversations: byId(a.list) };

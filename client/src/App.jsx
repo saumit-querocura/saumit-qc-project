@@ -92,7 +92,7 @@ export default function App() {
 function Shell({ theme, setTheme, accent, setAccent }) {
   // Unsent chat text follows navigation, but stays in the signed-in app's memory.
   const chatDrafts = useRef(new Map());
-  const { route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, me, team, users, projects, views, connected } = useStore();
+  const { route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, me, team, users, projects, views, connected, callsOn } = useStore();
   const [quickAdd, setQuickAdd] = useState(null);
   const [eventDraft, setEventDraft] = useState(null);
   const openEvent = useCallback((text = '', source = null, extra = {}) => { setQuickAdd(null); setEventDraft({ ...extra, text, source, teamId: team.id }); setRoute({ view: 'events' }); }, [setRoute, team.id]);
@@ -201,7 +201,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
     achievements: ['Achievements', 'Your milestones and progress'],
     declined: ['Declined tasks', 'Assignments your team could not take'],
     archived: ['Archived tasks', 'Tasks kept for reference'],
-    messages: ['Messages', 'Chats and calls with your team'],
+    messages: ['Messages', callsOn === false ? 'Chats with your team' : 'Chats and calls with your team'],
     events: ['Events', 'Plan time together'],
     files: ['Files', 'Every document shared on tasks and in chats'],
     notebooks: route.id ? ['', ''] : ['Notebooks', 'Notes for you, for a few people, or for the whole team'],

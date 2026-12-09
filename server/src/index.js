@@ -27,6 +27,7 @@ import organizeRouter, { deliverAllReminders } from './routes/organize.js';
 import notebooksRouter from './routes/notebooks.js';
 import { relayHealth } from './relay.js';
 import { currentLimits } from './call-budget.js';
+import { callsEnabled } from './calls.js';
 import collabRouter, { sweepFiles, removeTeamFiles, storageUsed, relayConfigured } from './routes/collab.js';
 import { removeTeamCopies, offsiteStatus, offsiteProblems, offsiteConfigured } from './offsite.js';
 import { listAccountBackups } from './backup.js';
@@ -701,6 +702,7 @@ app.get('/api/bootstrap', (req, res) => {
   const isAdmin = req.user.role === 'admin';
   const team = currentTeam();
   res.json({
+    calls: callsEnabled(),
     me: publicUser(req.user),
     team: { ...teamPublic(team), ...(isAdmin && team.kind === 'team' ? { invite_code: team.invite_code } : {}) },
     workspace_plan: workspacePlan(),

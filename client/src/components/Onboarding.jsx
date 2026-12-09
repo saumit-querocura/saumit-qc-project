@@ -63,13 +63,15 @@ const TIPS = {
 };
 /** A short explanation the first time someone opens a page. */
 export function PageTip({ view }) {
-  const { me, team } = useStore();
+  const { me, team, callsOn } = useStore();
   const tip = TIPS[view];
   const key = `qc.tip.${view}.${me.id}`;
   const [hidden, setHidden] = useState(() => seen(key));
   useEffect(() => { setHidden(seen(key)); }, [key]);
   if (!tip || hidden) return null;
-  const [icon, title, text] = tip;
+  const [icon, title, full] = tip;
+  // While calls are switched off on the server, don't point people at a Call button they can't see
+  const text = callsOn === false ? full.replace(', and use Call for voice or video.', '.') : full;
   return (
     <div className="page-tip" data-tip-view={view} role="note">
       <span className="pt-icon"><Icon name={icon} size={16} /></span>

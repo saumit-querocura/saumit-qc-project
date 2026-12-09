@@ -188,7 +188,7 @@ function NewChatModal({ onClose }) {
 }
 
 function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
-  const { users, me, subscribe, markChatRead, setRoute, toast, isAdmin, userList, conversations, teamId, team, savedOffline, connected, taskList } = useStore();
+  const { users, me, subscribe, markChatRead, setRoute, toast, isAdmin, userList, conversations, teamId, team, savedOffline, connected, taskList, callsOn } = useStore();
   const [typing, setTyping] = useState({}); // userId -> until
   const [mention, setMention] = useState(null); // { q, start }
   const composer = useRef(null);
@@ -279,7 +279,7 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
   };
   const title = chatTitle(c, users, me);
   const members = c.member_ids.map((u) => users[u]).filter(Boolean);
-  const canCall = c.member_ids.length >= 2 && c.member_ids.length <= MAX_CALL;
+  const canCall = callsOn !== false && c.member_ids.length >= 2 && c.member_ids.length <= MAX_CALL;
 
   const load = useCallback(async (before) => {
     let list;

@@ -24,7 +24,7 @@ const PT = {
   Settings: 'Configurações', 'New task': 'Nova tarefa', 'Search anything': 'Pesquisar', More: 'Mais', Help: 'Ajuda', 'Switch team': 'Trocar de equipe', Board: 'Quadro',
   // page headers
   'Your plan for today': 'Seu plano para hoje', 'Everything assigned to you': 'Tudo o que foi atribuído a você', 'Work you assigned to other people': 'Trabalho que você atribuiu a outras pessoas',
-  'Every task across the team': 'Todas as tarefas da equipe', 'Assignments, mentions and updates': 'Atribuições, menções e novidades', 'Chats and calls with your team': 'Conversas e chamadas com a sua equipe',
+  'Every task across the team': 'Todas as tarefas da equipe', 'Assignments, mentions and updates': 'Atribuições, menções e novidades', 'Chats and calls with your team': 'Conversas e chamadas com a sua equipe', 'Chats with your team': 'Conversas com a sua equipe',
   'Every document shared on tasks and in chats': 'Todos os documentos compartilhados em tarefas e conversas', 'Summaries, standups and what needs attention': 'Resumos, reuniões diárias e o que precisa de atenção',
   'How the team is doing': 'Como a equipe está indo', 'Everyone in this team': 'Todos nesta equipe',
   // home

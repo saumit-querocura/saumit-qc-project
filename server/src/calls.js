@@ -8,6 +8,8 @@ import { accounts } from './db.js';
 import { conversationById, isConversationMember, conversationMemberIds, directChatWith, logCall } from './routes/collab.js';
 import { addCallTime, addRelayBytes, currentLimits, secondsLeft, secondsToReset } from './call-budget.js';
 
+/** Calls can be switched off for everyone with QC_CALLS=off (e.g. until the call relay is set up). */
+export const callsEnabled = () => process.env.QC_CALLS !== 'off';
 const RING_MS = 45e3;
 const MAX_PEOPLE = 8; // everyone connects to everyone, so keep calls small
 const calls = new Map(); // id -> { teamId, convId, from, video, invited:Set, joined:Set, startedAt, answeredAt, timer }
@@ -108,6 +110,7 @@ export function ringAgain(userId, teamId) {
 /** Handle a call message sent by a window (client = { userId, teamId }). */
 export function handleCallMessage(client, msg) {
   const { userId, teamId } = client;
+  if (!callsEnabled() && msg.type === 'call:start') return sendToUserInTeam(userId, 'call:error', { call_id: msg.call_id, error: 'Calls are not available yet.' }, teamId);
   const call = msg.call_id ? calls.get(String(msg.call_id)) : null;
   if (call && call.teamId !== teamId) return;
   switch (msg.type) {

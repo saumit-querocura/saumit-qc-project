@@ -16,6 +16,9 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.21.2': [
+    ['chat', 'Messages page and tips tidied up'],
+  ],
   '2.21.1': [
     ['phone', 'Call relay through Cloudflare: calls connect from strict office and mobile networks, and daily call time follows Cloudflare’s free monthly traffic'],
   ],
@@ -372,7 +375,7 @@ export function VersionBanner() {
 
 /** Shown once after an update: what's new in this version. */
 export function WhatsNew() {
-  const { me } = useStore();
+  const { me, callsOn } = useStore();
   const key = `qc.seenVersion.${me.id}`;
   const [prev, setPrev] = useState(() => {
     try {
@@ -385,7 +388,9 @@ export function WhatsNew() {
   const mark = () => { try { localStorage.setItem(key, APP_VERSION); } catch { /* ignore */ } setPrev(APP_VERSION); };
   useEffect(() => { if (prev === null) mark(); }, []); // first install: the welcome tour covers it
   if (!prev || cmp(prev, APP_VERSION) >= 0) return null;
-  const items = Object.entries(CHANGES).filter(([v]) => cmp(v, prev) > 0 && cmp(v, APP_VERSION) <= 0).flatMap(([, list]) => list).slice(0, 8);
+  const items = Object.entries(CHANGES).filter(([v]) => cmp(v, prev) > 0 && cmp(v, APP_VERSION) <= 0).flatMap(([, list]) => list)
+    // While calls are switched off on the server, leave out notes about calls
+    .filter(([, text]) => callsOn !== false || !/\bcall/i.test(text)).slice(0, 8);
   if (!items.length) { mark(); return null; }
   return (
     <Modal title={`What's new in Agram ${APP_VERSION}`} onClose={mark} footer={<button className="btn primary" onClick={mark}>Got it</button>}>
