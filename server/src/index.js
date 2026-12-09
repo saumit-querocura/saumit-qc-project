@@ -1251,6 +1251,10 @@ if (fs.existsSync(clientDist)) {
       else res.setHeader('Cache-Control', 'no-cache');
     },
   }));
+  app.get(/\.html$/i, (req, res) => {
+    res.setHeader('X-Robots-Tag', 'noindex');
+    res.status(404).type('html').send('<!doctype html><html lang="en"><meta charset="utf-8"><title>Page not found · Agram</title><body><main><h1>Page not found</h1><p>That page may have moved.</p><a href="/">Agram home</a> · <a href="/blog.html">Guides</a></main></body></html>');
+  });
   app.get('*', (_req, res) => sendApp(res));
 }
 

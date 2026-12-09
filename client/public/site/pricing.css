@@ -85,3 +85,7 @@
 .plan-card .plan-roadmap { color:var(--muted); font-size:.88rem; margin:.1rem 0 1rem; }
 .plan-roadmap strong { color:var(--ink); }
 .plan-table-wrap td[data-level=P] { color:var(--muted); font-weight:650; }
+
+.plans-breadcrumb { width:min(calc(100% - 3rem),86rem); margin:1rem auto 0; display:flex; align-items:center; gap:.55rem; color:#b5b5c8; font-size:.8rem; font-weight:700; }
+.plans-breadcrumb a { color:#a2eaf1; text-underline-offset:.2em; }
+@media(max-width:600px){.plans-breadcrumb{width:calc(100% - 2rem)}}
