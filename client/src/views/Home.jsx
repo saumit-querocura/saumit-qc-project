@@ -1,7 +1,7 @@
 import FoldlingFamily, { FoldlingChat, FoldlingNook } from '../components/FoldlingFamily.jsx';
 import SmartCapture from '../components/SmartCapture.jsx';
 import HomeToday from '../components/HomeToday.jsx';
-import HomeFilm from '../components/HomeFilm.jsx';
+import './home-sunset.css';
 import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DEFAULT_LOGO, logoOf } from '../brand.js';
@@ -117,36 +117,41 @@ export default function Home({ onQuickAdd, onEvent, foldlingsSuspended, theme })
     : dueToday ? `${dueToday} ${dueToday === 1 ? 'task is' : 'tasks are'} due today.`
     : 'Nothing due today.';
 
+  const calendarOff = offDay(calendar, today);
+  const holiday = nextHoliday(calendar, today);
+  const daysToHoliday = holiday ? Math.round((new Date(`${holiday.date}T00:00:00`) - new Date(`${today}T00:00:00`)) / 86400e3) : null;
+  const calendarNote = calendarOff ? `Team day off · ${calendarOff}` : holiday && daysToHoliday <= 21
+    ? `Next holiday: ${holiday.name}, ${new Date(`${holiday.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} (${daysToHoliday === 1 ? 'tomorrow' : `in ${daysToHoliday} days`})` : '';
+
   return (
     <FoldlingFamily hasDue={dueToday > 0} hasProgress={n > 0} paused={motionPaused} suspended={foldlingsSuspended || !!declining}
       moment={follingMoment}>
-      <section className="home-hero" aria-labelledby="home-welcome-title">
-        <HomeFilm theme={theme} paused={motionPaused} custom={!!(team?.brand?.primary || team?.brand?.logo)} />
-        <div className="home-hero-copy">
+      <section className="home-hero sunset-welcome" aria-labelledby="home-welcome-title">
+        <svg className="sunset-landscape" viewBox="0 0 1100 380" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" focusable="false">
+          <circle cx="822" cy="151" r="34" fill="#ffe181" />
+          <path d="M0 252 138 206 225 230 410 198 516 230 701 174 768 190 866 166 946 185 1100 138V380H0Z" fill="#84603b" />
+          <path d="M0 254 163 225 257 244 367 218 520 248 663 215 755 237 897 199 1007 213 1100 179V380H0Z" fill="#555638" />
+          <path d="M0 271 158 248 278 275 409 257 534 281 643 255 764 285 939 253 1100 234V380H0Z" fill="#353d2b" />
+          <path d="M0 308C170 245 278 320 434 295S708 320 837 290 998 282 1100 273V380H0Z" fill="#202c22" />
+          <path d="M0 323C182 295 299 356 471 325S725 352 893 321 1015 322 1100 307V380H0Z" fill="#17221c" />
+        </svg>
+        <div className="sunset-welcome-inner">
           <div className="welcome-meta">
-            <img key={welcomeLogo} className="welcome-brand-mark" src={welcomeLogo} alt="" width={56} height={42}
+            <img key={welcomeLogo} className="welcome-brand-mark" src={welcomeLogo} alt="" width={44} height={34}
               onError={(event) => {
                 if (event.currentTarget.getAttribute('src') !== DEFAULT_LOGO) event.currentTarget.src = DEFAULT_LOGO;
               }} />
-            <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}{team?.brand?.tagline && <span className="hero-tagline"> · {team.brand.tagline}</span>}</p>
+            <p className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           </div>
           <h1 id="home-welcome-title">{greet}, <span className="welcome-name">{me.name.split(' ')[0]}.</span></h1>
           <p className="lede">{mood}</p>
-          {(() => {
-            const today = todayStr();
-            const off = offDay(calendar, today);
-            const next = nextHoliday(calendar, today);
-            const inDays = next ? Math.round((new Date(`${next.date}T00:00:00`) - new Date(`${today}T00:00:00`)) / 86400e3) : null;
-            if (off) return <p className="home-calendar-note">Team day off · {off}</p>;
-            if (next && inDays <= 21) return <p className="home-calendar-note">{`Next holiday: ${next.name}, ${new Date(`${next.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} (${inDays === 1 ? 'tomorrow' : `in ${inDays} days`})`}</p>;
-            return null;
-          })()}
-          <div className="home-capture-row">
-          <SmartCapture onQuickAdd={onQuickAdd} onEvent={onEvent} />
-          <div className="home-actions">
-            <button className="btn" onClick={() => setRoute({ view: 'myday' })}><Icon name="sun" size={15} /> Plan my day</button>
-            {upNext[0] && <button className="btn" onClick={() => setFocusTaskId(upNext[0].id)} title={upNext[0].title}><Icon name="bolt" size={14} /> Focus on next task</button>}
-          </div>
+          {calendarNote && <p className="home-calendar-note">{calendarNote}</p>}
+          <div className="sunset-shortcuts" role="group" aria-label="Quick actions">
+            <span className="sunset-shortcuts-label" aria-hidden="true">Quick actions</span>
+            <button type="button" onClick={() => onQuickAdd({ assignee_ids: [me.id] })}><Icon name="checklist" size={22} />New task</button>
+            <button type="button" onClick={() => setRoute({ view: 'messages' })}><Icon name="chat" size={22} />Messages</button>
+            <button type="button" onClick={() => setRoute({ view: 'notebooks' })}><Icon name="book" size={22} />Notebooks</button>
+            <button type="button" onClick={() => onEvent()}><Icon name="calendar" size={22} />Schedule event</button>
           </div>
         </div>
       </section>
@@ -183,29 +188,7 @@ export default function Home({ onQuickAdd, onEvent, foldlingsSuspended, theme })
               <button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => setRoute({ view: 'my' })}>All my work <Icon name="chevron" size={13} /></button>
             </header>
             {upNext.length ? (
-              <ul className="focus-list">
-                {upNext.map((t, i) => {
-                  const d = dueInfo(t);
-                  return (
-                    <li key={t.id} className={`focus-item ${i === 0 ? 'first' : ''}`} onClick={() => setOpenTaskId(t.id)} style={{ '--p': PRIORITY[t.priority].color }}>
-                      <Check round size={22} title="Mark done" on={false} onClick={() => updateTask(t.id, { status: 'done' }).catch(() => {})} />
-                      <div className="focus-body">
-                        <button className="focus-title task-link" onClick={(e) => { e.stopPropagation(); setOpenTaskId(t.id); }}>{t.title}</button>
-                        <span className="focus-meta">
-                          {t.is_blocked && <span className="tag danger"><Icon name="lock" size={11} /> Blocked</span>}
-                          {d && <span className={`tag ${d.overdue ? 'danger' : d.soon ? 'warn' : ''}`}>{d.overdue ? `Overdue · ${d.text}` : d.text}</span>}
-                          {t.risk === 'at_risk' && !d?.overdue && <TaskRiskBadge task={t} />}
-                          {t.status === 'in_progress' && <span className="tag accent">In progress</span>}
-                          {t.status === 'review' && <span className="tag violet">In review</span>}
-                          {projects[t.project_id] && <span className="tag plain"><i className="dot" style={{ background: projects[t.project_id].color }} />{projects[t.project_id].name}</span>}
-                        </span>
-                      </div>
-                      {(t.priority === 'urgent' || t.priority === 'high') && <span className="prio-pill">{PRIORITY[t.priority].label}</span>}
-                      <button className="focus-mini" title="Focus on this" onClick={(e) => { e.stopPropagation(); setFocusTaskId(t.id); }}><Icon name="bolt" size={14} /></button>
-                    </li>
-                  );
-                })}
-              </ul>
+              <HomeTaskList items={upNext} projects={projects} setOpenTaskId={setOpenTaskId} setFocusTaskId={setFocusTaskId} updateTask={updateTask} highlightFirst />
             ) : (
               <div className="empty-art">
                 <Icon name="checklist" size={26} />
@@ -214,8 +197,24 @@ export default function Home({ onQuickAdd, onEvent, foldlingsSuspended, theme })
                 <button className="btn sm" onClick={() => setRoute({ view: 'all' })}>Open team board</button>
               </div>
             )}
-            {later.length > 0 && <p className="muted small" style={{ margin: '10px 4px 0' }}>+ {later.length} more after these</p>}
           </section>
+          {later.length > 0 && (
+            <section className="soft-panel home-task-more" aria-labelledby="home-more-title">
+              <header className="soft-h">
+                <h2 id="home-more-title">More tasks</h2>
+                <span className="muted">{later.length}</span>
+              </header>
+              <HomeTaskList items={later.slice(0, 15)} projects={projects} setOpenTaskId={setOpenTaskId} setFocusTaskId={setFocusTaskId} updateTask={updateTask} />
+              {later.length > 15 && <button type="button" className="btn ghost sm" onClick={() => setRoute({ view: 'my' })}>See all {later.length} remaining tasks <Icon name="chevron" size={13} /></button>}
+            </section>
+          )}
+          <div className="home-work-tools">
+            <SmartCapture onQuickAdd={onQuickAdd} onEvent={onEvent} />
+            <div className="home-actions">
+              <button type="button" className="btn" onClick={() => setRoute({ view: 'myday' })}><Icon name="sun" size={15} /> Plan my day</button>
+              {upNext[0] && <button type="button" className="btn" onClick={() => setFocusTaskId(upNext[0].id)} title={upNext[0].title}><Icon name="bolt" size={14} /> Focus on next task</button>}
+            </div>
+          </div>
           <section className="home-glance" aria-labelledby="home-glance-title">
             <h2 id="home-glance-title">At a glance</h2>
             <div className="home-glance-links">
@@ -313,6 +312,34 @@ export default function Home({ onQuickAdd, onEvent, foldlingsSuspended, theme })
       </div>
 
     </FoldlingFamily>
+  );
+}
+
+function HomeTaskList({ items, highlightFirst = false, projects, setOpenTaskId, setFocusTaskId, updateTask }) {
+  return (
+    <ul className="focus-list">
+      {items.map((t, i) => {
+        const d = dueInfo(t);
+        return (
+          <li key={t.id} className={`focus-item ${highlightFirst && i === 0 ? 'first' : ''}`} onClick={() => setOpenTaskId(t.id)} style={{ '--p': PRIORITY[t.priority].color }}>
+            <Check round size={22} title="Mark done" on={false} onClick={() => updateTask(t.id, { status: 'done' }).catch(() => {})} />
+            <div className="focus-body">
+              <button className="focus-title task-link" onClick={(e) => { e.stopPropagation(); setOpenTaskId(t.id); }}>{t.title}</button>
+              <span className="focus-meta">
+                {t.is_blocked && <span className="tag danger"><Icon name="lock" size={11} /> Blocked</span>}
+                {d && <span className={`tag ${d.overdue ? 'danger' : d.soon ? 'warn' : ''}`}>{d.overdue ? `Overdue · ${d.text}` : d.text}</span>}
+                {t.risk === 'at_risk' && !d?.overdue && <TaskRiskBadge task={t} />}
+                {t.status === 'in_progress' && <span className="tag accent">In progress</span>}
+                {t.status === 'review' && <span className="tag violet">In review</span>}
+                {projects[t.project_id] && <span className="tag plain"><i className="dot" style={{ background: projects[t.project_id].color }} />{projects[t.project_id].name}</span>}
+              </span>
+            </div>
+            {(t.priority === 'urgent' || t.priority === 'high') && <span className="prio-pill">{PRIORITY[t.priority].label}</span>}
+            <button className="focus-mini" title="Focus on this" onClick={(e) => { e.stopPropagation(); setFocusTaskId(t.id); }}><Icon name="bolt" size={14} /></button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

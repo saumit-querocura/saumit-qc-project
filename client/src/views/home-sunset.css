@@ -1,0 +1,109 @@
+/* A static, lightweight landscape. Only the welcome uses these colours;
+   navigation, work lists and controls below keep their workspace tokens. */
+:root .workspace-shell .content.home .home-hero.sunset-welcome {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: block;
+  margin: 0 0 clamp(16px, 2vw, 25px);
+  padding: clamp(19px, 4vw, 48px);
+  color: #fff9ee;
+  background: radial-gradient(ellipse at 75% 42%, #eb9a3d 0%, #a45626 23%, transparent 55%),
+    linear-gradient(125deg, #30201d 12%, #693c28 61%, #62603a 100%);
+  border: 1px solid #ffffff2b;
+  border-radius: var(--app-panel, 16px);
+}
+.workspace-shell .home .home-hero.sunset-welcome > .sunset-landscape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.workspace-shell .home .home-hero.sunset-welcome::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #211713e8, #211713a1 36%, #21171300 77%),
+    linear-gradient(0deg, #161f1bd9, transparent 47%);
+}
+.workspace-shell .home .home-hero.sunset-welcome .sunset-welcome-inner {
+  position: relative;
+  z-index: 1;
+}
+.workspace-shell .home .home-hero.sunset-welcome .welcome-meta {
+  justify-content: flex-start;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0 0 clamp(14px, 2.5vw, 30px);
+}
+.workspace-shell .home .home-hero.sunset-welcome .eyebrow {
+  color: #ffefd7;
+  font-weight: 700;
+  letter-spacing: .065em;
+}
+.workspace-shell .home .home-hero.sunset-welcome h1 {
+  color: #fffaf1;
+  font: 800 calc(clamp(1.8rem, 5vw, 3.6rem) * var(--fs, 1))/1.12 "Manrope", system-ui, sans-serif;
+  letter-spacing: -.045em;
+  max-width: 14ch;
+  text-wrap: balance;
+}
+.workspace-shell .home .home-hero.sunset-welcome .welcome-name { color: inherit; }
+.workspace-shell .home .home-hero.sunset-welcome :is(.lede, .home-calendar-note) {
+  color: #fff0d9;
+  max-width: min(42ch, 78%);
+}
+.sunset-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: clamp(19px, 3vw, 32px);
+  max-width: 620px;
+}
+.sunset-shortcuts-label {
+  grid-column: 1 / -1;
+  font-size: calc(.8rem * var(--fs, 1));
+  font-weight: 700;
+  color: #fff0d9;
+  margin-block-end: 2px;
+}
+.sunset-shortcuts button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 8px 11px;
+  text-align: start;
+  overflow-wrap: anywhere;
+  font: 700 calc(.8rem * var(--fs, 1))/1.3 "Manrope", system-ui, sans-serif;
+  background: #1c2620;
+  color: #fffaf1;
+  border: 1px solid #887e66;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.sunset-shortcuts button:hover { background: #344334; }
+.sunset-shortcuts button:focus-visible { outline: 2px solid #ffe181; outline-offset: 2px; }
+.sunset-shortcuts button svg { flex: none; color: #d8eeb0; }
+.sunset-shortcuts button:nth-of-type(3) svg { color: #ffe181; }
+.sunset-shortcuts button:nth-of-type(4) svg { color: #f4cde8; }
+.workspace-shell .home .home-task-more { margin-top: clamp(15px, 2vw, 24px); }
+.home-work-tools { margin-top: 16px; }
+.home-work-tools .home-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+@media (max-width: 675px) {
+  .sunset-landscape circle { transform: translate(190px, -14px); }
+  .sunset-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-shell .home .home-hero.sunset-welcome::after {
+    background: linear-gradient(90deg, #211713e8, #21171368), linear-gradient(0deg, #161f1b, transparent 50%);
+  }
+}
+@media (forced-colors: active) {
+  .sunset-welcome .sunset-landscape, .workspace-shell .home .home-hero.sunset-welcome::after { display: none; }
+  :root .workspace-shell .content.home .home-hero.sunset-welcome { border-color: CanvasText; }
+}
