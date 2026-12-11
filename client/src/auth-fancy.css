@@ -88,6 +88,7 @@
 .auth .auth-card .link-btn, .auth .auth-switch button, .auth .auth-card a { color: #ffc46b; }
 .auth .auth-card .link-btn:hover, .auth .auth-switch button:hover { color: #ffe1a6; }
 .auth .auth-switch { color: var(--a-muted); }
+.auth-google { display: flex; justify-content: center; align-items: center; padding: 11px; border: 1px solid var(--a-muted); border-radius: 10px; text-decoration: none; font-weight: 600; }
 
 /* The button: sunrise, a sheen that passes on hover, and an arrow that leans forward */
 .auth .auth-card .btn.primary { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 8px; min-height: 50px; border: 0; border-radius: 10px;

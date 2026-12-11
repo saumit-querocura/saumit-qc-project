@@ -136,7 +136,7 @@ app.get('/api/health', (req, res) => {
   // Older desktop apps on the office network look for one team here; report the only team when a server has just one.
   // Never to the public internet: a stranger opening the website must not learn the team's name.
   const only = teams === 1 && !publicAddress(req) ? accounts.prepare('SELECT * FROM teams LIMIT 1').get() : null;
-  res.json({ ok: true, app: 'x-factor', version: VERSION, multi_team: true, cloud: CLOUD, password_reset: resetAvailable(), teams, early_access_plan_selection: planSelectionEnabled(),
+  res.json({ ok: true, app: 'x-factor', version: VERSION, multi_team: true, cloud: CLOUD, password_reset: resetAvailable(), google_sign_in: googleReady(), teams, early_access_plan_selection: planSelectionEnabled(),
     ...(process.env.QC_DEBUG_STATS === '1' ? { open_teams: openTeamCount(), rss_mb: Math.round(process.memoryUsage().rss / 1e6) } : {}), team: only?.name || null, team_id: only?.uid || null, needs_setup: false });
 });
 
@@ -259,6 +259,73 @@ function signupLimit(req, res, next) {
   signups.set(ip, list);
   next();
 }
+
+// Authorization-code flow: the secret stays on the server and Google is never sent an Agram session.
+const googleReady = () => !!(process.env.QC_GOOGLE_CLIENT_ID && process.env.QC_GOOGLE_CLIENT_SECRET && /^https:\/\//.test(process.env.QC_PUBLIC_URL || ''));
+const googlePending = new Map();
+const googleCookie = (name, value, age) => `${name}=${value}; Path=/api/auth/google; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
+const googleValue = (req, name) => (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith(name + '='))?.slice(name.length + 1);
+const googleRedirect = () => `${process.env.QC_PUBLIC_URL.replace(/\/+$/, '')}/api/auth/google/callback`;
+app.get('/api/auth/google/start', rateLimit, (req, res) => {
+  if (!googleReady()) return bad(res, 'Google sign-in is not configured', 503);
+  const inviteCode = parseGoogleInvite(req.query.invite);
+  if (req.query.invite && !findTeamByCode(inviteCode)) return bad(res, 'That team invite code is not valid', 403);
+  const state = crypto.randomBytes(32).toString('base64url');
+  googlePending.set(state, { at: Date.now(), inviteCode });
+  for (const [key, value] of googlePending) if (Date.now() - value.at > 600000) googlePending.delete(key);
+  if (googlePending.size > 5000) googlePending.delete(googlePending.keys().next().value);
+  res.setHeader('Set-Cookie', googleCookie('agram_google_state', state, 600));
+  const q = new URLSearchParams({ client_id: process.env.QC_GOOGLE_CLIENT_ID, redirect_uri: googleRedirect(), response_type: 'code', scope: 'openid email profile', state, prompt: 'select_account' });
+  res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${q}`);
+});
+function parseGoogleInvite(value) { return String(value || '').trim().toUpperCase().replace(/[^0-9A-F]/g, ''); }
+app.get('/api/auth/google/callback', async (req, res) => {
+  const state = String(req.query.state || '');
+  const pending = googlePending.get(state);
+  googlePending.delete(state);
+  res.setHeader('Set-Cookie', googleCookie('agram_google_state', '', 0));
+  const fail = (message) => res.redirect(`/app?google_error=${encodeURIComponent(message)}`);
+  if (!googleReady() || !pending || Date.now() - pending.at > 600000 || state !== googleValue(req, 'agram_google_state') || !req.query.code) return fail('Google sign-in expired. Please try again.');
+  try {
+    const tokenResponse = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code: String(req.query.code), client_id: process.env.QC_GOOGLE_CLIENT_ID, client_secret: process.env.QC_GOOGLE_CLIENT_SECRET, redirect_uri: googleRedirect(), grant_type: 'authorization_code' }), signal: AbortSignal.timeout(10000) });
+    if (!tokenResponse.ok) return fail('Google sign-in could not be completed. Please try again.');
+    const token = await tokenResponse.json();
+    const profileResponse = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${token.access_token}` }, signal: AbortSignal.timeout(10000) });
+    if (!profileResponse.ok) return fail('Google could not confirm your account. Please try again.');
+    const profile = await profileResponse.json();
+    if (!profile.sub || !profile.email || profile.email_verified !== true) return fail('Your Google email address must be verified.');
+    let account = accounts.prepare('SELECT u.* FROM users u JOIN google_identities g ON g.user_id = u.id WHERE g.google_sub = ?').get(profile.sub);
+    if (account && account.email.toLowerCase() !== profile.email.toLowerCase()) return fail('Your Google account email changed. Contact support.');
+    if (!account) {
+      if (accounts.prepare('SELECT 1 FROM users WHERE email = ?').get(profile.email)) return fail('An Agram account already uses this email. Sign in with your password.');
+      const count = accounts.prepare('SELECT COUNT(*) c FROM users').get().c;
+      const password = await hashPassword(crypto.randomBytes(32).toString('hex'));
+      const info = accounts.prepare('INSERT INTO users (email, name, password_hash, color, email_verified, email_proven_at) VALUES (?, ?, ?, ?, 1, ?)').run(profile.email, String(profile.name || profile.email.split('@')[0]).slice(0, 80), password, PALETTE[count % PALETTE.length], now());
+      accounts.prepare('INSERT INTO google_identities (google_sub, user_id) VALUES (?, ?)').run(profile.sub, Number(info.lastInsertRowid));
+      account = accounts.prepare('SELECT * FROM users WHERE id = ?').get(Number(info.lastInsertRowid));
+    }
+    let joined = null;
+    if (pending.inviteCode) {
+      const invite = findTeamByCode(pending.inviteCode);
+      if (invite) { addMember(invite.id, account); joined = invite.id; }
+    }
+    const ticket = crypto.randomBytes(32).toString('base64url');
+    googlePending.set(ticket, { at: Date.now(), accountId: account.id, joined });
+    res.setHeader('Set-Cookie', googleCookie('agram_google_ticket', ticket, 120));
+    res.redirect('/app?google=1');
+  } catch (error) { console.error('Google sign-in failed:', error); fail('Google sign-in could not be completed. Please try again.'); }
+});
+app.post('/api/auth/google/complete', rateLimit, (req, res) => {
+  const ticket = googleValue(req, 'agram_google_ticket');
+  const pending = ticket && googlePending.get(ticket);
+  if (ticket) googlePending.delete(ticket);
+  res.setHeader('Set-Cookie', googleCookie('agram_google_ticket', '', 0));
+  if (!pending?.accountId || Date.now() - pending.at > 120000) return bad(res, 'Google sign-in expired. Please try again.', 401);
+  const account = accounts.prepare('SELECT * FROM users WHERE id = ?').get(pending.accountId);
+  if (!account) return bad(res, 'Account not found', 401);
+  if (twoFactorOn(account)) return secondStep(account).then(out => res.json({ ...out, joined: pending.joined }));
+  res.json({ ...finishSignIn(account, req), joined: pending.joined });
+});
 
 app.post('/api/auth/register', rateLimit, signupLimit, async (req, res) => {
   const { name, email, password, invite_code } = req.body || {};

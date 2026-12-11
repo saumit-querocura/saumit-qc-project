@@ -1,8 +1,9 @@
 import FoldlingDock from '../components/FoldlingDock.jsx';
 import OrbitBuddy from '../components/OrbitBuddy.jsx';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { api, desktop, getServerUrl, setToken } from '../api.js';
+import { isNativeAndroid } from '../android-notifications.js';
 import { timeAgo, todayStr } from '../lib.js';
 import { Avatar, Icon, Modal, MoreMenu, Swatches } from '../components/ui.jsx';
 import { BackupSettings, NotificationSettings, UpdateSettings } from '../components/reliability.jsx';
@@ -725,6 +726,21 @@ export function Login() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [conn, setConn] = useState({ state: 'checking' });
+  const googleCompleteStarted = useRef(false);
+
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const error = q.get('google_error');
+    if (error) setErr(error);
+    if (q.get('google') !== '1' || googleCompleteStarted.current) return;
+    googleCompleteStarted.current = true;
+    setBusy(true);
+    api('/auth/google/complete', { method: 'POST' }).then((r) => {
+      if (r.two_factor) { setTicket(r); setMode('code'); return; }
+      signedIn(r.token, r.teams, r.joined);
+    }).catch((e) => setErr(e.message)).finally(() => setBusy(false));
+    history.replaceState(null, '', location.pathname);
+  }, []);
 
   const check = async () => {
     setConn({ state: 'checking' });
@@ -833,6 +849,7 @@ export function Login() {
         {mode === 'register' && !urlInvite && <label className="field"><span>Invite link or code <span className="hint" style={{ fontWeight: 500 }}>(optional)</span></span><input className="input" value={f.invite_code} onChange={set('invite_code')} placeholder="If someone invited you, paste it here" /></label>}
         {err && <div className="error-text">{err}</div>}
         <button className="btn primary auth-go" style={{ justifyContent: 'center', padding: '11px' }} disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : invite ? `Create account & join` : 'Create account'}{!busy && <svg className="auth-go-arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>}</button>
+        {health?.google_sign_in && !desktop && !isNativeAndroid() && <a className="btn auth-google" href={`${getServerUrl()}/api/auth/google/start${mode === 'register' && parseInviteCode(f.invite_code) ? `?invite=${encodeURIComponent(parseInviteCode(f.invite_code))}` : ''}`}>Continue with Google</a>}
         {mode === 'register' && <span className="hint" style={{ textAlign: 'center', fontSize: 12 }}>By creating an account you agree to the <a href={`${getServerUrl()}/terms.html`} target="_blank" rel="noreferrer">Terms</a> and <a href={`${getServerUrl()}/privacy.html`} target="_blank" rel="noreferrer">Privacy policy</a>.</span>}
         <div className="auth-switch">
           {mode === 'login' ? <>New here? <button type="button" onClick={() => setMode('register')}>Create an account</button></> : <>Already have an account? <button type="button" onClick={() => setMode('login')}>Sign in</button></>}

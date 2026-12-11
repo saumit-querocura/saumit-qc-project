@@ -54,6 +54,10 @@ CREATE TABLE IF NOT EXISTS memberships (
   PRIMARY KEY (team_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS idx_memberships_user ON memberships(user_id);
+CREATE TABLE IF NOT EXISTS google_identities (
+  google_sub TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE
+);
 `);
 
 // When each team next needs a background check (ms since 1970), so no team is opened just to find out
