@@ -4,10 +4,11 @@ Create a Google Cloud OAuth client with application type **Web application**. Co
 
 `https://agram.work/api/auth/google/callback`
 
-Set these private environment variables on the Agram server, then restart it:
+On the AWS deployment, create both values as **SecureString** parameters in Systems Manager Parameter Store, then run `/usr/local/bin/agram-run` through Run Command or run the deploy workflow again:
 
-- `QC_GOOGLE_CLIENT_ID`: the OAuth web client ID.
-- `QC_GOOGLE_CLIENT_SECRET`: the OAuth web client secret. Keep this out of the repository and client build.
-- `QC_PUBLIC_URL=https://agram.work`: the public address already used for email links.
+- `/agram/secrets/QC_GOOGLE_CLIENT_ID`: the OAuth web client ID.
+- `/agram/secrets/QC_GOOGLE_CLIENT_SECRET`: the OAuth web client secret. Keep this out of the repository and client build.
+
+`QC_PUBLIC_URL=https://agram.work` is already supplied by the AWS deployment.
 
 The Google option appears on the web sign-up and sign-in forms only when all three settings are present. Publish the OAuth consent screen for external users before rolling out publicly. New Google users get a verified Agram account. An existing password account with the same email must continue using its password; accounts are never linked automatically. The Windows desktop and native Android apps keep their current sign-in flow until they have a secure external-browser handoff.

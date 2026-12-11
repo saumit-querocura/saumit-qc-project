@@ -96,6 +96,7 @@ Open **Systems Manager → Parameter Store**. For each setting you use, click **
 | Name | For |
 |---|---|
 | `QC_SMTP_HOST`, `QC_SMTP_PORT`, `QC_SMTP_USER`, `QC_SMTP_PASS`, `QC_MAIL_FROM` | Password-reset and sign-up emails (Brevo; see `store/SETUP.md` §1) |
+| `QC_GOOGLE_CLIENT_ID`, `QC_GOOGLE_CLIENT_SECRET` | Google sign-up on the website (see `docs/google-sign-in.md`) |
 | `QC_OPS_TOKEN` | Your private status page at `/api/ops/status` (24+ random characters) |
 | `QC_CF_TURN_KEY_ID`, `QC_CF_TURN_TOKEN` | The call relay (Cloudflare, 1,000 GB a month free), for calls on strict networks (see `store/SETUP.md` §2) |
 | `QC_STATS_OWNERS` | Who can open **Analytics** in the app (product stats and the list of everyone who has an account): emails separated by commas, for example `you@example.com,colleague@example.com`. Each person must have signed up with that email and verified it. |
