@@ -107,3 +107,11 @@ jobs:
             sleep 6
           done
           echo "::error::$URL does not answer with version $want (got '$got')"; exit 1
+
+      - name: Tell search engines the public pages changed (IndexNow)
+        if: vars.AGRAM_URL != ''
+        continue-on-error: true
+        working-directory: client
+        env:
+          URL: ${{ vars.AGRAM_URL }}
+        run: node scripts/indexnow.mjs "$URL"

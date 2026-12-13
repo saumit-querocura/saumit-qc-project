@@ -1,0 +1,45 @@
+# Agram
+
+> Agram is one app for a team's tasks, chat and notes, in 22 languages, on Windows, Android and the web. Free during early access.
+
+Agram is a work app for teams that combines task management, team chat and shared notebooks in one place. It is made by QueroCura and runs on Windows (Microsoft Store), Android and any modern web browser. It is free during early access, with no automatic billing.
+
+Key facts:
+- Tasks: owners, due dates or date ranges, priorities, checklists, sub-tasks, attachments and comments; board, list, calendar and timeline views; assignees can accept or decline work; reminders 4 hours, 1 hour, 30 minutes or 5 minutes before a deadline, with optional alarms on Windows and Android.
+- Team chat: team-wide chat, group chats and direct messages with @mentions, reactions, replies and files; any message can become a task.
+- Notebooks: shared notes, plans and guides with templates; sharing with just you, chosen people or the whole team; locked pages are end-to-end encrypted on the device.
+- Insights, My Day, focus mode, search across tasks, chats and notebooks, voice typing, offline use with sync.
+- Interface in 22 languages: English, Hindi, Assamese, Bengali, Gujarati, Kannada, Marathi, Malayalam, Manipuri, Odia, Sikkimese, Tamil, Telugu, Spanish, French, German, Greek, Italian, Portuguese, Indonesian, Filipino and Vietnamese.
+- Team settings: roles, working week, regional holidays, branding, required two-step sign-in, audit log.
+- Security and privacy: HTTPS, files encrypted at rest, separate database per team, hosted in India (AWS Mumbai), daily encrypted backups, no ads, no selling of data, content is not sent to outside AI services or used to train AI.
+- Pricing: free during early access; planned reference prices are on https://agram.work/pricing.html.
+- Contact: privacy@querocura.com. Legal disputes are governed by Indian law, with courts at Bengaluru, Karnataka.
+
+## Product
+- [Home](https://agram.work/): overview, features, downloads and FAQ
+- [Pricing](https://agram.work/pricing.html): plans and early-access terms
+- [Android app](https://agram.work/android.html): download for Android
+- [Windows app](https://apps.microsoft.com/detail/9NB58LSD6T8K): Agram on the Microsoft Store
+- [Web app](https://agram.work/app): sign in or create a free account
+
+## Use cases
+- [Team chat app with tasks built in](https://agram.work/solutions/team-chat-app.html): Agram is a team chat app with group chats, direct messages, @mentions, files and reactions, right beside the tasks they are about. Free during early access.
+- [Task management app for teams](https://agram.work/solutions/task-management-app.html): Assign tasks with owners, deadlines and priorities, track them on a board, list, calendar or timeline, and get reminders before they are due. Agram task management for teams.
+- [Team management software](https://agram.work/solutions/team-management-software.html): See workload, progress and blockers across your team. Agram combines assignments, team chat, insights, roles and permissions in one team management app.
+- [Productivity app for teams](https://agram.work/solutions/productivity-app-for-teams.html): Stop switching between a to-do app, a chat app and a notes app. Agram brings tasks, team chat, notebooks, reminders and focus mode into one productivity app.
+- [Simple project management tool](https://agram.work/solutions/project-management-tool.html): Projects, timelines, owners and deadlines without the complexity. Agram is a simple project management tool with team chat and notes built in.
+- [App for remote, hybrid and coworking teams](https://agram.work/solutions/coworking-and-remote-teams.html): Agram keeps distributed teams in sync with shared tasks, team chat, notebooks and offline support, across Windows, Android and the web, in 22 languages.
+- [Work app in 22 languages](https://agram.work/solutions/multilingual-team-app.html): Use Agram in English, Hindi, Bengali, Assamese, Gujarati, Kannada, Marathi, Malayalam, Manipuri, Odia, Sikkimese, Tamil, Telugu, Spanish, French, German, Greek, Italian, Portuguese, Indonesian, Filipino or Vietnamese.
+- [Slack alternative with tasks and notes](https://agram.work/solutions/slack-alternative.html): An honest comparison: when Agram is a good Slack alternative for small and growing teams that want chat, task management and shared notes together, and when it is not.
+
+## Guides
+- [How to plan a workday when priorities keep changing](https://agram.work/blog/plan-a-workday-when-priorities-change.html): A practical workday planning method for small teams: choose outcomes, leave room for interruptions, and reset priorities without losing track.
+- [A practical handoff checklist for small teams](https://agram.work/blog/handoff-checklist-for-small-teams.html): What to include when handing a task to a teammate: outcome, owner, deadline, context, dependencies, and a clear next step.
+- [Turn meeting decisions into work that actually moves](https://agram.work/blog/turn-meeting-decisions-into-action.html): A simple system for turning meeting notes into decisions, owners and follow-up tasks so important work does not disappear in chat.
+
+## Legal
+- [Privacy Policy](https://agram.work/privacy.html)
+- [Terms of Service](https://agram.work/terms.html)
+
+## Optional
+- [Full text for AI assistants](https://agram.work/llms-full.txt)

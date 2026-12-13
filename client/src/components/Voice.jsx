@@ -9,7 +9,12 @@ import { DictateGlyph } from './ComposerGlyph.jsx';
 
 const Recognition = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 export const voiceSupported = () => !!Recognition && !desktop;
-const speechLang = () => ({ hi: 'hi-IN', pt: 'pt-BR' }[getLang()] || (navigator.language?.startsWith('en-') ? navigator.language : 'en-IN'));
+const SPEECH = {
+  hi: 'hi-IN', bn: 'bn-IN', gu: 'gu-IN', kn: 'kn-IN', ml: 'ml-IN', mr: 'mr-IN', ta: 'ta-IN', te: 'te-IN',
+  es: 'es-ES', fr: 'fr-FR', de: 'de-DE', el: 'el-GR', it: 'it-IT', pt: 'pt-BR', id: 'id-ID', fil: 'fil-PH', vi: 'vi-VN',
+};
+// Languages without speech recognition yet (Assamese, Odia, Manipuri, Sikkimese) fall back to English.
+const speechLang = () => SPEECH[getLang()] || (navigator.language?.startsWith('en-') ? navigator.language : 'en-IN');
 
 /** onText(text) is called with what was said, when the person stops speaking. */
 export function VoiceButton({ onText, className = '', label = 'Speak instead of typing' }) {

@@ -131,6 +131,13 @@ app.get('/.well-known/assetlinks.json', (_req, res) => {
     .json(androidAssetLinks(process.env.AGRAM_ANDROID_APP_SIGNING_SHA256));
 });
 
+// RFC 9116: where to report a security problem. Expires a year after the server starts, so it never goes stale.
+app.get(['/.well-known/security.txt', '/security.txt'], (_req, res) => {
+  const expires = new Date(Date.now() + 365 * 864e5).toISOString().replace(/\.\d+Z$/, 'Z');
+  res.set('Cache-Control', 'public, max-age=86400').type('text/plain; charset=utf-8').send(
+    `Contact: mailto:security@querocura.com\nExpires: ${expires}\nPreferred-Languages: en, hi\nPolicy: https://agram.work/terms.html#use\nCanonical: https://agram.work/.well-known/security.txt\n`);
+});
+
 app.get('/api/health', (req, res) => {
   const teams = accounts.prepare('SELECT COUNT(*) c FROM teams').get().c;
   // Older desktop apps on the office network look for one team here; report the only team when a server has just one.

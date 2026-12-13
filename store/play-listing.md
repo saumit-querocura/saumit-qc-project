@@ -14,7 +14,7 @@
 Agram: Team Tasks & Chat
 
 **Short description (max 80)**
-Tasks, chat and notes for your team in one app, in English or Hindi.
+Tasks, team chat and notes in one app for your team, in 22 languages.
 
 **Full description (max 4000)**
 Agram is where your team plans, assigns and finishes work together, all in one place.
@@ -25,7 +25,7 @@ Talk without switching apps. Chat one-to-one, in groups or with everyone, share 
 
 Write it down together. Notebooks hold meeting notes, plans, guides and journals: keep them private, share them with a few people, or open them to the whole team.
 
-Made for India. Use Agram in English or हिन्दी, plan around Monday-to-Saturday weeks and your own holiday list, add GST and TDS deadlines as ready-made tasks, and invite your team on WhatsApp.
+Your languages, your calendar. Use Agram in 22 languages, including English, Hindi, Bengali, Tamil, Telugu, Spanish, French and German. Plan around your own working week and holiday list, add recurring filing deadlines such as GST and TDS as ready-made tasks, and invite your team on WhatsApp.
 
 Make it yours. Add your logo and colours and the whole app takes on your look for everyone in your team. Be part of as many teams as you like with one account.
 

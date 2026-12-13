@@ -117,7 +117,7 @@
 .landing.cinema .foot-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 2.5rem clamp(2rem, 6vw, 6rem); padding-block: clamp(3rem, 6vw, 4.5rem) 2rem; }
 .foot-brand p { max-width: 32ch; color: var(--muted); line-height: 1.6; }
 .landing.cinema .foot-cta { margin-top: 1.4rem; display: inline-flex; }
-.landing.cinema .foot-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+.landing.cinema .foot-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem; }
 .foot-cols > div { display: grid; gap: .7rem; align-content: start; }
 .landing.cinema .foot-cols a { color: #cfc6b8; font-size: .95rem; text-decoration: none; width: fit-content; background: linear-gradient(var(--sun-flat, #ffb547), var(--sun-flat, #ffb547)) 0 100% / 0 1px no-repeat; transition: color .3s var(--ease), background-size .45s var(--ease); }
 .landing.cinema .foot-cols a:hover { color: #fff; text-decoration: none; background-size: 100% 1px; }

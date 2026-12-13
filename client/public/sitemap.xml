@@ -1,12 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
-  <url><loc>https://agram.work/</loc><lastmod>2026-12-10</lastmod><image:image><image:loc>https://agram.work/site/img/board.webp</image:loc></image:image><image:image><image:loc>https://agram.work/site/img/chat.webp</image:loc></image:image><image:image><image:loc>https://agram.work/site/img/notebook.webp</image:loc></image:image><image:image><image:loc>https://agram.work/site/img/insights.webp</image:loc></image:image></url>
+  <url><loc>https://agram.work/</loc><lastmod>2026-12-13</lastmod><image:image><image:loc>https://agram.work/site/img/board.webp</image:loc></image:image><image:image><image:loc>https://agram.work/site/img/chat.webp</image:loc></image:image><image:image><image:loc>https://agram.work/site/img/notebook.webp</image:loc></image:image><image:image><image:loc>https://agram.work/site/img/insights.webp</image:loc></image:image></url>
+  <url><loc>https://agram.work/solutions.html</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://agram.work/solutions/team-chat-app.html</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://agram.work/solutions/task-management-app.html</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://agram.work/solutions/team-management-software.html</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://agram.work/solutions/productivity-app-for-teams.html</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://agram.work/solutions/project-management-tool.html</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://agram.work/solutions/coworking-and-remote-teams.html</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://agram.work/solutions/multilingual-team-app.html</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://agram.work/solutions/slack-alternative.html</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://agram.work/pricing.html</loc><lastmod>2026-12-05</lastmod></url>
   <url><loc>https://agram.work/android.html</loc></url>
   <url><loc>https://agram.work/blog.html</loc><lastmod>2026-12-10</lastmod></url>
   <url><loc>https://agram.work/blog/plan-a-workday-when-priorities-change.html</loc><lastmod>2026-12-10</lastmod></url>
   <url><loc>https://agram.work/blog/handoff-checklist-for-small-teams.html</loc><lastmod>2026-12-10</lastmod></url>
   <url><loc>https://agram.work/blog/turn-meeting-decisions-into-action.html</loc><lastmod>2026-12-10</lastmod></url>
-  <url><loc>https://agram.work/privacy.html</loc><lastmod>2026-12-02</lastmod></url>
-  <url><loc>https://agram.work/terms.html</loc><lastmod>2026-12-02</lastmod></url>
+  <url><loc>https://agram.work/privacy.html</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://agram.work/terms.html</loc><lastmod>2026-12-13</lastmod></url>
 </urlset>
