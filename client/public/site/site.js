@@ -211,9 +211,11 @@
   });
   var google = document.querySelector('[data-google]');
   if (google && window.fetch) {
+    google.hidden = false; // shown at once so the hero does not move; hidden again if this server has no Google sign-in
     fetch('/api/health', { credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
-      if (h && h.google_sign_in) { google.href = '/api/auth/google/start?via=' + encodeURIComponent(pageName + ':hero-google'); google.hidden = false; }
-    }).catch(function () {});
+      if (h && h.google_sign_in) google.href = '/api/auth/google/start?via=' + encodeURIComponent(pageName + ':hero-google');
+      else google.hidden = true;
+    }).catch(function () { google.hidden = true; });
   }
   var hero = document.querySelector('.cine-hero');
   if (hero && 'IntersectionObserver' in window) {
