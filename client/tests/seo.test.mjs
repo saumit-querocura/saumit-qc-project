@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { articles } from '../site-content/articles.mjs';
+import { solutions } from '../site-content/solutions.mjs';
 
 const publicDir = path.resolve(import.meta.dirname, '../public');
 const read = (file) => fs.readFileSync(path.join(publicDir, file), 'utf8');
@@ -54,4 +55,70 @@ test('public supporting pages point search engines to their own agram.work URL',
   const pricing = read('pricing.html');
   assert.match(pricing, /aria-label="Breadcrumb"/);
   assert.match(pricing, /"@type":"BreadcrumbList"/);
+});
+
+test('each use-case page is crawlable, answers questions in structured data and is in the sitemap', () => {
+  const sitemap = read('sitemap.xml');
+  const hub = read('solutions.html');
+  for (const page of solutions) {
+    const url = `${origin}/solutions/${page.slug}.html`;
+    const html = read(`solutions/${page.slug}.html`);
+    assert.ok(html.includes(`<link rel="canonical" href="${url}">`));
+    assert.equal(html.match(/<h1>/g).length, 1, `${page.slug} needs exactly one h1`);
+    const graph = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1])['@graph'];
+    const faq = graph.find((node) => node['@type'] === 'FAQPage');
+    assert.equal(faq.mainEntity.length, page.faqs.length);
+    assert.ok(graph.some((node) => node['@type'] === 'BreadcrumbList'));
+    assert.ok(sitemap.includes(`<loc>${url}</loc>`));
+    assert.ok(hub.includes(`href="/solutions/${page.slug}.html"`));
+  }
+  assert.match(read('home.html'), /href="\/solutions\.html"/);
+});
+
+test('AI assistants and search engines get a plain summary, crawl access and a security contact', () => {
+  const llms = read('llms.txt');
+  assert.match(llms, /^# Agram\n\n> /);
+  for (const page of solutions) assert.ok(llms.includes(`${origin}/solutions/${page.slug}.html`));
+  assert.ok(read('llms-full.txt').length > 5000);
+  const robots = read('robots.txt');
+  for (const bot of ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended', 'Bingbot']) assert.match(robots, new RegExp(`User-agent: ${bot}\\n`));
+  assert.equal(robots.match(/Disallow: \/app/g).length, robots.match(/^Allow: \/$/gm).length, 'every group keeps the app private');
+  const key = fs.readdirSync(publicDir).find((f) => /^[0-9a-f]{32}\.txt$/.test(f));
+  assert.equal(read(key), key.slice(0, -4));
+  assert.doesNotMatch(read('home.html'), /made for india/i);
+});
+
+test('home pages in other languages are real translations, linked with hreflang both ways', async () => {
+  const { landings } = await import('../site-content/landing-i18n.mjs');
+  const home = read('home.html');
+  const sitemap = read('sitemap.xml');
+  for (const l of landings) {
+    const html = read(`${l.code}/index.html`);
+    assert.match(html, new RegExp(`<html lang="${l.locale}">`));
+    assert.ok(html.includes(`<link rel="canonical" href="${origin}/${l.code}/">`));
+    assert.ok(html.includes(`hreflang="x-default" href="${origin}/"`));
+    assert.ok(home.includes(`hreflang="${l.locale}" href="${origin}/${l.code}/"`), `home is missing ${l.code}`);
+    assert.ok(home.includes(`href="/${l.code}/"`));
+    assert.ok(sitemap.includes(`<loc>${origin}/${l.code}/</loc>`));
+    assert.ok(!html.includes(articles[0].title), 'should not be English content');
+  }
+  assert.match(read('blog/feed.xml'), /<rss version="2.0"/);
+});
+
+test('template pages show the template as text, invite sign-up with attribution and are linked everywhere', async () => {
+  const { templates } = await import('../site-content/templates.mjs');
+  const sitemap = read('sitemap.xml');
+  for (const t of templates) {
+    const html = read(`templates/${t.slug}.html`);
+    assert.ok(html.includes(`<link rel="canonical" href="${origin}/templates/${t.slug}.html">`));
+    assert.ok(html.includes('<pre id="tpl-'));
+    assert.match(html, new RegExp(`href="/app\\?signup=1&amp;via=templates/${t.slug}:(main|nav|end)"`));
+    assert.ok(sitemap.includes(`${origin}/templates/${t.slug}.html`));
+  }
+  assert.match(read('home.html'), /href="\/templates\.html"/);
+  // every sign-up link on generated pages carries its source
+  for (const file of ['solutions/team-chat-app.html', 'blog/team-chat-etiquette.html', 'es/index.html']) {
+    for (const m of read(file).matchAll(/href="(\/app\?signup[^"]*)"/g)) assert.match(m[1], /via=[a-z0-9/-]+:(main|nav|end)/);
+  }
+  assert.match(read('es/index.html'), /lang=es&amp;via=lang-es/);
 });

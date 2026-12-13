@@ -1,14 +1,43 @@
 // Interface languages. The app is written in English; this swaps the interface's fixed text for the chosen
 // language as it appears on screen (never what people type: task titles, messages, names and so on).
 import { HI, HI_RULES } from './i18n-hi.js';
+import { loadCoreDictionary, hasCoreLocale } from './i18n-core.js';
+import { loadFullLocale, hasFullLocale } from './i18n-full.js';
 
-const LANGS = { en: 'English', hi: 'हिन्दी (Hindi)', pt: 'Português (Brasil)' };
+// Each language's own name, then its English name, so anyone can find theirs.
+const LANGS = {
+  en: 'English',
+  as: 'অসমীয়া (Assamese)', bn: 'বাংলা (Bengali)', gu: 'ગુજરાતી (Gujarati)', hi: 'हिन्दी (Hindi)',
+  kn: 'ಕನ್ನಡ (Kannada)', mr: 'मराठी (Marathi)', ml: 'മലയാളം (Malayalam)', mni: 'মৈতৈলোন্ (Manipuri)',
+  or: 'ଓଡ଼ିଆ (Odia)', sip: 'འབྲས་ལྗོངས་སྐད། (Sikkimese)', ta: 'தமிழ் (Tamil)', te: 'తెలుగు (Telugu)',
+  es: 'Español (Spanish)', fr: 'Français (French)', de: 'Deutsch (German)', el: 'Ελληνικά (Greek)',
+  it: 'Italiano (Italian)', pt: 'Português (Portuguese)', id: 'Bahasa Indonesia (Indonesian)',
+  fil: 'Filipino', vi: 'Tiếng Việt (Vietnamese)',
+};
 export const languages = LANGS;
 
+// BCP 47 tags, for <html lang>, dates and voice typing
+export const LOCALE_TAGS = {
+  en: 'en', as: 'as-IN', bn: 'bn-IN', gu: 'gu-IN', hi: 'hi-IN', kn: 'kn-IN', mr: 'mr-IN', ml: 'ml-IN', mni: 'mni-IN',
+  or: 'or-IN', sip: 'sip', ta: 'ta-IN', te: 'te-IN', es: 'es', fr: 'fr', de: 'de', el: 'el', it: 'it', pt: 'pt-BR',
+  id: 'id-ID', fil: 'fil-PH', vi: 'vi-VN',
+};
+
 export function getLang() {
+  // The website in another language opens the app in that language (/app?lang=es) and remembers it
+  try {
+    const asked = new URLSearchParams(location.search).get('lang');
+    if (asked && LANGS[asked]) { localStorage.setItem('qc.lang', asked); return asked; }
+  } catch { /* ignore */ }
   try { const v = localStorage.getItem('qc.lang'); if (v && LANGS[v]) return v; } catch { /* ignore */ }
-  const nav = (navigator.language || 'en').toLowerCase();
-  return nav.startsWith('pt') ? 'pt' : nav.startsWith('hi') ? 'hi' : 'en';
+  for (const pref of navigator.languages?.length ? navigator.languages : [navigator.language || 'en']) {
+    const base = String(pref).toLowerCase().split('-')[0];
+    if (base === 'en') return 'en';
+    if (base === 'tl') return 'fil';
+    if (base === 'in') return 'id';
+    if (LANGS[base]) return base;
+  }
+  return 'en';
 }
 export function setLang(l) { try { localStorage.setItem('qc.lang', l); } catch { /* ignore */ } location.reload(); }
 
@@ -205,7 +234,7 @@ export function setProductAlias(name) {
 function translate(text, dict, rules) {
   const t = text.trim();
   if (!t || t.length > 400) return null;
-  let hit = t.length > 200 || !dict ? null : dict[t] ?? rules.reduce((out, [re, rep]) => out ?? (re.test(t) ? t.replace(re, rep) : null), null);
+  let hit = !dict ? null : dict[t] ?? (t.length > 300 ? null : rules.reduce((out, [re, rep, needle]) => out ?? ((!needle || t.includes(needle)) && re.test(t) ? t.replace(re, rep) : null), null));
   if (alias && (hit ?? t).includes('Agram')) hit = (hit ?? t).replace(PRODUCT_RE, alias);
   return hit == null ? null : text.replace(t, hit);
 }
@@ -214,17 +243,33 @@ let started = false;
 /** Start translating the interface (call once at startup). */
 export function startI18n(forAlias = false) {
   const lang = getLang();
-  if (!forAlias) document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang === 'hi' ? 'hi-IN' : 'en';
+  const tag = LOCALE_TAGS[lang] || 'en';
+  if (!forAlias) document.documentElement.lang = tag;
   if (started || (lang === 'en' && !forAlias)) return;
   started = true;
-  // Hindi: dates and times in Hindi too (where the app doesn't name a language itself)
-  if (lang === 'hi' && !forAlias) {
+  // Dates and times in the chosen language too (where the app doesn't name a language itself),
+  // when this browser knows how to write them
+  let dateTag = null;
+  try { dateTag = Intl.DateTimeFormat.supportedLocalesOf([tag]).length ? tag : null; } catch { /* ignore */ }
+  if (lang !== 'en' && dateTag && !forAlias) {
     for (const fn of ['toLocaleDateString', 'toLocaleTimeString', 'toLocaleString']) {
       const orig = Date.prototype[fn];
-      Date.prototype[fn] = function localised(locales, opts) { return orig.call(this, locales ?? 'hi-IN', opts); }; // eslint-disable-line no-extend-native
+      Date.prototype[fn] = function localised(locales, opts) { return orig.call(this, locales ?? dateTag, opts); }; // eslint-disable-line no-extend-native
     }
   }
-  const dict = lang === 'pt' ? PT : lang === 'hi' ? HI : null, rules = lang === 'pt' ? PT_RULES : lang === 'hi' ? HI_RULES : [];
+  // Hand-written Hindi and Portuguese ship with the app. Every language then loads its full dictionary on first use;
+  // hand-written text always wins over it.
+  const hand = lang === 'pt' ? PT : lang === 'hi' ? HI : {};
+  const dict = lang === 'en' ? null : { ...hand };
+  const rules = lang === 'pt' ? [...PT_RULES] : lang === 'hi' ? [...HI_RULES] : [];
+  if (lang !== 'en' && !forAlias && (hasCoreLocale(lang) || hasFullLocale(lang))) {
+    Promise.all([loadFullLocale(lang).catch(() => null), hasCoreLocale(lang) ? loadCoreDictionary(lang).catch(() => null) : null])
+      .then(([full, core]) => {
+        Object.assign(dict, full?.dict, core, hand);
+        if (full?.rules.length) rules.push(...full.rules);
+        rewalk?.();
+      });
+  }
   const doText = (n) => {
     if (!n.parentElement || n.parentElement.closest(SKIP)) return;
     const cur = n.data;

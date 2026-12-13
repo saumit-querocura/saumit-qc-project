@@ -129,3 +129,27 @@ test('several people can see product stats by email, and the key can come from t
   assert.equal(canSeeStats(multi, acct('ceo@example.test', { session_id: null })), false);
   assert.equal(statsConfig({ QC_STATS_OWNERS: 'not-an-email', QC_DATA_KEY: 'd'.repeat(48), QC_PUBLIC_URL: 'https://a.example' }).enabled, false);
 });
+
+test('sign-ups are counted against the page and button they came from, next to that page’s views', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE users(id, email_verified, last_seen, created_at);
+    CREATE TABLE teams(id);
+    CREATE TABLE memberships(user_id,joined_at);
+    CREATE TABLE sessions(user_id,last_seen_at);
+  `);
+  const time = Date.parse('2026-12-04T12:00:00Z');
+  const service = createProductStats(db,cfg,()=>time);
+  const view = (page, ip) => service.recordPage({ page, method:'GET', hostname:'agram.example.test', status:200, ip, headers:{'user-agent':'Chromium on desktop'} });
+  assert.equal(view('solutions/team-chat-app','203.0.113.1'),true);
+  assert.equal(view('solutions/team-chat-app','203.0.113.2'),true);
+  assert.equal(view('lang-es','203.0.113.3'),true);
+  assert.equal(view('../etc/passwd','203.0.113.4'),false);
+  assert.equal(service.recordSignup('solutions/team-chat-app:main'),'solutions/team-chat-app:main');
+  assert.equal(service.recordSignup('<script>'),'direct');
+  assert.equal(service.recordSignup(undefined),'direct');
+  const site = service.snapshot(30).website;
+  assert.deepEqual(site.signup_sources.map(r=>[r.label,r.signups]).sort(),[['direct',2],['solutions/team-chat-app:main',1]]);
+  const chat = site.conversion.find(r=>r.label==='solutions/team-chat-app');
+  assert.deepEqual([chat.signups, chat.views, chat.rate],[1,2,50]);
+});

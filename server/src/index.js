@@ -46,7 +46,7 @@ import { registerBulkOnboardingAdmin, registerBulkOnboardingRecipient, revokeBul
 import { androidAssetLinks } from './android-app-links.js';
 import studentVerification, { eraseStudentEvidence, sweepStudentEvidence, closeStudentEvidence, studentVerificationSummary } from './student-verification.js';
 import { androidPushReady, readAndroidNote, registerAndroidPush, removeAndroidPush, testAndroidPush } from './android-push.js';
-import { createProductStats, githubDownloads } from './product-stats.js';
+import { createProductStats, githubDownloads, cleanVia } from './product-stats.js';
 
 const productStats = createProductStats(accounts);
 const readDownloads = githubDownloads();
@@ -129,6 +129,13 @@ export function publicAddress(req) {
 app.get('/.well-known/assetlinks.json', (_req, res) => {
   res.set('Cache-Control', 'public, max-age=300')
     .json(androidAssetLinks(process.env.AGRAM_ANDROID_APP_SIGNING_SHA256));
+});
+
+// RFC 9116: where to report a security problem. Expires a year after the server starts, so it never goes stale.
+app.get(['/.well-known/security.txt', '/security.txt'], (_req, res) => {
+  const expires = new Date(Date.now() + 365 * 864e5).toISOString().replace(/\.\d+Z$/, 'Z');
+  res.set('Cache-Control', 'public, max-age=86400').type('text/plain; charset=utf-8').send(
+    `Contact: mailto:security@querocura.com\nExpires: ${expires}\nPreferred-Languages: en, hi\nPolicy: https://agram.work/terms.html#use\nCanonical: https://agram.work/.well-known/security.txt\n`);
 });
 
 app.get('/api/health', (req, res) => {
@@ -271,7 +278,7 @@ app.get('/api/auth/google/start', rateLimit, (req, res) => {
   const inviteCode = parseGoogleInvite(req.query.invite);
   if (req.query.invite && !findTeamByCode(inviteCode)) return bad(res, 'That team invite code is not valid', 403);
   const state = crypto.randomBytes(32).toString('base64url');
-  googlePending.set(state, { at: Date.now(), inviteCode });
+  googlePending.set(state, { at: Date.now(), inviteCode, via: cleanVia(req.query.via) });
   for (const [key, value] of googlePending) if (Date.now() - value.at > 600000) googlePending.delete(key);
   if (googlePending.size > 5000) googlePending.delete(googlePending.keys().next().value);
   res.setHeader('Set-Cookie', googleCookie('agram_google_state', state, 600));
@@ -303,6 +310,7 @@ app.get('/api/auth/google/callback', async (req, res) => {
       const info = accounts.prepare('INSERT INTO users (email, name, password_hash, color, email_verified, email_proven_at) VALUES (?, ?, ?, ?, 1, ?)').run(profile.email, String(profile.name || profile.email.split('@')[0]).slice(0, 80), password, PALETTE[count % PALETTE.length], now());
       accounts.prepare('INSERT INTO google_identities (google_sub, user_id) VALUES (?, ?)').run(profile.sub, Number(info.lastInsertRowid));
       account = accounts.prepare('SELECT * FROM users WHERE id = ?').get(Number(info.lastInsertRowid));
+      try { productStats.recordSignup(pending.inviteCode ? 'invite' : pending.via || 'app:google'); } catch (e) { console.error('Sign-up source not counted:', e.message); }
     }
     let joined = null;
     if (pending.inviteCode) {
@@ -342,6 +350,7 @@ app.post('/api/auth/register', rateLimit, signupLimit, async (req, res) => {
   const info = accounts.prepare('INSERT INTO users (email, name, password_hash, color) VALUES (?, ?, ?, ?)').run(
     email.trim(), name.trim().slice(0, 80), hashed, PALETTE[count % PALETTE.length]);
   const account = accounts.prepare('SELECT * FROM users WHERE id = ?').get(Number(info.lastInsertRowid));
+  try { productStats.recordSignup(invite ? 'invite' : req.body?.via); } catch (e) { console.error('Sign-up source not counted:', e.message); }
   if (invite) { addMember(invite.id, account); inTeam(invite.id, () => audit({ ip: req.ip, account }, 'member.joined', { user: account.name, via: 'invite' })); }
   // Check the email address is really theirs: a code goes to it (the account works once it is entered)
   let verify = null;
@@ -1300,7 +1309,11 @@ if (fs.existsSync(clientDist)) {
     if (showLanding(req)) return res.redirect(301, '/');
     countPublicPage('home')(req, res); next();
   });
-  for (const page of ['privacy', 'terms', 'android']) app.get(`/${page}.html`, (req, res, next) => {
+  app.get(/^\/(blog|solutions)\/([a-z0-9-]{1,80})\.html$/, (req, res, next) => {
+    if (fs.existsSync(path.join(clientDist, req.params[0], `${req.params[1]}.html`))) countPublicPage(`${req.params[0]}/${req.params[1]}`)(req, res);
+    next();
+  });
+  for (const page of ['privacy', 'terms', 'android', 'pricing', 'blog', 'solutions']) app.get(`/${page}.html`, (req, res, next) => {
     if (fs.existsSync(path.join(clientDist, `${page}.html`))) countPublicPage(page)(req, res);
     next();
   });
@@ -1309,6 +1322,17 @@ if (fs.existsSync(clientDist)) {
     const [p, q] = req.originalUrl.split(/\?(.*)/s);
     if (p.endsWith('/')) return res.redirect(301, '/app' + (q !== undefined ? `?${q}` : '')); // express also routes /app/ here
     sendApp(res);
+  });
+  // The website in other languages lives at /es/, /hi/ and so on (a folder with index.html for each)
+  app.get(/^\/([a-z]{2,3})\/?$/, (req, res, next) => {
+    const code = req.params[0];
+    const file = path.join(clientDist, code, 'index.html');
+    if (code === 'app' || code === 'api' || !fs.existsSync(file)) return next();
+    if (!req.path.endsWith('/')) return res.redirect(301, `/${code}/`);
+    countPublicPage(`lang-${code}`)(req, res);
+    res.setHeader('X-Agram-Page', 'site');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(file);
   });
   app.use(express.static(clientDist, {
     index: false,

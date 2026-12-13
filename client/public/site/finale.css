@@ -117,7 +117,7 @@
 .landing.cinema .foot-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 2.5rem clamp(2rem, 6vw, 6rem); padding-block: clamp(3rem, 6vw, 4.5rem) 2rem; }
 .foot-brand p { max-width: 32ch; color: var(--muted); line-height: 1.6; }
 .landing.cinema .foot-cta { margin-top: 1.4rem; display: inline-flex; }
-.landing.cinema .foot-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+.landing.cinema .foot-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem; }
 .foot-cols > div { display: grid; gap: .7rem; align-content: start; }
 .landing.cinema .foot-cols a { color: #cfc6b8; font-size: .95rem; text-decoration: none; width: fit-content; background: linear-gradient(var(--sun-flat, #ffb547), var(--sun-flat, #ffb547)) 0 100% / 0 1px no-repeat; transition: color .3s var(--ease), background-size .45s var(--ease); }
 .landing.cinema .foot-cols a:hover { color: #fff; text-decoration: none; background-size: 100% 1px; }
@@ -171,3 +171,26 @@
 .landing.cinema .home-guides .guides-grid p { margin:0; color:#c5c8db; font-size:.9rem; }
 @media(max-width:850px){.landing.cinema .home-guides .guides-grid{grid-template-columns:1fr}.landing.cinema .home-guides .guides-grid article{min-height:12rem}}
 @media(max-width:650px){.landing.cinema .home-guides .guides-heading{align-items:start;flex-direction:column}}
+.foot-langs { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; padding-top: 1.2rem; border-top: 1px solid rgba(255,255,255,.08); }
+.foot-langs a { color: #a99f92; font-size: .9rem; text-decoration: none; }
+.foot-langs a:hover { color: #fff; text-decoration: underline; }
+.landing.cinema .home-guides .guides-more { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1rem; }
+.landing.cinema .home-guides .guides-more a { padding: .45rem .85rem; border: 1px solid #343447; border-radius: 999px; color: #e8e2d8; font-size: .92rem; text-decoration: none; background: #101018; }
+.landing.cinema .home-guides .guides-more a:hover { border-color: var(--sun-flat, #ffb547); color: #fff; }
+/* Sign-up first: a clear start button, Google one-click when available, and a calm trust line */
+.landing.cinema .hero-start { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; margin-top: 2rem; }
+.landing.cinema .start-btn, .landing.cinema .google-btn { display: inline-flex; align-items: center; justify-content: center; gap: .55rem; min-height: 3.25rem; padding: .85rem 1.6rem; border-radius: 12px; font: 700 1.08rem/1 var(--display, inherit); text-decoration: none; transition: transform .2s ease, box-shadow .2s ease; }
+.landing.cinema .start-btn { color: #1a0f05; background: linear-gradient(100deg, #ff6b3d, #ffb547 55%, #ffd97a); box-shadow: 0 10px 30px -10px rgba(255, 140, 40, .7); }
+.landing.cinema .google-btn { color: #1f1f1f; background: #fff; }
+.landing.cinema .start-btn:hover, .landing.cinema .google-btn:hover { transform: translateY(-2px); }
+.landing.cinema .start-btn:focus-visible, .landing.cinema .google-btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.landing.cinema .hero-trust { margin: .9rem 0 0; color: #cfc6b8; font-size: .92rem; text-align: center; }
+.landing.cinema .cine-hero .downloads { margin-top: 1.4rem; }
+.sticky-start { position: fixed; inset: auto 0 0 0; z-index: 40; display: flex; gap: .6rem; align-items: center; justify-content: space-between; padding: .7rem 1rem calc(.7rem + env(safe-area-inset-bottom)); background: rgba(10, 9, 14, .94); border-top: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(10px); transform: translateY(110%); transition: transform .3s ease; }
+.sticky-start.show { transform: none; }
+.sticky-start p { margin: 0; color: #e8e2d8; font-size: .9rem; line-height: 1.3; }
+.sticky-start a { flex: none; padding: .65rem 1.1rem; border-radius: 10px; color: #1a0f05; background: linear-gradient(100deg, #ff6b3d, #ffb547); font-weight: 800; text-decoration: none; }
+@media (min-width: 821px) { .sticky-start { display: none; } }
+@media (prefers-reduced-motion: reduce) { .sticky-start { transition: none; } .landing.cinema .start-btn, .landing.cinema .google-btn { transition: none; } }
+.landing.cinema .end-start { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1rem; margin: 1.4rem 0 0; }
+.landing.cinema .end-start span { color: #cfc6b8; font-size: .92rem; }

@@ -713,10 +713,19 @@ export function Login() {
   const resetToken = (() => { try { return new URLSearchParams(location.search).get('reset'); } catch { return null; } })();
   const wantsSignup = (() => { try { return new URLSearchParams(location.search).has('signup'); } catch { return false; } })(); // from the website's "Start your team"
   const [mode, setMode] = useState(resetToken ? 'reset' : urlInvite || wantsSignup ? 'register' : 'login');
+  // Which website page and button led here ("solutions/team-chat-app:hero"), counted once the account exists
+  const via = (() => {
+    try {
+      const v = new URLSearchParams(location.search).get('via');
+      if (v) sessionStorage.setItem('qc.via', v.slice(0, 90));
+      return v || sessionStorage.getItem('qc.via') || undefined;
+    } catch { return undefined; }
+  })();
   const [forgotSent, setForgotSent] = useState(false);
   const [ticket, setTicket] = useState(null); // between the password and the two-step code
   const [f, setF] = useState({ name: '', email: '', password: '', invite_code: urlInvite || '' });
   const [invite, setInvite] = useState(null);
+  const [showInvite, setShowInvite] = useState(false); // most people have no code: keep the form short
   useEffect(() => {
     const code = parseInviteCode(f.invite_code);
     if (code.length < 8 || mode !== 'register') { setInvite(null); return undefined; }
@@ -766,7 +775,7 @@ export function Login() {
         r = await api('/auth/2fa', { method: 'POST', body: { ticket: ticket.ticket, code: f.code } });
         if (r.used_recovery_code) setTimeout(() => window.dispatchEvent(new CustomEvent('qc:toast', { detail: 'You used a recovery code. Each one works once: make new ones in Settings → Security if you are running low.' })), 1500);
       } else {
-        const body = mode === 'login' ? { email: f.email, password: f.password } : { ...f, invite_code: parseInviteCode(f.invite_code) || undefined };
+        const body = mode === 'login' ? { email: f.email, password: f.password } : { ...f, invite_code: parseInviteCode(f.invite_code) || undefined, via };
         r = await api(mode === 'login' ? '/auth/login' : '/auth/register', { method: 'POST', body });
         // Two-step sign-in is on: ask for the code from the authenticator app
         if (r.two_factor) { setTicket(r); setF((x) => ({ ...x, code: '' })); setMode('code'); return; }
@@ -787,6 +796,7 @@ export function Login() {
   };
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const health = conn.health;
+  const googleReady = (mode === 'login' || mode === 'register') && health?.google_sign_in && !desktop && !isNativeAndroid();
 
   let body;
   if (conn.state === 'checking') {
@@ -842,14 +852,18 @@ export function Login() {
         <p className="hint" style={{ margin: 0 }}>
           {mode === 'login' ? `Sign in with your ${PRODUCT} account. One account works for every team you're in.` : invite ? 'Create your account and you\'re straight in.' : 'Free to start. After this you can create a team for your company or group, or join one.'}
         </p>
+        {googleReady && <>
+          <a className="btn auth-google" href={`${getServerUrl()}/api/auth/google/start${mode === 'register' && parseInviteCode(f.invite_code) ? `?invite=${encodeURIComponent(parseInviteCode(f.invite_code))}` : via ? `?via=${encodeURIComponent(via)}` : ''}`}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M21.35 12.22c0-.7-.06-1.36-.18-2H12v3.79h5.24a4.48 4.48 0 0 1-1.95 2.94v2.44h3.15c1.84-1.69 2.91-4.18 2.91-7.17Z"/><path fill="#34A853" d="M12 21.75c2.63 0 4.83-.87 6.44-2.36l-3.15-2.44c-.87.59-1.98.94-3.29.94-2.53 0-4.68-1.71-5.45-4.01H3.3v2.52a9.75 9.75 0 0 0 8.7 5.35Z"/><path fill="#FBBC05" d="M6.55 13.88a5.86 5.86 0 0 1 0-3.76V7.6H3.3a9.75 9.75 0 0 0 0 8.8l3.25-2.52Z"/><path fill="#EA4335" d="M12 6.11c1.43 0 2.7.49 3.72 1.46l2.79-2.79A9.3 9.3 0 0 0 12 2.25 9.75 9.75 0 0 0 3.3 7.6l3.25 2.52C7.32 7.82 9.47 6.11 12 6.11Z"/></svg><span>Continue with Google</span></a>
+          <div className="auth-or" role="separator"><span>or with email</span></div>
+        </>}
         {mode === 'register' && <label className="field">Full name<input className="input" required value={f.name} onChange={set('name')} autoComplete="name" /></label>}
         <label className="field">Email<input className="input" type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></label>
         <PasswordField minLength={mode === 'register' ? 8 : undefined} value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
         {mode === 'login' && <button type="button" className="link-btn" onClick={() => { setMode('forgot'); setErr(''); }}>Forgot password?</button>}
-        {mode === 'register' && !urlInvite && <label className="field"><span>Invite link or code <span className="hint" style={{ fontWeight: 500 }}>(optional)</span></span><input className="input" value={f.invite_code} onChange={set('invite_code')} placeholder="If someone invited you, paste it here" /></label>}
+        {mode === 'register' && !urlInvite && !showInvite && !f.invite_code && <button type="button" className="link-btn" onClick={() => setShowInvite(true)}>Have an invite link or code?</button>}
+        {mode === 'register' && !urlInvite && (showInvite || f.invite_code) && <label className="field"><span>Invite link or code <span className="hint" style={{ fontWeight: 500 }}>(optional)</span></span><input className="input" value={f.invite_code} onChange={set('invite_code')} placeholder="If someone invited you, paste it here" /></label>}
         {err && <div className="error-text">{err}</div>}
         <button className="btn primary auth-go" style={{ justifyContent: 'center', padding: '11px' }} disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : invite ? `Create account & join` : 'Create account'}{!busy && <svg className="auth-go-arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>}</button>
-        {health?.google_sign_in && !desktop && !isNativeAndroid() && <a className="btn auth-google" href={`${getServerUrl()}/api/auth/google/start${mode === 'register' && parseInviteCode(f.invite_code) ? `?invite=${encodeURIComponent(parseInviteCode(f.invite_code))}` : ''}`}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M21.35 12.22c0-.7-.06-1.36-.18-2H12v3.79h5.24a4.48 4.48 0 0 1-1.95 2.94v2.44h3.15c1.84-1.69 2.91-4.18 2.91-7.17Z"/><path fill="#34A853" d="M12 21.75c2.63 0 4.83-.87 6.44-2.36l-3.15-2.44c-.87.59-1.98.94-3.29.94-2.53 0-4.68-1.71-5.45-4.01H3.3v2.52a9.75 9.75 0 0 0 8.7 5.35Z"/><path fill="#FBBC05" d="M6.55 13.88a5.86 5.86 0 0 1 0-3.76V7.6H3.3a9.75 9.75 0 0 0 0 8.8l3.25-2.52Z"/><path fill="#EA4335" d="M12 6.11c1.43 0 2.7.49 3.72 1.46l2.79-2.79A9.3 9.3 0 0 0 12 2.25 9.75 9.75 0 0 0 3.3 7.6l3.25 2.52C7.32 7.82 9.47 6.11 12 6.11Z"/></svg><span>Continue with Google</span></a>}
         {mode === 'register' && <span className="hint" style={{ textAlign: 'center', fontSize: 12 }}>By creating an account you agree to the <a href={`${getServerUrl()}/terms.html`} target="_blank" rel="noreferrer">Terms</a> and <a href={`${getServerUrl()}/privacy.html`} target="_blank" rel="noreferrer">Privacy policy</a>.</span>}
         <div className="auth-switch">
           {mode === 'login' ? <>New here? <button type="button" onClick={() => setMode('register')}>Create an account</button></> : <>Already have an account? <button type="button" onClick={() => setMode('login')}>Sign in</button></>}
@@ -878,7 +892,7 @@ export function Login() {
             <li><Icon name="book" size={18} /><span><b>Keep what was decided</b>Notebooks for plans, notes and how-tos.</span><i className="auth-live auth-live-note" aria-hidden="true"><i /><i /><i /></i></li>
           </ul>
         </div>
-        <p className="auth-note"><span aria-hidden="true" /> Free during early access · English and हिन्दी · Your data stays private</p>
+        <p className="auth-note"><span aria-hidden="true" /> Free during early access · 22 languages · Your data stays private</p>
       </div>
       <div className="auth-form" onPointerMove={(e) => {
         const card = e.currentTarget.querySelector('.auth-card');

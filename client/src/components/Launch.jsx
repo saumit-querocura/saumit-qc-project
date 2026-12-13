@@ -16,6 +16,12 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.28.0': [
+    ['sparkle', 'Agram now speaks 22 languages: Assamese, Bengali, Gujarati, Hindi, Kannada, Marathi, Malayalam, Manipuri, Odia, Sikkimese, Tamil and Telugu, plus Spanish, French, German, Greek, Italian, Portuguese, Indonesian, Filipino and Vietnamese. Pick yours in Settings. Manipuri and Sikkimese cover the main screens for now'],
+    ['checklist', 'Voice typing listens in more of those languages, and dates follow the language you choose'],
+    ['sparkle', 'A shorter sign-up, with Google first when it is available'],
+    ['sparkle', 'A clearer Privacy Policy and Terms of Service'],
+  ],
   '2.27.0': [
     ['sun', 'Home now shows the sky of the moment behind layered hills: a rosy dawn, a bright day, an amber sunset or a starry night, and the whole page follows it'],
     ['checklist', 'Home now lists more of your tasks, with quick buttons for a new task, messages, notebooks and events'],

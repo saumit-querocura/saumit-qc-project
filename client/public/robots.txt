@@ -1,7 +1,36 @@
-# Agram
+# Agram · https://agram.work
+# Public pages (home, use cases, guides, pricing, legal) are open to every search engine and AI assistant.
+# The signed-in app and the API are private.
+
 User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /app
 
+# Search engines and AI assistants are welcome to read and cite the public site.
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: DuckDuckBot
+User-agent: YandexBot
+User-agent: Applebot
+User-agent: Applebot-Extended
+User-agent: Google-Extended
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Amazonbot
+User-agent: meta-externalagent
+User-agent: MistralAI-User
+User-agent: cohere-ai
+User-agent: CCBot
+Allow: /
+Disallow: /api/
+Disallow: /app
+
 Sitemap: https://agram.work/sitemap.xml
+# Summary for AI assistants: https://agram.work/llms.txt

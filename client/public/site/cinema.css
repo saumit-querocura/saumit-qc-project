@@ -49,7 +49,7 @@ body:not(.cinema) main, body:not(.cinema) .legal { padding-top: 4.5rem; }
 
 /* ---- The hero ------------------------------------------------------------------------------------------- */
 .cine-hero { position: relative; isolation: isolate; overflow: hidden; min-height: 100svh; padding: clamp(7rem, 14vh, 10rem) 0 0; display: grid; align-content: start; background: #07060a; }
-.aurora { position: absolute; inset: -20% -10% 0; z-index: -3; filter: blur(70px) saturate(1.25); opacity: .9; }
+.aurora { position: absolute; inset: -12rem -10% auto; height: calc(100svh + 16rem); /* sized by the screen, not the content, so it never shifts */ z-index: -3; filter: blur(70px) saturate(1.25); opacity: .9; }
 .aurora i { position: absolute; display: block; border-radius: 50%; mix-blend-mode: screen; will-change: transform; }
 .aurora .a1 { width: 52vmax; height: 52vmax; left: -8%; top: 8%; background: radial-gradient(circle at 50% 50%, rgba(255, 45, 45, .95), rgba(255, 45, 45, 0) 62%); animation: drift-a 26s var(--ease) infinite alternate; }
 .aurora .a2 { width: 48vmax; height: 48vmax; left: 22%; top: -6%; background: radial-gradient(circle, rgba(255, 138, 31, .95), rgba(255, 138, 31, 0) 62%); animation: drift-b 31s ease-in-out infinite alternate; }
@@ -67,7 +67,7 @@ body:not(.cinema) main, body:not(.cinema) .legal { padding-top: 4.5rem; }
   background:
     radial-gradient(120% 80% at 50% 30%, transparent 30%, rgba(7, 6, 10, .55) 70%, #07060a 100%),
     linear-gradient(180deg, rgba(7, 6, 10, .25), rgba(7, 6, 10, 0) 30%, rgba(7, 6, 10, .65) 72%, #07060a); }
-.grain { position: absolute; inset: -50%; z-index: -1; pointer-events: none; opacity: .09; mix-blend-mode: overlay;
+.grain { position: absolute; inset: -160px; z-index: -1; pointer-events: none; opacity: .09; mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   animation: grain 1.2s steps(6) infinite; }
 @keyframes grain { 0% { transform: translate(0, 0); } 20% { transform: translate(-3%, 2%); } 40% { transform: translate(2%, -3%); } 60% { transform: translate(-2%, -1%); } 80% { transform: translate(3%, 3%); } 100% { transform: translate(0, 0); } }
@@ -108,7 +108,10 @@ body:not(.cinema) main, body:not(.cinema) .legal { padding-top: 4.5rem; }
 .cine-frame img { display: block; width: 100%; height: auto; border-radius: 9px; background: #15131b; }
 
 /* Arrival: the hero writes itself in, line by line */
-.cine-kicker, .cine-hero h1, .cine-lead, .downloads, .cine-note, .cine-shot { animation: arrive 1.2s var(--ease) backwards; }
+.cine-kicker, .downloads, .cine-note, .cine-shot { animation: arrive 1.2s var(--ease) backwards; }
+/* The headline and intro paint at once (they are what people read first); they only glide into place */
+.cine-hero h1, .cine-lead { animation: arrive-soft .9s var(--ease) backwards; }
+@keyframes arrive-soft { from { transform: translateY(14px); } }
 .cine-hero h1 { animation-delay: .08s; }
 .cine-lead { animation-delay: .22s; }
 .downloads { animation-delay: .34s; }

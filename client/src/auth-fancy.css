@@ -170,3 +170,6 @@
   .auth-sky i { display: none; }
 }
 :root[data-reduce-motion] :is(.auth-sky i, .auth .auth-card, .auth .auth-card::before, .auth-card-mark::before, .auth .auth-points li, .auth-live i) { animation: none !important; }
+/* "or with email" between the one-click Google option and the form */
+.auth .auth-or { display: flex; align-items: center; gap: 10px; margin: 2px 0; color: var(--muted, #8a8fa3); font-size: calc(12px * var(--fs, 1)); }
+.auth .auth-or::before, .auth .auth-or::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: .35; }

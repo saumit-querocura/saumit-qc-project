@@ -36,7 +36,7 @@ Start fast. Pick a ready-made starter project (marketing, events, software, offi
 
 Your data is yours. Each team's data is stored separately, backed up daily, and you can permanently delete anything, including your account.
 
-**Markets:** India first (also all others). **Languages:** English, हिन्दी, Português.
+**Markets:** all. **Interface languages (22):** English, Hindi, Assamese, Bengali, Gujarati, Kannada, Marathi, Malayalam, Manipuri, Odia, Sikkimese, Tamil, Telugu, Spanish, French, German, Greek, Italian, Portuguese, Indonesian, Filipino, Vietnamese.
 
 **Features (one per line, up to 20)**
 Assign tasks to anyone, and see who accepted them
@@ -55,15 +55,15 @@ My Day planning and a daily goal
 At-risk and overdue warnings
 Starter projects and a guided tour
 Two-step sign-in, device list and audit log
-Indian holidays, GST/TDS calendar and Hindi
-English and Portuguese
+Holiday calendar and recurring filing deadlines (GST, TDS)
+Interface in 22 languages
 Daily backups, and permanent delete
 
 **Keywords (up to 7)**
 tasks, team, project management, to-do, chat, notes, planner
 
 **What's new in this version**
-Guided tour, starter projects, team chat, notebooks, documents on tasks, your own branding, Hindi and Portuguese.
+Guided tour, starter projects, team chat, notebooks, documents on tasks, your own branding, and 22 interface languages.
 
 ---
 
@@ -110,7 +110,7 @@ Agram वह जगह है जहाँ आपकी टीम काम क�
 
 किसी को भी सेकंडों में टास्क सौंपें। प्राथमिकता चुनें और तय करें कि वह किसी तारीख़ तक पूरा होना है या किसी समय से किसी समय तक चलेगा। चेकलिस्ट या प्रगति बार से काम की प्रगति देखें। डेडलाइन बदलनी हो तो Agram कारण पूछता है और काम सौंपने वाले को बताता है।
 
-भारत के लिए बना: हिन्दी में पूरा इंटरफ़ेस, सोमवार से शनिवार के कामकाजी दिन, दिवाली-होली जैसी छुट्टियाँ कैलेंडर पर, और GST, TDS, PF/ESI और इनकम टैक्स की तारीख़ें जो हर महीने ख़ुद दोहराई जाती हैं। WhatsApp से टीम को बुलाएँ।
+आपकी भाषा, आपका कैलेंडर: हिन्दी में पूरा इंटरफ़ेस, सोमवार से शनिवार के कामकाजी दिन, दिवाली-होली जैसी छुट्टियाँ कैलेंडर पर, और GST, TDS, PF/ESI और इनकम टैक्स की तारीख़ें जो हर महीने ख़ुद दोहराई जाती हैं। WhatsApp से टीम को बुलाएँ।
 
 बिना ऐप बदले बात करें: सीधी और ग्रुप चैट, फ़ाइलें, रिएक्शन, @मेंशन।
 

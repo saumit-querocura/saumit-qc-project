@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { articles } from '../site-content/articles.mjs';
+import { solutions } from '../site-content/solutions.mjs';
+import { landings } from '../site-content/landing-i18n.mjs';
+import { templates } from '../site-content/templates.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
@@ -9,7 +12,16 @@ const base = 'https://agram.work';
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const jsonScript = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
 const urlOf = (article) => `${base}/blog/${article.slug}.html`;
-const write = (relative, content) => { const target = path.join(publicDir, relative); fs.mkdirSync(path.dirname(target), { recursive: true }); fs.writeFileSync(target, content); };
+const pageNameOf = (relative) => { const p = relative.replace(/\.html$/, '').replace(/\/index$/, ''); return /^[a-z]{2,3}$/.test(p) ? `lang-${p}` : p; };
+// Every sign-up link says which page and spot it came from, so analytics can show which pages bring sign-ups.
+// Pages in other languages also open the app in that language.
+const attribute = (relative, html) => {
+  if (!relative.endsWith('.html')) return html;
+  const page = pageNameOf(relative), lang = page.startsWith('lang-') ? page.slice(5) : null;
+  let n = 0;
+  return html.replace(/href="\/app\?signup(?:=1)?(?:&amp;spot=([a-z]+))?"/g, (_, spot) => `href="/app?signup=1${lang ? `&amp;lang=${lang}` : ''}&amp;via=${page}:${spot || (n++ ? 'end' : 'main')}"`);
+};
+const write = (relative, content) => { const target = path.join(publicDir, relative); fs.mkdirSync(path.dirname(target), { recursive: true }); fs.writeFileSync(target, attribute(relative, content)); };
 const formatDate = (date) => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
 
 const seen = new Set();
@@ -18,25 +30,30 @@ for (const article of articles) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(article.published) || article.updated < article.published) throw new Error(`Invalid article dates: ${article.slug}`);
   seen.add(article.slug);
 }
+for (const page of solutions) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(page.slug) || seen.has(page.slug)) throw new Error(`Invalid or duplicate use-case slug: ${page.slug}`);
+  if (!page.description || page.description.length > 220) throw new Error(`Use-case description must be 1-220 characters: ${page.slug}`);
+  seen.add(page.slug);
+}
 
 function document({ title, description, canonical, type = 'website', schema, body }) {
   const t = escapeHtml(title), d = escapeHtml(description), c = escapeHtml(canonical);
   return `<!doctype html>
-<html lang="en-IN"><head>
+<html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${t} · Agram</title><meta name="description" content="${d}">
 <link rel="canonical" href="${c}"><meta name="robots" content="index, follow, max-image-preview:large">
-<meta property="og:site_name" content="Agram"><meta property="og:locale" content="en_IN"><meta property="og:type" content="${type}">
+<meta property="og:site_name" content="Agram"><meta property="og:locale" content="en_US"><meta property="og:type" content="${type}">
 <meta property="og:title" content="${t}"><meta property="og:description" content="${d}"><meta property="og:url" content="${c}">
 <meta property="og:image" content="${base}/site/img/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${t}"><meta name="twitter:description" content="${d}"><meta name="twitter:image" content="${base}/site/img/og.jpg">
-<link rel="icon" href="/logo.png"><link rel="stylesheet" href="/site/blog.css">
+<link rel="icon" href="/logo.png"><link rel="stylesheet" href="/site/blog.css"><link rel="alternate" type="application/rss+xml" title="Agram Guides" href="/blog/feed.xml">
 <script type="application/ld+json">${jsonScript({ '@context': 'https://schema.org', '@graph': schema })}</script>
 </head><body class="blog-page">
 <a class="blog-skip" href="#main">Skip to content</a>
-<header class="blog-header"><div class="blog-wrap blog-header-inner"><a class="blog-brand" href="/"><img src="/logo.png" width="36" height="36" alt="">Agram</a><nav aria-label="Main"><a href="/">Home</a><a href="/blog.html"${canonical === `${base}/blog.html` ? ' aria-current="page"' : ''}>Guides</a><a href="/pricing.html">Pricing</a><a class="blog-open" href="/app">Open Agram</a></nav></div></header>
+<header class="blog-header"><div class="blog-wrap blog-header-inner"><a class="blog-brand" href="/"><img src="/site/img/logo-64.webp" width="36" height="36" alt="">Agram</a><nav aria-label="Main"><a href="/">Home</a><a href="/solutions.html"${canonical === `${base}/solutions.html` ? ' aria-current="page"' : ''}>Use cases</a><a href="/templates.html"${canonical === `${base}/templates.html` ? ' aria-current="page"' : ''}>Templates</a><a href="/blog.html"${canonical === `${base}/blog.html` ? ' aria-current="page"' : ''}>Guides</a><a href="/pricing.html">Pricing</a><a class="blog-sign-in" href="/app">Sign in</a><a class="blog-open" href="/app?signup&amp;spot=nav">Start free</a></nav></div></header>
 <main id="main">${body}</main>
-<footer class="blog-footer"><div class="blog-wrap"><p><strong>Agram</strong> by QueroCura · Clearer work, together.</p><nav aria-label="Footer"><a href="/">Home</a><a href="/blog.html">Guides</a><a href="/pricing.html">Pricing</a><a href="/privacy.html">Privacy</a></nav></div></footer>
+<footer class="blog-footer"><div class="blog-wrap"><p><strong>Agram</strong> by QueroCura · Clearer work, together.</p><nav aria-label="Footer"><a href="/">Home</a><a href="/solutions.html">Use cases</a><a href="/templates.html">Templates</a><a href="/blog.html">Guides</a><a href="/pricing.html">Pricing</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav></div></footer>
 </body></html>\n`;
 }
 
@@ -52,29 +69,204 @@ write('blog.html', document({
     { '@type': 'Blog', '@id': `${indexUrl}#blog`, url: indexUrl, name: 'Agram Guides', description: 'Practical guides for clearer teamwork', publisher: { '@type': 'Organization', name: 'QueroCura', url: 'https://querocura.com/' }, blogPost: articles.map((a) => ({ '@id': `${urlOf(a)}#article` })) },
     crumbs(indexCrumbs)
   ],
-  body: `<div class="blog-wrap">${breadcrumbNav(indexCrumbs)}<section class="blog-index-hero"><p class="blog-kicker">Agram / Field notes</p><h1>Make work<br><em>easier to move.</em></h1><p>Short, practical guides for the moments between planning, doing and deciding. Written for the people doing the work.</p></section><section class="blog-index-list" aria-label="All guides">${cards}</section><aside class="blog-cta"><p class="blog-kicker">Put the ideas to work</p><h2>Keep the plan where your team can see it.</h2><a href="/app">Explore Agram <span aria-hidden="true">→</span></a></aside></div>`
+  body: `<div class="blog-wrap">${breadcrumbNav(indexCrumbs)}<section class="blog-index-hero"><p class="blog-kicker">Agram / Field notes</p><h1>Make work<br><em>easier to move.</em></h1><p>Short, practical guides for the moments between planning, doing and deciding. Written for the people doing the work.</p></section><section class="blog-index-list" aria-label="All guides">${cards}</section><aside class="blog-cta"><p class="blog-kicker">Put the ideas to work</p><h2>Keep the plan where your team can see it.</h2><a href="/app?signup">Start free <span aria-hidden="true">→</span></a></aside></div>`
 }));
 
 for (const article of articles) {
   const url = urlOf(article);
   const trail = [['Home', `${base}/`], ['Guides', indexUrl], [article.title, url]];
-  const sections = article.sections.map((section, index) => `<section id="section-${index + 1}"><h2>${escapeHtml(section.heading)}</h2>${section.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}${section.list ? `<ul>${section.list.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}</section>`).join('');
+  const midway = Math.min(2, article.sections.length - 1);
+  const inline = `<aside class="blog-inline-cta" aria-label="Try Agram"><p><strong>Try it with your team.</strong> Agram keeps tasks with owners and deadlines, team chat and shared notes in one place. Free during early access.</p><a href="/app?signup">Start free <span aria-hidden="true">→</span></a></aside>`;
+  const sections = article.sections.map((section, index) => `<section id="section-${index + 1}"><h2>${escapeHtml(section.heading)}</h2>${section.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}${section.list ? `<ul>${section.list.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}</section>${index === midway - 1 ? inline : ''}`).join('');
   const related = articles.filter((item) => item.slug !== article.slug).map((item) => `<li><a href="/blog/${item.slug}.html">${escapeHtml(item.title)} <span aria-hidden="true">→</span></a></li>`).join('');
   write(`blog/${article.slug}.html`, document({
     title: article.title, description: article.description, canonical: url, type: 'article',
     schema: [
-      { '@type': 'BlogPosting', '@id': `${url}#article`, mainEntityOfPage: url, headline: article.title, description: article.description, datePublished: article.published, dateModified: article.updated, inLanguage: 'en-IN', author: { '@type': 'Organization', name: 'Agram editorial team', url: `${base}/` }, publisher: { '@type': 'Organization', name: 'QueroCura', url: 'https://querocura.com/', logo: { '@type': 'ImageObject', url: `${base}/logo.png` } }, image: `${base}/site/img/og.jpg`, isPartOf: { '@id': `${indexUrl}#blog` } },
+      { '@type': 'BlogPosting', '@id': `${url}#article`, mainEntityOfPage: url, headline: article.title, description: article.description, datePublished: article.published, dateModified: article.updated, inLanguage: 'en', author: { '@type': 'Organization', name: 'Agram editorial team', url: `${base}/` }, publisher: { '@type': 'Organization', name: 'QueroCura', url: 'https://querocura.com/', logo: { '@type': 'ImageObject', url: `${base}/logo.png` } }, image: `${base}/site/img/og.jpg`, isPartOf: { '@id': `${indexUrl}#blog` } },
       crumbs(trail)
     ],
-    body: `<div class="blog-wrap">${breadcrumbNav(trail)}<div class="blog-article-layout"><article class="blog-article"><header><p class="blog-kicker">${escapeHtml(article.category)} / ${article.readMinutes} min read</p><h1>${escapeHtml(article.title)}</h1><p class="blog-deck">${escapeHtml(article.intro)}</p><p class="blog-byline">By Agram · <time datetime="${article.updated}">${formatDate(article.updated)}</time></p></header><div class="blog-prose">${sections}</div><div class="blog-article-end"><p>Keep the next step visible.</p><a href="/app">Open Agram <span aria-hidden="true">→</span></a></div></article><aside class="blog-related" aria-label="More guides"><p>Keep reading</p><ul>${related}</ul><a href="/blog.html">All guides <span aria-hidden="true">→</span></a></aside></div></div>`
+    body: `<div class="blog-wrap">${breadcrumbNav(trail)}<div class="blog-article-layout"><article class="blog-article"><header><p class="blog-kicker">${escapeHtml(article.category)} / ${article.readMinutes} min read</p><h1>${escapeHtml(article.title)}</h1><p class="blog-deck">${escapeHtml(article.intro)}</p><p class="blog-byline">By Agram · <time datetime="${article.updated}">${formatDate(article.updated)}</time></p></header><div class="blog-prose">${sections}</div><div class="blog-article-end"><p>Put this into practice with your team. Free during early access.</p><a href="/app?signup">Start free <span aria-hidden="true">→</span></a></div></article><aside class="blog-related" aria-label="More guides"><p>Keep reading</p><ul>${related}</ul><a href="/blog.html">All guides <span aria-hidden="true">→</span></a></aside></div></div>`
   }));
 }
 
+// Use-case pages: what Agram does for one need, with answers to common questions
+const solutionsUrl = `${base}/solutions.html`;
+const solutionUrl = (page) => `${base}/solutions/${page.slug}.html`;
+const appSchema = { '@type': 'SoftwareApplication', '@id': `${base}/#app`, name: 'Agram', applicationCategory: 'BusinessApplication', operatingSystem: 'Windows, Android, Web', offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR', description: 'Free during early access' } };
+const renderSection = (section, index) => `<section id="section-${index + 1}"><h2>${escapeHtml(section.heading)}</h2>${(section.paragraphs || []).map((p) => `<p>${escapeHtml(p)}</p>`).join('')}${section.list ? `<ul>${section.list.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}</section>`;
+const hubCrumbs = [['Home', `${base}/`], ['Use cases', solutionsUrl]];
+// A real screenshot on each use-case page, matched to what the page is about
+const SHOTS = { chat: ['chat', 'Agram team chat with group conversations and a message being turned into a task'], board: ['board', 'Agram team board with tasks by status, owners and due dates'], notebook: ['notebook', 'An Agram notebook with shared meeting notes and a checklist'], insights: ['insights', 'Agram insights showing finished work, overdue tasks and workload'], home: ['home', 'Agram home screen with today’s tasks and quick actions'] };
+const shotFor = (slug) => /chat|whatsapp|slack|teams-alt|microsoft/.test(slug) ? SHOTS.chat : /notes|students/.test(slug) ? SHOTS.notebook : /management-software|agencies|healthcare/.test(slug) ? SHOTS.insights : /productivity|reminder|multilingual|coworking/.test(slug) ? SHOTS.home : SHOTS.board;
+const figure = ([name, alt], eager = false) => `<figure class="lp-shot"><img src="/site/img/${name}.webp?v=2180" width="1600" height="1000" alt="${escapeHtml(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></figure>`;
+write('solutions.html', document({
+  title: 'What teams use Agram for', description: 'Team chat, task management, team management, project planning, remote work and more: see how Agram brings tasks, chat and notes together for each.', canonical: solutionsUrl,
+  schema: [
+    { '@type': 'CollectionPage', '@id': `${solutionsUrl}#page`, url: solutionsUrl, name: 'Agram use cases', about: { '@id': `${base}/#app` }, hasPart: solutions.map((p) => ({ '@type': 'WebPage', url: solutionUrl(p), name: p.title })) },
+    crumbs(hubCrumbs)
+  ],
+  body: `<div class="blog-wrap">${breadcrumbNav(hubCrumbs)}<section class="blog-index-hero"><p class="blog-kicker">Agram / Use cases</p><h1>One app,<br><em>many ways to work.</em></h1><p>Agram brings tasks, team chat and shared notes together. Here is what that looks like for the jobs teams most often need done.</p></section><section class="blog-index-list" aria-label="All use cases">${solutions.map((p) => `<article class="blog-card"><div class="blog-card-meta"><span>${escapeHtml(p.kicker)}</span></div><h2><a href="/solutions/${p.slug}.html">${escapeHtml(p.title)}</a></h2><p>${escapeHtml(p.description)}</p><a class="blog-card-link" href="/solutions/${p.slug}.html" aria-label="Read about ${escapeHtml(p.title)}">Learn more <span aria-hidden="true">→</span></a></article>`).join('')}</section><aside class="blog-cta"><p class="blog-kicker">Free during early access</p><h2>Bring your team into focus.</h2><a href="/app?signup">Start free <span aria-hidden="true">→</span></a></aside></div>`
+}));
+for (const page of solutions) {
+  const url = solutionUrl(page);
+  const trail = [['Home', `${base}/`], ['Use cases', solutionsUrl], [page.title, url]];
+  const faq = page.faqs?.length ? `<section id="faq"><h2>Questions</h2>${page.faqs.map(([q, a]) => `<h3>${escapeHtml(q)}</h3><p>${escapeHtml(a)}</p>`).join('')}</section>` : '';
+  const related = solutions.filter((item) => item.slug !== page.slug).map((item) => `<li><a href="/solutions/${item.slug}.html">${escapeHtml(item.title)} <span aria-hidden="true">→</span></a></li>`).join('');
+  write(`solutions/${page.slug}.html`, document({
+    title: page.title, description: page.description, canonical: url,
+    schema: [
+      { '@type': 'WebPage', '@id': `${url}#page`, url, name: page.h1, description: page.description, dateModified: page.updated, inLanguage: 'en', about: { '@id': `${base}/#app` }, isPartOf: { '@id': `${base}/#website` } },
+      appSchema,
+      ...(page.faqs?.length ? [{ '@type': 'FAQPage', '@id': `${url}#faq`, mainEntity: page.faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : []),
+      crumbs(trail)
+    ],
+    body: `<div class="blog-wrap">${breadcrumbNav(trail)}<div class="blog-article-layout"><article class="blog-article"><header><p class="blog-kicker">${escapeHtml(page.kicker)}</p><h1>${escapeHtml(page.h1)}</h1><p class="blog-deck">${escapeHtml(page.intro)}</p><p class="lp-start"><a class="blog-open lp-cta" href="/app?signup">Start free <span aria-hidden="true">→</span></a><span>Free during early access · No card needed · Ready in two minutes</span></p></header>${figure(shotFor(page.slug), true)}<div class="blog-prose">${page.sections.map(renderSection).join('')}${faq}</div><div class="blog-article-end"><p>Free during early access. Windows, Android and the web.</p><a href="/app?signup">Start free <span aria-hidden="true">→</span></a></div></article><aside class="blog-related" aria-label="More use cases"><p>Also see</p><ul>${related}</ul><a href="/solutions.html">All use cases <span aria-hidden="true">→</span></a></aside></div></div>`
+  }));
+}
+
+// llms.txt (https://llmstxt.org): a plain summary for AI assistants and answer engines, with links to the pages that matter
+const plain = (page, url) => `- [${page.title}](${url}): ${page.description}`;
+const LANGS_TEXT = 'English, Hindi, Assamese, Bengali, Gujarati, Kannada, Marathi, Malayalam, Manipuri, Odia, Sikkimese, Tamil, Telugu, Spanish, French, German, Greek, Italian, Portuguese, Indonesian, Filipino and Vietnamese';
+const facts = `Agram is a work app for teams that combines task management, team chat and shared notebooks in one place. It is made by QueroCura and runs on Windows (Microsoft Store), Android and any modern web browser. It is free during early access, with no automatic billing.
+
+Key facts:
+- Tasks: owners, due dates or date ranges, priorities, checklists, sub-tasks, attachments and comments; board, list, calendar and timeline views; assignees can accept or decline work; reminders 4 hours, 1 hour, 30 minutes or 5 minutes before a deadline, with optional alarms on Windows and Android.
+- Team chat: team-wide chat, group chats and direct messages with @mentions, reactions, replies and files; any message can become a task.
+- Notebooks: shared notes, plans and guides with templates; sharing with just you, chosen people or the whole team; locked pages are end-to-end encrypted on the device.
+- Insights, My Day, focus mode, search across tasks, chats and notebooks, voice typing, offline use with sync.
+- Interface in 22 languages: ${LANGS_TEXT}.
+- Team settings: roles, working week, regional holidays, branding, required two-step sign-in, audit log.
+- Security and privacy: HTTPS, files encrypted at rest, separate database per team, hosted in India (AWS Mumbai), daily encrypted backups, no ads, no selling of data, content is not sent to outside AI services or used to train AI.
+- Pricing: free during early access; planned reference prices are on ${base}/pricing.html.
+- Contact: privacy@querocura.com. Legal disputes are governed by Indian law, with courts at Bengaluru, Karnataka.`;
+const llms = `# Agram
+
+> Agram is one app for a team's tasks, chat and notes, in 22 languages, on Windows, Android and the web. Free during early access.
+
+${facts}
+
+## Product
+- [Home](${base}/): overview, features, downloads and FAQ
+- [Pricing](${base}/pricing.html): plans and early-access terms
+- [Android app](${base}/android.html): download for Android
+- [Windows app](https://apps.microsoft.com/detail/9NB58LSD6T8K): Agram on the Microsoft Store
+- [Web app](${base}/app): sign in or create a free account
+
+## Use cases
+${solutions.map((p) => plain(p, solutionUrl(p))).join('\n')}
+
+## Free templates
+${templates.map((t) => plain(t, `${base}/templates/${t.slug}.html`)).join('\n')}
+
+## Guides
+${articles.map((a) => plain(a, urlOf(a))).join('\n')}
+
+## Other languages
+${landings.map((l) => `- [Agram in ${l.name}](${base}/${l.code}/): ${l.description}`).join('\n')}
+
+## Legal
+- [Privacy Policy](${base}/privacy.html)
+- [Terms of Service](${base}/terms.html)
+
+## Optional
+- [Full text for AI assistants](${base}/llms-full.txt)
+`;
+write('llms.txt', llms);
+const full = [`# Agram: full text
+
+${facts}
+`,
+  ...solutions.map((p) => `\n## ${p.h1}\nURL: ${solutionUrl(p)}\n\n${p.intro}\n\n${p.sections.map((sec) => `### ${sec.heading}\n${(sec.paragraphs || []).join('\n\n')}${sec.list ? `${sec.paragraphs ? '\n\n' : ''}${sec.list.map((i) => `- ${i}`).join('\n')}` : ''}`).join('\n\n')}${p.faqs?.length ? `\n\n### Questions\n${p.faqs.map(([q, a]) => `Q: ${q}\nA: ${a}`).join('\n\n')}` : ''}\n`),
+  ...articles.map((a) => `\n## ${a.title}\nURL: ${urlOf(a)}\n\n${a.intro}\n\n${a.sections.map((sec) => `### ${sec.heading}\n${sec.paragraphs.join('\n\n')}${sec.list ? `\n\n${sec.list.map((i) => `- ${i}`).join('\n')}` : ''}`).join('\n\n')}\n`)].join('');
+write('llms-full.txt', full);
+
+// Free templates: copyable Markdown, the same structure as Agram's notebook templates
+const templatesUrl = `${base}/templates.html`;
+const templateUrl = (t) => `${base}/templates/${t.slug}.html`;
+const tplCrumbs = [['Home', `${base}/`], ['Templates', templatesUrl]];
+write('templates.html', document({
+  title: 'Free templates for teams', description: 'Free meeting notes, project brief, weekly plan, retrospective, decision record and handover templates. Copy them, or use them in Agram.', canonical: templatesUrl,
+  schema: [{ '@type': 'CollectionPage', '@id': `${templatesUrl}#page`, url: templatesUrl, name: 'Free templates for teams', hasPart: templates.map((t) => ({ '@type': 'CreativeWork', url: templateUrl(t), name: t.title })) }, crumbs(tplCrumbs)],
+  body: `<div class="blog-wrap">${breadcrumbNav(tplCrumbs)}<section class="blog-index-hero"><p class="blog-kicker">Agram / Templates</p><h1>Free templates<br><em>for clearer teamwork.</em></h1><p>Copy any template into the tool you already use, or open it in Agram, where action items become tasks with owners and deadlines.</p></section><section class="blog-index-list" aria-label="All templates">${templates.map((t) => `<article class="blog-card"><div class="blog-card-meta"><span>Template</span></div><h2><a href="/templates/${t.slug}.html">${escapeHtml(t.title)}</a></h2><p>${escapeHtml(t.description)}</p><a class="blog-card-link" href="/templates/${t.slug}.html" aria-label="Open ${escapeHtml(t.title)}">Get the template <span aria-hidden="true">→</span></a></article>`).join('')}</section><aside class="blog-cta"><p class="blog-kicker">All templates are built in</p><h2>Use them with your team in Agram.</h2><a href="/app?signup">Start free <span aria-hidden="true">→</span></a></aside></div>`
+}));
+for (const t of templates) {
+  const url = templateUrl(t);
+  const trail = [...tplCrumbs, [t.title, url]];
+  const others = templates.filter((o) => o.slug !== t.slug).map((o) => `<li><a href="/templates/${o.slug}.html">${escapeHtml(o.title)} <span aria-hidden="true">→</span></a></li>`).join('');
+  write(`templates/${t.slug}.html`, document({
+    title: t.title, description: t.description, canonical: url,
+    schema: [
+      { '@type': 'WebPage', '@id': `${url}#page`, url, name: t.title, description: t.description, dateModified: t.updated, inLanguage: 'en', isPartOf: { '@id': `${base}/#website` }, mainEntity: { '@type': 'CreativeWork', name: t.title, text: t.body, isAccessibleForFree: true, license: `${base}/terms.html` } },
+      { '@type': 'FAQPage', '@id': `${url}#faq`, mainEntity: t.faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+      crumbs(trail),
+    ],
+    body: `<div class="blog-wrap">${breadcrumbNav(trail)}<div class="blog-article-layout"><article class="blog-article"><header><p class="blog-kicker">Free template</p><h1>${escapeHtml(t.title)}</h1><p class="blog-deck">${escapeHtml(t.intro)}</p><p class="lp-start"><a class="blog-open lp-cta" href="/app?signup">Use it in Agram, free <span aria-hidden="true">→</span></a><span>It’s the “${escapeHtml(t.appName)}” template in Agram notebooks</span></p></header><div class="blog-prose"><section id="template"><h2>The template</h2><div class="tpl-box"><button type="button" class="tpl-copy" data-copy="tpl-${t.slug}" hidden>Copy template</button><pre id="tpl-${t.slug}" tabindex="0">${escapeHtml(t.body)}</pre></div></section><section id="tips"><h2>Tips for using it</h2><ul>${t.tips.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul></section><section id="faq"><h2>Questions</h2>${t.faqs.map(([q, a]) => `<h3>${escapeHtml(q)}</h3><p>${escapeHtml(a)}</p>`).join('')}</section></div><div class="blog-article-end"><p>Open this template in Agram and turn its action items into tasks.</p><a href="/app?signup">Start free <span aria-hidden="true">→</span></a></div></article><aside class="blog-related" aria-label="More templates"><p>More templates</p><ul>${others}</ul><a href="/templates.html">All templates <span aria-hidden="true">→</span></a></aside></div></div><script src="/site/copy.js" defer></script>`
+  }));
+}
+
+// RSS feed of the guides, newest first
+const xml = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
+const rssDate = (d) => new Date(`${d}T09:00:00Z`).toUTCString();
+const byDate = [...articles].sort((a, b) => (b.updated + b.slug).localeCompare(a.updated + a.slug));
+write('blog/feed.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>Agram Guides</title><link>${base}/blog.html</link><atom:link href="${base}/blog/feed.xml" rel="self" type="application/rss+xml"/><description>Practical guides for clearer teamwork from Agram.</description><language>en</language><lastBuildDate>${rssDate(byDate[0].updated)}</lastBuildDate>${byDate.map((a) => `<item><title>${xml(a.title)}</title><link>${urlOf(a)}</link><guid isPermaLink="true">${urlOf(a)}</guid><pubDate>${rssDate(a.published)}</pubDate><category>${xml(a.category)}</category><description>${xml(a.description)}</description></item>`).join('')}</channel></rss>\n`);
+
+// Home pages in other languages, linked to each other and to the English home with hreflang
+const landingUrl = (l) => `${base}/${l.code}/`;
+const alternates = [['en', `${base}/`], ...landings.map((l) => [l.locale, landingUrl(l)]), ['x-default', `${base}/`]];
+const hreflangTags = alternates.map(([lang, url]) => `<link rel="alternate" hreflang="${lang}" href="${url}">`).join('');
+for (const l of landings) {
+  if (l.features.length !== 6 || !l.faqs.length) throw new Error(`Landing ${l.code} needs six features and some questions`);
+  const url = landingUrl(l), t = escapeHtml(l.title), d = escapeHtml(l.description);
+  const schema = [
+    { '@type': 'WebPage', '@id': `${url}#page`, url, name: l.title, description: l.description, inLanguage: l.locale, about: { '@id': `${base}/#app` }, isPartOf: { '@id': `${base}/#website` } },
+    { ...appSchema, description: l.description, inLanguage: l.locale, offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' } },
+    { '@type': 'FAQPage', '@id': `${url}#faq`, inLanguage: l.locale, mainEntity: l.faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+  ];
+  const others = landings.filter((o) => o.code !== l.code).map((o) => `<a href="/${o.code}/" hreflang="${o.locale}" lang="${o.locale}">${escapeHtml(o.name)}</a>`).join('');
+  write(`${l.code}/index.html`, `<!doctype html>
+<html lang="${l.locale}"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${t}</title><meta name="description" content="${d}">
+<link rel="canonical" href="${url}"><meta name="robots" content="index, follow, max-image-preview:large">${hreflangTags}
+<meta property="og:site_name" content="Agram"><meta property="og:locale" content="${l.og}"><meta property="og:type" content="website">
+<meta property="og:title" content="${t}"><meta property="og:description" content="${d}"><meta property="og:url" content="${url}">
+<meta property="og:image" content="${base}/site/img/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${t}"><meta name="twitter:description" content="${d}"><meta name="twitter:image" content="${base}/site/img/og.jpg">
+<link rel="icon" href="/logo.png"><link rel="stylesheet" href="/site/blog.css">
+<script type="application/ld+json">${jsonScript({ '@context': 'https://schema.org', '@graph': schema })}</script>
+</head><body class="blog-page">
+<a class="blog-skip" href="#main">${escapeHtml(l.h1.split(/[,—]/)[0])}</a>
+<header class="blog-header"><div class="blog-wrap blog-header-inner"><a class="blog-brand" href="/${l.code}/"><img src="/site/img/logo-64.webp" width="36" height="36" alt="">Agram</a><nav aria-label="Agram"><a href="/" hreflang="en" lang="en">English</a><a class="blog-open" href="/app?signup">${escapeHtml(l.cta)}</a></nav></div></header>
+<main id="main"><div class="blog-wrap">
+<section class="blog-index-hero"><p class="blog-kicker">Agram</p><h1>${escapeHtml(l.h1)}</h1><p>${escapeHtml(l.lead)}</p><p><a class="blog-open lp-cta" href="/app?signup">${escapeHtml(l.cta)} <span aria-hidden="true">→</span></a></p><p class="blog-byline">${escapeHtml(l.note)}</p></section>${figure(['board', l.h1], true)}
+<section aria-labelledby="features"><h2 id="features">${escapeHtml(l.featuresTitle)}</h2><div class="blog-index-list lp-features">${l.features.map(([ft, fd]) => `<article class="blog-card"><h3>${escapeHtml(ft)}</h3><p>${escapeHtml(fd)}</p></article>`).join('')}</div></section>
+<section class="blog-prose" aria-labelledby="faq"><h2 id="faq">${escapeHtml(l.faqTitle)}</h2>${l.faqs.map(([q, a]) => `<h3>${escapeHtml(q)}</h3><p>${escapeHtml(a)}</p>`).join('')}</section>
+<aside class="blog-cta"><p class="blog-kicker">Windows · Android · Web</p><h2>${escapeHtml(l.h1)}</h2><a href="/app?signup">${escapeHtml(l.cta)} <span aria-hidden="true">→</span></a></aside>
+</div></main>
+<footer class="blog-footer"><div class="blog-wrap"><p><strong>Agram</strong> · QueroCura</p><nav aria-label="Languages" class="blog-langs"><a href="/" hreflang="en" lang="en">English</a>${others}</nav><nav aria-label="Legal"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav></div></footer>
+</body></html>\n`);
+}
+// The English home page lists the same alternates
+const homePath = path.join(publicDir, 'home.html');
+const home = fs.readFileSync(homePath, 'utf8');
+const marked = /<!-- hreflang:start -->[\s\S]*?<!-- hreflang:end -->/;
+const block = `<!-- hreflang:start -->${hreflangTags}<!-- hreflang:end -->`;
+let homeOut = marked.test(home) ? home.replace(marked, block) : home.replace('<link rel="canonical" href="https://agram.work/">', `<link rel="canonical" href="https://agram.work/">\n${block}`);
+const langLinks = `<!-- langs:start --><nav class="foot-langs" aria-label="Agram in other languages">${landings.map((l) => `<a href="/${l.code}/" hreflang="${l.locale}" lang="${l.locale}">${escapeHtml(l.name)}</a>`).join('')}</nav><!-- langs:end -->`;
+const langMarked = /<!-- langs:start -->[\s\S]*?<!-- langs:end -->/;
+homeOut = langMarked.test(homeOut) ? homeOut.replace(langMarked, langLinks) : homeOut.replace('<p class="copy">', `${langLinks}\n    <p class="copy">`);
+fs.writeFileSync(homePath, homeOut);
+
 const staticPages = [
-  ['/', '2026-12-10'], ['/pricing.html', '2026-12-05'], ['/android.html', null], ['/blog.html', '2026-12-10'],
-  ...articles.map((article) => [`/blog/${article.slug}.html`, article.updated]), ['/privacy.html', '2026-12-02'], ['/terms.html', '2026-12-02']
+  ['/', '2026-12-13'], ['/solutions.html', '2026-12-13'], ...solutions.map((page) => [`/solutions/${page.slug}.html`, page.updated]),
+  ...landings.map((l) => [`/${l.code}/`, '2026-12-13']),
+  ['/templates.html', '2026-12-13'], ...templates.map((t) => [`/templates/${t.slug}.html`, t.updated]),
+  ['/pricing.html', '2026-12-05'], ['/android.html', null], ['/blog.html', '2026-12-10'],
+  ...articles.map((article) => [`/blog/${article.slug}.html`, article.updated]), ['/privacy.html', '2026-12-13'], ['/terms.html', '2026-12-13']
 ];
 const homeImages = ['board.webp', 'chat.webp', 'notebook.webp', 'insights.webp'].map((name) => `<image:image><image:loc>${base}/site/img/${name}</image:loc></image:image>`).join('');
-const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${staticPages.map(([url, updated]) => `  <url><loc>${base}${url}</loc>${updated ? `<lastmod>${updated}</lastmod>` : ''}${url === '/' ? homeImages : ''}</url>`).join('\n')}\n</urlset>\n`;
+const localized = new Set(['/', ...landings.map((l) => `/${l.code}/`)]);
+const xhtmlAlternates = alternates.map(([lang, url]) => `<xhtml:link rel="alternate" hreflang="${lang}" href="${url}"/>`).join('');
+const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${staticPages.map(([url, updated]) => `  <url><loc>${base}${url}</loc>${updated ? `<lastmod>${updated}</lastmod>` : ''}${localized.has(url) ? xhtmlAlternates : ''}${url === '/' ? homeImages : ''}</url>`).join('\n')}\n</urlset>\n`;
 write('sitemap.xml', sitemap);
-console.log(`Built ${articles.length} guides, blog index and sitemap (${staticPages.length} URLs)`);
+console.log(`Built ${articles.length} guides, ${solutions.length} use cases, llms.txt and sitemap (${staticPages.length} URLs)`);

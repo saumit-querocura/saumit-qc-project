@@ -2,7 +2,11 @@ import { createHmac } from 'node:crypto';
 
 const DAY = 864e5;
 const DAYS = new Set([7, 30, 90, 365]);
-const PAGES = new Set(['home', 'privacy', 'terms']);
+const PAGES = new Set(['home', 'privacy', 'terms', 'android', 'pricing', 'blog', 'solutions']);
+// Guides, use-case pages and the website in other languages count too (by page name only)
+const pageAllowed = (page) => PAGES.has(page) || /^(blog|solutions)\/[a-z0-9-]{1,80}$|^lang-[a-z]{2,3}$/.test(String(page || ''));
+// Where a sign-up started: a page name and the button, e.g. "solutions/team-chat-app:hero". Never personal data.
+export const cleanVia = (value) => { const v = String(value || '').trim().toLowerCase().slice(0, 90); return /^[a-z0-9/-]{1,80}(:[a-z-]{1,20})?$/.test(v) ? v : null; };
 const INSTALL_ID = /^[a-z0-9_-]{22,64}$/i;
 const VERSION = /^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-[a-z0-9.-]{1,30})?$/i;
 const BOTS = /bot|crawl|spider|slurp|preview|curl|wget|headless|python|uptime|monitor/i;
@@ -57,7 +61,7 @@ function sourceOf(referrer, hostname) {
 export function createProductStats(connection, config = statsConfig(), clock = Date.now) {
   const enabled = config.enabled;
   const access = account => canSeeStats(config, account);
-  if (!enabled) return { enabled, origin: null, access, recordPage() {}, recordWindows() {}, snapshot() { return null; }, people() { return null; } };
+  if (!enabled) return { enabled, origin: null, access, recordPage() {}, recordWindows() {}, recordSignup() {}, snapshot() { return null; }, people() { return null; } };
 
   connection.exec(`
     CREATE TABLE IF NOT EXISTS product_stats_meta (
@@ -76,6 +80,9 @@ export function createProductStats(connection, config = statsConfig(), clock = D
       id_digest TEXT PRIMARY KEY, first_seen TEXT NOT NULL, last_seen TEXT NOT NULL, version TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_product_stats_win_first ON product_stats_windows(first_seen);
+    CREATE TABLE IF NOT EXISTS product_stats_signup_sources (
+      day TEXT NOT NULL, via TEXT NOT NULL, signups INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(day, via)
+    );
   `);
   connection.prepare('INSERT OR IGNORE INTO product_stats_meta(key,value) VALUES(?,?)').run('started_at', instant(clock()));
   const startedAt = connection.prepare("SELECT value FROM product_stats_meta WHERE key = 'started_at'").get().value;
@@ -88,7 +95,7 @@ export function createProductStats(connection, config = statsConfig(), clock = D
   timer.unref?.();
 
   function recordPage({ page, method, hostname, headers, ip, status }) {
-    if (!PAGES.has(page) || method !== 'GET' || hostname?.toLowerCase() !== config.hostname ||
+    if (!pageAllowed(page) || method !== 'GET' || hostname?.toLowerCase() !== config.hostname ||
         ![200, 304].includes(status) || privacyOptOut(headers) || /prefetch|prerender/i.test(String(headers['sec-purpose'] || headers.purpose || ''))) return false;
     const ua = String(headers['user-agent'] || '').slice(0, 256);
     if (!ua || BOTS.test(ua) || (headers['sec-fetch-dest'] && headers['sec-fetch-dest'] !== 'document')) return false;
@@ -181,6 +188,18 @@ export function createProductStats(connection, config = statsConfig(), clock = D
         visitor_days:traffic.reduce((sum,d)=>sum+d.visitors,0),
         pages: connection.prepare('SELECT page AS label, SUM(views) AS views FROM product_stats_site_breakdown WHERE day >= ? GROUP BY page ORDER BY views DESC').all(since),
         sources: connection.prepare('SELECT source AS label, SUM(views) AS views FROM product_stats_site_breakdown WHERE day >= ? AND source <> ? GROUP BY source ORDER BY views DESC').all(since,'internal'),
+        signup_sources: connection.prepare('SELECT via AS label, SUM(signups) AS signups FROM product_stats_signup_sources WHERE day >= ? GROUP BY via ORDER BY signups DESC LIMIT 50').all(since),
+        // Sign-ups per page next to that page's views: which pages turn visits into accounts
+        conversion: (() => {
+          const views = Object.fromEntries(connection.prepare('SELECT page, SUM(views) AS v FROM product_stats_site_breakdown WHERE day >= ? GROUP BY page').all(since).map((r) => [r.page, r.v]));
+          const byPage = {};
+          for (const r of connection.prepare('SELECT via, SUM(signups) AS n FROM product_stats_signup_sources WHERE day >= ? GROUP BY via').all(since)) {
+            const page = r.via.split(':')[0];
+            byPage[page] = (byPage[page] || 0) + r.n;
+          }
+          return Object.entries(byPage).map(([label, signups]) => ({ label, signups, views: views[label] ?? null, rate: views[label] ? Math.round((signups / views[label]) * 1000) / 10 : null }))
+            .sort((a, b) => b.signups - a.signups);
+        })(),
       },
       windows:{total:connection.prepare('SELECT COUNT(*) n FROM product_stats_windows').get().n,
         active_30d:connection.prepare('SELECT COUNT(*) n FROM product_stats_windows WHERE last_seen >= ?').get(instant(at - 30 * DAY)).n,
@@ -188,6 +207,14 @@ export function createProductStats(connection, config = statsConfig(), clock = D
         versions:connection.prepare('SELECT version, COUNT(*) n FROM product_stats_windows GROUP BY version ORDER BY n DESC, version DESC LIMIT 10').all()},
       series,
     };
+  }
+
+  /** Count one new account against the page and button it started from ("direct" when unknown). */
+  function recordSignup(via) {
+    const label = cleanVia(via) || 'direct';
+    connection.prepare(`INSERT INTO product_stats_signup_sources(day,via,signups) VALUES(?,?,1)
+      ON CONFLICT(day,via) DO UPDATE SET signups=signups+1`).run(dayOf(clock()), label);
+    return label;
   }
 
   /** Everyone with an account: email, name, when they joined and when they last signed in or used Agram. */
@@ -204,7 +231,7 @@ export function createProductStats(connection, config = statsConfig(), clock = D
     return { total, people: rows.map((r) => ({ ...r, email_verified: !!r.email_verified, last_seen: r.last_seen || null })) };
   }
 
-  return { enabled, origin: config.origin, access, recordPage, recordWindows, snapshot, people };
+  return { enabled, origin: config.origin, access, recordPage, recordWindows, recordSignup, snapshot, people };
 }
 
 const GITHUB = 'https://api.github.com/repos/saumit-querocura/saumit-qc-project/releases';
