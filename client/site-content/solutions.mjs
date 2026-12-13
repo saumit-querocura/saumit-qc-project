@@ -453,4 +453,105 @@ export const solutions = [
       ['Where is data stored?', 'Agram’s servers are in India (AWS Mumbai), with daily encrypted backups.'],
     ],
   },
+  {
+    slug: 'notion-alternative',
+    title: 'Notion alternative for team tasks and chat',
+    h1: 'A Notion alternative when your team needs tasks and chat, not just pages',
+    description: 'Notion is great for documents. If your team also needs assigned tasks with reminders and a team chat, Agram puts notes, tasks and chat in one simpler app. An honest comparison.',
+    kicker: 'Comparison', updated: '2026-12-13',
+    intro: 'Notion is a flexible workspace for documents and databases. Many teams end up building their own task system in it, then keep chatting somewhere else. Agram starts with tasks and chat, and keeps notes beside them.',
+    sections: [
+      { heading: 'Agram may suit you if', list: [
+        'You want tasks with owners, deadlines and reminders without building a database first',
+        'Your team chats about the work and wants that next to the tasks',
+        'You want alarms on Windows and Android for important deadlines',
+        'Your team works in several languages',
+      ] },
+      { heading: 'Notion may suit you better if', list: [
+        'Your main need is a wiki or a large knowledge base',
+        'You rely on custom databases, formulas and many page templates',
+      ] },
+      { heading: 'Notes still matter', paragraphs: [
+        'Agram notebooks hold meeting notes, plans and guides with templates and sharing, and locked pages are end-to-end encrypted. They are simpler than Notion pages by design, so the whole team actually uses them.',
+      ] },
+    ],
+    faqs: [
+      ['Can Agram replace Notion?', 'For teams that mainly use Notion for tasks and meeting notes, often yes. For large wikis and custom databases, Notion is the stronger tool.'],
+      ['Is Agram free?', 'Yes, during early access, with no automatic billing.'],
+    ],
+  },
+  {
+    slug: 'clickup-alternative',
+    title: 'Simpler ClickUp alternative',
+    h1: 'A simpler ClickUp alternative your whole team can learn in a day',
+    description: 'ClickUp does a lot. If your team wants the essentials (assigned tasks, boards, reminders, chat and notes) without the setup, Agram is a calmer choice. An honest comparison.',
+    kicker: 'Comparison', updated: '2026-12-13',
+    intro: 'ClickUp aims to do everything, which suits teams that want deep customisation. Agram does fewer things and makes them easy, so new people are productive on their first day.',
+    sections: [
+      { heading: 'Agram may suit you if', list: [
+        'Your team found ClickUp’s settings and views overwhelming',
+        'You want a free option during early access',
+        'You need an interface in your team’s own languages',
+        'You want it to keep working offline on Android',
+      ] },
+      { heading: 'ClickUp may suit you better if', list: [
+        'You need custom fields, automations and dashboards across many teams',
+        'You depend on its integrations',
+      ] },
+    ],
+    faqs: [
+      ['Does Agram have boards and timelines?', 'Yes: board, list, calendar and timeline views of the same tasks.'],
+      ['Can I try it with one project?', 'Yes. Create a team, invite a few people and run one project before moving more over.'],
+    ],
+  },
+  {
+    slug: 'zoho-cliq-alternative',
+    title: 'Zoho Cliq alternative with tasks built in',
+    h1: 'Looking beyond Zoho Cliq? Team chat with tasks and notes built in',
+    description: 'Zoho Cliq is a solid team chat, especially inside Zoho. Agram combines team chat with assigned tasks, reminders and shared notes in one app, in 22 languages. An honest comparison.',
+    kicker: 'Comparison', updated: '2026-12-13',
+    intro: 'Zoho Cliq works well for companies already running on Zoho apps. Teams that just want chat and task follow-up in one place, without a suite, may find Agram simpler.',
+    sections: [
+      { heading: 'Agram may suit you if', list: [
+        'You want a message to become a task with an owner in one tap',
+        'You do not use, or do not need, the wider Zoho suite',
+        'Your team prefers working in Hindi, Tamil, Bengali or another Indian language',
+        'You want your data hosted in India',
+      ] },
+      { heading: 'Zoho Cliq may suit you better if', list: [
+        'Your company runs on Zoho CRM, Zoho Projects and other Zoho apps',
+        'You need its bots and Zoho integrations',
+      ] },
+    ],
+    faqs: [
+      ['Is Agram an Indian product?', 'Agram is made by QueroCura and its servers are in India (AWS Mumbai). It is used in many languages.'],
+      ['Is it free?', 'Yes, during early access, with no automatic billing.'],
+    ],
+  },
+  {
+    slug: 'google-chat-alternative',
+    title: 'Google Chat alternative with tasks and notes',
+    h1: 'A Google Chat alternative that keeps tasks and decisions with the conversation',
+    description: 'Google Chat works well inside Google Workspace. Agram adds assigned tasks with reminders, team boards and shared notes to team chat, on Windows, Android and the web. An honest comparison.',
+    kicker: 'Comparison', updated: '2026-12-13',
+    intro: 'Google Chat is convenient if your company lives in Google Workspace. Teams that need clear task ownership and follow-up alongside chat often add a separate tool. Agram brings both together.',
+    sections: [
+      { heading: 'Agram may suit you if', list: [
+        'You want chat and tasks with owners and deadlines in one app',
+        'Your team includes people without Google Workspace accounts',
+        'You want offline use and alarms for deadlines',
+      ] },
+      { heading: 'Google Chat may suit you better if', list: [
+        'Your company is all-in on Google Workspace and its admin controls',
+        'You mostly need chat and video meetings',
+      ] },
+      { heading: 'Sign in with Google', paragraphs: [
+        'You can create your Agram account with Google in one click, so switching does not mean another password.',
+      ] },
+    ],
+    faqs: [
+      ['Can I sign in to Agram with my Google account?', 'Yes, on the web you can sign up and sign in with Google.'],
+      ['Does Agram replace Google Docs?', 'Agram notebooks cover team notes, plans and guides. For long formatted documents you may still prefer Docs.'],
+    ],
+  },
 ];
