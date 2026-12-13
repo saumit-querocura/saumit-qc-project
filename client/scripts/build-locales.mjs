@@ -48,6 +48,9 @@ export function usable(en, out, template = false) {
   for (const b of BRANDS) if (en.includes(b) && !o.includes(b)) return false;
   if (template) for (const m of new Set(en.match(/\{\d+\}/g) || [])) if (o.split(m).length !== 2) return false;
   if (/[<>]/.test(o) && !/[<>]/.test(en)) return false;
+  // a number the English does not have was invented by the model ("Due today" -> "2 today")
+  const digits = (x) => (x.replace(/\{\d+\}/g, '').match(/\d+/g) || []).sort().join(',');
+  if (digits(o) !== digits(en) && !digits(en)) return false;
   return true;
 }
 
