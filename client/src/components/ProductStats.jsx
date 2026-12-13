@@ -203,6 +203,10 @@ function ProductStats({onClose}) {
           <div className="ps-trends">
             <Breakdown title="Public pages" rows={data.website.pages} />
             <Breakdown title="Arrival channels" rows={data.website.sources} />
+            <Breakdown title="Sign-ups by page and button" rows={(data.website.signup_sources || []).map(r=>({label:r.label,views:r.signups}))} />
+            <section className="ps-breakdown"><h4>Pages that turn visits into sign-ups</h4>{data.website.conversion?.length
+              ? <ul>{data.website.conversion.map(r=><li key={r.label}><span>{names[r.label] || r.label}</span><b>{fmt(r.signups)}{r.rate != null ? ` · ${r.rate}%` : ''}</b></li>)}</ul>
+              : <p className="hint">No sign-ups from the website yet in this period.</p>}</section>
             <Breakdown title="Windows app versions" rows={data.windows.versions.map(r=>({label:r.version,views:r.n}))} />
           </div>
         </>}

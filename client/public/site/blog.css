@@ -10,3 +10,7 @@
 .lp-features .blog-card{min-height:0;padding-block:1.4rem}.lp-features .blog-card h3{margin:0 0 .4rem;font-size:1.15rem}.lp-features .blog-card p{margin:0}
 .lp-cta{display:inline-flex;align-items:center;gap:.4rem;padding:.75rem 1.3rem;border-radius:.7rem;text-decoration:none}
 .blog-langs{display:flex;flex-wrap:wrap;gap:.5rem 1.1rem}.blog-langs a{font-size:.95rem}
+.blog-inline-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.8rem 1.2rem;margin:2rem 0;padding:1.1rem 1.3rem;border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:.8rem;background:var(--surface)}.blog-inline-cta p{margin:0;flex:1 1 18rem}.blog-inline-cta a{flex:none;padding:.6rem 1.1rem;border-radius:.6rem;background:var(--blue);color:#fff;font-weight:700;text-decoration:none}
+.blog-sign-in{color:var(--ink)!important}
+.lp-start{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin:1.4rem 0 0}.lp-start span{color:var(--muted);font-size:.92rem}
+.tpl-box{position:relative;margin:1rem 0}.tpl-box pre{margin:0;padding:1.2rem 1.3rem;overflow-x:auto;border:1px solid var(--line);border-radius:.8rem;background:#0b2240;color:#e9f4ff;font:.92rem/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap}.tpl-copy{position:absolute;top:.6rem;right:.6rem;padding:.4rem .8rem;border:0;border-radius:.5rem;background:#fff;color:var(--ink);font:700 .85rem Manrope,system-ui,sans-serif;cursor:pointer}

@@ -42,6 +42,14 @@ Key facts:
 - [Group project app for students and schools](https://agram.work/solutions/for-students-and-schools.html): Students use Agram to split group project work, set deadlines, chat and keep shared notes. Free student early access, in 22 languages, on phones and laptops.
 - [Team coordination app for clinics and care teams](https://agram.work/solutions/for-healthcare-teams.html): Clinics and care teams use Agram for internal task hand-offs, shift notes, procedures and team chat. Designed for coordinating staff work, not for storing patient records.
 
+## Free templates
+- [Free meeting notes template](https://agram.work/templates/meeting-notes-template.html): A simple meeting notes template with agenda, notes, decisions and action items with owners. Copy it free, or use it in Agram where actions become tasks.
+- [Free project brief template](https://agram.work/templates/project-brief-template.html): A one-page project brief template: goal, scope, out of scope, timeline with owners, risks and next steps. Free to copy, or use it in Agram.
+- [Free weekly plan template](https://agram.work/templates/weekly-plan-template.html): A weekly planning template with your top three priorities, a day-by-day checklist and a place for wins. Free to copy, or plan your week in Agram.
+- [Free team retrospective template](https://agram.work/templates/retrospective-template.html): A simple retrospective template: what went well, what could be better, ideas, and the actions the team will take. Free to copy, or run your retro in Agram.
+- [Free decision record template](https://agram.work/templates/decision-record-template.html): A decision record (decision log) template: context, options with trade-offs, the decision and rationale, and what would change your mind. Free to copy.
+- [Free work handover checklist template](https://agram.work/templates/handover-checklist-template.html): A handover template for passing work to a teammate: current status, open work with owners and dates, blockers and contacts, and first steps. Free to copy.
+
 ## Guides
 - [How to plan a workday when priorities keep changing](https://agram.work/blog/plan-a-workday-when-priorities-change.html): A practical workday planning method for small teams: choose outcomes, leave room for interruptions, and reset priorities without losing track.
 - [A practical handoff checklist for small teams](https://agram.work/blog/handoff-checklist-for-small-teams.html): What to include when handing a task to a teammate: outcome, owner, deadline, context, dependencies, and a clear next step.

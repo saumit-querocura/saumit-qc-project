@@ -24,6 +24,11 @@ export const LOCALE_TAGS = {
 };
 
 export function getLang() {
+  // The website in another language opens the app in that language (/app?lang=es) and remembers it
+  try {
+    const asked = new URLSearchParams(location.search).get('lang');
+    if (asked && LANGS[asked]) { localStorage.setItem('qc.lang', asked); return asked; }
+  } catch { /* ignore */ }
   try { const v = localStorage.getItem('qc.lang'); if (v && LANGS[v]) return v; } catch { /* ignore */ }
   for (const pref of navigator.languages?.length ? navigator.languages : [navigator.language || 'en']) {
     const base = String(pref).toLowerCase().split('-')[0];

@@ -198,6 +198,38 @@
     play.hidden = false;
   }
 
+  // Sign-up: remember which page and button brought someone here (no personal data, only page names),
+  // offer Google sign-up when the server has it, and keep a start button in reach on phones.
+  var pageName = (location.pathname.replace(/\.html$/, '').replace(/^\/|\/$/g, '') || 'home').replace(/[^a-z0-9/-]/gi, '').slice(0, 60);
+  if (/^[a-z]{2,3}$/.test(pageName) && pageName !== 'app') pageName = 'lang-' + pageName;
+  document.querySelectorAll('a[href^="/app?signup"], a[data-start]').forEach(function (a, i) {
+    try {
+      var u = new URL(a.getAttribute('href'), location.origin);
+      if (!u.searchParams.has('via')) u.searchParams.set('via', pageName + (a.closest('.cine-hero') ? ':hero' : a.closest('header') ? ':nav' : a.closest('.sticky-start') ? ':sticky' : ':page'));
+      a.setAttribute('href', u.pathname + u.search);
+    } catch (e) { /* keep the plain link */ }
+  });
+  var google = document.querySelector('[data-google]');
+  if (google && window.fetch) {
+    fetch('/api/health', { credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
+      if (h && h.google_sign_in) { google.href = '/api/auth/google/start?via=' + encodeURIComponent(pageName + ':hero-google'); google.hidden = false; }
+    }).catch(function () {});
+  }
+  var hero = document.querySelector('.cine-hero');
+  if (hero && 'IntersectionObserver' in window) {
+    var bar = document.createElement('div');
+    bar.className = 'sticky-start';
+    bar.innerHTML = '<p><b>Agram</b> · free during early access</p><a href="/app?signup=1&amp;via=' + encodeURIComponent(pageName + ':sticky') + '">Start free</a>';
+    bar.setAttribute('aria-hidden', 'true');
+    bar.querySelector('a').tabIndex = -1;
+    document.body.appendChild(bar);
+    var heroVisible = true, ctaVisible = false;
+    var sync = function () { var show = !heroVisible && !ctaVisible; bar.classList.toggle('show', show); bar.setAttribute('aria-hidden', show ? 'false' : 'true'); bar.querySelector('a').tabIndex = show ? 0 : -1; };
+    new IntersectionObserver(function (e) { heroVisible = e[0].isIntersecting; sync(); }).observe(hero);
+    var end = document.getElementById('download');
+    if (end) new IntersectionObserver(function (e) { ctaVisible = e[0].isIntersecting; sync(); }).observe(end);
+  }
+
   var y = document.querySelector('[data-year]');
   if (y) y.textContent = String(new Date().getFullYear());
 })();

@@ -104,3 +104,21 @@ test('home pages in other languages are real translations, linked with hreflang 
   }
   assert.match(read('blog/feed.xml'), /<rss version="2.0"/);
 });
+
+test('template pages show the template as text, invite sign-up with attribution and are linked everywhere', async () => {
+  const { templates } = await import('../site-content/templates.mjs');
+  const sitemap = read('sitemap.xml');
+  for (const t of templates) {
+    const html = read(`templates/${t.slug}.html`);
+    assert.ok(html.includes(`<link rel="canonical" href="${origin}/templates/${t.slug}.html">`));
+    assert.ok(html.includes('<pre id="tpl-'));
+    assert.match(html, new RegExp(`href="/app\\?signup=1&amp;via=templates/${t.slug}:(main|nav|end)"`));
+    assert.ok(sitemap.includes(`${origin}/templates/${t.slug}.html`));
+  }
+  assert.match(read('home.html'), /href="\/templates\.html"/);
+  // every sign-up link on generated pages carries its source
+  for (const file of ['solutions/team-chat-app.html', 'blog/team-chat-etiquette.html', 'es/index.html']) {
+    for (const m of read(file).matchAll(/href="(\/app\?signup[^"]*)"/g)) assert.match(m[1], /via=[a-z0-9/-]+:(main|nav|end)/);
+  }
+  assert.match(read('es/index.html'), /lang=es&amp;via=lang-es/);
+});
