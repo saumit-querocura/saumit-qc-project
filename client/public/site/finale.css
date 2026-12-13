@@ -192,3 +192,5 @@
 .sticky-start a { flex: none; padding: .65rem 1.1rem; border-radius: 10px; color: #1a0f05; background: linear-gradient(100deg, #ff6b3d, #ffb547); font-weight: 800; text-decoration: none; }
 @media (min-width: 821px) { .sticky-start { display: none; } }
 @media (prefers-reduced-motion: reduce) { .sticky-start { transition: none; } .landing.cinema .start-btn, .landing.cinema .google-btn { transition: none; } }
+.landing.cinema .end-start { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1rem; margin: 1.4rem 0 0; }
+.landing.cinema .end-start span { color: #cfc6b8; font-size: .92rem; }

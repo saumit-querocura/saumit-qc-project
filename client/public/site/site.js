@@ -205,7 +205,7 @@
   document.querySelectorAll('a[href^="/app?signup"], a[data-start]').forEach(function (a, i) {
     try {
       var u = new URL(a.getAttribute('href'), location.origin);
-      if (!u.searchParams.has('via')) u.searchParams.set('via', pageName + (a.closest('.cine-hero') ? ':hero' : a.closest('header') ? ':nav' : a.closest('.sticky-start') ? ':sticky' : ':page'));
+      if (!u.searchParams.has('via')) u.searchParams.set('via', pageName + (a.closest('.cine-hero') ? ':hero' : a.closest('header') ? ':nav' : a.closest('.sticky-start') ? ':sticky' : a.closest('#download') ? ':end' : ':page'));
       a.setAttribute('href', u.pathname + u.search);
     } catch (e) { /* keep the plain link */ }
   });
