@@ -2,6 +2,7 @@
 // language as it appears on screen (never what people type: task titles, messages, names and so on).
 import { HI, HI_RULES } from './i18n-hi.js';
 import { loadCoreDictionary, hasCoreLocale } from './i18n-core.js';
+import { loadFullLocale, hasFullLocale } from './i18n-full.js';
 
 // Each language's own name, then its English name, so anyone can find theirs.
 const LANGS = {
@@ -228,7 +229,7 @@ export function setProductAlias(name) {
 function translate(text, dict, rules) {
   const t = text.trim();
   if (!t || t.length > 400) return null;
-  let hit = t.length > 200 || !dict ? null : dict[t] ?? rules.reduce((out, [re, rep]) => out ?? (re.test(t) ? t.replace(re, rep) : null), null);
+  let hit = !dict ? null : dict[t] ?? (t.length > 300 ? null : rules.reduce((out, [re, rep, needle]) => out ?? ((!needle || t.includes(needle)) && re.test(t) ? t.replace(re, rep) : null), null));
   if (alias && (hit ?? t).includes('Agram')) hit = (hit ?? t).replace(PRODUCT_RE, alias);
   return hit == null ? null : text.replace(t, hit);
 }
@@ -251,11 +252,18 @@ export function startI18n(forAlias = false) {
       Date.prototype[fn] = function localised(locales, opts) { return orig.call(this, locales ?? dateTag, opts); }; // eslint-disable-line no-extend-native
     }
   }
-  // Hindi and Portuguese ship with the app; the others load their dictionary on first use.
-  const dict = lang === 'pt' ? PT : lang === 'hi' ? HI : hasCoreLocale(lang) ? {} : null;
-  const rules = lang === 'pt' ? PT_RULES : lang === 'hi' ? HI_RULES : [];
-  if (hasCoreLocale(lang) && !forAlias) {
-    loadCoreDictionary(lang).then((d) => { Object.assign(dict, d); rewalk?.(); }).catch(() => { /* stays in English */ });
+  // Hand-written Hindi and Portuguese ship with the app. Every language then loads its full dictionary on first use;
+  // hand-written text always wins over it.
+  const hand = lang === 'pt' ? PT : lang === 'hi' ? HI : {};
+  const dict = lang === 'en' ? null : { ...hand };
+  const rules = lang === 'pt' ? [...PT_RULES] : lang === 'hi' ? [...HI_RULES] : [];
+  if (lang !== 'en' && !forAlias && (hasCoreLocale(lang) || hasFullLocale(lang))) {
+    Promise.all([loadFullLocale(lang).catch(() => null), hasCoreLocale(lang) ? loadCoreDictionary(lang).catch(() => null) : null])
+      .then(([full, core]) => {
+        Object.assign(dict, full?.dict, core, hand);
+        if (full?.rules.length) rules.push(...full.rules);
+        rewalk?.();
+      });
   }
   const doText = (n) => {
     if (!n.parentElement || n.parentElement.closest(SKIP)) return;

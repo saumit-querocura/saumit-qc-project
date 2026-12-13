@@ -87,3 +87,20 @@ test('AI assistants and search engines get a plain summary, crawl access and a s
   assert.equal(read(key), key.slice(0, -4));
   assert.doesNotMatch(read('home.html'), /made for india/i);
 });
+
+test('home pages in other languages are real translations, linked with hreflang both ways', async () => {
+  const { landings } = await import('../site-content/landing-i18n.mjs');
+  const home = read('home.html');
+  const sitemap = read('sitemap.xml');
+  for (const l of landings) {
+    const html = read(`${l.code}/index.html`);
+    assert.match(html, new RegExp(`<html lang="${l.locale}">`));
+    assert.ok(html.includes(`<link rel="canonical" href="${origin}/${l.code}/">`));
+    assert.ok(html.includes(`hreflang="x-default" href="${origin}/"`));
+    assert.ok(home.includes(`hreflang="${l.locale}" href="${origin}/${l.code}/"`), `home is missing ${l.code}`);
+    assert.ok(home.includes(`href="/${l.code}/"`));
+    assert.ok(sitemap.includes(`<loc>${origin}/${l.code}/</loc>`));
+    assert.ok(!html.includes(articles[0].title), 'should not be English content');
+  }
+  assert.match(read('blog/feed.xml'), /<rss version="2.0"/);
+});

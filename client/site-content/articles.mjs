@@ -74,5 +74,110 @@ export const articles = [
         'Agram lets teams keep events, conversations, notebook pages and tasks in one workspace. The broader principle is simple: every important decision should be findable, and every agreed action should have a visible owner.'
       ] }
     ]
+  },
+  {
+    slug: 'run-a-daily-standup-in-ten-minutes',
+    title: 'How to run a 10-minute daily standup people don’t dread',
+    description: 'A simple format for daily standups that stay short and useful: three questions, a visible board, and a parking lot for anything that needs a longer talk.',
+    category: 'Meetings', published: '2026-12-13', updated: '2026-12-13', readMinutes: 5,
+    intro: 'A daily standup should help the team move, not report to a manager. When it drifts past twenty minutes, people stop listening and start waiting for their turn. Here is a format that keeps it short and genuinely useful.',
+    sections: [
+      { heading: 'Agree what the standup is for', paragraphs: [
+        'The purpose of a standup is coordination: who needs help, what is blocked, and whether today’s plan still makes sense. It is not a status report and it is not the place to solve problems. Say this out loud once, and the meeting gets shorter immediately.',
+        'Keep it at the same time every day and start on time even if someone is late. Consistency matters more than the exact time. Many teams find that early in the working day works best, before people are deep into focused work.'
+      ] },
+      { heading: 'Use three short questions', paragraphs: [
+        'Each person answers in under a minute. If the answer needs more than that, it belongs in a follow-up conversation, not in the standup.'
+      ], list: ['What did I finish that others should know about?', 'What am I working on next?', 'Is anything blocking me, or is anyone waiting on me?'] },
+      { heading: 'Look at the board, not at people', paragraphs: [
+        'Walk through the team board from right to left: first the work that is nearly done, then the work in progress, then new work. This keeps attention on finishing rather than starting. Blocked and overdue tasks should stand out visually, so they get discussed first.',
+        'When everyone looks at the same board, updates are shorter because the facts are already on screen. People only need to add what the board cannot show: context, risks and requests for help.'
+      ] },
+      { heading: 'Keep a parking lot', paragraphs: [
+        'Whenever a topic needs discussion, write it down in a shared note and move on. At the end, the people involved stay for those topics and everyone else gets back to work. This single habit is what keeps most standups under ten minutes.',
+        'Turn anything agreed in the parking lot into a task with an owner and a date before people leave. Otherwise the same topic comes back tomorrow.'
+      ] },
+      { heading: 'Remote and hybrid teams', paragraphs: [
+        'For teams in different places or time zones, a written standup can work better than a call. Each person posts their three answers in the team chat at the start of their day, and blockers get picked up asynchronously. Keep one live standup a week so people still see each other.',
+        'In Agram, the team board, My Day and team chat sit side by side, so a written standup can link directly to the tasks it mentions, and any blocker can become a task in one tap.'
+      ] }
+    ]
+  },
+  {
+    slug: 'delegate-tasks-without-micromanaging',
+    title: 'How to delegate tasks without micromanaging',
+    description: 'Delegation that works: define the outcome, agree the deadline, share context, set check-in points, and let the owner decide how. A practical guide for team leads.',
+    category: 'Leadership', published: '2026-12-13', updated: '2026-12-13', readMinutes: 6,
+    intro: 'Most people who micromanage do not want to. They just were not sure the work was understood, so they keep checking. Good delegation removes that uncertainty up front, so both sides can relax.',
+    sections: [
+      { heading: 'Describe the outcome, not the steps', paragraphs: [
+        'Say what “done” looks like and why it matters. “Send the client a revised quote that keeps us within budget, by Thursday” is clearer than a list of instructions. When people understand the goal, they can make good decisions you did not foresee.',
+        'If there are real constraints, such as a budget, a format the client expects, or people who must approve, state them. Constraints are not micromanagement; surprises are.'
+      ] },
+      { heading: 'Agree the deadline and ask for acceptance', paragraphs: [
+        'A task is not delegated until the other person accepts it. Ask whether the deadline is realistic given their other work. If it is not, decide together what moves. A task that was silently accepted and then missed damages trust on both sides.',
+        'Tools help here. When work is assigned in a shared workspace, the owner can accept it or decline with a reason, so ownership is explicit rather than assumed.'
+      ] },
+      { heading: 'Share the context in one place', paragraphs: [
+        'Attach the files, link the conversation and add the background to the task itself. If the person has to search through chats to understand the request, they will either guess or come back with questions at the worst moment.'
+      ], list: ['The goal and why it matters', 'The deadline and any milestones', 'Files, links and earlier decisions', 'Who to ask if you are not available'] },
+      { heading: 'Set check-in points instead of checking constantly', paragraphs: [
+        'Agree one or two moments to look at progress, for example when a first draft is ready. Between those points, trust the owner. Ask them to flag early if something is at risk, and make it safe to do so.',
+        'Visible progress makes this easier. If the owner updates status and checklists as they go, you can glance at the task instead of sending “any update?” messages.'
+      ] },
+      { heading: 'Review the result, then let go', paragraphs: [
+        'When the work is done, give specific feedback on the outcome, not on how you would have done it. Over time, delegate bigger outcomes to people who handle smaller ones well. That is how teams grow, and how leads get their own time back.'
+      ] }
+    ]
+  },
+  {
+    slug: 'team-chat-etiquette',
+    title: 'Team chat etiquette: habits that keep work chat calm',
+    description: 'Simple team chat rules that reduce noise and stress: write complete messages, use threads, turn requests into tasks, respect off-hours, and keep decisions findable.',
+    category: 'Communication', published: '2026-12-13', updated: '2026-12-13', readMinutes: 5,
+    intro: 'Team chat is fast, friendly and always on. That is exactly why it can become exhausting. A few shared habits make it calmer for everyone without making it formal.',
+    sections: [
+      { heading: 'Write complete messages', paragraphs: [
+        'Avoid sending “hi” and waiting for a reply. Put the greeting, the question and the context in one message, so the other person can answer when they are free. This alone removes a surprising amount of back-and-forth.',
+        'If a message needs a decision, say so in the first line, along with when you need it.'
+      ] },
+      { heading: 'Turn requests into tasks', paragraphs: [
+        'Chat is a bad to-do list. When someone asks for something with a deadline, turn the message into a task with an owner and a date. The request stays visible after the conversation moves on, and nobody has to scroll back to remember what was agreed.'
+      ] },
+      { heading: 'Mention people on purpose', paragraphs: [
+        'Use @mentions when you need a specific person, not to get attention in general. Mentioning everyone for routine updates trains people to ignore notifications, including the important ones.'
+      ] },
+      { heading: 'Respect quiet time', paragraphs: [
+        'Teams across time zones and shifts are online at different hours. Agree that messages outside working hours do not need an immediate reply. If something truly cannot wait, call or use a clearly urgent channel.'
+      ], list: ['Agree normal response times as a team', 'Keep urgent matters rare and clearly marked', 'Mute chats that do not need you, and say so'] },
+      { heading: 'Keep decisions findable', paragraphs: [
+        'When a chat reaches a decision, write it down where people will look later: on the task, or in a shared notebook. Chat history is searchable, but a short written decision saves everyone time, especially people who join the team later.',
+        'Agram keeps team chat, tasks and notebooks together, so it is easy to move a decision from the conversation to the place where it belongs.'
+      ] }
+    ]
+  },
+  {
+    slug: 'manage-a-multilingual-team',
+    title: 'How to manage a team that works in several languages',
+    description: 'Practical tips for multilingual teams: let people use their own interface language, write simply, confirm understanding, and keep shared terms consistent.',
+    category: 'Teams', published: '2026-12-13', updated: '2026-12-13', readMinutes: 5,
+    intro: 'Many teams work across languages: offices in different regions, field staff and head office, or colleagues who think best in their mother tongue. Language differences are rarely the real problem. Unclear expectations are.',
+    sections: [
+      { heading: 'Let people work in their own language', paragraphs: [
+        'People make fewer mistakes when the tools they use every day speak their language. If your work app lets each person choose their own interface language, encourage them to. The tasks and messages stay exactly as written, so nobody loses the original wording.'
+      ] },
+      { heading: 'Write for clarity', paragraphs: [
+        'Short sentences, one request per message, and concrete dates travel well across languages. Avoid idioms and abbreviations that only make sense to some of the team. Write “by Friday 4 pm” rather than “EOD Friday”.'
+      ], list: ['One request per task or message', 'Dates and times written in full', 'Examples instead of abstract descriptions', 'Pictures or screenshots when words are hard'] },
+      { heading: 'Confirm understanding, kindly', paragraphs: [
+        'Ask people to restate the goal in their own words when something matters. It is not a test; it is a quick way to catch misunderstandings before they cost a day. Accepting a task explicitly, rather than assuming it was understood, does the same job in writing.'
+      ] },
+      { heading: 'Keep a shared glossary', paragraphs: [
+        'Teams invent their own vocabulary: product names, customer codes, internal terms. Keep a short glossary in a shared notebook, with the term in each language the team uses. New people will thank you.'
+      ] },
+      { heading: 'Respect local calendars', paragraphs: [
+        'Regional holidays and working weeks differ. Put them in the team calendar so deadlines are planned around them, not discovered too late. Agram lets each team set its working week and holidays, and offers its interface in 22 languages.'
+      ] }
+    ]
   }
 ];

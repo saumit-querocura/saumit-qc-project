@@ -206,4 +206,251 @@ export const solutions = [
       ['Does Agram replace Asana or Trello too?', 'For many small teams, yes: Agram has task boards, lists, calendars and timelines. Teams with complex portfolio planning may still want a dedicated tool.'],
     ],
   },
+  {
+    slug: 'whatsapp-groups-for-work-alternative',
+    title: 'Better than WhatsApp groups for work',
+    h1: 'Running your team on WhatsApp groups? Here is a calmer way to work',
+    description: 'WhatsApp groups are great for talking but tasks get lost in the scroll. Agram keeps team chat with tasks that have owners, deadlines and reminders. Free during early access.',
+    kicker: 'Comparison', updated: '2026-12-13',
+    intro: 'Many teams start on WhatsApp because everyone already has it. It works until a request gets buried under fifty messages, nobody is sure who agreed to do it, and work chats spill into family time.',
+    sections: [
+      { heading: 'Where WhatsApp groups struggle at work', list: [
+        'A request in chat has no owner or deadline, so it is easy to forget',
+        'Important decisions disappear in long threads',
+        'Personal and work messages share one inbox',
+        'There is no simple view of what is done and what is pending',
+      ] },
+      { heading: 'What changes with Agram', paragraphs: [
+        'You still chat in groups and one to one, with files and @mentions. But any message can become a task in one tap, with an owner who accepts it, a due date and reminders. The team board shows what is pending at a glance, and decisions live in shared notebooks instead of scrolling away.',
+        'Inviting people is still easy: share a link or an invite code, including over WhatsApp.',
+      ] },
+      { heading: 'Keep WhatsApp for what it is good at', paragraphs: [
+        'Agram does not replace your personal messaging. It gives work its own place, so evenings can stay quieter.',
+      ] },
+    ],
+    faqs: [
+      ['Can I invite my team from WhatsApp?', 'Yes. Share Agram’s invite link or code in your existing group, and people join in a minute.'],
+      ['Does Agram work on cheap phones and slow networks?', 'Agram runs on Android 8 or newer and keeps working offline, syncing when the connection returns.'],
+      ['Is it free?', 'Yes, during early access, with no automatic billing.'],
+    ],
+  },
+  {
+    slug: 'microsoft-teams-alternative',
+    title: 'Microsoft Teams alternative for small teams',
+    h1: 'A lighter Microsoft Teams alternative for small and growing teams',
+    description: 'If Microsoft Teams feels heavy for a small team, Agram offers chat, tasks with owners and deadlines, and shared notes in a simpler app. An honest comparison.',
+    kicker: 'Comparison', updated: '2026-12-13',
+    intro: 'Microsoft Teams is powerful, especially inside companies that already run on Microsoft 365. Small teams sometimes find it more than they need. Agram focuses on the daily loop: decide, assign, follow up.',
+    sections: [
+      { heading: 'Agram may suit you if', list: [
+        'You want tasks with owners and deadlines in the same place as chat',
+        'You do not need the wider Microsoft 365 suite',
+        'Your team uses several languages',
+        'You want a simple app that also works offline on Android',
+      ] },
+      { heading: 'Microsoft Teams may suit you better if', list: [
+        'Your company already uses Microsoft 365, SharePoint and Outlook heavily',
+        'You need large scheduled video meetings and webinars',
+        'You need enterprise compliance tools that come with Microsoft 365',
+      ] },
+    ],
+    faqs: [
+      ['Does Agram run on Windows?', 'Yes. Agram is on the Microsoft Store for Windows 10 and 11, and also runs on Android and the web.'],
+      ['Can we try it without moving everyone?', 'Yes. Start with one team or project and grow from there.'],
+    ],
+  },
+  {
+    slug: 'trello-alternative',
+    title: 'Trello alternative with team chat',
+    h1: 'A Trello alternative with chat and notes built in',
+    description: 'Like Trello boards but want your team’s conversations and notes next to the cards? Agram has boards, lists, calendars and timelines, plus team chat and notebooks.',
+    kicker: 'Comparison', updated: '2026-12-13',
+    intro: 'Trello made boards popular, and boards are a great way to see work move. Agram keeps the board and adds the conversations and notes that usually happen somewhere else.',
+    sections: [
+      { heading: 'What feels familiar', list: [
+        'Board columns from To do to Done',
+        'Cards with checklists, attachments, comments and due dates',
+        'Drag and drop to move work forward',
+      ] },
+      { heading: 'What Agram adds', list: [
+        'Team chat, where any message can become a task',
+        'Assignees accept or decline work, so ownership is clear',
+        'Reminders and optional alarms before deadlines',
+        'Notebooks for plans and meeting notes',
+        'An interface in 22 languages',
+      ] },
+      { heading: 'When Trello may be better', paragraphs: [
+        'If your team relies on Trello’s Power-Ups and integrations, or only needs a board and nothing else, Trello may remain the simpler choice.',
+      ] },
+    ],
+    faqs: [
+      ['Does Agram have Kanban boards?', 'Yes. Every team gets a board, plus list, calendar and timeline views of the same tasks.'],
+      ['Is Agram free like Trello’s free plan?', 'Agram is free during early access, with no automatic billing.'],
+    ],
+  },
+  {
+    slug: 'asana-alternative',
+    title: 'Simple Asana alternative',
+    h1: 'A simpler Asana alternative with chat built in',
+    description: 'Agram gives small teams Asana-style task assignment, deadlines and timelines, plus team chat and shared notes, without the setup. An honest comparison.',
+    kicker: 'Comparison', updated: '2026-12-13',
+    intro: 'Asana is a strong work management tool for larger organisations. Small teams often need a faster start: assign work, talk about it, and see what is due.',
+    sections: [
+      { heading: 'Agram may suit you if', list: [
+        'You want to start in minutes, without designing workflows first',
+        'Your team discusses work in chat and wants that next to the tasks',
+        'You need a free option during early access',
+        'You work in a language other than English',
+      ] },
+      { heading: 'Asana may suit you better if', list: [
+        'You manage portfolios, goals and complex dependencies across many teams',
+        'You need advanced automation rules and many integrations',
+      ] },
+    ],
+    faqs: [
+      ['Does Agram have timelines?', 'Yes. Agram has a timeline view, plus board, list and calendar views.'],
+      ['Can people decline a task?', 'Yes. Assignees can accept or decline with a reason, so nothing is silently dropped.'],
+    ],
+  },
+  {
+    slug: 'shared-notes-app-for-teams',
+    title: 'Shared notes app for teams',
+    h1: 'Shared notes for your team, right next to the work',
+    description: 'Agram notebooks hold meeting notes, plans and how-to guides, shared with just you, chosen people or the whole team. Locked pages are end-to-end encrypted.',
+    kicker: 'Notebooks', updated: '2026-12-13',
+    intro: 'Notes are where decisions live. In Agram, they sit beside the tasks and chats they belong to, so nothing important lives in someone’s personal document.',
+    sections: [
+      { heading: 'Notebooks that fit how teams work', list: [
+        'Pages with headings, checklists, tables, images and code snippets',
+        'Templates for meeting notes, plans and guides',
+        'Sharing with just you, chosen people or the whole team',
+        'Search across notebooks, tasks and chats together',
+      ] },
+      { heading: 'Private when it needs to be', paragraphs: [
+        'Lock a page with a passphrase and it is encrypted on your device before it is saved. Not even Agram can read it. Private notebooks stay private, even from team admins.',
+      ] },
+    ],
+    faqs: [
+      ['Can I turn a note into tasks?', 'Yes. Checklist items and decisions can become tasks with owners and dates.'],
+      ['Who can see my notebook?', 'Only the people you choose: just you, chosen people, or the whole team.'],
+    ],
+  },
+  {
+    slug: 'task-reminder-app-with-alarms',
+    title: 'Task reminder app with alarms',
+    h1: 'Task reminders that actually get noticed',
+    description: 'Set reminders 4 hours, 1 hour, 30 minutes or 5 minutes before a task is due, with alarms that ring on Windows and Android. Agram never lets a deadline slip quietly.',
+    kicker: 'Reminders', updated: '2026-12-13',
+    intro: 'A notification is easy to swipe away. For the deadlines that matter, Agram can ring an alarm until you respond, and remind you at the moments you choose.',
+    sections: [
+      { heading: 'Reminders your way', list: [
+        'Remind 4 hours, 1 hour, 30 minutes or 5 minutes before a deadline',
+        'Alarms with ringtones on Windows and Android',
+        'My Day shows what is due today',
+        'Daily digest of what needs attention',
+      ] },
+      { heading: 'For the whole team', paragraphs: [
+        'When you assign a task, the owner gets the reminders too. Overdue and at-risk work stands out on the team board, so leads can help before it is too late.',
+      ] },
+    ],
+    faqs: [
+      ['Do reminders work when the app is closed?', 'Yes. On Windows and Android, Agram delivers reminders and alarms even when the app is closed.'],
+      ['Can I snooze an alarm?', 'Yes. You can snooze, open the task or mark it done from the alarm.'],
+    ],
+  },
+  {
+    slug: 'for-small-businesses',
+    title: 'Team app for small businesses',
+    h1: 'The work app for small businesses that are growing fast',
+    description: 'Agram helps small businesses assign work, follow up with staff, chat as a team and keep procedures in one place. Free during early access, on Windows, Android and the web.',
+    kicker: 'Small businesses', updated: '2026-12-13',
+    intro: 'In a small business, everyone does a bit of everything, and the owner often keeps the plan in their head. Agram puts it where the whole team can see it.',
+    sections: [
+      { heading: 'Built for busy owners and managers', list: [
+        'Give work to staff with a deadline and know it was accepted',
+        'See what is pending and overdue on one board',
+        'Keep procedures and checklists in shared notebooks',
+        'Set your working week and regional holidays',
+        'Add your logo and colours',
+      ] },
+      { heading: 'Easy for every employee', paragraphs: [
+        'Each person can use Agram in their own language and on their own phone, even with a weak connection. Simple mode keeps the screen uncluttered for people who just need their tasks.',
+      ] },
+    ],
+    faqs: [
+      ['How much does it cost?', 'Agram is free during early access. Planned prices after early access are on the pricing page.'],
+      ['Can staff use it on Android phones?', 'Yes. Agram runs on Android 8 or newer and works offline.'],
+    ],
+  },
+  {
+    slug: 'for-agencies',
+    title: 'Project and team app for agencies',
+    h1: 'Keep every client project moving: Agram for agencies',
+    description: 'Creative, marketing and digital agencies use Agram to plan client projects, hand off work between people, chat as a team and keep briefs and decisions in shared notes.',
+    kicker: 'Agencies', updated: '2026-12-13',
+    intro: 'Agencies juggle many clients, deadlines and hand-offs. Agram keeps each project’s tasks, conversations and briefs together, so the next person always knows what to do.',
+    sections: [
+      { heading: 'From brief to delivery', list: [
+        'A project for each client, with tasks, files and notes',
+        'Review status for work waiting on feedback',
+        'Timeline view to spot clashing deadlines',
+        'Clear hand-offs: owners accept or decline work',
+        'Insights on finished and overdue work',
+      ] },
+      { heading: 'Briefs and decisions in one place', paragraphs: [
+        'Write the brief in a notebook, link the tasks, and record client decisions as they happen. When someone joins halfway, they can catch up in minutes.',
+      ] },
+    ],
+    faqs: [
+      ['Can I keep clients separate?', 'Yes. Use a project for each client, or a separate team when you need fully separate data.'],
+      ['Can I share work with clients?', 'Agram is designed for your internal team. Invite client contacts to a team only if you want them to see its work.'],
+    ],
+  },
+  {
+    slug: 'for-students-and-schools',
+    title: 'Group project app for students and schools',
+    h1: 'Group projects without the chaos: Agram for students',
+    description: 'Students use Agram to split group project work, set deadlines, chat and keep shared notes. Free student early access, in 22 languages, on phones and laptops.',
+    kicker: 'Students and education', updated: '2026-12-13',
+    intro: 'Group projects go wrong when nobody knows who is doing what. Agram gives every part an owner and a date, and keeps the group chat and notes beside it.',
+    sections: [
+      { heading: 'Made for group work', list: [
+        'Split the project into tasks, each with an owner and a due date',
+        'Group chat with files and mentions',
+        'Shared notebooks for research and drafts',
+        'Reminders before each deadline',
+        'Your own private space for personal study plans',
+      ] },
+      { heading: 'Free for students during early access', paragraphs: [
+        'Student early access needs no proof. Use the same account for your own planning and for every group you join.',
+      ] },
+    ],
+    faqs: [
+      ['Is it safe for students?', 'Agram has no ads and does not sell data. Users under 18 should use it with a parent’s or school’s consent, as our privacy policy explains.'],
+      ['Can teachers use it?', 'Yes. Teachers can create a team for a class or project group and invite students.'],
+    ],
+  },
+  {
+    slug: 'for-healthcare-teams',
+    title: 'Team coordination app for clinics and care teams',
+    h1: 'Coordinate your clinic’s daily work in one place',
+    description: 'Clinics and care teams use Agram for internal task hand-offs, shift notes, procedures and team chat. Designed for coordinating staff work, not for storing patient records.',
+    kicker: 'Healthcare teams', updated: '2026-12-13',
+    intro: 'Busy clinics depend on clear hand-offs between people and shifts. Agram helps teams coordinate the operational side of care: who is doing what, by when, and how.',
+    sections: [
+      { heading: 'Clear hand-offs between shifts', list: [
+        'Assign follow-ups with owners and deadlines',
+        'Reminders and alarms for time-critical tasks',
+        'Shared notebooks for procedures and checklists',
+        'Team chat for quick coordination',
+      ] },
+      { heading: 'Important: not a medical record system', paragraphs: [
+        'Agram is a coordination tool. Do not store patient health records or other sensitive health data in it unless your organisation has assessed that this meets your legal obligations. Use your clinical system for patient records.',
+      ] },
+    ],
+    faqs: [
+      ['Is Agram a hospital management system?', 'No. Agram coordinates staff work and communication. Use dedicated clinical software for patient records.'],
+      ['Where is data stored?', 'Agram’s servers are in India (AWS Mumbai), with daily encrypted backups.'],
+    ],
+  },
 ];

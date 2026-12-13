@@ -212,6 +212,236 @@ A: Agram is free during early access, with no automatic billing. See the pricing
 Q: Does Agram replace Asana or Trello too?
 A: For many small teams, yes: Agram has task boards, lists, calendars and timelines. Teams with complex portfolio planning may still want a dedicated tool.
 
+## Running your team on WhatsApp groups? Here is a calmer way to work
+URL: https://agram.work/solutions/whatsapp-groups-for-work-alternative.html
+
+Many teams start on WhatsApp because everyone already has it. It works until a request gets buried under fifty messages, nobody is sure who agreed to do it, and work chats spill into family time.
+
+### Where WhatsApp groups struggle at work
+- A request in chat has no owner or deadline, so it is easy to forget
+- Important decisions disappear in long threads
+- Personal and work messages share one inbox
+- There is no simple view of what is done and what is pending
+
+### What changes with Agram
+You still chat in groups and one to one, with files and @mentions. But any message can become a task in one tap, with an owner who accepts it, a due date and reminders. The team board shows what is pending at a glance, and decisions live in shared notebooks instead of scrolling away.
+
+Inviting people is still easy: share a link or an invite code, including over WhatsApp.
+
+### Keep WhatsApp for what it is good at
+Agram does not replace your personal messaging. It gives work its own place, so evenings can stay quieter.
+
+### Questions
+Q: Can I invite my team from WhatsApp?
+A: Yes. Share Agram’s invite link or code in your existing group, and people join in a minute.
+
+Q: Does Agram work on cheap phones and slow networks?
+A: Agram runs on Android 8 or newer and keeps working offline, syncing when the connection returns.
+
+Q: Is it free?
+A: Yes, during early access, with no automatic billing.
+
+## A lighter Microsoft Teams alternative for small and growing teams
+URL: https://agram.work/solutions/microsoft-teams-alternative.html
+
+Microsoft Teams is powerful, especially inside companies that already run on Microsoft 365. Small teams sometimes find it more than they need. Agram focuses on the daily loop: decide, assign, follow up.
+
+### Agram may suit you if
+- You want tasks with owners and deadlines in the same place as chat
+- You do not need the wider Microsoft 365 suite
+- Your team uses several languages
+- You want a simple app that also works offline on Android
+
+### Microsoft Teams may suit you better if
+- Your company already uses Microsoft 365, SharePoint and Outlook heavily
+- You need large scheduled video meetings and webinars
+- You need enterprise compliance tools that come with Microsoft 365
+
+### Questions
+Q: Does Agram run on Windows?
+A: Yes. Agram is on the Microsoft Store for Windows 10 and 11, and also runs on Android and the web.
+
+Q: Can we try it without moving everyone?
+A: Yes. Start with one team or project and grow from there.
+
+## A Trello alternative with chat and notes built in
+URL: https://agram.work/solutions/trello-alternative.html
+
+Trello made boards popular, and boards are a great way to see work move. Agram keeps the board and adds the conversations and notes that usually happen somewhere else.
+
+### What feels familiar
+- Board columns from To do to Done
+- Cards with checklists, attachments, comments and due dates
+- Drag and drop to move work forward
+
+### What Agram adds
+- Team chat, where any message can become a task
+- Assignees accept or decline work, so ownership is clear
+- Reminders and optional alarms before deadlines
+- Notebooks for plans and meeting notes
+- An interface in 22 languages
+
+### When Trello may be better
+If your team relies on Trello’s Power-Ups and integrations, or only needs a board and nothing else, Trello may remain the simpler choice.
+
+### Questions
+Q: Does Agram have Kanban boards?
+A: Yes. Every team gets a board, plus list, calendar and timeline views of the same tasks.
+
+Q: Is Agram free like Trello’s free plan?
+A: Agram is free during early access, with no automatic billing.
+
+## A simpler Asana alternative with chat built in
+URL: https://agram.work/solutions/asana-alternative.html
+
+Asana is a strong work management tool for larger organisations. Small teams often need a faster start: assign work, talk about it, and see what is due.
+
+### Agram may suit you if
+- You want to start in minutes, without designing workflows first
+- Your team discusses work in chat and wants that next to the tasks
+- You need a free option during early access
+- You work in a language other than English
+
+### Asana may suit you better if
+- You manage portfolios, goals and complex dependencies across many teams
+- You need advanced automation rules and many integrations
+
+### Questions
+Q: Does Agram have timelines?
+A: Yes. Agram has a timeline view, plus board, list and calendar views.
+
+Q: Can people decline a task?
+A: Yes. Assignees can accept or decline with a reason, so nothing is silently dropped.
+
+## Shared notes for your team, right next to the work
+URL: https://agram.work/solutions/shared-notes-app-for-teams.html
+
+Notes are where decisions live. In Agram, they sit beside the tasks and chats they belong to, so nothing important lives in someone’s personal document.
+
+### Notebooks that fit how teams work
+- Pages with headings, checklists, tables, images and code snippets
+- Templates for meeting notes, plans and guides
+- Sharing with just you, chosen people or the whole team
+- Search across notebooks, tasks and chats together
+
+### Private when it needs to be
+Lock a page with a passphrase and it is encrypted on your device before it is saved. Not even Agram can read it. Private notebooks stay private, even from team admins.
+
+### Questions
+Q: Can I turn a note into tasks?
+A: Yes. Checklist items and decisions can become tasks with owners and dates.
+
+Q: Who can see my notebook?
+A: Only the people you choose: just you, chosen people, or the whole team.
+
+## Task reminders that actually get noticed
+URL: https://agram.work/solutions/task-reminder-app-with-alarms.html
+
+A notification is easy to swipe away. For the deadlines that matter, Agram can ring an alarm until you respond, and remind you at the moments you choose.
+
+### Reminders your way
+- Remind 4 hours, 1 hour, 30 minutes or 5 minutes before a deadline
+- Alarms with ringtones on Windows and Android
+- My Day shows what is due today
+- Daily digest of what needs attention
+
+### For the whole team
+When you assign a task, the owner gets the reminders too. Overdue and at-risk work stands out on the team board, so leads can help before it is too late.
+
+### Questions
+Q: Do reminders work when the app is closed?
+A: Yes. On Windows and Android, Agram delivers reminders and alarms even when the app is closed.
+
+Q: Can I snooze an alarm?
+A: Yes. You can snooze, open the task or mark it done from the alarm.
+
+## The work app for small businesses that are growing fast
+URL: https://agram.work/solutions/for-small-businesses.html
+
+In a small business, everyone does a bit of everything, and the owner often keeps the plan in their head. Agram puts it where the whole team can see it.
+
+### Built for busy owners and managers
+- Give work to staff with a deadline and know it was accepted
+- See what is pending and overdue on one board
+- Keep procedures and checklists in shared notebooks
+- Set your working week and regional holidays
+- Add your logo and colours
+
+### Easy for every employee
+Each person can use Agram in their own language and on their own phone, even with a weak connection. Simple mode keeps the screen uncluttered for people who just need their tasks.
+
+### Questions
+Q: How much does it cost?
+A: Agram is free during early access. Planned prices after early access are on the pricing page.
+
+Q: Can staff use it on Android phones?
+A: Yes. Agram runs on Android 8 or newer and works offline.
+
+## Keep every client project moving: Agram for agencies
+URL: https://agram.work/solutions/for-agencies.html
+
+Agencies juggle many clients, deadlines and hand-offs. Agram keeps each project’s tasks, conversations and briefs together, so the next person always knows what to do.
+
+### From brief to delivery
+- A project for each client, with tasks, files and notes
+- Review status for work waiting on feedback
+- Timeline view to spot clashing deadlines
+- Clear hand-offs: owners accept or decline work
+- Insights on finished and overdue work
+
+### Briefs and decisions in one place
+Write the brief in a notebook, link the tasks, and record client decisions as they happen. When someone joins halfway, they can catch up in minutes.
+
+### Questions
+Q: Can I keep clients separate?
+A: Yes. Use a project for each client, or a separate team when you need fully separate data.
+
+Q: Can I share work with clients?
+A: Agram is designed for your internal team. Invite client contacts to a team only if you want them to see its work.
+
+## Group projects without the chaos: Agram for students
+URL: https://agram.work/solutions/for-students-and-schools.html
+
+Group projects go wrong when nobody knows who is doing what. Agram gives every part an owner and a date, and keeps the group chat and notes beside it.
+
+### Made for group work
+- Split the project into tasks, each with an owner and a due date
+- Group chat with files and mentions
+- Shared notebooks for research and drafts
+- Reminders before each deadline
+- Your own private space for personal study plans
+
+### Free for students during early access
+Student early access needs no proof. Use the same account for your own planning and for every group you join.
+
+### Questions
+Q: Is it safe for students?
+A: Agram has no ads and does not sell data. Users under 18 should use it with a parent’s or school’s consent, as our privacy policy explains.
+
+Q: Can teachers use it?
+A: Yes. Teachers can create a team for a class or project group and invite students.
+
+## Coordinate your clinic’s daily work in one place
+URL: https://agram.work/solutions/for-healthcare-teams.html
+
+Busy clinics depend on clear hand-offs between people and shifts. Agram helps teams coordinate the operational side of care: who is doing what, by when, and how.
+
+### Clear hand-offs between shifts
+- Assign follow-ups with owners and deadlines
+- Reminders and alarms for time-critical tasks
+- Shared notebooks for procedures and checklists
+- Team chat for quick coordination
+
+### Important: not a medical record system
+Agram is a coordination tool. Do not store patient health records or other sensitive health data in it unless your organisation has assessed that this meets your legal obligations. Use your clinical system for patient records.
+
+### Questions
+Q: Is Agram a hospital management system?
+A: No. Agram coordinates staff work and communication. Use dedicated clinical software for patient records.
+
+Q: Where is data stored?
+A: Agram’s servers are in India (AWS Mumbai), with daily encrypted backups.
+
 ## How to plan a workday when priorities keep changing
 URL: https://agram.work/blog/plan-a-workday-when-priorities-change.html
 
@@ -302,3 +532,119 @@ If the meeting did not create any action, the recap may simply confirm the decis
 Before the next meeting, look at the open tasks from the previous one. Close what is done, renegotiate what has changed and remove work that is no longer relevant. This makes meetings a place to resolve exceptions rather than repeat the same status reports.
 
 Agram lets teams keep events, conversations, notebook pages and tasks in one workspace. The broader principle is simple: every important decision should be findable, and every agreed action should have a visible owner.
+
+## How to run a 10-minute daily standup people don’t dread
+URL: https://agram.work/blog/run-a-daily-standup-in-ten-minutes.html
+
+A daily standup should help the team move, not report to a manager. When it drifts past twenty minutes, people stop listening and start waiting for their turn. Here is a format that keeps it short and genuinely useful.
+
+### Agree what the standup is for
+The purpose of a standup is coordination: who needs help, what is blocked, and whether today’s plan still makes sense. It is not a status report and it is not the place to solve problems. Say this out loud once, and the meeting gets shorter immediately.
+
+Keep it at the same time every day and start on time even if someone is late. Consistency matters more than the exact time. Many teams find that early in the working day works best, before people are deep into focused work.
+
+### Use three short questions
+Each person answers in under a minute. If the answer needs more than that, it belongs in a follow-up conversation, not in the standup.
+
+- What did I finish that others should know about?
+- What am I working on next?
+- Is anything blocking me, or is anyone waiting on me?
+
+### Look at the board, not at people
+Walk through the team board from right to left: first the work that is nearly done, then the work in progress, then new work. This keeps attention on finishing rather than starting. Blocked and overdue tasks should stand out visually, so they get discussed first.
+
+When everyone looks at the same board, updates are shorter because the facts are already on screen. People only need to add what the board cannot show: context, risks and requests for help.
+
+### Keep a parking lot
+Whenever a topic needs discussion, write it down in a shared note and move on. At the end, the people involved stay for those topics and everyone else gets back to work. This single habit is what keeps most standups under ten minutes.
+
+Turn anything agreed in the parking lot into a task with an owner and a date before people leave. Otherwise the same topic comes back tomorrow.
+
+### Remote and hybrid teams
+For teams in different places or time zones, a written standup can work better than a call. Each person posts their three answers in the team chat at the start of their day, and blockers get picked up asynchronously. Keep one live standup a week so people still see each other.
+
+In Agram, the team board, My Day and team chat sit side by side, so a written standup can link directly to the tasks it mentions, and any blocker can become a task in one tap.
+
+## How to delegate tasks without micromanaging
+URL: https://agram.work/blog/delegate-tasks-without-micromanaging.html
+
+Most people who micromanage do not want to. They just were not sure the work was understood, so they keep checking. Good delegation removes that uncertainty up front, so both sides can relax.
+
+### Describe the outcome, not the steps
+Say what “done” looks like and why it matters. “Send the client a revised quote that keeps us within budget, by Thursday” is clearer than a list of instructions. When people understand the goal, they can make good decisions you did not foresee.
+
+If there are real constraints, such as a budget, a format the client expects, or people who must approve, state them. Constraints are not micromanagement; surprises are.
+
+### Agree the deadline and ask for acceptance
+A task is not delegated until the other person accepts it. Ask whether the deadline is realistic given their other work. If it is not, decide together what moves. A task that was silently accepted and then missed damages trust on both sides.
+
+Tools help here. When work is assigned in a shared workspace, the owner can accept it or decline with a reason, so ownership is explicit rather than assumed.
+
+### Share the context in one place
+Attach the files, link the conversation and add the background to the task itself. If the person has to search through chats to understand the request, they will either guess or come back with questions at the worst moment.
+
+- The goal and why it matters
+- The deadline and any milestones
+- Files, links and earlier decisions
+- Who to ask if you are not available
+
+### Set check-in points instead of checking constantly
+Agree one or two moments to look at progress, for example when a first draft is ready. Between those points, trust the owner. Ask them to flag early if something is at risk, and make it safe to do so.
+
+Visible progress makes this easier. If the owner updates status and checklists as they go, you can glance at the task instead of sending “any update?” messages.
+
+### Review the result, then let go
+When the work is done, give specific feedback on the outcome, not on how you would have done it. Over time, delegate bigger outcomes to people who handle smaller ones well. That is how teams grow, and how leads get their own time back.
+
+## Team chat etiquette: habits that keep work chat calm
+URL: https://agram.work/blog/team-chat-etiquette.html
+
+Team chat is fast, friendly and always on. That is exactly why it can become exhausting. A few shared habits make it calmer for everyone without making it formal.
+
+### Write complete messages
+Avoid sending “hi” and waiting for a reply. Put the greeting, the question and the context in one message, so the other person can answer when they are free. This alone removes a surprising amount of back-and-forth.
+
+If a message needs a decision, say so in the first line, along with when you need it.
+
+### Turn requests into tasks
+Chat is a bad to-do list. When someone asks for something with a deadline, turn the message into a task with an owner and a date. The request stays visible after the conversation moves on, and nobody has to scroll back to remember what was agreed.
+
+### Mention people on purpose
+Use @mentions when you need a specific person, not to get attention in general. Mentioning everyone for routine updates trains people to ignore notifications, including the important ones.
+
+### Respect quiet time
+Teams across time zones and shifts are online at different hours. Agree that messages outside working hours do not need an immediate reply. If something truly cannot wait, call or use a clearly urgent channel.
+
+- Agree normal response times as a team
+- Keep urgent matters rare and clearly marked
+- Mute chats that do not need you, and say so
+
+### Keep decisions findable
+When a chat reaches a decision, write it down where people will look later: on the task, or in a shared notebook. Chat history is searchable, but a short written decision saves everyone time, especially people who join the team later.
+
+Agram keeps team chat, tasks and notebooks together, so it is easy to move a decision from the conversation to the place where it belongs.
+
+## How to manage a team that works in several languages
+URL: https://agram.work/blog/manage-a-multilingual-team.html
+
+Many teams work across languages: offices in different regions, field staff and head office, or colleagues who think best in their mother tongue. Language differences are rarely the real problem. Unclear expectations are.
+
+### Let people work in their own language
+People make fewer mistakes when the tools they use every day speak their language. If your work app lets each person choose their own interface language, encourage them to. The tasks and messages stay exactly as written, so nobody loses the original wording.
+
+### Write for clarity
+Short sentences, one request per message, and concrete dates travel well across languages. Avoid idioms and abbreviations that only make sense to some of the team. Write “by Friday 4 pm” rather than “EOD Friday”.
+
+- One request per task or message
+- Dates and times written in full
+- Examples instead of abstract descriptions
+- Pictures or screenshots when words are hard
+
+### Confirm understanding, kindly
+Ask people to restate the goal in their own words when something matters. It is not a test; it is a quick way to catch misunderstandings before they cost a day. Accepting a task explicitly, rather than assuming it was understood, does the same job in writing.
+
+### Keep a shared glossary
+Teams invent their own vocabulary: product names, customer codes, internal terms. Keep a short glossary in a shared notebook, with the term in each language the team uses. New people will thank you.
+
+### Respect local calendars
+Regional holidays and working weeks differ. Put them in the team calendar so deadlines are planned around them, not discovered too late. Agram lets each team set its working week and holidays, and offers its interface in 22 languages.

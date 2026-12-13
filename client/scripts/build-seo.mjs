@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { articles } from '../site-content/articles.mjs';
 import { solutions } from '../site-content/solutions.mjs';
+import { landings } from '../site-content/landing-i18n.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
@@ -36,7 +37,7 @@ function document({ title, description, canonical, type = 'website', schema, bod
 <meta property="og:title" content="${t}"><meta property="og:description" content="${d}"><meta property="og:url" content="${c}">
 <meta property="og:image" content="${base}/site/img/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${t}"><meta name="twitter:description" content="${d}"><meta name="twitter:image" content="${base}/site/img/og.jpg">
-<link rel="icon" href="/logo.png"><link rel="stylesheet" href="/site/blog.css">
+<link rel="icon" href="/logo.png"><link rel="stylesheet" href="/site/blog.css"><link rel="alternate" type="application/rss+xml" title="Agram Guides" href="/blog/feed.xml">
 <script type="application/ld+json">${jsonScript({ '@context': 'https://schema.org', '@graph': schema })}</script>
 </head><body class="blog-page">
 <a class="blog-skip" href="#main">Skip to content</a>
@@ -141,6 +142,9 @@ ${solutions.map((p) => plain(p, solutionUrl(p))).join('\n')}
 ## Guides
 ${articles.map((a) => plain(a, urlOf(a))).join('\n')}
 
+## Other languages
+${landings.map((l) => `- [Agram in ${l.name}](${base}/${l.code}/): ${l.description}`).join('\n')}
+
 ## Legal
 - [Privacy Policy](${base}/privacy.html)
 - [Terms of Service](${base}/terms.html)
@@ -157,12 +161,68 @@ ${facts}
   ...articles.map((a) => `\n## ${a.title}\nURL: ${urlOf(a)}\n\n${a.intro}\n\n${a.sections.map((sec) => `### ${sec.heading}\n${sec.paragraphs.join('\n\n')}${sec.list ? `\n\n${sec.list.map((i) => `- ${i}`).join('\n')}` : ''}`).join('\n\n')}\n`)].join('');
 write('llms-full.txt', full);
 
+// RSS feed of the guides, newest first
+const xml = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
+const rssDate = (d) => new Date(`${d}T09:00:00Z`).toUTCString();
+const byDate = [...articles].sort((a, b) => (b.updated + b.slug).localeCompare(a.updated + a.slug));
+write('blog/feed.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>Agram Guides</title><link>${base}/blog.html</link><atom:link href="${base}/blog/feed.xml" rel="self" type="application/rss+xml"/><description>Practical guides for clearer teamwork from Agram.</description><language>en</language><lastBuildDate>${rssDate(byDate[0].updated)}</lastBuildDate>${byDate.map((a) => `<item><title>${xml(a.title)}</title><link>${urlOf(a)}</link><guid isPermaLink="true">${urlOf(a)}</guid><pubDate>${rssDate(a.published)}</pubDate><category>${xml(a.category)}</category><description>${xml(a.description)}</description></item>`).join('')}</channel></rss>\n`);
+
+// Home pages in other languages, linked to each other and to the English home with hreflang
+const landingUrl = (l) => `${base}/${l.code}/`;
+const alternates = [['en', `${base}/`], ...landings.map((l) => [l.locale, landingUrl(l)]), ['x-default', `${base}/`]];
+const hreflangTags = alternates.map(([lang, url]) => `<link rel="alternate" hreflang="${lang}" href="${url}">`).join('');
+for (const l of landings) {
+  if (l.features.length !== 6 || !l.faqs.length) throw new Error(`Landing ${l.code} needs six features and some questions`);
+  const url = landingUrl(l), t = escapeHtml(l.title), d = escapeHtml(l.description);
+  const schema = [
+    { '@type': 'WebPage', '@id': `${url}#page`, url, name: l.title, description: l.description, inLanguage: l.locale, about: { '@id': `${base}/#app` }, isPartOf: { '@id': `${base}/#website` } },
+    { ...appSchema, description: l.description, inLanguage: l.locale, offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' } },
+    { '@type': 'FAQPage', '@id': `${url}#faq`, inLanguage: l.locale, mainEntity: l.faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+  ];
+  const others = landings.filter((o) => o.code !== l.code).map((o) => `<a href="/${o.code}/" hreflang="${o.locale}" lang="${o.locale}">${escapeHtml(o.name)}</a>`).join('');
+  write(`${l.code}/index.html`, `<!doctype html>
+<html lang="${l.locale}"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${t}</title><meta name="description" content="${d}">
+<link rel="canonical" href="${url}"><meta name="robots" content="index, follow, max-image-preview:large">${hreflangTags}
+<meta property="og:site_name" content="Agram"><meta property="og:locale" content="${l.og}"><meta property="og:type" content="website">
+<meta property="og:title" content="${t}"><meta property="og:description" content="${d}"><meta property="og:url" content="${url}">
+<meta property="og:image" content="${base}/site/img/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${t}"><meta name="twitter:description" content="${d}"><meta name="twitter:image" content="${base}/site/img/og.jpg">
+<link rel="icon" href="/logo.png"><link rel="stylesheet" href="/site/blog.css">
+<script type="application/ld+json">${jsonScript({ '@context': 'https://schema.org', '@graph': schema })}</script>
+</head><body class="blog-page">
+<a class="blog-skip" href="#main">${escapeHtml(l.h1.split(/[,—]/)[0])}</a>
+<header class="blog-header"><div class="blog-wrap blog-header-inner"><a class="blog-brand" href="/${l.code}/"><img src="/logo.png" width="36" height="36" alt="">Agram</a><nav aria-label="Agram"><a href="/" hreflang="en" lang="en">English</a><a class="blog-open" href="/app?signup">${escapeHtml(l.cta)}</a></nav></div></header>
+<main id="main"><div class="blog-wrap">
+<section class="blog-index-hero"><p class="blog-kicker">Agram</p><h1>${escapeHtml(l.h1)}</h1><p>${escapeHtml(l.lead)}</p><p><a class="blog-open lp-cta" href="/app?signup">${escapeHtml(l.cta)} <span aria-hidden="true">→</span></a></p><p class="blog-byline">${escapeHtml(l.note)}</p></section>
+<section aria-labelledby="features"><h2 id="features">${escapeHtml(l.featuresTitle)}</h2><div class="blog-index-list lp-features">${l.features.map(([ft, fd]) => `<article class="blog-card"><h3>${escapeHtml(ft)}</h3><p>${escapeHtml(fd)}</p></article>`).join('')}</div></section>
+<section class="blog-prose" aria-labelledby="faq"><h2 id="faq">${escapeHtml(l.faqTitle)}</h2>${l.faqs.map(([q, a]) => `<h3>${escapeHtml(q)}</h3><p>${escapeHtml(a)}</p>`).join('')}</section>
+<aside class="blog-cta"><p class="blog-kicker">Windows · Android · Web</p><h2>${escapeHtml(l.h1)}</h2><a href="/app?signup">${escapeHtml(l.cta)} <span aria-hidden="true">→</span></a></aside>
+</div></main>
+<footer class="blog-footer"><div class="blog-wrap"><p><strong>Agram</strong> · QueroCura</p><nav aria-label="Languages" class="blog-langs"><a href="/" hreflang="en" lang="en">English</a>${others}</nav><nav aria-label="Legal"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav></div></footer>
+</body></html>\n`);
+}
+// The English home page lists the same alternates
+const homePath = path.join(publicDir, 'home.html');
+const home = fs.readFileSync(homePath, 'utf8');
+const marked = /<!-- hreflang:start -->[\s\S]*?<!-- hreflang:end -->/;
+const block = `<!-- hreflang:start -->${hreflangTags}<!-- hreflang:end -->`;
+let homeOut = marked.test(home) ? home.replace(marked, block) : home.replace('<link rel="canonical" href="https://agram.work/">', `<link rel="canonical" href="https://agram.work/">\n${block}`);
+const langLinks = `<!-- langs:start --><nav class="foot-langs" aria-label="Agram in other languages">${landings.map((l) => `<a href="/${l.code}/" hreflang="${l.locale}" lang="${l.locale}">${escapeHtml(l.name)}</a>`).join('')}</nav><!-- langs:end -->`;
+const langMarked = /<!-- langs:start -->[\s\S]*?<!-- langs:end -->/;
+homeOut = langMarked.test(homeOut) ? homeOut.replace(langMarked, langLinks) : homeOut.replace('<p class="copy">', `${langLinks}\n    <p class="copy">`);
+fs.writeFileSync(homePath, homeOut);
+
 const staticPages = [
   ['/', '2026-12-13'], ['/solutions.html', '2026-12-13'], ...solutions.map((page) => [`/solutions/${page.slug}.html`, page.updated]),
+  ...landings.map((l) => [`/${l.code}/`, '2026-12-13']),
   ['/pricing.html', '2026-12-05'], ['/android.html', null], ['/blog.html', '2026-12-10'],
   ...articles.map((article) => [`/blog/${article.slug}.html`, article.updated]), ['/privacy.html', '2026-12-13'], ['/terms.html', '2026-12-13']
 ];
 const homeImages = ['board.webp', 'chat.webp', 'notebook.webp', 'insights.webp'].map((name) => `<image:image><image:loc>${base}/site/img/${name}</image:loc></image:image>`).join('');
-const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${staticPages.map(([url, updated]) => `  <url><loc>${base}${url}</loc>${updated ? `<lastmod>${updated}</lastmod>` : ''}${url === '/' ? homeImages : ''}</url>`).join('\n')}\n</urlset>\n`;
+const localized = new Set(['/', ...landings.map((l) => `/${l.code}/`)]);
+const xhtmlAlternates = alternates.map(([lang, url]) => `<xhtml:link rel="alternate" hreflang="${lang}" href="${url}"/>`).join('');
+const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${staticPages.map(([url, updated]) => `  <url><loc>${base}${url}</loc>${updated ? `<lastmod>${updated}</lastmod>` : ''}${localized.has(url) ? xhtmlAlternates : ''}${url === '/' ? homeImages : ''}</url>`).join('\n')}\n</urlset>\n`;
 write('sitemap.xml', sitemap);
 console.log(`Built ${articles.length} guides, ${solutions.length} use cases, llms.txt and sitemap (${staticPages.length} URLs)`);

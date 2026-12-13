@@ -171,3 +171,9 @@
 .landing.cinema .home-guides .guides-grid p { margin:0; color:#c5c8db; font-size:.9rem; }
 @media(max-width:850px){.landing.cinema .home-guides .guides-grid{grid-template-columns:1fr}.landing.cinema .home-guides .guides-grid article{min-height:12rem}}
 @media(max-width:650px){.landing.cinema .home-guides .guides-heading{align-items:start;flex-direction:column}}
+.foot-langs { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; padding-top: 1.2rem; border-top: 1px solid rgba(255,255,255,.08); }
+.foot-langs a { color: #a99f92; font-size: .9rem; text-decoration: none; }
+.foot-langs a:hover { color: #fff; text-decoration: underline; }
+.landing.cinema .home-guides .guides-more { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1rem; }
+.landing.cinema .home-guides .guides-more a { padding: .45rem .85rem; border: 1px solid #343447; border-radius: 999px; color: #e8e2d8; font-size: .92rem; text-decoration: none; background: #101018; }
+.landing.cinema .home-guides .guides-more a:hover { border-color: var(--sun-flat, #ffb547); color: #fff; }

@@ -1317,6 +1317,17 @@ if (fs.existsSync(clientDist)) {
     if (p.endsWith('/')) return res.redirect(301, '/app' + (q !== undefined ? `?${q}` : '')); // express also routes /app/ here
     sendApp(res);
   });
+  // The website in other languages lives at /es/, /hi/ and so on (a folder with index.html for each)
+  app.get(/^\/([a-z]{2,3})\/?$/, (req, res, next) => {
+    const code = req.params[0];
+    const file = path.join(clientDist, code, 'index.html');
+    if (code === 'app' || code === 'api' || !fs.existsSync(file)) return next();
+    if (!req.path.endsWith('/')) return res.redirect(301, `/${code}/`);
+    countPublicPage('home')(req, res);
+    res.setHeader('X-Agram-Page', 'site');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(file);
+  });
   app.use(express.static(clientDist, {
     index: false,
     setHeaders: (res, file) => {

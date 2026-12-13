@@ -28,3 +28,20 @@ test('Spanish swaps the sidebar and greetings', async () => {
   assert.ok(es.Home && es.Home !== 'Home');
   assert.ok(es['Good morning'] && es['Good morning'] !== 'Good morning');
 });
+
+test('full dictionaries load, keep placeholders and brand names, and translate sentence templates', async () => {
+  const { loadFullLocale, compileTemplates } = await import('../src/i18n-full.js');
+  const codes = Object.keys(languages).filter((c) => c !== 'en');
+  for (const code of codes) {
+    const { default: data } = await import(`../src/locales/full/${code}.js`);
+    for (const [en, out] of Object.entries(data.d)) {
+      assert.ok(out.trim(), `${code}: empty translation for ${en}`);
+      if (en.includes('Agram')) assert.ok(out.includes('Agram'), `${code}: lost the product name in ${en}`);
+    }
+    for (const [en, out] of data.t) for (const ph of en.match(/\{\d+\}/g) || []) assert.equal(out.split(ph).length, 2, `${code}: ${en}`);
+    const full = await loadFullLocale(code);
+    assert.equal(full.rules.length, data.t.length);
+  }
+  const [rule] = compileTemplates([['{0} of {1} done', '{1} में से {0} पूरे']]);
+  assert.equal('3 of 5 done'.replace(rule[0], rule[1]), '5 में से 3 पूरे');
+});

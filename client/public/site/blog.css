@@ -7,3 +7,6 @@
 @media(max-width:850px){.blog-index-list{grid-template-columns:1fr}.blog-card{min-height:0}.blog-card h2{margin-top:1.6rem}.blog-article-layout{grid-template-columns:1fr}.blog-related{position:static;margin-top:0}.blog-cta{align-items:start;flex-direction:column}}
 @media(max-width:560px){.blog-wrap{width:min(calc(100% - 2rem),78rem)}.blog-header-inner{align-items:start;flex-direction:column;padding-block:.8rem}.blog-header nav{gap:.55rem 1rem}.blog-header nav a{font-size:.8rem}.blog-open{padding:.3rem .6rem}.blog-index-hero{padding-top:2rem}.blog-article h1{font-size:2.7rem}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.lp-features .blog-card{min-height:0;padding-block:1.4rem}.lp-features .blog-card h3{margin:0 0 .4rem;font-size:1.15rem}.lp-features .blog-card p{margin:0}
+.lp-cta{display:inline-flex;align-items:center;gap:.4rem;padding:.75rem 1.3rem;border-radius:.7rem;text-decoration:none}
+.blog-langs{display:flex;flex-wrap:wrap;gap:.5rem 1.1rem}.blog-langs a{font-size:.95rem}
