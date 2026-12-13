@@ -23,6 +23,22 @@ function tidy(code, en, out) {
   return o;
 }
 
+// Indian-language output must really be in that script (machine translation sometimes echoes or invents text)
+const SCRIPTS = { hi: /[\u0900-\u097F]/gu, mr: /[\u0900-\u097F]/gu, bn: /[\u0980-\u09FF]/gu, as: /[\u0980-\u09FF]/gu, mni: /[\u0980-\u09FF]/gu, gu: /[\u0A80-\u0AFF]/gu, or: /[\u0B00-\u0B7F]/gu, ta: /[\u0B80-\u0BFF]/gu, te: /[\u0C00-\u0C7F]/gu, kn: /[\u0C80-\u0CFF]/gu, ml: /[\u0D00-\u0D7F]/gu };
+export function inScript(code, en, out) {
+  const re = SCRIPTS[code];
+  if (!re) return true;
+  const kept = new Set(en.match(/[A-Za-z][\w'’-]*/g) || []);
+  const foreign = (out.match(/[A-Za-z][\w'’-]*/g) || []).filter((w) => !kept.has(w) && !/^(Agram|QueroCura|Google|Windows|Android|Microsoft|WhatsApp|GST|TDS|PDF|CSV|OK|ID|URL|PIN|OTP|AI)$/.test(w));
+  const native = (out.match(re) || []).length;
+  if (foreign.length > 1) return false;
+  if (code === 'mni') { // Manipuri machine translation is weak on short phrases: keep only fuller sentences
+    if (en.trim().split(/\s+/).length < 4) return false;
+    if (/শেখ|হাসিনা|ফরেক্স|লাইভ ফিড/.test(out)) return false;
+  }
+  return native >= Math.min(2, (en.match(/[A-Za-z]/g) || []).length);
+}
+
 export function usable(en, out, template = false) {
   if (typeof out !== 'string') return false;
   const o = out.trim();
@@ -45,12 +61,12 @@ export function build({ write = true } = {}) {
     for (const en of strings.keys()) {
       const fixed = fixes.strings?.[en];
       const out = fixed ?? (mt.strings?.[en] != null ? tidy(code, en, mt.strings[en]) : null);
-      if (usable(en, out)) d[en] = out.trim();
+      if (usable(en, out) && (fixed != null || inScript(code, en, out))) d[en] = out.trim();
     }
     for (const en of templates.keys()) {
       if (NOT_TEXT(en)) continue;
       const out = fixes.templates?.[en] ?? (mt.templates?.[en] != null ? tidy(code, en, mt.templates[en]) : null);
-      if (usable(en, out, true)) t.push([en, out.trim()]);
+      if (usable(en, out, true) && inScript(code, en, out)) t.push([en, out.trim()]);
     }
     report[code] = { strings: Object.keys(d).length, of: strings.size, templates: t.length, ofTemplates: templates.size };
     if (write) {
