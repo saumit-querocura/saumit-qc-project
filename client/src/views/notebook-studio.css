@@ -138,3 +138,5 @@ html .workspace-shell .notebook-library .notebook-volume {
 @media (forced-colors:active) {
   .notebook-filters button[aria-pressed="true"],.notebook-desk .notebook-writing-toggle[aria-pressed="true"] { border:1px solid Highlight; }
 }
+.nb-crumb-link { border:0; background:none; color:inherit; font:inherit; padding:0 2px; cursor:pointer; text-decoration:underline; text-decoration-color:color-mix(in srgb, currentColor 35%, transparent); }
+.nb-crumb-link:hover { color:var(--text); }

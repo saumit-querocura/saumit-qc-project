@@ -465,6 +465,11 @@ function initTeamSchema(d) {
   CREATE INDEX IF NOT EXISTS idx_audit_at ON audit_log(at)`);
   // Locked (end-to-end encrypted) notebook pages; India: work week and holidays per team
   addColumn('notebook_pages', 'locked', 'locked TEXT');
+  // Notebook databases: a database page keeps its schema; its rows are pages with property values
+  addColumn('notebook_pages', 'kind', "kind TEXT NOT NULL DEFAULT 'page'");
+  addColumn('notebook_pages', 'db_schema', 'db_schema TEXT');
+  addColumn('notebook_pages', 'row_of', 'row_of INTEGER');
+  addColumn('notebook_pages', 'props', "props TEXT NOT NULL DEFAULT '{}'");
   // Reminders before a task's deadline: which ones are on (minutes before: 240, 60, 30, 5) and which were sent.
   // Sent ones are kept per deadline, so moving the deadline brings its reminders back.
   addColumn('tasks', 'due_reminders', "due_reminders TEXT NOT NULL DEFAULT '[]'");
