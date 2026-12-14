@@ -124,9 +124,10 @@ test('the task panel glows in the colours of the theme someone picked, and holds
   // Its title and header stay readable over the light
   await expect(drawer.locator('.title-row')).toBeVisible();
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  seen = await aurora();
-  expect(seen.animation).toBe('none');
-  expect(seen.image).toContain('radial-gradient');
+  // The device change reaches the page as an event, so wait for it to land
+  await expect(page.locator('html')).toHaveAttribute('data-reduce-motion', '');
+  await expect.poll(async () => (await aurora()).animation).toBe('none');
+  expect((await aurora()).image).toContain('radial-gradient');
 });
 
 test('a device set to reduce motion still gets the motion until Less motion is turned on in Settings', async ({ page, request }) => {
