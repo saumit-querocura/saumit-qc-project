@@ -47,3 +47,10 @@
   .sr-filter select { max-width: 150px; }
   .sr-head time { margin-left: 0; }
 }
+
+/* The selected tab's underline glides between tabs (useTabGlide in Search.jsx) */
+.sr-tabs.has-glide { position: relative; }
+.sr-tabs.has-glide::after { content: ''; position: absolute; left: 0; bottom: 0; width: var(--glide-w, 0); height: 2px; border-radius: 2px; background: var(--accent); transform: translateX(var(--glide-x, 0)); transition: transform 300ms var(--ease-out, cubic-bezier(.2, .8, .2, 1)), width 300ms var(--ease-out, cubic-bezier(.2, .8, .2, 1)); pointer-events: none; }
+.sr-tabs.has-glide button.on { border-bottom-color: transparent; }
+:root[data-reduce-motion] .sr-tabs.has-glide::after { transition: none; }
+@media (forced-colors: active) { .sr-tabs.has-glide::after { background: Highlight; } }

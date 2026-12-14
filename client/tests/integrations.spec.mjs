@@ -103,6 +103,31 @@ test('moving between sections plays one short transition and leaves the page as 
   expect(await page.evaluate(() => window.__sectionSeen)).toContain('forward');
 });
 
+test('a new theme spreads out in a circle from the button that was pressed', async ({ page, request }) => {
+  await signIn(page, request);
+  await page.addInitScript(() => {
+    window.__agramSectionMotion = true;
+    window.__rippleSeen = [];
+    new MutationObserver(() => {
+      const root = document.documentElement;
+      if (root?.hasAttribute('data-theme-ripple')) window.__rippleSeen.push([root.style.getPropertyValue('--ripple-x'), root.style.getPropertyValue('--ripple-y')]);
+    }).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-theme-ripple'] });
+  });
+  await page.goto(base + '/app');
+  await expect(page.getByRole('heading', { name: 'Bring your AI into Agram' })).toBeVisible();
+  const before = await page.evaluate(() => document.documentElement.dataset.theme);
+  const toggle = page.getByTitle('Toggle theme');
+  const box = await toggle.boundingBox();
+  await toggle.click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', before === 'dark' ? 'light' : 'dark');
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme-ripple', /.*/);
+  const seen = await page.evaluate(() => window.__rippleSeen);
+  expect(seen.length).toBeGreaterThan(0);
+  const [x, y] = seen[0].map((v) => parseFloat(v));
+  expect(Math.abs(x - (box.x + box.width / 2))).toBeLessThan(box.width);
+  expect(Math.abs(y - (box.y + box.height / 2))).toBeLessThan(box.height);
+});
+
 test('the task panel glows in the colours of the theme someone picked, and holds still for Less motion', async ({ page, request }) => {
   const { token, team } = await signIn(page, request);
   const headers = { Authorization: 'Bearer ' + token, 'X-Team': String(team.id) };

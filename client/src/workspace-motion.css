@@ -83,3 +83,11 @@
 :root[data-reduce-motion] :is(.view-enter > *, .int-grid > .int-connector, .int-promo-tiles .conn-logo, .int-sheet-head .conn-logo, .int-sheet-layer.is-leaving, .int-sheet-layer.is-leaving .int-sheet) { animation: none; }
 :root[data-reduce-motion] :is(.int-connector:hover .conn-logo, .tabbar button.on .phone-tab-icon, .int-connector:active) { transform: none; }
 :root[data-reduce-motion]::view-transition-group(*), :root[data-reduce-motion]::view-transition-old(*), :root[data-reduce-motion]::view-transition-new(*) { animation: none !important; }
+
+/* A new theme or colour spreads out in a circle from where it was picked (theme-ripple.js) */
+:root[data-theme-ripple]::view-transition-old(root) { animation: none; }
+:root[data-theme-ripple]::view-transition-new(root) { animation: agram-theme-ripple 620ms cubic-bezier(.22, .7, .2, 1) both; }
+@keyframes agram-theme-ripple {
+  from { clip-path: circle(0 at var(--ripple-x, 50%) var(--ripple-y, 50%)); }
+  to { clip-path: circle(var(--ripple-r, 150vmax) at var(--ripple-x, 50%) var(--ripple-y, 50%)); }
+}

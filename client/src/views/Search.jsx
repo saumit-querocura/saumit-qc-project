@@ -1,6 +1,6 @@
 // Search everything, with filters people can see and change: type, who, where, when, task status.
 // Typed shortcuts work too (from:ravi in:everyone after:2026-12-01 is:open) and turn into the same filters.
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { timeAgo } from '../lib.js';
@@ -60,6 +60,34 @@ function Highlight({ text, words }) {
   return <>{parts.map((p, i) => (i % 2 ? <mark key={i}>{p}</mark> : <Fragment key={i}>{p}</Fragment>))}</>;
 }
 
+// The underline under the search tabs glides to the tab that was picked, instead of jumping
+function useTabGlide(selected) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const list = ref.current;
+    if (!list) return undefined;
+    const place = () => {
+      const on = list.querySelector('[role="tab"][aria-selected="true"]');
+      if (!on) { list.classList.remove('has-glide'); return; }
+      list.style.setProperty('--glide-x', `${on.offsetLeft}px`);
+      list.style.setProperty('--glide-w', `${on.offsetWidth}px`);
+      list.classList.add('has-glide');
+    };
+    place();
+    if (typeof ResizeObserver !== 'function') return undefined;
+    const watch = new ResizeObserver(place);
+    watch.observe(list);
+    return () => watch.disconnect();
+  });
+  const first = useRef(selected);
+  useEffect(() => { // a tab picked from far along a narrow tab row slides into view
+    if (first.current === selected) return;
+    first.current = null;
+    ref.current?.querySelector('[role="tab"][aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [selected]);
+  return ref;
+}
+
 export default function Search() {
   const { route, setRoute, setOpenTaskId, users, projects, conversationList, loadConversations, me } = useStore();
   const people = useMemo(() => Object.values(users || {}).filter((u) => u.active !== false && u.active !== 0).sort((a, b) => a.name.localeCompare(b.name)), [users]);
@@ -70,6 +98,7 @@ export default function Search() {
   const [text, setText] = useState(route.q || '');
   const [q, setQ] = useState(route.q || '');
   const [f, setF] = useState({ type: 'all', from: null, chat: null, project: null, status: null, when: '', after: '', before: '' });
+  const tabsRef = useTabGlide(f.type);
   const [data, setData] = useState(null);
   const [more, setMore] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -160,7 +189,7 @@ export default function Search() {
       </form>
       <p className="sr-tip">Tip: you can type <code>from:ravi</code>, <code>in:everyone</code>, <code>after:2026-12-01</code> or <code>is:open</code>.</p>
 
-      <div className="sr-tabs" role="tablist" aria-label="What to search">
+      <div className="sr-tabs" role="tablist" aria-label="What to search" ref={tabsRef}>
         {TYPES.map(([key, label, icon]) => (
           <button key={key} type="button" role="tab" aria-selected={f.type === key} className={f.type === key ? 'on' : ''} onClick={() => set({ type: key })}>
             <Icon name={icon} size={14} /> {label}{data && <span className="sr-count">{key === 'all' ? total : counts[key] || 0}</span>}

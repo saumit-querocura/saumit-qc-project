@@ -1,5 +1,6 @@
 import AuthorizeApp, { authorizeRequestFromUrl } from './components/AuthorizeApp.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
+import { withThemeRipple } from './theme-ripple.js';
 import { useStore } from './store.jsx';
 import { useWindowsStats } from './product-stats.js';
 import { ProductStatsShortcut } from './components/ProductStats.jsx';
@@ -80,9 +81,12 @@ function useAccent(branded) {
 export default function App() {
   const store = useStore();
   useWindowsStats(store.authed);
-  const [theme, setTheme] = useAppearance(store.authed);
+  const [theme, setThemeNow] = useAppearance(store.authed);
   const branded = hasTeamPalette(store.team?.brand);
-  const [accent, setAccent] = useAccent(branded);
+  const [accent, setAccentNow] = useAccent(branded);
+  // A new theme or colour spreads out from where it was picked
+  const setTheme = useCallback((mode) => (mode === theme ? setThemeNow(mode) : withThemeRipple(() => setThemeNow(mode))), [theme, setThemeNow]);
+  const setAccent = useCallback((a) => (a === accent ? setAccentNow(a) : withThemeRipple(() => setAccentNow(a))), [accent, setAccentNow]);
   useTeamBrand(store.authed && store.teamId && store.loaded ? store.team : null);
   // An invite link opened while already signed in: offer to join that team first.
   // (only when already signed in at load; sign-up and sign-in from an invite link join the team themselves)

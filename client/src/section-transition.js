@@ -48,7 +48,7 @@ function untilLoaded(limit = 450) {
 // Browser tests drive the app faster than a person can: while a transition waits for its next frame the old page is
 // still on screen, so a test could grab an element from the page it just left. They get the instant switch, unless a
 // test turns transitions on to check them (window.__agramSectionMotion = true).
-function automated() {
+export function automated() {
   try { return navigator.webdriver === true && window.__agramSectionMotion !== true; } catch { return false; }
 }
 
