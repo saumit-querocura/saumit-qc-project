@@ -102,3 +102,29 @@ test('moving between sections plays one short transition and leaves the page as 
   await expect(page.locator('html')).toHaveAttribute('data-section-nav', 'vt');
   expect(await page.evaluate(() => window.__sectionSeen)).toContain('forward');
 });
+
+test('the task panel glows in the colours of the theme someone picked, and holds still for Less motion', async ({ page, request }) => {
+  const { token, team } = await signIn(page, request);
+  const headers = { Authorization: 'Bearer ' + token, 'X-Team': String(team.id) };
+  const made = await request.post(base + '/api/tasks', { headers, data: { title: 'Print the launch flyers' } });
+  expect(made.status()).toBe(201);
+  const { id } = await made.json();
+  await page.addInitScript(() => localStorage.setItem('qc.accent', 'coral'));
+  await page.goto(`${base}/app?team=${team.id}&task=${id}`);
+  const drawer = page.getByRole('dialog', { name: 'Task Print the launch flyers' });
+  await expect(drawer).toBeVisible();
+  const aurora = () => drawer.evaluate((el) => {
+    const s = getComputedStyle(el, '::after');
+    return { lead: getComputedStyle(el).getPropertyValue('--aurora-1').trim(), animation: s.animationName, image: s.backgroundImage };
+  });
+  let seen = await aurora();
+  expect(seen.lead).toBe('#ef6a4c');
+  expect(seen.animation).toContain('task-aurora-drift');
+  expect(seen.image).toContain('radial-gradient');
+  // Its title and header stay readable over the light
+  await expect(drawer.locator('.title-row')).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  seen = await aurora();
+  expect(seen.animation).toBe('none');
+  expect(seen.image).toContain('radial-gradient');
+});
