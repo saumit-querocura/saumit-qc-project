@@ -7,6 +7,7 @@ import { Icon, Modal } from './ui.jsx';
 import { appName } from '../brand.js';
 import { getLang } from '../i18n.js';
 import { testRelays, summarise, KIND_LABEL } from '../relayTest.js';
+import { GuideLibrary, openGuide } from './HowItWorks.jsx';
 
 const seen = (k) => { try { return localStorage.getItem(k) === '1'; } catch { return true; } };
 const mark = (k) => { try { localStorage.setItem(k, '1'); } catch { /* ignore */ } };
@@ -121,6 +122,7 @@ export function HelpCentre({ onClose, onShortcuts, onTour }) {
       <span style={{ flex: 1 }} />
       <button className="btn primary" onClick={onClose}>Close</button>
     </>}>
+      {!q && <GuideLibrary onOpen={(id) => { onClose(); openGuide(id); }} />}
       <input className="input" autoFocus placeholder="Search help, e.g. deadline, call, invite" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="faq">
         {groups.map((g) => (

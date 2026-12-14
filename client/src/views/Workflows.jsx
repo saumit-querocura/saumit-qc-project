@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { timeAgo } from '../lib.js';
 import { Icon, Modal } from '../components/ui.jsx';
+import { GuideHint, GuideNudge, HowItWorksButton } from '../components/HowItWorks.jsx';
 import './workflows.css';
 
 // ---- what people can pick, in their words ---------------------------------------------------------------
@@ -135,7 +136,7 @@ function FillText({ label, value, onChange, variables, long, placeholder, id, ma
       <label className="wf-label" htmlFor={id}>{label}</label>
       <Tag id={id} ref={ref} className={long ? 'textarea' : 'input'} rows={long ? 3 : undefined} maxLength={max} value={value || ''} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
       {variables?.length > 0 && <div className="wf-fills" role="group" aria-label={`Fill-ins for ${label}`}>
-        <span className="wf-fills-label">Insert:</span>
+        <span className="wf-fills-label">Insert:</span><GuideHint id="workflows" card={3} className="wf-fills-hint" />
         {shown.map((v) => <button key={v.token} type="button" className="wf-fill" title={`Adds {${v.token}}`} onClick={() => insert(v.token)}>{v.label}</button>)}
         {variables.length > 6 && <button type="button" className="wf-fill wf-fill-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Fewer' : `${variables.length - 6} more`}</button>}
       </div>}
@@ -176,7 +177,7 @@ function TriggerSettings({ t, set, data }) {
     case 'task_assigned': return <Choice id="wf-t-user" label="Given to" value={t.user_id} onChange={(v) => set({ user_id: num(v) })} options={[[null, 'Anyone'], ...people.map((u) => [u.id, u.name])]} />;
     case 'message_posted': return <div className="wf-grid">
       <Choice id="wf-t-chat" label="In" value={t.conversation_id} onChange={(v) => set({ conversation_id: num(v) })} options={[[null, 'Any chat you’re in'], ...chats]} />
-      <label className="wf-field" htmlFor="wf-t-words"><span className="wf-label">Only if it mentions <em>(optional)</em></span>
+      <label className="wf-field" htmlFor="wf-t-words"><span className="wf-label">Only if it mentions <em>(optional)</em><GuideHint id="workflows" card={2} /></span>
         <input id="wf-t-words" className="input" value={t.contains || ''} maxLength={200} placeholder="help, broken, bug" onChange={(e) => set({ contains: e.target.value })} />
         <small className="wf-hint">Separate words with commas. Leave empty for every message.</small></label>
     </div>;
@@ -352,7 +353,7 @@ function Builder({ initial, onClose, onSaved, data }) {
         <section className="wf-flow" aria-label="Workflow steps">
           {/* WHEN */}
           <div className="wf-node wf-when">
-            <div className="wf-node-tag"><span>When</span> this happens</div>
+            <div className="wf-node-tag"><span>When</span> this happens<GuideHint id="workflows" card={1} /></div>
             {picking === 'trigger' || !w.trigger
               ? <Chooser title="What starts this workflow?" items={TRIGGERS} onCancel={w.trigger ? () => setPicking(null) : null}
                   onPick={(type) => { update({ trigger: blankTrigger(type) }); setPicking(w.steps.length ? null : 0); }} />
@@ -416,7 +417,7 @@ function Builder({ initial, onClose, onSaved, data }) {
               : <p><Icon name="check" size={14} /> Everything is filled in. {w.enabled ? 'It’s on.' : 'Press “Save and turn on” when you’re happy.'}</p>}
           </div>}
           {preview?.dry_run?.steps?.length > 0 && <div className="wf-panel wf-try">
-            <h3>Example run</h3>
+            <h3>Example run<GuideHint id="workflows" card={4} /></h3>
             <p className="wf-muted">{preview.dry_run.example} Nothing is sent: this only shows what would happen.</p>
             <ol className="wf-try-steps">
               {preview.dry_run.steps.map((s) => <li key={s.step} className={s.ok ? '' : 'bad'}><span className="wf-try-mark" aria-hidden="true"><Icon name={s.ok ? 'check' : 'close'} size={12} /></span>{s.text}</li>)}
@@ -548,10 +549,12 @@ export default function Workflows() {
 
   return (
     <div className="wf-page">
+      <GuideNudge id="workflows" />
       <section className="wf-hero">
         <div>
           <h2>Let Agram do the routine steps</h2>
           <p>A workflow is a small rule: <b>when</b> something happens, Agram <b>does</b> the steps you choose. No code, and you can try it before it goes on.</p>
+          <HowItWorksButton id="workflows" className="btn sm wf-guide-btn" />
         </div>
         <ol className="wf-how" aria-label="How a workflow works">
           <li><span className="wf-how-n">1</span><b>When</b><small>A task moves, someone posts, a form is sent, or it’s 9:30 on a weekday</small></li>
@@ -606,7 +609,7 @@ export default function Workflows() {
             </li>
           ))}
         </ul>
-      </section> : list && !list.length && <section className="wf-section wf-empty"><p>Your team has no workflows yet. Admins and managers can make them here.</p></section>}
+      </section> : list && !list.length && <section className="wf-section wf-empty"><p>Your team has no workflows yet. Admins and managers can make them here.<GuideHint id="workflows" card={5} /></p></section>}
       {history && <History id={history} onClose={() => setHistory(null)} />}
     </div>
   );

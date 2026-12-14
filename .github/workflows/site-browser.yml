@@ -21,7 +21,7 @@ jobs:
         run: |
           npm ci
           npm run build
-          node --test tests/alarm-state.test.mjs tests/brand-theme.test.mjs tests/android-notifications.test.mjs tests/smart-schedule.test.mjs tests/smart-intent.test.mjs tests/smart-find.test.mjs tests/follings-fun.test.mjs tests/seo.test.mjs tests/i18n-core.test.mjs tests/connector-marks.test.mjs tests/motion-setting.test.mjs tests/theme-ripple.test.mjs tests/ui-touch.test.mjs tests/focus-tracks.test.mjs
+          node --test tests/alarm-state.test.mjs tests/brand-theme.test.mjs tests/android-notifications.test.mjs tests/smart-schedule.test.mjs tests/smart-intent.test.mjs tests/smart-find.test.mjs tests/follings-fun.test.mjs tests/seo.test.mjs tests/i18n-core.test.mjs tests/connector-marks.test.mjs tests/motion-setting.test.mjs tests/theme-ripple.test.mjs tests/ui-touch.test.mjs tests/focus-tracks.test.mjs tests/guides-i18n.test.mjs
           node --test ../desktop/test/alarm-window.test.cjs ../desktop/test/chat-notifications.test.cjs
       - name: Install browser test runner
         working-directory: client
@@ -83,7 +83,7 @@ jobs:
           kill "$server_pid"
           wait "$server_pid" || true
           start_server /tmp/agram-shared-chats-server.log
-          (cd client && npx playwright test tests/shared-chats.spec.mjs tests/slash-commands.spec.mjs tests/notebooks-phone.spec.mjs tests/workflows.spec.mjs tests/search.spec.mjs --workers=1 --output=test-results/shared-chats)
+          (cd client && npx playwright test tests/shared-chats.spec.mjs tests/slash-commands.spec.mjs tests/notebooks-phone.spec.mjs tests/workflows.spec.mjs tests/guides.spec.mjs tests/search.spec.mjs --workers=1 --output=test-results/shared-chats)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
