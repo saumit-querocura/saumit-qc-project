@@ -19,6 +19,7 @@ import { VersionBanner, WhatsNew } from './components/Launch.jsx';
 import { CommandPalette, ProjectModal, QuickAdd } from './components/overlays.jsx';
 import TasksView from './views/TasksView.jsx';
 import Home from './views/Home.jsx';
+import Integrations from './components/Integrations.jsx';
 import { EarlyAccessGate, useAccountPlanGate } from './views/EarlyAccessPlans.jsx';
 import MyDay from './views/MyDay.jsx';
 import { ErrorBoundary, OfflineBanner, NotifyPrompt, UpdateBanner } from './components/reliability.jsx';
@@ -212,6 +213,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
     digest: ['Digest', 'Summaries, standups and what needs attention'],
     team: ['People', 'Everyone in this team'],
     settings: ['Settings', ''],
+    integrations: ['Integrations & AI', 'Connect your AI assistant and the tools you already use'],
     plans: ['Plans & access', 'For you and your workspace'],
     project: [projects[route.id]?.name, projects[route.id]?.description],
     person: [users[route.id] ? `${users[route.id].name}${route.id === me.id ? ' (you)' : ''}` : '', users[route.id]?.title || 'Assigned tasks'],
@@ -234,6 +236,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   else if (route.view === 'team') body = <Team onQuickAdd={openQuickAdd} />;
   else if (route.view === 'digest') body = <Digest />;
   else if (route.view === 'plans') body = <Plans />;
+  else if (route.view === 'integrations') body = <div className="content"><Integrations key={team.id} /></div>;
   else if (route.view === 'settings') body = <Settings theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />;
   else if (route.view === 'dashboard') body = <Dashboard onQuickAdd={openQuickAdd} />;
   else if (route.view === 'achievements') body = <div className="content"><Achievements /></div>;
@@ -311,7 +314,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
 const PHONE_SECTIONS = [
   ['Workspace', [['inbox', 'inbox', 'Inbox'], ['events', 'calendar', 'Events'], ['all', 'board', 'Team board'], ['team', 'team', 'People']]],
   ['Your work', [['myday', 'sun', 'My Day'], ['delegated', 'sub', 'Delegated'], ['declined', 'declined', 'Declined tasks'], ['archived', 'archive', 'Archived tasks'], ['achievements', 'star', 'Achievements']]],
-  ['Team tools', [['notebooks', 'book', 'Notebooks'], ['files', 'files', 'Files'], ['digest', 'activity', 'Digest'], ['dashboard', 'insights', 'Insights']]],
+  ['Team tools', [['notebooks', 'book', 'Notebooks'], ['files', 'files', 'Files'], ['digest', 'activity', 'Digest'], ['dashboard', 'insights', 'Insights'], ['integrations', 'sparkle', 'Integrations & AI']]],
 ];
 
 /** Phone controls, using the same routes, permissions and theme as the desktop rail. */
@@ -477,6 +480,9 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
         {item('files', 'files', 'Files')}
         {item('dashboard', 'insights', 'Insights')}
         {item('team', 'team', 'People')}
+        <button className={`nav-item nav-integrations ${route.view === 'integrations' ? 'active' : ''}`} aria-current={route.view === 'integrations' ? 'page' : undefined} data-tour="nav-integrations" onClick={() => setRoute({ view: 'integrations' })}>
+          <Icon name="sparkle" size={16} /> <span className="nav-label">Integrations & AI</span><span className="nav-new">New</span>
+        </button>
 
         {viewList.length > 0 && (
           <div className="adv">

@@ -13,26 +13,40 @@ async function signIn(page, request) {
   await page.addInitScript(({ token, id, me, version }) => {
     localStorage.setItem('qc.token', token); localStorage.setItem('qc.team', String(id));
     localStorage.setItem('qc.welcomed.' + me, '1'); localStorage.setItem('qc.launchDone.' + id, '1');
-    localStorage.setItem('qc.seenVersion.' + me, version); localStorage.setItem('qc.settings.tab', 'integrations');
+    localStorage.setItem('qc.seenVersion.' + me, version);
   }, { token, id: team.id, me: user.id, version });
   return { token, team };
 }
 
-test('Settings → Integrations & AI shows the MCP address, creates a token once, and a calendar link', async ({ page, request }) => {
+test('Integrations & AI: Home invites people in, the gallery sets up a token, GitHub and a calendar link in place', async ({ page, request }) => {
   await signIn(page, request);
   await page.goto(base + '/app');
-  await page.getByRole('button', { name: 'Settings' }).first().click();
-  await page.getByRole('button', { name: 'Integrations & AI' }).click();
-  await expect(page.getByRole('heading', { name: 'Connect your AI assistant' })).toBeVisible();
-  await expect(page.locator('.int-hero code').first()).toHaveText(/\/mcp$/);
-  await page.getByRole('tab', { name: 'Claude Code' }).click();
+  await expect(page.getByRole('heading', { name: 'Bring your AI into Agram' })).toBeVisible();
+  await page.getByRole('button', { name: 'Connect in a minute' }).click();
+  await expect(page.getByRole('heading', { name: /Your AI, working/ })).toBeVisible();
+  await expect(page.locator('.int-hero-url code')).toHaveText(/\/mcp$/);
+  await page.getByRole('button', { name: /^Claude Code: / }).click();
   await expect(page.getByText('claude mcp add --transport http agram')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Developers' }).click();
+  await page.getByRole('button', { name: /^Agram API: / }).click();
   await page.getByPlaceholder('e.g. Reporting script').fill('Reporting script');
   await page.getByRole('button', { name: 'Create token' }).click();
-  await expect(page.locator('.int-once code')).toHaveText(/^agram_pat_/);
-  await expect(page.getByText('Read only · ends in')).toBeVisible();
-  await page.getByRole('button', { name: 'Get calendar link' }).click();
+  await expect(page.locator('.int-once code').first()).toHaveText(/^agram_pat_/);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: /^Agram API: 1 token/ })).toBeVisible();
+  await page.getByRole('tab', { name: 'Alerts & code' }).click();
+  await page.getByRole('button', { name: /^GitHub: / }).click();
+  await page.getByRole('button', { name: 'Create address' }).click();
+  await expect(page.locator('.int-once code').first()).toHaveText(/\/hooks\/agram_hook_/);
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Calendars' }).click();
+  await page.getByRole('button', { name: /^Google Calendar: / }).click();
+  await page.getByRole('button', { name: 'Get my calendar link' }).click();
   await expect(page.getByRole('link', { name: 'Add to Google Calendar' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Connected' })).toBeVisible();
+  await expect(page.locator('.int-manage li')).toHaveCount(3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
 
