@@ -32,7 +32,7 @@ const cache = new Map();
 async function transliterator(code) {
   if (!cache.has(code)) {
     let text = '';
-    try { text = (await import(`../src/translit/data/${code}.js`)).default; } catch { /* rules only */ }
+    try { text = (await import(`../src/translit/wordlists/${code}.js`)).default; } catch { /* rules only */ }
     cache.set(code, createTransliterator(code, text));
   }
   return cache.get(code);

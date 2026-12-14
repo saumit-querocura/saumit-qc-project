@@ -1,4 +1,4 @@
-// Builds the typing word lists in src/translit/data/ from open data (see src/translit/data/README.md).
+// Builds the typing word lists in src/translit/wordlists/ from open data (see src/translit/wordlists/README.md).
 //
 //   node scripts/build-translit-data.mjs --dakshina <dir>/dakshina_dataset_v1.0 --freq <dir with xx_50k.txt>
 //
@@ -16,7 +16,7 @@ import { brahmicToRoman, plainKey, looseKey, distance } from '../src/translit/en
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
-const outDir = arg('--out') || path.join(root, 'src', 'translit', 'data');
+const outDir = arg('--out') || path.join(root, 'src', 'translit', 'wordlists');
 const dakshina = arg('--dakshina');
 const freqDir = arg('--freq');
 const only = arg('--only');

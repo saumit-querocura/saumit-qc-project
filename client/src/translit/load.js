@@ -3,14 +3,14 @@ import { createTransliterator } from './engine.js';
 import { TYPING_LANGUAGES } from './languages.js';
 import { learnedWords } from './settings.js';
 
-const lists = import.meta.glob('./data/*.js');
+const lists = import.meta.glob('./wordlists/*.js');
 const cache = new Map();
 
 /** A promise of the transliterator for `code` (rules alone if its word list can't load). */
 export function loadTransliterator(code) {
   if (!TYPING_LANGUAGES[code]) return Promise.resolve(null);
   if (!cache.has(code)) {
-    const load = lists[`./data/${code}.js`];
+    const load = lists[`./wordlists/${code}.js`];
     cache.set(code, (load ? load().then((m) => m.default).catch(() => '') : Promise.resolve(''))
       .then((text) => createTransliterator(code, text, learnedWords(code))));
   }
