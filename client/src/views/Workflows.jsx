@@ -1,6 +1,6 @@
 // Workflows: "When this happens, Agram does these steps." Built by clicking, read in plain words, tried before
 // it's turned on. The server explains (summary, problems, an example run); this screen arranges it clearly.
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { timeAgo } from '../lib.js';
@@ -112,14 +112,22 @@ const num = (v) => (v == null || v === '' ? null : Number(v));
 /** A text box with tappable fill-ins under it: {task}, {person}, the form's questions… */
 function FillText({ label, value, onChange, variables, long, placeholder, id, max = 2000 }) {
   const ref = useRef(null);
+  const caret = useRef(null);
   const [all, setAll] = useState(false);
   const shown = all ? variables || [] : (variables || []).slice(0, 6);
+  // Put the cursor after the inserted fill-in in the same update that shows it. Doing it a frame later could undo a
+  // selection the person (or a test) made in between, so the next thing typed would land in the wrong place.
+  useLayoutEffect(() => {
+    if (caret.current == null || !ref.current) return;
+    const p = caret.current; caret.current = null;
+    ref.current.focus(); ref.current.setSelectionRange(p, p);
+  });
   const insert = (token) => {
     const el = ref.current, v = value || '';
     const at = el ? el.selectionStart ?? v.length : v.length, end = el ? el.selectionEnd ?? at : at;
     const next = `${v.slice(0, at)}{${token}}${v.slice(end)}`.slice(0, max);
+    caret.current = Math.min(at + token.length + 2, next.length);
     onChange(next);
-    requestAnimationFrame(() => { if (el) { el.focus(); const p = at + token.length + 2; el.setSelectionRange(p, p); } });
   };
   const Tag = long ? 'textarea' : 'input';
   return (
