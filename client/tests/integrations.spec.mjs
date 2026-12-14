@@ -83,3 +83,22 @@ test('an app that only calls itself Claude gets the plain MCP mark, not Claudeâ€
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Claude wants to use your Agram');
   await expect(page.locator('.authorize-marks .conn-logo')).toHaveAttribute('data-look', 'modelcontextprotocol');
 });
+
+test('moving between sections plays one short transition and leaves the page as it was', async ({ page, request }) => {
+  await signIn(page, request);
+  await page.addInitScript(() => {
+    window.__agramSectionMotion = true;
+    window.__sectionSeen = [];
+    new MutationObserver(() => {
+      if (document.documentElement?.hasAttribute('data-section-vt')) window.__sectionSeen.push(document.documentElement.dataset.sectionDir);
+    }).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-section-vt'] });
+  });
+  await page.goto(base + '/app');
+  await expect(page.getByRole('heading', { name: 'Bring your AI into Agram' })).toBeVisible();
+  expect(await page.evaluate(() => typeof document.startViewTransition)).toBe('function');
+  await page.getByRole('button', { name: 'Connect in a minute' }).click();
+  await expect(page.getByRole('heading', { name: /Your AI, working/ })).toBeVisible();
+  await expect(page.locator('html')).not.toHaveAttribute('data-section-vt', /.*/);
+  await expect(page.locator('html')).toHaveAttribute('data-section-nav', 'vt');
+  expect(await page.evaluate(() => window.__sectionSeen)).toContain('forward');
+});
