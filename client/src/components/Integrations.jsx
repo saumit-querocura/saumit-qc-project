@@ -2,14 +2,17 @@
 // A gallery of connectors, each with guided setup that does the work in place (creates the address, the link or
 // the token), then a "Manage" area for everything already connected. Also exports the Home card.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api } from '../api.js';
+import { api, getServerUrl } from '../api.js';
 import { useStore } from '../store.jsx';
 import { Icon } from './ui.jsx';
 import './integrations.css';
 
 const EVENTS = ['task.created', 'task.updated', 'task.deleted', 'comment.created', 'event.created', 'event.updated', 'event.deleted', 'project.updated', 'project.deleted'];
 const when = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'never');
-const mcpAddress = () => `${location.origin}/mcp`;
+// The public address of this Agram server (from the server itself, so it is right in the web, Windows and Android apps)
+let serverBase = null;
+const publicBase = () => (serverBase || getServerUrl() || location.origin).replace(/\/+$/, '');
+const mcpAddress = () => `${publicBase()}/mcp`;
 
 export const PROMPTS = [
   'What’s due for me this week, and what should I do first?',
@@ -79,14 +82,16 @@ function useIntegrations() {
   const { team, isAdmin } = useStore();
   const [state, setState] = useState({ loaded: false, tokens: { personal: [], apps: [] }, calendar: null, incoming: [], webhooks: [], chats: [] });
   const load = useCallback(async () => {
-    const [tokens, calendar, incoming, webhooks, chats] = await Promise.all([
+    const [overview, tokens, calendar, incoming, webhooks, chats] = await Promise.all([
+      api('/integrations/overview').catch(() => null),
       api('/integrations/tokens').catch(() => ({ personal: [], apps: [] })),
       api('/integrations/calendar').catch(() => null),
       api('/integrations/incoming').catch(() => []),
       isAdmin ? api('/integrations/webhooks').catch(() => []) : Promise.resolve([]),
       api('/conversations').then((l) => l.filter((c) => c.kind === 'team' || c.kind === 'group')).catch(() => []),
     ]);
-    setState({ loaded: true, tokens, calendar, incoming, webhooks, chats });
+    if (overview?.mcp_url) serverBase = overview.mcp_url.replace(/\/mcp$/, '');
+    setState({ loaded: true, mcp: overview?.mcp_url || null, tokens, calendar, incoming, webhooks, chats });
   }, [isAdmin]);
   useEffect(() => { load(); }, [load, team.id]);
   return [state, load];
@@ -187,7 +192,7 @@ function SetupPanel({ connector: c, state, reload, onClose }) {
       {state.calendar?.active && <button type="button" className="btn sm" disabled={busy} onClick={() => run(async () => { await api('/integrations/calendar', { method: 'DELETE' }); setMade(null); reload(); toast?.('Calendar link turned off'); })}>Turn the link off</button>}
     </>;
   } else if (c.setup === 'token') {
-    const example = `curl -H "Authorization: Bearer YOUR_TOKEN" ${location.origin}/api/tasks?mine=1`;
+    const example = `curl -H "Authorization: Bearer YOUR_TOKEN" ${publicBase()}/api/tasks?mine=1`;
     body = <>
       <p className="int-lead">Use Agram from your own scripts and products. A token acts as you and only reaches your work, never your password, security settings or admin pages.</p>
       {made && <ShowOnce title={`Token “${made.name}”`} value={made.token} />}
@@ -252,7 +257,7 @@ export default function Integrations() {
   const [cat, setCat] = useState('all');
   const [open, setOpen] = useState(null);
   const [copied, copy] = useCopy();
-  const url = mcpAddress();
+  const url = state.mcp || mcpAddress();
   const shown = useMemo(() => CONNECTORS.filter((c) => cat === 'all' || c.cat === cat), [cat]);
   const connectedCount = state.tokens.apps.length + state.incoming.length + state.webhooks.length + state.tokens.personal.length + (state.calendar?.active ? 1 : 0);
 
