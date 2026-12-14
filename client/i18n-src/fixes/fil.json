@@ -337,6 +337,7 @@
   "text",
   "todo task check",
   "tour-card guide-card {0}",
+  "translate(56 {0}) rotate({1}) scale({2} {3}) translate(-56 -80)",
   "ul unordered",
   "url(#sl-h{0})",
   "url(#{0}-base)",
