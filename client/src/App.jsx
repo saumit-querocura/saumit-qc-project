@@ -1,3 +1,4 @@
+import AuthorizeApp, { authorizeRequestFromUrl } from './components/AuthorizeApp.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { useStore } from './store.jsx';
 import { useWindowsStats } from './product-stats.js';
@@ -78,10 +79,13 @@ export default function App() {
   // An invite link opened while already signed in: offer to join that team first.
   // (only when already signed in at load; sign-up and sign-in from an invite link join the team themselves)
   const [joining, setJoining] = useState(() => !!store.authed && !!inviteFromUrl());
+  const [authorizing, setAuthorizing] = useState(authorizeRequestFromUrl);
   const planGate = useAccountPlanGate({ authed: store.authed, secure: !store.needsVerify && !store.needs2fa, teamId: store.teamId });
   if (!store.authed) return <><Login /><Toasts /><ConfirmDeleteHost /></>;
   if (store.needsVerify) return <><VerifyEmail /><Toasts /></>;
   if (store.needs2fa) return <><NeedsTwoFactor /><Toasts /></>;
+  // An AI assistant or another app asked to connect (OAuth): show the approval screen first
+  if (authorizing) return <><AuthorizeApp requestId={authorizing} onDone={() => setAuthorizing(null)} /><Toasts /></>;
   if (planGate.status !== 'ready') return <><EarlyAccessGate gate={planGate} onSignOut={store.signOut}
     onSaved={snapshot => { planGate.accepted(snapshot); store.syncPlanSnapshot(snapshot); }} /><Toasts /></>;
   if (!store.teamId || joining) return <><TeamGate onExit={store.teamId ? () => setJoining(false) : null} /><Toasts /><ConfirmDeleteHost /></>;

@@ -1,3 +1,4 @@
+import Integrations from '../components/Integrations.jsx';
 import FoldlingDock from '../components/FoldlingDock.jsx';
 import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -433,6 +434,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
       ['labels', 'Labels & templates', 'tag', 'Labels for tasks, and saved task templates.'],
       ...(canManage ? [['workflow', 'Task workflow', 'board', 'Statuses, starter projects and how tasks move.']] : []),
       ...(isAdmin ? [['calendar', 'Calendar & holidays', 'calendar', 'Working days and your holiday list.']] : []),
+      ['integrations', 'Integrations & AI', 'sparkle', 'Connect AI assistants, other apps, webhooks and your calendar.'],
       ['email', 'Email', 'inbox', 'Emails Agram sends you.'],
       ...(callsOn !== false ? [['calls', 'Calls', 'phone', 'Call relay and today’s call time.']] : []),
     ]],
@@ -467,6 +469,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         <div className="settings-grid" key={active[0]}>
         <SettingsGroup id={`tab-${active[0]}`} title={active[4] || active[1]} icon={active[2]} description={active[3]}>
         {is('plans') && <SettingsPlans />}
+        {is('integrations') && <Integrations />}
         {is('enterprise') && <EnterpriseBlueprint key={me.id + ':' + team.id} teamId={team.id} workspaceName={team.name} />}
         {is('profile') && <>
         <section className="panel">

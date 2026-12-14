@@ -12,11 +12,15 @@ Key facts:
 - Interface in 22 languages: English, Hindi, Assamese, Bengali, Gujarati, Kannada, Marathi, Malayalam, Manipuri, Odia, Sikkimese, Tamil, Telugu, Spanish, French, German, Greek, Italian, Portuguese, Indonesian, Filipino and Vietnamese.
 - Team settings: roles, working week, regional holidays, branding, required two-step sign-in, audit log.
 - Security and privacy: HTTPS, files encrypted at rest, separate database per team, hosted in India (AWS Mumbai), daily encrypted backups, no ads, no selling of data, content is not sent to outside AI services or used to train AI.
+- Integrations: built-in MCP server at https://agram.work/mcp so AI assistants (Claude, ChatGPT, Cursor, VS Code) can read and update tasks, chats, notebooks and events for a person; signed outgoing webhooks for Zapier, Make and n8n; Slack-compatible incoming webhooks into chats; GitHub events; private calendar feed; REST API with personal tokens and OAuth.
 - Pricing: free during early access; planned reference prices are on https://agram.work/pricing.html.
 - Contact: privacy@querocura.com. Legal disputes are governed by Indian law, with courts at Bengaluru, Karnataka.
 
 ## Product
 - [Home](https://agram.work/): overview, features, downloads and FAQ
+- [Integrations](https://agram.work/integrations.html): MCP server for AI assistants (Claude, ChatGPT, Cursor), webhooks, GitHub, calendar feed, API
+- [MCP server](https://agram.work/mcp): remote MCP endpoint (Streamable HTTP, OAuth 2.1). Discovery at https://agram.work/.well-known/oauth-protected-resource
+- [API description](https://agram.work/api/v1/openapi.json): OpenAPI 3.1
 - [Pricing](https://agram.work/pricing.html): plans and early-access terms
 - [Android app](https://agram.work/android.html): download for Android
 - [Windows app](https://apps.microsoft.com/detail/9NB58LSD6T8K): Agram on the Microsoft Store
