@@ -185,24 +185,36 @@ r.post('/shared-chats', async (req, res) => {
   const policy = policyOf(teamId);
   if (!policy.enabled) return bad(res, 'Your team has turned shared chats off', 403, 'shared_off');
   if (!roleAtLeast(ta.user.role, policy.who_can_invite)) return bad(res, `In ${team.name}, only ${policy.who_can_invite === 'admin' ? 'admins' : 'admins and managers'} can start chats with other organisations`, 403, 'shared_role');
-  const name = String(req.body?.name || '').trim().slice(0, 80);
-  if (!name) return bad(res, 'Give the chat a name');
   const purpose = String(req.body?.purpose || '').trim().slice(0, 300);
   const emails = Array.isArray(req.body?.invite_emails) ? req.body.invite_emails : [];
   if (emails.length > 20) return bad(res, 'Invite up to 20 people at a time');
   for (const e of emails) { const err = inviteProblem(String(e || '').trim(), policy, teamId); if (err) return bad(res, err); }
+  // A name is optional when you invite someone: "Acme × Client Co" from your team and their email addresses.
+  const name = (String(req.body?.name || '').trim() || nameFromInvites(team.name, emails)).slice(0, 80);
+  if (!name) return bad(res, 'Give the chat a name, or invite someone by email');
+  // Colleagues from your own team can come in from the start, so there is nothing to set up afterwards.
+  const colleagues = [...new Set((Array.isArray(req.body?.member_ids) ? req.body.member_ids : []).map(Number))].filter((x) => x && x !== req.account.id);
+  if (colleagues.length > MAX_MEMBERS - 1) return bad(res, 'That is more people than a chat can hold');
+  for (const x of colleagues) if (!teamRoleOf(x, teamId, teamAccess, emailUnverified)) return bad(res, `Someone you chose is not in ${team.name}`);
   let chat, party;
   accounts.exec('BEGIN');
   try {
     const cid = Number(accounts.prepare('INSERT INTO shared_chats (uid, name, purpose, created_by) VALUES (?, ?, ?, ?)').run(newChatUid(), name, purpose, req.account.id).lastInsertRowid);
     const pid = Number(accounts.prepare("INSERT INTO shared_parties (chat_id, kind, team_id, host, status, retention_days, allow_files, requested_by, approved_by) VALUES (?, 'team', ?, 1, 'active', ?, ?, ?, ?)")
       .run(cid, teamId, policy.retention_days, Number(policy.allow_files), req.account.id, req.account.id).lastInsertRowid);
-    accounts.prepare('INSERT INTO shared_members (chat_id, account_id, party_id, added_by) VALUES (?, ?, ?, ?)').run(cid, req.account.id, pid, req.account.id);
+    const addMember = accounts.prepare('INSERT INTO shared_members (chat_id, account_id, party_id, added_by) VALUES (?, ?, ?, ?)');
+    addMember.run(cid, req.account.id, pid, req.account.id);
+    for (const x of colleagues) addMember.run(cid, x, pid, req.account.id);
     accounts.exec('COMMIT');
     chat = chatById(cid); party = partyById(pid);
   } catch (e) { accounts.exec('ROLLBACK'); throw e; }
   chatEvent(chat, { partyId: party.id, actorId: req.account.id, action: 'chat.created', detail: { name } });
   auditTeams(chat, req, 'shared_chat.created', { name });
+  if (colleagues.length) {
+    const names = colleagues.map((x) => accountById(x)?.name).filter(Boolean);
+    chatEvent(chat, { partyId: party.id, actorId: req.account.id, action: 'members.added', detail: { names } });
+    auditTeams(chat, req, 'shared_chat.members_added', { names }, [teamId]);
+  }
   const invites = [];
   for (const e of emails) invites.push(await createInvite(req, chat, party, String(e).trim(), ''));
   const a = access(req.account.id, chat.id, teamAccess, emailUnverified);
@@ -229,6 +241,14 @@ r.patch('/shared-chats/:id', (req, res) => {
 });
 
 // ---- invites ---------------------------------------------------------------------------------------------------
+/** "Acme × Client Co & Beta" from your team's name and the invited addresses' domains. */
+export function nameFromInvites(teamName, emails) {
+  const orgs = [...new Set(emails.map((e) => String(e || '').trim().toLowerCase().split('@')[1]).filter(Boolean)
+    .map((d) => d.split('.')[0].split(/[-_]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')).filter(Boolean))];
+  if (!orgs.length) return '';
+  const shown = orgs.length > 3 ? `${orgs.slice(0, 2).join(', ')} and ${orgs.length - 2} more` : orgs.length === 3 ? `${orgs[0]}, ${orgs[1]} & ${orgs[2]}` : orgs.join(' & ');
+  return `${teamName} × ${shown}`;
+}
 function inviteProblem(email, policy, teamId) {
   if (!EMAIL.test(email)) return `“${email.slice(0, 80)}” is not an email address`;
   if (policy.allowed_domains.length && !policy.allowed_domains.includes(emailDomain(email))) return `Your team only allows invites to ${policy.allowed_domains.map((x) => '@' + x).join(', ')}`;

@@ -6,11 +6,11 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { api, getServerUrl, getToken, newKey, uploadFile } from '../api.js';
 import { useStore } from '../store.jsx';
 import { timeAgo } from '../lib.js';
-import { Avatar, Icon, Modal } from '../components/ui.jsx';
+import { Avatar, Icon, Modal, Picker, useUserOptions } from '../components/ui.jsx';
 import { GuideHint, GuideNudge, HowItWorksButton } from '../components/HowItWorks.jsx';
 import { useScriptTyping } from '../components/ScriptTyping.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
-import { dayLabel, eventText, filterChats, groupMembers, inviteUrl, linkParts, parseEmails, retentionLabel, RETENTION_CHOICES, sameDay, sidesOf, withWhom } from '../shared-chat-lib.js';
+import { dayLabel, eventText, filterChats, groupMembers, inviteUrl, linkParts, nameFromInvites, parseEmails, retentionLabel, RETENTION_CHOICES, sameDay, sidesOf, withWhom } from '../shared-chat-lib.js';
 import './shared-chats.css';
 
 const REACTIONS = ['👍', '❤️', '😂', '🎉', '👀', '✅', '🙏', '😮'];
@@ -166,49 +166,65 @@ function InviteLinks({ invites }) {
 }
 
 function NewSharedChat({ canStart, onClose, onCreated }) {
-  const { teamId } = useStore();
+  const { teamId, me, users } = useStore();
+  const userOptions = useUserOptions();
   const [from, setFrom] = useState(() => (canStart.some((t) => t.team_id === teamId) ? teamId : canStart[0]?.team_id));
   const [name, setName] = useState('');
   const [purpose, setPurpose] = useState('');
   const [emails, setEmails] = useState('');
+  const [colleagues, setColleagues] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [made, setMade] = useState(null);
   const parsed = parseEmails(emails);
   const fromName = canStart.find((t) => t.team_id === from)?.team_name;
+  // Colleagues can be added here when the chat starts from the team on screen (whose people this app has loaded).
+  const sameTeam = from === teamId;
+  const colleagueOptions = useMemo(() => userOptions.filter((o) => o.value !== me?.id), [userOptions, me?.id]);
+  const autoName = nameFromInvites(fromName || 'Us', parsed.valid);
+  const ready = Boolean(name.trim() || parsed.valid.length);
   const create = async (e) => {
     e.preventDefault();
     if (parsed.invalid.length) return setError(`Check ${parsed.invalid.join(', ')}`);
+    if (!ready) return setError('Add the email of someone you’re working with, or give the chat a name.');
     setBusy(true); setError('');
     try {
-      const r = await api('/shared-chats', { method: 'POST', body: { name, purpose, invite_emails: parsed.valid }, teamId: from, teamEvents: false });
+      const r = await api('/shared-chats', { method: 'POST', body: { name: name.trim(), purpose, invite_emails: parsed.valid, member_ids: sameTeam ? colleagues : [] }, teamId: from, teamEvents: false });
       if (r.invites.length) setMade(r); else { onCreated(r.chat); onClose(); }
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
   const finish = () => { onCreated(made.chat); onClose(); };
   if (made) return (
     <Modal title="Chat started" onClose={finish} footer={<button className="btn primary" onClick={finish}>Open the chat</button>}>
-      <p>When they accept, they choose to join with their own team or just themselves.<GuideHint id="shared" card={2} /></p>
+      <p>{`${made.chat.name} is ready. When they accept, they choose to join with their own team or just themselves.`}<GuideHint id="shared" card={2} /></p>
       <InviteLinks invites={made.invites} />
     </Modal>
   );
   return (
     <Modal title="Start a shared chat" onClose={onClose} trapFocus footer={<>
       <button className="btn ghost" type="button" onClick={onClose}>Cancel</button>
-      <button className="btn primary" form="sc-new" disabled={busy || !name.trim()}>{parsed.valid.length ? `Start and invite ${parsed.valid.length}` : 'Start chat'}</button>
+      <button className="btn primary" form="sc-new" disabled={busy || !ready}>{parsed.valid.length ? `Start and invite ${parsed.valid.length}` : 'Start chat'}</button>
     </>}>
       <form id="sc-new" className="sc-form" onSubmit={create}>
+        <p className="muted sc-small sc-new-lead">Type their email and press Start. Everything else is optional.</p>
         {canStart.length > 1 && <label className="field"><span>Start it from<GuideHint id="teams" card={1} /></span>
           <select className="select" value={from} onChange={(e) => setFrom(Number(e.target.value))}>
             {canStart.map((t) => <option key={t.team_id} value={t.team_id}>{t.team_name}</option>)}
           </select>
         </label>}
-        <label className="field">Name<input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={`${fromName || 'Us'} × Client launch`} autoFocus /></label>
-        <label className="field">What it’s for <span className="muted">(optional)</span><input className="input" value={purpose} onChange={(e) => setPurpose(e.target.value)} maxLength={300} placeholder="Planning the March launch together" /></label>
-        <label className="field"><span>Invite by email <span className="muted">(optional, you can add people later)</span><GuideHint id="shared" card={1} /></span>
-          <textarea className="textarea" rows={2} value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="priya@client.com, sam@agency.io" />
+        <label className="field"><span>Who are you working with?<GuideHint id="shared" card={1} /></span>
+          <textarea className="textarea" rows={2} value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="priya@client.com, sam@agency.io" autoFocus aria-describedby="sc-new-emails-hint" />
+          <small id="sc-new-emails-hint" className="muted">Each person gets a link that only works for their address. You can invite more later.</small>
         </label>
         {parsed.valid.length > 0 && <div className="sc-chips">{parsed.valid.map((x) => <span key={x} className="chip">{x}</span>)}</div>}
+        {sameTeam && colleagueOptions.length > 0 && <div className="field"><span>{`Bring colleagues from ${fromName || 'your team'}`} <span className="muted">(optional)</span></span>
+          <Picker multi options={colleagueOptions} value={colleagues} onChange={setColleagues} placeholder="Search colleagues…"
+            renderButton={() => <button type="button" className="btn sm sc-colleagues">
+              <Icon name="adduser" size={14} /> {colleagues.length ? colleagues.map((u) => users[u]?.name.split(' ')[0]).filter(Boolean).join(', ') : 'Add colleagues'}
+            </button>} />
+        </div>}
+        <label className="field">Name <span className="muted">(optional)</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={autoName || `${fromName || 'Us'} × Client launch`} /></label>
+        <label className="field">What it’s for <span className="muted">(optional)</span><input className="input" value={purpose} onChange={(e) => setPurpose(e.target.value)} maxLength={300} placeholder="Planning the March launch together" /></label>
         <p className="muted sc-small">People from outside are always marked with their organisation. {fromName ? `${fromName}’s` : 'Your team’s'} rules (who can invite, history, files) apply to your side.</p>
         {error && <p className="error-text" role="alert">{error}</p>}
       </form>
@@ -363,7 +379,8 @@ function Conversation({ id, onListChanged, onBack }) {
         </div>
         <div className="sc-messages" ref={scroller} onScroll={onScroll} aria-live="polite">
           {more && count >= 50 && <button className="btn ghost sm sc-older" onClick={older}>Show earlier messages</button>}
-          {messages && !count && <div className="empty"><b>Say hello</b>Everyone sees your name and organisation. {chat.purpose}</div>}
+          {messages && !count && <div className="empty"><b>{others.length ? 'Say hello' : 'Waiting for others to join'}</b>{others.length ? 'Everyone sees your name and organisation.' : 'They’ll appear here once they accept the invite.'} {chat.purpose}
+            {!others.length && <button type="button" className="btn sm sc-empty-invite" onClick={() => setPanel(true)}><Icon name="adduser" size={14} /> Invite people</button>}</div>}
           {messages?.map((m, i) => {
             const prev = messages[i - 1];
             return (

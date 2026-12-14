@@ -103,7 +103,7 @@ export function accessError(message, status = 400, reason = 'task_visibility') {
   return Object.assign(new Error(message), { status, expose: true, reason });
 }
 
-export const PRIVATE_ASSIGN_MESSAGE = 'A private task can only be assigned to you. To share it with the people you assign, choose “Only me and the people assigned”';
+export const PRIVATE_ASSIGN_MESSAGE = 'A private task can only be assigned to you. To share it with the people you assign, choose “Me and the people assigned”';
 
 /** Check a visibility change. Returns an error message, or null when it is allowed. */
 export function visibilityIssue(next, { task, user, assigneeIds }) {
