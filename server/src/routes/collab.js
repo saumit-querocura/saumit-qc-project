@@ -13,6 +13,7 @@ import { currentTeam } from '../db.js';
 import { pageAccess, searchPages } from './notebooks.js';
 import { seal, unseal } from '../security.js';
 import { getTask, logActivity, broadcastTask, notify, extractMentions, hydrate, audit } from '../services.js';
+import { canSeeTask, visibleSql } from '../task-access.js';
 import { journeyFor } from '../journey.js';
 
 const r = Router();
@@ -67,7 +68,7 @@ const attachmentOut = (a) => ({ id: a.id, task_id: a.task_id, message_id: a.mess
 r.post('/tasks/:id/attachments', upload, (req, res) => {
   const id = Number(req.params.id);
   const t = getTask(id);
-  if (!t) return bad(res, 'Task not found', 404);
+  if (!t || !canSeeTask(t, req.user.id)) return bad(res, 'Task not found', 404);
   const uploadKey = req.get('X-Upload-Key') || null;
   if (uploadKey && !/^[a-zA-Z0-9-]{1,80}$/.test(uploadKey)) return bad(res, 'Invalid upload key');
   if (uploadKey) {
@@ -82,9 +83,9 @@ r.post('/tasks/:id/attachments', upload, (req, res) => {
   res.status(201).json(attachmentOut(db.prepare('SELECT * FROM attachments WHERE id = ?').get(Number(info.lastInsertRowid))));
 });
 
-/** Who may open an attachment: anyone in the team for task files; only chat members for chat files. */
+/** Who may open an attachment: whoever can see the task for task files; only chat members for chat files. */
 function canSee(a, userId) {
-  if (a.task_id) return true;
+  if (a.task_id) return canSeeTask(a.task_id, userId);
   if (a.page_id) return !!pageAccess(a.page_id, userId);
   const m = db.prepare('SELECT conversation_id FROM messages WHERE id = ?').get(a.message_id);
   return !!m && isMember(m.conversation_id, userId);
@@ -543,12 +544,13 @@ function decisionSource(messageId, replyId, userId) {
   const reply = findThreadReply(root.id,replyId);
   return reply ? { ...reply, conversation_id:root.conversation_id, reply_id:reply.id } : null;
 }
-const decisionFields = `SELECT d.id,d.title,d.resolved,d.created_at,d.task_id,t.title task_title,t.status task_status
+// A linked task that has since become private to someone else shows without its title.
+const decisionFields = (owner) => `SELECT d.id,d.title,d.resolved,d.created_at,d.task_id,CASE WHEN ${visibleSql('t', owner)} THEN t.title END task_title,CASE WHEN ${visibleSql('t', owner)} THEN t.status END task_status
   FROM decision_marks d LEFT JOIN tasks t ON t.id=d.task_id`;
-const decisionOut = (id, owner) => db.prepare(decisionFields + ' WHERE d.id=? AND d.owner_id=?').get(id,owner);
+const decisionOut = (id, owner) => db.prepare(decisionFields(owner) + ' WHERE d.id=? AND d.owner_id=?').get(id,owner);
 r.get('/decisions', (req,res) => {
   res.set('Cache-Control','no-store');
-  res.json(db.prepare(decisionFields + ' WHERE d.owner_id=? ORDER BY d.id DESC LIMIT 250').all(req.user.id));
+  res.json(db.prepare(decisionFields(req.user.id) + ' WHERE d.owner_id=? ORDER BY d.id DESC LIMIT 250').all(req.user.id));
 });
 r.post('/decisions', (req,res) => {
   res.set('Cache-Control','no-store');
@@ -579,7 +581,7 @@ r.patch('/decisions/:id', (req,res) => {
   const task = Object.hasOwn(patch,'task_id') ? patch.task_id : row.task_id;
   const resolved = Object.hasOwn(patch,'resolved') ? patch.resolved : Boolean(row.resolved);
   if (typeof resolved !== 'boolean' || (task !== null && (!Number.isSafeInteger(task) || task < 1))) return bad(res,'Invalid task or status.');
-  if (task !== null && !db.prepare('SELECT 1 FROM tasks WHERE id=?').get(task)) return bad(res,'Task not found',404);
+  if (task !== null && !canSeeTask(task, req.user.id)) return bad(res,'Task not found',404);
   db.prepare('UPDATE decision_marks SET task_id=?,resolved=? WHERE id=? AND owner_id=?').run(task,Number(resolved),row.id,req.user.id);
   res.json(decisionOut(row.id,req.user.id));
 });
@@ -599,10 +601,10 @@ r.get('/search', (req, res) => {
   const convs = myConversationIds(req.user.id);
   const inConvs = convs.length ? `IN (${convs.map(() => '?').join(',')})` : 'IN (NULL)';
   const num = /^#?\d+$/.test(q) ? Number(q.replace('#', '')) : -1;
-  const tasks = hydrate(db.prepare(`SELECT * FROM tasks WHERE id = ? OR title LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' ORDER BY (status = 'done'), (id = ?) DESC, updated_at DESC LIMIT 12`).all(num, L, L, num));
+  const tasks = hydrate(db.prepare(`SELECT * FROM tasks t WHERE (id = ? OR title LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\') AND ${visibleSql('t', req.user.id)} ORDER BY (status = 'done'), (id = ?) DESC, updated_at DESC LIMIT 12`).all(num, L, L, num));
   const messages = db.prepare(`SELECT m.* FROM messages m WHERE m.kind = 'text' AND m.conversation_id ${inConvs} AND m.body LIKE ? ESCAPE '\\' ORDER BY m.id DESC LIMIT 12`).all(...convs, L).map(messageOut);
   const files = db.prepare(`SELECT a.*, t.title task_title, m.conversation_id FROM attachments a LEFT JOIN tasks t ON t.id = a.task_id LEFT JOIN messages m ON m.id = a.message_id
-    WHERE a.name LIKE ? ESCAPE '\\' AND (a.task_id IS NOT NULL OR m.conversation_id ${inConvs}) ORDER BY a.id DESC LIMIT 12`).all(L, ...convs).map((a) => ({ ...attachmentOut(a), task_title: a.task_title, conversation_id: a.conversation_id }));
+    WHERE a.name LIKE ? ESCAPE '\\' AND ((a.task_id IS NOT NULL AND ${visibleSql('t', req.user.id)}) OR m.conversation_id ${inConvs}) ORDER BY a.id DESC LIMIT 12`).all(L, ...convs).map((a) => ({ ...attachmentOut(a), task_title: a.task_title, conversation_id: a.conversation_id }));
   const people = db.prepare(`SELECT id, name, email, title, color, avatar, role, active FROM users WHERE active = 1 AND (name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\') ORDER BY name LIMIT 8`).all(L, L, L);
   const projects = db.prepare(`SELECT id, name, color, description FROM projects WHERE name LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' ORDER BY archived, name LIMIT 8`).all(L, L);
   res.json({ tasks, messages, files, people, projects, pages: searchPages(q, req.user) });
@@ -615,7 +617,7 @@ r.get('/files', (req, res) => {
   const q = String(req.query.q || '').trim();
   const where = q ? `AND a.name LIKE ? ESCAPE '\\'` : '';
   const rows = db.prepare(`SELECT a.*, t.title task_title, t.project_id, m.conversation_id FROM attachments a LEFT JOIN tasks t ON t.id = a.task_id LEFT JOIN messages m ON m.id = a.message_id
-    WHERE (a.task_id IS NOT NULL OR m.conversation_id ${inConvs}) ${where} ORDER BY a.id DESC LIMIT 500`).all(...convs, ...(q ? [like(q)] : []));
+    WHERE ((a.task_id IS NOT NULL AND ${visibleSql('t', req.user.id)}) OR m.conversation_id ${inConvs}) ${where} ORDER BY a.id DESC LIMIT 500`).all(...convs, ...(q ? [like(q)] : []));
   res.json({ files: rows.map((a) => ({ ...attachmentOut(a), task_title: a.task_title, project_id: a.project_id, conversation_id: a.conversation_id })), used: storageUsed(), quota: TEAM_QUOTA });
 });
 

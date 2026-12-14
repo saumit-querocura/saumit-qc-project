@@ -4,6 +4,7 @@ import { currentTeam } from './db.js';
 import { pushToUser } from './push.js';
 import { assertDelegation } from './plans.js';
 import { taskRisk } from './risk.js';
+import { canSeeTask, onlyThoseWhoSee, visibleSql, accessError, PRIVATE_ASSIGN_MESSAGE } from './task-access.js';
 
 const placeholders = (n) => Array(n).fill('?').join(',');
 
@@ -79,19 +80,26 @@ export function getTask(id) {
   return row ? hydrate([row])[0] : null;
 }
 
-export function getTaskDetail(id) {
+/**
+ * A task with everything around it, as `viewerId` sees it: a main task, subtask or linked task
+ * they can't see is left out (its title would say what a private task is about).
+ */
+export function getTaskDetail(id, viewerId = null) {
   const task = getTask(id);
   if (!task) return null;
+  if (viewerId != null && !canSeeTask(task, viewerId)) return null;
+  const seen = viewerId == null ? '1' : visibleSql('t', viewerId);
   task.checklist = db.prepare('SELECT * FROM checklist_items WHERE task_id = ? ORDER BY position, id').all(id).map((c) => ({ ...c, done: !!c.done }));
-  task.subtasks = hydrate(db.prepare('SELECT * FROM tasks WHERE parent_id = ? ORDER BY position, id').all(id));
+  task.subtasks = hydrate(db.prepare(`SELECT * FROM tasks t WHERE t.parent_id = ? AND ${seen} ORDER BY t.position, t.id`).all(id));
   const reacts = {};
   for (const r of db.prepare('SELECT r.comment_id, r.emoji, r.user_id FROM comment_reactions r JOIN comments c ON c.id = r.comment_id WHERE c.task_id = ? ORDER BY r.rowid').all(id)) ((reacts[r.comment_id] ||= {})[r.emoji] ||= []).push(r.user_id);
   task.comments = db.prepare('SELECT * FROM comments WHERE task_id = ? ORDER BY created_at, id').all(id).map((c) => ({ ...c, reactions: reacts[c.id] || {} }));
   task.activity = db.prepare('SELECT * FROM activity WHERE task_id = ? ORDER BY created_at DESC, id DESC LIMIT 100').all(id).map((a) => ({ ...a, data: JSON.parse(a.data) }));
-  task.blocking = db.prepare('SELECT t.id, t.title, t.status FROM task_dependencies d JOIN tasks t ON t.id = d.task_id WHERE d.blocked_by_id = ?').all(id);
-  task.blocked_by_tasks = db.prepare('SELECT t.id, t.title, t.status FROM task_dependencies d JOIN tasks t ON t.id = d.blocked_by_id WHERE d.task_id = ?').all(id);
+  task.blocking = db.prepare(`SELECT t.id, t.title, t.status FROM task_dependencies d JOIN tasks t ON t.id = d.task_id WHERE d.blocked_by_id = ? AND ${seen}`).all(id);
+  // A blocker they can't see still blocks: it shows without its title.
+  task.blocked_by_tasks = db.prepare(`SELECT t.id, CASE WHEN ${seen} THEN t.title ELSE NULL END title, t.status, CASE WHEN ${seen} THEN 0 ELSE 1 END hidden FROM task_dependencies d JOIN tasks t ON t.id = d.blocked_by_id WHERE d.task_id = ?`).all(id);
   task.time_entries = db.prepare('SELECT * FROM time_entries WHERE task_id = ? ORDER BY started_at DESC').all(id);
-  task.parent = task.parent_id ? db.prepare('SELECT id, title FROM tasks WHERE id = ?').get(task.parent_id) : null;
+  task.parent = task.parent_id ? db.prepare(`SELECT t.id, t.title FROM tasks t WHERE t.id = ? AND ${seen}`).get(task.parent_id) || null : null;
   task.attachments = db.prepare('SELECT id, task_id, user_id, name, mime, size, created_at FROM attachments WHERE task_id = ? ORDER BY id DESC').all(id);
   task.deadline_history = task.activity.filter((a) => a.type === 'deadline_changed').map((a) => ({ id: a.id, user_id: a.user_id, at: a.created_at, ...a.data }));
   return task;
@@ -106,7 +114,8 @@ export function logActivity(taskId, userId, type, data = {}) {
 
 /** Create notifications for the given users (skipping the actor) and push them live. */
 export function notify(userIds, { actorId, taskId, type, message, link = null }) {
-  const unique = [...new Set(userIds)].filter((u) => u && u !== actorId);
+  // Nobody hears about a task they can't open (a mention on a private task, say).
+  const unique = (taskId ? onlyThoseWhoSee(taskId, [...new Set(userIds)]) : [...new Set(userIds)]).filter((u) => u && u !== actorId);
   const stmt = db.prepare('INSERT INTO notifications (user_id, actor_id, task_id, type, message, link) VALUES (?, ?, ?, ?, ?, ?)');
   for (const uid of unique) {
     const info = stmt.run(uid, actorId, taskId, type, message, link);
@@ -132,6 +141,8 @@ export function setAssignees(taskId, userIds, actorId) {
   const before = db.prepare('SELECT user_id FROM task_assignees WHERE task_id = ?').all(taskId).map((r) => r.user_id);
   const next = [...new Set((userIds || []).map(Number))];
   assertDelegation(next, actorId, before);
+  const task = db.prepare('SELECT creator_id, visibility FROM tasks WHERE id = ?').get(taskId);
+  if (task?.visibility === 'private' && next.some((u) => u !== task.creator_id)) throw accessError(PRIVATE_ASSIGN_MESSAGE);
   const added = next.filter((u) => !before.includes(u));
   const removed = before.filter((u) => !next.includes(u));
   const del = db.prepare('DELETE FROM task_assignees WHERE task_id = ? AND user_id = ?');

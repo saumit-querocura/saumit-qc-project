@@ -4,6 +4,7 @@
 import { Router } from 'express';
 import { db, zonedTime } from './db.js';
 import { hydrate } from './services.js';
+import { visibleSql } from './task-access.js';
 import { myConversationIds } from './routes/collab.js';
 import { notebookAccess } from './routes/notebooks.js';
 
@@ -63,10 +64,10 @@ function searchMessages(f, user, { count = false } = {}) {
     .map((m) => ({ type: 'message', id: `${m.src}-${m.id}`, message_id: m.root_id, thread_reply: m.src === 'reply', conversation_id: m.conversation_id, user_id: m.user_id, created_at: m.created_at, text: snippet(m.body, f.words) }));
 }
 
-function searchTasks(f, _user, { count = false } = {}) {
+function searchTasks(f, user, { count = false } = {}) {
   if (f.chat) return count ? 0 : [];
   const w = wordsClause(f.words, ['t.title', 't.description']);
-  const parts = [w.sql, 't.archived_at IS NULL'];
+  const parts = [w.sql, 't.archived_at IS NULL', visibleSql('t', user.id)];
   const args = [...w.args];
   if (f.words.length === 1 && /^#?\d+$/.test(f.words[0])) { parts[0] = `(${parts[0]} OR t.id = ?)`; args.push(Number(f.words[0].replace('#', ''))); }
   if (f.project) { parts.push('t.project_id = ?'); args.push(f.project); }
@@ -107,7 +108,7 @@ function searchFiles(f, user, { count = false } = {}) {
   const convs = myConversationIds(user.id);
   const inConvs = convs.length ? `IN (${convs.map(() => '?').join(',')})` : 'IN (NULL)';
   const w = wordsClause(f.words, ['a.name']);
-  const parts = [w.sql, `(a.task_id IS NOT NULL OR m.conversation_id ${inConvs})`];
+  const parts = [w.sql, `((a.task_id IS NOT NULL AND ${visibleSql('t', user.id)}) OR m.conversation_id ${inConvs})`];
   const args = [...w.args, ...convs];
   if (f.chat) { parts.push('m.conversation_id = ?'); args.push(f.chat); }
   if (f.project) { parts.push('t.project_id = ?'); args.push(f.project); }

@@ -406,7 +406,7 @@ function doStep(s, ctx, owner, w, dry = false) {
 export function dryRun(trigger, steps, owner, sample = {}) {
   const ctx = { person_id: owner.id, ...sample };
   if (TASK_TRIGGERS.has(trigger.type) && !ctx.task_id) {
-    const t = db.prepare(`SELECT id FROM tasks WHERE archived_at IS NULL ${trigger.project_id ? 'AND project_id = ?' : ''} ORDER BY updated_at DESC LIMIT 1`).get(...(trigger.project_id ? [trigger.project_id] : []));
+    const t = db.prepare(`SELECT id FROM tasks WHERE archived_at IS NULL AND visibility = 'team' ${trigger.project_id ? 'AND project_id = ?' : ''} ORDER BY updated_at DESC LIMIT 1`).get(...(trigger.project_id ? [trigger.project_id] : []));
     const real = t && getTask(t.id);
     ctx.sample_task = real ? { ...real, ...(trigger.type === 'task_status' ? { status: trigger.to } : {}) } : { id: 0, title: 'Example task', status: trigger.to || 'todo', priority: trigger.priority || 'medium', assignee_ids: [owner.id], creator_id: owner.id, project_id: trigger.project_id };
     ctx.task_id = ctx.sample_task.id || -1;
@@ -652,8 +652,10 @@ export function mountWorkflowRoutes(app) {
     if (problems.length) return bad(res, problems[0].message, 400, { problems });
     const ctx = { person_id: req.user.id };
     if (TASK_TRIGGERS.has(trigger.type)) {
-      const tid = int(req.body?.task_id) || db.prepare('SELECT id FROM tasks WHERE archived_at IS NULL ORDER BY updated_at DESC LIMIT 1').get()?.id;
+      // Workflows only ever work on tasks the whole team can see: never on someone's private task.
+      const tid = int(req.body?.task_id) || db.prepare("SELECT id FROM tasks WHERE archived_at IS NULL AND visibility = 'team' ORDER BY updated_at DESC LIMIT 1").get()?.id;
       if (!tid) return bad(res, 'Make a task first: this workflow works on a task.');
+      if ((db.prepare('SELECT visibility FROM tasks WHERE id = ?').get(tid)?.visibility || 'team') !== 'team') return bad(res, 'Workflows only work on tasks the whole team can see.');
       ctx.task_id = tid;
     }
     if (trigger.type === 'message_posted') { ctx.message = text(req.body?.message || 'A test message', 500); ctx.conversation_id = trigger.conversation_id; }

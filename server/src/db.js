@@ -256,6 +256,9 @@ function initTeamSchema(d) {
   // Idempotency key so a retried "create task" request never makes a duplicate.
   addColumn('tasks', 'client_key', 'client_key TEXT');
   addColumn('tasks', 'archived_at', 'archived_at TEXT');
+  // Who can see a task: the whole team, only its maker, or its maker and the people assigned (task-access.js).
+  addColumn('tasks', 'visibility', "visibility TEXT NOT NULL DEFAULT 'team' CHECK (visibility IN ('team','private','assigned'))");
+  d.exec("CREATE INDEX IF NOT EXISTS idx_tasks_visibility ON tasks(visibility) WHERE visibility <> 'team'");
   // Profile photo as a small data URL (resized in the app before upload).
   addColumn('users', 'avatar', 'avatar TEXT');
   // Bumped on password change/reset and deactivation: signs out every existing session.

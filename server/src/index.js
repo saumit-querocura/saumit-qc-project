@@ -51,6 +51,7 @@ import { notify } from './services.js';
 import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, startDigestScheduler, digestChanged } from './digest.js';
 import { awardFocusSession, recordPausedCompletion } from './journey.js';
 import { allowedDelegates, DelegationPolicyError, journeyEnabled, workspacePlan, planSelectionEnabled } from './plans.js';
+import { visibleSql, visibleOrNoTaskSql, taskAudience as whoCanSeeTask, canSeeTask as canSeeTaskById } from './task-access.js';
 import { registerBulkOnboardingAdmin, registerBulkOnboardingRecipient, revokeBulkInviteForMember, sweepBulkInvites } from './bulk-onboarding.js';
 
 import { androidAssetLinks } from './android-app-links.js';
@@ -630,14 +631,14 @@ app.get('/api/me/export', (req, res) => {
     const me = db.prepare('SELECT id, name, email, title, role, active, created_at FROM users WHERE id = ?').get(a.id);
     const myTasks = all(`SELECT t.id, t.title, t.description, t.status, t.priority, t.start_date, t.due_date, t.created_at, t.completed_at,
       (t.creator_id = ?) created_by_me, EXISTS (SELECT 1 FROM task_assignees x WHERE x.task_id = t.id AND x.user_id = ?) assigned_to_me
-      FROM tasks t WHERE t.creator_id = ? OR EXISTS (SELECT 1 FROM task_assignees x WHERE x.task_id = t.id AND x.user_id = ?) ORDER BY t.id`, a.id, a.id, a.id, a.id);
+      FROM tasks t WHERE (t.creator_id = ? OR EXISTS (SELECT 1 FROM task_assignees x WHERE x.task_id = t.id AND x.user_id = ?)) AND ${visibleSql('t', a.id)} ORDER BY t.id`, a.id, a.id, a.id, a.id);
     const notebooks = all('SELECT id, title, visibility, created_at FROM notebooks WHERE owner_id = ?', a.id).map((n) => ({
       ...n, pages: all('SELECT id, title, text, created_at, updated_at FROM notebook_pages WHERE notebook_id = ? ORDER BY position, id', n.id),
     }));
     return {
       team: t.name, joined_as: me,
       tasks: myTasks,
-      comments: all('SELECT c.id, c.task_id, t.title task_title, c.body, c.created_at FROM comments c LEFT JOIN tasks t ON t.id = c.task_id WHERE c.user_id = ? ORDER BY c.id', a.id),
+      comments: all(`SELECT c.id, c.task_id, CASE WHEN ${visibleSql('t', a.id)} THEN t.title END task_title, c.body, c.created_at FROM comments c LEFT JOIN tasks t ON t.id = c.task_id WHERE c.user_id = ? ORDER BY c.id`, a.id),
       messages_sent: all('SELECT id, conversation_id, kind, body, created_at, edited_at FROM messages WHERE user_id = ? ORDER BY id', a.id),
       chat_thread_replies_sent: all(`SELECT r.id, r.root_id, m.conversation_id, r.body, r.created_at, r.edited_at
         FROM chat_thread_replies r JOIN messages m ON m.id = r.root_id WHERE r.user_id = ? ORDER BY r.id`, a.id),
@@ -1046,14 +1047,17 @@ app.delete('/api/projects/:id', requireRole('admin'), (req, res) => {
   const id = Number(req.params.id);
   if (!db.prepare('SELECT id FROM projects WHERE id = ?').get(id)) return bad(res, 'Project not found', 404);
   const withTasks = ['1', 'true'].includes(String(req.query.with_tasks));
-  const taskIds = withTasks ? db.prepare('SELECT id FROM tasks WHERE project_id = ?').all(id).map((t) => t.id) : [];
+  // Private tasks the admin can't see aren't deleted: they stay with their owners, outside any project.
+  const vis = visibleSql('tasks', req.user.id);
+  const taskIds = withTasks ? db.prepare(`SELECT id FROM tasks WHERE project_id = ? AND ${vis}`).all(id).map((t) => t.id) : [];
+  const audiences = new Map(taskIds.map((tid) => [tid, whoCanSeeTask(tid)]));
   tx(() => {
-    if (withTasks) db.prepare('DELETE FROM tasks WHERE project_id = ?').run(id);
+    if (withTasks) db.prepare(`DELETE FROM tasks WHERE project_id = ? AND ${vis}`).run(id);
     db.prepare('DELETE FROM projects WHERE id = ?').run(id);
   });
   purgeWal();
   if (withTasks) sweepFiles();
-  taskIds.forEach((tid) => broadcast('task:deleted', { id: tid }));
+  taskIds.forEach((tid) => broadcast('task:deleted', audiences.get(tid) ? { id: tid, audience: audiences.get(tid) } : { id: tid }));
   broadcast('project:deleted', { id });
   res.json({ ok: true, deleted_tasks: taskIds.length });
 });
@@ -1080,17 +1084,18 @@ app.delete('/api/labels/:id', requireRole('admin', 'manager'), (req, res) => {
 // ---- summaries & digest (computed locally, nothing leaves the server) ------
 app.get('/api/digest', (req, res) => {
   const period = ['today', 'yesterday', 'week', '7d'].includes(req.query.period) ? req.query.period : 'today';
-  res.json(teamDigest(period));
+  res.json(teamDigest(period, new Date(), req.user.id));
 });
 app.get('/api/digest/standup', (req, res) => {
   const id = Number(req.query.user) || req.user.id;
   if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(id)) return bad(res, 'User not found', 404);
-  res.json(standup(id));
+  res.json(standup(id, new Date(), req.user.id));
 });
 app.get('/api/digest/settings', (_req, res) => res.json(digestSettings()));
 app.patch('/api/digest/settings', requireRole('admin'), (req, res) => res.json(saveDigestSettings(req.body || {})));
 app.get('/api/tasks/:id/summary', (req, res) => {
-  const s = taskSummary(Number(req.params.id));
+  if (!canSeeTaskById(Number(req.params.id), req.user.id)) return bad(res, 'Task not found', 404);
+  const s = taskSummary(Number(req.params.id), new Date(), req.user.id);
   if (!s) return bad(res, 'Task not found', 404);
   res.json(s);
 });
@@ -1120,7 +1125,7 @@ app.post('/api/timer/stop', (req, res) => {
 
 // ---- notifications --------------------------------------------------------
 app.get('/api/notifications', (req, res) => {
-  res.json(db.prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 200').all(req.user.id));
+  res.json(db.prepare(`SELECT n.* FROM notifications n LEFT JOIN tasks t ON t.id = n.task_id WHERE n.user_id = ? AND ${visibleOrNoTaskSql('t', req.user.id)} ORDER BY n.created_at DESC, n.id DESC LIMIT 200`).all(req.user.id));
 });
 app.post('/api/notifications/read', (req, res) => {
   const ids = req.body?.ids;
@@ -1257,16 +1262,18 @@ app.get('/api/admin/backup/download', requireRole('admin'), (req, res) => {
 // ---- activity feed & dashboard -------------------------------------------
 app.get('/api/activity', (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 50, 200);
-  const rows = db.prepare(`SELECT a.*, t.title task_title FROM activity a LEFT JOIN tasks t ON t.id = a.task_id ORDER BY a.created_at DESC, a.id DESC LIMIT ?`).all(limit);
+  const rows = db.prepare(`SELECT a.*, t.title task_title FROM activity a LEFT JOIN tasks t ON t.id = a.task_id WHERE ${visibleOrNoTaskSql('t', req.user.id)} ORDER BY a.created_at DESC, a.id DESC LIMIT ?`).all(limit);
   res.json(rows.map((a) => ({ ...a, data: JSON.parse(a.data) })));
 });
 
 app.get('/api/dashboard', (req, res) => {
+  // Everything here counts only the tasks this person can see.
+  const vis = visibleSql('t', req.user.id);
   const today = localDay();
   const in7 = localDay(7);
-  const byStatus = Object.fromEntries(db.prepare('SELECT status, COUNT(*) c FROM tasks WHERE parent_id IS NULL GROUP BY status').all().map((r) => [r.status, r.c]));
-  const overdue = hydrate(db.prepare(`SELECT * FROM tasks WHERE due_date < ? AND status <> 'done' ORDER BY due_date LIMIT 50`).all(today));
-  const dueSoon = hydrate(db.prepare(`SELECT * FROM tasks WHERE due_date BETWEEN ? AND ? AND status <> 'done' ORDER BY due_date LIMIT 50`).all(today, in7));
+  const byStatus = Object.fromEntries(db.prepare(`SELECT status, COUNT(*) c FROM tasks t WHERE parent_id IS NULL AND ${vis} GROUP BY status`).all().map((r) => [r.status, r.c]));
+  const overdue = hydrate(db.prepare(`SELECT * FROM tasks t WHERE due_date < ? AND status <> 'done' AND ${vis} ORDER BY due_date LIMIT 50`).all(today));
+  const dueSoon = hydrate(db.prepare(`SELECT * FROM tasks t WHERE due_date BETWEEN ? AND ? AND status <> 'done' AND ${vis} ORDER BY due_date LIMIT 50`).all(today, in7));
   const workload = db.prepare(`
     SELECT u.id user_id,
       SUM(CASE WHEN t.status <> 'done' THEN 1 ELSE 0 END) open,
@@ -1274,12 +1281,12 @@ app.get('/api/dashboard', (req, res) => {
       SUM(CASE WHEN t.status <> 'done' AND t.due_date < ? THEN 1 ELSE 0 END) overdue,
       SUM(CASE WHEN t.status = 'done' AND t.completed_at >= ? THEN 1 ELSE 0 END) done_30d,
       COALESCE(SUM(CASE WHEN t.status <> 'done' THEN t.estimate_hours END), 0) est_hours
-    FROM users u LEFT JOIN task_assignees a ON a.user_id = u.id LEFT JOIN tasks t ON t.id = a.task_id
+    FROM users u LEFT JOIN task_assignees a ON a.user_id = u.id LEFT JOIN tasks t ON t.id = a.task_id AND ${vis}
     WHERE u.active = 1 GROUP BY u.id`).all(today, new Date(Date.now() - 30 * 864e5).toISOString());
   const days = 14;
   const since = localDay(-(days - 1));
-  const doneRows = Object.fromEntries(db.prepare(`SELECT date(completed_at, ?) d, COUNT(*) c FROM tasks WHERE date(completed_at, ?) >= ? GROUP BY d`).all(sqlLocal(), sqlLocal(), since).map((r) => [r.d, r.c]));
-  const createdRows = Object.fromEntries(db.prepare(`SELECT date(created_at, ?) d, COUNT(*) c FROM tasks WHERE date(created_at, ?) >= ? GROUP BY d`).all(sqlLocal(), sqlLocal(), since).map((r) => [r.d, r.c]));
+  const doneRows = Object.fromEntries(db.prepare(`SELECT date(completed_at, ?) d, COUNT(*) c FROM tasks t WHERE date(completed_at, ?) >= ? AND ${vis} GROUP BY d`).all(sqlLocal(), sqlLocal(), since).map((r) => [r.d, r.c]));
+  const createdRows = Object.fromEntries(db.prepare(`SELECT date(created_at, ?) d, COUNT(*) c FROM tasks t WHERE date(created_at, ?) >= ? AND ${vis} GROUP BY d`).all(sqlLocal(), sqlLocal(), since).map((r) => [r.d, r.c]));
   const trend = Array.from({ length: days }, (_, i) => {
     const d = localDay(-(days - 1 - i));
     return { date: d, completed: doneRows[d] || 0, created: createdRows[d] || 0 };
@@ -1287,14 +1294,14 @@ app.get('/api/dashboard', (req, res) => {
   const myOpen = db.prepare(`SELECT COUNT(*) c FROM tasks t JOIN task_assignees a ON a.task_id = t.id WHERE a.user_id = ? AND t.status <> 'done'`).get(req.user.id).c;
   const myWeekMinutes = db.prepare(`SELECT COALESCE(SUM((julianday(COALESCE(ended_at, ?)) - julianday(started_at)) * 1440), 0) m FROM time_entries WHERE user_id = ? AND started_at >= ?`)
     .get(now(), req.user.id, new Date(Date.now() - 7 * 864e5).toISOString()).m;
-  const projects = db.prepare(`SELECT p.id, COUNT(t.id) total, SUM(t.status = 'done') done FROM projects p LEFT JOIN tasks t ON t.project_id = p.id AND t.parent_id IS NULL WHERE p.archived = 0 GROUP BY p.id`).all();
+  const projects = db.prepare(`SELECT p.id, COUNT(t.id) total, SUM(t.status = 'done') done FROM projects p LEFT JOIN tasks t ON t.project_id = p.id AND t.parent_id IS NULL AND ${vis} WHERE p.archived = 0 GROUP BY p.id`).all();
   res.json({ byStatus, overdue, dueSoon, workload, trend, myOpen, myWeekMinutes: Math.round(myWeekMinutes), projects });
 });
 
 app.get('/api/export.csv', (req, res) => {
   const users = Object.fromEntries(db.prepare('SELECT id, name FROM users').all().map((u) => [u.id, u.name]));
   const projects = Object.fromEntries(db.prepare('SELECT id, name FROM projects').all().map((p) => [p.id, p.name]));
-  const rows = hydrate(db.prepare('SELECT * FROM tasks ORDER BY id').all());
+  const rows = hydrate(db.prepare(`SELECT * FROM tasks t WHERE ${visibleSql('t', req.user.id)} ORDER BY id`).all());
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const header = ['ID', 'Title', 'Status', 'Priority', 'Project', 'Assignees', 'Due', 'Estimate (h)', 'Tracked (h)', 'Created', 'Completed'];
   const lines = rows.map((t) => [t.id, t.title, t.status, t.priority, projects[t.project_id], t.assignee_ids.map((i) => users[i]).join('; '), t.due_date,
@@ -1388,6 +1395,7 @@ if (fs.existsSync(clientDist)) {
 
 app.use((err, _req, res, _next) => {
   if (err instanceof DelegationPolicyError) return res.status(403).json({ error: err.message, reason: 'delegation_policy' });
+  if (err.expose && err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: err.message, ...(err.reason ? { reason: err.reason } : {}) });
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'The request was not valid JSON' });
   if (err.type === 'entity.too.large') return res.status(413).json({ error: 'That request is too large' });
   console.error(err);
