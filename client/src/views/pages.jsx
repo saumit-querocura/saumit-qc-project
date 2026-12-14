@@ -24,6 +24,7 @@ import ProductStatsSettings from '../components/ProductStats.jsx';
 import TaskWorkflowSettings from '../components/TaskWorkflowSettings.jsx';
 import { CallSettings, DeleteAccount, EmailSettings, MyData, StarterSettings } from '../components/Onboarding.jsx';
 import { getLang, languages, setLang } from '../i18n.js';
+import { LanguageButton } from '../components/LanguagePicker.jsx';
 import { ACCENTS } from '../accents.js';
 import { ACHIEVEMENTS, personalStats, setSound, soundOn, unlockedIds, chime } from '../achievements.js';
 import { SettingsPlans } from './Plans.jsx';
@@ -512,9 +513,9 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
               ))}
             </div>
             <p className="hint" style={{ margin: 0 }}>Light is the default. Your choice is saved to your account.</p>
-            <label className="field" style={{ justifySelf: 'start' }}>Language
-              <select className="input sm" value={getLang()} onChange={(e) => setLang(e.target.value)} data-no-tr>{Object.entries(languages).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-            </label>
+            <div className="field" style={{ justifySelf: 'stretch' }}>Language
+              <LanguageButton variant="field" />
+            </div>
             <div className="appearance-look">
               <div><b>{personalSpace ? 'Workspace colours' : 'Workspace look'}</b><span className="hint">{brandPreset(team.brand)?.name || 'Custom'}{!personalSpace && ' · Set by team admins'}</span></div>
               {isAdmin && !personalSpace && workspacePlan?.capabilities?.workspace_branding !== false && <button type="button" className="btn sm" onClick={() => setTab('branding')}>Change workspace look</button>}

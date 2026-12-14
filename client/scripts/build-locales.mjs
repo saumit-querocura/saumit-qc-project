@@ -68,8 +68,9 @@ export function build({ write = true } = {}) {
     }
     for (const en of templates.keys()) {
       if (NOT_TEXT(en)) continue;
-      const out = fixes.templates?.[en] ?? (mt.templates?.[en] != null ? tidy(code, en, mt.templates[en]) : null);
-      if (usable(en, out, true) && inScript(code, en, out)) t.push([en, out.trim()]);
+      const fixed = fixes.templates?.[en];
+      const out = fixed ?? (mt.templates?.[en] != null ? tidy(code, en, mt.templates[en]) : null);
+      if (usable(en, out, true) && (fixed != null || inScript(code, en, out))) t.push([en, out.trim()]);
     }
     report[code] = { strings: Object.keys(d).length, of: strings.size, templates: t.length, ofTemplates: templates.size };
     if (write) {
