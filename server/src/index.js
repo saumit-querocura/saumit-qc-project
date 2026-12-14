@@ -1341,6 +1341,12 @@ if (fs.existsSync(clientDist)) {
     if (fs.existsSync(path.join(clientDist, `${page}.html`))) countPublicPage(page)(req, res);
     next();
   });
+  // People type and link the website's pages without ".html" (/pricing, /blog/): send them, and search engines, to the real page
+  app.get(/^\/(blog|solutions|templates|integrations|pricing|privacy|terms|android)\/?$/, (req, res, next) => {
+    if (!fs.existsSync(path.join(clientDist, `${req.params[0]}.html`))) return next();
+    const q = req.originalUrl.split(/\?(.*)/s)[1];
+    res.redirect(301, `/${req.params[0]}.html${q ? `?${q}` : ''}`);
+  });
   // /app/ would break the page's relative links, so it becomes /app (keeping anything after "?")
   app.get('/app', (req, res) => {
     const [p, q] = req.originalUrl.split(/\?(.*)/s);
@@ -1363,6 +1369,8 @@ if (fs.existsSync(clientDist)) {
     setHeaders: (res, file) => {
       if (/[\\/]assets[\\/]/.test(file)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       else if (/[\\/]site[\\/](img|fonts)[\\/]/.test(file)) res.setHeader('Cache-Control', 'public, max-age=86400');
+      // The website's styles and scripts are linked with a version (?v=…) that changes with them, so browsers may keep them for a day
+      else if (/[\\/]site[\\/][^\\/]+\.(css|js)$/.test(file) && res.req?.query?.v) res.setHeader('Cache-Control', 'public, max-age=86400');
       else res.setHeader('Cache-Control', 'no-cache');
     },
   }));
