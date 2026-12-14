@@ -33,7 +33,9 @@ for (const article of articles) {
 }
 for (const page of solutions) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(page.slug) || seen.has(page.slug)) throw new Error(`Invalid or duplicate use-case slug: ${page.slug}`);
-  if (!page.description || page.description.length > 220) throw new Error(`Use-case description must be 1-220 characters: ${page.slug}`);
+  // Search results show about 155-160 characters of a description; longer ones get cut mid-sentence
+  if (!page.description || page.description.length > 160) throw new Error(`Use-case description must be 1-160 characters: ${page.slug}`);
+  if (`${page.title} · Agram`.length > 65) throw new Error(`Use-case title is too long for search results: ${page.slug}`);
   seen.add(page.slug);
 }
 
@@ -99,7 +101,8 @@ const hubCrumbs = [['Home', `${base}/`], ['Use cases', solutionsUrl]];
 // A real screenshot on each use-case page, matched to what the page is about
 const SHOTS = { chat: ['chat', 'Agram team chat with group conversations and a message being turned into a task'], board: ['board', 'Agram team board with tasks by status, owners and due dates'], notebook: ['notebook', 'An Agram notebook with shared meeting notes and a checklist'], insights: ['insights', 'Agram insights showing finished work, overdue tasks and workload'], home: ['home', 'Agram home screen with today’s tasks and quick actions'] };
 const shotFor = (slug) => /chat|whatsapp|slack|teams-alt|microsoft/.test(slug) ? SHOTS.chat : /notes|students/.test(slug) ? SHOTS.notebook : /management-software|agencies|healthcare/.test(slug) ? SHOTS.insights : /productivity|reminder|multilingual|coworking/.test(slug) ? SHOTS.home : SHOTS.board;
-const figure = ([name, alt], eager = false) => `<figure class="lp-shot"><img src="/site/img/${name}.webp?v=2180" width="1600" height="1000" alt="${escapeHtml(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></figure>`;
+// Phones get the 800px copy of each screenshot, larger screens the full 1600px one
+const figure = ([name, alt], eager = false) => `<figure class="lp-shot"><img src="/site/img/${name}.webp?v=2180" srcset="/site/img/${name}-800.webp?v=2180 800w, /site/img/${name}.webp?v=2180 1600w" sizes="(max-width: 860px) 100vw, 760px" width="1600" height="1000" alt="${escapeHtml(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></figure>`;
 write('solutions.html', document({
   title: 'What teams use Agram for', description: 'Team chat, task management, team management, project planning, remote work and more: see how Agram brings tasks, chat and notes together for each.', canonical: solutionsUrl,
   schema: [
@@ -219,7 +222,7 @@ const intFaqs = [
 ];
 const intCrumbs = [['Home', `${base}/`], ['Integrations', integrationsUrl]];
 write('integrations.html', document({
-  title: 'Integrations: AI assistants, Zapier, GitHub, calendars and API', description: 'Connect Agram to Claude, ChatGPT, Gemini, Cursor and more over MCP, to Zapier, Make and n8n, to GitHub and GitLab, to alerts and forms, to your calendar, and to anything with the API.', canonical: integrationsUrl,
+  title: 'Integrations: AI assistants (MCP), Zapier, GitHub and API', description: 'Connect Agram to Claude, ChatGPT, Cursor and other AI assistants over MCP, to Zapier, Make and n8n, to GitHub, your calendar and anything with the API.', canonical: integrationsUrl,
   schema: [
     { '@type': 'WebPage', '@id': `${integrationsUrl}#page`, url: integrationsUrl, name: 'Agram integrations', about: { '@id': `${base}/#app` } },
     { '@type': 'FAQPage', '@id': `${integrationsUrl}#faq`, mainEntity: intFaqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
@@ -311,10 +314,10 @@ homeOut = langMarked.test(homeOut) ? homeOut.replace(langMarked, langLinks) : ho
 fs.writeFileSync(homePath, homeOut);
 
 const staticPages = [
-  ['/', '2026-12-13'], ['/solutions.html', '2026-12-13'], ...solutions.map((page) => [`/solutions/${page.slug}.html`, page.updated]),
+  ['/', '2026-12-14'], ['/solutions.html', '2026-12-14'], ...solutions.map((page) => [`/solutions/${page.slug}.html`, page.updated]),
   ...landings.map((l) => [`/${l.code}/`, '2026-12-13']),
   ['/integrations.html', '2026-12-14'], ['/templates.html', '2026-12-13'], ...templates.map((t) => [`/templates/${t.slug}.html`, t.updated]),
-  ['/pricing.html', '2026-12-05'], ['/android.html', null], ['/blog.html', '2026-12-10'],
+  ['/pricing.html', '2026-12-05'], ['/android.html', '2026-12-14'], ['/blog.html', '2026-12-10'],
   ...articles.map((article) => [`/blog/${article.slug}.html`, article.updated]), ['/privacy.html', '2026-12-13'], ['/terms.html', '2026-12-13']
 ];
 const homeImages = ['board.webp', 'chat.webp', 'notebook.webp', 'insights.webp'].map((name) => `<image:image><image:loc>${base}/site/img/${name}</image:loc></image:image>`).join('');

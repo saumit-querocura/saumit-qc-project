@@ -52,6 +52,8 @@ test('custom recurrence is entitlement-gated, preserves schedule and pauses with
   const personal = (await req('POST', '/teams/personal', owner.token, null, { timezone: 'Asia/Kolkata' }, 201)).team;
   const accounts = new DatabaseSync(join(dir, 'accounts.db'));
   const workspaceDb = new DatabaseSync(join(dir, 'teams', workspaceTeam.id + '.db'));
+  // Wait for the server's own writes like the server does, instead of failing at once with "database is locked".
+  for (const database of [accounts, workspaceDb]) database.exec('PRAGMA busy_timeout = 5000;');
   databases.push(accounts, workspaceDb);
   const setPersonal = plan => accounts.prepare(`INSERT INTO account_plans(user_id, plan, updated_at) VALUES(?, ?, CURRENT_TIMESTAMP)
     ON CONFLICT(user_id) DO UPDATE SET plan=excluded.plan`).run(owner.user.id, plan);
