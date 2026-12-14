@@ -27,7 +27,7 @@
   }
 
   /* Panels and cards rest on the page with real depth and a thin highlight along the top edge */
-  :root .workspace-shell .main :is(.panel, .soft-panel) {
+  :root:not([data-contrast]) .workspace-shell .main :is(.panel, .soft-panel, .settings-group-body > .panel, .list-panel) {
     border-color: var(--luxe-rule);
     box-shadow: var(--luxe-sheen), var(--luxe-lift);
   }
