@@ -83,6 +83,33 @@ test('an admin finds every guide in Help, steps through one, and "Show me" point
   await expect(rules.getByRole('heading', { name: 'Your team’s rules' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(rules).toBeHidden();
+
+  // Small "?" buttons beside the hard parts open the guide at the card that explains them,
+  // on top of what the person is doing, and Escape closes only the guide
+  await page.locator('.sc-admin [data-guide-hint="rules:2"]').click();
+  await expect(rules.getByRole('heading', { name: 'Trusted, Ask or Blocked' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(rules).toBeHidden();
+  await page.locator('.sc-tabs').getByRole('tab', { name: 'Chats', exact: true }).click();
+  await page.getByRole('button', { name: 'Start a shared chat' }).first().click();
+  const start = page.getByRole('dialog', { name: 'Start a shared chat' });
+  await start.locator('[data-guide-hint="shared:1"]').click();
+  const shared = page.getByRole('dialog', { name: 'Chats with other organisations' });
+  await expect(shared.getByRole('heading', { name: 'Invite by email' })).toBeVisible();
+  await expect(shared.locator('.hiw-count')).toHaveText('2 of 6');
+  await page.keyboard.press('Escape');
+  await expect(shared).toBeHidden();
+  await expect(start).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(start).toBeHidden();
+
+  await page.getByRole('button', { name: /^Workflows/ }).first().click();
+  await page.getByRole('button', { name: 'New workflow' }).click();
+  await page.locator('[data-guide-hint="workflows:1"]').first().click();
+  const wf = page.getByRole('dialog', { name: 'Workflows, step by step' });
+  await expect(wf.getByRole('heading', { name: 'When: what starts it' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(wf).toBeHidden();
   expect(errors).toEqual([]);
 });
 

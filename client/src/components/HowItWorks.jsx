@@ -148,6 +148,19 @@ export function HowItWorksButton({ id, className = 'btn ghost sm', iconOnly = fa
   );
 }
 
+/** A small "?" next to one part of a screen: opens the guide at the card that explains that part. */
+export function GuideHint({ id, card = 0, className = '' }) {
+  const t = useGuideText();
+  const c = t.guides[id].cards[card];
+  const open = (e) => { e.preventDefault(); e.stopPropagation(); openGuide(id, card); };
+  return (
+    <button type="button" className={`hiw-hint ${className}`} data-no-tr data-guide-hint={`${id}:${card}`} onClick={open}
+      aria-label={`${t.ui.howItWorks}: ${c.title}`} title={c.title}>
+      <Icon name="help" size={13} />
+    </button>
+  );
+}
+
 /** The first time someone opens a page with a guide: a quiet offer to take it, easy to wave away for good. */
 export function GuideNudge({ id, compact = false }) {
   const { me } = useStore();

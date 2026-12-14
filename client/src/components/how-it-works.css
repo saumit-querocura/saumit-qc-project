@@ -156,3 +156,11 @@
 .sc-list-top .sc-guide-btn { margin-left: auto; color: var(--muted); }
 .sc-list-top .sc-guide-btn:hover { color: var(--accent); }
 .hiw-nudge.compact { margin: 10px 10px 4px; }
+
+/* The "?" beside one part of a screen */
+.hiw-hint { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 6px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--muted); cursor: pointer; vertical-align: middle; flex: none; }
+.hiw-hint:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.hiw-hint:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+:root:not([data-reduce-motion]) .hiw-hint { transition: color .15s ease, background-color .15s ease; }
+@media (prefers-reduced-motion: reduce) { .hiw-hint { transition: none; } }

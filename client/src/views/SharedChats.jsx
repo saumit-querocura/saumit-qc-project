@@ -7,7 +7,7 @@ import { api, getServerUrl, getToken, newKey, uploadFile } from '../api.js';
 import { useStore } from '../store.jsx';
 import { timeAgo } from '../lib.js';
 import { Avatar, Icon, Modal } from '../components/ui.jsx';
-import { GuideNudge, HowItWorksButton } from '../components/HowItWorks.jsx';
+import { GuideHint, GuideNudge, HowItWorksButton } from '../components/HowItWorks.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { dayLabel, eventText, filterChats, groupMembers, inviteUrl, linkParts, parseEmails, retentionLabel, RETENTION_CHOICES, sameDay, sidesOf, withWhom } from '../shared-chat-lib.js';
 import './shared-chats.css';
@@ -187,7 +187,7 @@ function NewSharedChat({ canStart, onClose, onCreated }) {
   const finish = () => { onCreated(made.chat); onClose(); };
   if (made) return (
     <Modal title="Chat started" onClose={finish} footer={<button className="btn primary" onClick={finish}>Open the chat</button>}>
-      <p>When they accept, they choose to join with their own team or just themselves.</p>
+      <p>When they accept, they choose to join with their own team or just themselves.<GuideHint id="shared" card={2} /></p>
       <InviteLinks invites={made.invites} />
     </Modal>
   );
@@ -197,14 +197,14 @@ function NewSharedChat({ canStart, onClose, onCreated }) {
       <button className="btn primary" form="sc-new" disabled={busy || !name.trim()}>{parsed.valid.length ? `Start and invite ${parsed.valid.length}` : 'Start chat'}</button>
     </>}>
       <form id="sc-new" className="sc-form" onSubmit={create}>
-        {canStart.length > 1 && <label className="field">Start it from
+        {canStart.length > 1 && <label className="field"><span>Start it from<GuideHint id="teams" card={1} /></span>
           <select className="select" value={from} onChange={(e) => setFrom(Number(e.target.value))}>
             {canStart.map((t) => <option key={t.team_id} value={t.team_id}>{t.team_name}</option>)}
           </select>
         </label>}
         <label className="field">Name<input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={`${fromName || 'Us'} × Client launch`} autoFocus /></label>
         <label className="field">What it’s for <span className="muted">(optional)</span><input className="input" value={purpose} onChange={(e) => setPurpose(e.target.value)} maxLength={300} placeholder="Planning the March launch together" /></label>
-        <label className="field">Invite by email <span className="muted">(optional, you can add people later)</span>
+        <label className="field"><span>Invite by email <span className="muted">(optional, you can add people later)</span><GuideHint id="shared" card={1} /></span>
           <textarea className="textarea" rows={2} value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="priya@client.com, sam@agency.io" />
         </label>
         {parsed.valid.length > 0 && <div className="sc-chips">{parsed.valid.map((x) => <span key={x} className="chip">{x}</span>)}</div>}
@@ -357,7 +357,7 @@ function Conversation({ id, onListChanged, onBack }) {
           <button className={`btn sm ${panel ? 'primary' : ''}`} onClick={() => setPanel((v) => !v)} aria-expanded={panel}><Icon name="team" size={14} /> <span className="sc-hide-narrow">People &amp; settings</span></button>
         </header>
         <div className="sc-banner" role="note">
-          <Icon name="external" size={14} /> <span>People outside {chat.as.kind === 'guest' ? 'your own account' : chat.as.name} can read this chat{others.length ? `: ${withWhom(chat.organisations)}` : ''}.{!chat.files_allowed && ' Files are off here.'}</span>
+          <Icon name="external" size={14} /> <span>People outside {chat.as.kind === 'guest' ? 'your own account' : chat.as.name} can read this chat{others.length ? `: ${withWhom(chat.organisations)}` : ''}.{!chat.files_allowed && ' Files are off here.'}</span><GuideHint id="shared" card={3} />
         </div>
         <div className="sc-messages" ref={scroller} onScroll={onScroll} aria-live="polite">
           {more && count >= 50 && <button className="btn ghost sm sc-older" onClick={older}>Show earlier messages</button>}
@@ -589,7 +589,7 @@ function Details({ chat, reload, onListChanged, onClose, onLeft }) {
       </section>}
 
       {you.is_party_admin && <section className="sc-block">
-        <h4>{chat.as.kind === 'guest' ? 'Your settings' : `${chat.as.name}’s settings`}</h4>
+        <h4>{chat.as.kind === 'guest' ? 'Your settings' : `${chat.as.name}’s settings`}<GuideHint id="shared" card={4} /></h4>
         <label className="field">Keep our messages for
           <select className="select sm" value={you.retention_days ?? ''} disabled={busy} onChange={(e) => setParty({ retention_days: e.target.value === '' ? null : Number(e.target.value) })}>
             {RETENTION_CHOICES.map((d) => <option key={d ?? 'always'} value={d ?? ''}>{retentionLabel(d)}</option>)}
@@ -655,7 +655,7 @@ function SharedAdmin({ onChanged, onBack }) {
         <HowItWorksButton id="rules" className="btn ghost sm" />
       </div>
       {pending.length > 0 && <div className="sc-block">
-        <h4>Waiting for you ({pending.length})</h4>
+        <h4>Waiting for you ({pending.length})<GuideHint id="rules" card={1} /></h4>
         {pending.map((c) => (
           <div key={c.party_id} className="sc-request">
             <span><b>{c.name}</b><small>{c.requested_by ? `${c.requested_by} asked to connect ${team.name}` : 'Asked to connect'} · with {orgNames(c.organisations) || 'nobody yet'}</small></span>
@@ -666,7 +666,7 @@ function SharedAdmin({ onChanged, onBack }) {
       </div>}
 
       <div className="sc-block">
-        <h4>Organisations you work with</h4>
+        <h4>Organisations you work with<GuideHint id="rules" card={2} /></h4>
         {!conn ? <small className="muted">Loading…</small> : !conn.organisations.length ? <p className="muted sc-small">Once {team.name} shares a chat with another organisation, it shows up here so you can trust or block it.</p> : (
           <ul className="sc-conn">
             {conn.organisations.map((o) => {
@@ -707,7 +707,7 @@ function SharedAdmin({ onChanged, onBack }) {
           </select>
         </label>
         <form className="field" onSubmit={(e) => { e.preventDefault(); save({ allowed_domains: domains.split(/[\s,]+/).map((x) => x.trim().toLowerCase()).filter(Boolean) }); }}>
-          Only invite people at these email domains <span className="muted">(leave empty for anyone)</span>
+          <span>Only invite people at these email domains <span className="muted">(leave empty for anyone)</span><GuideHint id="rules" card={3} /></span>
           <div className="sc-row"><input className="input sm" value={domains} onChange={(e) => setDomains(e.target.value)} placeholder="client.com, partner.io" /><button className="btn sm">Save</button></div>
         </form>
       </fieldset>
