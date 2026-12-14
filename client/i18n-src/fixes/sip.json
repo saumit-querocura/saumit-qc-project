@@ -68,6 +68,7 @@
   "/mcp",
   "AES-GCM",
   "Aa",
+  "Adds {{0}}",
   "Agram",
   "Anthropic",
   "Apple",
@@ -119,7 +120,16 @@
   "Zapier",
   "Zed",
   "agramTasks",
-  "settings.json"
+  "qc.appearance.{0}.{1}",
+  "settings.json",
+  "url(#sl-h{0})",
+  "url(#{0}-eye)",
+  "url(#{0}-fold)",
+  "url(#{0}coat)",
+  "url(#{0}face)",
+  "url(#{0}hood)",
+  "{0} × Client launch",
+  "{0}x{1}@{2}fps"
  ],
  "strings": {
   "Accept task": "ལས་འགན་ཁས་ལེན",
