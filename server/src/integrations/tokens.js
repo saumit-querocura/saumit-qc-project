@@ -130,7 +130,7 @@ const READ = [
   /^\/bootstrap$/, /^\/teams$/, /^\/me$/, /^\/tasks(\/\d+(\/summary)?)?$/, /^\/tasks\/declined$/,
   /^\/conversations$/, /^\/conversations\/\d+\/(messages|search)$/, /^\/notebooks(\/\d+)?$/, /^\/pages\/\d+$/,
   /^\/search$/, /^\/my-day$/, /^\/events(\/\d+)?$/, /^\/notifications$/, /^\/activity$/, /^\/dashboard$/,
-  /^\/digest(\/standup)?$/, /^\/files$/, /^\/decisions$/, /^\/team\/calendar$/, /^\/reminders$/,
+  /^\/digest(\/standup)?$/, /^\/files$/, /^\/commands$/, /^\/decisions$/, /^\/team\/calendar$/, /^\/reminders$/,
 ];
 const WRITE = [
   ['POST', /^\/tasks$/], ['PATCH', /^\/tasks\/\d+$/],
@@ -141,6 +141,7 @@ const WRITE = [
   ['POST', /^\/notebooks$/], ['POST', /^\/notebooks\/\d+\/pages$/], ['PATCH', /^\/pages\/\d+$/],
   ['POST', /^\/my-day$/], ['PATCH', /^\/my-day\/order$/], ['DELETE', /^\/my-day\/\d+$/],
   ['POST', /^\/events$/], ['PATCH', /^\/events\/\d+$/], ['PATCH', /^\/events\/\d+\/response$/],
+  ['POST', /^\/conversations\/\d+\/commands$/], ['POST', /^\/commands\/(preview|actions)$/], ['POST', /^\/messages\/\d+\/actions$/],
   ['POST', /^\/decisions$/], ['POST', /^\/notifications\/read$/], ['POST', /^\/reminders$/], ['DELETE', /^\/reminders\/\d+$/],
 ];
 

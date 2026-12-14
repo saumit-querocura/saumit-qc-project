@@ -440,6 +440,7 @@ r.post('/conversations/:id/read', (req, res) => {
 r.patch('/messages/:id', (req, res) => {
   const m = db.prepare('SELECT * FROM messages WHERE id = ?').get(Number(req.params.id));
   if (!m || m.user_id !== req.user.id || m.kind !== 'text') return bad(res, 'You can only edit your own messages', 403);
+  if (JSON.parse(m.data || '{}').card) return bad(res, 'Cards from slash commands can’t be edited. Delete it and run the command again.');
   const body = String(req.body?.body || '').trim();
   if (!body) return bad(res, 'A message cannot be empty');
   db.prepare('UPDATE messages SET body = ?, edited_at = ? WHERE id = ?').run(body.slice(0, 8000), now(), m.id);
@@ -713,3 +714,32 @@ export function postAppMessage(convId, userId, body, app) {
 }
 
 export default r;
+
+/**
+ * A message from a slash command: the person's own message carrying an interactive card (a task, a poll, an
+ * event, or an app's reply with buttons). `body` is the plain-text version for search, previews and push.
+ */
+export function postCommandMessage(convId, userId, body, data, clientKey = null) {
+  const c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(Number(convId));
+  if (!c || !isMember(c.id, userId)) throw new Error('Chat not found');
+  const text = String(body || '').trim().slice(0, 8000) || 'Shared a card';
+  const { m, out } = tx(() => {
+    const m = postMessage(c, userId, { body: text, data, clientKey });
+    return { m, out: messageOut(m) };
+  });
+  messageSideEffect('fan-out', m.id, () => announce(c, m, out));
+  return out;
+}
+
+/** Replace a message's card (after a vote, an RSVP or an app's update) and show the change to everyone in the chat. */
+export function updateMessageData(messageId, update, body = null) {
+  const m = db.prepare('SELECT * FROM messages WHERE id = ?').get(Number(messageId));
+  if (!m) return null;
+  const data = typeof update === 'function' ? update(JSON.parse(m.data || '{}')) : update;
+  db.prepare('UPDATE messages SET data = ?, body = COALESCE(?, body) WHERE id = ?').run(JSON.stringify(data), body == null ? null : String(body).slice(0, 8000), m.id);
+  const fresh = messageOut(db.prepare('SELECT * FROM messages WHERE id = ?').get(m.id));
+  toMembers(db.prepare('SELECT * FROM conversations WHERE id = ?').get(m.conversation_id), 'message:updated', fresh);
+  return fresh;
+}
+export const messageRow = (id) => db.prepare('SELECT * FROM messages WHERE id = ?').get(Number(id)) || null;
+export const outMessage = (m) => messageOut(m);
