@@ -21,7 +21,7 @@ jobs:
         run: |
           npm ci
           npm run build
-          node --test tests/alarm-state.test.mjs tests/brand-theme.test.mjs tests/android-notifications.test.mjs tests/smart-schedule.test.mjs tests/smart-intent.test.mjs tests/smart-find.test.mjs tests/follings-fun.test.mjs tests/seo.test.mjs tests/i18n-core.test.mjs tests/connector-marks.test.mjs tests/motion-setting.test.mjs
+          node --test tests/alarm-state.test.mjs tests/brand-theme.test.mjs tests/android-notifications.test.mjs tests/smart-schedule.test.mjs tests/smart-intent.test.mjs tests/smart-find.test.mjs tests/follings-fun.test.mjs tests/seo.test.mjs tests/i18n-core.test.mjs tests/connector-marks.test.mjs tests/motion-setting.test.mjs tests/focus-tracks.test.mjs
           node --test ../desktop/test/alarm-window.test.cjs ../desktop/test/chat-notifications.test.cjs
       - name: Install browser test runner
         working-directory: client
@@ -60,7 +60,7 @@ jobs:
           wait "$server_pid" || true
           # The theme suite signs up many accounts of its own: a fresh server keeps it under the sign-up limit
           start_server /tmp/agram-workspace-theme-server.log
-          (cd client && npx playwright test tests/workspace-theme.spec.mjs tests/languages.spec.mjs tests/integrations.spec.mjs --workers=1 --output=test-results/workspace-theme)
+          (cd client && npx playwright test tests/workspace-theme.spec.mjs tests/languages.spec.mjs tests/integrations.spec.mjs tests/focus-radio.spec.mjs --workers=1 --output=test-results/workspace-theme)
           kill "$server_pid"
           wait "$server_pid" || true
           start_server /tmp/agram-workspace-settings-server.log

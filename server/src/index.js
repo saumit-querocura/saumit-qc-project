@@ -75,7 +75,8 @@ app.set('trust proxy', TRUST ? (/^\d+$/.test(TRUST) ? Number(TRUST) : TRUST === 
 app.disable('x-powered-by');
 const CSP = [
   "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:",
-  "media-src 'self' blob: data:", "connect-src 'self' https: wss: ws:", "worker-src 'self'", "manifest-src 'self'",
+  // Focus radio streams the tracks that Agram doesn't carry itself from the artist's own host (see client/src/focus-tracks.js)
+  "media-src 'self' blob: data: https://purrplecat-audio.pages.dev", "connect-src 'self' https: wss: ws:", "worker-src 'self'", "manifest-src 'self'",
   "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
 app.use((req, res, next) => {
