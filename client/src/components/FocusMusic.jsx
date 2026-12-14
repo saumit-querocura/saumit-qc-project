@@ -94,10 +94,10 @@ export default function FocusMusic({ sessionFinished }) {
 
   function fail() {
     clearTimeout(stall.current);
-    // A streamed track that can't be reached is skipped, as a radio would. After three in a row, Focus radio
-    // goes back to the first track that Agram carries itself.
+    // A track that can't be loaded is skipped, as a radio would. After three in a row, Focus radio
+    // goes back to the first track that ships inside the app.
     const at = playing.current;
-    if (wanted.current && !TRACKS[at].local && failures.current < 3) {
+    if (wanted.current && failures.current < 3) {
       failures.current++;
       setMovedOn(true);
       const nextIndex = failures.current >= 3 ? 0 : (at + 1) % TRACKS.length;
