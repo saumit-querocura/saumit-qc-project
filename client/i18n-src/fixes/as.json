@@ -124,6 +124,7 @@
   "Authorization: Bearer",
   "Authy",
   "Bearer Token",
+  "Body:",
   "CC BY 4.0 ↗",
   "ChatGPT",
   "Claude",
@@ -226,7 +227,8 @@
   "settings.json",
   "sha256=HMAC(secret, timestamp + \".\" + body)",
   "~/.cursor/mcp.json",
-  "~/.gemini/settings.json"
+  "~/.gemini/settings.json",
+  "· Content type:"
  ],
  "strings": {
   ", Agram will:": ", Agram-এ কৰিব:",
@@ -252,7 +254,6 @@
   ". Type /help to see them all.": "। আটাইবোৰ চাবলৈ /help টাইপ কৰক।",
   ". Website and opted-in Windows tracking began": "। ৱেবছাইট আৰু সন্মতি দিয়া Windows ট্ৰেকিং আৰম্ভ হৈছিল",
   "· closed": "· বন্ধ",
-  "· Content type:": "· Content type:",
   "· ends": "· শেষ হ'ব",
   "· ends in …": "· শেষত …",
   "· keeps messages": "· বাৰ্তা ৰাখে",
@@ -457,7 +458,6 @@
   "Before it can go on": "অন কৰাৰ আগতে",
   "Blocked by Android": "Android-এ অৱৰোধ কৰিছে",
   "Blocked:": "অৱৰোধিত:",
-  "Body:": "Body:",
   "Bring your AI into Agram": "আপোনাৰ AI-ক Agram-লৈ আনক",
   "Build results from your pipelines, posted to the team.": "আপোনাৰ পাইপলাইনৰ বিল্ড ফলাফল, দললৈ পোষ্ট কৰা হয়।",
   "Build richer plans, see how you spend your time, and make Agram feel like yours.": "অধিক সমৃদ্ধ পৰিকল্পনা বনাওক, আপোনাৰ সময় কেনেকৈ খৰচ হয় চাওক, আৰু Agram-ক নিজৰ যেন কৰি লওক।",

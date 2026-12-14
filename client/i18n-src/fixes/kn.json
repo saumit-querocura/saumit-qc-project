@@ -84,6 +84,7 @@
   "form": "ಫಾರ್ಮ್"
  },
  "keep": [
+  "(HTTP).",
   ".vscode/mcp.json",
   "/mcp",
   "/mcp auth agram",
@@ -213,7 +214,6 @@
   "· not allowed": "· ಅನುಮತಿ ಇಲ್ಲ",
   "· Tasks, comments, chats, notebooks, events, search and My Day.": "· ಕಾರ್ಯಗಳು, ಕಾಮೆಂಟ್‌ಗಳು, ಚಾಟ್‌ಗಳು, ನೋಟ್‌ಬುಕ್‌ಗಳು, ಈವೆಂಟ್‌ಗಳು, ಹುಡುಕಾಟ ಮತ್ತು ನನ್ನ ದಿನ.",
   "· used": "· ಈ ವಾರ ಬಳಸಿದ್ದು",
-  "(HTTP).": "(HTTP).",
   "(MCP) and choose": "(MCP), ನಂತರ ಇದನ್ನು ಆಯ್ಕೆಮಾಡಿ:",
   "(or": "(ಅಥವಾ",
   "(Outlook on the web), or in the desktop app use": "(ವೆಬ್‌ನಲ್ಲಿ Outlook), ಅಥವಾ ಡೆಸ್ಕ್‌ಟಾಪ್ ಆ್ಯಪ್‌ನಲ್ಲಿ ಇದನ್ನು ಬಳಸಿ:",
@@ -290,7 +290,6 @@
   "Cascade picks up the task, then reports back in Agram.": "Cascade ಕಾರ್ಯವನ್ನು ಕೈಗೆತ್ತಿಕೊಂಡು, ನಂತರ Agram ನಲ್ಲಿ ವರದಿ ಮಾಡುತ್ತದೆ.",
   "Chats with people from other organisations": "ಇತರ ಸಂಸ್ಥೆಗಳ ಜನರೊಂದಿಗೆ ಚಾಟ್‌ಗಳು",
   "Check": "ಪರಿಶೀಲಿಸಿ:",
-  "Check the": "ಬೇಕಿದ್ದರೆ, Code node ನಲ್ಲಿ ನಿಮ್ಮ ಸೀಕ್ರೆಟ್ ಬಳಸಿ ಇದನ್ನು ಪರಿಶೀಲಿಸಿ:",
   "Choose": "ಇದನ್ನು ಆಯ್ಕೆಮಾಡಿ:",
   "Choose OAuth sign-in. Agram supports dynamic client registration and PKCE.": "OAuth ಸೈನ್ ಇನ್ ಆಯ್ಕೆಮಾಡಿ. Agram dynamic client registration ಮತ್ತು PKCE ಅನ್ನು ಬೆಂಬಲಿಸುತ್ತದೆ.",
   "Choose the": "ಆಯ್ಕೆಮಾಡಿ:",

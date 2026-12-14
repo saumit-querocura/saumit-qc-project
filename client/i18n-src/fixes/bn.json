@@ -111,6 +111,7 @@
   "Apple Calendar",
   "Authorization: Bearer",
   "Bearer Token",
+  "Body:",
   "CC BY 4.0 ↗",
   "ChatGPT",
   "Claude",
@@ -217,7 +218,8 @@
   "sha256=HMAC(secret, timestamp + \".\" + body)",
   "text",
   "~/.cursor/mcp.json",
-  "~/.gemini/settings.json"
+  "~/.gemini/settings.json",
+  "· Content type:"
  ],
  "strings": {
   ", blocks and attachments, and keeps links readable.": ", ব্লক ও অ্যাটাচমেন্ট, আর লিঙ্কগুলো পড়ার মতো রাখে।",
@@ -239,7 +241,6 @@
   ". Type /help to see them all.": "। সব কমান্ড দেখতে /help টাইপ করুন।",
   ". Website and opted-in Windows tracking began": "। ওয়েবসাইট ও সম্মতি দেওয়া Windows ট্র্যাকিং শুরু হয়েছে",
   "· closed": "· বন্ধ",
-  "· Content type:": "· Content type:",
   "· ends": "· মেয়াদ শেষ",
   "· ends in …": "· শেষে …",
   "· keeps messages": "· মেসেজ রাখে",
@@ -416,7 +417,6 @@
   "Back to the page": "পেজে ফিরে যান",
   "Blocked by Android": "Android ব্লক করেছে",
   "Blocked:": "ব্লক করা:",
-  "Body:": "Body:",
   "Bring your AI into Agram": "আপনার এআই-কে Agram-এ আনুন",
   "Build results from your pipelines, posted to the team.": "আপনার পাইপলাইনের বিল্ড ফলাফল, টিমের কাছে পোস্ট করা।",
   "Build richer plans, see how you spend your time, and make Agram feel like yours.": "আরও বিস্তারিত পরিকল্পনা করুন, দেখুন আপনার সময় কোথায় যায়, আর Agram-কে নিজের মতো করে নিন।",

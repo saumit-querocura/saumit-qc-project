@@ -110,6 +110,7 @@
   "ArrowRight",
   "Authorization: Bearer",
   "Bearer Token",
+  "Body:",
   "ChatGPT",
   "Claude",
   "Claude Code",
@@ -214,7 +215,8 @@
   "sha256=HMAC(secret, timestamp + \".\" + body)",
   "text",
   "~/.cursor/mcp.json",
-  "~/.gemini/settings.json"
+  "~/.gemini/settings.json",
+  "· Content type:"
  ],
  "strings": {
   ", blocks and attachments, and keeps links readable.": ", blocks, attachments; లింక్‌లను చదవగలిగేలా ఉంచుతుంది.",
@@ -236,7 +238,6 @@
   ". Type /help to see them all.": ". అన్నీ చూడటానికి /help టైప్ చేయండి.",
   ". Website and opted-in Windows tracking began": ". వెబ్‌సైట్, ఆప్ట్-ఇన్ చేసిన Windows ట్రాకింగ్ మొదలైనది:",
   "· closed": "· ముగిసింది",
-  "· Content type:": "· Content type:",
   "· ends": "· ముగింపు",
   "· ends in …": "· చివరి అక్షరాలు …",
   "· keeps messages": "· సందేశాలు ఉంచే కాలం:",
@@ -416,7 +417,6 @@
   "Back to the page": "పేజీకి తిరిగి వెళ్ళండి",
   "Blocked by Android": "Android బ్లాక్ చేసింది",
   "Blocked:": "బ్లాక్ చేయబడింది:",
-  "Body:": "Body:",
   "Bring your AI into Agram": "మీ AIని Agramలోకి తీసుకురండి",
   "Build results from your pipelines, posted to the team.": "మీ పైప్‌లైన్‌ల బిల్డ్ ఫలితాలు టీమ్‌కు పోస్ట్ అవుతాయి.",
   "Build richer plans, see how you spend your time, and make Agram feel like yours.": "మరింత వివరమైన ప్లాన్‌లు రూపొందించండి, మీ సమయం ఎలా గడుస్తుందో చూడండి, Agramను మీదిగా అనిపించేలా చేసుకోండి.",
@@ -442,7 +442,6 @@
   "Chats with other organisations": "ఇతర సంస్థలతో చాట్‌లు",
   "Chats with people from other organisations": "ఇతర సంస్థల వ్యక్తులతో చాట్‌లు",
   "Check": "తనిఖీ",
-  "Check the": "కావాలంటే, Code నోడ్‌లో మీ సీక్రెట్‌తో ఈ హెడర్‌ను తనిఖీ చేయండి:",
   "Choose": "దీన్ని ఎంచుకోండి:",
   "Choose and change your Agram plan free during early access": "ఎర్లీ యాక్సెస్ సమయంలో మీ Agram ప్లాన్‌ను ఉచితంగా ఎంచుకోండి, మార్చండి",
   "Choose dates…": "తేదీలు ఎంచుకోండి…",

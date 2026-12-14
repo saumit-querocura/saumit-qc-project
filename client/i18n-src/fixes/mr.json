@@ -139,7 +139,9 @@
   "^fri",
   "^fri ^3d",
   "^today",
-  "btn sm"
+  "btn sm",
+  "· ID",
+  "· UTC"
  ],
  "strings": {
   ", together with your reason, so they can find someone else.": ", तुमच्या कारणासह, म्हणजे ते दुसऱ्या कोणालातरी शोधू शकतील.",
@@ -151,11 +153,9 @@
   "· Archived": "· संग्रहित",
   "· Cached result": "· कॅशमधील निकाल",
   "· for mobile data or a slow connection (smaller video, much less data)": "· मोबाइल डेटा किंवा धीम्या कनेक्शनसाठी (लहान व्हिडिओ, खूप कमी डेटा)",
-  "· ID": "· ID",
   "· sharing screen": "· स्क्रीन शेअर करत आहे",
   "· unverified": "· पडताळलेले नाही",
   "· uses task creation as start": "· सुरुवात म्हणून टास्क तयार केल्याची वेळ वापरते",
-  "· UTC": "· UTC",
   "” goes back to": "” परत जाईल",
   "“Forgot password?” emails are off, so people who forget their password need an admin to set a temporary one. To switch it on, whoever runs the server adds:": "“पासवर्ड विसरलात?” ईमेल बंद आहेत, त्यामुळे पासवर्ड विसरणाऱ्यांना तात्पुरता पासवर्ड सेट करण्यासाठी ॲडमिनची गरज लागते. हे सुरू करण्यासाठी सर्व्हर चालवणाऱ्याने हे जोडावे:",
   "“Forgot password?” emails are sent from": "“पासवर्ड विसरलात?” ईमेल या पत्त्यावरून पाठवले जातात:",
