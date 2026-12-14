@@ -261,7 +261,7 @@ const staticPages = [
   ['/', '2026-12-13'], ['/solutions.html', '2026-12-13'], ...solutions.map((page) => [`/solutions/${page.slug}.html`, page.updated]),
   ...landings.map((l) => [`/${l.code}/`, '2026-12-13']),
   ['/templates.html', '2026-12-13'], ...templates.map((t) => [`/templates/${t.slug}.html`, t.updated]),
-  ['/pricing.html', '2026-12-05'], ['/android.html', null], ['/blog.html', '2026-12-10'],
+  ['/pricing.html', '2026-12-05'], ['/android.html', null], ['/gappe-windows.html', null], ['/blog.html', '2026-12-10'],
   ...articles.map((article) => [`/blog/${article.slug}.html`, article.updated]), ['/privacy.html', '2026-12-13'], ['/terms.html', '2026-12-13']
 ];
 const homeImages = ['board.webp', 'chat.webp', 'notebook.webp', 'insights.webp'].map((name) => `<image:image><image:loc>${base}/site/img/${name}</image:loc></image:image>`).join('');

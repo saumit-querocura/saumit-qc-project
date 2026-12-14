@@ -14,3 +14,5 @@
   .android-download .android-download-actions { display: grid; }
   .android-download .android-download-actions a { justify-content: center; text-align: center; }
 }
+.gappe-download .android-package { border-color: #f2b9a3; background: linear-gradient(132deg, #fff6ee, #fdeef0); }
+.gappe-download .gappe-mark { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 16px; background: linear-gradient(135deg, #ffc38a, #ff8a7a); color: #30232c; font: 800 1.9rem/1 var(--display, system-ui); }
