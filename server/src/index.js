@@ -25,6 +25,8 @@ import enterpriseBlueprintRouter from './routes/enterprise-blueprint.js';
 import eventsRouter from './routes/events.js';
 import organizeRouter, { deliverAllReminders } from './routes/organize.js';
 import notebooksRouter from './routes/notebooks.js';
+import { sharedChatsRouter, sharedChatAdminRouter } from './routes/shared-chats.js';
+import { startSharedChatSchedule, closeSharedChats } from './shared-chats.js';
 import { relayHealth } from './relay.js';
 import { currentLimits } from './call-budget.js';
 import { callsEnabled } from './calls.js';
@@ -766,6 +768,8 @@ app.post('/api/teams/:id/open', (req, res) => {
 });
 
 registerBulkOnboardingRecipient(app, { teamList, teamsOf, maxTeams: MAX_TEAMS_PER_PERSON, addMember, twoFactorOn });
+// Shared chats with other organisations belong to the person, whichever team they have open
+app.use('/api', sharedChatsRouter);
 
 // ---- everything below runs inside the chosen team (X-Team header) -----------
 app.use('/api', teamScope);
@@ -773,6 +777,7 @@ app.use('/api/enterprise-blueprint', enterpriseBlueprintRouter);
 app.use('/api/personal-insights', personalInsightsRouter);
 app.use('/api/admin/audit-report', auditReportRouter);
 app.use('/api/workload-capacity', capacityRouter);
+app.use('/api/shared-chat-admin', sharedChatAdminRouter);
 registerBulkOnboardingAdmin(app);
 
 app.get('/api/bootstrap', (req, res) => {
@@ -1364,6 +1369,7 @@ attachRealtime(server);
 const timers = [];
 if (process.env.QC_DIGEST !== 'off') timers.push(startDigestScheduler());
 if (process.env.QC_BACKUPS !== 'off') timers.push(startBackupSchedule());
+{ const t = startSharedChatSchedule(); if (t) timers.push(t); }
 pruneSessions();
 sweepStudentEvidence();
 timers.push(setInterval(sweepStudentEvidence, 5 * 60e3));
@@ -1381,7 +1387,7 @@ function shutdown(signal) {
   console.log(`${signal} received, shutting down…`);
   timers.forEach(clearInterval);
   closeRealtime();
-  const done = () => { stopHashing(); closeStudentEvidence(); closeAll(); };
+  const done = () => { stopHashing(); closeStudentEvidence(); closeSharedChats(); closeAll(); };
   // Inside the desktop app (host mode) the app decides when to exit; standalone we exit ourselves.
   const embedded = !!process.versions.electron;
   return new Promise((resolve) => {

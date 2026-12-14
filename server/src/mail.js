@@ -50,6 +50,20 @@ async function send(to, subject, text, html) {
   await transport.sendMail({ from: FROM, to, subject, text, html });
 }
 
+/** A link into Agram, always built from QC_PUBLIC_URL (null when this server has no public address). */
+export const publicLink = (pathAndQuery) => (PUBLIC_URL ? `${PUBLIC_URL}${pathAndQuery}` : null);
+
+/** An invite to a shared chat with another organisation. Returns whether it was sent. */
+export async function sendSharedChatInvite(to, { from, org, chat, note, link }) {
+  if (!resetAvailable() || !link) return false;
+  const esc = (x) => String(x || '').replace(/[<>&"]/g, '');
+  const extra = note ? `\n\n${from} wrote: “${note}”` : '';
+  await send(to, `${from} (${org}) invited you to a shared chat on Agram`,
+    `Hi,\n\n${from} from ${org} invited you to “${chat}”, a chat between your organisations on Agram.${extra}\n\nOpen the invite: ${link}\n\nYou can join with your own organisation (your admins stay in control of it) or just as yourself. The link works once, for ${7} days, and only for ${to}.\n\nNot expecting this? You can ignore this email.\n`,
+    `<p>Hi,</p><p><b>${esc(from)}</b> from <b>${esc(org)}</b> invited you to <b>“${esc(chat)}”</b>, a chat between your organisations on Agram.</p>${note ? `<p style="color:#555">${esc(from)} wrote: “${esc(note)}”</p>` : ''}<p><a href="${esc(link)}" style="display:inline-block;background:#0e8f83;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">Open the invite</a></p><p style="color:#666">You can join with your own organisation (your admins stay in control of it) or just as yourself. The link works once, for 7 days, and only for ${esc(to)}. Not expecting this? You can ignore this email.</p>`);
+  return true;
+}
+
 /** "New sign-in to your account": sent when someone signs in from a device or network not used before. */
 export async function sendLoginAlert(account, req) {
   if (!resetAvailable()) return;
