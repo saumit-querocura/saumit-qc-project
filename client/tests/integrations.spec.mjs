@@ -128,3 +128,26 @@ test('the task panel glows in the colours of the theme someone picked, and holds
   expect(seen.animation).toBe('none');
   expect(seen.image).toContain('radial-gradient');
 });
+
+test('a device set to reduce motion still gets the motion until Less motion is turned on in Settings', async ({ page, request }) => {
+  const { token, team } = await signIn(page, request);
+  const headers = { Authorization: 'Bearer ' + token, 'X-Team': String(team.id) };
+  const { id } = await (await request.post(base + '/api/tasks', { headers, data: { title: 'Hang the launch banner' } })).json();
+  // Real people: only the setting counts (test browsers otherwise follow the device, see motion-preference.js)
+  await page.addInitScript(() => { window.__agramMotionFromSettingsOnly = true; });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${base}/app?team=${team.id}&task=${id}`);
+  const drawer = page.getByRole('dialog', { name: 'Task Hang the launch banner' });
+  await expect(drawer).toBeVisible();
+  await expect(page.locator('html')).not.toHaveAttribute('data-reduce-motion', /.*/);
+  const drift = () => drawer.evaluate((el) => getComputedStyle(el, '::after').animationName);
+  expect(await drift()).toContain('task-aurora-drift');
+  expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
+  // Turning Less motion on stops it
+  await page.evaluate(() => localStorage.setItem('qc.ease', JSON.stringify({ motion: true })));
+  await page.reload();
+  await expect(drawer).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-reduce-motion', '');
+  expect(await drift()).toBe('none');
+  expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
+});

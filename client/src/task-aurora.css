@@ -107,12 +107,6 @@
 }
 
 /* ---- Around the workspace: the same colours, quietly --------------------------------------------------- */
-/* The top bar carries a faint wash of the theme's light from edge to edge */
-@media (min-width: 821px) {
-  :root:not([data-contrast]) .workspace-shell .topbar {
-    background: linear-gradient(90deg, color-mix(in srgb, var(--aurora-1) 7%, var(--bg, var(--surface))), var(--bg, var(--surface)) 38%, var(--bg, var(--surface)) 62%, color-mix(in srgb, var(--aurora-4) 6%, var(--bg, var(--surface))));
-  }
-}
 /* Board cards light up in the theme's colour under the pointer */
 @media (hover: hover) {
   :root:not([data-contrast]) .workspace-shell .task-board-view .board .card { transition: border-color .25s ease, box-shadow .3s ease, transform .25s ease; }

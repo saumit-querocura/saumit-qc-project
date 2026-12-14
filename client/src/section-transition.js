@@ -1,7 +1,7 @@
 // Moving between sections (Home → Messages → Events…): the page you leave fades back while the next one rises in,
 // sliding the way you moved down or up the menu (sideways on phones). It uses the browser's View Transitions, so
 // the old page stays put until the new one has drawn, with no blank flash, and the sidebar doesn't move at all.
-// Browsers without View Transitions, "Less motion" (Settings or the system) and background tabs switch at once,
+// Browsers without View Transitions, "Less motion" (Settings) and background tabs switch at once,
 // with the usual quick fade-in of the new page.
 import { flushSync } from 'react-dom';
 
@@ -15,7 +15,7 @@ export const sectionKey = (r) => (r ? `${r.view}|${SAME_ACROSS_IDS.includes(r.vi
 
 export function prefersLessMotion() {
   try {
-    return document.documentElement.hasAttribute('data-reduce-motion') || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return document.documentElement.hasAttribute('data-reduce-motion'); // Settings → Less motion (see motion-preference.js)
   } catch { return true; }
 }
 
