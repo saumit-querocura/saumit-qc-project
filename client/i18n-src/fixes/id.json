@@ -318,6 +318,7 @@
   "qc.appearance.{0}.{1}",
   "qc.tip.{0}.{1}",
   "relay error {0}{1}",
+  "rotate({0} 65 49) translate({1} {2})",
   "rotate({0} {1} {2})",
   "sc-thread chat-thread {0}",
   "sc-welcome big",
