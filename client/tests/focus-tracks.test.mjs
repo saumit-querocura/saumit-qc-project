@@ -48,8 +48,8 @@ test('tracks play from the app, the Agram server or the artist’s host', () => 
 
 test('the track list is translated in every language with machine dictionaries, except Manipuri and Sikkimese', () => {
   const ui = read('src/components/FocusMusic.jsx');
-  const keys = ['All tracks', 'Choose a track', 'Close track list', 'Mood', 'All moods', ...FOCUS_MOODS];
-  for (const key of keys.slice(0, 5)) assert.ok(ui.includes(key), `${key} is not in the player`);
+  const keys = ['All tracks', 'Choose a track', 'Close track list', 'Mood', 'All moods', 'That track couldn’t load, so another one is playing.', ...FOCUS_MOODS];
+  for (const key of keys.slice(0, 6)) assert.ok(ui.includes(key), `${key} is not in the player`);
   const codes = ['hi', 'pt', 'as', 'bn', 'gu', 'kn', 'mr', 'ml', 'or', 'ta', 'te', 'es', 'fr', 'de', 'el', 'it', 'id', 'fil', 'vi'];
   assert.deepEqual(Object.keys(extra).sort(), [...codes].sort());
   for (const code of codes) {

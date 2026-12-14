@@ -45,7 +45,10 @@ test('Focus radio lists every track, plays the one chosen and remembers it', asy
   }, { token, user, team, version });
   const streamed = [];
   await page.route('https://purrplecat-audio.pages.dev/**', (route) => {
-    streamed.push(route.request().url());
+    const url = route.request().url();
+    streamed.push(url);
+    // One track can't be reached, as if the artist's host were down for it
+    if (url.endsWith('/happy-place/05-golden-hour.mp3')) return route.abort('connectionrefused');
     return route.fulfill({ path: stand_in, contentType: 'audio/mpeg' });
   });
   const errors = [];
@@ -107,11 +110,22 @@ test('Focus radio lists every track, plays the one chosen and remembers it', asy
   await expect(radio.locator('.fm-music-copy b')).toHaveText('The Midnight Diner');
   await expect(picker.getByRole('button', { name: /The Midnight Diner/ })).toHaveAttribute('aria-current', 'true');
   await expect.poll(() => audio.evaluate((el) => el.currentSrc)).toContain('/city-nights-2/05-the-midnight-diner.mp3');
+  // While a track plays, the next one is already loading
+  await expect.poll(() => streamed.some((u) => u.endsWith('/city-nights-2/09-night-owls.mp3'))).toBe(true);
+
+  // A streamed track that can't be reached is skipped, and the radio keeps playing
+  await picker.getByRole('button', { name: 'Bright', exact: true }).click();
+  await picker.getByRole('button', { name: /Golden Hour/ }).click();
+  await expect(radio.locator('.fm-music-copy b')).toHaveText('Earl Grey');
+  await expect(radio.getByText('That track couldn’t load, so another one is playing.', { exact: true })).toBeVisible();
+  await expect(radio.getByRole('button', { name: 'Pause focus music' })).toBeVisible();
+  await expect.poll(() => audio.evaluate((el) => el.currentTime)).toBeGreaterThan(0);
+  await expect(radio.getByText(/couldn’t play/)).toHaveCount(0);
   await radio.getByRole('button', { name: 'Pause focus music' }).click();
   expect(await audio.evaluate((el) => el.paused)).toBe(true);
 
   // Esc closes the list and leaves Focus mode open
-  await picker.getByRole('button', { name: /The Midnight Diner/ }).focus();
+  await picker.locator('[aria-current="true"]').focus();
   await page.keyboard.press('Escape');
   await expect(picker).toBeHidden();
   await expect(page.locator('.fm[role="dialog"]')).toBeVisible();
@@ -120,7 +134,7 @@ test('Focus radio lists every track, plays the one chosen and remembers it', asy
   // The last track is remembered next time
   await page.locator('.fm[role="dialog"]').getByRole('button', { name: /Exit/ }).click();
   radio = await openFocus();
-  await expect(radio.locator('.fm-music-copy b')).toHaveText('The Midnight Diner');
+  await expect(radio.locator('.fm-music-copy b')).toHaveText('Earl Grey');
   await expect(radio.getByRole('button', { name: 'Play focus music' })).toBeVisible();
 
   // The list speaks the chosen language
