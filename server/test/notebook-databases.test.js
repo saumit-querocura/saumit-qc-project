@@ -135,6 +135,14 @@ test('notebook databases: schema, rows, property values, views and access', asyn
   await req('PATCH', `/pages/${row.id}`, reader.token, team, { props: { pts: 1 }, base_version: after.version }, 403);
   await req('POST', `/pages/${dbId}/rows/order`, reader.token, team, { ids: order }, 403);
 
+  // [[page]] links: the linked page lists who links to it; a lock hides that
+  const linker = await req('POST', `/notebooks/${nbId}/pages`, owner.token, team, { title: 'Weekly notes', content: { type: 'doc', content: [{ type: 'paragraph', content: [
+    { type: 'text', text: 'See ' }, { type: 'pageLink', attrs: { id: row.id, title: 'Review' } }, { type: 'pageLink', attrs: { id: 999999 } }] }] } }, 201);
+  assert.deepEqual((await req('GET', `/pages/${row.id}`, owner.token, team)).backlinks.map((b) => b.title), ['Weekly notes']);
+  const lp = await req('GET', `/pages/${linker.id}`, owner.token, team);
+  await req('PATCH', `/pages/${linker.id}`, owner.token, team, { base_version: lp.version, content: { type: 'doc', content: [{ type: 'paragraph' }] } });
+  assert.deepEqual((await req('GET', `/pages/${row.id}`, owner.token, team)).backlinks, [], 'removing the link removes the backlink');
+
   // Duplicating a database copies its rows; deleting it removes them
   const copy = await req('POST', `/pages/${dbId}/duplicate`, owner.token, team, {}, 201);
   const copied = await req('GET', `/pages/${copy.id}`, owner.token, team);

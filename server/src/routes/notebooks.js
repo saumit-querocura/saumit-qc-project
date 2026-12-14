@@ -141,6 +141,19 @@ function validDoc(content) {
   return s.length > MAX_CONTENT ? null : s;
 }
 
+/** Remember which pages a page links to ([[page]] links), for backlinks. Links stay inside one notebook. */
+function saveLinks(pageId, notebookId, doc) {
+  const ids = new Set();
+  const walk = (n) => { if (!n || typeof n !== 'object') return; if (n.type === 'pageLink' && Number(n.attrs?.id)) ids.add(Number(n.attrs.id)); (n.content || []).forEach(walk); };
+  try { walk(typeof doc === 'string' ? JSON.parse(doc) : doc); } catch { /* not a document */ }
+  ids.delete(pageId);
+  db.prepare('DELETE FROM notebook_page_links WHERE from_id = ?').run(pageId);
+  const add = db.prepare('INSERT OR IGNORE INTO notebook_page_links (from_id, to_id) SELECT ?, id FROM notebook_pages WHERE id = ? AND notebook_id = ?');
+  for (const id of [...ids].slice(0, 500)) add.run(pageId, id, notebookId);
+}
+const backlinksOf = (pageId) => db.prepare(`SELECT p.id, p.title, p.icon, p.row_of FROM notebook_page_links l JOIN notebook_pages p ON p.id = l.from_id
+  WHERE l.to_id = ? AND p.locked IS NULL ORDER BY p.updated_at DESC LIMIT 50`).all(pageId);
+
 function removePageFiles(pageIds) {
   if (!pageIds.length) return;
   const rows = db.prepare(`SELECT stored FROM attachments WHERE page_id IN (${pageIds.map(() => '?').join(',')})`).all(...pageIds);
@@ -271,6 +284,7 @@ r.post('/notebooks/:id/pages', (req, res) => {
     return dbId;
   });
   touch(nb.id);
+  saveLinks(id, nb.id, doc);
   const p = db.prepare('SELECT * FROM notebook_pages WHERE id = ?').get(id);
   tell(nb, 'notebook:changed', { id: nb.id }, req.user.id);
   res.status(201).json(pageOut(p, req.user.id));
@@ -283,6 +297,7 @@ r.get('/pages/:id', (req, res) => {
   res.json({
     ...pageOut(x.p, req.user.id), access: x.a, notebook: { id: x.nb.id, title: x.nb.title, icon: x.nb.icon, cover: x.nb.cover, visibility: x.nb.visibility },
     ...(x.p.kind === 'database' ? { rows: rowsOf(x.p.id) } : {}),
+    backlinks: backlinksOf(x.p.id),
     ...(dbPage ? { database: { id: dbPage.id, title: dbPage.title, icon: dbPage.icon, schema: schemaOf(dbPage) } } : {}),
   });
 });
@@ -341,6 +356,9 @@ r.patch('/pages/:id', (req, res) => {
   db.prepare('UPDATE notebook_pages SET title = ?, icon = ?, cover = ?, content = ?, text = ?, locked = ?, version = version + ?, updated_by = ?, updated_at = ? WHERE id = ?').run(
     title, 'icon' in b ? (b.icon ? cleanIcon(b.icon, p.icon) : null) : p.icon, 'cover' in b ? (COVERS.includes(b.cover) ? b.cover : null) : p.cover,
     doc, lock ? '' : doc === p.content ? p.text : plain(JSON.parse(doc)), lock, changed ? 1 : 0, req.user.id, now(), p.id);
+  // A locked page's links are not kept: they would show what it is about
+  if (lock) db.prepare('DELETE FROM notebook_page_links WHERE from_id = ?').run(p.id);
+  else if (doc !== p.content) saveLinks(p.id, nb.id, doc);
   touch(nb.id);
   const next = db.prepare('SELECT * FROM notebook_pages WHERE id = ?').get(p.id);
   // New @mentions get a notification (only people who can open the notebook)
@@ -443,6 +461,7 @@ r.post('/pages/:id/duplicate', (req, res) => {
   }
   touch(nb.id);
   tell(nb, 'notebook:changed', { id: nb.id }, req.user.id);
+  if (!p.locked) saveLinks(Number(info.lastInsertRowid), nb.id, p.content);
   res.status(201).json(pageOut(db.prepare('SELECT * FROM notebook_pages WHERE id = ?').get(Number(info.lastInsertRowid)), req.user.id));
 });
 
@@ -523,6 +542,7 @@ r.post('/pages/:id/versions/:vid/restore', (req, res) => {
   tx(() => {
     keepVersion(p, p.updated_by);
     db.prepare('UPDATE notebook_pages SET title = ?, content = ?, text = ?, version = version + 1, updated_by = ?, updated_at = ? WHERE id = ?').run(v.title, v.content, plain(JSON.parse(v.content)), req.user.id, now(), p.id);
+    saveLinks(p.id, nb.id, v.content);
     touch(nb.id);
   });
   const next = db.prepare('SELECT * FROM notebook_pages WHERE id = ?').get(p.id);

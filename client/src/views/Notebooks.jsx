@@ -252,8 +252,13 @@ function NotebookView({ id, pageId, reloadList }) {
     if (m.type === 'notebook:page' && m.payload?.notebook_id === id) setNb((x) => x && { ...x, pages: x.pages.map((p) => (p.id === m.payload.id ? { ...p, title: m.payload.title, icon: m.payload.icon, updated_at: new Date().toISOString(), updated_by: m.payload.by } : p)) });
   }), [subscribe, id, load]);
   const tree = useMemo(() => buildTree(nb?.pages || []), [nb]);
-  const current = pageId && nb?.pages.some((p) => p.id === pageId) ? pageId : tree[0]?.id;
-  useEffect(() => { if (nb && current && current !== pageId) setRoute({ view: 'notebooks', id, page: current }); }, [nb, current]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A page made a moment ago elsewhere (a database row, a [[new page]]) may not be in the list yet: look once more
+  const recheck = useRef(null);
+  const missing = !!(nb && pageId && !nb.pages.some((p) => p.id === pageId));
+  useEffect(() => { if (missing && recheck.current !== pageId) { recheck.current = pageId; load(); } }, [missing, pageId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const waiting = missing && recheck.current !== pageId;
+  const current = pageId && (nb?.pages.some((p) => p.id === pageId) || waiting) ? pageId : tree[0]?.id;
+  useEffect(() => { if (nb && current && current !== pageId && !waiting) setRoute({ view: 'notebooks', id, page: current }); }, [nb, current, waiting]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!nb) return <div className="content"><div className="hint">Opening notebook…</div></div>;
   const canEdit = nb.access === 'owner' || nb.access === 'edit';
   const open = (pid) => { setRoute({ view: 'notebooks', id, page: pid }); if (narrow()) setTreeOpen(false); };
@@ -309,7 +314,7 @@ function NotebookView({ id, pageId, reloadList }) {
           </div>
         )}
       </aside>
-      {!writing && <button className="nb-tree-toggle" onClick={()=>setTreeOpen(!treeOpen)} title={treeOpen?'Hide pages':'Show pages'} aria-label={treeOpen?'Hide the page list':'Show the page list'} aria-expanded={treeOpen} aria-controls="notebook-pages"><Icon name={treeOpen?'left':'list'} size={15} /><span className="nb-toggle-label">{treeOpen?(narrow()&&current?'Back to the page':'Hide pages'):`Pages · ${nb.pages.length}`}</span></button>}
+      {!writing && <button className="nb-tree-toggle" onClick={()=>setTreeOpen(!treeOpen)} title={treeOpen?'Hide pages':'Show pages'} aria-label={treeOpen?'Hide the page list':'Show the page list'} aria-expanded={treeOpen} aria-controls="notebook-pages"><Icon name={treeOpen?'left':'list'} size={15} /><span className="nb-toggle-label">{treeOpen?(narrow()&&current?'Back to the page':'Hide pages'):`Pages · ${nb.pages.filter((p) => !p.row_of).length}`}</span></button>}
       <div className="nb-main">
         {current ? <PageView key={current} id={current} nb={nb} canEdit={canEdit} writing={writing} toggleWriting={()=>setWriting(v=>!v)} reloadNb={load} onDeleted={()=>{load();setRoute({view:'notebooks',id});}} /> : <div className="hint">No pages yet.</div>}
       </div>
@@ -496,6 +501,18 @@ function PageView({ id, nb, canEdit, writing, toggleWriting, reloadNb, onDeleted
       toast('Task created', 'success'); if (t?.id) setOpenTaskId(t.id);
     } catch (e) { toast(e.message, 'error'); }
   };
+  // [[New page]] and /Sub-page or /Database make a page inside this one
+  const createPage = async (kind, name = '', inside = true) => {
+    try {
+      const body = kind === 'database'
+        ? (() => { const d = DB_TEMPLATES[0].make(); return { kind: 'database', title: name || 'Untitled database', icon: '🗂️', schema: d.schema, rows: d.rows }; })()
+        : { title: name || 'Untitled' };
+      const p = await api(`/notebooks/${nb.id}/pages`, { method: 'POST', body: { ...body, parent_id: inside ? id : page.parent_id || null } });
+      reloadNb();
+      toast(kind === 'database' ? 'Database added. Open it from the link.' : `Page “${p.title || 'Untitled'}” made`, 'success');
+      return p;
+    } catch (e) { toast(e.message, 'error'); return null; }
+  };
   const editedBy = users[page.updated_by];
   const isDb = page.kind === 'database';
   const openPage = (pid) => setRoute({ view: 'notebooks', id: nb.id, page: pid });
@@ -558,8 +575,15 @@ function PageView({ id, nb, canEdit, writing, toggleWriting, reloadNb, onDeleted
         {page.database && !page.lock && <Suspense fallback={null}><RowProperties page={page} database={page.database} canEdit={canEdit} onOpenDatabase={() => openPage(page.database.id)} /></Suspense>}
         {isDb ? <Suspense fallback={<div className="hint">Loading the database…</div>}><DatabaseView page={page} canEdit={canEdit} openRow={openPage} /></Suspense> : <Suspense fallback={<div className="hint">Loading the editor…</div>}>
           <NoteEditor ref={(r) => { ed.current = r; if (r && !words) setTimeout(() => setWords(r.words()), 0); }} content={page.content} editable={canEdit} people={userList} onChange={onChange} onMakeTask={canEdit ? makeTask : null}
+            pages={nb.pages} pageId={id} onOpenPage={(pid) => { flush(); openPage(pid); }} onCreatePage={canEdit && !page.lock ? createPage : null}
             onUpload={async (file) => { try { const r = await uploadFile(`/pages/${id}/images`, file); return r.id; } catch (e) { toast(e.message, 'error'); return null; } }} />
         </Suspense>}
+        {page.backlinks?.length > 0 && (
+          <section className="nb-backlinks" aria-label="Pages that link here">
+            <h2>Linked from {page.backlinks.length} {page.backlinks.length === 1 ? 'page' : 'pages'}</h2>
+            <div>{page.backlinks.map((b) => <button key={b.id} type="button" onClick={() => openPage(b.id)}><span aria-hidden="true">{b.icon || '📄'}</span>{b.title || 'Untitled'}</button>)}</div>
+          </section>
+        )}
       </div>
       {lockModal && <LockModal onClose={() => setLockModal(false)} onLock={async (pass, hint) => {
         await flush();

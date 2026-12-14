@@ -18,6 +18,7 @@ import Suggestion from '@tiptap/suggestion';
 import { PluginKey } from '@tiptap/pm/state';
 import { fileUrl } from '../api.js';
 import { Avatar, Icon } from './ui.jsx';
+import { BlockHandle, Column, Columns, PageLink, TableOfContents, Toggle, insertColumns, pageStore } from './noteBlocks.jsx';
 
 // ---- callout block -------------------------------------------------------------
 const TONES = ['blue', 'green', 'yellow', 'red', 'purple', 'grey'];
@@ -89,7 +90,7 @@ function suggestionMenu(key, char, getItems, bus) {
   return {
     pluginKey: new PluginKey(key),
     char,
-    allowSpaces: char === '@',
+    allowSpaces: char === '@' || char === '/',
     items: ({ query }) => getItems(query),
     command: ({ editor, range, props }) => props.run(editor, range),
     render: () => ({
@@ -112,6 +113,13 @@ export const BLOCKS = [
   { title: 'Callout', hint: 'Make something stand out', icon: '💡', k: 'note info box', run: (e) => e.chain().focus().wrapIn('callout', { emoji: '💡', tone: 'blue' }).run() },
   { title: 'Warning', hint: 'A red callout', icon: '⚠️', k: 'alert danger', run: (e) => e.chain().focus().wrapIn('callout', { emoji: '⚠️', tone: 'red' }).run() },
   { title: 'Success', hint: 'A green callout', icon: '✅', k: 'done good', run: (e) => e.chain().focus().wrapIn('callout', { emoji: '✅', tone: 'green' }).run() },
+  { title: 'Toggle', hint: 'A line that folds what is under it', icon: '▸', k: 'toggle fold collapse details', run: (e) => e.chain().focus().wrapIn('toggle').run() },
+  { title: 'Link to a page', hint: 'Point to another page in this notebook', icon: '↗', k: 'link page [[ mention page', run: (e) => e.chain().focus().insertContent('[[').run() },
+  { title: 'Sub-page', hint: 'A new page inside this one', icon: '📄', k: 'page subpage child new', run: (e) => e.storage.teamUpload?.createPage?.('page') },
+  { title: 'Database', hint: 'A table, board or calendar inside this page', icon: '🗂️', k: 'database table board kanban calendar gallery list', run: (e) => e.storage.teamUpload?.createPage?.('database') },
+  { title: '2 columns', hint: 'Put blocks side by side', icon: '▥', k: 'columns layout side two', run: (e) => insertColumns(e, 2) },
+  { title: '3 columns', hint: 'Three blocks side by side', icon: '▥', k: 'columns layout three', run: (e) => insertColumns(e, 3) },
+  { title: 'Table of contents', hint: 'The headings on this page', icon: '☰', k: 'toc contents outline headings', run: (e) => e.chain().focus().insertContent({ type: 'tableOfContents' }).run() },
   { title: 'Quote', hint: 'Someone said…', icon: '❝', k: 'blockquote', run: (e) => e.chain().focus().toggleBlockquote().run() },
   { title: 'Table', hint: 'Rows and columns', icon: '▦', k: 'grid', run: (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
   { title: 'Image', hint: 'Upload a picture', icon: '🖼️', k: 'picture photo', run: (e) => e.storage.teamUpload?.pick?.() },
@@ -131,7 +139,14 @@ const HIGHLIGHTS = [['None', null], ['Yellow', '#fff3a3'], ['Green', '#c6f6d5'],
 /**
  * props: content, editable, onChange(json), onUpload(file) → attachment id, onMakeTask(text), people, pageStyle
  */
-const NoteEditor = forwardRef(function NoteEditor({ content, editable = true, onChange, onUpload, onMakeTask, people = [] }, ref) {
+const NoteEditor = forwardRef(function NoteEditor({ content, editable = true, onChange, onUpload, onMakeTask, people = [], pages = [], pageId, onOpenPage, onCreatePage }, ref) {
+  // Pages this one can link to with [[, kept in a small store so links update without rebuilding the editor
+  const store = useRef(null);
+  if (!store.current) store.current = pageStore();
+  useEffect(() => { store.current.set(pages.filter((p) => p.id !== pageId)); }, [pages, pageId]);
+  store.current.open = onOpenPage;
+  const createRef = useRef(onCreatePage); createRef.current = onCreatePage;
+  const wrap = useRef(null);
   const bus = useRef(null);
   const [suggest, setSuggest] = useState(null);
   bus.current = setSuggest;
@@ -166,9 +181,36 @@ const NoteEditor = forwardRef(function NoteEditor({ content, editable = true, on
         }, bus), command: ({ editor, range, props }) => { editor.chain().focus().deleteRange(range).run(); props.run(editor); } })];
       },
     });
+    // [[ to link another page (or make a new one with that name)
+    const link = (editor, range, p) => editor.chain().focus().insertContentAt(range, [{ type: 'pageLink', attrs: { id: p.id, title: p.title || 'Untitled' } }, { type: 'text', text: ' ' }]).run();
+    const PageLinks = Extension.create({
+      name: 'pageLinks',
+      addProseMirrorPlugins() {
+        return [Suggestion({ editor: this.editor, ...suggestionMenu('pages', '[[', (q) => {
+          const s = q.trim().toLowerCase().replace(/\]+$/, '');
+          const list = store.current.get().filter((p) => !s || (p.title || 'untitled').toLowerCase().includes(s)).slice(0, 8)
+            .map((p) => ({ ...p, run: (editor, range) => link(editor, range, p) }));
+          if (s && createRef.current && !list.some((p) => (p.title || '').toLowerCase() === s)) {
+            list.push({ id: 'new', title: q.trim(), isNew: true, run: async (editor, range) => {
+              const p = await createRef.current('page', q.trim(), false);
+              if (p) link(editor, range, p);
+            } });
+          }
+          return list;
+        }, bus), allowSpaces: true })];
+      },
+    });
     const Uploads = Extension.create({
       name: 'teamUpload',
-      addStorage: () => ({ pick: () => fileInput.current?.click() }),
+      addStorage: () => ({
+        pick: () => fileInput.current?.click(),
+        // A new page or database inside this one, linked from where the cursor is
+        createPage: async (kind) => {
+          const p = await createRef.current?.(kind, '', true);
+          const ed = editorRef.current;
+          if (p && ed) ed.chain().focus().insertContent([{ type: 'pageLink', attrs: { id: p.id, title: p.title || 'Untitled' } }, { type: 'text', text: ' ' }]).run();
+        },
+      }),
     });
     return [
       StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false, autolink: true, defaultProtocol: 'https', HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' } } }),
@@ -176,6 +218,7 @@ const NoteEditor = forwardRef(function NoteEditor({ content, editable = true, on
       Highlight.configure({ multicolor: true }), TextStyle, Color,
       TableKit.configure({ table: { resizable: true } }),
       TeamImage, Callout, Typography, CharacterCount,
+      PageLink.configure({ store: store.current }), Toggle, Columns, Column, TableOfContents,
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Placeholder.configure({ placeholder: ({ node }) => (node.type.name === 'heading' ? 'Heading' : "Write something, or type '/' for blocks and '@' to mention someone…") }),
       Mention.configure({
@@ -184,7 +227,7 @@ const NoteEditor = forwardRef(function NoteEditor({ content, editable = true, on
         suggestion: suggestionMenu('mention', '@', (q) => peopleRef.current.filter((u) => u.active !== 0 && u.name.toLowerCase().includes(q.toLowerCase())).slice(0, 7)
           .map((u) => ({ ...u, run: (editor, range) => editor.chain().focus().insertContentAt(range, [{ type: 'mention', attrs: { id: String(u.id), label: u.name } }, { type: 'text', text: ' ' }]).run() })), bus),
       }),
-      Slash, Uploads,
+      Slash, Uploads, PageLinks,
     ];
   }, []);
 
@@ -228,6 +271,8 @@ const NoteEditor = forwardRef(function NoteEditor({ content, editable = true, on
     onUpdate: ({ editor: e }) => { if (touched.current) changeRef.current?.(e.getJSON()); },
   }, []);
 
+  const editorRef = useRef(null);
+  editorRef.current = editor;
   useEffect(() => { editor?.setEditable(editable); }, [editor, editable]);
   useImperativeHandle(ref, () => ({
     editor,
@@ -237,7 +282,7 @@ const NoteEditor = forwardRef(function NoteEditor({ content, editable = true, on
 
   if (!editor) return null;
   return (
-    <div className={`nb-editor ${editable ? '' : 'readonly'}`} onMouseDownCapture={touch} onKeyDownCapture={touch}>
+    <div ref={wrap} className={`nb-editor ${editable ? '' : 'readonly'}`} onMouseDownCapture={touch} onKeyDownCapture={touch}>
       {editable && <Toolbar editor={editor} onImage={() => fileInput.current?.click()} />}
       {editable && (
         <BubbleMenu editor={editor} options={BUBBLE_OPTIONS} shouldShow={bubbleShow}>
@@ -260,6 +305,7 @@ const NoteEditor = forwardRef(function NoteEditor({ content, editable = true, on
         </BubbleMenu>
       )}
       <EditorContent editor={editor} />
+      {editable && <BlockHandle editor={editor} wrap={wrap} />}
       <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden onChange={(e) => { insertImages(editor, [...e.target.files]); e.target.value = ''; }} />
       {suggest && suggest.items.length > 0 && <SuggestPopup s={suggest} onPick={(i) => suggest.command(suggest.items[i])} />}
     </div>
@@ -276,10 +322,12 @@ function SuggestPopup({ s, onPick }) {
     <div className="nb-suggest" style={style} role="listbox" onMouseDown={(e) => e.preventDefault()}>
       {s.key === 'slash' && <div className="nb-suggest-h">Blocks</div>}
       {s.key === 'mention' && <div className="nb-suggest-h">Mention a teammate</div>}
+      {s.key === 'pages' && <div className="nb-suggest-h">Link to a page</div>}
       {s.items.map((it, i) => (
-        <button type="button" key={it.title || it.id} role="option" aria-selected={i === s.index} className={i === s.index ? 'on' : ''} onClick={() => onPick(i)}
+        <button type="button" key={it.id ?? it.title} role="option" aria-selected={i === s.index} className={i === s.index ? 'on' : ''} onClick={() => onPick(i)}
           ref={(el) => i === s.index && el?.scrollIntoView({ block: 'nearest' })}>
           {s.key === 'slash' ? <><span className="nb-sicon">{it.icon}</span><span className="nb-stext"><b>{it.title}</b><small>{it.hint}</small></span></>
+            : s.key === 'pages' ? <><span className="nb-sicon">{it.isNew ? '＋' : it.icon || (it.kind === 'database' ? '🗂️' : '📄')}</span><span className="nb-stext"><b>{it.isNew ? `New page “${it.title}”` : it.title || 'Untitled'}</b>{it.isNew && <small>Make it and link to it</small>}</span></>
             : <><Avatar user={it} size={22} /><span className="nb-stext"><b>{it.name}</b>{it.title && <small>{it.title}</small>}</span></>}
         </button>
       ))}
@@ -407,6 +455,7 @@ function Toolbar({ editor, onImage }) {
 export function toMarkdown(title, doc) {
   const inline = (nodes = []) => nodes.map((n) => {
     if (n.type === 'mention') return `@${n.attrs?.label || ''}`;
+    if (n.type === 'pageLink') return `[[${n.attrs?.title || 'Untitled'}]]`;
     if (n.type === 'hardBreak') return '  \n';
     let t = n.text || '';
     for (const m of n.marks || []) {
@@ -430,6 +479,9 @@ export function toMarkdown(title, doc) {
       case 'callout': return c.map((x, i) => `> ${i === 0 ? `${n.attrs.emoji} ` : ''}${block(x)}`).join('\n');
       case 'codeBlock': return `\`\`\`\n${c.map((x) => x.text).join('')}\n\`\`\``;
       case 'horizontalRule': return '---';
+      case 'tableOfContents': return '';
+      case 'toggle': return c.map((x, i) => (i === 0 ? `▸ ${block(x)}` : block(x, `${indent}  `))).join('\n');
+      case 'columns': return c.map((col) => block(col, indent)).join('\n\n');
       case 'image': return `![${n.attrs?.alt || 'image'}](image)`;
       case 'table': {
         const rows = c.map((r) => `| ${(r.content || []).map((cell) => (cell.content || []).map((x) => inline(x.content)).join(' ')).join(' | ')} |`);
