@@ -27,3 +27,8 @@ test('keyframes and other media queries are left alone', async () => {
   assert.equal(await run('@media (prefers-reduced-motion: reduce) { @keyframes k { from { opacity: 0 } } }'), '@keyframes k { from { opacity: 0 } }');
   assert.equal(await run('@media (min-width: 9px) { .d { x: 1 } }'), '@media (min-width: 9px) { .d { x: 1 } }');
 });
+
+test('nested rules are scoped once, through the rule around them', async () => {
+  const out = await run('@media (prefers-reduced-motion: no-preference) { :root:not([data-simple]) { .x { animation: a 1s } } }');
+  assert.equal(out, ':root:where(:not([data-reduce-motion])):not([data-simple]) { .x { animation: a 1s } }');
+});
