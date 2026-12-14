@@ -104,7 +104,7 @@ test('an admin finds every guide in Help, steps through one, and "Show me" point
   await expect(start).toBeHidden();
 
   await page.getByRole('button', { name: /^Workflows/ }).first().click();
-  await page.getByRole('button', { name: 'New workflow' }).click();
+  await page.getByRole('button', { name: 'Start from scratch' }).click();
   await page.locator('[data-guide-hint="workflows:1"]').first().click();
   const wf = page.getByRole('dialog', { name: 'Workflows, step by step' });
   await expect(wf.getByRole('heading', { name: 'When: what starts it' })).toBeVisible();
