@@ -210,7 +210,7 @@ test('a pressed button answers with a ring of light, and panels glow where the p
   await page.mouse.move(2, 2);
   await page.mouse.up();
   // Once the page is scrolled, its top bar lifts off with a shadow
-  const content = page.locator('.workspace-shell .main > .content');
+  const content = page.locator('.workspace-shell .main .view-enter > .content');
   const topbar = page.locator('.workspace-shell .main > .topbar');
   const resting = await topbar.evaluate((el) => getComputedStyle(el).boxShadow);
   await content.evaluate((el) => { el.scrollTop = 200; });

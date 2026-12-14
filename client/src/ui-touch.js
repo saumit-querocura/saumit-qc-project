@@ -104,7 +104,7 @@ function onMove(e) {
 let scrollFrame = 0;
 function onScroll(e) {
   const page = e.target;
-  if (!(page instanceof Element) || !page.matches('.workspace-shell .main > .content') || scrollFrame) return;
+  if (!(page instanceof Element) || !page.matches('.workspace-shell .main .view-enter > .content') || scrollFrame) return;
   scrollFrame = requestAnimationFrame(() => {
     scrollFrame = 0;
     page.toggleAttribute('data-scrolled', enabled() && page.scrollTop > 4);

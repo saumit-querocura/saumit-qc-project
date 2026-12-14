@@ -28,6 +28,6 @@
 }
 
 .workspace-shell .main > .topbar { transition: box-shadow 240ms var(--ease-out, ease-out); }
-.workspace-shell .main:has(> .content[data-scrolled]) > .topbar { box-shadow: 0 10px 24px -18px rgb(15 23 42 / .45); }
-:root[data-theme="dark"] .workspace-shell .main:has(> .content[data-scrolled]) > .topbar { box-shadow: 0 10px 26px -16px rgb(0 0 0 / .7); }
-@media (forced-colors: active) { .workspace-shell .main:has(> .content[data-scrolled]) > .topbar { box-shadow: none; } }
+.workspace-shell .main:has(.view-enter > .content[data-scrolled]) > .topbar { box-shadow: 0 10px 24px -18px rgb(15 23 42 / .45); }
+:root[data-theme="dark"] .workspace-shell .main:has(.view-enter > .content[data-scrolled]) > .topbar { box-shadow: 0 10px 26px -16px rgb(0 0 0 / .7); }
+@media (forced-colors: active) { .workspace-shell .main:has(.view-enter > .content[data-scrolled]) > .topbar { box-shadow: none; } }
