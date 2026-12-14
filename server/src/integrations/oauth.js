@@ -15,6 +15,19 @@ export const baseUrl = (req) => (process.env.QC_PUBLIC_URL || `${req.protocol}:/
 const sha256b64url = (s) => crypto.createHash('sha256').update(s).digest('base64url');
 const oauthError = (res, code, error, description) => res.status(code).json({ error, error_description: description });
 
+/**
+ * RFC 8707: an app names the server it wants a token for. Tokens from Agram only ever work at Agram, so the named
+ * resource must be this server (its MCP address or its root), reached by its public address or the one in use.
+ */
+export function resourceAllowed(resource, req) {
+  if (resource == null || resource === '') return true;
+  let u;
+  try { u = new URL(String(resource)); } catch { return false; }
+  if (u.hash || u.username || u.password) return false;
+  const origins = new Set([baseUrl(req), `${req.protocol}://${req.get('host')}`].map((x) => { try { return new URL(x).origin; } catch { return null; } }));
+  return origins.has(u.origin) && ['', '/', '/mcp', '/mcp/'].includes(u.pathname);
+}
+
 /** Allowed redirect targets: https anywhere, http only on this computer, and app links (cursor://, vscode://…). */
 export function redirectAllowed(uri) {
   let u;
@@ -95,6 +108,7 @@ export function oauthRouter() {
     }
     const back = (params) => { const u = new URL(redirect); for (const [k, v] of Object.entries(params)) if (v != null) u.searchParams.set(k, v); return res.redirect(u.toString()); };
     if (q.response_type !== 'code') return back({ error: 'unsupported_response_type', state: q.state });
+    if (!resourceAllowed(q.resource, req)) return back({ error: 'invalid_target', error_description: 'Agram tokens are only for this Agram server', state: q.state });
     if (!q.code_challenge || q.code_challenge_method !== 'S256' || !/^[A-Za-z0-9_-]{43,128}$/.test(String(q.code_challenge))) return back({ error: 'invalid_request', error_description: 'PKCE with S256 is required', state: q.state });
     const id = crypto.randomBytes(18).toString('base64url');
     accounts.prepare('DELETE FROM oauth_requests WHERE created_at < ?').run(new Date(Date.now() - REQUEST_TTL).toISOString());
@@ -108,6 +122,7 @@ export function oauthRouter() {
     const b = req.body || {};
     const client = accounts.prepare('SELECT * FROM oauth_clients WHERE client_id = ?').get(String(b.client_id || ''));
     if (!client) return oauthError(res, 401, 'invalid_client', 'Unknown client');
+    if (!resourceAllowed(b.resource, req)) return oauthError(res, 400, 'invalid_target', 'Agram tokens are only for this Agram server');
     if (b.grant_type === 'authorization_code') {
       const row = accounts.prepare('SELECT * FROM oauth_codes WHERE code_hash = ?').get(hashToken(String(b.code || '')));
       accounts.prepare('DELETE FROM oauth_codes WHERE code_hash = ?').run(hashToken(String(b.code || ''))); // single use
