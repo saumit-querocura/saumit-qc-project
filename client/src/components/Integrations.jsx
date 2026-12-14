@@ -356,7 +356,7 @@ function SlashCommandsAdmin() {
     const out = await run(() => api('/integrations/commands', { method: 'POST', body: form }), `/${form.name.replace(/^\//, '')} added`);
     if (out) { setSecret({ name: out.name, value: out.secret }); setAdding(false); setForm({ name: '', app_name: '', url: '', description: '', usage_hint: '', roles: 'all' }); }
   };
-  return <section className="int-manage int-slash" aria-labelledby="int-slash-title">
+  return <section className="int-slash" aria-labelledby="int-slash-title">
     <h2 id="int-slash-title">Slash commands</h2>
     <p className="hint">Everyone types / in a chat to make tasks, polls, reminders and more. Choose who can use each one, and add commands from your own tools.</p>
     {data.usage_7d?.length > 0 && <p className="int-slash-usage">Most used this week: {data.usage_7d.slice(0, 5).map((u) => <span key={u.command} className="chip" data-no-tr>/{u.command} · {u.n}</span>)}</p>}

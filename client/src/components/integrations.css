@@ -145,7 +145,8 @@
 .int-codeblock .btn { position: static; order: -1; justify-self: end; }
 .int-codeblock pre { padding-right: 14px; }
 
-/* Slash commands (admins) */
+/* Slash commands (admins): its own section, kept apart from "Connected" */
+.int-slash h2 { margin: 6px 0 10px; font-size: 18px; }
 .int-slash h3 { margin: 18px 0 8px; font-size: 15px; }
 .int-slash-usage { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
 .int-slash-builtins { max-height: 420px; overflow: auto; }
