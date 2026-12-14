@@ -2,9 +2,11 @@
 // in Agram for them: find and update tasks, catch up on chats, write notebook pages, plan the day. Every tool calls
 // Agram's own API with the person's token, so the assistant has exactly their permissions, the same checks run,
 // teammates see changes live, and each change is recorded in the team's audit log as made through the app.
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
+// The MCP SDK loads on the first assistant request, so it never slows down server start
+let sdk = null;
+const loadSdk = async () => (sdk ||= Promise.all([import('@modelcontextprotocol/sdk/server/mcp.js'), import('@modelcontextprotocol/sdk/server/streamableHttp.js')])
+  .then(([m, t]) => ({ McpServer: m.McpServer, StreamableHTTPServerTransport: t.StreamableHTTPServerTransport })));
 import { verifyApiToken, hasScope } from './tokens.js';
 import { baseUrl } from './oauth.js';
 import { accounts } from '../db.js';
@@ -110,7 +112,7 @@ const RO = { readOnlyHint: true, openWorldHint: false };
 const RW = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 
 /** Build the tool set for one request (write tools only for tokens that may write). */
-export function buildServer({ api, canWrite }) {
+export function buildServer({ api, canWrite, McpServer }) {
   const server = new McpServer({ name: 'agram', version: VERSION, title: 'Agram' }, { instructions: INSTRUCTIONS });
   const tool = (name, description, schema, annotations, run) => server.registerTool(name, { description, inputSchema: schema, annotations }, async (args) => {
     try { return text(await run(args || {})); } catch (e) { return fail(e.message || 'Something went wrong'); }
@@ -275,8 +277,9 @@ export function mountMcp(app) {
     const found = verifyApiToken(token);
     if (!found) return unauthorized(req, res);
     try {
+      const { McpServer, StreamableHTTPServerTransport } = await loadSdk();
       const api = apiClient(req, token, found.account, found.token);
-      const server = buildServer({ api, canWrite: hasScope(found.token, 'write') });
+      const server = buildServer({ api, canWrite: hasScope(found.token, 'write'), McpServer });
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       res.on('close', () => { transport.close(); server.close(); });
       await server.connect(transport);
