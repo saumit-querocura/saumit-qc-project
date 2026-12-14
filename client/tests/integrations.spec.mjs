@@ -35,7 +35,7 @@ test('Integrations & AI: Home invites people in, the gallery sets up a token, Gi
   await expect(page.locator('.int-once code').first()).toHaveText(/^agram_pat_/);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: /^Agram API: 1 token/ })).toBeVisible();
-  await page.getByRole('tab', { name: 'Alerts & code' }).click();
+  await page.getByRole('tab', { name: 'Code & alerts' }).click();
   await page.getByRole('button', { name: /^GitHub: / }).click();
   await page.getByRole('button', { name: 'Create address' }).click();
   await expect(page.locator('.int-once code').first()).toHaveText(/\/hooks\/agram_hook_/);

@@ -15,7 +15,7 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agram-integrations-'));
 // The helpers open the database when loaded: point them at the temporary folder first
 process.env.QC_DATA_DIR = path.join(dataDir, 'helpers');
 fs.mkdirSync(process.env.QC_DATA_DIR, { recursive: true });
-const { privateAddress, destinationProblem, incomingText, githubText } = await import('../src/integrations/webhooks.js');
+const { privateAddress, destinationProblem, incomingText, githubText, gitlabText } = await import('../src/integrations/webhooks.js');
 const { markdownToDoc, docToMarkdown } = await import('../src/integrations/mcp.js');
 const { redirectAllowed } = await import('../src/integrations/oauth.js');
 let server;
@@ -73,6 +73,10 @@ test('incoming messages understand Slack, Discord, plain text and GitHub', () =>
   assert.match(githubText('pull_request', { action: 'closed', pull_request: { number: 7, title: 'Fix', merged: true, html_url: 'u' }, repository: { full_name: 'a/b' }, sender: { login: 'z' } }), /merged pull request #7/);
   assert.equal(githubText('pull_request', { action: 'labeled', pull_request: {} }), null);
   assert.equal(githubText('workflow_run', { action: 'completed', workflow_run: { conclusion: 'success' } }), null);
+  assert.match(gitlabText('Merge Request Hook', { user: { name: 'Ravi' }, project: { path_with_namespace: 'kite/app' }, object_attributes: { iid: 9, title: 'Faster sync', action: 'merge', url: 'u' } }), /Ravi merged merge request !9 in kite\/app: Faster sync/);
+  assert.match(gitlabText('Pipeline Hook', { project: { path_with_namespace: 'kite/app', web_url: 'https://gitlab.com/kite/app' }, object_attributes: { id: 77, status: 'failed', ref: 'main' } }), /Pipeline #77 failed on main/);
+  assert.equal(gitlabText('Pipeline Hook', { object_attributes: { status: 'success' } }), null);
+  assert.equal(incomingText({ message: 'TypeError in checkout', url: 'https://sentry.io/i/1', project_name: 'web' }), 'web: TypeError in checkout\nhttps://sentry.io/i/1');
 });
 
 test('personal tokens: read-only by default, write when asked, never security or admin routes', async () => {
@@ -222,11 +226,17 @@ test('incoming webhooks post into a chat; GitHub signatures are checked', async 
   const gp = new URL(gh.url).pathname;
   assert.equal((await req('POST', gp, { body, headers: { 'Content-Type': 'application/json', 'X-GitHub-Event': 'pull_request', 'X-Hub-Signature-256': 'sha256=00' } })).status, 401);
   assert.equal((await req('POST', gp, { body, headers: { 'Content-Type': 'application/json', 'X-GitHub-Event': 'pull_request', 'X-Hub-Signature-256': sig } })).status, 200);
+  const gl = (await req('POST', '/api/integrations/incoming', { body: { conversation_id: s.conv, name: 'GitLab', kind: 'gitlab' }, headers: auth(s.session, s.team) })).data;
+  const glBody = JSON.stringify({ object_kind: 'issue', user: { name: 'Ravi' }, project: { path_with_namespace: 'kite/app' }, object_attributes: { iid: 3, title: 'Login loop', action: 'open', url: 'https://gitlab.com/kite/app/-/issues/3' } });
+  const glp = new URL(gl.url).pathname;
+  assert.equal((await req('POST', glp, { body: glBody, headers: { 'Content-Type': 'application/json', 'X-Gitlab-Event': 'Issue Hook', 'X-Gitlab-Token': 'wrong' } })).status, 401);
+  assert.equal((await req('POST', glp, { body: glBody, headers: { 'Content-Type': 'application/json', 'X-Gitlab-Event': 'Issue Hook', 'X-Gitlab-Token': gl.secret } })).status, 200);
   const msgs = (await req('GET', `/api/conversations/${s.conv}/messages`, { headers: auth(s.session, s.team) })).data;
   const bodies = (Array.isArray(msgs) ? msgs : msgs.messages).map((m) => m.body);
   assert.ok(bodies.includes('Backup finished'));
   assert.ok(bodies.some((x) => x.startsWith('Site is down') && x.includes('HTTP 503')));
   assert.ok(bodies.some((x) => x.includes('opened pull request #42 in x/y')));
+  assert.ok(bodies.some((x) => x.includes('Ravi opened issue #3 in kite/app: Login loop')));
 });
 
 test('calendar feed lists your dated tasks in team time and can be turned off', async () => {

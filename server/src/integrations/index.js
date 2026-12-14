@@ -191,10 +191,10 @@ export function mountTeamRoutes(app) {
     if (!member) return bad(res, 'Choose a chat you are in', 403);
     const name = String(req.body?.name || '').trim().slice(0, 60);
     if (!name) return bad(res, 'Give it a name, such as GitHub or Uptime alerts');
-    const kind = req.body?.kind === 'github' ? 'github' : 'generic';
+    const kind = ['github', 'gitlab'].includes(req.body?.kind) ? req.body.kind : 'generic';
     if (accounts.prepare('SELECT COUNT(*) n FROM incoming_hooks WHERE team_id = ? AND revoked_at IS NULL').get(currentTeamId()).n >= 100) return bad(res, 'A team can have up to 100 incoming webhooks');
     const token = 'agram_hook_' + crypto.randomBytes(30).toString('base64url');
-    const signing = kind === 'github' ? crypto.randomBytes(24).toString('hex') : null;
+    const signing = kind === 'generic' ? null : crypto.randomBytes(24).toString('hex');
     accounts.prepare('INSERT INTO incoming_hooks (team_id, conversation_id, name, kind, token_hash, hint, signing_secret, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(currentTeamId(), convId, name, kind, hashToken(token), token.slice(-4), signing, req.user.id, now());
     res.status(201).json({ url: `${baseUrl(req)}/hooks/${token}`, ...(signing ? { secret: signing } : {}) });

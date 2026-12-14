@@ -46,7 +46,7 @@ accounts.exec(`
     team_id INTEGER NOT NULL,
     conversation_id INTEGER NOT NULL,
     name TEXT NOT NULL,
-    kind TEXT NOT NULL DEFAULT 'generic' CHECK(kind IN ('generic','github')),
+    kind TEXT NOT NULL DEFAULT 'generic' CHECK(kind IN ('generic','github','gitlab')),
     token_hash TEXT NOT NULL UNIQUE,
     hint TEXT NOT NULL DEFAULT '',
     signing_secret TEXT,
@@ -188,7 +188,8 @@ export function incomingText(body, raw = '') {
     if (line) parts.push(line);
     for (const f of Array.isArray(a?.fields) ? a.fields : []) if (f?.title || f?.name) parts.push(`${f.title || f.name}: ${f.value}`);
   }
-  if (!parts.length && body.message) parts.push(String(body.message));
+  // Sentry's and other simple alert webhooks: { message, url, project_name }
+  if (!parts.length && body.message) parts.push([body.project_name ? `${body.project_name}: ${body.message}` : String(body.message), body.url].filter(Boolean).join('\n'));
   // Slack links look like <https://x|label>: keep the label and the address readable
   return parts.join('\n\n').replace(/<(https?:\/\/[^|>]+)\|([^>]+)>/g, '$2 ($1)').replace(/<(https?:\/\/[^>]+)>/g, '$1').trim();
 }
@@ -226,6 +227,32 @@ export function githubText(event, p) {
   }
 }
 
+/** A short chat line for GitLab events (X-Gitlab-Event). */
+export function gitlabText(event, p) {
+  const repo = p?.project?.path_with_namespace || p?.project?.name || 'a project';
+  const who = p?.user?.name || p?.user_name || 'Someone';
+  const o = p?.object_attributes || {};
+  switch (event) {
+    case 'Push Hook': {
+      const n = p.total_commits_count ?? (p.commits || []).length, branch = String(p.ref || '').replace('refs/heads/', '');
+      if (!n) return null;
+      return `${who} pushed ${n} commit${n === 1 ? '' : 's'} to ${repo} (${branch})\n` + (p.commits || []).slice(0, 5).map((c) => `• ${String(c.title || c.message).split('\n')[0].slice(0, 120)}`).join('\n');
+    }
+    case 'Merge Request Hook': {
+      const action = { open: 'opened', close: 'closed', reopen: 'reopened', merge: 'merged', approved: 'approved' }[o.action];
+      return action ? `${who} ${action} merge request !${o.iid} in ${repo}: ${o.title}\n${o.url || ''}` : null;
+    }
+    case 'Issue Hook': {
+      const action = { open: 'opened', close: 'closed', reopen: 'reopened' }[o.action];
+      return action ? `${who} ${action} issue #${o.iid} in ${repo}: ${o.title}\n${o.url || ''}` : null;
+    }
+    case 'Note Hook': return `${who} commented in ${repo}: ${String(o.note || '').slice(0, 300)}\n${o.url || ''}`;
+    case 'Pipeline Hook': return o.status === 'failed' ? `Pipeline #${o.id} failed on ${o.ref} in ${repo}\n${p?.project?.web_url ? `${p.project.web_url}/-/pipelines/${o.id}` : ''}` : null;
+    case 'Release Hook': return p.action === 'create' ? `${who} released ${p.name || p.tag} in ${repo}\n${p.url || ''}` : null;
+    default: return null;
+  }
+}
+
 export function findIncoming(token) {
   if (!/^agram_hook_[A-Za-z0-9_-]{30,}$/.test(String(token || ''))) return null;
   return accounts.prepare('SELECT * FROM incoming_hooks WHERE token_hash = ? AND revoked_at IS NULL').get(hashToken(token)) || null;
@@ -253,6 +280,11 @@ export function incomingHandler({ inTeam, postAppMessage }) {
     if (hook.kind === 'github') {
       if (!verifyGithub(hook.signing_secret, raw, req.headers['x-hub-signature-256'])) return res.status(401).json({ ok: false, error: 'Signature does not match' });
       text = githubText(String(req.headers['x-github-event'] || ''), req.body);
+      if (!text) return res.json({ ok: true, skipped: true });
+    } else if (hook.kind === 'gitlab') {
+      const got = String(req.headers['x-gitlab-token'] || '');
+      if (!hook.signing_secret || got.length !== hook.signing_secret.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(hook.signing_secret))) return res.status(401).json({ ok: false, error: 'Secret token does not match' });
+      text = gitlabText(String(req.headers['x-gitlab-event'] || ''), req.body);
       if (!text) return res.json({ ok: true, skipped: true });
     } else {
       text = incomingText(req.body, raw);

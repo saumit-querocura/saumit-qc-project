@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, getServerUrl } from '../api.js';
 import { useStore } from '../store.jsx';
 import { Icon } from './ui.jsx';
+import { BRANDS } from './brandIcons.js';
 import './integrations.css';
 
 const EVENTS = ['task.created', 'task.updated', 'task.deleted', 'comment.created', 'event.created', 'event.updated', 'event.deleted', 'project.updated', 'project.deleted'];
@@ -23,26 +24,54 @@ export const PROMPTS = [
   'Draft a project brief page for the website relaunch.',
 ];
 
-const CATEGORIES = [['all', 'All'], ['ai', 'AI assistants'], ['automation', 'Automation'], ['alerts', 'Alerts & code'], ['calendar', 'Calendars'], ['developer', 'Developers']];
+const CATEGORIES = [['all', 'All'], ['ai', 'AI assistants'], ['automation', 'Automation'], ['alerts', 'Code & alerts'], ['forms', 'Forms & sheets'], ['calendar', 'Calendars'], ['developer', 'Developers']];
 
-// Each connector: a tile colour and short mark (not a logo), what it does, and which setup it uses.
+// Each connector: its brand mark (from Simple Icons, when the brand allows it) or a lettered tile, what it does,
+// and which setup it uses. `how` gives tool-specific steps for chat webhooks.
 const CONNECTORS = [
-  { id: 'claude', name: 'Claude', cat: 'ai', color: '#d97757', mark: 'C', setup: 'mcp', blurb: 'Plan your day, update tasks and write notes from a chat with Claude.' },
+  { id: 'claude', name: 'Claude', cat: 'ai', brand: 'claude', setup: 'mcp', blurb: 'Plan your day, update tasks and write notes from a chat with Claude.' },
   { id: 'chatgpt', name: 'ChatGPT', cat: 'ai', color: '#10a37f', mark: 'G', setup: 'mcp', blurb: 'Let ChatGPT find your work and act on it with your permissions.' },
-  { id: 'claude-code', name: 'Claude Code', cat: 'ai', color: '#2b2a27', mark: '>_', setup: 'mcp', blurb: 'Create tasks and update progress right from your terminal.' },
-  { id: 'cursor', name: 'Cursor', cat: 'ai', color: '#16161a', mark: 'Cu', setup: 'mcp', blurb: 'Link code changes to tasks and post updates while you build.' },
+  { id: 'claude-code', name: 'Claude Code', cat: 'ai', brand: 'anthropic', setup: 'mcp', blurb: 'Create tasks and update progress right from your terminal.' },
+  { id: 'gemini', name: 'Gemini CLI', cat: 'ai', brand: 'googlegemini', setup: 'mcp', blurb: 'Google’s Gemini in your terminal, working with your Agram tasks.' },
+  { id: 'cursor', name: 'Cursor', cat: 'ai', brand: 'cursor', setup: 'mcp', blurb: 'Link code changes to tasks and post updates while you build.' },
   { id: 'vscode', name: 'VS Code', cat: 'ai', color: '#0a64b8', mark: 'VS', setup: 'mcp', blurb: 'Use Agram from Copilot agent mode and other VS Code assistants.' },
+  { id: 'copilot', name: 'GitHub Copilot', cat: 'ai', brand: 'githubcopilot', setup: 'mcp', blurb: 'Copilot agent mode can read and update your tasks as it works.' },
+  { id: 'windsurf', name: 'Windsurf', cat: 'ai', brand: 'windsurf', setup: 'mcp', blurb: 'Cascade picks up the task, then reports back in Agram.' },
+  { id: 'zed', name: 'Zed', cat: 'ai', brand: 'zedindustries', setup: 'mcp', blurb: 'Zed’s agent panel with your team’s tasks and notes in reach.' },
+  { id: 'jetbrains', name: 'JetBrains AI', cat: 'ai', brand: 'jetbrains', setup: 'mcp', blurb: 'AI Assistant in IntelliJ, PyCharm and friends, connected to Agram.' },
+  { id: 'mistral', name: 'Le Chat', cat: 'ai', brand: 'mistralai', setup: 'mcp', blurb: 'Mistral’s Le Chat with Agram as a custom connector.' },
+  { id: 'raycast', name: 'Raycast', cat: 'ai', brand: 'raycast', setup: 'mcp', blurb: 'Ask Raycast AI about your work from anywhere on your Mac.' },
   { id: 'mcp', name: 'Any MCP app', cat: 'ai', color: '#7c3aed', mark: 'MCP', setup: 'mcp', blurb: 'Any assistant that supports remote MCP servers with sign-in.' },
-  { id: 'zapier', name: 'Zapier', cat: 'automation', color: '#ff4f00', mark: 'Z', setup: 'webhook', blurb: 'Start Zaps when tasks change; create tasks from 7,000+ apps.' },
-  { id: 'make', name: 'Make', cat: 'automation', color: '#6d00cc', mark: 'M', setup: 'webhook', blurb: 'Build visual scenarios that react to your team’s work.' },
-  { id: 'n8n', name: 'n8n', cat: 'automation', color: '#ea4b71', mark: 'n8n', setup: 'webhook', blurb: 'Self-hosted workflows with Agram events and the API.' },
-  { id: 'github', name: 'GitHub', cat: 'alerts', color: '#24292f', mark: 'GH', setup: 'github', blurb: 'Pull requests, pushes, issues, releases and failed builds in a chat.' },
-  { id: 'alerts', name: 'Alerts & bots', cat: 'alerts', color: '#d97706', mark: '!', setup: 'incoming', blurb: 'Uptime monitors, error trackers, forms and bots, posted into a chat.' },
-  { id: 'slack-hooks', name: 'From Slack webhooks', cat: 'alerts', color: '#4a154b', mark: '#', setup: 'incoming', blurb: 'Tools that post to Slack work here too: paste the Agram address.' },
-  { id: 'google', name: 'Google Calendar', cat: 'calendar', color: '#1a73e8', mark: '31', setup: 'calendar', blurb: 'Your deadlines and events next to the rest of your day.' },
+  { id: 'zapier', name: 'Zapier', cat: 'automation', brand: 'zapier', setup: 'webhook', blurb: 'Start Zaps when tasks change; create tasks from 7,000+ apps.' },
+  { id: 'make', name: 'Make', cat: 'automation', brand: 'make', setup: 'webhook', blurb: 'Build visual scenarios that react to your team’s work.' },
+  { id: 'n8n', name: 'n8n', cat: 'automation', brand: 'n8n', setup: 'webhook', blurb: 'Self-hosted workflows with Agram events and the API.' },
+  { id: 'ifttt', name: 'IFTTT', cat: 'automation', brand: 'ifttt', setup: 'incoming', blurb: 'Applets that post into a chat: weather, smart home, RSS and more.',
+    how: <ol><li>Create an Applet. For <b>Then</b>, choose <b>Webhooks → Make a web request</b>.</li><li>URL: the address above · Method: <b>POST</b> · Content type: <b>application/json</b>.</li><li>Body: <code>{'{"text": "{{EventName}}: {{Value1}}"}'}</code> (use the ingredients you like).</li></ol> },
+  { id: 'github', name: 'GitHub', cat: 'alerts', brand: 'github', setup: 'github', blurb: 'Pull requests, pushes, issues, releases and failed builds in a chat.' },
+  { id: 'gitlab', name: 'GitLab', cat: 'alerts', brand: 'gitlab', setup: 'gitlab', blurb: 'Merge requests, pushes, issues, releases and failed pipelines in a chat.' },
+  { id: 'grafana', name: 'Grafana', cat: 'alerts', brand: 'grafana', setup: 'incoming', blurb: 'Alerts from your dashboards, straight into the team chat.',
+    how: <ol><li>In Grafana, open <b>Alerting → Contact points → Add contact point</b>.</li><li>Choose the <b>Slack</b> integration and paste the address above as <b>Webhook URL</b>.</li><li>Use <b>Test</b>, then add the contact point to a notification policy.</li></ol> },
+  { id: 'sentry', name: 'Sentry', cat: 'alerts', brand: 'sentry', setup: 'incoming', blurb: 'New errors and regressions where your team can pick them up.',
+    how: <ol><li>In Sentry, open your project’s <b>Settings → Legacy integrations → WebHooks</b>.</li><li>Paste the address above and save.</li><li>Create an alert rule with the action <b>Send a notification via WebHooks</b>.</li></ol> },
+  { id: 'datadog', name: 'Datadog', cat: 'alerts', brand: 'datadog', setup: 'incoming', blurb: 'Monitors and incidents posted to the people who fix them.',
+    how: <ol><li>In Datadog, open <b>Integrations → Webhooks</b> and add a webhook named <b>agram</b> with the address above.</li><li>Set the payload to <code>{'{"text": "$EVENT_TITLE $LINK"}'}</code>.</li><li>Mention <code>@webhook-agram</code> in a monitor’s message.</li></ol> },
+  { id: 'netlify', name: 'Netlify', cat: 'alerts', brand: 'netlify', setup: 'incoming', blurb: 'Deploy started, succeeded or failed, in the project chat.',
+    how: <ol><li>In Netlify, open <b>Project configuration → Notifications → Slack integration</b>.</li><li>Choose the deploy events and paste the address above as the <b>Slack incoming webhook URL</b>.</li></ol> },
+  { id: 'jenkins', name: 'Jenkins', cat: 'alerts', brand: 'jenkins', setup: 'incoming', blurb: 'Build results from your pipelines, posted to the team.',
+    how: <><ol><li>Install the <b>HTTP Request</b> plugin, then add a step at the end of your pipeline:</li></ol><CodeBlock value={`httpRequest url: env.AGRAM_WEBHOOK, httpMode: 'POST', contentType: 'APPLICATION_JSON',\n  requestBody: '{"text": "' + env.JOB_NAME + ' #' + env.BUILD_NUMBER + ': ' + currentBuild.currentResult + ' ' + env.BUILD_URL + '"}'`} /><p className="hint">Keep the address above in a Jenkins credential and expose it as AGRAM_WEBHOOK.</p></> },
+  { id: 'discord-style', name: 'Discord-style webhooks', cat: 'alerts', brand: 'discord', setup: 'incoming', blurb: 'Tools that post to a Discord webhook can post here instead.',
+    how: <ol><li>Wherever your tool asks for a <b>Discord webhook URL</b>, paste the address above.</li><li>Agram reads <code>content</code> and embeds, and shows them as one message.</li></ol> },
+  { id: 'slack-hooks', name: 'Slack-style webhooks', cat: 'alerts', color: '#4a154b', mark: '#', setup: 'incoming', blurb: 'Tools that post to Slack work here too: paste the Agram address.',
+    how: <ol><li>Wherever your tool asks for a <b>Slack incoming webhook URL</b>, paste the address above.</li><li>Agram reads <code>text</code>, blocks and attachments, and keeps links readable.</li></ol> },
+  { id: 'alerts', name: 'Uptime & other alerts', cat: 'alerts', color: '#d97706', mark: '!', setup: 'incoming', blurb: 'Uptime monitors, status pages, bots and anything that can POST JSON or text.' },
+  { id: 'googleforms', name: 'Google Forms', cat: 'forms', brand: 'googleforms', setup: 'incoming', blurb: 'Every new form response posted to a chat, ready to act on.', script: 'forms' },
+  { id: 'googlesheets', name: 'Google Sheets', cat: 'forms', brand: 'googlesheets', setup: 'token', blurb: 'Pull your team’s tasks into a sheet for reports and charts.', script: 'sheets' },
+  { id: 'google', name: 'Google Calendar', cat: 'calendar', brand: 'googlecalendar', setup: 'calendar', blurb: 'Your deadlines and events next to the rest of your day.' },
   { id: 'outlook', name: 'Outlook', cat: 'calendar', color: '#0f6cbd', mark: 'O', setup: 'calendar', blurb: 'Subscribe in Outlook on the web or the desktop app.' },
-  { id: 'apple', name: 'Apple Calendar', cat: 'calendar', color: '#ff3b30', mark: '◷', setup: 'calendar', blurb: 'On your iPhone, iPad and Mac, always up to date.' },
+  { id: 'apple', name: 'Apple Calendar', cat: 'calendar', brand: 'apple', setup: 'calendar', blurb: 'On your iPhone, iPad and Mac, always up to date.' },
   { id: 'api', name: 'Agram API', cat: 'developer', color: '#0b2240', mark: '{ }', setup: 'token', blurb: 'Personal tokens and a documented REST API for your own tools.' },
+  { id: 'postman', name: 'Postman', cat: 'developer', brand: 'postman', setup: 'token', blurb: 'Import the Agram API and try every request in a minute.', script: 'postman' },
+  { id: 'openapi', name: 'OpenAPI & SDKs', cat: 'developer', brand: 'swagger', setup: 'token', blurb: 'Generate a client in any language from the OpenAPI description.', script: 'openapi' },
   { id: 'webhooks', name: 'Custom webhooks', cat: 'developer', color: '#334155', mark: '↗', setup: 'webhook', blurb: 'Signed events sent to any address you choose.' },
 ];
 
@@ -52,6 +81,13 @@ const MCP_STEPS = {
   'claude-code': (url) => <><ol><li>Run this in your terminal:</li></ol><CodeLine value={`claude mcp add --transport http agram ${url}`} /><ol start={2}><li>In Claude Code, type <code>/mcp</code>, choose <b>agram</b> and sign in.</li></ol></>,
   cursor: (url) => { const json = JSON.stringify({ mcpServers: { agram: { url } } }, null, 2); return <><ol><li>Open <b>Cursor Settings → MCP</b> and add a new server, or put this in <code>~/.cursor/mcp.json</code>:</li></ol><CodeBlock value={json} /><ol start={2}><li>Cursor asks you to sign in: approve in Agram.</li></ol></>; },
   vscode: (url) => { const json = JSON.stringify({ servers: { agram: { type: 'http', url } } }, null, 2); return <><ol><li>Run <b>MCP: Add Server</b> from the command palette and choose <b>HTTP</b>, or add this to <code>.vscode/mcp.json</code>:</li></ol><CodeBlock value={json} /><ol start={2}><li>Start the server and sign in when asked.</li></ol></>; },
+  copilot: (url) => { const json = JSON.stringify({ servers: { agram: { type: 'http', url } } }, null, 2); return <><ol><li>In VS Code, add Agram to <code>.vscode/mcp.json</code> (or <b>MCP: Add Server → HTTP</b>):</li></ol><CodeBlock value={json} /><ol start={2}><li>Open Copilot Chat in <b>Agent</b> mode, start the server and sign in.</li></ol></>; },
+  gemini: (url) => { const json = JSON.stringify({ mcpServers: { agram: { httpUrl: url } } }, null, 2); return <><ol><li>Add Agram to <code>~/.gemini/settings.json</code>:</li></ol><CodeBlock value={json} /><ol start={2}><li>Start <code>gemini</code> and run <code>/mcp auth agram</code> to sign in.</li></ol></>; },
+  windsurf: (url) => { const json = JSON.stringify({ mcpServers: { agram: { serverUrl: url } } }, null, 2); return <><ol><li>Open <b>Windsurf Settings → Cascade → MCP servers → View raw config</b> and add:</li></ol><CodeBlock value={json} /><ol start={2}><li>Refresh the servers and sign in when asked.</li></ol></>; },
+  zed: (url) => { const json = JSON.stringify({ context_servers: { agram: { url } } }, null, 2); return <><ol><li>Open Zed’s <b>Agent Panel → Settings → Add custom server</b>, or add to <code>settings.json</code>:</li></ol><CodeBlock value={json} /><ol start={2}><li>Sign in when Zed asks.</li></ol></>; },
+  jetbrains: (url) => <ol><li>In your JetBrains IDE, open <b>Settings → Tools → AI Assistant → Model Context Protocol (MCP)</b>.</li><li>Add a server with the address <code data-no-tr>{url}</code> (HTTP).</li><li>Sign in when asked, then use it from the AI Assistant chat.</li></ol>,
+  mistral: (url) => <ol><li>In Le Chat, open <b>Intelligence → Connectors → Add connector → Custom MCP connector</b>.</li><li>Name it <b>Agram</b> and paste <code data-no-tr>{url}</code>.</li><li>Choose <b>Connect</b> and approve in Agram.</li></ol>,
+  raycast: (url) => <ol><li>In Raycast, run <b>Install Server</b> (MCP) and choose <b>HTTP</b>.</li><li>Name it <b>Agram</b> and paste <code data-no-tr>{url}</code>.</li><li>Mention <b>@agram</b> in Raycast AI and sign in the first time.</li></ol>,
   mcp: (url) => <ol><li>Add a remote MCP server with the address <code data-no-tr>{url}</code>.</li><li>Choose OAuth sign-in. Agram supports dynamic client registration and PKCE.</li><li>Apps that only take a token can use a personal API token in an <code>Authorization: Bearer</code> header.</li></ol>,
 };
 const WEBHOOK_STEPS = {
@@ -75,7 +111,16 @@ function CodeBlock({ value }) { return <div className="int-codeblock"><pre data-
 function ShowOnce({ title, value, note, children }) {
   return <div className="int-once" role="status"><b>{title}</b><CodeLine value={value} />{children}<span className="hint">{note || 'Copy it now: for your security it isn’t shown again.'}</span></div>;
 }
-const Tile = ({ c, size = 44 }) => <span className="int-tile" style={{ '--tile': c.color, width: size, height: size }} aria-hidden="true">{c.mark}</span>;
+// Light brand colours get a dark mark, the rest a white one
+const brandOf = (c) => (c.brand ? BRANDS[c.brand] : null);
+const colorOf = (c) => (brandOf(c) ? `#${brandOf(c).hex}` : c.color);
+const isLight = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 170; };
+const Tile = ({ c, size = 44 }) => {
+  const b = brandOf(c), color = colorOf(c);
+  return <span className={`int-tile ${b ? 'has-logo' : ''}`} style={{ '--tile': color, '--ink-on-tile': isLight(color) ? '#16161a' : '#fff', width: size, height: size }} aria-hidden="true">
+    {b ? <svg viewBox="0 0 24 24" width={Math.round(size * 0.52)} height={Math.round(size * 0.52)}><path d={b.path} fill="currentColor" /></svg> : c.mark}
+  </span>;
+};
 
 /** All integration data for the current team, loaded once and refreshed after changes. */
 function useIntegrations() {
@@ -106,8 +151,8 @@ function statusOf(c, s, isAdmin) {
     return match ? { on: true, text: 'Connected' } : null;
   }
   if (c.setup === 'calendar') return s.calendar?.active ? { on: true, text: 'Link on' } : null;
-  if (c.setup === 'github') return s.incoming.some((h) => h.kind === 'github') ? { on: true, text: 'Connected' } : null;
-  if (c.setup === 'incoming') { const n = s.incoming.filter((h) => h.kind === 'generic').length; return n ? { on: true, text: `${n} address${n === 1 ? '' : 'es'}` } : null; }
+  if (c.setup === 'github' || c.setup === 'gitlab') return s.incoming.some((h) => h.kind === c.setup) ? { on: true, text: 'Connected' } : null;
+  if (c.setup === 'incoming') { const n = s.incoming.filter((h) => h.kind === 'generic' && h.name.toLowerCase() === c.name.toLowerCase()).length; return n ? { on: true, text: `${n} address${n === 1 ? '' : 'es'}` } : null; }
   if (c.setup === 'webhook') { if (!isAdmin) return { on: false, text: 'Admins' }; const n = s.webhooks.length; return n ? { on: true, text: `${n} webhook${n === 1 ? '' : 's'}` } : null; }
   if (c.setup === 'token') { const n = s.tokens.personal.length; return n ? { on: true, text: `${n} token${n === 1 ? '' : 's'}` } : null; }
   return null;
@@ -156,22 +201,37 @@ function SetupPanel({ connector: c, state, reload, onClose }) {
       </form>
       {made && <button type="button" className="btn" disabled={busy} onClick={() => run(async () => { const r = await api(`/integrations/webhooks/${made.id}/test`, { method: 'POST' }); toast?.(r.ok ? `Test delivered to ${c.name}` : `Test failed: ${r.error || r.status}`, r.ok ? 'info' : 'error'); reload(); })}>Send test</button>}
     </>;
-  } else if (c.setup === 'incoming' || c.setup === 'github') {
-    const github = c.setup === 'github';
+  } else if (c.setup === 'incoming' || c.setup === 'github' || c.setup === 'gitlab') {
+    const code = c.setup === 'incoming' ? null : c.setup; // 'github' | 'gitlab'
+    const lead = code ? `Your team sees ${code === 'github' ? 'pull requests' : 'merge requests'}, pushes, issues, releases and failed ${code === 'github' ? 'builds' : 'pipelines'} in the chat where you already talk about the code.`
+      : `${c.blurb} Messages arrive in the chat you choose, marked with the name you give it.`;
+    const codeSteps = code === 'github'
+      ? <ol><li>In GitHub, open the repository’s (or organisation’s) <b>Settings → Webhooks → Add webhook</b>.</li><li>Paste the address, set <b>Content type</b> to <b>application/json</b> and paste the secret.</li><li>Choose <b>Send me everything</b> or pick events, then <b>Add webhook</b>. GitHub sends a ping that appears in the chat.</li></ol>
+      : <ol><li>In GitLab, open the project’s <b>Settings → Webhooks → Add new webhook</b>.</li><li>Paste the address and put the secret in <b>Secret token</b>.</li><li>Tick <b>Push</b>, <b>Merge request</b>, <b>Issues</b>, <b>Comments</b>, <b>Pipeline</b> and <b>Releases</b> events, then <b>Add webhook</b> and <b>Test</b>.</li></ol>;
+    const formsScript = made && c.script === 'forms' ? `// Extensions → Apps Script in your form. Run once to authorise, then add a trigger:
+// Triggers → Add trigger → onFormSubmit → From form → On form submit
+function onFormSubmit(e) {
+  const lines = e.response.getItemResponses().map((r) => r.getItem().getTitle() + ': ' + r.getResponse());
+  UrlFetchApp.fetch('${made.url}', {
+    method: 'post', contentType: 'application/json',
+    payload: JSON.stringify({ text: 'New response to ' + FormApp.getActiveForm().getTitle() + '\\n' + lines.join('\\n') }),
+  });
+}` : null;
+    const genericSteps = c.how || <ol><li>Create the address here.</li><li>In your tool, choose a Slack, Discord or custom webhook and paste it.</li><li>Messages arrive in the chat, marked with the name you chose. JSON with <code>text</code>, or plain text, works.</li></ol>;
     body = <>
-      <p className="int-lead">{github ? 'Your team sees pull requests, pushes, issues, releases and failed builds in the chat where you already talk about the code.' : 'Anything that can post to a Slack or Discord webhook can post into an Agram chat: monitoring, error tracking, forms, CRMs and bots.'}</p>
+      <p className="int-lead">{lead}</p>
       {made ? <ShowOnce title="Your webhook address" value={made.url} note="Keep it private: anyone with the address can post into the chat.">
-        {made.secret && <><span>Secret for GitHub:</span><CodeLine value={made.secret} /></>}
-        {github ? <div className="int-steps"><ol><li>In GitHub, open the repository’s <b>Settings → Webhooks → Add webhook</b>.</li><li>Paste the address, set <b>Content type</b> to <b>application/json</b> and paste the secret.</li><li>Choose <b>Send me everything</b> or pick events, then <b>Add webhook</b>. GitHub sends a ping that appears in the chat.</li></ol></div>
-          : <div className="int-actions"><button type="button" className="btn sm" disabled={busy} onClick={() => run(async () => { const r = await fetch(made.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: `Hello from ${made.name}. This webhook works.` }) }); if (!r.ok) throw new Error('The test message could not be posted'); toast?.('Test message posted'); })}>Post a test message</button></div>}
-      </ShowOnce> : <form className="int-form" onSubmit={(e) => { e.preventDefault(); run(async () => { const name = form.name || (github ? 'GitHub' : 'Alerts'); const r = await api('/integrations/incoming', { method: 'POST', body: { name, conversation_id: Number(form.chat || defaultChat), kind: github ? 'github' : 'generic' } }); setMade({ ...r, name }); reload(); }); }}>
-        <label className="field">Name<input className="input" maxLength={60} placeholder={github ? 'GitHub' : 'e.g. Uptime alerts'} value={form.name || ''} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+        {made.secret && <><span>{code === 'gitlab' ? 'Secret token' : 'Secret'} for {c.name}:</span><CodeLine value={made.secret} /></>}
+        {!code && !c.script && <div className="int-actions"><button type="button" className="btn sm" disabled={busy} onClick={() => run(async () => { const r = await fetch(made.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: `Hello from ${made.name}. This webhook works.` }) }); if (!r.ok) throw new Error('The test message could not be posted'); toast?.('Test message posted'); })}>Post a test message</button></div>}
+      </ShowOnce> : <form className="int-form" onSubmit={(e) => { e.preventDefault(); run(async () => { const name = form.name || c.name; const r = await api('/integrations/incoming', { method: 'POST', body: { name, conversation_id: Number(form.chat || defaultChat), kind: code || 'generic' } }); setMade({ ...r, name }); reload(); }); }}>
+        <label className="field">Name<input className="input" maxLength={60} placeholder={c.name} value={form.name || ''} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
         <label className="field">Post into<select className="input" required value={form.chat || defaultChat} onChange={(e) => setForm({ ...form, chat: e.target.value })} data-no-tr>
           {state.chats.map((ch) => <option key={ch.id} value={ch.id}>{ch.name || ch.title || 'Everyone'}</option>)}
         </select></label>
         <button className="btn primary" disabled={busy || !state.chats.length}>Create address</button>
       </form>}
-      {!github && !made && <div className="int-steps"><ol><li>Create the address here.</li><li>In your tool, choose a Slack, Discord or custom webhook and paste it.</li><li>Messages arrive in the chat, marked with the name you chose.</li></ol></div>}
+      {formsScript ? <><h4>Add this script to your form</h4><CodeBlock value={formsScript} /></> : c.script === 'forms' ? <div className="int-steps"><ol><li>Create the address here.</li><li>We’ll give you a short Apps Script to paste into your form; it posts each new response.</li></ol></div> : null}
+      {!formsScript && c.script !== 'forms' && <><h4>{made ? 'Now, in ' + c.name : 'How it works'}</h4><div className="int-steps">{code ? codeSteps : genericSteps}</div></>}
     </>;
   } else if (c.setup === 'calendar') {
     const link = made?.url;
@@ -203,14 +263,28 @@ function SetupPanel({ connector: c, state, reload, onClose }) {
         <label className="field">Expires<select className="input" value={form.days || '90'} onChange={(e) => setForm({ ...form, days: e.target.value })}><option value="30">In 30 days</option><option value="90">In 90 days</option><option value="365">In a year</option><option value="never">Never</option></select></label>
         <button className="btn primary" disabled={busy}>Create token</button>
       </form>
-      <h4>Try it</h4>
-      <CodeBlock value={example} />
+      <h4>{c.script === 'sheets' ? 'Add this to your sheet' : c.script === 'postman' ? 'In Postman' : c.script === 'openapi' ? 'Generate a client' : 'Try it'}</h4>
+      {c.script === 'sheets' ? <><div className="int-steps"><ol><li>Create a read-only token above (choose <b>Read only</b>).</li><li>In your sheet, open <b>Extensions → Apps Script</b>, paste this, put your token in place of <code>YOUR_TOKEN</code> and run <b>agramTasks</b>.</li><li>Add a time-driven trigger to refresh it every hour.</li></ol></div>
+        <CodeBlock value={`function agramTasks() {
+  const res = UrlFetchApp.fetch('${publicBase()}/api/tasks?include_done=1', {
+    headers: { Authorization: 'Bearer YOUR_TOKEN' },
+  });
+  const tasks = JSON.parse(res.getContentText());
+  const rows = tasks.map((t) => [t.id, t.title, t.status, t.priority, t.due_date || '', (t.assignees || []).map((a) => a.name).join(', ')]);
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Agram') || SpreadsheetApp.getActiveSpreadsheet().insertSheet('Agram');
+  sheet.clearContents();
+  sheet.getRange(1, 1, 1, 6).setValues([['ID', 'Task', 'Status', 'Priority', 'Due', 'Assigned to']]);
+  if (rows.length) sheet.getRange(2, 1, rows.length, 6).setValues(rows);
+}`} /></>
+      : c.script === 'postman' ? <div className="int-steps"><ol><li>In Postman choose <b>Import</b> and paste the link below. Postman builds a collection with every request.</li><li>Open the collection’s <b>Authorization</b> tab, choose <b>Bearer Token</b> and paste a token from above.</li><li>Send <b>List tasks</b> to see your work.</li></ol><CodeLine value={`${publicBase()}/api/v1/openapi.json`} /></div>
+      : c.script === 'openapi' ? <><div className="int-steps"><ol><li>Use any OpenAPI generator with the description below, for example:</li></ol></div><CodeBlock value={`npx @openapitools/openapi-generator-cli generate \\\n  -i ${publicBase()}/api/v1/openapi.json -g typescript-fetch -o ./agram-client`} /><CodeLine value={`${publicBase()}/api/v1/openapi.json`} /></>
+      : <CodeBlock value={example} />}
       <p className="hint"><a href="/api/v1/openapi.json" target="_blank" rel="noreferrer">OpenAPI description</a> · Tasks, comments, chats, notebooks, events, search and My Day.</p>
     </>;
   }
 
   return <div className="int-sheet-layer" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-    <aside ref={panel} className="int-sheet" role="dialog" aria-modal="true" aria-labelledby="int-sheet-title" style={{ '--tile': c.color }}>
+    <aside ref={panel} className="int-sheet" role="dialog" aria-modal="true" aria-labelledby="int-sheet-title" style={{ '--tile': colorOf(c) }}>
       <header className="int-sheet-head">
         <Tile c={c} size={52} />
         <div><h2 id="int-sheet-title">{c.name}</h2><p className="hint">{c.blurb}</p></div>
@@ -291,7 +365,7 @@ export default function Integrations() {
     <div className="int-grid">
       {shown.map((c) => {
         const st = statusOf(c, state, isAdmin);
-        return <button key={c.id} type="button" className={`int-connector ${st?.on ? 'is-on' : ''}`} style={{ '--tile': c.color }} onClick={() => setOpen(c)} aria-label={`${c.name}: ${st?.text || 'Set up'}`}>
+        return <button key={c.id} type="button" className={`int-connector ${st?.on ? 'is-on' : ''}`} style={{ '--tile': colorOf(c) }} onClick={() => setOpen(c)} aria-label={`${c.name}: ${st?.text || 'Set up'}`}>
           <Tile c={c} />
           <span className="int-connector-text"><b>{c.name}</b><span>{c.blurb}</span></span>
           <span className={`int-status ${st?.on ? 'on' : ''}`}>{st?.on && <span className="int-dot on" aria-hidden="true" />}{st?.text || 'Set up'}</span>
@@ -329,7 +403,7 @@ export function IntegrationsPromo() {
     <p className="int-kicker"><Icon name="sparkle" size={13} /> New</p>
     <h2 id="int-promo-title">Bring your AI into Agram</h2>
     <p>Connect Claude, ChatGPT or Cursor, then just ask: “{PROMPTS[0]}”</p>
-    <div className="int-promo-tiles" aria-hidden="true">{CONNECTORS.filter((c) => ['claude', 'chatgpt', 'cursor', 'github', 'google', 'zapier'].includes(c.id)).map((c) => <Tile key={c.id} c={c} size={30} />)}</div>
+    <div className="int-promo-tiles" aria-hidden="true">{CONNECTORS.filter((c) => ['claude', 'chatgpt', 'gemini', 'cursor', 'github', 'google', 'zapier'].includes(c.id)).map((c) => <Tile key={c.id} c={c} size={30} />)}</div>
     <button type="button" className="int-hero-primary" onClick={() => setRoute({ view: 'integrations' })}>Connect in a minute</button>
   </section>;
 }

@@ -187,10 +187,10 @@ write('llms-full.txt', full);
 // Integrations: AI assistants over MCP, apps through webhooks, GitHub, calendars and the API
 const integrationsUrl = `${base}/integrations.html`;
 const INTEGRATIONS = [
-  ['ai', 'AI assistants (MCP)', 'Connect Claude, ChatGPT, Cursor, VS Code or any assistant that supports the Model Context Protocol. It can find your work, plan your day, update tasks, catch up on chats and write notebook pages, acting as you with your permissions.', ['Claude and Claude Code', 'ChatGPT', 'Cursor and VS Code', 'Any MCP client with OAuth']],
-  ['automation', 'Zapier, Make and n8n', 'Send signed webhooks when tasks, comments, events or projects change, and create tasks or post messages through the API. Build automations with thousands of apps.', ['Signed webhooks (HMAC-SHA256)', 'Retries and a delivery log', 'REST API with an OpenAPI description']],
-  ['chat', 'Alerts into your chats', 'Any tool that can post to a Slack or Discord webhook can post into an Agram chat: monitoring, forms, deploys, CRMs and bots. Paste the Agram address instead.', ['Slack-style and Discord-style messages', 'Plain text', 'Up to 60 messages a minute per address']],
-  ['github', 'GitHub', 'See pushes, pull requests, issues, releases and failed workflow runs in the chat where your team talks about the code.', ['Signed with your secret', 'Only the events that matter', 'Links straight to GitHub']],
+  ['ai', 'AI assistants (MCP)', 'Connect Claude, ChatGPT, Cursor, VS Code or any assistant that supports the Model Context Protocol. It can find your work, plan your day, update tasks, catch up on chats and write notebook pages, acting as you with your permissions.', ['Claude and Claude Code', 'ChatGPT', 'Gemini CLI', 'Cursor, Windsurf and Zed', 'VS Code and GitHub Copilot', 'JetBrains AI Assistant', 'Mistral Le Chat and Raycast', 'Any MCP client with OAuth']],
+  ['automation', 'Zapier, Make, n8n and IFTTT', 'Send signed webhooks when tasks, comments, events or projects change, and create tasks or post messages through the API. Build automations with thousands of apps.', ['Signed webhooks (HMAC-SHA256)', 'Retries and a delivery log', 'REST API with an OpenAPI description']],
+  ['chat', 'Alerts into your chats', 'Any tool that can post to a Slack or Discord webhook can post into an Agram chat: Grafana, Sentry, Datadog, Netlify, Jenkins, uptime monitors and bots. Google Forms responses arrive with a ready-made script.', ['Slack-style and Discord-style messages', 'Plain text', 'Google Forms and Google Sheets recipes']],
+  ['github', 'GitHub and GitLab', 'See pushes, pull and merge requests, issues, releases and failed builds in the chat where your team talks about the code.', ['Signed with your secret', 'Only the events that matter', 'Links straight to GitHub']],
   ['calendar', 'Google Calendar, Outlook and Apple Calendar', 'A private calendar link shows your Agram deadlines and events alongside the rest of your schedule.', ['Updates automatically', 'Times in your team’s time zone', 'Turn it off any time']],
   ['api', 'Agram API', 'Personal access tokens and OAuth for your own scripts and products. Read-only by default, limited to your work, and every change is recorded in the team’s audit log.', ['Tasks, chats, notebooks, events, search', 'OpenAPI 3.1', 'Per-team tokens']],
 ];
@@ -202,7 +202,7 @@ const intFaqs = [
 ];
 const intCrumbs = [['Home', `${base}/`], ['Integrations', integrationsUrl]];
 write('integrations.html', document({
-  title: 'Integrations: AI assistants, Zapier, GitHub, calendars and API', description: 'Connect Agram to Claude, ChatGPT and Cursor over MCP, to Zapier, Make and n8n with webhooks, to GitHub, to your calendar, and to anything with the Agram API.', canonical: integrationsUrl,
+  title: 'Integrations: AI assistants, Zapier, GitHub, calendars and API', description: 'Connect Agram to Claude, ChatGPT, Gemini, Cursor and more over MCP, to Zapier, Make and n8n, to GitHub and GitLab, to alerts and forms, to your calendar, and to anything with the API.', canonical: integrationsUrl,
   schema: [
     { '@type': 'WebPage', '@id': `${integrationsUrl}#page`, url: integrationsUrl, name: 'Agram integrations', about: { '@id': `${base}/#app` } },
     { '@type': 'FAQPage', '@id': `${integrationsUrl}#faq`, mainEntity: intFaqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
