@@ -177,3 +177,36 @@ test('a device set to reduce motion still gets the motion until Less motion is t
   expect(await drift()).toBe('none');
   expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
 });
+
+test('a pressed button answers with a ring of light, and panels glow where the pointer is', async ({ page, request }) => {
+  await signIn(page, request);
+  await page.addInitScript(() => { window.__agramUiTouch = true; });
+  await page.goto(base + '/app');
+  await page.locator('.sidebar-settings').click();
+  const panel = page.locator('.workspace-shell .panel').first();
+  await expect(panel).toBeVisible();
+  // The glow follows the pointer over a plain panel
+  const box = await panel.boundingBox();
+  await page.mouse.move(box.x + 40, box.y + 30);
+  await page.mouse.move(box.x + 60, box.y + 32);
+  await expect(panel).toHaveAttribute('data-spot', '');
+  await expect(panel).toHaveCSS('background-image', /radial-gradient/);
+  // A press (held, then let go somewhere else so nothing is clicked) draws the ring from where it was pressed
+  const btn = page.locator('.workspace-shell .main .btn:visible').first();
+  const b = await btn.boundingBox();
+  await page.mouse.move(b.x + 6, b.y + b.height / 2);
+  await page.mouse.down();
+  await expect(btn).toHaveAttribute('data-press', '');
+  expect(await btn.evaluate((el) => getComputedStyle(el, '::after').animationName)).toBe('agram-press-ring');
+  expect(await btn.evaluate((el) => parseFloat(el.style.getPropertyValue('--press-x')))).toBeLessThan(b.width / 2);
+  await page.mouse.move(2, 2);
+  await page.mouse.up();
+  await expect(btn).not.toHaveAttribute('data-press', /.*/);
+  // Less motion keeps the press still
+  await page.evaluate(() => document.documentElement.setAttribute('data-reduce-motion', ''));
+  await page.mouse.move(b.x + 6, b.y + b.height / 2);
+  await page.mouse.down();
+  await expect(btn).not.toHaveAttribute('data-press', /.*/);
+  await page.mouse.move(2, 2);
+  await page.mouse.up();
+});
