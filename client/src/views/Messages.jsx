@@ -25,6 +25,8 @@ import ChatHistorySearch from './ChatHistorySearch.jsx';
 import './messages.css';
 import { FilePreview, fmtSize } from '../components/FilePreview.jsx';
 import { readPreview } from '../components/file-preview.js';
+import { useSharedChats } from '../components/SharedInvite.jsx';
+import { withWhom } from '../shared-chat-lib.js';
 import { CommandCard, CommandPreview, EphemeralNote, SlashMenu, menuItems, useCommandPreview, useSlashCommands } from '../components/SlashCommands.jsx';
 import { escapedText, slashQuery, splitCommand } from '../slash-commands.js';
 export { fmtSize };
@@ -104,6 +106,14 @@ export default function Messages({ drafts, onQuickAdd, onEvent }) {
     const search = [chatTitle(c, users, me), ...people].filter(Boolean).join(' ').toLocaleLowerCase();
     return words.every(word => search.includes(word));
   });
+  // Chats with other organisations sit in the same list, marked with who they're with
+  const shared = useSharedChats();
+  const sharedList = (shared?.chats || []).filter(c => {
+    if (filter === 'unread' && !Number(c.unread)) return false;
+    if (!words.length) return true;
+    const search = [c.name, withWhom(c.organisations)].join(' ').toLocaleLowerCase();
+    return words.every(word => search.includes(word));
+  });
   const resetFilters = () => { setQ(''); setFilter('all'); };
   const unreadChats = conversationList.filter(c => Number(c.unread) > 0).length;
   return (
@@ -140,10 +150,22 @@ export default function Messages({ drafts, onQuickAdd, onEvent }) {
               </span>
             </button>
           ))}
+          {sharedList.length > 0 && <div className="cl-shared" role="group" aria-label="Shared with other organisations">
+            <div className="cl-shared-head"><Icon name="external" size={13} /> With other organisations</div>
+            {sharedList.map((c) => (
+              <button key={`s${c.id}`} type="button" className={`cl-item cl-item-shared ${c.unread ? 'unread' : ''}`} onClick={() => setRoute({ view: 'shared', id: c.id })}>
+                <span className="cl-shared-mark" aria-hidden="true">{(withWhom(c.organisations) || c.name || '?').charAt(0).toUpperCase()}</span>
+                <span className="cl-text">
+                  <span className="cl-row"><b>{c.name}</b><small>{c.last_message_at ? timeAgo(c.last_message_at) : ''}</small></span>
+                  <span className="cl-row"><span className="cl-prev"><span className="cl-shared-with">{withWhom(c.organisations)}</span>{c.last_message ? ` · ${c.last_message.author ? `${c.last_message.author.name}: ` : ''}${c.last_message.body}` : ''}</span>{c.unread > 0 && <span className="count hot">{c.unread}</span>}</span>
+                </span>
+              </button>
+            ))}
+          </div>}
           {!open && chatListStatus === 'ready' && !term && <FoldlingDock id="conversation-list" compact />}
           {chatListStatus === 'error' && <div className="chat-status" role="status"><span>Could not refresh chats</span><button className="btn sm" onClick={refreshChats}>Retry chats</button></div>}
           {!list.length && chatListStatus === 'loading' && <p className="chat-status hint" role="status">Loading chats…</p>}
-          {!list.length && chatListStatus === 'ready' && <div className="chat-empty chat-list-empty" role="status">
+          {!list.length && !sharedList.length && chatListStatus === 'ready' && <div className="chat-empty chat-list-empty" role="status">
             <span className={`zero-art ${term ? '' : 'orbit-buddy-fallback'}`}><Icon name={filter === 'unread' && !term ? 'check' : 'chat'} size={21} /></span>
             {!term && <OrbitBuddy className="orbit-buddy-mobile" kind="mail" />}
             <b>{term ? 'No chats match' : filter === 'unread' ? 'You’re all caught up' : filter === 'groups' ? 'No groups yet' : 'No chats yet'}</b>

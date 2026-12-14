@@ -611,6 +611,23 @@ r.post('/shared-chats/:id/messages/:mid/reactions', (req, res) => {
   fanout(a.chat, 'shared:message:updated', (v) => messageOut(a.chat, m, v.party.id));
   res.json(messageOut(a.chat, m, a.party.id));
 });
+// "Ada from Acme is typing…" — sent to everyone else in the chat, never stored. Clients send it at most every few seconds.
+const typingAt = new Map();
+r.post('/shared-chats/:id/typing', (req, res) => {
+  const a = enter(req, res);
+  if (!a) return;
+  const key = `${a.chat.id}:${req.account.id}`, t = Date.now();
+  if (t - (typingAt.get(key) || 0) < 2000) return res.json({ ok: true });
+  typingAt.set(key, t);
+  if (typingAt.size > 5000) for (const [k, at] of typingAt) if (t - at > 60e3) typingAt.delete(k);
+  const payload = { chat_id: a.chat.id, account_id: req.account.id, name: req.account.name, org: a.party.kind === 'team' ? partyName(a.party) : 'Guest' };
+  for (const m of membersOf(a.chat.id)) {
+    if (m.account_id === req.account.id || !access(m.account_id, a.chat.id, teamAccess, emailUnverified)) continue;
+    try { sendToUser(m.account_id, 'shared:typing', payload); } catch { /* best effort */ }
+  }
+  res.json({ ok: true });
+});
+
 r.post('/shared-chats/:id/read', (req, res) => {
   const a = enter(req, res);
   if (!a) return;

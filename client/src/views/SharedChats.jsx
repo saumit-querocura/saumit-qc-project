@@ -13,6 +13,13 @@ import './shared-chats.css';
 
 const REACTIONS = ['👍', '❤️', '😂', '🎉', '👀', '✅', '🙏', '😮'];
 const opts = { teamEvents: false };
+/** "Bob from Beta is typing…", "Bob and Cara are typing…", "Several people are typing…" (your own organisation isn't named). */
+export function typingLine(list, yourOrg) {
+  const who = (t) => (t.org && t.org !== yourOrg ? `${t.name} from ${t.org}` : t.name);
+  if (list.length === 1) return `${who(list[0])} is typing…`;
+  if (list.length === 2) return `${who(list[0])} and ${who(list[1])} are typing…`;
+  return 'Several people are typing…';
+}
 const onShared = (fn) => { const h = (e) => fn(e.detail || {}); window.addEventListener('qc:shared', h); return () => window.removeEventListener('qc:shared', h); };
 const draftKey = (id) => `qc.shared.draft.${id}`;
 const readDraft = (id) => { try { return sessionStorage.getItem(draftKey(id)) || ''; } catch { return ''; } };
@@ -60,6 +67,7 @@ export default function SharedChats() {
   useEffect(() => {
     let t;
     const off = onShared(({ type, payload }) => {
+      if (type === 'shared:typing') return;
       clearTimeout(t); t = setTimeout(load, 250);
       if (type === 'shared:removed' && payload?.chat_id === openId) { toast('You’re no longer in that shared chat', 'info'); setRoute({ view: 'shared' }); }
     });
@@ -233,8 +241,28 @@ function Conversation({ id, onListChanged, onBack }) {
     // The chat first, so the "New" line is placed from where you'd read up to before this visit marks it read.
     loadChat().then(() => api(`/shared-chats/${id}/messages?limit=50`, opts)).then((m) => { setMessages(m); setMore(m.length === 50); markRead(); }).catch((e) => setError(e.message));
   }, [id, loadChat, markRead]);
+  // Who is typing right now: { [account_id]: { name, org, at } }, dropped after a few quiet seconds
+  const [typing, setTyping] = useState({});
+  const sentTyping = useRef(0);
+  const announceTyping = (value) => {
+    if (!value.trim() || editing || Date.now() - sentTyping.current < 3000) return;
+    sentTyping.current = Date.now();
+    api(`/shared-chats/${id}/typing`, { method: 'POST', body: {}, retries: 0, ...opts }).catch(() => {});
+  };
+  const typingNow = Object.values(typing);
+  useEffect(() => {
+    if (!typingNow.length) return undefined;
+    const t = setInterval(() => setTyping((x) => {
+      const fresh = Object.fromEntries(Object.entries(x).filter(([, v]) => Date.now() - v.at < 5000));
+      return Object.keys(fresh).length === Object.keys(x).length ? x : fresh;
+    }), 1000);
+    return () => clearInterval(t);
+  }, [typingNow.length]);
+  useEffect(() => { setTyping({}); }, [id]);
   useEffect(() => onShared(({ type, payload }) => {
     if (!payload || payload.chat_id !== id) return;
+    if (type === 'shared:typing') { setTyping((x) => ({ ...x, [payload.account_id]: { name: payload.name, org: payload.org, at: Date.now() } })); return; }
+    if (type === 'shared:message' && payload.author_id != null) setTyping((x) => { if (!x[payload.author_id]) return x; const { [payload.author_id]: _, ...rest } = x; return rest; });
     if (type === 'shared:changed') loadChat();
     if (type === 'shared:message') {
       stick.current = nearBottom(scroller.current);
@@ -342,6 +370,7 @@ function Conversation({ id, onListChanged, onBack }) {
             );
           })}
         </div>
+        <div className="sc-typing typing" aria-live="polite">{typingNow.length ? <><span className="dots"><i /><i /><i /></span> {typingLine(typingNow, chat.as?.name)}</> : null}</div>
         {below > 0 && <button className="sc-jump" onClick={toBottom}>{below} new message{below === 1 ? '' : 's'} ↓</button>}
         <form className="sc-compose" onSubmit={send}>
           {(replyTo || editing) && <div className="sc-replying">
@@ -354,7 +383,7 @@ function Conversation({ id, onListChanged, onBack }) {
               <input ref={fileInput} type="file" multiple hidden onChange={(e) => attach(e.target.files)} />
             </>}
             <textarea ref={box} className="textarea" rows={1} value={text} placeholder={`Message ${chat.name}`} aria-label="Message"
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => { setText(e.target.value); announceTyping(e.target.value); }}
               onPaste={(e) => { const files = [...e.clipboardData.files]; if (files.length && !editing) { e.preventDefault(); attach(files); } }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) send(e);

@@ -104,7 +104,18 @@ html .workspace-shell .notebook-library .notebook-volume {
 .notebook-writing .nb-meta,.notebook-writing .nb-page-emoji.empty { display:none; }
 .notebook-desk .nb-icon-wrap .nb-emoji-grid { inset-inline: auto 0; max-width:calc(100vw - 45px); }
 .notebook-desk .nb-cover-tools { max-width:calc(100% - 20px); flex-wrap:wrap; }
+/* The list never squeezes its own heading, search or buttons to make room for pages */
+.notebook-desk .nb-tree > * { flex-shrink:0; }
 @media (max-width:860px) {
+  /* Phones: the page list or the page, one at a time. The list scrolls with the screen, not inside a small box. */
+  .notebook-desk.nb-shell { height:100%; min-height:0; overflow-y:auto; overscroll-behavior-y:contain; -webkit-overflow-scrolling:touch; }
+  .notebook-desk.nb-shell > * { flex-shrink:0; }
+  .notebook-desk:not(.tree-closed) .nb-main { display:none; }
+  .notebook-desk .nb-tree { max-height:none; overflow:visible; border-bottom:0; padding-bottom:calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .notebook-desk.nb-shell .nb-tree-toggle, .notebook-desk.nb-shell:not(.tree-closed) .nb-tree-toggle {
+    display:flex; align-items:center; gap:8px; order:-1; position:sticky; top:0; z-index:4;
+    margin:8px 14px 0; padding:0 14px; background:var(--note-paper); border:1px solid var(--note-rule); color:var(--text); font:inherit; font-weight:650;
+  }
   .notebook-library-head { grid-template-columns:auto minmax(0,1fr); padding:12px 10px; gap:8px; }
   .notebook-library-head .btn { grid-column:2; justify-self:start; }
   .notebook-library-mark { width:37px; height:37px; align-self:start; }

@@ -21,7 +21,8 @@ const CHANGES = {
     ['calendar', 'See your Agram deadlines and events in Google Calendar, Outlook or Apple Calendar with a private calendar link'],
     ['chat', 'Get alerts, GitHub activity and messages from other apps in your chats, and send Agram events to Zapier, Make or n8n'],
     ['bolt', 'Type / in any chat to make tasks, reminders, polls and events, see what will happen before you send, and tick things off right on the card. Admins can add commands from their own tools. Commands work in thread replies too'],
-    ['team', 'Shared chats: talk with another organisation, clients or guests in one chat, with each side clearly marked and your own rules for who can join'],
+    ['team', 'Shared chats: talk with another organisation, clients or guests in one chat, with each side clearly marked and your own rules for who can join. They show in your Messages list too, and you can see when someone from the other side is typing'],
+    ['book', 'Notebooks on phones: the page list now fills the screen and scrolls all the way to your last page'],
   ],
   '2.28.0': [
     ['sparkle', 'Agram now speaks 22 languages: Assamese, Bengali, Gujarati, Hindi, Kannada, Marathi, Malayalam, Manipuri, Odia, Sikkimese, Tamil and Telugu, plus Spanish, French, German, Greek, Italian, Portuguese, Indonesian, Filipino and Vietnamese. Pick yours in Settings. Manipuri and Sikkimese cover the main screens for now'],

@@ -167,6 +167,14 @@ test('external people are clearly marked, and email addresses stay inside each o
   assert.ok(!pushes.some((p) => p.userId === uid.ada && p.payload.shared_chat_id), 'the sender gets no push');
 });
 
+test('typing signals reach members only, and are never stored', async () => {
+  assert.equal((await call('zoe', 'POST', `/shared-chats/${uid.chat}/typing`, {})).status, 200);
+  assert.equal((await call('zoe', 'POST', `/shared-chats/${uid.chat}/typing`, {})).status, 200, 'a quick repeat is fine, just not sent again');
+  assert.equal((await call('eve', 'POST', `/shared-chats/${uid.chat}/typing`, {})).status, 404, 'a stranger cannot signal into the chat');
+  const msgs = await call('ada', 'GET', `/shared-chats/${uid.chat}/messages`);
+  assert.ok(!msgs.data.some((m) => /typing/i.test(m.body || '')));
+});
+
 test('each organisation manages only its own people and its own people’s messages', async () => {
   assert.equal((await call('ben', 'GET', `/shared-chats/${uid.chat}`)).status, 404);
   assert.equal((await call('ada', 'POST', `/shared-chats/${uid.chat}/members`, { account_ids: [uid.yan] })).status, 400, 'cannot add another organisation’s people');

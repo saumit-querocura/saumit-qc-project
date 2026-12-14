@@ -44,7 +44,7 @@ jobs:
           npm ci --prefix server
           export QC_VERIFY_EMAIL=off QC_DIGEST=off QC_BACKUPS=off QC_REMINDER_INTERVAL_MS=250 PORT=4174
           start_server() {
-            QC_DATA_DIR="$(mktemp -d)" node server/src/index.js > "$1" 2>&1 &
+            QC_SIGNUPS_PER_HOUR=1000 QC_DATA_DIR="$(mktemp -d)" node server/src/index.js > "$1" 2>&1 &
             server_pid=$!
             for i in $(seq 1 40); do
               if curl -fsS http://127.0.0.1:4174/api/health >/dev/null 2>&1; then return 0; fi
@@ -83,7 +83,7 @@ jobs:
           kill "$server_pid"
           wait "$server_pid" || true
           start_server /tmp/agram-shared-chats-server.log
-          (cd client && npx playwright test tests/shared-chats.spec.mjs tests/slash-commands.spec.mjs --workers=1 --output=test-results/shared-chats)
+          (cd client && npx playwright test tests/shared-chats.spec.mjs tests/slash-commands.spec.mjs tests/notebooks-phone.spec.mjs --workers=1 --output=test-results/shared-chats)
       - uses: actions/upload-artifact@v4
         if: always()
         with:

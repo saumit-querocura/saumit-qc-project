@@ -23,22 +23,28 @@ export function pendingSharedInvite() {
 const forget = () => { try { sessionStorage.removeItem(KEY); } catch { /* storage unavailable */ } };
 
 /** Total unread messages across shared chats, kept up to date as messages arrive. */
-export function useSharedUnread() {
+/** Your shared chats with other organisations, kept fresh as messages arrive. null until loaded. */
+export function useSharedChats() {
   const { teamId } = useStore();
-  const [count, setCount] = useState(0);
+  const [state, setState] = useState(null);
   const load = useCallback(() => {
-    api('/shared-chats', { teamEvents: false }).then((r) => setCount(r.chats.reduce((n, c) => n + (c.unread || 0), 0) + r.invites.length)).catch(() => {});
+    api('/shared-chats', { teamEvents: false }).then((r) => setState({ chats: r.chats || [], invites: r.invites || [] })).catch(() => {});
   }, []);
   useEffect(() => {
     if (!teamId) return undefined;
     load();
     let t;
-    const later = () => { clearTimeout(t); t = setTimeout(load, 400); };
+    const later = (e) => { if (e?.detail?.type === 'shared:typing') return; clearTimeout(t); t = setTimeout(load, 400); };
     window.addEventListener('qc:shared', later);
     window.addEventListener('qc:shared-read', later);
     return () => { clearTimeout(t); window.removeEventListener('qc:shared', later); window.removeEventListener('qc:shared-read', later); };
   }, [teamId, load]);
-  return count;
+  return state;
+}
+
+export function useSharedUnread() {
+  const s = useSharedChats();
+  return s ? s.chats.reduce((n, c) => n + (c.unread || 0), 0) + s.invites.length : 0;
 }
 
 /** Someone opened an invite link: show who is inviting them, and let them join as their team or just themselves. */
