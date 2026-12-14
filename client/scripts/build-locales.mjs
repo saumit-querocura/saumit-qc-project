@@ -22,6 +22,11 @@ function tidy(code, en, out) {
   if (LATIN.has(code) && /^[a-z]/.test(en) && /^\p{Lu}\p{Ll}/u.test(o)) o = o[0].toLocaleLowerCase(code) + o.slice(1);
   if (/^[A-Z]/.test(en) && /^\p{Ll}/u.test(o) && LATIN.has(code)) o = o[0].toLocaleUpperCase(code) + o.slice(1);
   if (!/[.!?…:]$/.test(en.trim()) && /[.]$/.test(o) && !/\.\.$/.test(o)) o = o.slice(0, -1);
+  // Typography the source already uses: a real ellipsis, no “pag - uugnay” hyphen spacing, no “( ikaw)”
+  if (en.includes('…')) o = o.replace(/\.\.\.|\. \. \./g, '…');
+  if (code === 'fil' && !/ [-–] /.test(en)) o = o.replace(/(\p{L}) - (\p{L})/gu, '$1-$2');
+  if (code === 'id') o = o.replace(/(\p{L}+) - (\1)/giu, '$1-$2'); // reduplication: “komentar - komentar”
+  if (!/\( | \)/.test(en)) o = o.replace(/\( +/g, '(').replace(/ +\)/g, ')');
   return o;
 }
 
