@@ -1310,7 +1310,8 @@
   "Forget them": "ಇವನ್ನು ಮರೆತುಬಿಡಿ",
   "Typing help works on this device and never sends what you type anywhere. Word lists come from Google’s Dakshina dataset and Hermit Dave’s FrequencyWords (CC BY-SA 4.0).": "ಟೈಪಿಂಗ್ ಸಹಾಯ ಈ ಸಾಧನದಲ್ಲೇ ಕೆಲಸ ಮಾಡುತ್ತದೆ, ನೀವು ಬರೆದದ್ದನ್ನು ಎಲ್ಲಿಗೂ ಕಳುಹಿಸುವುದಿಲ್ಲ. ಪದಪಟ್ಟಿಗಳು Google ನ Dakshina ಡೇಟಾಸೆಟ್ ಮತ್ತು Hermit Dave ಅವರ FrequencyWords (CC BY-SA 4.0) ನಿಂದ ಬಂದಿವೆ.",
   "Typing & keyboard": "ಟೈಪಿಂಗ್ ಮತ್ತು ಕೀಬೋರ್ಡ್",
-  "Keyboard language, typing in English letters and word suggestions.": "ಕೀಬೋರ್ಡ್ ಭಾಷೆ, ಇಂಗ್ಲಿಷ್ ಅಕ್ಷರಗಳಲ್ಲಿ ಟೈಪಿಂಗ್ ಮತ್ತು ಪದ ಸಲಹೆಗಳು."
+  "Keyboard language, typing in English letters and word suggestions.": "ಕೀಬೋರ್ಡ್ ಭಾಷೆ, ಇಂಗ್ಲಿಷ್ ಅಕ್ಷರಗಳಲ್ಲಿ ಟೈಪಿಂಗ್ ಮತ್ತು ಪದ ಸಲಹೆಗಳು.",
+  "Typing in other languages": "ಇತರ ಭಾಷೆಗಳಲ್ಲಿ ಟೈಪಿಂಗ್"
  },
  "templates": {
   ", last {0}": ", ಕೊನೆಯದು {0}",

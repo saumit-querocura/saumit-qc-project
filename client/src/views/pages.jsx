@@ -533,7 +533,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         </section>
         </>}
         {is('typing') && <section className="panel">
-          <div className="panel-h"><h2 className="h3">Typing & keyboard</h2></div>
+          <div className="panel-h"><h2 className="h3">Typing in other languages</h2></div>
           <div className="panel-b"><TypingSettings /></div>
         </section>}
         {is('sounds') && <>

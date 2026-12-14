@@ -1629,7 +1629,8 @@
   "Forget them": "Olvidarlas",
   "Typing help works on this device and never sends what you type anywhere. Word lists come from Google’s Dakshina dataset and Hermit Dave’s FrequencyWords (CC BY-SA 4.0).": "La ayuda para escribir funciona en este dispositivo y nunca envía lo que escribes a ninguna parte. Las listas de palabras vienen del conjunto Dakshina de Google y de FrequencyWords de Hermit Dave (CC BY-SA 4.0).",
   "Typing & keyboard": "Escritura y teclado",
-  "Keyboard language, typing in English letters and word suggestions.": "Idioma del teclado, escritura con letras inglesas y sugerencias de palabras."
+  "Keyboard language, typing in English letters and word suggestions.": "Idioma del teclado, escritura con letras inglesas y sugerencias de palabras.",
+  "Typing in other languages": "Escribir en otros idiomas"
  },
  "templates": {
   ", last {0}": ", la última {0}",

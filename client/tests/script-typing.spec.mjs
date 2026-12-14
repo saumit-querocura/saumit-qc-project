@@ -52,12 +52,13 @@ async function setup(page, request, typing) {
       localStorage.setItem('qc.typing.on', 'true');
     }
   }, { owner, team, version, typing });
-  await page.goto(`${base}/app?team=${team.id}&chat=${chat.id}`);
-  return { headers, chat };
+  const open = () => page.goto(`${base}/app?team=${team.id}&chat=${chat.id}`);
+  await open();
+  return { headers, chat, open };
 }
 
 test('English letters become Hindi as each word ends, with undo, keep-in-English and the EN switch', async ({ page, request }) => {
-  const { headers, chat } = await setup(page, request, { lang: 'hi', method: 'letters', suggestions: true });
+  const { headers, chat, open } = await setup(page, request, { lang: 'hi', method: 'letters', suggestions: true });
   const box = page.getByRole('textbox', { name: /^Message / });
   const toggle = page.getByRole('button', { name: 'Type in Hindi' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
@@ -112,8 +113,8 @@ test('English letters become Hindi as each word ends, with undo, keep-in-English
   await box.pressSequentially('theek hai ');
   await expect(box).toHaveValue('hello there ठीक है ');
 
-  // The switch stays where it was left after a reload
-  await page.reload();
+  // The switch stays where it was left when the chat opens again
+  await open();
   await expect(page.getByRole('button', { name: 'Type in Hindi' })).toHaveAttribute('aria-pressed', 'true');
 });
 

@@ -1321,7 +1321,8 @@
   "Forget them": "ഇവ മറക്കുക",
   "Typing help works on this device and never sends what you type anywhere. Word lists come from Google’s Dakshina dataset and Hermit Dave’s FrequencyWords (CC BY-SA 4.0).": "ടൈപ്പിംഗ് സഹായം ഈ ഉപകരണത്തിൽ തന്നെ പ്രവർത്തിക്കുന്നു, നിങ്ങൾ എഴുതുന്നത് എവിടേക്കും അയയ്ക്കുന്നില്ല. വാക്ക് പട്ടികകൾ Google-ന്റെ Dakshina ഡാറ്റാസെറ്റിൽ നിന്നും Hermit Dave-ന്റെ FrequencyWords (CC BY-SA 4.0) ൽ നിന്നുമാണ്.",
   "Typing & keyboard": "ടൈപ്പിംഗും കീബോർഡും",
-  "Keyboard language, typing in English letters and word suggestions.": "കീബോർഡ് ഭാഷ, ഇംഗ്ലീഷ് അക്ഷരങ്ങളിൽ ടൈപ്പിംഗ്, വാക്ക് നിർദ്ദേശങ്ങൾ."
+  "Keyboard language, typing in English letters and word suggestions.": "കീബോർഡ് ഭാഷ, ഇംഗ്ലീഷ് അക്ഷരങ്ങളിൽ ടൈപ്പിംഗ്, വാക്ക് നിർദ്ദേശങ്ങൾ.",
+  "Typing in other languages": "മറ്റ് ഭാഷകളിൽ ടൈപ്പിംഗ്"
  },
  "templates": {
   ", last {0}": ", അവസാനം {0}",

@@ -1274,7 +1274,8 @@
   "Forget them": "Les oublier",
   "Typing help works on this device and never sends what you type anywhere. Word lists come from Google’s Dakshina dataset and Hermit Dave’s FrequencyWords (CC BY-SA 4.0).": "L’aide à la saisie fonctionne sur cet appareil et n’envoie jamais ce que vous tapez. Les listes de mots viennent du jeu de données Dakshina de Google et de FrequencyWords de Hermit Dave (CC BY-SA 4.0).",
   "Typing & keyboard": "Saisie et clavier",
-  "Keyboard language, typing in English letters and word suggestions.": "Langue du clavier, saisie en lettres latines et suggestions de mots."
+  "Keyboard language, typing in English letters and word suggestions.": "Langue du clavier, saisie en lettres latines et suggestions de mots.",
+  "Typing in other languages": "Saisie dans d’autres langues"
  },
  "templates": {
   ", last {0}": ", dernière exécution {0}",

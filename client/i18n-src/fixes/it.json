@@ -1309,7 +1309,8 @@
   "Forget them": "Dimenticale",
   "Typing help works on this device and never sends what you type anywhere. Word lists come from Google’s Dakshina dataset and Hermit Dave’s FrequencyWords (CC BY-SA 4.0).": "L’aiuto alla scrittura funziona su questo dispositivo e non invia mai ciò che scrivi. Gli elenchi di parole vengono dal dataset Dakshina di Google e da FrequencyWords di Hermit Dave (CC BY-SA 4.0).",
   "Typing & keyboard": "Scrittura e tastiera",
-  "Keyboard language, typing in English letters and word suggestions.": "Lingua della tastiera, scrittura con lettere latine e parole suggerite."
+  "Keyboard language, typing in English letters and word suggestions.": "Lingua della tastiera, scrittura con lettere latine e parole suggerite.",
+  "Typing in other languages": "Scrivere in altre lingue"
  },
  "templates": {
   ", last {0}": ", l’ultima {0}",

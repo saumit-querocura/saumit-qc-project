@@ -1796,7 +1796,8 @@
   "Forget them": "Kalimutan ang mga ito",
   "Typing help works on this device and never sends what you type anywhere. Word lists come from Google’s Dakshina dataset and Hermit Dave’s FrequencyWords (CC BY-SA 4.0).": "Gumagana ang tulong sa pagtipa sa device na ito at hindi kailanman ipinapadala kahit saan ang tinitipa mo. Galing ang mga listahan ng salita sa Dakshina dataset ng Google at FrequencyWords ni Hermit Dave (CC BY-SA 4.0).",
   "Typing & keyboard": "Pagtipa at keyboard",
-  "Keyboard language, typing in English letters and word suggestions.": "Wika ng keyboard, pagtipa gamit ang mga letrang Ingles at mga mungkahing salita."
+  "Keyboard language, typing in English letters and word suggestions.": "Wika ng keyboard, pagtipa gamit ang mga letrang Ingles at mga mungkahing salita.",
+  "Typing in other languages": "Pagtipa sa ibang wika"
  },
  "templates": {
   ", last {0}": ", huli {0}",

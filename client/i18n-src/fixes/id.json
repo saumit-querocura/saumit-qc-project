@@ -1827,7 +1827,8 @@
   "Forget them": "Lupakan",
   "Typing help works on this device and never sends what you type anywhere. Word lists come from Google’s Dakshina dataset and Hermit Dave’s FrequencyWords (CC BY-SA 4.0).": "Bantuan mengetik berjalan di perangkat ini dan tidak pernah mengirim yang Anda ketik ke mana pun. Daftar kata berasal dari dataset Dakshina milik Google dan FrequencyWords milik Hermit Dave (CC BY-SA 4.0).",
   "Typing & keyboard": "Mengetik & keyboard",
-  "Keyboard language, typing in English letters and word suggestions.": "Bahasa keyboard, mengetik dengan huruf Latin, dan saran kata."
+  "Keyboard language, typing in English letters and word suggestions.": "Bahasa keyboard, mengetik dengan huruf Latin, dan saran kata.",
+  "Typing in other languages": "Mengetik dalam bahasa lain"
  },
  "templates": {
   ", last {0}": ", terakhir {0}",

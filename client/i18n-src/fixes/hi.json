@@ -1232,7 +1232,8 @@
   "Forget them": "इन्हें भूल जाएँ",
   "Typing help works on this device and never sends what you type anywhere. Word lists come from Google’s Dakshina dataset and Hermit Dave’s FrequencyWords (CC BY-SA 4.0).": "टाइपिंग की मदद इसी डिवाइस पर चलती है और आपका लिखा कहीं नहीं भेजती। शब्द-सूचियाँ Google के Dakshina डेटासेट और Hermit Dave की FrequencyWords (CC BY-SA 4.0) से हैं।",
   "Typing & keyboard": "टाइपिंग और कीबोर्ड",
-  "Keyboard language, typing in English letters and word suggestions.": "कीबोर्ड की भाषा, अंग्रेज़ी अक्षरों में टाइपिंग और शब्द सुझाव।"
+  "Keyboard language, typing in English letters and word suggestions.": "कीबोर्ड की भाषा, अंग्रेज़ी अक्षरों में टाइपिंग और शब्द सुझाव।",
+  "Typing in other languages": "दूसरी भाषाओं में टाइपिंग"
  },
  "templates": {
   ", last {0}": ", पिछली बार {0}",

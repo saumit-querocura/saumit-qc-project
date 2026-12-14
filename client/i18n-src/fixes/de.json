@@ -1696,7 +1696,8 @@
   "Forget them": "Vergessen",
   "Typing help works on this device and never sends what you type anywhere. Word lists come from Google’s Dakshina dataset and Hermit Dave’s FrequencyWords (CC BY-SA 4.0).": "Die Tipphilfe läuft auf diesem Gerät und sendet nie, was Sie tippen. Die Wortlisten stammen aus Googles Dakshina-Datensatz und Hermit Daves FrequencyWords (CC BY-SA 4.0).",
   "Typing & keyboard": "Tippen & Tastatur",
-  "Keyboard language, typing in English letters and word suggestions.": "Tastatursprache, Tippen mit lateinischen Buchstaben und Wortvorschläge."
+  "Keyboard language, typing in English letters and word suggestions.": "Tastatursprache, Tippen mit lateinischen Buchstaben und Wortvorschläge.",
+  "Typing in other languages": "In anderen Sprachen tippen"
  },
  "templates": {
   ", last {0}": ", zuletzt {0}",

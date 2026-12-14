@@ -1320,7 +1320,8 @@
   "Forget them": "এইবোৰ পাহৰি যাওক",
   "Typing help works on this device and never sends what you type anywhere. Word lists come from Google’s Dakshina dataset and Hermit Dave’s FrequencyWords (CC BY-SA 4.0).": "টাইপিঙৰ সহায় এই ডিভাইচতে চলে আৰু আপুনি লিখা কথা ক'লৈকো নপঠায়। শব্দৰ তালিকা Google-ৰ Dakshina ডেটাছেট আৰু Hermit Dave-ৰ FrequencyWords (CC BY-SA 4.0)ৰ পৰা লোৱা।",
   "Typing & keyboard": "টাইপিং আৰু কীব'ৰ্ড",
-  "Keyboard language, typing in English letters and word suggestions.": "কীব'ৰ্ডৰ ভাষা, ইংৰাজী আখৰত টাইপিং আৰু শব্দৰ পৰামৰ্শ।"
+  "Keyboard language, typing in English letters and word suggestions.": "কীব'ৰ্ডৰ ভাষা, ইংৰাজী আখৰত টাইপিং আৰু শব্দৰ পৰামৰ্শ।",
+  "Typing in other languages": "অন্য ভাষাত টাইপিং"
  },
  "templates": {
   ", last {0}": ", শেষবাৰ {0}",
