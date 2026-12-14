@@ -1,6 +1,7 @@
 // Two small touches that make the workspace feel alive under the pointer:
 //  - Buttons answer a press with a soft ring of light that spreads from the spot that was pressed.
 //  - Panels catch a faint glow in the theme's colour that follows the pointer across them.
+//  - A page's top bar lifts off with a soft shadow once the page is scrolled.
 // Both are drawn in CSS (ui-touch.css) from a few custom properties set here. "Less motion" turns the press ring off,
 // high contrast and forced colours turn both off, and browser tests skip them unless a test sets
 // window.__agramUiTouch = true (so a test that reads a button's or panel's style sees the plain one).
@@ -99,10 +100,22 @@ function onMove(e) {
   if (!frame) frame = requestAnimationFrame(placeSpot);
 }
 
+// Once a page is scrolled, its top bar lifts off the content with a soft shadow
+let scrollFrame = 0;
+function onScroll(e) {
+  const page = e.target;
+  if (!(page instanceof Element) || !page.matches('.workspace-shell .main > .content') || scrollFrame) return;
+  scrollFrame = requestAnimationFrame(() => {
+    scrollFrame = 0;
+    page.toggleAttribute('data-scrolled', enabled() && page.scrollTop > 4);
+  });
+}
+
 export function installUiTouch() {
   if (typeof window === 'undefined' || window.__agramUiTouchInstalled) return;
   window.__agramUiTouchInstalled = true;
   window.addEventListener('pointerdown', onPress, { capture: true, passive: true });
+  document.addEventListener('scroll', onScroll, { capture: true, passive: true });
   if (window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) {
     window.addEventListener('pointermove', onMove, { passive: true });
     document.addEventListener('pointerleave', () => { lastMove = null; clearSpot(); });
