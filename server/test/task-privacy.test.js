@@ -77,7 +77,8 @@ test('private and assigned-only tasks stay with the people allowed to see them',
     ws.onerror = reject;
     sockets.push(ws);
   });
-  const sawTask = (ws, id) => ws.inbox.some(m => /^task:|^comment:|^activity$/.test(m.type) && (m.payload?.id === id || m.payload?.task_id === id));
+  // Task events carry the task's id; comments and activity carry their own id and the task's as task_id.
+  const sawTask = (ws, id) => ws.inbox.some(m => (/^task:/.test(m.type) && m.payload?.id === id) || (/^comment:|^activity$/.test(m.type) && m.payload?.task_id === id));
   const settle = () => new Promise(resolve => setTimeout(resolve, 400));
 
   // An AI assistant connected by Ravi, to prove the change feed leaves the private task out.
