@@ -42,6 +42,9 @@ import './workspace-audit-fixes.css';
 import './workspace-premium.css'; // the premium refinements
 import './workspace-cinema.css'; // corners, gradients and motion
 import './workspace-glow.css'; // moving light in the sidebar and task panel
+import './workspace-motion.css'; // moving between sections, and small finishing touches
+import './task-aurora.css'; // moving light in the theme's colours: the task panel and phone menus
+import './ui-touch.css'; // a ring of light where a button is pressed, a glow that follows the pointer over panels
 import './auth-fancy.css'; // last: the sign-in stage
 import { startI18n } from './i18n.js';
 import { StoreProvider } from './store.jsx';
@@ -49,6 +52,9 @@ import App from './App.jsx';
 import ReminderAlarm from './components/ReminderAlarm.jsx';
 import StudentVerificationLayer from './components/StudentVerification.jsx';
 import { startAndroidTouches } from './android-notifications.js';
+import { installUiTouch } from './ui-touch.js';
+
+installUiTouch();
 
 createRoot(document.getElementById('root')).render(
   <StoreProvider>

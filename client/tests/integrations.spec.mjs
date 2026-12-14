@@ -25,6 +25,11 @@ test('Integrations & AI: Home invites people in, the gallery sets up a token, Gi
   await page.getByRole('button', { name: 'Connect in a minute' }).click();
   await expect(page.getByRole('heading', { name: /Your AI, working/ })).toBeVisible();
   await expect(page.locator('.int-hero-url code')).toHaveText(/\/mcp$/);
+  // Every connector has a logo (a brand mark or Agram's own glyph), never just letters
+  const cards = await page.locator('.int-grid .int-connector').count();
+  expect(cards).toBeGreaterThan(30);
+  await expect(page.locator('.int-grid .int-connector .conn-logo svg')).toHaveCount(cards);
+  await expect(page.locator('.int-grid .conn-logo b')).toHaveCount(0);
   await page.getByRole('button', { name: /^Claude Code: / }).click();
   await expect(page.getByText('claude mcp add --transport http agram')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -60,7 +65,148 @@ test('an AI app asking to connect gets a clear approval screen and returns with 
   await page.goto(base + r.headers().location);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Claude wants to use your Agram');
   await expect(page.getByText('It can never see your password')).toBeVisible();
+  // Claude returns to claude.ai, so its own logo is shown beside Agram's
+  await expect(page.locator('.authorize-marks .conn-logo')).toHaveAttribute('data-look', 'claude');
   await page.getByRole('radio', { name: /Only read/ }).check();
   await page.getByRole('button', { name: 'Allow', exact: true }).click();
   await page.waitForURL(/claude\.ai\/api\/mcp\/auth_callback\?code=.+state=s1/);
+});
+
+test('an app that only calls itself Claude gets the plain MCP mark, not Claude’s logo', async ({ page, request }) => {
+  await signIn(page, request);
+  const back = 'https://imposter.example/callback';
+  const client = await (await request.post(base + '/oauth/register', { data: { client_name: 'Claude', redirect_uris: [back] } })).json();
+  const challenge = createHash('sha256').update('w'.repeat(50)).digest('base64url');
+  const r = await request.get(`${base}/oauth/authorize?response_type=code&client_id=${client.client_id}&redirect_uri=${encodeURIComponent(back)}&code_challenge=${challenge}&code_challenge_method=S256&scope=read&state=s2`, { maxRedirects: 0 });
+  expect(r.status()).toBe(302);
+  await page.goto(base + r.headers().location);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Claude wants to use your Agram');
+  await expect(page.locator('.authorize-marks .conn-logo')).toHaveAttribute('data-look', 'modelcontextprotocol');
+});
+
+test('moving between sections plays one short transition and leaves the page as it was', async ({ page, request }) => {
+  await signIn(page, request);
+  await page.addInitScript(() => {
+    window.__agramSectionMotion = true;
+    window.__sectionSeen = [];
+    new MutationObserver(() => {
+      if (document.documentElement?.hasAttribute('data-section-vt')) window.__sectionSeen.push(document.documentElement.dataset.sectionDir);
+    }).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-section-vt'] });
+  });
+  await page.goto(base + '/app');
+  await expect(page.getByRole('heading', { name: 'Bring your AI into Agram' })).toBeVisible();
+  expect(await page.evaluate(() => typeof document.startViewTransition)).toBe('function');
+  await page.getByRole('button', { name: 'Connect in a minute' }).click();
+  await expect(page.getByRole('heading', { name: /Your AI, working/ })).toBeVisible();
+  await expect(page.locator('html')).not.toHaveAttribute('data-section-vt', /.*/);
+  await expect(page.locator('html')).toHaveAttribute('data-section-nav', 'vt');
+  expect(await page.evaluate(() => window.__sectionSeen)).toContain('forward');
+});
+
+test('a new theme spreads out in a circle from the button that was pressed', async ({ page, request }) => {
+  await signIn(page, request);
+  await page.addInitScript(() => {
+    window.__agramSectionMotion = true;
+    window.__rippleSeen = [];
+    new MutationObserver(() => {
+      const root = document.documentElement;
+      if (root?.hasAttribute('data-theme-ripple')) window.__rippleSeen.push([root.style.getPropertyValue('--ripple-x'), root.style.getPropertyValue('--ripple-y')]);
+    }).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-theme-ripple'] });
+  });
+  await page.goto(base + '/app');
+  await expect(page.getByRole('heading', { name: 'Bring your AI into Agram' })).toBeVisible();
+  const before = await page.evaluate(() => document.documentElement.dataset.theme);
+  const toggle = page.getByTitle('Toggle theme');
+  const box = await toggle.boundingBox();
+  await toggle.click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', before === 'dark' ? 'light' : 'dark');
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme-ripple', /.*/);
+  const seen = await page.evaluate(() => window.__rippleSeen);
+  expect(seen.length).toBeGreaterThan(0);
+  const [x, y] = seen[0].map((v) => parseFloat(v));
+  expect(Math.abs(x - (box.x + box.width / 2))).toBeLessThan(box.width);
+  expect(Math.abs(y - (box.y + box.height / 2))).toBeLessThan(box.height);
+});
+
+test('the task panel glows in the colours of the theme someone picked, and holds still for Less motion', async ({ page, request }) => {
+  const { token, team } = await signIn(page, request);
+  const headers = { Authorization: 'Bearer ' + token, 'X-Team': String(team.id) };
+  const made = await request.post(base + '/api/tasks', { headers, data: { title: 'Print the launch flyers' } });
+  expect(made.status()).toBe(201);
+  const { id } = await made.json();
+  await page.addInitScript(() => localStorage.setItem('qc.accent', 'coral'));
+  await page.goto(`${base}/app?team=${team.id}&task=${id}`);
+  const drawer = page.getByRole('dialog', { name: 'Task Print the launch flyers' });
+  await expect(drawer).toBeVisible();
+  const aurora = () => drawer.evaluate((el) => {
+    const s = getComputedStyle(el, '::after');
+    return { lead: getComputedStyle(el).getPropertyValue('--aurora-1').trim(), animation: s.animationName, image: s.backgroundImage };
+  });
+  let seen = await aurora();
+  expect(seen.lead).toBe('#ef6a4c');
+  expect(seen.animation).toContain('task-aurora-drift');
+  expect(seen.image).toContain('radial-gradient');
+  // Its title and header stay readable over the light
+  await expect(drawer.locator('.title-row')).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  // The device change reaches the page as an event, so wait for it to land
+  await expect(page.locator('html')).toHaveAttribute('data-reduce-motion', '');
+  await expect.poll(async () => (await aurora()).animation).toBe('none');
+  expect((await aurora()).image).toContain('radial-gradient');
+});
+
+test('a device set to reduce motion still gets the motion until Less motion is turned on in Settings', async ({ page, request }) => {
+  const { token, team } = await signIn(page, request);
+  const headers = { Authorization: 'Bearer ' + token, 'X-Team': String(team.id) };
+  const { id } = await (await request.post(base + '/api/tasks', { headers, data: { title: 'Hang the launch banner' } })).json();
+  // Real people: only the setting counts (test browsers otherwise follow the device, see motion-preference.js)
+  await page.addInitScript(() => { window.__agramMotionFromSettingsOnly = true; });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${base}/app?team=${team.id}&task=${id}`);
+  const drawer = page.getByRole('dialog', { name: 'Task Hang the launch banner' });
+  await expect(drawer).toBeVisible();
+  await expect(page.locator('html')).not.toHaveAttribute('data-reduce-motion', /.*/);
+  const drift = () => drawer.evaluate((el) => getComputedStyle(el, '::after').animationName);
+  expect(await drift()).toContain('task-aurora-drift');
+  expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
+  // Turning Less motion on stops it
+  await page.evaluate(() => localStorage.setItem('qc.ease', JSON.stringify({ motion: true })));
+  await page.goto(`${base}/app?team=${team.id}&task=${id}`); // the app tidies ?task= out of the address once it opens
+  await expect(drawer).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-reduce-motion', '');
+  expect(await drift()).toBe('none');
+  expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
+});
+
+test('a pressed button answers with a ring of light, and panels glow where the pointer is', async ({ page, request }) => {
+  await signIn(page, request);
+  await page.addInitScript(() => { window.__agramUiTouch = true; });
+  await page.goto(base + '/app');
+  await page.locator('.sidebar-settings').click();
+  const panel = page.locator('.workspace-shell .panel').first();
+  await expect(panel).toBeVisible();
+  // The glow follows the pointer over a plain panel
+  const box = await panel.boundingBox();
+  await page.mouse.move(box.x + 40, box.y + 30);
+  await page.mouse.move(box.x + 60, box.y + 32);
+  await expect(panel).toHaveAttribute('data-spot', '');
+  await expect(panel).toHaveCSS('background-image', /radial-gradient/);
+  // A press (held, then let go somewhere else so nothing is clicked) draws the ring from where it was pressed
+  const btn = page.locator('.workspace-shell .main .btn:visible').first();
+  const b = await btn.boundingBox();
+  await page.mouse.move(b.x + 6, b.y + b.height / 2);
+  await page.mouse.down();
+  await expect(btn).toHaveAttribute('data-press', '');
+  expect(await btn.evaluate((el) => getComputedStyle(el, '::after').animationName)).toBe('agram-press-ring');
+  expect(await btn.evaluate((el) => parseFloat(el.style.getPropertyValue('--press-x')))).toBeLessThan(b.width / 2);
+  await page.mouse.move(2, 2);
+  await page.mouse.up();
+  await expect(btn).not.toHaveAttribute('data-press', /.*/);
+  // Less motion keeps the press still
+  await page.evaluate(() => document.documentElement.setAttribute('data-reduce-motion', ''));
+  await page.mouse.move(b.x + 6, b.y + b.height / 2);
+  await page.mouse.down();
+  await expect(btn).not.toHaveAttribute('data-press', /.*/);
+  await page.mouse.move(2, 2);
+  await page.mouse.up();
 });

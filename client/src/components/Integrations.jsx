@@ -5,7 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, getServerUrl } from '../api.js';
 import { useStore } from '../store.jsx';
 import { Icon } from './ui.jsx';
-import { BRANDS } from './brandIcons.js';
+import { ConnectorLogo } from './ConnectorLogo.jsx';
+import { lookFor, tileColor } from './connector-marks.js';
+import { prefersLessMotion } from '../section-transition.js';
 import './integrations.css';
 
 const EVENTS = ['task.created', 'task.updated', 'task.deleted', 'comment.created', 'event.created', 'event.updated', 'event.deleted', 'project.updated', 'project.deleted'];
@@ -111,16 +113,11 @@ function CodeBlock({ value }) { return <div className="int-codeblock"><pre data-
 function ShowOnce({ title, value, note, children }) {
   return <div className="int-once" role="status"><b>{title}</b><CodeLine value={value} />{children}<span className="hint">{note || 'Copy it now: for your security it isn’t shown again.'}</span></div>;
 }
-// Light brand colours get a dark mark, the rest a white one
-const brandOf = (c) => (c.brand ? BRANDS[c.brand] : null);
-const colorOf = (c) => (brandOf(c) ? `#${brandOf(c).hex}` : c.color);
-const isLight = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 170; };
-const Tile = ({ c, size = 44 }) => {
-  const b = brandOf(c), color = colorOf(c);
-  return <span className={`int-tile ${b ? 'has-logo' : ''}`} style={{ '--tile': color, '--ink-on-tile': isLight(color) ? '#16161a' : '#fff', width: size, height: size }} aria-hidden="true">
-    {b ? <svg viewBox="0 0 24 24" width={Math.round(size * 0.52)} height={Math.round(size * 0.52)}><path d={b.path} fill="currentColor" /></svg> : c.mark}
-  </span>;
-};
+// Every connector's logo (or Agram's own glyph where a brand doesn't allow its mark) comes from connector-marks.js
+const colorOf = (c) => tileColor(lookFor({ id: c.id, name: c.name }));
+const Tile = ({ c, size = 44 }) => <ConnectorLogo c={c} size={size} />;
+// A small logo with the status dot on its corner, for the Connected list
+const Badge = ({ dot = 'on', ...logo }) => <span className="conn-stack"><ConnectorLogo size={30} {...logo} /><span className={`int-dot ${dot}`} aria-hidden="true" /></span>;
 
 /** All integration data for the current team, loaded once and refreshed after changes. */
 function useIntegrations() {
@@ -159,7 +156,7 @@ function statusOf(c, s, isAdmin) {
 }
 
 // ---- Setup panel ------------------------------------------------------------------------------
-function SetupPanel({ connector: c, state, reload, onClose }) {
+function SetupPanel({ connector: c, state, reload, onClose, leaving }) {
   const { toast, isAdmin, team } = useStore();
   const panel = useRef(null);
   const [busy, setBusy] = useState(false);
@@ -283,7 +280,7 @@ function onFormSubmit(e) {
     </>;
   }
 
-  return <div className="int-sheet-layer" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+  return <div className={`int-sheet-layer ${leaving ? 'is-leaving' : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
     <aside ref={panel} className="int-sheet" role="dialog" aria-modal="true" aria-labelledby="int-sheet-title" style={{ '--tile': colorOf(c) }}>
       <header className="int-sheet-head">
         <Tile c={c} size={52} />
@@ -306,19 +303,19 @@ function Manage({ state, reload }) {
   return <section className="int-manage" aria-labelledby="int-manage-title">
     <h2 id="int-manage-title">Connected</h2>
     <ul className="int-list">
-      {apps.map((a) => <li key={a.grant_id}><span className="int-dot on" aria-hidden="true" /><div><b>{a.name}</b><span className="hint">AI assistant · {a.scopes.includes('write') ? 'reads and makes changes' : 'reads only'} · last used {when(a.last_used_at)}</span></div>
+      {apps.map((a) => <li key={a.grant_id}><Badge name={a.name} fallback="mcp" /><div><b>{a.name}</b><span className="hint">AI assistant · {a.scopes.includes('write') ? 'reads and makes changes' : 'reads only'} · last used {when(a.last_used_at)}</span></div>
         <button type="button" className="btn sm danger" onClick={() => run(() => api(`/integrations/tokens/${a.id}`, { method: 'DELETE' }), `${a.name} disconnected`)}>Disconnect</button></li>)}
-      {state.calendar?.active && <li><span className="int-dot on" aria-hidden="true" /><div><b>Calendar link</b><span className="hint">Your deadlines and events · last read {when(state.calendar.last_used_at)}</span></div>
+      {state.calendar?.active && <li><Badge id="feed" /><div><b>Calendar link</b><span className="hint">Your deadlines and events · last read {when(state.calendar.last_used_at)}</span></div>
         <button type="button" className="btn sm danger" onClick={() => run(() => api('/integrations/calendar', { method: 'DELETE' }), 'Calendar link turned off')}>Turn off</button></li>}
-      {state.incoming.map((h) => <li key={`in${h.id}`}><span className="int-dot on" aria-hidden="true" /><div><b>{h.name}</b><span className="hint">{h.kind === 'github' ? 'GitHub' : 'Webhook'} into {chatName(h.conversation_id)} · last used {when(h.last_used_at)}</span></div>
+      {state.incoming.map((h) => <li key={`in${h.id}`}><Badge id={h.kind === 'github' || h.kind === 'gitlab' ? h.kind : undefined} name={h.name} fallback="slack-hooks" /><div><b>{h.name}</b><span className="hint">{h.kind === 'github' ? 'GitHub' : 'Webhook'} into {chatName(h.conversation_id)} · last used {when(h.last_used_at)}</span></div>
         <button type="button" className="btn sm danger" onClick={() => run(() => api(`/integrations/incoming/${h.id}`, { method: 'DELETE' }), `${h.name} removed`)}>Remove</button></li>)}
-      {isAdmin && state.webhooks.map((w) => <li key={`wh${w.id}`}><span className={`int-dot ${w.active ? (w.consecutive_failures ? 'warn' : 'on') : ''}`} aria-hidden="true" /><div><b>{w.description || 'Webhook'}</b><span className="hint" data-no-tr>{w.url}</span><span className="hint">{w.events.includes('*') ? 'All events' : w.events.join(', ')} · {w.active ? 'On' : 'Paused'}{w.last_status != null ? ` · last answer ${w.last_status}` : ''}{w.consecutive_failures ? ` · ${w.consecutive_failures} failed in a row` : ''}</span></div>
+      {isAdmin && state.webhooks.map((w) => <li key={`wh${w.id}`}><Badge name={w.description} url={w.url} fallback="webhooks" dot={w.active ? (w.consecutive_failures ? 'warn' : 'on') : 'off'} /><div><b>{w.description || 'Webhook'}</b><span className="hint" data-no-tr>{w.url}</span><span className="hint">{w.events.includes('*') ? 'All events' : w.events.join(', ')} · {w.active ? 'On' : 'Paused'}{w.last_status != null ? ` · last answer ${w.last_status}` : ''}{w.consecutive_failures ? ` · ${w.consecutive_failures} failed in a row` : ''}</span></div>
         <div className="int-actions">
           <button type="button" className="btn sm" onClick={() => run(async () => { const r = await api(`/integrations/webhooks/${w.id}/test`, { method: 'POST' }); if (!r.ok) throw new Error(`Test failed: ${r.error || r.status}`); }, 'Test delivered')}>Send test</button>
           <button type="button" className="btn sm" onClick={() => run(() => api(`/integrations/webhooks/${w.id}`, { method: 'PATCH', body: { active: !w.active } }))}>{w.active ? 'Pause' : 'Turn on'}</button>
           <button type="button" className="btn sm danger" onClick={() => run(() => api(`/integrations/webhooks/${w.id}`, { method: 'DELETE' }), 'Webhook deleted')}>Delete</button>
         </div></li>)}
-      {personal.map((t) => <li key={`t${t.id}`}><span className="int-dot on" aria-hidden="true" /><div><b>{t.name}</b><span className="hint">API token · {t.scopes.includes('write') ? 'read and write' : 'read only'} · ends in …{t.hint} · last used {when(t.last_used_at)}</span></div>
+      {personal.map((t) => <li key={`t${t.id}`}><Badge id="token" /><div><b>{t.name}</b><span className="hint">API token · {t.scopes.includes('write') ? 'read and write' : 'read only'} · ends in …{t.hint} · last used {when(t.last_used_at)}</span></div>
         <button type="button" className="btn sm danger" onClick={() => run(() => api(`/integrations/tokens/${t.id}`, { method: 'DELETE' }), 'Token revoked')}>Revoke</button></li>)}
     </ul>
   </section>;
@@ -377,7 +374,7 @@ function SlashCommandsAdmin() {
     {secret && <ShowOnce title={`Signing secret for /${secret.name}`} value={secret.value} note="Your app uses this to check that requests come from Agram. Copy it now: it isn’t shown again." />}
     {data.apps.length > 0 && <ul className="int-list">
       {data.apps.map((a) => <li key={a.id}>
-        <span className={`int-dot ${a.active ? (a.last_error ? 'warn' : 'on') : ''}`} aria-hidden="true" />
+        <Badge name={a.app_name} url={a.url} fallback="app" dot={a.active ? (a.last_error ? 'warn' : 'on') : 'off'} />
         <div><b data-no-tr>/{a.name}</b><span className="hint">{a.app_name}{a.description ? ` · ${a.description}` : ''}</span>
           <span className="hint" data-no-tr>{a.url}</span>
           <span className="hint">{WHO.find(([v]) => v === a.roles)?.[1]} · {a.active ? 'On' : 'Paused'} · used {a.runs_7d || 0} times this week · last used {when(a.last_used_at)}{a.last_error ? ` · last problem: ${a.last_error}` : ''}</span></div>
@@ -413,6 +410,17 @@ export default function Integrations() {
   const [state, reload] = useIntegrations();
   const [cat, setCat] = useState('all');
   const [open, setOpen] = useState(null);
+  const [leaving, setLeaving] = useState(false);
+  const leaveTimer = useRef(0);
+  // The panel slides away before it goes (straight away with "Less motion")
+  const close = useCallback(() => {
+    if (prefersLessMotion()) { setOpen(null); return; }
+    setLeaving(true);
+    clearTimeout(leaveTimer.current);
+    leaveTimer.current = setTimeout(() => { setOpen(null); setLeaving(false); }, 190);
+  }, []);
+  useEffect(() => () => clearTimeout(leaveTimer.current), []);
+  const openConnector = useCallback((c) => { clearTimeout(leaveTimer.current); setLeaving(false); setOpen(c); }, []);
   const [copied, copy] = useCopy();
   const url = state.mcp || mcpAddress();
   const shown = useMemo(() => CONNECTORS.filter((c) => cat === 'all' || c.cat === cat), [cat]);
@@ -431,8 +439,8 @@ export default function Integrations() {
           <button type="button" className="int-hero-copy-btn" onClick={() => copy(url, 'hero')}><Icon name="copy" size={14} />{copied === 'hero' ? 'Copied' : 'Copy'}</button>
         </div>
         <div className="int-hero-actions">
-          <button type="button" className="int-hero-primary" onClick={() => setOpen(CONNECTORS[0])}>Connect Claude</button>
-          <button type="button" className="int-hero-ghost" onClick={() => setOpen(CONNECTORS[1])}>Connect ChatGPT</button>
+          <button type="button" className="int-hero-primary" onClick={() => openConnector(CONNECTORS[0])}>Connect Claude</button>
+          <button type="button" className="int-hero-ghost" onClick={() => openConnector(CONNECTORS[1])}>Connect ChatGPT</button>
           {connectedCount > 0 && <span className="int-hero-count"><span className="int-dot on" aria-hidden="true" /> {connectedCount} connected</span>}
         </div>
       </div>
@@ -445,10 +453,10 @@ export default function Integrations() {
       {CATEGORIES.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={cat === id} className={cat === id ? 'on' : ''} onClick={() => setCat(id)}>{label}</button>)}
     </div>
 
-    <div className="int-grid">
-      {shown.map((c) => {
+    <div className="int-grid" key={cat}>
+      {shown.map((c, i) => {
         const st = statusOf(c, state, isAdmin);
-        return <button key={c.id} type="button" className={`int-connector ${st?.on ? 'is-on' : ''}`} style={{ '--tile': colorOf(c) }} onClick={() => setOpen(c)} aria-label={`${c.name}: ${st?.text || 'Set up'}`}>
+        return <button key={c.id} type="button" className={`int-connector ${st?.on ? 'is-on' : ''}`} style={{ '--tile': colorOf(c), '--i': i }} onClick={() => openConnector(c)} aria-label={`${c.name}: ${st?.text || 'Set up'}`}>
           <Tile c={c} />
           <span className="int-connector-text"><b>{c.name}</b><span>{c.blurb}</span></span>
           <span className={`int-status ${st?.on ? 'on' : ''}`}>{st?.on && <span className="int-dot on" aria-hidden="true" />}{st?.text || 'Set up'}</span>
@@ -461,8 +469,9 @@ export default function Integrations() {
     {isAdmin && <SlashCommandsAdmin />}
 
     <p className="hint int-foot">Assistants and apps act as you, with your permissions. They can never see your password, change security settings, manage the team or delete tasks, and every change they make is recorded in the team’s audit log. <a href="/integrations.html" target="_blank" rel="noreferrer">How integrations work</a></p>
+    <p className="hint int-credits">Logos are trademarks of their owners, shown to say Agram works with their products. Brand marks from <a href="https://simpleicons.org" target="_blank" rel="noreferrer">Simple Icons</a>; the Jenkins logo is by the Jenkins project (CC BY-SA 3.0).</p>
 
-    {open && <SetupPanel connector={open} state={state} reload={reload} onClose={() => setOpen(null)} />}
+    {open && <SetupPanel key={open.id} connector={open} state={state} reload={reload} onClose={close} leaving={leaving} />}
   </div>;
 }
 
@@ -477,7 +486,7 @@ export function IntegrationsPromo() {
   const hide = () => { try { localStorage.setItem(key, 'off'); } catch { /* ignore */ } setHidden(true); };
   if (connected.length) {
     return <section className="soft-panel int-promo is-on" aria-label="Your AI assistant">
-      <span className="int-promo-badge"><Icon name="sparkle" size={16} /></span>
+      <ConnectorLogo name={connected[0].name} fallback="mcp" size={34} />
       <div><b>{connected[0].name} is connected</b><span className="hint">Ask it: “{PROMPTS[0]}”</span></div>
       <button type="button" className="btn sm" onClick={() => setRoute({ view: 'integrations' })}>Integrations</button>
     </section>;
@@ -488,7 +497,7 @@ export function IntegrationsPromo() {
     <p className="int-kicker"><Icon name="sparkle" size={13} /> New</p>
     <h2 id="int-promo-title">Bring your AI into Agram</h2>
     <p>Connect Claude, ChatGPT or Cursor, then just ask: “{PROMPTS[0]}”</p>
-    <div className="int-promo-tiles" aria-hidden="true">{CONNECTORS.filter((c) => ['claude', 'chatgpt', 'gemini', 'cursor', 'github', 'google', 'zapier'].includes(c.id)).map((c) => <Tile key={c.id} c={c} size={30} />)}</div>
+    <div className="int-promo-tiles" aria-hidden="true">{CONNECTORS.filter((c) => ['claude', 'chatgpt', 'gemini', 'cursor', 'github', 'google', 'zapier'].includes(c.id)).map((c, i) => <span key={c.id} style={{ '--i': i, display: 'contents' }}><Tile c={c} size={30} /></span>)}</div>
     <button type="button" className="int-hero-primary" onClick={() => setRoute({ view: 'integrations' })}>Connect in a minute</button>
   </section>;
 }
