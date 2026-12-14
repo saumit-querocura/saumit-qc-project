@@ -53,10 +53,14 @@ before(async () => {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   server.stderr.on('data', (d) => { if (process.env.DEBUG) process.stderr.write(d); });
-  for (let i = 0; i < 60; i++) {
-    try { if ((await fetch(ROOT + '/api/health')).ok) break; } catch { /* starting */ }
-    await new Promise((r) => setTimeout(r, 100));
+  // The whole suite runs files side by side, so a busy machine can take well over 6 seconds to start a server.
+  let up = false;
+  for (let i = 0; i < 300 && !up; i++) {
+    if (server.exitCode != null) break;
+    try { up = (await fetch(ROOT + '/api/health')).ok; } catch { /* starting */ }
+    if (!up) await new Promise((r) => setTimeout(r, 100));
   }
+  assert.ok(up, `the test server did not start on port ${PORT}`);
   const a = await req('POST', '/api/auth/register', { body: { name: 'Asha Rao', email: 'asha@test.invalid', password: 'silver kite orange' } });
   s.asha = a.data.token; s.ashaId = a.data.user.id;
   s.team = (await req('POST', '/api/teams', { body: { name: 'Kite Labs', timezone: 'Asia/Kolkata' }, headers: { Authorization: `Bearer ${s.asha}` } })).data.team.id;
