@@ -25,6 +25,8 @@ import ChatHistorySearch from './ChatHistorySearch.jsx';
 import './messages.css';
 import { FilePreview, fmtSize } from '../components/FilePreview.jsx';
 import { readPreview } from '../components/file-preview.js';
+import { CommandCard, CommandPreview, EphemeralNote, SlashMenu, menuItems, useCommandPreview, useSlashCommands } from '../components/SlashCommands.jsx';
+import { escapedText, slashQuery, splitCommand } from '../slash-commands.js';
 export { fmtSize };
 
 const MAX_CALL = 8;
@@ -193,6 +195,11 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
   const { users, me, subscribe, markChatRead, setRoute, toast, isAdmin, userList, conversations, teamId, team, savedOffline, connected, taskList, callsOn } = useStore();
   const [typing, setTyping] = useState({}); // userId -> until
   const [mention, setMention] = useState(null); // { q, start }
+  const slash = useSlashCommands(teamId);
+  const [slashQ, setSlashQ] = useState(null); // the command name being typed after "/", while the menu is open
+  const [slashActive, setSlashActive] = useState(0);
+  const [ephemerals, setEphemerals] = useState([]); // replies to commands that only this person sees
+  const [running, setRunning] = useState(null);
   const composer = useRef(null);
   const wallpaperLauncher = useRef(null);
   const searchLauncher = useRef(null);
@@ -284,6 +291,7 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
   const title = chatTitle(c, users, me);
   const members = c.member_ids.map((u) => users[u]).filter(Boolean);
   const canCall = callsOn !== false && c.member_ids.length >= 2 && c.member_ids.length <= MAX_CALL;
+  const commandPreview = useCommandPreview(c.id, editing ? '' : text, slash.commands);
 
   const load = useCallback(async (before) => {
     let list;
@@ -324,6 +332,7 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
     if (type === 'message:updated') setMsgs((m) => m?.map((x) => (x.id === payload.id ? payload : x.reply_to_id === payload.id ? { ...x, reply: { id: payload.id, user_id: payload.user_id, kind: payload.kind, body: payload.body } } : x)));
     if (type === 'message:deleted') setMsgs((m) => m?.filter((x) => x.id !== payload.id).map((x) => x.reply_to_id === payload.id ? { ...x, reply: null } : x));
     if (type === 'thread:changed') setThreadCounts(current => ({...current, [payload.root_id]:payload.count}));
+    if (type === 'command:ephemeral') setEphemerals((l) => [...l.slice(-4), { id: `${Date.now()}-${Math.random()}`, ...payload }]);
     if (type === 'chat:typing') setTyping((t) => ({ ...t, [payload.user_id]: Date.now() + 4000 }));
     if (type === 'message:new') setTyping((t) => { const n = { ...t }; delete n[payload.user_id]; return n; });
   }), [subscribe, c.id, markChatRead]);
@@ -353,6 +362,9 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
     const caret = e.target.selectionStart;
     const m = v.slice(0, caret).match(/(?:^|\s)@([\p{L}\w]*)$/u);
     setMention(m ? { q: m[1], start: caret - m[1].length - 1 } : null);
+    const q = editing ? null : slashQuery(v, caret);
+    if (q !== slashQ) setSlashActive(0);
+    setSlashQ(q);
     if (v && Date.now() - lastTyped.current > 2500) { lastTyped.current = Date.now(); sendRealtime({ type: 'chat:typing', conversation_id: c.id }); }
   };
   const react = (m, emoji) => api(`/messages/${m.id}/reactions`, { method: 'POST', body: { emoji } }).then((out) => setMsgs((l) => l.map((x) => (x.id === out.id ? out : x)))).catch((e) => toast(e.message, 'error'));
@@ -496,6 +508,57 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
       } catch (e) { setPending((p) => p.map((x) => (x.key === key ? { ...x, error: e.message } : x))); }
     }
   };
+  // ---- slash commands -------------------------------------------------------------------------
+  const fillComposer = (value) => {
+    updateText(value);
+    setSlashQ(slashQuery(value));
+    requestAnimationFrame(() => { const el = composer.current; if (el) { el.focus(); el.setSelectionRange(value.length, value.length); } });
+  };
+  const pickCommand = (cmd) => fillComposer(`/${cmd.name} `);
+  const applyCommandResult = (out, original) => {
+    if (out?.message) { atBottom.current = true; setMsgs((list) => mergeMessages([out.message], list)); }
+    if (out?.ephemeral && !out.done && !out.planned) setEphemerals((l) => [...l.slice(-4), { id: newKey(), original, ...out.ephemeral }]);
+    if (out?.effect) playEffect(out.effect);
+  };
+  const runSlash = async (body) => {
+    const cmd = splitCommand(body);
+    const known = slash.commands.find((x) => x.name === cmd.name || (x.aliases || []).includes(cmd.name));
+    if (known?.client) {
+      if (!canCall) toast('Calls need two to eight people in the chat, with calls turned on.', 'error');
+      else startCall({ conversation_id: c.id, video: known.name === 'video' });
+      return;
+    }
+    setRunning(`/${known?.name || cmd.name}`);
+    atBottom.current = true;
+    try {
+      const out = await api(`/conversations/${c.id}/commands`, { method: 'POST', body: { text: body, client_key: newKey() } });
+      applyCommandResult(out, body);
+      if (!out.ok) fillComposer(body); // keep their words so they can fix them
+      haptic();
+    } catch (e) {
+      fillComposer(body);
+      toast(isNetworkError(e) ? 'Commands need a connection. Your text is still in the box.' : e.message, 'error');
+    } finally {
+      setRunning(null);
+      slash.reload();
+    }
+  };
+  const pressCard = async (m, a, value) => {
+    try {
+      const out = await api(`/messages/${m.id}/actions`, { method: 'POST', body: { action_id: a.id, value } });
+      applyCommandResult(out);
+      return out;
+    } catch (e) { toast(isNetworkError(e) ? 'You’re offline. Try the button again when you’re back.' : e.message, 'error'); return null; }
+  };
+  const pressEphemeral = async (note, a, value) => {
+    try {
+      const out = await api('/commands/actions', { method: 'POST', body: { token: note.card?.token, action_id: a.id, value, card: note.card } });
+      applyCommandResult(out);
+      return out;
+    } catch (e) { toast(e.message, 'error'); return null; }
+  };
+  const dismissEphemeral = (id) => setEphemerals((l) => l.filter((x) => x.id !== id));
+
   const submit = async () => {
     const body = text.trim();
     if (!body || savingEdit || body.length > MAX_MESSAGE_LENGTH) return;
@@ -512,8 +575,12 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
       } finally { setSavingEdit(false); }
       endEdit();
       return;
+    } else if (escapedText(body) == null && splitCommand(body)) {
+      runSlash(body);
+      saveDraft('', null);
+      setSlashQ(null);
     } else {
-      sendText(body, newKey(), replying?.id, sendEffect);
+      sendText(escapedText(body) ?? body, newKey(), replying?.id, sendEffect);
       setSendEffect(null);
       setEffectMenu(false);
       saveDraft('', null);
@@ -618,9 +685,14 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
               onOpenThread={() => setThreadRoot(r.m.id)}
               onReply={() => { if (savingEdit) return; setEditError(''); changeReply(r.m); composer.current?.focus(); }}
               seen={r.m.id === lastMineId ? seenText : null}
+              onCard={(a, value) => pressCard(r.m, a, value)} onFill={fillComposer}
               onEdit={() => { if (savingEdit) return; setEditError(''); setMention(null); setReplying(null); setEditing(r.m.id); setText(r.m.body); }} onDelete={() => remove(r.m)} canDelete={r.m.user_id === me.id || isAdmin} />
           </Fragment>
         )))}
+        {running && <div className="slash-running" role="status"><span className="dots"><i /><i /><i /></span> Running {running}…</div>}
+        {ephemerals.map((n) => <EphemeralNote key={n.id} note={n} onDismiss={() => dismissEphemeral(n.id)} onFill={fillComposer}
+          onPress={(a, value) => pressEphemeral(n, a, value)}
+          onSendText={() => { dismissEphemeral(n.id); if (n.original) { sendText(n.original); updateText(''); } }} />)}
         {pending.map((p) => (
           <div key={p.key} className="msg mine pending">
             <div className="bubble">
@@ -640,6 +712,8 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
       </div>}
       </div>
       <footer className="ct-compose">
+        {slashQ != null && !editing && <SlashMenu commands={slash.commands} recent={slash.recent} query={slashQ} active={slashActive} onHover={setSlashActive} onPick={pickCommand} />}
+        {slashQ == null && !editing && <CommandPreview preview={commandPreview} />}
         {mention && matches.length > 0 && (
           <div className="mention-pop">
             {matches.map((u, i) => <button key={u.id} className={i === 0 ? 'hl' : ''} onPointerDown={(e) => e.preventDefault()} onClick={() => pickMention(u)}><Avatar user={u} size={20} /> {u.name}</button>)}
@@ -651,12 +725,28 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
         <div className="ct-compose-controls">
           <button type="button" className="icon-btn ct-input-tool" title="Attach files" aria-label="Attach files" onClick={() => fileInput.current?.click()}><AttachGlyph /></button>
           <input ref={fileInput} type="file" multiple hidden onChange={(e) => { sendFiles([...e.target.files]); e.target.value = ''; }} />
+          {!text && !editing && <button type="button" className="icon-btn ct-input-tool slash-btn" title="Slash commands" aria-label="Slash commands"
+            onClick={() => { updateText('/'); setSlashQ(''); setSlashActive(0); composer.current?.focus(); }}>/</button>}
           <textarea ref={composer} rows={1} enterKeyHint="enter" aria-label={`Message ${title}`} readOnly={savingEdit} maxLength={MAX_MESSAGE_LENGTH} placeholder="Write a message…" value={text}
             onChange={onType}
             onPaste={(e) => { const files = [...e.clipboardData.files]; if (files.length) { e.preventDefault(); sendFiles(files); } }}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing || e.keyCode === 229) return;
               const phone = window.matchMedia('(max-width: 820px) and (pointer: coarse)').matches;
+              const slashList = slashQ != null && !editing ? menuItems(slash.commands, slashQ, slash.recent) : [];
+              if (slashList.length) {
+                if (e.key === 'ArrowDown') { e.preventDefault(); setSlashActive((i) => (i + 1) % slashList.length); return; }
+                if (e.key === 'ArrowUp') { e.preventDefault(); setSlashActive((i) => (i - 1 + slashList.length) % slashList.length); return; }
+                if (e.key === 'Escape') { e.preventDefault(); setSlashQ(null); return; }
+                if (e.key === 'Tab' || (!phone && e.key === 'Enter' && !e.shiftKey)) {
+                  const pick = slashList[slashActive] || slashList[0];
+                  e.preventDefault();
+                  // The whole name of a command that needs nothing more (like /mytasks) runs on Enter
+                  if (e.key === 'Enter' && text.trim().toLowerCase() === `/${pick.name}` && !/\s/.test(pick.usage.trim())) { setSlashQ(null); submit(); return; }
+                  pickCommand(pick);
+                  return;
+                }
+              }
               if (mention && matches.length && (e.key === 'Tab' || (!phone && e.key === 'Enter' && !e.shiftKey))) {
                 e.preventDefault(); pickMention(matches[0]); return;
               }
@@ -732,7 +822,7 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
   );
 }
 
-function MessageRow({ suggestion, highlighted, originalInView, onJumpReply, m, grouped, users, me, onEdit, onDelete, canDelete, onReact, onTask, onEvent, onDecision, onReply, threadCount, threadUnread, onOpenThread, seen }) {
+function MessageRow({ onCard, onFill, suggestion, highlighted, originalInView, onJumpReply, m, grouped, users, me, onEdit, onDelete, canDelete, onReact, onTask, onEvent, onDecision, onReply, threadCount, threadUnread, onOpenThread, seen }) {
   const [picking, setPicking] = useState(false);
   const [phoneActions, setPhoneActions] = useState(false);
   const collapse = (callback) => {
@@ -742,6 +832,8 @@ function MessageRow({ suggestion, highlighted, originalInView, onJumpReply, m, g
   };
   const mine = m.user_id === me.id;
   const u = users[m.user_id];
+  const card = m.data?.card || null;
+  const cardBody = card && card.kind === 'app' && m.body && m.body !== card.title && m.body !== card.text && m.body !== 'Shared a card';
   if (m.kind === 'call') {
     const d = m.data || {};
     return (
@@ -756,15 +848,17 @@ function MessageRow({ suggestion, highlighted, originalInView, onJumpReply, m, g
     <div data-chat-message={m.id} tabIndex={-1} className={`msg ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''} ${highlighted ? 'chat-jump-target' : ''}`}>
       {!mine && <span className="msg-av">{!grouped && <Avatar user={u} size={30} />}</span>}
       <div className="msg-main">
-        {!grouped && <div className="msg-meta">{!mine && <b>{u?.name || 'Former member'}</b>}{m.data?.app?.name && <span className="msg-app" title="Posted by a connected app" data-no-tr>via {m.data.app.name}</span>}<small>{clock(m.created_at)}{m.edited_at ? ' · edited' : ''}</small></div>}
-        <div className="bubble">
+        {!grouped && <div className="msg-meta">{!mine && <b>{u?.name || 'Former member'}</b>}{m.data?.app?.name && <span className="msg-app" title="Posted by a connected app" data-no-tr>via {m.data.app.name}</span>}{m.data?.command?.by === 'agram' && <span className="msg-cmd" title="Posted with a slash command" data-no-tr>/{m.data.command.name}</span>}<small>{clock(m.created_at)}{m.edited_at ? ' · edited' : ''}</small></div>}
+        <div className={`bubble ${card ? 'has-card' : ''}`}>
           {(m.reply_to_id || m.reply) && (() => {
             const quote = m.reply ? `${users[m.reply.user_id]?.name || 'Former member'}: ${m.reply.kind === 'file' ? '📎 ' : ''}${m.reply.body}` : 'Original message deleted';
             return onJumpReply ? <button className="msg-reply-preview reply-jump" type="button" onClick={onJumpReply} aria-label={originalInView ? 'Jump to original message' : 'Preview earlier message'}>↳ {quote}</button>
               : <span className="msg-reply-preview">↳ {quote}</span>;
           })()}
           {m.kind === 'file' && m.file ? <FileView file={m.file} /> : m.kind === 'file' ? <span className="hint">File removed</span>
-            : renderMentions(m.body, users).map((p, i) => (typeof p === 'string' ? <Linkify key={i} text={p} /> : <span key={i} className="mention">@{p.mention}</span>))}
+            : card ? (cardBody ? <span className="cc-lead">{m.body}</span> : null)
+            : <span className={m.data?.emote ? 'msg-emote' : undefined}>{renderMentions(m.body, users).map((p, i) => (typeof p === 'string' ? <Linkify key={i} text={p} /> : <span key={i} className="mention">@{p.mention}</span>))}</span>}
+          {card && <CommandCard card={card} onPress={onCard} onFill={onFill} />}
         </div>
         {Object.keys(m.reactions || {}).length > 0 && (
           <div className="reactions">
@@ -793,9 +887,9 @@ function MessageRow({ suggestion, highlighted, originalInView, onJumpReply, m, g
           {picking && <span className="react-pick" onMouseLeave={() => { if (!phoneActions) setPicking(false); }}>{EMOJI.map((e) => <button key={e} onClick={() => collapse(() => onReact(e))}>{e}</button>)}</span>}
         </span>
         {m.kind === 'text' && <button aria-label="Track decision" title="Track decision" onClick={() => collapse(onDecision)}><Icon name="flag" size={14} /></button>}
-        {m.kind === 'text' && <button aria-label="Make this a task" title="Make this a task" onClick={() => collapse(onTask)}><Icon name="checklist" size={13} /></button>}
-        {m.kind === 'text' && <button aria-label="Make this an event" title="Make this an event" onClick={() => collapse(onEvent)}><Icon name="calendar" size={13} /></button>}
-        {mine && m.kind === 'text' && <button title="Edit" onClick={() => collapse(onEdit)}><Icon name="edit" size={13} /></button>}
+        {m.kind === 'text' && !card && <button aria-label="Make this a task" title="Make this a task" onClick={() => collapse(onTask)}><Icon name="checklist" size={13} /></button>}
+        {m.kind === 'text' && !card && <button aria-label="Make this an event" title="Make this an event" onClick={() => collapse(onEvent)}><Icon name="calendar" size={13} /></button>}
+        {mine && m.kind === 'text' && !card && <button title="Edit" onClick={() => collapse(onEdit)}><Icon name="edit" size={13} /></button>}
         {canDelete && <button title="Delete" onClick={() => collapse(onDelete)}><Icon name="trash" size={13} /></button>}
       </span>
     </div>

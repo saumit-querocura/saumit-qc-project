@@ -61,6 +61,8 @@ export function openApiDocument(base) {
         get: { summary: 'Messages in a chat', operationId: 'listMessages', parameters: [team, id('id')], responses: ok('Messages') },
         post: { summary: 'Send a message', operationId: 'sendMessage', parameters: [team, id('id')], requestBody: { required: true, ...json({ type: 'object', properties: { body: { type: 'string', maxLength: 8000 } }, required: ['body'] }) }, responses: created('Message') },
       },
+      '/commands': { get: { summary: 'Slash commands you can use, and the ones you use most', operationId: 'listCommands', parameters: [team], responses: ok('Commands') } },
+      '/conversations/{id}/commands': { post: { summary: 'Run a slash command in a chat, as if typed there (e.g. "/task Fix login @ravi tomorrow")', operationId: 'runCommand', parameters: [team, id('id')], requestBody: { required: true, ...json({ type: 'object', properties: { text: { type: 'string', example: '/remind me to call the bank tomorrow 9am' }, client_key: { type: 'string' } }, required: ['text'] }) }, responses: ok('The message posted, or a reply only you see') } },
       '/notebooks': { get: { summary: 'Notebooks you can open', operationId: 'listNotebooks', parameters: [team], responses: ok('Notebooks') } },
       '/notebooks/{id}': { get: { summary: 'A notebook and its pages', operationId: 'getNotebook', parameters: [team, id('id')], responses: ok('Notebook') } },
       '/notebooks/{id}/pages': { post: { summary: 'Create a page (content is a TipTap/ProseMirror document)', operationId: 'createPage', parameters: [team, id('id')], requestBody: { required: true, ...json({ type: 'object', properties: { title: { type: 'string' }, content: { type: 'object' }, parent_id: { type: 'integer' } } }) }, responses: created('Page') } },
@@ -78,5 +80,6 @@ export function openApiDocument(base) {
       },
     },
     'x-webhooks-note': 'Team admins can send events (task.created, task.updated, task.deleted, comment.created, event.created, event.updated, event.deleted, project.updated, project.deleted) to your URL. Each request carries X-Agram-Signature: sha256=HMAC(secret, "<X-Agram-Timestamp>.<body>").',
+    'x-slash-commands-note': 'Team admins can add slash commands from your app in Integrations. Agram POSTs { type: "command", command, text, user, conversation, response_url, plus Slack-style team_id, channel_id, user_id, user_name } signed the same way, and button presses as type "action". Answer within 5 seconds with { text } (only the person sees it) or { visibility: "in_channel", card: { title, text, fields, actions: [{ id, label, style, url }] } }. Slack responses ({ response_type, blocks, replace_original }) work too. POST later answers to response_url (5 times within 30 minutes).',
   };
 }

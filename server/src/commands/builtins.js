@@ -361,7 +361,7 @@ export function eventCard(e, ctx) {
       { label: 'Invited', value: invited ? `${list(names(e.attendee_ids, ctx).map(first))}` : 'Nobody yet' },
       ...(invited ? [{ label: 'Replies', value: `${going} going · ${declined} can’t make it · ${invited - going - declined} not yet` }] : []),
     ],
-    state: { attendee_ids: e.attendee_ids || [] },
+    state: { attendee_ids: e.attendee_ids || [], responses: Object.fromEntries((e.attendee_statuses || []).map((r) => [r.user_id, r.status])) },
     actions: [
       ...(invited ? [{ id: 'rsvp_yes', label: 'Going', style: 'primary' }, { id: 'rsvp_no', label: 'Can’t make it' }] : []),
       { id: 'open', label: 'Open event', link: `event:${e.id}` },
