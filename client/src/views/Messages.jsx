@@ -2,6 +2,7 @@ import FoldlingDock from '../components/FoldlingDock.jsx';
 import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { VoiceButton, addSpoken } from '../components/Voice.jsx';
+import { useScriptTyping } from '../components/ScriptTyping.jsx';
 import { AttachGlyph } from '../components/ComposerGlyph.jsx';
 import { useStore } from '../store.jsx';
 import { isNetworkError, kvGet, kvSet, onOutbox, outboxItems, queue } from '../offline.js';
@@ -389,6 +390,7 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
     setSlashQ(q);
     if (v && Date.now() - lastTyped.current > 2500) { lastTyped.current = Date.now(); sendRealtime({ type: 'chat:typing', conversation_id: c.id }); }
   };
+  const keyboard = useScriptTyping({ ref: composer, value: text, onChange: onType });
   const react = (m, emoji) => api(`/messages/${m.id}/reactions`, { method: 'POST', body: { emoji } }).then((out) => setMsgs((l) => l.map((x) => (x.id === out.id ? out : x)))).catch((e) => toast(e.message, 'error'));
   // Read the message once: a clean title, when, who and how urgent. Nothing is saved until the person confirms.
   const convertMessage = (kind, message) => {
@@ -585,7 +587,7 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
   const dismissEphemeral = (id) => setEphemerals((l) => l.filter((x) => x.id !== id));
 
   const submit = async () => {
-    const body = text.trim();
+    const body = keyboard.finish(text).trim();
     if (!body || savingEdit || body.length > MAX_MESSAGE_LENGTH) return;
     if (editing) {
       setSavingEdit(true);
@@ -747,15 +749,18 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
         {editing && <div className="ct-editing">{savingEdit ? 'Saving edit…' : 'Editing message'} <button className="btn ghost sm" disabled={savingEdit} onClick={endEdit}>Cancel</button></div>}
         {editError && <div className="ct-editing" role="alert">{editError}</div>}
         {replying && !editing && <div className="ct-replying"><span>Replying to <b>{users[replying.user_id]?.name || 'Former member'}</b>: {replying.kind === 'file' ? `📎 ${replying.body}` : replying.body}</span><button className="btn ghost sm" onClick={() => changeReply(null)} aria-label="Cancel reply">Cancel</button></div>}
+        {keyboard.bar}
         <div className="ct-compose-controls">
           <button type="button" className="icon-btn ct-input-tool" title="Attach files" aria-label="Attach files" onClick={() => fileInput.current?.click()}><AttachGlyph /></button>
           <input ref={fileInput} type="file" multiple hidden onChange={(e) => { sendFiles([...e.target.files]); e.target.value = ''; }} />
           {!text && !editing && <button type="button" className="icon-btn ct-input-tool slash-btn" title="Slash commands" aria-label="Slash commands"
             onClick={() => { updateText('/'); setSlashQ(''); setSlashActive(0); composer.current?.focus(); }}>/</button>}
+          {keyboard.switchButton}
           <textarea ref={composer} rows={1} enterKeyHint="enter" aria-label={`Message ${title}`} readOnly={savingEdit} maxLength={MAX_MESSAGE_LENGTH} placeholder="Write a message…" value={text}
-            onChange={onType}
+            {...keyboard.inputProps}
+            onChange={keyboard.onChange}
             onPaste={(e) => { const files = [...e.clipboardData.files]; if (files.length) { e.preventDefault(); sendFiles(files); } }}
-            onKeyDown={(e) => {
+            onKeyDown={keyboard.onKeyDown((e) => {
               if (e.nativeEvent.isComposing || e.keyCode === 229) return;
               const phone = window.matchMedia('(max-width: 820px) and (pointer: coarse)').matches;
               const slashList = slashQ != null && !editing ? menuItems(slash.commands, slashQ, slash.recent) : [];
@@ -779,7 +784,7 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
               if (e.key === 'Enter' && !e.shiftKey && (!phone || e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); }
               if (e.key === 'Escape' && editing && !savingEdit) endEdit();
               else if (e.key === 'Escape' && replying) changeReply(null);
-            }} />
+            })} />
           <VoiceButton className="ct-input-tool" label="Say your message" onText={(t) => voiceAppend.current?.(t)} />
           {!editing && <div className="fx-wrap">
             <button type="button" className={`icon-btn ct-input-tool fx-btn ${sendEffect ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={effectMenu}

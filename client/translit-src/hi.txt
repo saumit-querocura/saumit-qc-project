@@ -1,0 +1,110 @@
+मैं
+मुझे
+मेरा
+मेरी
+मेरे
+आप
+आपका
+आपकी
+आपको
+तुम
+तुम्हारा
+तुम्हें
+हम
+हमारा
+वो
+ये
+क्या	kya,kia
+क्यों	kyu,kyon
+कैसे	kaise,kese
+कैसा
+कैसी
+कब
+कहाँ	kahan,kaha
+कौन
+कितना
+है	hai,h
+हैं	hain,hai
+हूँ	hoon,hun,hu
+हो	ho
+था
+थी
+थे
+नहीं	nahi,nai,nhi,nahin
+हाँ	haan,ha,haa
+कल	kal
+आज
+अभी
+बाद
+पहले
+फिर
+ठीक	theek,thik,tik
+अच्छा	accha,acha,achha
+अच्छी
+अच्छे
+बहुत	bahut,bohot,bht
+थोड़ा	thoda,thora
+सब
+कुछ
+काम
+बात
+यार	yaar,yar
+भाई
+जी
+चलो
+रुको
+देखो
+बोलो
+बताओ
+करो
+कर
+रहा
+रही
+रहे
+गया
+गई
+दिया
+लिया
+मिलते
+मिलेंगे
+सकता
+सकते
+चाहिए	chahiye,chaiye
+मीटिंग	meeting
+ऑफिस	office
+टाइम	time
+धन्यवाद	dhanyavad,dhanyawad
+शुक्रिया	shukriya,shukria
+नमस्ते	namaste
+प्लीज़	please,plz
+सॉरी	sorry
+ओके	ok,okay
+घर
+खाना
+पानी
+दिन
+रात
+सुबह
+शाम
+लेकिन
+और
+या
+तो
+भी
+ही
+से
+में	me,mein
+को
+का
+की
+के
+पता
+मतलब
+ज़रूर	zaroor,jarur
+बिल्कुल	bilkul
+सही
+जल्दी
+देर
+अब
+आओ
+जाओ
