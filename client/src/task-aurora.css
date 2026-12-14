@@ -106,6 +106,22 @@
   animation: task-aurora-in .6s ease-out both, task-aurora-drift 21s ease-in-out infinite alternate;
 }
 
+/* ---- Around the workspace: the same colours, quietly --------------------------------------------------- */
+/* The top bar carries a faint wash of the theme's light from edge to edge */
+@media (min-width: 821px) {
+  :root:not([data-contrast]) .workspace-shell .topbar {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--aurora-1) 7%, var(--bg, var(--surface))), var(--bg, var(--surface)) 38%, var(--bg, var(--surface)) 62%, color-mix(in srgb, var(--aurora-4) 6%, var(--bg, var(--surface))));
+  }
+}
+/* Board cards light up in the theme's colour under the pointer */
+@media (hover: hover) {
+  :root:not([data-contrast]) .workspace-shell .task-board-view .board .card { transition: border-color .25s ease, box-shadow .3s ease, transform .25s ease; }
+  :root:not([data-contrast]) .workspace-shell .task-board-view .board .card:hover {
+    border-color: color-mix(in srgb, var(--aurora-1) 45%, var(--line-strong));
+    box-shadow: 0 1px 2px rgba(3, 10, 30, .06), 0 12px 26px -16px color-mix(in srgb, var(--aurora-1) 70%, transparent), 0 6px 18px -14px color-mix(in srgb, var(--aurora-4) 60%, transparent);
+  }
+}
+
 /* ---- Less motion, high contrast and Windows high contrast ------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   .task-detail-drawer::after, .phone-sheet .modal::after { animation: none !important; transform: rotate(-3deg); }
