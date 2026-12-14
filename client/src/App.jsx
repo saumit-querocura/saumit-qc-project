@@ -32,6 +32,7 @@ import { CallLayer } from './components/Calls.jsx';
 import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx';
 import { inviteFromUrl, TeamGate, TeamSwitcher } from './components/Teams.jsx';
 import { HelpCentre, PageTip } from './components/Onboarding.jsx';
+import { GuideHost } from './components/HowItWorks.jsx';
 import { hasTeamPalette, logoOf, useDark, useTeamBrand } from './brand.js';
 import WelcomeQuestions from './components/WelcomeQuestions.jsx';
 import { pendingSharedInvite, SharedInviteDialog, SharedInviteNotice, useSharedUnread } from './components/SharedInvite.jsx';
@@ -316,6 +317,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       {help && <HelpCentre onClose={() => setHelp(false)} onShortcuts={() => { setHelp(false); setShortcuts(true); }} onTour={() => { setHelp(false); window.dispatchEvent(new Event('qc:tour')); }} />}
       <WelcomeQuestions theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />
       <AppTour />
+      <GuideHost />
       <WhatsNew />
       <TabBar onNewTask={() => openQuickAdd(scopePreset(route, me))} onNewEvent={() => openEvent()} />
       <Toasts />

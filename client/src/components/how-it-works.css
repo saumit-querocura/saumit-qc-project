@@ -1,0 +1,158 @@
+/* Guides: a calm card per idea, a small diagram drawn in the team's own colours, and a soft ring that shows where
+   things are on the page. Motion is gentle and stops entirely with Less motion or the system's reduced motion. */
+.hiw, .hiw-library, .hiw-nudge, .hiw-tile { --hiw: var(--accent); }
+.tone-violet { --hiw: var(--violet, #7b61ff); }
+.tone-teal { --hiw: var(--teal, #177a72); }
+.tone-amber { --hiw: var(--amber, #d9902f); }
+.tone-coral { --hiw: var(--coral, #e0644f); }
+.hiw, .hiw-library, .hiw-nudge, .hiw-tile { --hiw-mix: color-mix(in srgb, var(--hiw) 55%, var(--accent)); --hiw-soft: color-mix(in srgb, var(--hiw-mix) 14%, var(--surface)); }
+
+/* ---- the guide itself ---- */
+.hiw-modal .modal { width: min(680px, calc(100vw - 24px)) !important; }
+.hiw { display: grid; gap: 14px; }
+.hiw-progress { display: flex; gap: 6px; }
+.hiw-progress button { flex: 1; min-width: 0; padding: 8px 0; border: 0; background: none; cursor: pointer; }
+.hiw-progress i { display: block; height: 4px; border-radius: 99px; background: var(--line-strong); transition: background .25s; }
+.hiw-progress .past i { background: color-mix(in srgb, var(--hiw-mix) 45%, var(--line-strong)); }
+.hiw-progress .on i { background: var(--hiw-mix); }
+.hiw-progress button:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; border-radius: 4px; }
+.hiw-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 20px; align-items: center; min-height: 230px; }
+.hiw-art {
+  position: relative; height: 100%; min-height: 210px; border-radius: 14px; overflow: hidden; display: grid; place-items: center; padding: 18px;
+  background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--hiw-mix) 26%, transparent), transparent 60%),
+    radial-gradient(110% 90% at 100% 100%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 62%), var(--surface-2);
+  border: 1px solid var(--line);
+}
+.hiw-copy { display: grid; gap: 6px; align-content: center; }
+.hiw-count { color: var(--muted); font-weight: 700; font-size: calc(11.5px * var(--fs, 1)); letter-spacing: .04em; text-transform: uppercase; }
+.hiw-copy h3 { margin: 0; font-size: calc(20px * var(--fs, 1)); letter-spacing: -.01em; line-height: 1.25; }
+.hiw-copy h3:focus { outline: none; }
+.hiw-copy p { margin: 0; color: var(--text); line-height: 1.6; font-size: calc(14.5px * var(--fs, 1)); }
+.hiw-foot { display: flex; align-items: center; gap: 8px; width: 100%; }
+.hiw-spacer { flex: 1; }
+
+@media (max-width: 640px) {
+  .hiw-stage { grid-template-columns: 1fr; gap: 14px; min-height: 0; }
+  .hiw-art { min-height: 150px; }
+  .hiw-foot .btn.ghost { padding-inline: 8px; }
+}
+
+/* ---- diagrams ---- */
+.hiw-scene { display: grid; gap: 14px; justify-items: center; width: 100%; }
+.hiw-flow { display: flex; align-items: center; gap: 0; }
+.hiw-node {
+  display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 99px; font-weight: 700; font-size: calc(12.5px * var(--fs, 1));
+  background: var(--surface); color: var(--muted); border: 1px solid var(--line); white-space: nowrap; transition: background .3s, color .3s, box-shadow .3s;
+}
+.hiw-node.on { background: var(--hiw-mix); color: var(--accent-text, #fff); border-color: transparent; box-shadow: 0 6px 18px color-mix(in srgb, var(--hiw-mix) 35%, transparent); }
+.hiw-link { width: 18px; height: 2px; background: var(--line-strong); border-radius: 2px; position: relative; overflow: hidden; }
+.hiw-link.long { width: 54px; }
+.hiw-link::after { content: ''; position: absolute; inset: 0; width: 40%; background: var(--hiw-mix); border-radius: 2px; transform: translateX(-100%); }
+.hiw-chip { display: inline-flex; align-items: center; gap: 4px; padding: 6px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+.hiw-chip.on { color: var(--hiw-mix); border-color: color-mix(in srgb, var(--hiw-mix) 45%, var(--line)); background: var(--hiw-soft); }
+.hiw-orbit, .hiw-cloud, .hiw-sieve { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 240px; }
+.hiw-sieve { padding: 8px 12px; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--hiw-mix) 40%, var(--line-strong)); }
+.hiw-sieve .hiw-chip:not(.on) { opacity: .45; }
+.hiw-bar { display: block; height: 7px; border-radius: 99px; background: color-mix(in srgb, var(--text) 14%, transparent); }
+.hiw-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; width: min(220px, 100%); }
+.hiw-steps li { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); color: var(--hiw-mix); }
+.hiw-steps li > span:first-child { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; background: var(--hiw-mix); color: var(--accent-text, #fff); flex: none; }
+.hiw-steps .hiw-bar { flex: none; }
+.hiw-sheet { display: grid; gap: 8px; width: min(230px, 100%); padding: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-sm, none); }
+.hiw-sheet.two { width: min(210px, 100%); }
+.hiw-row { display: flex; align-items: center; gap: 8px; color: var(--hiw-mix); }
+.hiw-row .hiw-bar { flex: 1 1 auto; }
+.hiw-row.play { padding-top: 6px; border-top: 1px solid var(--line); }
+.hiw-row.dim { opacity: .5; }
+.hiw-switch { width: 24px; height: 14px; border-radius: 99px; background: var(--line-strong); position: relative; flex: none; }
+.hiw-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); transition: transform .3s; }
+.hiw-switch.on { background: var(--hiw-mix); }
+.hiw-switch.on::after { transform: translateX(10px); }
+.hiw-yes, .hiw-no { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.hiw-yes { background: var(--hiw-mix); color: var(--accent-text, #fff); }
+.hiw-no { background: var(--surface-2); color: var(--muted); border: 1px solid var(--line); }
+.hiw-av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 12px; flex: none; background: var(--surface); color: var(--text); border: 2px solid var(--surface-2); box-shadow: 0 0 0 1px var(--line); }
+.hiw-av.accent { background: var(--hiw-mix); color: var(--accent-text, #fff); }
+.hiw-crew { display: grid; gap: 12px; justify-items: center; }
+.hiw-lead, .hiw-group { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); color: var(--hiw-mix); }
+.hiw-group .hiw-av + .hiw-av { margin-left: -10px; }
+.hiw-orgs { display: flex; align-items: center; gap: 8px; }
+.hiw-org { position: relative; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); color: var(--text); }
+.hiw-org.a { background: var(--hiw-mix); color: var(--accent-text, #fff); border-color: transparent; }
+.hiw-lock { position: absolute; right: -6px; bottom: -6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--hiw-mix); color: var(--accent-text, #fff); font-style: normal; }
+.hiw-bubble { width: 46px; height: 40px; border-radius: 14px 14px 14px 4px; display: grid; place-items: center; background: var(--hiw-soft); color: var(--hiw-mix); border: 1px solid color-mix(in srgb, var(--hiw-mix) 35%, var(--line)); }
+.hiw-bubble.mid { margin-inline: -4px; z-index: 1; }
+.hiw-split { display: flex; align-items: stretch; gap: 12px; }
+.hiw-door { display: grid; gap: 6px; justify-items: center; align-content: center; padding: 14px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: var(--hiw-mix); }
+.hiw-door em, .hiw-msg em { font-style: normal; font-weight: 700; font-size: calc(11px * var(--fs, 1)); padding: 1px 7px; border-radius: 99px; background: var(--hiw-soft); color: var(--hiw-mix); white-space: nowrap; }
+.hiw-or { width: 1px; background: var(--line-strong); }
+.hiw-chat { display: grid; gap: 8px; width: min(240px, 100%); }
+.hiw-msg { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.hiw-msg .hiw-bar { flex: 1 1 auto; }
+.hiw-msg em.ext { background: color-mix(in srgb, var(--amber, #d9902f) 18%, var(--surface)); color: color-mix(in srgb, var(--amber, #d9902f) 70%, var(--text)); }
+.hiw-msg.mine { margin-left: 28px; background: var(--hiw-soft); border-color: color-mix(in srgb, var(--hiw-mix) 30%, var(--line)); }
+.hiw-seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.hiw-seg span { padding: 6px 11px; border-radius: 9px; font-weight: 700; font-size: calc(12.5px * var(--fs, 1)); color: var(--muted); white-space: nowrap; }
+.hiw-seg span.on { background: var(--hiw-mix); color: var(--accent-text, #fff); }
+.hiw-seg span.blocked:not(.on) { color: var(--coral-ink, #b3261e); }
+.hiw-seg.letters span { min-width: 30px; text-align: center; }
+.hiw-stack { display: grid; grid-auto-flow: column; }
+.hiw-stack .hiw-av { width: 44px; height: 44px; border-radius: 14px; font-size: 16px; margin-left: -12px; }
+.hiw-stack .hiw-av:first-child { margin-left: 0; transform: translateY(-6px); z-index: 1; }
+.hiw-stack.small .hiw-av { width: 34px; height: 34px; border-radius: 11px; font-size: 13px; }
+
+/* ---- tiles in Help ---- */
+.hiw-library { display: grid; gap: 10px; margin-bottom: 14px; }
+.hiw-library-head { display: grid; gap: 2px; }
+.hiw-library-head h4 { margin: 0; font-size: calc(14px * var(--fs, 1)); }
+.hiw-library-head small { color: var(--muted); }
+.hiw-library ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.hiw-tile {
+  width: 100%; height: 100%; display: grid; gap: 4px; align-content: start; text-align: left; padding: 12px; border-radius: 12px; cursor: pointer; font: inherit; color: var(--text);
+  background: linear-gradient(150deg, var(--hiw-soft), var(--surface) 70%); border: 1px solid var(--line); transition: border-color .15s, transform .15s, box-shadow .15s;
+}
+.hiw-tile:hover, .hiw-tile:focus-visible { border-color: var(--hiw-mix); transform: translateY(-1px); box-shadow: var(--shadow); }
+.hiw-tile-icon { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--hiw-mix); color: var(--accent-text, #fff); margin-bottom: 2px; }
+.hiw-tile b { font-size: calc(14px * var(--fs, 1)); }
+.hiw-tile small { color: var(--muted); line-height: 1.45; font-size: calc(12.5px * var(--fs, 1)); }
+.hiw-tile-meta { margin-top: 4px; display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: calc(11.5px * var(--fs, 1)); font-weight: 650; color: var(--hiw-mix); }
+.hiw-tile-meta em { font-style: normal; padding: 1px 7px; border-radius: 99px; background: var(--hiw-soft); }
+
+/* ---- "How it works" button and the first-visit note ---- */
+.hiw-open { display: inline-flex; align-items: center; gap: 6px; }
+.hiw-nudge { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--hiw-mix) 30%, var(--line)); background: linear-gradient(120deg, var(--hiw-soft), var(--surface) 75%); }
+.hiw-nudge-icon { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--hiw-mix); color: var(--accent-text, #fff); flex: none; }
+.hiw-nudge-text { flex: 1; min-width: 0; font-size: calc(13.5px * var(--fs, 1)); line-height: 1.45; }
+.hiw-nudge-actions { display: inline-flex; gap: 6px; flex: none; }
+.hiw-nudge.compact { flex-wrap: wrap; gap: 8px 10px; }
+.hiw-nudge.compact .hiw-nudge-actions { margin-left: 42px; }
+@media (max-width: 640px) { .hiw-nudge { flex-wrap: wrap; } .hiw-nudge-actions { margin-left: 44px; } }
+
+/* "Show me": a soft ring around the part of the page the guide talked about */
+.hiw-glow { outline: 3px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 4px; border-radius: 12px; transition: outline-color 1s ease 1.6s; }
+
+/* ---- motion (on unless someone chooses Less motion) ---- */
+:root:not([data-reduce-motion]) .hiw-stage .hiw-art > * { animation: hiw-rise .45s cubic-bezier(.16, 1, .3, 1) both; }
+:root:not([data-reduce-motion]) .hiw-stage .hiw-copy { animation: hiw-fade .35s ease-out both .05s; }
+:root:not([data-reduce-motion]) .hiw-link::after { animation: hiw-run 1.8s ease-in-out infinite; }
+:root:not([data-reduce-motion]) .hiw-node.on { animation: hiw-pulse 2.4s ease-in-out infinite; }
+:root:not([data-reduce-motion]) .hiw-cloud .hiw-chip, :root:not([data-reduce-motion]) .hiw-steps li, :root:not([data-reduce-motion]) .hiw-sheet .hiw-row { animation: hiw-rise .5s cubic-bezier(.16, 1, .3, 1) both; }
+:root:not([data-reduce-motion]) :is(.hiw-cloud .hiw-chip, .hiw-steps li, .hiw-sheet .hiw-row):nth-child(2) { animation-delay: .08s; }
+:root:not([data-reduce-motion]) :is(.hiw-cloud .hiw-chip, .hiw-steps li, .hiw-sheet .hiw-row):nth-child(3) { animation-delay: .16s; }
+:root:not([data-reduce-motion]) :is(.hiw-cloud .hiw-chip, .hiw-steps li, .hiw-sheet .hiw-row):nth-child(n+4) { animation-delay: .24s; }
+:root:not([data-reduce-motion]) .hiw-glow { animation: hiw-ring 1.3s ease-out 2; }
+:root:not([data-reduce-motion]) .hiw-nudge { animation: hiw-rise .4s cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes hiw-rise { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+@keyframes hiw-fade { from { opacity: 0; transform: translateX(6px); } }
+@keyframes hiw-run { to { transform: translateX(260%); } }
+@keyframes hiw-pulse { 50% { box-shadow: 0 6px 22px color-mix(in srgb, var(--hiw-mix) 50%, transparent); } }
+@keyframes hiw-ring { from { outline-offset: 12px; outline-color: transparent; } 40% { outline-color: color-mix(in srgb, var(--accent) 70%, transparent); } to { outline-offset: 4px; } }
+@media (prefers-reduced-motion: reduce) {
+  .hiw *, .hiw-nudge, .hiw-glow { animation: none !important; transition: none !important; }
+}
+
+/* where the buttons sit on their pages */
+.wf-hero .wf-guide-btn { margin-top: 12px; }
+.sc-list-top .sc-guide-btn { margin-left: auto; color: var(--muted); }
+.sc-list-top .sc-guide-btn:hover { color: var(--accent); }
+.hiw-nudge.compact { margin: 10px 10px 4px; }

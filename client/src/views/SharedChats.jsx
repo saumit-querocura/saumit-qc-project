@@ -7,6 +7,7 @@ import { api, getServerUrl, getToken, newKey, uploadFile } from '../api.js';
 import { useStore } from '../store.jsx';
 import { timeAgo } from '../lib.js';
 import { Avatar, Icon, Modal } from '../components/ui.jsx';
+import { GuideNudge, HowItWorksButton } from '../components/HowItWorks.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { dayLabel, eventText, filterChats, groupMembers, inviteUrl, linkParts, parseEmails, retentionLabel, RETENTION_CHOICES, sameDay, sidesOf, withWhom } from '../shared-chat-lib.js';
 import './shared-chats.css';
@@ -87,8 +88,10 @@ export default function SharedChats() {
             <button role="tab" aria-selected={tab === 'chats'} className={tab === 'chats' ? 'on' : ''} onClick={() => setRoute({ view: 'shared' })}>Chats</button>
             {adminTab && <button role="tab" aria-selected={tab === 'admin'} className={tab === 'admin' ? 'on' : ''} onClick={() => setRoute({ view: 'shared', tab: 'admin' })}>{team.name} rules</button>}
           </div>
+          <HowItWorksButton id="shared" className="icon-btn sc-guide-btn" iconOnly />
           {start && <button className="btn primary sm" onClick={start}><Icon name="plus" size={14} /> New</button>}
         </div>
+        <GuideNudge id="shared" compact />
         {(list?.length > 4 || query) && <div className="sc-search">
           <Icon name="search" size={14} />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search chats and organisations" aria-label="Search shared chats" />
@@ -136,6 +139,7 @@ function Welcome({ onStart, big }) {
         <li><b>They choose how to join:</b> with their own team, or just themselves as a guest.</li>
         <li><b>Each side keeps its own rules.</b> Everyone sees who is from where.</li>
       </ol>
+      {big && <HowItWorksButton id="shared" className="btn ghost sm" />}
       {onStart ? <button className="btn primary" onClick={onStart}><Icon name="plus" size={15} /> Start a shared chat</button>
         : <p className="muted sc-small">When another organisation invites you, the chat shows up here. To start one, ask a team admin.</p>}
     </div>
@@ -648,6 +652,7 @@ function SharedAdmin({ onChanged, onBack }) {
       <div>
         <h2 className="h3">{team.name}’s rules for shared chats</h2>
         <p className="muted">These apply to {team.name}’s side of every shared chat. Other organisations set their own, and people in several teams follow each team’s rules in that team’s chats.</p>
+        <HowItWorksButton id="rules" className="btn ghost sm" />
       </div>
       {pending.length > 0 && <div className="sc-block">
         <h4>Waiting for you ({pending.length})</h4>

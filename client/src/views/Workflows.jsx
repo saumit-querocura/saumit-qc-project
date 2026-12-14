@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { timeAgo } from '../lib.js';
 import { Icon, Modal } from '../components/ui.jsx';
+import { GuideNudge, HowItWorksButton } from '../components/HowItWorks.jsx';
 import './workflows.css';
 
 // ---- what people can pick, in their words ---------------------------------------------------------------
@@ -540,10 +541,12 @@ export default function Workflows() {
 
   return (
     <div className="wf-page">
+      <GuideNudge id="workflows" />
       <section className="wf-hero">
         <div>
           <h2>Let Agram do the routine steps</h2>
           <p>A workflow is a small rule: <b>when</b> something happens, Agram <b>does</b> the steps you choose. No code, and you can try it before it goes on.</p>
+          <HowItWorksButton id="workflows" className="btn sm wf-guide-btn" />
         </div>
         <ol className="wf-how" aria-label="How a workflow works">
           <li><span className="wf-how-n">1</span><b>When</b><small>A task moves, someone posts, a form is sent, or it’s 9:30 on a weekday</small></li>
