@@ -694,4 +694,22 @@ r.get('/progress/me', (req, res) => {
   res.json({ today: localDay(), days: Object.fromEntries(Object.entries(byDay).map(([d, s]) => [d, [...s]])) });
 });
 
+/**
+ * A message posted by a connected app (an incoming webhook such as GitHub or a monitoring tool) on behalf of the
+ * person who connected it. It shows as theirs, marked with the app's name, and reaches everyone like any message.
+ */
+export function postAppMessage(convId, userId, body, app) {
+  const c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(Number(convId));
+  if (!c) throw new Error('That chat no longer exists');
+  if (!isMember(c.id, userId)) throw new Error('The person who connected this app is no longer in the chat');
+  const text = String(body || '').trim().slice(0, 8000);
+  if (!text) throw new Error('Nothing to post');
+  const { m, out } = tx(() => {
+    const m = postMessage(c, userId, { body: text, data: { app: { name: String(app?.name || 'App').slice(0, 60) } } });
+    return { m, out: messageOut(m) };
+  });
+  messageSideEffect('fan-out', m.id, () => announce(c, m, out));
+  return out;
+}
+
 export default r;

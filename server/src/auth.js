@@ -4,6 +4,7 @@ import { accounts, accountSetting, db, inTeam } from './db.js';
 import { createSession, sessionAlive, recoveryLeft, twoFactorMethods } from './security.js';
 import { resetAvailable } from './mail.js';
 import { sessionEpoch } from './early-access-reauth.js';
+import { isApiToken, verifyApiToken, tokenMayRequest } from './integrations/tokens.js';
 
 // The signing key is prepared once (turning the text secret into a key on every request is wasted work)
 let keyFor = null, key = null;
@@ -51,6 +52,21 @@ export function publicUser(u) {
 export function requireAuth(req, res, next) {
   const h = req.headers.authorization || '';
   const token = h.startsWith('Bearer ') ? h.slice(7) : null;
+  // API tokens (personal tokens and connected apps such as AI assistants): only the work routes, and only their team
+  if (isApiToken(token)) {
+    const found = verifyApiToken(token);
+    if (!found) return res.status(401).json({ error: 'This API token is not valid. It may have been revoked or expired.' });
+    const refused = tokenMayRequest(found.token, req.method, req.path);
+    if (refused) return res.status(403).json({ error: refused, reason: 'token_scope' });
+    if (found.token.team_id) {
+      const asked = Number(req.headers['x-team'] || req.query.team) || null;
+      if (asked && asked !== found.token.team_id) return res.status(403).json({ error: 'This token only works for one team', reason: 'token_team' });
+      req.headers['x-team'] = String(found.token.team_id);
+    }
+    req.account = found.account;
+    req.apiToken = found.token;
+    return next();
+  }
   const account = token && verifyToken(token);
   if (!account) return res.status(401).json({ error: 'Not signed in' });
   req.account = account;

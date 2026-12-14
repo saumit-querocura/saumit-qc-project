@@ -6,6 +6,7 @@ import { handleCallMessage, leaveAllCalls, ringAgain } from './calls.js';
 import { relayTyping } from './routes/collab.js';
 import { inTeam } from './db.js';
 import { workspacePlan } from './plans.js';
+import { emitTeamEvent } from './integrations/webhooks.js';
 
 const clients = new Map(); // ws -> { userId, teamId }: each window watches one team
 let wssRef = null;
@@ -106,6 +107,7 @@ function send(ws, msg) {
 export function broadcast(type, payload, teamId = currentTeamId()) {
   if (!teamId) return;
   for (const [ws, c] of clients) if (c.teamId === teamId) send(ws, { type, payload });
+  emitTeamEvent(type, payload, teamId); // the team's webhooks (Zapier, Make, n8n, their own systems)
 }
 
 /** Send an event to one person, in every window they have open (whichever team it shows). */

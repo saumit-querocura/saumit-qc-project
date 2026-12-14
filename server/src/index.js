@@ -28,7 +28,8 @@ import notebooksRouter from './routes/notebooks.js';
 import { relayHealth } from './relay.js';
 import { currentLimits } from './call-budget.js';
 import { callsEnabled } from './calls.js';
-import collabRouter, { sweepFiles, removeTeamFiles, storageUsed, relayConfigured } from './routes/collab.js';
+import collabRouter, { sweepFiles, removeTeamFiles, storageUsed, relayConfigured, postAppMessage } from './routes/collab.js';
+import { mountBeforeJson, mountPublic, mountAccountRoutes, mountTeamRoutes, auditApiWrites } from './integrations/index.js';
 import { removeTeamCopies, offsiteStatus, offsiteProblems, offsiteConfigured } from './offsite.js';
 import { listAccountBackups } from './backup.js';
 import { createBackup, listBackups, startBackupSchedule, integrityOk, backupDir, copyStatus, setCopyDir, purgeBackups, removeTeamBackups, CLOUD } from './backup.js';
@@ -90,6 +91,8 @@ app.use((req, res, next) => {
 });
 app.use(compression({ threshold: 1024 }));
 app.use(cors());
+// Incoming webhooks read the raw body (to check signatures), so they come before the JSON parser
+mountBeforeJson(app, { postAppMessage });
 app.use(express.json({ limit: '1mb' }));
 
 const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
@@ -126,6 +129,9 @@ export function publicAddress(req) {
 
 // Public Digital Asset Links for the Android app. No trust is granted until the production
 // Google Play app signing certificate is configured by the operator.
+// AI assistants (MCP + OAuth), the calendar feed and the API description
+mountPublic(app);
+
 app.get('/.well-known/assetlinks.json', (_req, res) => {
   res.set('Cache-Control', 'public, max-age=300')
     .json(androidAssetLinks(process.env.AGRAM_ANDROID_APP_SIGNING_SHA256));
@@ -766,9 +772,12 @@ app.post('/api/teams/:id/open', (req, res) => {
 });
 
 registerBulkOnboardingRecipient(app, { teamList, teamsOf, maxTeams: MAX_TEAMS_PER_PERSON, addMember, twoFactorOn });
+mountAccountRoutes(app, { teamsOf });
 
 // ---- everything below runs inside the chosen team (X-Team header) -----------
 app.use('/api', teamScope);
+app.use('/api', auditApiWrites(audit));
+mountTeamRoutes(app);
 app.use('/api/enterprise-blueprint', enterpriseBlueprintRouter);
 app.use('/api/personal-insights', personalInsightsRouter);
 app.use('/api/admin/audit-report', auditReportRouter);
