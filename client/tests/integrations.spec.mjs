@@ -209,6 +209,9 @@ test('a pressed button answers with a ring of light, and panels glow where the p
   await expect(btn).not.toHaveAttribute('data-press', /.*/);
   await page.mouse.move(2, 2);
   await page.mouse.up();
+  // The premium finish: paper grain behind the pages, and panels resting with depth and a light top edge
+  await expect(page.locator('.app.workspace-shell')).toHaveCSS('background-image', /svg/);
+  await expect(page.locator('.workspace-shell .main .panel').first()).toHaveCSS('box-shadow', /inset/);
   // Once the page is scrolled, its top bar lifts off with a shadow
   const content = page.locator('.workspace-shell .main .view-enter > .content');
   const topbar = page.locator('.workspace-shell .main > .topbar');
