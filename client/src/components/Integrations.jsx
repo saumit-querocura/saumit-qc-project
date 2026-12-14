@@ -324,6 +324,89 @@ function Manage({ state, reload }) {
   </section>;
 }
 
+
+// ---- Slash commands (admins) ------------------------------------------------------------------------
+const WHO = [['all', 'Everyone'], ['managers', 'Managers and admins'], ['admins', 'Admins only']];
+const SIGN_SAMPLE = `// Node: check that a slash command really came from Agram
+import crypto from 'node:crypto';
+function fromAgram(req, rawBody, secret) {
+  const ts = req.headers['x-agram-timestamp'];
+  if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false;
+  const want = 'sha256=' + crypto.createHmac('sha256', secret).update(ts + '.' + rawBody).digest('hex');
+  return crypto.timingSafeEqual(Buffer.from(want), Buffer.from(req.headers['x-agram-signature'] || ''));
+}
+// Answer within 5 seconds with JSON: { "text": "…" } (only the person sees it) or
+// { "visibility": "in_channel", "card": { "title", "text", "fields", "actions": [{ "id", "label" }] } }.
+// Slack's { response_type, blocks } works too. Later answers go to body.response_url.`;
+
+function SlashCommandsAdmin() {
+  const { toast } = useStore();
+  const [data, setData] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [form, setForm] = useState({ name: '', app_name: '', url: '', description: '', usage_hint: '', roles: 'all' });
+  const [secret, setSecret] = useState(null);
+  const load = useCallback(() => api('/integrations/commands').then(setData).catch(() => setData(false)), []);
+  useEffect(() => { load(); }, [load]);
+  const changed = () => { load(); window.dispatchEvent(new Event('agram:commands-changed')); };
+  const run = async (fn, done) => { try { const out = await fn(); if (done) toast?.(done); changed(); return out; } catch (e) { toast?.(e.message, 'error'); return null; } };
+  if (!data) return null;
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const add = async (e) => {
+    e.preventDefault();
+    const out = await run(() => api('/integrations/commands', { method: 'POST', body: form }), `/${form.name.replace(/^\//, '')} added`);
+    if (out) { setSecret({ name: out.name, value: out.secret }); setAdding(false); setForm({ name: '', app_name: '', url: '', description: '', usage_hint: '', roles: 'all' }); }
+  };
+  return <section className="int-slash" aria-labelledby="int-slash-title">
+    <h2 id="int-slash-title">Slash commands</h2>
+    <p className="hint">Everyone types / in a chat to make tasks, polls, reminders and more. Choose who can use each one, and add commands from your own tools.</p>
+    {data.usage_7d?.length > 0 && <p className="int-slash-usage">Most used this week: {data.usage_7d.slice(0, 5).map((u) => <span key={u.command} className="chip" data-no-tr>/{u.command} · {u.n}</span>)}</p>}
+    <ul className="int-list int-slash-builtins">
+      {data.builtins.map((c) => <li key={c.name}>
+        <span className={`int-dot ${c.enabled ? 'on' : ''}`} aria-hidden="true" />
+        <div><b data-no-tr>/{c.name}</b><span className="hint">{c.summary}</span></div>
+        <div className="int-actions">
+          <select aria-label={`Who can use /${c.name}`} value={c.roles} disabled={!c.enabled} onChange={(e) => run(() => api(`/integrations/commands/builtin/${c.name}`, { method: 'PATCH', body: { roles: e.target.value } }))}>
+            {WHO.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+          {c.name !== 'help' && <button type="button" className="btn sm" onClick={() => run(() => api(`/integrations/commands/builtin/${c.name}`, { method: 'PATCH', body: { enabled: !c.enabled } }), `/${c.name} turned ${c.enabled ? 'off' : 'on'}`)}>{c.enabled ? 'Turn off' : 'Turn on'}</button>}
+        </div>
+      </li>)}
+    </ul>
+
+    <h3>Commands from your apps</h3>
+    {secret && <ShowOnce title={`Signing secret for /${secret.name}`} value={secret.value} note="Your app uses this to check that requests come from Agram. Copy it now: it isn’t shown again." />}
+    {data.apps.length > 0 && <ul className="int-list">
+      {data.apps.map((a) => <li key={a.id}>
+        <span className={`int-dot ${a.active ? (a.last_error ? 'warn' : 'on') : ''}`} aria-hidden="true" />
+        <div><b data-no-tr>/{a.name}</b><span className="hint">{a.app_name}{a.description ? ` · ${a.description}` : ''}</span>
+          <span className="hint" data-no-tr>{a.url}</span>
+          <span className="hint">{WHO.find(([v]) => v === a.roles)?.[1]} · {a.active ? 'On' : 'Paused'} · used {a.runs_7d || 0} times this week · last used {when(a.last_used_at)}{a.last_error ? ` · last problem: ${a.last_error}` : ''}</span></div>
+        <div className="int-actions">
+          <button type="button" className="btn sm" onClick={() => run(() => api(`/integrations/commands/${a.id}`, { method: 'PATCH', body: { active: !a.active } }))}>{a.active ? 'Pause' : 'Turn on'}</button>
+          <button type="button" className="btn sm" onClick={async () => { const out = await run(() => api(`/integrations/commands/${a.id}/secret`, { method: 'POST' }), 'New secret made'); if (out) setSecret({ name: a.name, value: out.secret }); }}>New secret</button>
+          <button type="button" className="btn sm danger" onClick={() => { if (window.confirm(`Remove /${a.name}? People won’t be able to use it any more.`)) run(() => api(`/integrations/commands/${a.id}`, { method: 'DELETE' }), `/${a.name} removed`); }}>Remove</button>
+        </div>
+      </li>)}
+    </ul>}
+    {!adding ? <button type="button" className="btn" onClick={() => setAdding(true)}><Icon name="plus" size={14} /> Add a command</button> :
+      <form className="int-form int-slash-form" onSubmit={add}>
+        <label>Command<input required placeholder="deploy" value={form.name} onChange={set('name')} pattern="/?[a-zA-Z][a-zA-Z0-9_-]{1,31}" data-no-tr /></label>
+        <label>App name<input required placeholder="Deploy Bot" value={form.app_name} onChange={set('app_name')} maxLength={60} /></label>
+        <label className="wide">Address Agram sends the command to<input required type="url" placeholder="https://tools.example.com/agram/deploy" value={form.url} onChange={set('url')} data-no-tr /></label>
+        <label>What it does<input placeholder="Ship a service to production" value={form.description} onChange={set('description')} maxLength={120} /></label>
+        <label>What to type after it<input placeholder="[service] [--env prod]" value={form.usage_hint} onChange={set('usage_hint')} maxLength={80} data-no-tr /></label>
+        <label>Who can use it<select value={form.roles} onChange={set('roles')}>{WHO.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+        <div className="int-actions wide"><button type="submit" className="btn primary">Add command</button><button type="button" className="btn ghost" onClick={() => setAdding(false)}>Cancel</button></div>
+        <details className="wide"><summary>How your app answers</summary><CodeBlock value={SIGN_SAMPLE} /></details>
+      </form>}
+
+    {data.runs.length > 0 && <details className="int-slash-log"><summary>Recent commands ({data.runs.length})</summary>
+      <ul className="int-list">{data.runs.slice(0, 30).map((r) => <li key={r.id}><span className={`int-dot ${r.ok ? 'on' : 'warn'}`} aria-hidden="true" />
+        <div><b data-no-tr>/{r.command}</b><span className="hint">{r.user} · {r.kind === 'action' ? 'pressed a button' : r.kind === 'response' ? 'app answered later' : 'ran it'} · {when(r.at)}{r.ms != null ? ` · ${r.ms} ms` : ''}{r.error && r.error !== 'refused' ? ` · ${r.error}` : r.error === 'refused' ? ' · not allowed' : ''}</span></div></li>)}</ul>
+    </details>}
+  </section>;
+}
+
 // ---- The page -------------------------------------------------------------------------------
 export default function Integrations() {
   const { isAdmin } = useStore();
@@ -374,6 +457,8 @@ export default function Integrations() {
     </div>
 
     <Manage state={state} reload={reload} />
+
+    {isAdmin && <SlashCommandsAdmin />}
 
     <p className="hint int-foot">Assistants and apps act as you, with your permissions. They can never see your password, change security settings, manage the team or delete tasks, and every change they make is recorded in the team’s audit log. <a href="/integrations.html" target="_blank" rel="noreferrer">How integrations work</a></p>
 

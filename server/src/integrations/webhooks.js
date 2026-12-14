@@ -101,21 +101,22 @@ function safeLookup(hostname, options, cb) {
   });
 }
 
-/** POST JSON to a URL safely (no redirects, 10 s timeout, small response read). */
-export function safePost(url, body, headers) {
+/** POST JSON to a URL safely (no redirects, 10 s timeout, small response read). `readBody` keeps up to 64 KB of the answer. */
+export function safePost(url, body, headers, { readBody = false, timeout = 10000 } = {}) {
   return new Promise((resolve) => {
     const problem = destinationProblem(url);
     if (problem) return resolve({ ok: false, status: null, error: problem });
     const u = new URL(url);
     const started = Date.now();
     const lib = u.protocol === 'https:' ? https : http;
-    const req = lib.request(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), 'User-Agent': 'Agram-Webhooks/1.0', ...headers }, lookup: safeLookup, timeout: 10000 }, (res) => {
+    const req = lib.request(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), 'User-Agent': 'Agram-Webhooks/1.0', ...headers }, lookup: safeLookup, timeout }, (res) => {
       let n = 0;
-      res.on('data', (c) => { n += c.length; if (n > 65536) res.destroy(); });
-      res.on('end', () => resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, ms: Date.now() - started }));
+      const chunks = [];
+      res.on('data', (c) => { n += c.length; if (n > 65536) res.destroy(); else if (readBody) chunks.push(c); });
+      res.on('end', () => resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, ms: Date.now() - started, ...(readBody ? { body: Buffer.concat(chunks).toString('utf8'), type: String(res.headers['content-type'] || '') } : {}) }));
       res.on('error', () => resolve({ ok: false, status: res.statusCode, ms: Date.now() - started, error: 'The response was cut off' }));
     });
-    req.on('timeout', () => req.destroy(new Error('No answer within 10 seconds')));
+    req.on('timeout', () => req.destroy(new Error(`No answer within ${Math.round(timeout / 1000)} seconds`)));
     req.on('error', (e) => resolve({ ok: false, status: null, ms: Date.now() - started, error: e.message.slice(0, 200) }));
     req.end(body);
   });

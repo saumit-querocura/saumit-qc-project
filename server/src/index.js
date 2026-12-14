@@ -30,6 +30,7 @@ import { currentLimits } from './call-budget.js';
 import { callsEnabled } from './calls.js';
 import collabRouter, { sweepFiles, removeTeamFiles, storageUsed, relayConfigured, postAppMessage } from './routes/collab.js';
 import { mountBeforeJson, mountPublic, mountAccountRoutes, mountTeamRoutes, auditApiWrites } from './integrations/index.js';
+import { mountCommandRoutes, mountCommandHooks } from './commands/index.js';
 import { removeTeamCopies, offsiteStatus, offsiteProblems, offsiteConfigured } from './offsite.js';
 import { listAccountBackups } from './backup.js';
 import { createBackup, listBackups, startBackupSchedule, integrityOk, backupDir, copyStatus, setCopyDir, purgeBackups, removeTeamBackups, CLOUD } from './backup.js';
@@ -131,6 +132,8 @@ export function publicAddress(req) {
 // Google Play app signing certificate is configured by the operator.
 // AI assistants (MCP + OAuth), the calendar feed and the API description
 mountPublic(app);
+// Apps answering a slash command later (their one-time response address)
+mountCommandHooks(app);
 
 app.get('/.well-known/assetlinks.json', (_req, res) => {
   res.set('Cache-Control', 'public, max-age=300')
@@ -778,6 +781,7 @@ mountAccountRoutes(app, { teamsOf });
 app.use('/api', teamScope);
 app.use('/api', auditApiWrites(audit));
 mountTeamRoutes(app);
+mountCommandRoutes(app);
 app.use('/api/enterprise-blueprint', enterpriseBlueprintRouter);
 app.use('/api/personal-insights', personalInsightsRouter);
 app.use('/api/admin/audit-report', auditReportRouter);
