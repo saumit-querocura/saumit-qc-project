@@ -30,6 +30,7 @@ import { inviteFromUrl, TeamGate, TeamSwitcher } from './components/Teams.jsx';
 import { HelpCentre, PageTip } from './components/Onboarding.jsx';
 import { hasTeamPalette, logoOf, useDark, useTeamBrand } from './brand.js';
 import WelcomeQuestions from './components/WelcomeQuestions.jsx';
+import { pendingSharedInvite, SharedInviteDialog, SharedInviteNotice, useSharedUnread } from './components/SharedInvite.jsx';
 
 // Screens used less often load when first opened, keeping the first start quick. They are fetched in the
 // background once Agram is idle, so the offline copy (service worker) still has every screen.
@@ -43,6 +44,7 @@ const screens = {
   Notebooks: () => import('./views/Notebooks.jsx'),
   Events: () => import('./views/Events.jsx'),
   DecisionTrail: () => import('./views/DecisionTrail.jsx'),
+  SharedChats: () => import('./views/SharedChats.jsx'),
 };
 const Dashboard = lazy(screens.Dashboard);
 const Plans = lazy(screens.Plans);
@@ -53,6 +55,9 @@ const Files = lazy(screens.Files);
 const Notebooks = lazy(screens.Notebooks);
 const Events = lazy(screens.Events);
 const DecisionTrail = lazy(screens.DecisionTrail);
+const SharedChats = lazy(screens.SharedChats);
+// A shared chat invite in the address is kept for this tab straight away, so signing in doesn't lose it.
+if (typeof window !== 'undefined') pendingSharedInvite();
 if (typeof window !== 'undefined') {
   const prefetch = () => Object.values(screens).forEach((load) => load().catch(() => {}));
   window.addEventListener('load', () => (window.requestIdleCallback ? requestIdleCallback(prefetch, { timeout: 8000 }) : setTimeout(prefetch, 3000)), { once: true });
@@ -79,12 +84,12 @@ export default function App() {
   // (only when already signed in at load; sign-up and sign-in from an invite link join the team themselves)
   const [joining, setJoining] = useState(() => !!store.authed && !!inviteFromUrl());
   const planGate = useAccountPlanGate({ authed: store.authed, secure: !store.needsVerify && !store.needs2fa, teamId: store.teamId });
-  if (!store.authed) return <><Login /><Toasts /><ConfirmDeleteHost /></>;
+  if (!store.authed) return <><Login /><SharedInviteNotice /><Toasts /><ConfirmDeleteHost /></>;
   if (store.needsVerify) return <><VerifyEmail /><Toasts /></>;
   if (store.needs2fa) return <><NeedsTwoFactor /><Toasts /></>;
   if (planGate.status !== 'ready') return <><EarlyAccessGate gate={planGate} onSignOut={store.signOut}
     onSaved={snapshot => { planGate.accepted(snapshot); store.syncPlanSnapshot(snapshot); }} /><Toasts /></>;
-  if (!store.teamId || joining) return <><TeamGate onExit={store.teamId ? () => setJoining(false) : null} /><Toasts /><ConfirmDeleteHost /></>;
+  if (!store.teamId || joining) return <><TeamGate onExit={store.teamId ? () => setJoining(false) : null} /><SharedInviteNotice signedIn /><Toasts /><ConfirmDeleteHost /></>;
   if (!store.loaded) return <><Connecting /><Toasts /></>;
   return <Shell theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />;
 }
@@ -113,6 +118,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   }, []);
 
   const [shortcuts, setShortcuts] = useState(false);
+  const [sharedInvite, setSharedInvite] = useState(() => pendingSharedInvite());
   const [help, setHelp] = useState(false);
   const [roomPerch, setRoomPerch] = useState(null);
   const [wideFoldlings, setWideFoldlings] = useState(isWideFoldlingStage);
@@ -202,6 +208,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
     declined: ['Declined tasks', 'Assignments your team could not take'],
     archived: ['Archived tasks', 'Tasks kept for reference'],
     messages: ['Messages', callsOn === false ? 'Chats with your team' : 'Chats and calls with your team'],
+    shared: ['Shared chats', 'Chats with people from other organisations'],
     events: ['Events', 'Plan time together'],
     files: ['Files', 'Every document shared on tasks and in chats'],
     notebooks: route.id ? ['', ''] : ['Notebooks', 'Notes for you, for a few people, or for the whole team'],
@@ -224,6 +231,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   else if (route.view === 'inbox') body = <Inbox />;
   else if (route.view === 'decisions') body = <DecisionTrail key={team.id} />;
   else if (route.view === 'messages') body = <Messages drafts={chatDrafts.current} onQuickAdd={openQuickAdd} onEvent={openEvent} />;
+  else if (route.view === 'shared') body = <SharedChats />;
   else if (route.view === 'events') body = <Events key={team.id} draft={eventDraft?.teamId === team.id ? eventDraft : null} onDraftUsed={() => setEventDraft(null)} />;
   else if (route.view === 'files') body = <Files />;
   else if (route.view === 'notebooks') body = <Notebooks />;
@@ -284,7 +292,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
         <VersionBanner />
         <NotifyPrompt />
         <PageTip view={route.view} />
-        <ErrorBoundary key={route.view + (['notebooks', 'messages'].includes(route.view) ? '' : route.id || '')}><div className="view-enter">{useRoomPerch && <div className="room-foldling-stop" data-stage-room={foldlingRoom} ref={setRoomPerch} />}<Suspense fallback={<div className="view-loading" role="status"><span className="sr-only">Loading…</span></div>}>{body}</Suspense>{roomNook && <FoldlingDock id={roomNook} compact />}</div></ErrorBoundary>
+        <ErrorBoundary key={route.view + (['notebooks', 'messages', 'shared'].includes(route.view) ? '' : route.id || '')}><div className="view-enter">{useRoomPerch && <div className="room-foldling-stop" data-stage-room={foldlingRoom} ref={setRoomPerch} />}<Suspense fallback={<div className="view-loading" role="status"><span className="sr-only">Loading…</span></div>}>{body}</Suspense>{roomNook && <FoldlingDock id={roomNook} compact />}</div></ErrorBoundary>
       </main>
       {openTaskId && !focusTaskId && <TaskDrawer key={openTaskId} id={openTaskId} onClose={() => setOpenTaskId(null)} />}
       {focusTaskId && <FocusMode key={focusTaskId} id={focusTaskId} onClose={() => setFocusTaskId(null)} />}
@@ -298,6 +306,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       <WhatsNew />
       <TabBar onNewTask={() => openQuickAdd(scopePreset(route, me))} onNewEvent={() => openEvent()} />
       <Toasts />
+      {sharedInvite && <SharedInviteDialog token={sharedInvite} onClose={() => setSharedInvite(null)} />}
       <ConfirmDeleteHost />
       <CallLayer />
     </div>
@@ -305,7 +314,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
 }
 
 const PHONE_SECTIONS = [
-  ['Workspace', [['inbox', 'inbox', 'Inbox'], ['events', 'calendar', 'Events'], ['all', 'board', 'Team board'], ['team', 'team', 'People']]],
+  ['Workspace', [['inbox', 'inbox', 'Inbox'], ['shared', 'external', 'Shared chats'], ['events', 'calendar', 'Events'], ['all', 'board', 'Team board'], ['team', 'team', 'People']]],
   ['Your work', [['myday', 'sun', 'My Day'], ['delegated', 'sub', 'Delegated'], ['declined', 'declined', 'Declined tasks'], ['archived', 'archive', 'Archived tasks'], ['achievements', 'star', 'Achievements']]],
   ['Team tools', [['notebooks', 'book', 'Notebooks'], ['files', 'files', 'Files'], ['digest', 'activity', 'Digest'], ['dashboard', 'insights', 'Insights']]],
 ];
@@ -421,6 +430,7 @@ function scopePreset(route, me) {
 function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEvent }) {
   const { route, setRoute, me, unread, chatUnread, taskList, projectList, viewList, canManage, signOut, workspacePlan } = useStore();
   const myOpen = taskList.filter((t) => t.assignee_ids.includes(me.id) && t.status !== 'done').length;
+  const sharedUnread = useSharedUnread();
   const delegatedWaiting = taskList.filter((t) => t.status !== 'done' && t.assignments?.some((a) => a.assigned_by === me.id && a.user_id !== me.id && a.state === 'pending')).length;
   const projectCounts = useMemo(() => {
     const m = {};
@@ -459,6 +469,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
         <div className="nav-section">Workspace</div>
         {item('home', 'home', 'Home')}
         {item('messages', 'chat', 'Messages', chatUnread, true)}
+        {item('shared', 'external', 'Shared chats', sharedUnread, true)}
         {item('inbox', 'inbox', 'Inbox', unread, true)}
         {item('events', 'calendar', 'Events')}
 
