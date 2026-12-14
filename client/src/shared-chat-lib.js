@@ -47,7 +47,9 @@ export function optionLabel(o) {
     request: `An admin of ${o.team_name} approves this first.`,
     waiting: `Someone from ${o.team_name} already asked. An admin is reviewing it.`,
     off: `${o.team_name} has turned shared chats off.`,
+    blocked: `${o.team_name} doesn’t share chats with an organisation in this one.`,
   }[o.outcome];
+  if (o.outcome === 'connect' && o.trusted) return { title: `With ${o.team_name}`, note: `${o.team_name} already works with them, so you can connect it straight away.` };
   return { title: `With ${o.team_name}`, note };
 }
 export const optionUsable = (o) => o.outcome === 'join' || o.outcome === 'connect' || o.outcome === 'request';
@@ -100,4 +102,54 @@ export function sharedTokenFrom(search) {
     const t = new URLSearchParams(search).get('shared') || '';
     return /^[A-Za-z0-9_-]{20,100}$/.test(t) ? t : null;
   } catch { return null; }
+}
+
+/** The day heading above a group of messages: Today, Yesterday, a weekday this week, or a date. */
+export function dayLabel(iso, now = new Date()) {
+  const d = new Date(iso);
+  const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((start(now) - start(d)) / 864e5);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days > 1 && days < 7) return d.toLocaleDateString('en-GB', { weekday: 'long' });
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
+}
+export const sameDay = (a, b) => !!a && !!b && new Date(a).toDateString() === new Date(b).toDateString();
+
+/** Split text into plain parts and web links, so links can be shown as links and everything else stays text. */
+export function linkParts(text) {
+  const out = [];
+  const re = /\bhttps?:\/\/[^\s<>"'`]+/gi;
+  let last = 0, m;
+  const s = String(text || '');
+  while ((m = re.exec(s))) {
+    let url = m[0];
+    const trail = url.match(/[.,;:!?)\]]+$/);
+    if (trail) url = url.slice(0, -trail[0].length);
+    if (m.index > last) out.push({ text: s.slice(last, m.index) });
+    out.push({ link: url });
+    last = m.index + url.length;
+    re.lastIndex = last;
+  }
+  if (last < s.length) out.push({ text: s.slice(last) });
+  return out;
+}
+
+/** The sides this person is on across their chats ("Acme", "Beta", "As a guest"), for filtering when there is more than one. */
+export function sidesOf(chats = []) {
+  const seen = new Map();
+  for (const c of chats) {
+    const key = c.as?.kind === 'guest' ? 'guest' : `team:${c.as?.team_id}`;
+    if (!seen.has(key)) seen.set(key, { key, label: c.as?.kind === 'guest' ? 'As a guest' : c.as?.name });
+  }
+  return [...seen.values()];
+}
+export const sideKey = (c) => (c.as?.kind === 'guest' ? 'guest' : `team:${c.as?.team_id}`);
+
+/** Chats matching a search (name, purpose, organisations) and a side; unread first, then most recent. */
+export function filterChats(chats = [], { query = '', side = 'all' } = {}) {
+  const q = query.trim().toLowerCase();
+  return chats.filter((c) => (side === 'all' || sideKey(c) === side)
+    && (!q || [c.name, c.purpose, ...(c.organisations || []).map((o) => o.name)].some((x) => String(x || '').toLowerCase().includes(q))))
+    .sort((a, b) => ((b.unread > 0) - (a.unread > 0)) || String(b.last_message_at).localeCompare(String(a.last_message_at)));
 }

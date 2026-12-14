@@ -124,3 +124,19 @@ export function SharedInviteDialog({ token, onClose }) {
     </Modal>
   );
 }
+
+/** A note on the sign-in and team screens, so someone who opened an invite link knows what to do to get to the chat. */
+export function SharedInviteNotice({ signedIn }) {
+  const [token, setToken] = useState(() => { try { return sessionStorage.getItem(KEY); } catch { return null; } });
+  if (!token) return null;
+  return (
+    <div className="shared-invite-notice" role="status">
+      <Icon name="external" size={16} />
+      <span>
+        <b>You’ve been invited to a shared chat.</b>{' '}
+        {signedIn ? 'Open any team or your personal space and the invite opens straight away.' : 'Sign in, or create an account, with the email address the invite was sent to.'}
+      </span>
+      <button className="icon-btn" aria-label="Dismiss" onClick={() => { forget(); setToken(null); }}><Icon name="close" size={14} /></button>
+    </div>
+  );
+}

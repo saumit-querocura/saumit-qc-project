@@ -30,7 +30,7 @@ import { inviteFromUrl, TeamGate, TeamSwitcher } from './components/Teams.jsx';
 import { HelpCentre, PageTip } from './components/Onboarding.jsx';
 import { hasTeamPalette, logoOf, useDark, useTeamBrand } from './brand.js';
 import WelcomeQuestions from './components/WelcomeQuestions.jsx';
-import { pendingSharedInvite, SharedInviteDialog, useSharedUnread } from './components/SharedInvite.jsx';
+import { pendingSharedInvite, SharedInviteDialog, SharedInviteNotice, useSharedUnread } from './components/SharedInvite.jsx';
 
 // Screens used less often load when first opened, keeping the first start quick. They are fetched in the
 // background once Agram is idle, so the offline copy (service worker) still has every screen.
@@ -84,12 +84,12 @@ export default function App() {
   // (only when already signed in at load; sign-up and sign-in from an invite link join the team themselves)
   const [joining, setJoining] = useState(() => !!store.authed && !!inviteFromUrl());
   const planGate = useAccountPlanGate({ authed: store.authed, secure: !store.needsVerify && !store.needs2fa, teamId: store.teamId });
-  if (!store.authed) return <><Login /><Toasts /><ConfirmDeleteHost /></>;
+  if (!store.authed) return <><Login /><SharedInviteNotice /><Toasts /><ConfirmDeleteHost /></>;
   if (store.needsVerify) return <><VerifyEmail /><Toasts /></>;
   if (store.needs2fa) return <><NeedsTwoFactor /><Toasts /></>;
   if (planGate.status !== 'ready') return <><EarlyAccessGate gate={planGate} onSignOut={store.signOut}
     onSaved={snapshot => { planGate.accepted(snapshot); store.syncPlanSnapshot(snapshot); }} /><Toasts /></>;
-  if (!store.teamId || joining) return <><TeamGate onExit={store.teamId ? () => setJoining(false) : null} /><Toasts /><ConfirmDeleteHost /></>;
+  if (!store.teamId || joining) return <><TeamGate onExit={store.teamId ? () => setJoining(false) : null} /><SharedInviteNotice signedIn /><Toasts /><ConfirmDeleteHost /></>;
   if (!store.loaded) return <><Connecting /><Toasts /></>;
   return <Shell theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />;
 }

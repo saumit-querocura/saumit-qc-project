@@ -16,7 +16,7 @@ import {
   access, chatById, partyById, partiesOf, activeParties, membersOf, partyName, accountById, teamRoleOf,
   policyOf, readPolicy, cleanPolicy, savePolicy, cleanRetention, roleAtLeast, filesAllowed, cutoffFor,
   chatDb, chatFilesDir, newChatUid, eraseChat, eraseMessages, chatEvent, auditTeams,
-  newToken, hashToken, inviteByToken, inviteState, maskEmail, emailDomain, INVITE_DAYS,
+  newToken, hashToken, inviteByToken, inviteState, maskEmail, emailDomain, INVITE_DAYS, blockedBetween,
 } from '../shared-chats.js';
 
 const bad = (res, msg, code = 400, reason) => res.status(code).json({ error: msg, ...(reason ? { reason } : {}) });
@@ -168,7 +168,11 @@ r.get('/shared-chats', (req, res) => {
     WHERE i.email = ? AND i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > ? ORDER BY i.id DESC LIMIT 20`).all(me.email, now())
     .filter((i) => !list.some((c) => c.id === i.chat_id))
     .map((i) => ({ id: i.id, chat_id: i.chat_id, chat_name: i.chat_name, from: partyName(partyById(i.from_party_id)), expires_at: i.expires_at, note: i.note }));
-  res.json({ chats: list, invites: waiting });
+  // The teams this person can start a shared chat from, so someone in many teams picks the right one
+  const canStart = accounts.prepare("SELECT t.id, t.name FROM memberships m JOIN teams t ON t.id = m.team_id WHERE m.user_id = ? AND t.kind = 'team' ORDER BY t.name").all(req.account.id)
+    .filter((t) => { const role = teamRoleOf(req.account.id, t.id, teamAccess); const p = role && policyOf(t.id); return p && p.enabled && roleAtLeast(role, p.who_can_invite); })
+    .map((t) => ({ team_id: t.id, team_name: t.name }));
+  res.json({ chats: list, invites: waiting, can_start: canStart });
 });
 
 /** Start a shared chat from the team that is open, optionally inviting people straight away. */
@@ -300,12 +304,15 @@ function invitePreview(inv, accountId) {
     if (!role) continue;
     const policy = policyOf(t.id);
     const existing = parties.find((p) => p.kind === 'team' && p.team_id === t.id);
+    // Trusted: the team already works with the organisation that sent this, so anyone in it may connect.
+    const trusted = from.kind === 'team' && policy.trusted_team_ids.includes(from.team_id);
     let outcome;
     if (!policy.enabled) outcome = 'off';
     else if (existing?.status === 'active') outcome = 'join';
     else if (existing?.status === 'pending') outcome = 'waiting';
-    else outcome = roleAtLeast(role, policy.who_can_accept) ? 'connect' : 'request';
-    options.push({ as: 'team', team_id: t.id, team_name: t.name, outcome });
+    else if (parties.some((p) => p.kind === 'team' && p.status === 'active' && blockedBetween(p.team_id, t.id))) outcome = 'blocked';
+    else outcome = roleAtLeast(role, policy.who_can_accept) || trusted ? 'connect' : 'request';
+    options.push({ as: 'team', team_id: t.id, team_name: t.name, outcome, ...(trusted && outcome === 'connect' ? { trusted: true } : {}) });
   }
   options.push({ as: 'guest', outcome: guestsOk ? 'join' : 'off' });
   return {
@@ -348,6 +355,7 @@ r.post('/shared-invites/:token/accept', (req, res) => {
   const option = preview.options.find((o) => o.as === as && (as === 'guest' || o.team_id === teamId));
   if (!option) return bad(res, 'Choose how to join');
   if (option.outcome === 'off') return bad(res, as === 'guest' ? 'This chat does not allow guests. Join with your organisation instead.' : 'Your team has turned shared chats off', 403);
+  if (option.outcome === 'blocked') return bad(res, 'Your team and an organisation in this chat don’t share chats with each other', 403, 'shared_blocked');
   if (option.outcome === 'waiting') return bad(res, 'Your team has already asked to join this chat; an admin needs to approve it', 409, 'waiting');
   if (partiesOf(chat.id).length >= MAX_PARTIES && option.outcome !== 'join') return bad(res, 'This chat has the most organisations it can have');
   if (membersOf(chat.id).length >= MAX_MEMBERS) return bad(res, 'This chat is full');
@@ -391,6 +399,16 @@ r.post('/shared-invites/:token/accept', (req, res) => {
 });
 
 // ---- members, each organisation managing its own -----------------------------------------------------------------
+/** Colleagues from your own side's team who could be added, whichever team the app has open right now. */
+r.get('/shared-chats/:id/colleagues', (req, res) => {
+  const a = enter(req, res);
+  if (!a) return;
+  if (a.party.kind !== 'team' || !managesParty(a)) return res.json([]);
+  const inChat = new Set(membersOf(a.chat.id).map((m) => m.account_id));
+  const people = inTeam(a.party.team_id, () => db.prepare('SELECT id, name, color, avatar, title FROM users WHERE active = 1 ORDER BY name').all())
+    .filter((u) => !inChat.has(u.id) && teamRoleOf(u.id, a.party.team_id, teamAccess));
+  res.json(people.slice(0, 500));
+});
 r.post('/shared-chats/:id/members', (req, res) => {
   const a = enter(req, res);
   if (!a) return;
@@ -691,10 +709,47 @@ adm.get('/', (req, res) => {
   }));
   res.json({ policy, can_edit: isAdmin, chats });
 });
+/**
+ * The organisations this team works with in shared chats, plus any it has marked trusted or blocked.
+ * Only names are shown, and only of organisations this team has shared a chat with or chose itself.
+ */
+adm.get('/connections', (req, res) => {
+  if (req.user.role !== 'admin') return bad(res, 'Only team admins can see this', 403);
+  const teamId = currentTeamId();
+  const policy = readPolicy();
+  const ours = accounts.prepare("SELECT id, chat_id FROM shared_parties WHERE kind = 'team' AND team_id = ? AND status = 'active'").all(teamId);
+  const orgs = new Map();
+  let guests = 0;
+  const entry = (tid) => {
+    if (!orgs.has(tid)) orgs.set(tid, { team_id: tid, name: accounts.prepare('SELECT name FROM teams WHERE id = ?').get(tid)?.name || 'Deleted organisation', chats: 0, people: 0, last_active: null });
+    return orgs.get(tid);
+  };
+  for (const mine of ours) {
+    const chat = chatById(mine.chat_id);
+    for (const p of activeParties(mine.chat_id)) {
+      if (p.id === mine.id) continue;
+      if (p.kind === 'guest') { guests++; continue; }
+      const o = entry(p.team_id);
+      o.chats++;
+      o.people += accounts.prepare('SELECT COUNT(*) n FROM shared_members WHERE party_id = ?').get(p.id).n;
+      const at = chat.last_message_at || chat.created_at;
+      if (!o.last_active || at > o.last_active) o.last_active = at;
+    }
+  }
+  for (const tid of [...policy.trusted_team_ids, ...policy.blocked_team_ids]) if (accounts.prepare('SELECT 1 FROM teams WHERE id = ?').get(tid)) entry(tid);
+  const list = [...orgs.values()].map((o) => ({ ...o, trusted: policy.trusted_team_ids.includes(o.team_id), blocked: policy.blocked_team_ids.includes(o.team_id) }))
+    .sort((a, b) => (b.chats - a.chats) || a.name.localeCompare(b.name));
+  res.json({ organisations: list, guests });
+});
 adm.put('/policy', (req, res) => {
   if (req.user.role !== 'admin') return bad(res, 'Only team admins can change this', 403);
-  const r2 = cleanPolicy(req.body, readPolicy());
+  const before = readPolicy();
+  const r2 = cleanPolicy(req.body, before);
   if (r2.error) return bad(res, r2.error);
+  const teamId = currentTeamId();
+  const known = new Set([...before.trusted_team_ids, ...before.blocked_team_ids, ...accounts.prepare(`SELECT DISTINCT o.team_id FROM shared_parties mine JOIN shared_parties o ON o.chat_id = mine.chat_id
+    WHERE mine.kind = 'team' AND mine.team_id = ? AND o.kind = 'team' AND o.team_id IS NOT NULL`).all(teamId).map((x) => x.team_id)]);
+  if ([...r2.policy.trusted_team_ids, ...r2.policy.blocked_team_ids].some((x) => x === teamId || !known.has(x))) return bad(res, 'Choose an organisation your team has shared a chat with');
   savePolicy(r2.policy);
   db.prepare('INSERT INTO audit_log (actor_id, actor_name, action, detail, ip) VALUES (?, ?, ?, ?, ?)').run(req.user.id, req.user.name, 'policy.shared_chats', JSON.stringify(r2.policy), '');
   res.json(r2.policy);
@@ -709,6 +764,7 @@ adm.post('/requests/:partyId/approve', (req, res) => {
   const p = pendingParty(req, res);
   if (!p) return;
   const chat = chatById(p.chat_id);
+  if (activeParties(chat.id).some((x) => x.kind === 'team' && blockedBetween(x.team_id, p.team_id))) return bad(res, 'Your team and an organisation in this chat don’t share chats with each other. Decline the request instead.', 409, 'shared_blocked');
   accounts.prepare("UPDATE shared_parties SET status = 'active', approved_by = ? WHERE id = ?").run(req.user.id, p.id);
   chatEvent(chat, { partyId: p.id, actorId: req.user.id, action: 'org.joined', detail: { approved_by: req.user.name } });
   auditTeams(chat, req, 'shared_chat.org_joined', { org: partyName(p) });

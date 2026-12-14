@@ -237,6 +237,53 @@ test('losing access to your team (paused or removed) closes its shared chats too
   assert.equal((await call('yan', 'GET', `/shared-chats/${uid.chat}`)).status, 200);
 });
 
+test('people in several teams see which teams they can start from; admins trust or block other organisations', async () => {
+  assert.deepEqual((await call('ada', 'GET', '/shared-chats')).data.can_start, [{ team_id: team.acme, team_name: 'Acme' }]);
+  assert.deepEqual((await call('yan', 'GET', '/shared-chats')).data.can_start, [], 'members can’t start one by default');
+  // Beta's admin sees who Beta works with, without reading any messages
+  const conn = await call('zoe', 'GET', '/shared-chat-admin/connections', undefined, team.beta);
+  assert.equal(conn.status, 200);
+  const acme = conn.data.organisations.find((o) => o.team_id === team.acme);
+  assert.equal(acme.name, 'Acme');
+  assert.equal(acme.chats, 1);
+  assert.equal(conn.data.guests, 1);
+  assert.equal((await call('yan', 'GET', '/shared-chat-admin/connections', undefined, team.beta)).status, 403);
+  // Only organisations Beta has actually worked with can be trusted or blocked, and never Beta itself
+  assert.equal((await call('zoe', 'PUT', '/shared-chat-admin/policy', { trusted_team_ids: [team.beta] }, team.beta)).status, 400);
+  assert.equal((await call('zoe', 'PUT', '/shared-chat-admin/policy', { trusted_team_ids: [999999] }, team.beta)).status, 400);
+  // Trusted: anyone in Beta may connect Beta to Acme's chats without waiting for an admin
+  assert.deepEqual((await call('zoe', 'PUT', '/shared-chat-admin/policy', { trusted_team_ids: [team.acme] }, team.beta)).data.trusted_team_ids, [team.acme]);
+  const second = await call('ada', 'POST', '/shared-chats', { name: 'Second', invite_emails: ['yan@beta.io'] }, team.acme);
+  const t2 = tokenOf(second.data.invites[0].link);
+  const p2 = await call('yan', 'GET', `/shared-invites/${t2}`);
+  assert.deepEqual(p2.data.options.find((o) => o.as === 'team'), { as: 'team', team_id: team.beta, team_name: 'Beta', outcome: 'connect', trusted: true });
+  const in2 = await call('yan', 'POST', `/shared-invites/${t2}/accept`, { as: 'team', team_id: team.beta });
+  assert.equal(in2.status, 201);
+  assert.equal(in2.data.status, 'active');
+  // The colleague picker lists people from the chat's own side, whichever team is open, and only for people who can add them
+  const mates = await call('ada', 'GET', `/shared-chats/${second.data.chat.id}/colleagues`, undefined, team.beta);
+  assert.equal(mates.status, 200);
+  assert.ok(Array.isArray(mates.data) && mates.data.every((u) => u.id && u.name && !('email' in u)));
+  const inChat = (await call('ada', 'GET', `/shared-chats/${second.data.chat.id}`)).data.members.map((m) => m.account_id);
+  assert.ok(mates.data.every((u) => !inChat.includes(u.id)), 'nobody already in the chat is offered');
+  assert.deepEqual((await call('yan', 'GET', `/shared-chats/${second.data.chat.id}/colleagues`)).data, []);
+  // Blocked: blocking replaces trust, and new connections between the two are refused either way round
+  const blocked = await call('zoe', 'PUT', '/shared-chat-admin/policy', { blocked_team_ids: [team.acme] }, team.beta);
+  assert.deepEqual([blocked.data.trusted_team_ids, blocked.data.blocked_team_ids], [[], [team.acme]]);
+  const third = await call('ada', 'POST', '/shared-chats', { name: 'Third', invite_emails: ['yan@beta.io'] }, team.acme);
+  const t3 = tokenOf(third.data.invites[0].link);
+  assert.equal((await call('yan', 'GET', `/shared-invites/${t3}`)).data.options.find((o) => o.as === 'team').outcome, 'blocked');
+  const refused = await call('yan', 'POST', `/shared-invites/${t3}/accept`, { as: 'team', team_id: team.beta });
+  assert.equal(refused.status, 403);
+  assert.equal(refused.data.reason, 'shared_blocked');
+  // The block list keeps Acme visible to Beta's admins so it can be lifted
+  assert.ok((await call('zoe', 'GET', '/shared-chat-admin/connections', undefined, team.beta)).data.organisations.find((o) => o.team_id === team.acme).blocked);
+  await call('zoe', 'PUT', '/shared-chat-admin/policy', { blocked_team_ids: [] }, team.beta);
+  // Tidy up: the extra chats are erased once everyone has left
+  for (const c of [second.data.chat.id, third.data.chat.id]) assert.equal((await call('ada', 'POST', `/shared-chats/${c}/party/leave`, {})).status, 200);
+  assert.equal((await call('yan', 'DELETE', `/shared-chats/${second.data.chat.id}/members/${uid.yan}`)).status, 200);
+});
+
 test('an admin exports what their organisation can see; members cannot', async () => {
   assert.equal((await call('ben', 'GET', `/shared-chats/${uid.chat}/export`)).status, 403);
   const ex = await call('ada', 'GET', `/shared-chats/${uid.chat}/export`);

@@ -169,6 +169,8 @@ export const POLICY_DEFAULTS = {
   allow_guests: true,       // single guests (people joining as themselves) may join chats this team is in
   retention_days: null,     // how long this team's people keep shared chat history (null = keep)
   allow_files: true,        // this team allows files in its shared chats
+  trusted_team_ids: [],     // organisations this team works with often: anyone here may connect to their chats without an approval
+  blocked_team_ids: [],     // organisations this team won't share chats with: new invites between them are refused
   allowed_domains: [],      // when set, invites from this team may only go to these email domains
 };
 const ROLES = ['admin', 'manager', 'member'];
@@ -206,8 +208,20 @@ export function cleanPolicy(input, current = POLICY_DEFAULTS) {
     if (wrong) return { error: `“${wrong}” is not an email domain` };
     p.allowed_domains = domains;
   }
+  for (const k of ['trusted_team_ids', 'blocked_team_ids']) if (b[k] !== undefined) {
+    if (!Array.isArray(b[k])) return { error: `${k} must be a list` };
+    const ids = [...new Set(b[k].map(Number))];
+    if (ids.length > 500) return { error: 'Add up to 500 organisations' };
+    if (ids.some((x) => !Number.isSafeInteger(x) || x <= 0)) return { error: `${k} must list organisations` };
+    p[k] = ids;
+  }
+  // An organisation is either trusted or blocked, never both: the newer choice wins
+  if (b.blocked_team_ids !== undefined) p.trusted_team_ids = p.trusted_team_ids.filter((x) => !p.blocked_team_ids.includes(x));
+  else if (b.trusted_team_ids !== undefined) p.blocked_team_ids = p.blocked_team_ids.filter((x) => !p.trusted_team_ids.includes(x));
   return { policy: p };
 }
+/** Does either team refuse to share chats with the other? */
+export const blockedBetween = (a, b) => a !== b && (policyOf(a).blocked_team_ids.includes(b) || policyOf(b).blocked_team_ids.includes(a));
 export function savePolicy(p) { setSetting('shared.policy', JSON.stringify(p)); }
 /** null keeps forever; a whole number of days 1..3650; undefined when invalid. */
 export function cleanRetention(v) {

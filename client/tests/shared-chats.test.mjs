@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultOption, eventText, groupMembers, inviteUrl, optionLabel, optionUsable, parseEmails, retentionLabel, sharedTokenFrom, withWhom } from '../src/shared-chat-lib.js';
+import { dayLabel, defaultOption, eventText, filterChats, linkParts, groupMembers, inviteUrl, optionLabel, optionUsable, parseEmails, retentionLabel, sharedTokenFrom, sidesOf, withWhom } from '../src/shared-chat-lib.js';
 
 test('history lengths read naturally', () => {
   assert.equal(retentionLabel(null), 'Always');
@@ -77,4 +77,40 @@ test('invite links and tokens', () => {
   assert.equal(sharedTokenFrom('?shared=short'), null);
   assert.equal(sharedTokenFrom('?shared=<script>alert(1)</script>aaaaaaaaaaaaaaaaaaaa'), null);
   assert.equal(sharedTokenFrom(''), null);
+});
+
+test('day headings read Today, Yesterday, a weekday, then a date', () => {
+  const now = new Date(2026, 11, 14, 12);
+  assert.equal(dayLabel(new Date(2026, 11, 14, 8).toISOString(), now), 'Today');
+  assert.equal(dayLabel(new Date(2026, 11, 13, 23).toISOString(), now), 'Yesterday');
+  assert.equal(dayLabel(new Date(2026, 11, 10, 9).toISOString(), now), 'Thursday');
+  assert.equal(dayLabel(new Date(2026, 10, 2, 9).toISOString(), now), '2 November');
+  assert.equal(dayLabel(new Date(2025, 10, 2, 9).toISOString(), now), '2 November 2025');
+});
+
+test('links in messages become links, without swallowing punctuation; everything else stays text', () => {
+  assert.deepEqual(linkParts('See https://acme.com/plan?x=1. Thanks'), [{ text: 'See ' }, { link: 'https://acme.com/plan?x=1' }, { text: '. Thanks' }]);
+  assert.deepEqual(linkParts('(http://a.io/b)'), [{ text: '(' }, { link: 'http://a.io/b' }, { text: ')' }]);
+  assert.deepEqual(linkParts('javascript:alert(1) and ftp://x'), [{ text: 'javascript:alert(1) and ftp://x' }]);
+  assert.deepEqual(linkParts(''), []);
+});
+
+test('people in several teams can filter chats by the side they are on, and search', () => {
+  const chats = [
+    { id: 1, name: 'Launch', unread: 0, last_message_at: '2026-12-10T10:00:00Z', as: { kind: 'team', team_id: 1, name: 'Acme' }, organisations: [{ name: 'Acme' }, { name: 'Beta' }] },
+    { id: 2, name: 'Hiring', unread: 2, last_message_at: '2026-12-01T10:00:00Z', as: { kind: 'team', team_id: 2, name: 'Studio' }, organisations: [{ name: 'Studio' }, { name: 'Gamma' }] },
+    { id: 3, name: 'Advice', purpose: 'Tax questions', unread: 0, last_message_at: '2026-12-12T10:00:00Z', as: { kind: 'guest' }, organisations: [{ name: 'Delta' }] },
+    { id: 4, name: 'Ops', unread: 0, last_message_at: '2026-12-11T10:00:00Z', as: { kind: 'team', team_id: 1, name: 'Acme' }, organisations: [] },
+  ];
+  assert.deepEqual(sidesOf(chats), [{ key: 'team:1', label: 'Acme' }, { key: 'team:2', label: 'Studio' }, { key: 'guest', label: 'As a guest' }]);
+  assert.deepEqual(filterChats(chats).map((c) => c.id), [2, 3, 4, 1], 'unread first, then newest');
+  assert.deepEqual(filterChats(chats, { side: 'team:1' }).map((c) => c.id), [4, 1]);
+  assert.deepEqual(filterChats(chats, { query: 'beta' }).map((c) => c.id), [1]);
+  assert.deepEqual(filterChats(chats, { query: 'TAX' }).map((c) => c.id), [3]);
+});
+
+test('invite choices explain trusted and blocked organisations', () => {
+  assert.match(optionLabel({ as: 'team', team_name: 'Beta', outcome: 'blocked' }).note, /Beta/);
+  assert.equal(optionUsable({ outcome: 'blocked' }), false);
+  assert.match(optionLabel({ as: 'team', team_name: 'Beta', outcome: 'connect', trusted: true }).note, /straight away/);
 });
