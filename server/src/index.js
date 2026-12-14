@@ -762,14 +762,15 @@ app.post('/api/teams/join', rateLimit, (req, res) => {
   res.json({ team: teamList(req.account.id).find((x) => x.id === t.id), teams: teamList(req.account.id), already: !!already });
 });
 
+// Shared chats with other organisations belong to the person, whichever team they have open
+app.use('/api', sharedChatsRouter);
+
 app.post('/api/teams/:id/open', (req, res) => {
   accounts.prepare('UPDATE memberships SET last_opened = ? WHERE team_id = ? AND user_id = ?').run(now(), Number(req.params.id), req.account.id);
   res.json({ ok: true });
 });
 
 registerBulkOnboardingRecipient(app, { teamList, teamsOf, maxTeams: MAX_TEAMS_PER_PERSON, addMember, twoFactorOn });
-// Shared chats with other organisations belong to the person, whichever team they have open
-app.use('/api', sharedChatsRouter);
 
 // ---- everything below runs inside the chosen team (X-Team header) -----------
 app.use('/api', teamScope);
