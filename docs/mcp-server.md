@@ -4,7 +4,9 @@ Agram has a built-in [Model Context Protocol](https://modelcontextprotocol.io) s
 Agram for a person: find and update tasks, catch up on chats and threads, write notebook pages, plan the day, answer
 invitations and run the team's workflows.
 
-- **Address:** `https://agram.work/mcp` (or `<your server>/mcp`), Streamable HTTP, stateless, JSON responses.
+- **Address:** `https://agram.work/mcp` (or `<your server>/mcp`), Streamable HTTP with JSON responses. A client that
+  starts with `initialize` gets a session (`Mcp-Session-Id`) and can open a live stream with `GET /mcp`. Requests
+  without a session id still work, one request at a time.
 - **Protocol versions:** 2025-11-25 down to 2024-11-05 (whatever the client asks for).
 - **Sign-in:** OAuth 2.1 with PKCE (S256) and dynamic client registration. Discovery documents are at
   `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server`. Apps that only take a
@@ -32,15 +34,54 @@ Each connection can make 120 tool calls a minute, of which 30 can make changes (
 `QC_MCP_WRITES_PER_MINUTE`). Past that, the tool answers with how many seconds to wait. The per-person API limit
 (`QC_API_PER_MINUTE`, 600) still applies underneath.
 
+## Two-way sync
+
+Changes go both ways and stay in step.
+
+**From Agram to the assistant**
+
+- `get_changes` is the change feed every client can use. The first call returns a cursor. Each later call with it
+  returns what changed since: tasks (created, changed, commented on, deleted), chats with their new messages,
+  notebook pages, events and the person's notifications, oldest first. Each item is read again as the person, so
+  anything they can't open is left out, and a direct message between two other people never appears. The
+  assistant's own changes are included. `wait_seconds` (up to 25) waits for the next change instead of returning
+  empty. `more: true` means there is more to fetch now.
+- If the cursor is from before a restart, or too much changed since (more than 500 changes), the answer has
+  `reset: true` and a new cursor. Read what you need again with the other tools, then follow from there.
+- Resources: `agram://team/{team_id}/my-day`, `/inbox`, `/task/{id}`, `/chat/{id}`, `/page/{id}` and `/event/{id}`.
+  In a session, `resources/subscribe` follows one of them, and `notifications/resources/updated` arrives on the
+  `GET /mcp` stream about 300 ms after it changes in Agram. Agram checks again that the person can still open it
+  before each update. If they can't, the subscription ends quietly. A session follows at most 200 resources.
+
+**From the assistant to Agram**
+
+- Changes go through Agram's own API, so teammates see them live in the app, the same checks run, and the audit
+  log records them.
+- Every change tool takes an optional `request_id`. A retry with the same id within 15 minutes returns the first
+  answer (`repeated_request: true`) instead of making the change twice. A change that failed can be retried.
+- `update_task` takes `expected_updated_at` from `get_task` or `list_tasks`. If someone changed the task since,
+  nothing is changed and the answer has `changed: false` and the newer task.
+- `edit_page` replaces exact words in a page and keeps its formatting. It refuses a match that isn't unique (unless
+  `all` is true), and refuses a `base_version` that is out of date. `append_to_page` reads the page again and retries
+  when someone saves at the same moment, so nothing of theirs is lost.
+
+**Sessions**
+
+A session belongs to the token that started it. Another token, even one of the same person's, gets 404. A session
+ends after 30 minutes without requests (an open stream keeps it alive), when its token is removed, or when the
+same token opens an 11th session. `DELETE /mcp` ends it straight away. Sessions live in memory: after a restart,
+clients get 404 and start a new session, as the MCP spec says. Shared chats with other organisations stay closed
+here too.
+
 ## Tools
 
-Reading: `list_teams`, `who_am_i`, `my_day`, `list_tasks`, `get_task`, `search`, `list_conversations`,
+Reading: `get_changes`, `list_teams`, `who_am_i`, `my_day`, `list_tasks`, `get_task`, `search`, `list_conversations`,
 `read_messages`, `read_thread`, `list_notebooks`, `read_notebook`, `read_page`, `list_events`, `my_inbox`,
 `team_digest`, `list_workflows`.
 
 Changing (connections allowed to make changes): `create_task`, `update_task`, `complete_task`, `archive_task`,
 `comment_on_task`, `add_checklist_item`, `check_checklist_item`, `send_message`, `message_person`,
-`reply_in_thread`, `react_to_message`, `create_page`, `append_to_page`, `create_event`, `respond_to_event`,
+`reply_in_thread`, `react_to_message`, `create_page`, `append_to_page`, `edit_page`, `create_event`, `respond_to_event`,
 `plan_my_day`, `run_workflow`, `submit_form`.
 
 Prompts: `plan_my_day`, `catch_up`, `weekly_review`, and `notes_to_tasks` for connections that can make changes.

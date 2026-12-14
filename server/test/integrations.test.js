@@ -302,6 +302,170 @@ test('MCP: a connection never sees more than its person, in any team', async () 
   assert.equal((await req('POST', `/api/conversations/${s.conv}/threads/1`, { body: { body: 'x', client_key: 'k1' }, headers: auth(s.ro) })).status, 403);
 });
 
+test('MCP sync helpers: what each event means, cursors, restarts and retry-safe writes', async () => {
+  const sync = await import('../src/integrations/mcp-sync.js');
+  const { once } = await import('../src/integrations/mcp.js');
+  sync._resetSync();
+  assert.deepEqual(sync.translate('task:updated', { id: 4, title: 'x' }), [{ kind: 'task', id: 4, change: 'updated' }]);
+  assert.deepEqual(sync.translate('comment:created', { id: 9, task_id: 4 }), [{ kind: 'task', id: 4, change: 'commented' }]);
+  assert.deepEqual(sync.translate('message:new', { id: 30, conversation_id: 2, body: 'secret' }), [{ kind: 'chat', id: 2, change: 'new_message', message_id: 30 }]);
+  assert.deepEqual(sync.translate('presence', { online: [1] }), []);
+  assert.deepEqual(sync.translate('task:updated', { id: 'x' }), []);
+  // Nothing is kept for people without an assistant in use
+  sync.onUserChange(5, 'message:new', { id: 1, conversation_id: 2 }, 1);
+  const start = sync.latestCursor();
+  assert.equal(sync.changesSince(1, 5, start).changes.length, 0);
+  sync.noteActive(1, 5);
+  sync.onUserChange(5, 'message:new', { id: 2, conversation_id: 2 }, 1);
+  sync.onUserChange(6, 'message:new', { id: 3, conversation_id: 8 }, 1); // someone else's chat
+  sync.onTeamChange('task:created', { id: 7 }, 1);
+  sync.onTeamChange('task:created', { id: 70 }, 2); // another team
+  const got = sync.changesSince(1, 5, start);
+  assert.deepEqual(got.changes.map((c) => `${c.kind}:${c.id}`), ['chat:2', 'task:7']);
+  assert.equal(sync.changesSince(1, 5, got.cursor).changes.length, 0);
+  assert.equal(sync.changesSince(1, 5, 'another-boot.3').reset, true, 'a cursor from before a restart starts over');
+  assert.equal(sync.changesSince(1, 5, 'nonsense').reset, true);
+  assert.deepEqual(sync.urisFor(7, { kind: 'task', id: 3 }), ['agram://team/7/task/3', 'agram://team/7/my-day']);
+  assert.deepEqual(sync.parseUri('agram://team/7/chat/3'), { team_id: 7, kind: 'chat', id: 3 });
+  for (const bad of ['agram://team/7/chat', 'agram://team/7/my-day/2', 'agram://team/x/task/1', 'https://x/task/1']) assert.equal(sync.parseUri(bad), null, bad);
+  // A change made with a request_id happens once; a failed one can be tried again
+  let made = 0;
+  const a = await once(1, 'create_task', 'req-12345678', async () => ({ id: ++made }));
+  const b = await once(1, 'create_task', 'req-12345678', async () => ({ id: ++made }));
+  assert.equal(made, 1); assert.equal(b.id, a.id); assert.equal(b.repeated_request, true);
+  await assert.rejects(once(1, 'send_message', 'req-failing1', async () => { throw new Error('down'); }));
+  assert.deepEqual(await once(1, 'send_message', 'req-failing1', async () => ({ ok: 1 })), { ok: 1 });
+  assert.equal((await once(2, 'create_task', 'req-12345678', async () => ({ id: 99 }))).id, 99, 'another connection is separate');
+  sync._resetSync();
+});
+
+test('MCP two-way sync: what changed, waiting for changes, retry-safe writes and no overwriting', async () => {
+  const j = (r) => { assert.ok(!r.isError, r.content?.[0]?.text); return JSON.parse(r.content[0].text); };
+  const T = s.team;
+  const minaTok = (await req('POST', '/api/integrations/tokens', { body: { name: 'Mina sync', write: true, team_id: T }, headers: auth(s.mina.token) })).data.token;
+  const asha0 = j(await tool(s.rw, 'get_changes', { team_id: T }));
+  const mina0 = j(await tool(minaTok, 'get_changes', {}));
+  assert.ok(asha0.cursor && asha0.changes.length === 0);
+
+  // Ravi works in Agram: a task for Asha, a team chat message, and a direct message to Asha that Mina must never see
+  const task = (await req('POST', '/api/tasks', { body: { title: 'Sync the roadmap', assignee_ids: [s.me] }, headers: auth(s.ravi.token, T) })).data;
+  await req('POST', `/api/conversations/${s.conv}/messages`, { body: { body: 'Roadmap is ready' }, headers: auth(s.ravi.token, T) });
+  const dm = (await req('POST', '/api/conversations', { body: { user_ids: [s.me] }, headers: auth(s.ravi.token, T) })).data;
+  await req('POST', `/api/conversations/${dm.id}/messages`, { body: { body: 'Private salary note' }, headers: auth(s.ravi.token, T) });
+
+  const asha1 = j(await tool(s.rw, 'get_changes', { team_id: T, cursor: asha0.cursor }));
+  const t1 = asha1.changes.find((c) => c.kind === 'task' && c.id === task.id);
+  assert.equal(t1.task.title, 'Sync the roadmap');
+  assert.ok(t1.what.includes('created'));
+  const teamChat = asha1.changes.find((c) => c.kind === 'chat' && c.id === s.conv);
+  assert.ok(teamChat.messages.some((m) => m.text === 'Roadmap is ready' && m.from === 'Ravi Kumar'));
+  assert.ok(asha1.changes.some((c) => c.kind === 'chat' && c.id === dm.id), 'Asha sees her own direct message');
+  assert.equal(j(await tool(s.rw, 'get_changes', { team_id: T, cursor: asha1.cursor })).changes.length, 0, 'nothing twice');
+
+  const mina1 = j(await tool(minaTok, 'get_changes', { cursor: mina0.cursor }));
+  assert.ok(!JSON.stringify(mina1).includes('Private salary note'), 'Mina never sees a chat she is not in');
+  assert.ok(!mina1.changes.some((c) => c.kind === 'chat' && c.id === dm.id));
+  assert.ok(mina1.changes.some((c) => c.kind === 'task' && c.id === task.id), 'team tasks reach everyone in the team');
+
+  // Waiting: the call returns as soon as Ravi comments
+  const waiting = tool(s.rw, 'get_changes', { team_id: T, cursor: asha1.cursor, wait_seconds: 10 });
+  await new Promise((r) => setTimeout(r, 300));
+  const started = Date.now();
+  await req('POST', `/api/tasks/${task.id}/comments`, { body: { body: 'Added the Q3 dates' }, headers: auth(s.ravi.token, T) });
+  const asha2 = j(await waiting);
+  assert.ok(Date.now() - started < 5000);
+  const commented = asha2.changes.find((c) => c.kind === 'task' && c.id === task.id);
+  assert.ok(commented.what.includes('commented'));
+  assert.equal(commented.latest_comment.text, 'Added the Q3 dates');
+  assert.equal(j(await tool(s.rw, 'get_changes', { team_id: T, cursor: 'old.1' })).reset, true);
+
+  // Retry-safe: the same request_id makes one task
+  const first = j(await tool(s.rw, 'create_task', { team_id: T, title: 'Book the venue', request_id: 'venue-0001-abcd' }));
+  const again = j(await tool(s.rw, 'create_task', { team_id: T, title: 'Book the venue', request_id: 'venue-0001-abcd' }));
+  assert.equal(again.id, first.id); assert.equal(again.repeated_request, true);
+  const venues = j(await tool(s.rw, 'list_tasks', { team_id: T, query: 'Book the venue' }));
+  assert.equal(venues.tasks.filter((t) => t.title === 'Book the venue').length, 1);
+
+  // No overwriting: a stale expected_updated_at changes nothing and returns the newer task
+  const read = j(await tool(s.rw, 'get_task', { team_id: T, task_id: task.id }));
+  assert.ok(read.updated_at);
+  await new Promise((r) => setTimeout(r, 5));
+  await req('PATCH', `/api/tasks/${task.id}`, { body: { title: 'Sync the 2027 roadmap' }, headers: auth(s.ravi.token, T) });
+  const stale = j(await tool(s.rw, 'update_task', { team_id: T, task_id: task.id, title: 'Mine', expected_updated_at: read.updated_at }));
+  assert.equal(stale.changed, false);
+  assert.equal(stale.task.title, 'Sync the 2027 roadmap');
+  const fresh = j(await tool(s.rw, 'update_task', { team_id: T, task_id: task.id, priority: 'high', expected_updated_at: stale.task.updated_at }));
+  assert.equal(fresh.priority, 'high');
+
+  // Page edits keep formatting, refuse unclear or stale edits, and appends survive someone else's save
+  const notebook = j(await tool(s.rw, 'list_notebooks', { team_id: T }))[0];
+  const page = j(await tool(s.rw, 'create_page', { team_id: T, notebook_id: notebook.id, title: 'Sync notes', markdown: '# Plan\nShip on Friday\n- owner: Asha\n- owner: Asha' }));
+  const p0 = j(await tool(s.rw, 'read_page', { team_id: T, page_id: page.id }));
+  const edited = j(await tool(s.rw, 'edit_page', { team_id: T, page_id: page.id, find: 'Friday', replace: 'Monday', base_version: p0.version }));
+  assert.equal(edited.replaced, 1);
+  assert.match((await tool(s.rw, 'edit_page', { team_id: T, page_id: page.id, find: 'owner: Asha', replace: 'owner: Ravi' })).content[0].text, /appear 2 times/);
+  assert.match((await tool(s.rw, 'edit_page', { team_id: T, page_id: page.id, find: 'Plan', replace: 'Goal', base_version: p0.version })).content[0].text, /newer version/);
+  assert.match((await tool(s.rw, 'edit_page', { team_id: T, page_id: page.id, find: 'not on the page', replace: 'x' })).content[0].text, /not on the page/);
+  j(await tool(s.rw, 'append_to_page', { team_id: T, page_id: page.id, markdown: 'Budget agreed' }));
+  const p1 = j(await tool(s.rw, 'read_page', { team_id: T, page_id: page.id }));
+  assert.match(p1.markdown, /Ship on Monday/); assert.match(p1.markdown, /Budget agreed/);
+});
+
+test('MCP live sessions: subscribe to a task and hear the moment it changes; sessions belong to one connection', async () => {
+  const T = s.team;
+  const H = (tok, sid) => ({ ...auth(tok), Accept: 'application/json, text/event-stream', ...(sid ? { 'Mcp-Session-Id': sid } : {}) });
+  const post = (tok, sid, body) => req('POST', '/mcp', { body, headers: H(tok, sid) });
+  const init = await post(s.rw, null, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' } } });
+  const sid = init.headers.get('mcp-session-id');
+  assert.ok(sid && sid.length > 20, 'a session id');
+  assert.equal(init.data.result.capabilities.resources.subscribe, true);
+  assert.equal((await post(s.rw, sid, { jsonrpc: '2.0', method: 'notifications/initialized' })).status, 202);
+
+  const task = (await req('POST', '/api/tasks', { body: { title: 'Watch me', assignee_ids: [s.me] }, headers: auth(s.ravi.token, T) })).data;
+  const uri = `agram://team/${T}/task/${task.id}`;
+  const templates = (await post(s.rw, sid, { jsonrpc: '2.0', id: 2, method: 'resources/templates/list' })).data.result.resourceTemplates.map((t) => t.uriTemplate);
+  assert.ok(templates.includes('agram://team/{team_id}/task/{task_id}'));
+  const readIt = (await post(s.rw, sid, { jsonrpc: '2.0', id: 3, method: 'resources/read', params: { uri } })).data.result;
+  assert.equal(JSON.parse(readIt.contents[0].text).title, 'Watch me');
+  assert.deepEqual((await post(s.rw, sid, { jsonrpc: '2.0', id: 4, method: 'resources/subscribe', params: { uri } })).data.result, {});
+
+  // Open the stream, then Ravi changes the task in Agram
+  const ac = new AbortController();
+  const stream = await fetch(`${ROOT}/mcp`, { headers: { ...auth(s.rw), Accept: 'text/event-stream', 'Mcp-Session-Id': sid }, signal: ac.signal });
+  assert.equal(stream.status, 200);
+  assert.match(stream.headers.get('content-type'), /text\/event-stream/);
+  const reader = stream.body.getReader();
+  let seen = '';
+  const heard = (async () => {
+    const dec = new TextDecoder();
+    while (!seen.includes('notifications/resources/updated')) { const { value, done } = await reader.read(); if (done) break; seen += dec.decode(value); }
+  })();
+  await new Promise((r) => setTimeout(r, 200));
+  const patched = await req('PATCH', `/api/tasks/${task.id}`, { body: { title: 'Watch me now' }, headers: auth(s.ravi.token, T) });
+  assert.equal(patched.status, 200, JSON.stringify(patched.data));
+  await Promise.race([heard, new Promise((_, no) => setTimeout(() => no(new Error('no update arrived')), 5000))]);
+  assert.ok(seen.includes(uri), 'the update names the task');
+  ac.abort();
+
+  // Mina can't use Asha's session, or follow a chat she is not in
+  const minaTok = (await req('POST', '/api/integrations/tokens', { body: { name: 'Mina live', write: true }, headers: auth(s.mina.token) })).data.token;
+  assert.equal((await post(minaTok, sid, { jsonrpc: '2.0', id: 5, method: 'tools/list' })).status, 404);
+  assert.equal((await fetch(`${ROOT}/mcp`, { headers: { ...auth(minaTok), Accept: 'text/event-stream', 'Mcp-Session-Id': sid } })).status, 404);
+  const minaInit = await post(minaTok, null, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 't', version: '1' } } });
+  const minaSid = minaInit.headers.get('mcp-session-id');
+  const dmId = (await req('GET', '/api/conversations', { headers: auth(s.session, T) })).data.find((c) => c.kind === 'direct').id;
+  const refused = await post(minaTok, minaSid, { jsonrpc: '2.0', id: 6, method: 'resources/subscribe', params: { uri: `agram://team/${T}/chat/${dmId}` } });
+  assert.ok(refused.data.error, 'cannot follow a chat she is not in');
+  assert.ok((await post(minaTok, minaSid, { jsonrpc: '2.0', id: 7, method: 'resources/read', params: { uri: `agram://team/${T}/chat/${dmId}` } })).data.error);
+
+  // Ending a session, and a removed token ends its sessions
+  assert.equal((await req('DELETE', '/mcp', { headers: H(minaTok, minaSid) })).status, 200);
+  assert.equal((await post(minaTok, minaSid, { jsonrpc: '2.0', id: 8, method: 'tools/list' })).status, 404);
+  assert.equal((await req('GET', '/mcp', { headers: H(s.rw) })).status, 405, 'a stream needs a session');
+  // Clients without sessions still work exactly as before
+  assert.ok((await mcp(s.rw, 'tools/list')).data.result.tools.some((t) => t.name === 'get_changes'));
+});
+
 test('OAuth: tokens are only issued for this server (RFC 8707 resource)', async () => {
   const redirect = 'https://claude.ai/api/mcp/auth_callback';
   const client = (await req('POST', '/oauth/register', { body: { client_name: 'Resource test', redirect_uris: [redirect] } })).data.client_id;

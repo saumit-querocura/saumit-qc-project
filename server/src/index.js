@@ -14,7 +14,11 @@ import { passwordProblem, isNewDevice, listSessions, endSession, endAllSessions,
 import { audit } from './services.js';
 import { mountWorkflowRoutes, startWorkflowTimer } from './workflows.js';
 import { mountSearchRoutes } from './search.js';
-import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dropFromTeam, emitLocalEvent } from './realtime.js';
+import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dropFromTeam, emitLocalEvent, onTeamEvent, onUserEvent } from './realtime.js';
+import { onTeamChange, onUserChange } from './integrations/mcp-sync.js';
+// Assistants connected over MCP keep up with what changes (get_changes and resource subscriptions)
+onTeamEvent(onTeamChange);
+onUserEvent(onUserChange);
 import { hydrate, broadcastTask } from './services.js';
 import tasksRouter from './routes/tasks.js';
 import earlyAccessPlansRouter from './routes/early-access-plans.js';
