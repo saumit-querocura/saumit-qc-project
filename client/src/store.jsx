@@ -290,9 +290,9 @@ export function StoreProvider({ children }) {
     if (!authed) return;
     try {
       const q = new URLSearchParams(location.search);
-      const t = { team: q.get('team'), chat: q.get('chat'), task: q.get('task'), call: q.get('call'), page: q.get('page'), event: q.get('event'), view: ['inbox','digest','plans'].includes(q.get('view')) ? q.get('view') : null };
-      if (t.team || t.chat || t.task || t.call || t.page || t.event || t.view) {
-        ['team', 'chat', 'task', 'call', 'page', 'event', 'view'].forEach((k) => q.delete(k));
+      const t = { team: q.get('team'), chat: q.get('chat'), task: q.get('task'), call: q.get('call'), page: q.get('page'), event: q.get('event'), view: ['inbox','digest','plans'].includes(q.get('view')) ? q.get('view') : null, sharedChat: q.get('shared_chat') };
+      if (t.team || t.chat || t.task || t.call || t.page || t.event || t.view || t.sharedChat) {
+        ['team', 'chat', 'task', 'call', 'page', 'event', 'view', 'shared_chat'].forEach((k) => q.delete(k));
         history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : ''));
         openTarget(t);
       }
@@ -305,7 +305,8 @@ export function StoreProvider({ children }) {
     const t = pendingOpen.current;
     if (!t || !s.loaded || (t.team && Number(t.team) !== teamId)) return;
     pendingOpen.current = null;
-    if (t.chat) setRoute({ view: 'messages', id: Number(t.chat) });
+    if (t.sharedChat && Number(t.sharedChat) > 0) setRoute({ view: 'shared', id: Number(t.sharedChat) });
+    else if (t.chat) setRoute({ view: 'messages', id: Number(t.chat) });
     else if (t.page) setRoute({ view: 'notebooks', page: Number(t.page) });
     else if (t.task) setOpenTaskId(Number(t.task));
     else if (t.event) setRoute({ view: 'events', id: Number(t.event) });
@@ -409,6 +410,14 @@ export function StoreProvider({ children }) {
         const go = () => chooseTeam(payload.team_id);
         desktop?.notify?.({ title: `${payload.caller} is calling you`, body: `${payload.team_name}: switch to answer`, urgent: true });
         toast(`📞 ${payload.caller} is calling you in ${payload.team_name}`, 'notify', { label: 'Switch & answer', run: go });
+        return;
+      }
+      // Shared chats (with other organisations) are not tied to the team that is open: the screen listens for these.
+      if (typeof type === 'string' && type.startsWith('shared:')) {
+        window.dispatchEvent(new CustomEvent('qc:shared', { detail: { type, payload } }));
+        const r = routeRef.current;
+        if (type === 'shared:message' && payload?.author_id !== stateRef.current.me?.id && !(r.view === 'shared' && r.id === payload?.chat_id && document.hasFocus()))
+          toast(`${payload?.author?.name || 'Someone'}${payload?.author?.org ? ` (${payload.author.org})` : ''}: ${String(payload?.body || '').slice(0, 80)}`, 'notify', { label: 'Open', run: () => setRoute({ view: 'shared', id: payload.chat_id }) });
         return;
       }
       if (type === 'teams:changed' || type === 'team:deleted') { loadTeams().catch(() => {}); if (type === 'team:deleted') chooseTeam(null, 'That team was deleted by its admin.'); return; }

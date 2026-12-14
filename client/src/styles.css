@@ -2081,3 +2081,8 @@ h3.h4 { font-size: calc(14px * var(--fs, 1)); }
 .view-loading { min-height: 40vh; margin: 28px; border-radius: 8px; background: linear-gradient(100deg, var(--surface-2) 30%, var(--surface) 50%, var(--surface-2) 70%) 0 0 / 300% 100%; }
 @media (prefers-reduced-motion: no-preference) { :root:not([data-reduce-motion]) .view-loading { animation: view-loading 1.4s ease-in-out infinite; } }
 @keyframes view-loading { to { background-position: -100% 0; } }
+
+/* Shown on the sign-in and team screens while a shared chat invite is waiting. */
+.shared-invite-notice { position: fixed; z-index: 50; top: 12px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 24px)); display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface); color: var(--ink); border: 1px solid rgba(224, 165, 44, 0.55); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.14); font-size: calc(13.5px * var(--fs, 1)); }
+.shared-invite-notice > svg { color: #b07400; flex: none; }
+.shared-invite-notice > span { flex: 1; }

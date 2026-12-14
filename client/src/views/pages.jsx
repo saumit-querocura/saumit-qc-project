@@ -64,6 +64,7 @@ function inboxTarget(n,tasks) {
     if (match[1] === 'page') return { label:'Open page',route:{view:'notebooks',page:id} };
     return { label:'Open event',route:{view:'events',id} };
   }
+  if (/^shared-admin:[1-9]\d*$/.test(n.link || '')) return { label:'Review request',route:{view:'shared',tab:'admin'} };
   if (n.task_id && tasks[n.task_id]) return { label:'Open task',task:n.task_id };
   if (n.type === 'digest' || n.type === 'summary') return { label:'Open brief',route:{view:'digest'} };
   return null;

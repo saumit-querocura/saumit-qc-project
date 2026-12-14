@@ -78,6 +78,7 @@ self.addEventListener('notificationclick', (event) => {
   if (p.team_id) params.set('team', p.team_id);
   if (p.kind === 'call') params.set('call', p.call_id);
   else if (p.conversation_id) params.set('chat', p.conversation_id);
+  else if (Number.isSafeInteger(p.shared_chat_id) && p.shared_chat_id > 0) params.set('shared_chat', p.shared_chat_id);
   else if (p.link?.startsWith('chat:')) params.set('chat', p.link.slice(5));
   else if (p.link?.startsWith('page:')) params.set('page', p.link.slice(5));
   else if (p.link?.startsWith('event:')) params.set('event', p.link.slice(6));
@@ -93,7 +94,7 @@ self.addEventListener('notificationclick', (event) => {
     if (win) {
       await win.focus();
       win.postMessage({ type:'open', team:p.team_id, call:params.get('call'), chat:params.get('chat'),
-        page:params.get('page'), event:params.get('event'), task:params.get('task'), view:params.get('view') });
+        page:params.get('page'), event:params.get('event'), task:params.get('task'), view:params.get('view'), sharedChat:params.get('shared_chat') });
       return;
     }
     await self.clients.openWindow(url);
