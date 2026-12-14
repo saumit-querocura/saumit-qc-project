@@ -36,6 +36,7 @@ import { HelpCentre, PageTip } from './components/Onboarding.jsx';
 import { GuideHost } from './components/HowItWorks.jsx';
 import { hasTeamPalette, logoOf, useDark, useTeamBrand } from './brand.js';
 import WelcomeQuestions from './components/WelcomeQuestions.jsx';
+import { LanguageButton, LanguagePickerHost } from './components/LanguagePicker.jsx';
 import { pendingSharedInvite, SharedInviteDialog, SharedInviteNotice, useSharedUnread } from './components/SharedInvite.jsx';
 
 // Screens used less often load when first opened, keeping the first start quick. They are fetched in the
@@ -325,6 +326,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       <WhatsNew />
       <TabBar onNewTask={() => openQuickAdd(scopePreset(route, me))} onNewEvent={() => openEvent()} />
       <Toasts />
+      <LanguagePickerHost />
       {sharedInvite && <SharedInviteDialog token={sharedInvite} onClose={() => setSharedInvite(null)} />}
       <ConfirmDeleteHost />
       <CallLayer />
@@ -383,6 +385,7 @@ function TabBar({ onNewTask, onNewEvent }) {
           <button onClick={() => { close(false); onNewTask(); }}><i><Icon name="checklist" size={20} /></i><span><strong>New task</strong><small>Capture work or set a deadline</small></span><Icon name="chevron" size={14} /></button>
           <button onClick={() => { close(false); onNewEvent(); }}><i><Icon name="calendar" size={20} /></i><span><strong>New event</strong><small>Put time on the team calendar</small></span><Icon name="chevron" size={14} /></button>
         </div> : <div className="phone-menu">
+          <LanguageButton variant="row" onBeforeOpen={() => close(false)} />
           {PHONE_SECTIONS.map(([label, links]) => <section className="phone-menu-section" key={label}>
             <h3>{label}</h3><div className="phone-menu-grid">{links.filter(([v]) => v !== 'achievements' || workspacePlan?.capabilities?.journey !== false).map(([v, i, l]) =>
               <button key={v} aria-current={route.view === v ? 'page' : undefined} onClick={() => go(v)}>
@@ -559,6 +562,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
         <a className="nav-item website-link" href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Visit Agram website <Icon name="external" size={14} /></a>
       </nav>
       <div className="sidebar-foot">
+        <LanguageButton variant="sidebar" />
         <button type="button" className="sidebar-settings" aria-current={route.view === 'settings' ? 'page' : undefined}
           onClick={() => setRoute({ view: 'settings' })}>
           <Icon name="settings" size={17} /> <span>Settings</span>
