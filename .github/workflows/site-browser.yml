@@ -21,7 +21,8 @@ jobs:
         run: |
           npm ci
           npm run build
-          node --test tests/alarm-state.test.mjs tests/brand-theme.test.mjs tests/android-notifications.test.mjs tests/smart-schedule.test.mjs tests/smart-intent.test.mjs tests/smart-find.test.mjs tests/follings-fun.test.mjs tests/seo.test.mjs tests/i18n-core.test.mjs tests/connector-marks.test.mjs tests/motion-setting.test.mjs tests/theme-ripple.test.mjs tests/ui-touch.test.mjs
+          node --test tests/alarm-state.test.mjs tests/brand-theme.test.mjs tests/android-notifications.test.mjs tests/smart-schedule.test.mjs tests/smart-intent.test.mjs tests/smart-find.test.mjs tests/follings-fun.test.mjs tests/seo.test.mjs tests/i18n-core.test.mjs tests/connector-marks.test.mjs tests/motion-setting.test.mjs tests/theme-ripple.test.mjs tests/ui-touch.test.mjs tests/focus-tracks.test.mjs tests/guides-i18n.test.mjs tests/i18n-coverage.test.mjs tests/translit.test.mjs
+          node scripts/check-locales.mjs --ci
           node --test ../desktop/test/alarm-window.test.cjs ../desktop/test/chat-notifications.test.cjs
       - name: Install browser test runner
         working-directory: client
@@ -44,7 +45,7 @@ jobs:
           npm ci --prefix server
           export QC_VERIFY_EMAIL=off QC_DIGEST=off QC_BACKUPS=off QC_REMINDER_INTERVAL_MS=250 PORT=4174
           start_server() {
-            QC_SIGNUPS_PER_HOUR=1000 QC_DATA_DIR="$(mktemp -d)" node server/src/index.js > "$1" 2>&1 &
+            QC_SIGNUPS_PER_HOUR=1000 QC_REMINDER_INTERVAL_MS=5000 QC_DATA_DIR="$(mktemp -d)" node server/src/index.js > "$1" 2>&1 &
             server_pid=$!
             for i in $(seq 1 40); do
               if curl -fsS http://127.0.0.1:4174/api/health >/dev/null 2>&1; then return 0; fi
@@ -55,12 +56,12 @@ jobs:
           }
           trap 'kill "${server_pid:-}" 2>/dev/null || true' EXIT
           start_server /tmp/agram-workspace-server.log
-          (cd client && npx playwright test tests/phone-workspace.spec.mjs tests/tour-guide.spec.mjs tests/task-attachments.spec.mjs tests/chat-wallpaper.spec.mjs --workers=1 --output=test-results/workspace-ui)
+          (cd client && npx playwright test tests/phone-workspace.spec.mjs tests/tour-guide.spec.mjs tests/task-attachments.spec.mjs tests/chat-wallpaper.spec.mjs tests/script-typing.spec.mjs --workers=1 --output=test-results/workspace-ui)
           kill "$server_pid"
           wait "$server_pid" || true
           # The theme suite signs up many accounts of its own: a fresh server keeps it under the sign-up limit
           start_server /tmp/agram-workspace-theme-server.log
-          (cd client && npx playwright test tests/workspace-theme.spec.mjs tests/languages.spec.mjs tests/integrations.spec.mjs --workers=1 --output=test-results/workspace-theme)
+          (cd client && npx playwright test tests/workspace-theme.spec.mjs tests/languages.spec.mjs tests/integrations.spec.mjs tests/focus-radio.spec.mjs --workers=1 --output=test-results/workspace-theme)
           kill "$server_pid"
           wait "$server_pid" || true
           start_server /tmp/agram-workspace-settings-server.log
@@ -83,7 +84,7 @@ jobs:
           kill "$server_pid"
           wait "$server_pid" || true
           start_server /tmp/agram-shared-chats-server.log
-          (cd client && npx playwright test tests/shared-chats.spec.mjs tests/slash-commands.spec.mjs tests/notebooks-phone.spec.mjs tests/workflows.spec.mjs tests/search.spec.mjs --workers=1 --output=test-results/shared-chats)
+          (cd client && npx playwright test tests/shared-chats.spec.mjs tests/slash-commands.spec.mjs tests/notebooks-phone.spec.mjs tests/workflows.spec.mjs tests/guides.spec.mjs tests/search.spec.mjs --workers=1 --output=test-results/shared-chats)
       - uses: actions/upload-artifact@v4
         if: always()
         with:

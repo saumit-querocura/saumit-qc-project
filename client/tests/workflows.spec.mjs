@@ -48,6 +48,8 @@ test('an admin turns on an idea, reads it in plain words, and it runs; a teammat
   await message.fill('Well done ');
   await page.getByRole('group', { name: 'Fill-ins for Message' }).getByRole('button', { name: 'Who did it' }).click();
   await expect(message).toHaveValue('Well done {person}');
+  // The fill-in puts the cursor after itself on the next frame; wait for that before typing over it
+  await expect(message).toBeFocused();
   await message.fill('🎉 {person} finished “{task}”');
   await page.getByRole('button', { name: 'Save and turn on' }).click();
   await expect(page.getByText('Saved and turned on')).toBeVisible();
