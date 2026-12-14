@@ -129,8 +129,9 @@ export function listTokens(userId) {
 const READ = [
   /^\/bootstrap$/, /^\/teams$/, /^\/me$/, /^\/tasks(\/\d+(\/summary)?)?$/, /^\/tasks\/declined$/,
   /^\/conversations$/, /^\/conversations\/\d+\/(messages|search)$/, /^\/notebooks(\/\d+)?$/, /^\/pages\/\d+$/,
-  /^\/search$/, /^\/my-day$/, /^\/events(\/\d+)?$/, /^\/notifications$/, /^\/activity$/, /^\/dashboard$/,
+  /^\/search(\/all)?$/, /^\/my-day$/, /^\/events(\/\d+)?$/, /^\/notifications$/, /^\/activity$/, /^\/dashboard$/,
   /^\/digest(\/standup)?$/, /^\/files$/, /^\/commands$/, /^\/decisions$/, /^\/team\/calendar$/, /^\/reminders$/,
+  /^\/conversations\/\d+\/threads\/\d+$/, /^\/workflows(\/\d+)?$/, /^\/workflow-forms\/\d+$/,
 ];
 const WRITE = [
   ['POST', /^\/tasks$/], ['PATCH', /^\/tasks\/\d+$/],
@@ -143,6 +144,9 @@ const WRITE = [
   ['POST', /^\/events$/], ['PATCH', /^\/events\/\d+$/], ['PATCH', /^\/events\/\d+\/response$/],
   ['POST', /^\/conversations\/\d+\/commands$/], ['POST', /^\/commands\/(preview|actions)$/], ['POST', /^\/messages\/\d+\/actions$/],
   ['POST', /^\/decisions$/], ['POST', /^\/notifications\/read$/], ['POST', /^\/reminders$/], ['DELETE', /^\/reminders\/\d+$/],
+  // Start a direct or group chat, reply in a thread, run a "Run" workflow or fill in a form: the routes keep their own checks
+  ['POST', /^\/conversations$/], ['POST', /^\/conversations\/\d+\/threads\/\d+$/],
+  ['POST', /^\/workflows\/\d+\/run$/], ['POST', /^\/workflow-forms\/\d+$/],
 ];
 
 /** Can this token make this request? Returns null when allowed, or an error message. */

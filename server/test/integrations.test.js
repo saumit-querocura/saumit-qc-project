@@ -16,7 +16,7 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agram-integrations-'));
 process.env.QC_DATA_DIR = path.join(dataDir, 'helpers');
 fs.mkdirSync(process.env.QC_DATA_DIR, { recursive: true });
 const { privateAddress, destinationProblem, incomingText, githubText, gitlabText } = await import('../src/integrations/webhooks.js');
-const { markdownToDoc, docToMarkdown } = await import('../src/integrations/mcp.js');
+const { markdownToDoc, docToMarkdown, withMentions, apiErrorMessage, takeToolCall, cursor } = await import('../src/integrations/mcp.js');
 const { redirectAllowed } = await import('../src/integrations/oauth.js');
 let server;
 const s = {}; // shared state between tests
@@ -33,8 +33,8 @@ const tool = async (token, name, args = {}) => { const r = await mcp(token, 'too
 
 before(async () => {
   server = spawn(process.execPath, ['--no-warnings', 'src/index.js'], {
-    env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: path.join(dataDir, 'server'), QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_VERIFY_EMAIL: 'off', QC_WEBHOOK_ALLOW_PRIVATE: '1' },
-    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: path.join(dataDir, 'server'), QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_VERIFY_EMAIL: 'off', QC_WEBHOOK_ALLOW_PRIVATE: '1', QC_MCP_PER_MINUTE: '5000', QC_MCP_WRITES_PER_MINUTE: '5000' },
+    stdio: ['ignore', 'pipe', process.env.SHOW_SERVER ? 'inherit' : 'pipe'],
   });
   for (let i = 0; i < 60; i++) {
     try { if ((await fetch(ROOT + '/api/health')).ok) break; } catch { /* starting */ }
@@ -124,7 +124,8 @@ test('MCP: tools follow the token, and an assistant can work across tasks, chat 
 
   await tool(s.rw, 'send_message', { team_id: s.team, conversation_id: s.conv, text: 'Venue booked' });
   const msgs = JSON.parse((await tool(s.rw, 'read_messages', { team_id: s.team, conversation_id: s.conv })).content[0].text);
-  assert.equal(msgs.at(-1).text, 'Venue booked');
+  assert.equal(msgs.messages.at(-1).text, 'Venue booked');
+  assert.equal(msgs.messages.at(-1).from, 'Asha Rao', 'messages show names, not ids');
 
   const nb = (await req('POST', '/api/notebooks', { body: { name: 'Offsite' }, headers: auth(s.session, s.team) })).data;
   const page = JSON.parse((await tool(s.rw, 'create_page', { team_id: s.team, notebook_id: nb.id, title: 'Plan', markdown: '# Plan\n\n- [ ] Book venue' })).content[0].text);
@@ -134,6 +135,184 @@ test('MCP: tools follow the token, and an assistant can work across tasks, chat 
 
   const err = await tool(s.rw, 'get_task', { team_id: s.team, task_id: 999999 });
   assert.equal(err.isError, true);
+});
+
+test('MCP helpers: mentions, error words, cursors and fair-use limits', () => {
+  const people = [{ id: 2, name: 'Ravi Kumar' }, { id: 3, name: 'Mina Das' }, { id: 4, name: 'Ravi Shah' }, { id: 5, name: 'Zoë' }];
+  assert.equal(withMentions('@Mina can you check? cc @Ravi Kumar', people), '@[Mina Das](3) can you check? cc @[Ravi Kumar](2)');
+  assert.equal(withMentions('@Ravi please', people), '@Ravi please', 'a first name two people share is left alone');
+  assert.equal(withMentions('@Zoë and @[Mina Das](3) and @Nobody and mail@mina.example', people), '@[Zoë](5) and @[Mina Das](3) and @Nobody and mail@mina.example');
+  assert.equal(withMentions('@Minato is new', people), '@Minato is new', 'only whole names');
+  assert.match(apiErrorMessage(403, { error: 'This token can only read. Create one…', reason: 'token_scope' }), /can only read.*reconnect/i);
+  assert.match(apiErrorMessage(403, { error: 'This is not available to API tokens', reason: 'token_scope' }), /in the Agram app/);
+  assert.match(apiErrorMessage(404, { error: 'Chat not found' }), /^Chat not found\. It may not exist, or you may not have access/);
+  assert.match(apiErrorMessage(429, {}, '12'), /Wait 12 seconds/);
+  assert.match(apiErrorMessage(500, { error: 'SQLITE_BUSY at /srv/agram/db' }), /^Agram had a problem/, 'internal details never reach the assistant');
+  assert.equal(cursor.read(cursor.make({ o: 40 }), 'o'), 40);
+  for (const bad of ['nope', cursor.make({ o: -1 }), cursor.make({ b: 3 })]) assert.throws(() => cursor.read(bad, 'o'), /cursor is not valid/);
+  const t0 = 1_000_000;
+  for (let i = 0; i < 30; i++) assert.equal(takeToolCall('limits', true, t0), 0);
+  assert.ok(takeToolCall('limits', true, t0 + 1000) > 0, 'writes stop after 30 a minute');
+  assert.equal(takeToolCall('limits', false, t0 + 1000), 0, 'reads still work');
+  for (let i = 0; i < 89; i++) takeToolCall('limits', false, t0 + 2000);
+  assert.equal(takeToolCall('limits', false, t0 + 2000), 58, 'and stop after 120 calls, saying how long to wait');
+  assert.equal(takeToolCall('limits', true, t0 + 60_000), 0, 'a new minute starts fresh');
+});
+
+test('MCP: chats, threads, mentions, paging, My Day, events and workflows', async () => {
+  const j = (r) => { assert.ok(!r.isError, r.content?.[0]?.text); return JSON.parse(r.content[0].text); };
+  const code = (await req('GET', '/api/bootstrap', { headers: auth(s.session, s.team) })).data.team.invite_code;
+  const join = async (name, email) => {
+    const r = await req('POST', '/api/auth/register', { body: { name, email, password: 'silver kite orange' } });
+    await req('POST', '/api/teams/join', { body: { code }, headers: auth(r.data.token) });
+    return { token: r.data.token, id: r.data.user.id };
+  };
+  s.ravi = await join('Ravi Kumar', 'ravi@test.invalid');
+  s.mina = await join('Mina Das', 'mina@test.invalid');
+  const who = j(await tool(s.rw, 'who_am_i', { team_id: s.team }));
+  assert.equal(who.team.timezone, 'Asia/Kolkata');
+  assert.deepEqual(who.people.map((p) => p.name).sort(), ['Asha Rao', 'Mina Das', 'Ravi Kumar']);
+
+  // A mention by name notifies the person, as it would from the app
+  const sent = j(await tool(s.rw, 'send_message', { team_id: s.team, conversation_id: s.conv, text: '@Ravi Kumar can you confirm the venue?' }));
+  assert.equal(sent.text, '@Ravi Kumar can you confirm the venue?');
+  const inbox = (await req('GET', '/api/notifications', { headers: auth(s.ravi.token, s.team) })).data;
+  assert.ok(inbox.some((n) => n.type === 'mention' && /Asha Rao mentioned you/.test(n.message)), 'Ravi is notified');
+
+  // Threads and reactions
+  j(await tool(s.rw, 'reply_in_thread', { team_id: s.team, conversation_id: s.conv, message_id: sent.id, text: 'Confirming by Friday' }));
+  const thread = j(await tool(s.rw, 'read_thread', { team_id: s.team, conversation_id: s.conv, message_id: sent.id }));
+  assert.equal(thread.replies.at(-1).text, 'Confirming by Friday');
+  assert.equal(thread.replies.at(-1).from, 'Asha Rao');
+  assert.equal(j(await tool(s.rw, 'react_to_message', { team_id: s.team, message_id: sent.id, emoji: '👍' })).reacted, true);
+  const chat = j(await tool(s.rw, 'read_messages', { team_id: s.team, conversation_id: s.conv }));
+  const withThread = chat.messages.find((m) => m.id === sent.id);
+  assert.equal(withThread.thread_replies, 1);
+  assert.deepEqual(withThread.reactions, { '👍': 1 });
+  assert.equal((await tool(s.rw, 'react_to_message', { team_id: s.team, message_id: sent.id, emoji: '🤖' })).isError, true, 'only the chat’s own reactions');
+
+  // Paging back through a chat
+  const page1 = j(await tool(s.rw, 'read_messages', { team_id: s.team, conversation_id: s.conv, limit: 1 }));
+  assert.equal(page1.messages.length, 1);
+  const page2 = j(await tool(s.rw, 'read_messages', { team_id: s.team, conversation_id: s.conv, limit: 1, cursor: page1.next_cursor }));
+  assert.ok(page2.messages[0].id < page1.messages[0].id);
+  assert.match((await tool(s.rw, 'read_messages', { team_id: s.team, conversation_id: s.conv, cursor: 'garbage' })).content[0].text, /cursor is not valid/);
+
+  // Direct messages: the chat is named after the other person
+  const dm = j(await tool(s.rw, 'message_person', { team_id: s.team, person_id: s.ravi.id, text: 'Quick one about the budget' }));
+  const chats = j(await tool(s.rw, 'list_conversations', { team_id: s.team }));
+  assert.equal(chats.find((c) => c.id === dm.conversation_id).name, 'Ravi Kumar');
+  assert.equal(j(await tool(s.rw, 'message_person', { team_id: s.team, person_id: s.ravi.id, text: 'And the dates' })).conversation_id, dm.conversation_id, 'the same direct chat is reused');
+
+  // Tasks: open ones by default, in pages, with names
+  for (const title of ['Print badges', 'Order lanyards', 'Book photographer']) j(await tool(s.rw, 'create_task', { team_id: s.team, title, assignee_ids: [s.ravi.id], due_date: '2026-12-20' }));
+  const first = j(await tool(s.rw, 'list_tasks', { team_id: s.team, assignee_id: s.ravi.id, limit: 2 }));
+  assert.equal(first.total, 3);
+  assert.deepEqual(first.tasks[0].assignees, ['Ravi Kumar']);
+  const rest = j(await tool(s.rw, 'list_tasks', { team_id: s.team, assignee_id: s.ravi.id, limit: 2, cursor: first.next_cursor }));
+  assert.equal(rest.tasks.length, 1);
+  assert.equal(rest.next_cursor, null);
+  const open = j(await tool(s.rw, 'list_tasks', { team_id: s.team, mine: true }));
+  assert.ok(!open.tasks.some((t) => t.title === 'Book venue'), 'done tasks are left out unless asked for');
+  assert.ok(j(await tool(s.rw, 'list_tasks', { team_id: s.team, mine: true, include_done: true })).tasks.some((t) => t.title === 'Book venue'));
+  assert.equal((await tool(s.rw, 'create_task', { team_id: s.team, title: 'Bad date', due_date: '20/12/2026' })).isError, true, 'dates are checked');
+
+  // Checklist, search and My Day
+  const badge = first.tasks.find((t) => t.title === 'Print badges') || rest.tasks[0];
+  const item = j(await tool(s.rw, 'add_checklist_item', { team_id: s.team, task_id: badge.id, text: 'Get names list' }));
+  j(await tool(s.rw, 'check_checklist_item', { team_id: s.team, task_id: badge.id, item_id: item.id }));
+  assert.equal(j(await tool(s.rw, 'get_task', { team_id: s.team, task_id: badge.id })).checklist[0].done, true);
+  const found = j(await tool(s.rw, 'search', { team_id: s.team, query: 'lanyards' }));
+  assert.equal(found.tasks[0].title, 'Order lanyards');
+  assert.ok(found.counts.tasks >= 1);
+  assert.equal(j(await tool(s.rw, 'search', { team_id: s.team, query: 'venue', type: 'messages' })).messages[0].from, 'Asha Rao');
+  j(await tool(s.rw, 'plan_my_day', { team_id: s.team, task_id: badge.id, day: '2026-12-15' }));
+  const day = j(await tool(s.rw, 'my_day', { team_id: s.team, day: '2026-12-15' }));
+  assert.equal(day.planned[0].title, 'Print badges');
+
+  // Notebooks list their titles
+  const nb = (await req('POST', '/api/notebooks', { body: { title: 'Launch notes' }, headers: auth(s.session, s.team) })).data;
+  const books = j(await tool(s.rw, 'list_notebooks', { team_id: s.team }));
+  assert.deepEqual(books.find((n) => n.id === nb.id), { id: nb.id, title: 'Launch notes', access: 'owner', pages: 1, last_edit: books.find((n) => n.id === nb.id).last_edit });
+  assert.equal(j(await tool(s.rw, 'read_notebook', { team_id: s.team, notebook_id: nb.id })).title, 'Launch notes');
+
+  // Events: answer an invitation
+  const ev = (await req('POST', '/api/events', { body: { title: 'Venue walk-through', starts_at: '2026-12-16T10:00', ends_at: '2026-12-16T11:00', attendee_ids: [s.me] }, headers: auth(s.ravi.token, s.team) })).data;
+  assert.equal(j(await tool(s.rw, 'list_events', { team_id: s.team, from: '2026-12-16', to: '2026-12-16' }))[0].your_answer, 'pending');
+  j(await tool(s.rw, 'respond_to_event', { team_id: s.team, event_id: ev.id, answer: 'accepted' }));
+  const evs = j(await tool(s.rw, 'list_events', { team_id: s.team, from: '2026-12-16', to: '2026-12-16' }));
+  assert.equal(evs[0].your_answer, 'accepted');
+  assert.equal(evs[0].organiser, 'Ravi Kumar');
+  assert.equal((await tool(s.rw, 'create_event', { team_id: s.team, title: 'Backwards', starts_at: '2026-12-16T11:00', ends_at: '2026-12-16T10:00' })).isError, true);
+
+  // Workflows: list, and start a "Run" workflow
+  const wf = (await req('POST', '/api/workflows', { body: { name: 'Standup ping', enabled: true, trigger: { type: 'manual' }, steps: [{ type: 'post_message', conversation_id: s.conv, text: 'Standup in 5 minutes, called by {person}' }] }, headers: auth(s.session, s.team) })).data.workflow;
+  const flows = j(await tool(s.rw, 'list_workflows', { team_id: s.team }));
+  assert.equal(flows.find((w) => w.id === wf.id).starts, 'manual');
+  const run = j(await tool(s.rw, 'run_workflow', { team_id: s.team, workflow_id: wf.id }));
+  assert.ok(run.run_id);
+  const after = j(await tool(s.rw, 'read_messages', { team_id: s.team, conversation_id: s.conv, limit: 5 }));
+  assert.ok(after.messages.some((m) => /Standup in 5 minutes, called by Asha Rao/.test(m.text)));
+
+  // Prompts are offered, and the one that writes only to connections that may write
+  const prompts = (await mcp(s.rw, 'prompts/list')).data.result.prompts.map((p) => p.name);
+  for (const n of ['plan_my_day', 'catch_up', 'weekly_review', 'notes_to_tasks']) assert.ok(prompts.includes(n), n);
+  assert.ok(!(await mcp(s.ro, 'prompts/list')).data.result.prompts.some((p) => p.name === 'notes_to_tasks'));
+  const tools = (await mcp(s.rw, 'tools/list')).data.result.tools;
+  assert.ok(tools.every((t) => t.title && t.annotations), 'every tool has a title and hints');
+});
+
+test('MCP: a connection never sees more than its person, in any team', async () => {
+  // Mina is in the team but not in Asha and Ravi's direct chat
+  const minaTok = (await req('POST', '/api/integrations/tokens', { body: { name: 'Mina AI', write: true, team_id: s.team }, headers: auth(s.mina.token) })).data.token;
+  const dmId = (await req('GET', '/api/conversations', { headers: auth(s.session, s.team) })).data.find((c) => c.kind === 'direct').id;
+  const peek = await tool(minaTok, 'read_messages', { conversation_id: dmId });
+  assert.equal(peek.isError, true);
+  assert.match(peek.content[0].text, /may not have access/);
+  assert.equal((await tool(minaTok, 'send_message', { conversation_id: dmId, text: 'hi' })).isError, true);
+  assert.ok(!(JSON.parse((await tool(minaTok, 'list_conversations', {})).content[0].text)).some((c) => c.id === dmId), 'the chat is not listed');
+  const minaSearch = JSON.parse((await tool(minaTok, 'search', { query: 'budget', type: 'messages' })).content[0].text);
+  assert.equal(minaSearch.messages.length, 0, 'search only finds what Mina can open');
+
+  // A connection approved for one team lists only that team and refuses another
+  const teams = JSON.parse((await tool(minaTok, 'list_teams')).content[0].text);
+  assert.deepEqual(teams.map((t) => t.id), [s.team]);
+  assert.match((await tool(minaTok, 'list_tasks', { team_id: s.team + 1 })).content[0].text, /only works in the team chosen/);
+
+  // Someone from another organisation can't reach this team at all
+  const out = await req('POST', '/api/auth/register', { body: { name: 'Olu Bello', email: 'olu@other.invalid', password: 'silver kite orange' } });
+  const otherTeam = (await req('POST', '/api/teams', { body: { name: 'Other Org' }, headers: auth(out.data.token) })).data.team.id;
+  const outTok = (await req('POST', '/api/integrations/tokens', { body: { name: 'Olu AI', write: true }, headers: auth(out.data.token) })).data.token;
+  assert.ok(!JSON.parse((await tool(outTok, 'list_teams')).content[0].text).some((t) => t.id === s.team));
+  for (const [name, args] of [['list_tasks', {}], ['read_messages', { conversation_id: s.conv }], ['who_am_i', {}], ['send_message', { conversation_id: s.conv, text: 'hello' }]]) {
+    const r = await tool(outTok, name, { team_id: s.team, ...args });
+    assert.equal(r.isError, true, name);
+  }
+  assert.equal(JSON.parse((await tool(outTok, 'who_am_i', { team_id: otherTeam })).content[0].text).team.name, 'Other Org');
+
+  // Shared chats with other organisations and guests stay closed to every token
+  for (const tok of [minaTok, outTok, s.rw]) assert.equal((await req('GET', '/api/shared-chats', { headers: auth(tok, s.team) })).status, 403);
+
+  // Tokens still can't reach admin, security or deleting routes, even with the new chat and workflow routes open
+  assert.equal((await req('DELETE', `/api/workflows/1`, { headers: auth(s.rw, s.team) })).status, 403);
+  assert.equal((await req('POST', '/api/workflows', { body: { name: 'x' }, headers: auth(s.rw, s.team) })).status, 403);
+  // Read-only connections get no write tools, and the API refuses writes from them anyway
+  const ro = (await mcp(s.ro, 'tools/list')).data.result.tools.map((t) => t.name);
+  for (const n of ['send_message', 'message_person', 'reply_in_thread', 'run_workflow', 'submit_form', 'respond_to_event']) assert.ok(!ro.includes(n), n);
+  assert.equal((await req('POST', `/api/conversations/${s.conv}/threads/1`, { body: { body: 'x', client_key: 'k1' }, headers: auth(s.ro) })).status, 403);
+});
+
+test('OAuth: tokens are only issued for this server (RFC 8707 resource)', async () => {
+  const redirect = 'https://claude.ai/api/mcp/auth_callback';
+  const client = (await req('POST', '/oauth/register', { body: { client_name: 'Resource test', redirect_uris: [redirect] } })).data.client_id;
+  const go = (resource) => req('GET', `/oauth/authorize?${new URLSearchParams({ client_id: client, redirect_uri: redirect, response_type: 'code', code_challenge: 'a'.repeat(43), code_challenge_method: 'S256', state: 's1', ...(resource ? { resource } : {}) })}`);
+  const evil = await go('https://evil.example/mcp');
+  assert.equal(evil.status, 302);
+  assert.match(evil.headers.get('location'), /^https:\/\/claude\.ai\/.*error=invalid_target/);
+  for (const ok of [`${ROOT}/mcp`, ROOT, undefined]) assert.match((await go(ok)).headers.get('location'), /^\/app\?authorize=/, String(ok));
+  assert.equal((await go(`${ROOT}/somewhere-else`)).headers.get('location').includes('invalid_target'), true);
+  const tok = await req('POST', '/oauth/token', { body: { grant_type: 'authorization_code', client_id: client, code: 'x', resource: 'https://evil.example/' } });
+  assert.equal(tok.data.error, 'invalid_target');
 });
 
 test('OAuth 2.1: register, approve in Agram, PKCE, single-use codes, rotation, revocation', async () => {
