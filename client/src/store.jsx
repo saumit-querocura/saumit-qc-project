@@ -5,6 +5,7 @@ import { celebrate, cheer, lastPointer } from './celebrate.js';
 import { checkAchievements, chime, personalStats } from './achievements.js';
 import { disablePush, enablePush, isAndroidApp, isPhonePushClient, showPushNotification } from './push.js';
 import { alarmKey, addAlarm, removeAlarm, snoozeAlarm as postponeAlarm, nextAlarm, recentReminder } from './alarm-state.js';
+import { goToSection } from './section-transition.js';
 
 const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
@@ -110,11 +111,16 @@ export function StoreProvider({ children }) {
   const signedInToken = authed ? getToken() : null;
   const signedInServer = getServerUrl();
   const [toasts, setToasts] = useState([]);
-  const [route, setRoute] = useState({ view: 'home' });
+  const [route, setRouteNow] = useState({ view: 'home' });
   const routeRef = useRef(route);
   routeRef.current = route;
-  // Lets automated checks move between pages (navigation only)
-  useEffect(() => { window.__setRoute = setRoute; return () => { delete window.__setRoute; }; }, []);
+  // Going to another section animates the change (section-transition.js); staying on the page doesn't
+  const setRoute = useCallback((next) => {
+    const prev = routeRef.current;
+    goToSection(prev, next, () => { routeRef.current = next; setRouteNow(next); });
+  }, []);
+  // Lets automated checks move between pages (navigation only, without the animation)
+  useEffect(() => { window.__setRoute = setRouteNow; return () => { delete window.__setRoute; }; }, []);
   const [openTaskId, setOpenTaskId] = useState(null);
   const [focusTaskId, setFocusTaskId] = useState(null);
   const listeners = useRef(new Set());

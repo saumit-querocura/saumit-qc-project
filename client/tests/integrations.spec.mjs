@@ -25,6 +25,11 @@ test('Integrations & AI: Home invites people in, the gallery sets up a token, Gi
   await page.getByRole('button', { name: 'Connect in a minute' }).click();
   await expect(page.getByRole('heading', { name: /Your AI, working/ })).toBeVisible();
   await expect(page.locator('.int-hero-url code')).toHaveText(/\/mcp$/);
+  // Every connector has a logo (a brand mark or Agram's own glyph), never just letters
+  const cards = await page.locator('.int-grid .int-connector').count();
+  expect(cards).toBeGreaterThan(30);
+  await expect(page.locator('.int-grid .int-connector .conn-logo svg')).toHaveCount(cards);
+  await expect(page.locator('.int-grid .conn-logo b')).toHaveCount(0);
   await page.getByRole('button', { name: /^Claude Code: / }).click();
   await expect(page.getByText('claude mcp add --transport http agram')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -60,7 +65,21 @@ test('an AI app asking to connect gets a clear approval screen and returns with 
   await page.goto(base + r.headers().location);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Claude wants to use your Agram');
   await expect(page.getByText('It can never see your password')).toBeVisible();
+  // Claude returns to claude.ai, so its own logo is shown beside Agram's
+  await expect(page.locator('.authorize-marks .conn-logo')).toHaveAttribute('data-look', 'claude');
   await page.getByRole('radio', { name: /Only read/ }).check();
   await page.getByRole('button', { name: 'Allow', exact: true }).click();
   await page.waitForURL(/claude\.ai\/api\/mcp\/auth_callback\?code=.+state=s1/);
+});
+
+test('an app that only calls itself Claude gets the plain MCP mark, not Claude’s logo', async ({ page, request }) => {
+  await signIn(page, request);
+  const back = 'https://imposter.example/callback';
+  const client = await (await request.post(base + '/oauth/register', { data: { client_name: 'Claude', redirect_uris: [back] } })).json();
+  const challenge = createHash('sha256').update('w'.repeat(50)).digest('base64url');
+  const r = await request.get(`${base}/oauth/authorize?response_type=code&client_id=${client.client_id}&redirect_uri=${encodeURIComponent(back)}&code_challenge=${challenge}&code_challenge_method=S256&scope=read&state=s2`, { maxRedirects: 0 });
+  expect(r.status()).toBe(302);
+  await page.goto(base + r.headers().location);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Claude wants to use your Agram');
+  await expect(page.locator('.authorize-marks .conn-logo')).toHaveAttribute('data-look', 'modelcontextprotocol');
 });

@@ -5,6 +5,7 @@ import { articles } from '../site-content/articles.mjs';
 import { solutions } from '../site-content/solutions.mjs';
 import { landings } from '../site-content/landing-i18n.mjs';
 import { templates } from '../site-content/templates.mjs';
+import { brandMark, GLYPHS, isLight, isVeryDark, LOOKS, tileColor } from '../src/components/connector-marks.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
@@ -194,6 +195,22 @@ const INTEGRATIONS = [
   ['calendar', 'Google Calendar, Outlook and Apple Calendar', 'A private calendar link shows your Agram deadlines and events alongside the rest of your schedule.', ['Updates automatically', 'Times in your team’s time zone', 'Turn it off any time']],
   ['api', 'Agram API', 'Personal access tokens and OAuth for your own scripts and products. Read-only by default, limited to your work, and every change is recorded in the team’s audit log.', ['Tasks, chats, notebooks, events, search', 'OpenAPI 3.1', 'Per-team tokens']],
 ];
+// The connectors behind each card, shown as their logos (the same marks and glyphs as the app)
+const INTEGRATION_LOGOS = {
+  ai: [['claude', 'Claude'], ['chatgpt', 'ChatGPT'], ['claude-code', 'Claude Code'], ['gemini', 'Gemini CLI'], ['cursor', 'Cursor'], ['vscode', 'VS Code'], ['copilot', 'GitHub Copilot'], ['mcp', 'Any MCP app']],
+  automation: [['zapier', 'Zapier'], ['make', 'Make'], ['n8n', 'n8n'], ['ifttt', 'IFTTT']],
+  chat: [['grafana', 'Grafana'], ['sentry', 'Sentry'], ['datadog', 'Datadog'], ['netlify', 'Netlify'], ['jenkins', 'Jenkins'], ['slack-hooks', 'Slack-style webhooks'], ['discord-style', 'Discord-style webhooks'], ['googleforms', 'Google Forms']],
+  github: [['github', 'GitHub'], ['gitlab', 'GitLab']],
+  calendar: [['google', 'Google Calendar'], ['outlook', 'Outlook'], ['apple', 'Apple Calendar']],
+  api: [['api', 'Agram API'], ['postman', 'Postman'], ['openapi', 'OpenAPI'], ['webhooks', 'Custom webhooks']],
+};
+const logoTile = ([id, name]) => {
+  const look = LOOKS[id], brand = brandMark(look.brand), color = tileColor(look);
+  const mark = brand ? `<path d="${brand.path}" fill="currentColor"/>` : GLYPHS[look.glyph];
+  const cls = `int-logo${brand ? '' : ' is-glyph'}${isVeryDark(color) ? ' is-dark' : ''}`;
+  return `<li class="${cls}" style="--tile:${color};--ink:${isLight(color) ? '#16161a' : '#fff'}" title="${escapeHtml(name)}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">${mark}</svg><span class="int-logo-name">${escapeHtml(name)}</span></li>`;
+};
+const logoRow = (key) => (INTEGRATION_LOGOS[key] ? `<ul class="int-logos" aria-label="Works with">${INTEGRATION_LOGOS[key].map(logoTile).join('')}</ul>` : '');
 const intFaqs = [
   ['How do I connect Claude to Agram?', 'In Claude, open Settings, then Connectors, add a custom connector with the address https://agram.work/mcp, and approve the connection in Agram. Choose the team and whether Claude may make changes or only read.'],
   ['Is it safe to let an AI assistant use Agram?', 'The assistant acts as you, with your permissions, in the team you choose. It can never see your password, change security settings, manage the team or delete tasks, and every change it makes is recorded in the audit log. You can disconnect it at any time.'],
@@ -210,8 +227,9 @@ write('integrations.html', document({
   ],
   body: `<div class="blog-wrap">${breadcrumbNav(intCrumbs)}<section class="blog-index-hero"><p class="blog-kicker">Agram / Integrations</p><h1>Connected to your tools,<br><em>and to your AI.</em></h1><p>Bring your AI assistant into your team’s work, automate the busywork, and see alerts where your team already talks.</p><p class="lp-start"><a class="blog-open lp-cta" href="/app?signup">Start free <span aria-hidden="true">→</span></a><span>Connect apps in Settings → Integrations &amp; AI</span></p></section>
 <section class="int-mcp"><h2>Your AI assistant, working in Agram</h2><p>Agram has a built-in <strong>MCP server</strong>. Add this address to Claude, ChatGPT, Cursor or VS Code, approve it in Agram, and ask things like “What’s due for me this week?”, “Turn these meeting notes into tasks for Priya and Sam”, or “Summarise today’s chat and post the decisions in our notebook”.</p><pre class="tpl-box-pre">https://agram.work/mcp</pre></section>
-<section class="blog-index-list" aria-label="All integrations">${INTEGRATIONS.map(([key, title, text, points]) => `<article class="blog-card" id="${key}"><div class="blog-card-meta"><span>Integration</span></div><h2>${escapeHtml(title)}</h2><p>${escapeHtml(text)}</p><ul>${points.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul></article>`).join('')}</section>
+<section class="blog-index-list" aria-label="All integrations">${INTEGRATIONS.map(([key, title, text, points]) => `<article class="blog-card" id="${key}"><div class="blog-card-meta"><span>Integration</span></div>${logoRow(key)}<h2>${escapeHtml(title)}</h2><p>${escapeHtml(text)}</p><ul>${points.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul></article>`).join('')}</section>
 <section class="blog-prose" id="faq"><h2>Questions</h2>${intFaqs.map(([q, a]) => `<h3>${escapeHtml(q)}</h3><p>${escapeHtml(a)}</p>`).join('')}<p>Developers: the <a href="/api/v1/openapi.json">OpenAPI description</a> lists every endpoint, and webhooks are signed with <code>X-Agram-Signature: sha256=HMAC(secret, timestamp + "." + body)</code>.</p></section>
+<p class="int-credits">Logos are trademarks of their owners, shown to say Agram works with their products. Brand marks from <a href="https://simpleicons.org">Simple Icons</a>; the Jenkins logo is by the Jenkins project (CC BY-SA 3.0).</p>
 <aside class="blog-cta"><p class="blog-kicker">Free during early access</p><h2>Connect your tools to Agram.</h2><a href="/app?signup">Start free <span aria-hidden="true">→</span></a></aside></div>`
 }));
 

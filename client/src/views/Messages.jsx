@@ -22,6 +22,7 @@ import { EFFECTS, effectFor, playEffect } from '../components/message-effects.js
 import { haptic } from '../android-notifications.js';
 import { teamReferenceDate } from '../smart-schedule.js';
 import ChatHistorySearch from './ChatHistorySearch.jsx';
+import { ConnectorLogo } from '../components/ConnectorLogo.jsx';
 import './messages.css';
 import { FilePreview, fmtSize } from '../components/FilePreview.jsx';
 import { readPreview } from '../components/file-preview.js';
@@ -874,7 +875,7 @@ function MessageRow({ onCard, onFill, suggestion, highlighted, originalInView, o
     <div data-chat-message={m.id} tabIndex={-1} className={`msg ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''} ${highlighted ? 'chat-jump-target' : ''}`}>
       {!mine && <span className="msg-av">{!grouped && <Avatar user={u} size={30} />}</span>}
       <div className="msg-main">
-        {!grouped && <div className="msg-meta">{!mine && <b>{u?.name || 'Former member'}</b>}{m.data?.app?.name && <span className="msg-app" title="Posted by a connected app" data-no-tr>via {m.data.app.name}</span>}{m.data?.command?.by === 'agram' && <span className="msg-cmd" title="Posted with a slash command" data-no-tr>/{m.data.command.name}</span>}<small>{clock(m.created_at)}{m.edited_at ? ' · edited' : ''}</small></div>}
+        {!grouped && <div className="msg-meta">{!mine && <b>{u?.name || 'Former member'}</b>}{m.data?.app?.name && <span className="msg-app" title="Posted by a connected app" data-no-tr><ConnectorLogo name={m.data.app.name} size={15} className="is-mini" />via {m.data.app.name}</span>}{m.data?.command?.by === 'agram' && <span className="msg-cmd" title="Posted with a slash command" data-no-tr>/{m.data.command.name}</span>}<small>{clock(m.created_at)}{m.edited_at ? ' · edited' : ''}</small></div>}
         <div className={`bubble ${card ? 'has-card' : ''}`}>
           {(m.reply_to_id || m.reply) && (() => {
             const quote = m.reply ? `${users[m.reply.user_id]?.name || 'Former member'}: ${m.reply.kind === 'file' ? '📎 ' : ''}${m.reply.body}` : 'Original message deleted';

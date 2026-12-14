@@ -1,0 +1,85 @@
+/* Agram motion layer: moving between sections, and small finishing touches that make the app feel of a piece.
+   One motion language with workspace-cinema.css (short ease-out arrivals, nothing bounces), and "Less motion"
+   (system setting or Settings → Easy to use) turns every bit of it off. */
+
+/* ---- Section to section (see section-transition.js) ------------------------------------------------------
+   The page under the top bar slides a few pixels the way you moved in the menu while it cross-fades; the top bar
+   stays put and only its title changes; the sidebar doesn't move. On phones the slide is sideways, like turning
+   a page. Names are only set while a transition runs, so nothing else changes how the page paints. */
+:root[data-section-vt] #main-content { view-transition-name: agram-section; }
+:root[data-section-vt] #main-content > .topbar { view-transition-name: agram-section-bar; }
+
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; animation-timing-function: var(--ease-out, ease-out); }
+::view-transition-group(agram-section), ::view-transition-group(agram-section-bar) { animation-duration: 320ms; animation-timing-function: var(--ease-out, ease-out); }
+::view-transition-image-pair(agram-section) { isolation: isolate; }
+::view-transition-old(agram-section) { animation: agram-section-out 150ms cubic-bezier(.4, 0, 1, 1) both; }
+::view-transition-new(agram-section) { animation: agram-section-in 320ms var(--ease-out, ease-out) 40ms both; }
+::view-transition-old(agram-section-bar) { animation: agram-section-fade-out 140ms ease-in both; }
+::view-transition-new(agram-section-bar) { animation: agram-section-fade-in 240ms var(--ease-out, ease-out) 30ms both; }
+
+:root { --section-shift: 10px; --section-axis: Y; }
+:root[data-section-dir='back'] { --section-shift: -10px; }
+:root[data-section-dir='fade'] { --section-shift: 0px; }
+
+@keyframes agram-section-out { to { opacity: 0; transform: translateY(calc(var(--section-shift) * -.5)) scale(.995); } }
+@keyframes agram-section-in { from { opacity: 0; transform: translateY(var(--section-shift)); } }
+@keyframes agram-section-fade-out { to { opacity: 0; } }
+@keyframes agram-section-fade-in { from { opacity: 0; } }
+
+@media (max-width: 760px) {
+  :root { --section-shift: 22px; }
+  :root[data-section-dir='back'] { --section-shift: -22px; }
+  :root[data-section-dir='fade'] { --section-shift: 0px; }
+  @keyframes agram-section-out { to { opacity: 0; transform: translateX(calc(var(--section-shift) * -.4)); } }
+  @keyframes agram-section-in { from { opacity: 0; transform: translateX(var(--section-shift)); } }
+}
+
+/* The transition already brings the new page in, so its own fade-in would play twice */
+:root[data-section-nav='vt'] .view-enter > * { animation: none; }
+
+/* A quicker, lighter fade-in where there are no View Transitions (no blur: it smears text on slower phones) */
+:root[data-section-nav='plain'] .view-enter > * { animation: agram-view-arrive var(--t-base, 260ms) var(--ease-out, ease-out) backwards; }
+@keyframes agram-view-arrive { from { opacity: 0; transform: translateY(6px); } }
+
+/* ---- Menus: the current item's highlight eases in rather than snapping ----------------------------------- */
+.workspace-shell .sidebar .nav-item { transition: background-color var(--t-quick, 160ms) var(--ease-out, ease-out), color var(--t-quick, 160ms) var(--ease-out, ease-out), box-shadow var(--t-base, 260ms) var(--ease-out, ease-out); }
+.tabbar button .phone-tab-icon { transition: transform var(--t-base, 260ms) var(--ease-out, ease-out), background-color var(--t-quick, 160ms) var(--ease-out, ease-out); }
+.tabbar button.on .phone-tab-icon { transform: translateY(-1px); }
+.tabbar button:active .phone-tab-icon { transform: scale(.92); }
+
+/* ---- Integrations: logos that feel alive, cards that arrive together ------------------------------------ */
+.int-grid > .int-connector { animation: agram-card-in 380ms var(--ease-out, ease-out) backwards; animation-delay: calc(min(var(--i, 0), 14) * 18ms); }
+@keyframes agram-card-in { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+.int-connector .conn-logo { transition: transform 260ms var(--ease-out, ease-out), box-shadow 260ms var(--ease-out, ease-out); }
+@media (hover: hover) {
+  .int-connector:hover .conn-logo { transform: translateY(-1px) rotate(-3deg) scale(1.05); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .26), 0 2px 4px rgba(3, 10, 30, .12), 0 14px 26px -12px var(--tile); }
+}
+.int-connector:active { transform: translateY(-1px) scale(.99); }
+.int-connector:focus-visible { outline: 2px solid color-mix(in srgb, var(--tile) 70%, var(--accent, #ff8a1f)); outline-offset: 2px; }
+.int-cats button { transition: background-color var(--t-quick, 160ms) var(--ease-out, ease-out), color var(--t-quick, 160ms) var(--ease-out, ease-out), border-color var(--t-quick, 160ms) var(--ease-out, ease-out), transform var(--t-quick, 160ms) var(--ease-out, ease-out); }
+.int-cats button:active { transform: scale(.96); }
+.int-promo-tiles .conn-logo { animation: agram-card-in 420ms var(--ease-out, ease-out) backwards; animation-delay: calc(var(--i, 0) * 45ms + 120ms); }
+.int-list li { transition: border-color var(--t-quick, 160ms) var(--ease-out, ease-out), box-shadow var(--t-base, 260ms) var(--ease-out, ease-out); }
+@media (hover: hover) { .int-list li:hover { border-color: color-mix(in srgb, var(--accent, #ff8a1f) 22%, var(--line)); box-shadow: 0 10px 24px -20px rgba(3, 10, 30, .45); } }
+.integrations .int-credits { margin: -8px 0 0; font-size: 11.5px; opacity: .78; }
+
+/* The setup panel leaves the way it came in */
+.int-sheet-layer.is-leaving { animation: agram-fade-out 190ms ease-in both; pointer-events: none; }
+.int-sheet-layer.is-leaving .int-sheet { animation: agram-sheet-out 190ms cubic-bezier(.4, 0, 1, 1) both; }
+@keyframes agram-fade-out { to { opacity: 0; } }
+@keyframes agram-sheet-out { to { transform: translateX(32px); opacity: .4; } }
+@media (max-width: 640px) { @keyframes agram-sheet-out { to { transform: translateY(40px); opacity: .4; } } }
+.int-sheet-head .conn-logo { animation: agram-logo-pop 420ms var(--ease-out, ease-out) 80ms backwards; }
+@keyframes agram-logo-pop { from { opacity: 0; transform: scale(.8) rotate(-6deg); } }
+
+/* ---- Less motion ---------------------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  :root[data-section-nav] .view-enter > *, .int-grid > .int-connector, .int-promo-tiles .conn-logo, .int-sheet-head .conn-logo,
+  .int-sheet-layer.is-leaving, .int-sheet-layer.is-leaving .int-sheet { animation: none; }
+  .int-connector .conn-logo, .tabbar button .phone-tab-icon { transition: none; }
+  .int-connector:hover .conn-logo, .tabbar button.on .phone-tab-icon, .int-connector:active { transform: none; }
+}
+:root[data-reduce-motion] :is(.view-enter > *, .int-grid > .int-connector, .int-promo-tiles .conn-logo, .int-sheet-head .conn-logo, .int-sheet-layer.is-leaving, .int-sheet-layer.is-leaving .int-sheet) { animation: none; }
+:root[data-reduce-motion] :is(.int-connector:hover .conn-logo, .tabbar button.on .phone-tab-icon, .int-connector:active) { transform: none; }
+:root[data-reduce-motion]::view-transition-group(*), :root[data-reduce-motion]::view-transition-old(*), :root[data-reduce-motion]::view-transition-new(*) { animation: none !important; }

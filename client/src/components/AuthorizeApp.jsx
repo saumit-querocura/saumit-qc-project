@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { Icon } from './ui.jsx';
+import { ConnectorLogo } from './ConnectorLogo.jsx';
+import { verifiedConnectorId } from './connector-marks.js';
 import './integrations.css';
 
 export const authorizeRequestFromUrl = () => { try { return new URLSearchParams(location.search).get('authorize'); } catch { return null; } };
@@ -36,7 +38,7 @@ export default function AuthorizeApp({ requestId, onDone }) {
 
   return <div className="authorize-page">
     <main className="authorize-card" aria-labelledby="authorize-title">
-      <div className="authorize-marks" aria-hidden="true"><img src="./logo.png" alt="" width="44" height="44" /><span>⇄</span><span className="authorize-app"><Icon name="sparkle" size={22} /></span></div>
+      <div className="authorize-marks" aria-hidden="true"><img src="./logo.png" alt="" width="44" height="44" /><span className="authorize-link">⇄</span>{info?.client_name ? <ConnectorLogo id={verifiedConnectorId(info.client_name, info.redirect_host)} size={44} /> : <span className="authorize-app"><Icon name="sparkle" size={22} /></span>}</div>
       {error ? <>
         <h1 id="authorize-title">This connection can’t continue</h1>
         <p className="hint">{error}</p>
