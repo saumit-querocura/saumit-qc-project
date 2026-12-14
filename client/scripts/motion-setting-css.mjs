@@ -30,6 +30,7 @@ function scopeRules(container, still) {
   container.walkRules((rule) => {
     for (let p = rule.parent; p && p !== container; p = p.parent) {
       if (p.type === 'atrule' && /keyframes$/i.test(p.name)) return; // keyframe steps aren't selectors
+      if (p.type === 'rule') return; // a nested rule already sits inside a scoped one
     }
     rule.selectors = rule.selectors.map((s) => scopeSelector(s, still));
   });
