@@ -25,6 +25,7 @@ import TaskWorkflowSettings from '../components/TaskWorkflowSettings.jsx';
 import { CallSettings, DeleteAccount, EmailSettings, MyData, StarterSettings } from '../components/Onboarding.jsx';
 import { getLang, languages, setLang } from '../i18n.js';
 import { LanguageButton } from '../components/LanguagePicker.jsx';
+import { TypingSettings } from '../components/ScriptTyping.jsx';
 import { ACCENTS } from '../accents.js';
 import { ACHIEVEMENTS, personalStats, setSound, soundOn, unlockedIds, chime } from '../achievements.js';
 import { SettingsPlans } from './Plans.jsx';
@@ -423,6 +424,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
     ['You', [
       ['profile', 'Profile', 'user', 'Your name, photo and job title.'],
       ['appearance', 'Appearance', 'sun', 'Light or dark, accent colour and language.'],
+      ['typing', 'Typing & keyboard', 'chat', 'Keyboard language, typing in English letters and word suggestions.'],
       ['sounds', 'Sounds & alarms', 'bell', 'Alarm ringtone, reminder sounds and volume.'],
       ['notifications', 'Notifications', 'inbox', 'What reaches your phone and computer, and when.'],
       ['ease', 'Accessibility', 'expand', 'Text size, contrast, motion and a simpler layout.'],
@@ -530,6 +532,10 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
           </div>
         </section>
         </>}
+        {is('typing') && <section className="panel">
+          <div className="panel-h"><h2 className="h3">Typing in other languages</h2></div>
+          <div className="panel-b"><TypingSettings /></div>
+        </section>}
         {is('sounds') && <>
         <RingtoneSettings />
         <section className="panel">

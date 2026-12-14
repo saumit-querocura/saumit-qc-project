@@ -8,6 +8,7 @@ import { useStore } from '../store.jsx';
 import { timeAgo } from '../lib.js';
 import { Avatar, Icon, Modal } from '../components/ui.jsx';
 import { GuideHint, GuideNudge, HowItWorksButton } from '../components/HowItWorks.jsx';
+import { useScriptTyping } from '../components/ScriptTyping.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { dayLabel, eventText, filterChats, groupMembers, inviteUrl, linkParts, parseEmails, retentionLabel, RETENTION_CHOICES, sameDay, sidesOf, withWhom } from '../shared-chat-lib.js';
 import './shared-chats.css';
@@ -253,6 +254,7 @@ function Conversation({ id, onListChanged, onBack }) {
     sentTyping.current = Date.now();
     api(`/shared-chats/${id}/typing`, { method: 'POST', body: {}, retries: 0, ...opts }).catch(() => {});
   };
+  const keyboard = useScriptTyping({ ref: box, value: text, onChange: (e) => { setText(e.target.value); announceTyping(e.target.value); } });
   const typingNow = Object.values(typing);
   useEffect(() => {
     if (!typingNow.length) return undefined;
@@ -297,7 +299,7 @@ function Conversation({ id, onListChanged, onBack }) {
   };
   const send = async (e) => {
     e?.preventDefault();
-    const body = text.trim();
+    const body = keyboard.finish(text).trim();
     if (!body) return;
     if (editing) {
       const m = editing;
@@ -381,19 +383,22 @@ function Conversation({ id, onListChanged, onBack }) {
             <span>{editing ? <>Editing your message</> : <>Replying to <b>{replyTo.author?.name}</b>: {replyTo.body.slice(0, 80)}</>}</span>
             <button type="button" className="icon-btn" aria-label={editing ? 'Cancel editing' : 'Cancel reply'} onClick={() => (editing ? cancelEdit() : setReplyTo(null))}><Icon name="close" size={14} /></button>
           </div>}
+          {keyboard.bar}
           <div className="sc-compose-row">
             {chat.files_allowed && !editing && <>
               <button type="button" className="icon-btn" aria-label="Attach files" title="Attach files" onClick={() => fileInput.current?.click()} disabled={upload != null}><Icon name="attach" size={18} /></button>
               <input ref={fileInput} type="file" multiple hidden onChange={(e) => attach(e.target.files)} />
             </>}
+            {keyboard.switchButton}
             <textarea ref={box} className="textarea" rows={1} value={text} placeholder={`Message ${chat.name}`} aria-label="Message"
-              onChange={(e) => { setText(e.target.value); announceTyping(e.target.value); }}
+              {...keyboard.inputProps}
+              onChange={keyboard.onChange}
               onPaste={(e) => { const files = [...e.clipboardData.files]; if (files.length && !editing) { e.preventDefault(); attach(files); } }}
-              onKeyDown={(e) => {
+              onKeyDown={keyboard.onKeyDown((e) => {
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) send(e);
                 else if (e.key === 'Escape' && (editing || replyTo)) { e.preventDefault(); editing ? cancelEdit() : setReplyTo(null); }
                 else if (e.key === 'ArrowUp' && !text && !editing) { const mine = [...(messages || [])].reverse().find((m) => m.author_id === meId && m.kind === 'text'); if (mine) { e.preventDefault(); startEdit(mine); } }
-              }} />
+              })} />
             <button className="btn primary" disabled={!text.trim()} aria-label={editing ? 'Save' : 'Send'}>{editing ? 'Save' : <Icon name="send" size={16} />}</button>
           </div>
           {upload != null && <progress className="sc-progress" max={1} value={upload} aria-label="Uploading" />}
