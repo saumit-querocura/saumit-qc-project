@@ -145,7 +145,7 @@ test('a device set to reduce motion still gets the motion until Less motion is t
   expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
   // Turning Less motion on stops it
   await page.evaluate(() => localStorage.setItem('qc.ease', JSON.stringify({ motion: true })));
-  await page.reload();
+  await page.goto(`${base}/app?team=${team.id}&task=${id}`); // the app tidies ?task= out of the address once it opens
   await expect(drawer).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-reduce-motion', '');
   expect(await drift()).toBe('none');
