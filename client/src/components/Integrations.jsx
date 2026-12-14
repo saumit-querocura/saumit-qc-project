@@ -471,7 +471,7 @@ export default function Integrations() {
     <p className="hint int-foot">Assistants and apps act as you, with your permissions. They can never see your password, change security settings, manage the team or delete tasks, and every change they make is recorded in the team’s audit log. <a href="/integrations.html" target="_blank" rel="noreferrer">How integrations work</a></p>
     <p className="hint int-credits">Logos are trademarks of their owners, shown to say Agram works with their products. Brand marks from <a href="https://simpleicons.org" target="_blank" rel="noreferrer">Simple Icons</a>; the Jenkins logo is by the Jenkins project (CC BY-SA 3.0).</p>
 
-    {open && <SetupPanel connector={open} state={state} reload={reload} onClose={close} leaving={leaving} />}
+    {open && <SetupPanel key={open.id} connector={open} state={state} reload={reload} onClose={close} leaving={leaving} />}
   </div>;
 }
 
