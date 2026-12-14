@@ -13,6 +13,9 @@ async function signIn(page, request, lang) {
   const { team } = await (await request.post(base + '/api/teams', { headers, data: { name: 'Lisbon Studio', timezone: 'UTC' } })).json();
   const { me } = await (await request.get(base + '/api/bootstrap', { headers: { ...headers, 'X-Team': String(team.id) } })).json();
   await page.addInitScript(({ token, id, me, version, lang }) => {
+    // Seed once per tab, so a reload after picking a language keeps the new choice.
+    if (sessionStorage.getItem('qc.test.seeded')) return;
+    sessionStorage.setItem('qc.test.seeded', '1');
     localStorage.setItem('qc.token', token);
     localStorage.setItem('qc.team', String(id));
     localStorage.setItem('qc.welcomed.' + me, '1');
