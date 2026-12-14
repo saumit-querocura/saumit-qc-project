@@ -220,3 +220,25 @@ test('a pressed button answers with a ring of light, and panels glow where the p
   await expect(content).toHaveAttribute('data-scrolled', '');
   await expect.poll(() => topbar.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe(resting);
 });
+
+test('a notebook page is a sheet of paper with room to write, and the paragraph being written is marked', async ({ page, request }) => {
+  const { token, team } = await signIn(page, request);
+  const headers = { Authorization: 'Bearer ' + token, 'X-Team': String(team.id) };
+  const text = (t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] });
+  const nb = await request.post(base + '/api/notebooks', { headers, data: {
+    title: 'Field notes', visibility: 'team',
+    first_page: { title: 'Site visit', content: { type: 'doc', content: [text('The first paragraph.'), text('The second paragraph.')] } },
+  } });
+  expect(nb.status()).toBe(201);
+  const notebook = await nb.json();
+  await page.goto(base + '/app');
+  await expect(page.getByRole('heading', { name: 'Bring your AI into Agram' })).toBeVisible();
+  await page.evaluate((route) => window.__setRoute(route), { view: 'notebooks', id: notebook.id, page: notebook.first_page_id });
+  const sheet = page.locator('.notebook-desk .nb-page-view');
+  await expect(page.locator('.tiptap')).toContainText('The second paragraph.');
+  await expect(sheet).toHaveCSS('background-image', /svg/);
+  await expect(sheet).toHaveCSS('box-shadow', /5px 6px 0px -1px/);
+  expect(parseFloat(await page.locator('.nb-prose').evaluate((el) => getComputedStyle(el).lineHeight))).toBeGreaterThan(29);
+  await page.locator('.nb-prose p', { hasText: 'The second paragraph.' }).click();
+  await expect(page.locator('.nb-prose > p.has-focus')).toHaveText('The second paragraph.');
+});

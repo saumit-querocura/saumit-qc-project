@@ -10,7 +10,7 @@ import Highlight from '@tiptap/extension-highlight';
 import { Color, TextStyle } from '@tiptap/extension-text-style';
 import { TableKit } from '@tiptap/extension-table';
 import Image from '@tiptap/extension-image';
-import { CharacterCount, Placeholder } from '@tiptap/extensions';
+import { CharacterCount, Focus, Placeholder } from '@tiptap/extensions';
 import TextAlign from '@tiptap/extension-text-align';
 import Typography from '@tiptap/extension-typography';
 import Mention from '@tiptap/extension-mention';
@@ -176,6 +176,8 @@ const NoteEditor = forwardRef(function NoteEditor({ content, editable = true, on
       Highlight.configure({ multicolor: true }), TextStyle, Color,
       TableKit.configure({ table: { resizable: true } }),
       TeamImage, Callout, Typography, CharacterCount,
+      // Marks the block being written in, so writing mode can bring it forward and quiet the rest
+      Focus.configure({ className: 'has-focus', mode: 'shallowest' }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Placeholder.configure({ placeholder: ({ node }) => (node.type.name === 'heading' ? 'Heading' : "Write something, or type '/' for blocks and '@' to mention someone…") }),
       Mention.configure({
@@ -209,6 +211,9 @@ const NoteEditor = forwardRef(function NoteEditor({ content, editable = true, on
     shouldRerenderOnTransaction: true,
     editorProps: {
       attributes: { class: 'nb-prose', spellcheck: 'true', 'aria-label': 'Page content', 'aria-multiline': 'true' },
+      // Keep the line being typed well clear of the window's edges, so there is always room to see what comes next
+      scrollMargin: { top: 140, bottom: 180, left: 0, right: 0 },
+      scrollThreshold: { top: 140, bottom: 180, left: 0, right: 0 },
       handleDOMEvents: { keydown: touch, mousedown: touch, paste: touch, drop: touch, beforeinput: touch, cut: touch },
       handlePaste: (view, event) => {
         const files = [...(event.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
