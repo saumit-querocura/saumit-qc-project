@@ -20,7 +20,8 @@ const CHANGES = {
     ['sparkle', 'Connect your AI assistant: Claude, ChatGPT, Cursor and others can now find your work, plan your day, update tasks, catch up on chats and write notebook pages for you. Set it up in Settings → Integrations & AI'],
     ['calendar', 'See your Agram deadlines and events in Google Calendar, Outlook or Apple Calendar with a private calendar link'],
     ['chat', 'Get alerts, GitHub activity and messages from other apps in your chats, and send Agram events to Zapier, Make or n8n'],
-    ['bolt', 'Type / in any chat to make tasks, reminders, polls and events, see what will happen before you send, and tick things off right on the card. Admins can add commands from their own tools'],
+    ['bolt', 'Type / in any chat to make tasks, reminders, polls and events, see what will happen before you send, and tick things off right on the card. Admins can add commands from their own tools. Commands work in thread replies too'],
+    ['team', 'Shared chats: talk with another organisation, clients or guests in one chat, with each side clearly marked and your own rules for who can join'],
   ],
   '2.28.0': [
     ['sparkle', 'Agram now speaks 22 languages: Assamese, Bengali, Gujarati, Hindi, Kannada, Marathi, Malayalam, Manipuri, Odia, Sikkimese, Tamil and Telugu, plus Spanish, French, German, Greek, Italian, Portuguese, Indonesian, Filipino and Vietnamese. Pick yours in Settings. Manipuri and Sikkimese cover the main screens for now'],

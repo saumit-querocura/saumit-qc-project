@@ -92,6 +92,11 @@ test('people, projects, priority and dates are read from plain words', () => {
   assert.deepEqual(readArgs('Ship it @me', ctx).people, [1]);
   assert.deepEqual(readArgs('Ask @nobody', ctx).unknownPeople, ['nobody']);
   assert.equal(readArgs('Fix #42 now', ctx).taskId, 42);
+  // The little words that led into a person, a date or a project don't stay in the title
+  assert.equal(readArgs('Fix login page for @ravi tomorrow 5pm !high #website', ctx).text, 'Fix login page');
+  assert.equal(readArgs('for @ravi: write the deck by friday', ctx).text, 'write the deck');
+  assert.equal(readArgs('Ship it on monday', ctx).text, 'Ship it');
+  assert.equal(readArgs('Plan offsite for the team', ctx).text, 'Plan offsite for the team');
   assert.equal(readArgs('Standup tomorrow 10am for 15m', ctx).minutes, 15);
   assert.equal(readWhen('pay rent on 1st jan', { now: NOW, timeZone: TZ }).when.date, '2027-01-01');
   assert.equal(readWhen('call mom in 2h', { now: NOW, timeZone: TZ }).when.time, '13:00');

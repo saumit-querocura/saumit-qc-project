@@ -520,24 +520,27 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
     if (out?.ephemeral && !out.done && !out.planned) setEphemerals((l) => [...l.slice(-4), { id: newKey(), original, ...out.ephemeral }]);
     if (out?.effect) playEffect(out.effect);
   };
-  const runSlash = async (body) => {
+  const runSlash = async (body, { fromThread = false } = {}) => {
     const cmd = splitCommand(body);
     const known = slash.commands.find((x) => x.name === cmd.name || (x.aliases || []).includes(cmd.name));
     if (known?.client) {
       if (!canCall) toast('Calls need two to eight people in the chat, with calls turned on.', 'error');
       else startCall({ conversation_id: c.id, video: known.name === 'video' });
-      return;
+      return { ok: canCall, command: known.name, client: true };
     }
     setRunning(`/${known?.name || cmd.name}`);
     atBottom.current = true;
     try {
       const out = await api(`/conversations/${c.id}/commands`, { method: 'POST', body: { text: body, client_key: newKey() } });
       applyCommandResult(out, body);
-      if (!out.ok) fillComposer(body); // keep their words so they can fix them
+      if (!out.ok && !fromThread) fillComposer(body); // keep their words so they can fix them
       haptic();
+      return out;
     } catch (e) {
+      if (fromThread) throw e;
       fillComposer(body);
       toast(isNetworkError(e) ? 'Commands need a connection. Your text is still in the box.' : e.message, 'error');
+      return null;
     } finally {
       setRunning(null);
       slash.reload();
@@ -775,6 +778,7 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
         me={me} isAdmin={isAdmin} users={users} subscribe={subscribe} connected={connected} setCount={reportThreadCount} unread={threadUnreadById.get(threadRoot) || 0} onRead={unreadThreads.refresh}
         onConvert={(kind, message) => { setThreadRoot(null); convertMessage(kind, message); }}
         onDecision={replyId=>setDecision({messageId:threadRoot,replyId})}
+        onCommand={(body) => runSlash(body, { fromThread: true })}
         draft={threadDrafts.current.get(threadRoot)} saveDraft={draft => {
           if (draft.text) threadDrafts.current.set(threadRoot, draft);
           else threadDrafts.current.delete(threadRoot);

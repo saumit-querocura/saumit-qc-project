@@ -213,8 +213,21 @@ export function readArgs(input, ctx = {}) {
   out.minutes = d.minutes; s = d.rest;
   const w = readWhen(s, ctx);
   out.when = w.when; s = w.rest;
-  out.text = tidy(s);
+  out.text = dropDanglingWords(tidy(s), out);
   return out;
+}
+
+/**
+ * Once "@ravi", "tomorrow" or "#website" are lifted out, the little words that led into them are left hanging:
+ * "Fix login page for @Ravi tomorrow" → "Fix login page for". Trim those from the ends, never from the middle.
+ */
+const DANGLING = /\s+(?:for|to|by|on|at|in|due|with|and|before|until|assign(?:ed)?(?:\s+to)?)$/i;
+function dropDanglingWords(text, found) {
+  if (!found.people.length && !found.when && !found.projectId && !found.unknownProject && !found.minutes && !found.unknownPeople.length) return text;
+  let t = ` ${text}`;
+  for (let i = 0; i < 4 && DANGLING.test(t); i += 1) t = t.replace(DANGLING, '');
+  if (found.people.length) t = t.replace(/^\s*(?:for|assign(?:ed)?\s+to)\s*[:,–—-]?\s+/i, ' ');
+  return tidy(t) || text;
 }
 
 /** /remind's words: "me to call Ravi", "@ravi to send the deck", "to stretch" → who and what. */

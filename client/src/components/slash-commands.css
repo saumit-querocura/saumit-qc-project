@@ -8,7 +8,7 @@
 .slash-group + .slash-group { margin-top: 4px; border-top: 1px solid var(--line); padding-top: 4px; }
 .slash-group-name { font-size: calc(11px * var(--fs, 1)); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding: 6px 8px 2px; }
 .slash-row {
-  display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 10px; width: 100%; border: 0; background: none; text-align: left;
+  display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; border: 0; background: none; text-align: left;
   padding: 7px 8px; border-radius: 7px; cursor: pointer; color: var(--text); font: inherit;
 }
 .slash-row.on { background: var(--accent-soft); }
@@ -18,12 +18,14 @@
 .slash-name { font-weight: 700; font-size: calc(13.5px * var(--fs, 1)); display: flex; gap: 6px; align-items: baseline; }
 .slash-app { font-style: normal; font-weight: 600; font-size: calc(11px * var(--fs, 1)); color: var(--muted); background: var(--sunken); padding: 1px 6px; border-radius: 99px; }
 .slash-sum { color: var(--muted); font-size: calc(12.5px * var(--fs, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.slash-usage { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: calc(11.5px * var(--fs, 1)); color: var(--muted); max-width: 46%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slash-usage { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: calc(11.5px * var(--fs, 1)); color: var(--accent); margin-top: 2px; overflow-wrap: anywhere; }
+.slash-row.on .slash-sum { white-space: normal; }
 .slash-foot { border-top: 1px solid var(--line); margin-top: 6px; padding: 6px 8px 2px; color: var(--muted); font-size: calc(11.5px * var(--fs, 1)); }
 .slash-foot kbd, .slash-preview kbd { font: inherit; font-size: .9em; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; margin: 0 1px; background: var(--surface); }
 
 .slash-preview {
-  display: flex; align-items: center; gap: 8px; margin: 0 12px 6px; padding: 6px 10px; border-radius: 8px; font-size: calc(12.5px * var(--fs, 1));
+  flex: 1 1 100%; box-sizing: border-box; min-width: 0;
+  display: flex; align-items: center; gap: 8px; margin: 0 0 2px; padding: 6px 10px; border-radius: 8px; font-size: calc(12.5px * var(--fs, 1));
   background: var(--sunken); color: var(--text); border: 1px solid var(--line);
 }
 .slash-preview > span:first-of-type { flex: 1; min-width: 0; }
@@ -36,9 +38,11 @@
 .cmd-card {
   --cc-accent: var(--accent);
   margin-top: 6px; border: 1px solid var(--line); border-left: 3px solid var(--cc-accent); border-radius: 10px; background: var(--surface);
-  padding: 10px 12px; display: grid; gap: 8px; max-width: 440px; color: var(--text); text-align: left;
+  padding: 10px 12px; display: grid; gap: 8px; width: min(440px, 100%); box-sizing: border-box; color: var(--text); text-align: left;
 }
-.cmd-card.compact { max-width: none; }
+.cmd-card.compact { width: auto; }
+.msg .bubble.has-card { width: 100%; }
+.msg .msg-main:has(> .bubble.has-card) { width: min(440px, 100%); }
 .cmd-card.is-done { --cc-accent: var(--st-done, var(--accent)); }
 .cmd-card.is-done .cc-title { text-decoration: line-through; color: var(--muted); }
 .cc-head { display: flex; align-items: center; gap: 8px; }

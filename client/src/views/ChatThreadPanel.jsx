@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, newKey } from '../api.js';
 import { Avatar, Modal } from '../components/ui.jsx';
 import { renderMentions } from '../lib.js';
+import { escapedText, splitCommand } from '../slash-commands.js';
 
 const order = (a, b) => a.id - b.id;
 const merge = (rows, extra) => [...new Map([...rows, ...extra].map(r => [r.id, r])).values()].sort(order);
 const copy = (body, users) => renderMentions(body, users).map(p => typeof p === 'string' ? p : '@' + p.mention).join('');
 const date = value => new Date(value).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-export default function ChatThreadPanel({ rootId, conversationId, teamId, users, me, isAdmin, subscribe, connected, onClose, draft, saveDraft, setCount, unread, onRead, onDecision, onConvert }) {
+export default function ChatThreadPanel({ rootId, conversationId, teamId, users, me, isAdmin, subscribe, connected, onClose, draft, saveDraft, setCount, unread, onRead, onDecision, onConvert, onCommand }) {
   const path = `/conversations/${conversationId}/threads/${rootId}`;
   const [root, setRoot] = useState(null);
   const [replies, setReplies] = useState([]);
@@ -101,6 +102,23 @@ export default function ChatThreadPanel({ rootId, conversationId, teamId, users,
     const body = (editing ? editing.body : text).trim();
     if (busy || loadState !== 'ready' || !body || body.length > 8000) return;
     const editId = editing?.id;
+    // "/task …" typed in a thread runs in this chat: cards go to the chat, private answers show here
+    if (!editId && onCommand && escapedText(body) == null && splitCommand(body)) {
+      setBusy(true); setNotice('');
+      try {
+        const out = await onCommand(body);
+        if (!active.current) return;
+        if (out?.ok) updateDraft('');
+        const said = out?.ephemeral?.text;
+        setNotice(out?.ok
+          ? (out.message ? `Done. The /${out.command} card is in the chat.` : said || `Ran /${out.command}.`)
+          : said || 'That command didn’t run. Your text is still here.');
+      } catch (err) {
+        if (active.current) setNotice(err?.message && !/fetch|network/i.test(err.message) ? err.message : 'Commands need a connection. Your text is still here.');
+      } finally { if (active.current) setBusy(false); }
+      return;
+    }
+    const sent = !editId && escapedText(body) != null ? escapedText(body).trim() : body;
     if (!editId && (!attempt.current || attempt.current.body !== body)) {
       attempt.current = {body, key:newKey()};
       saveDraft({text,attempt:attempt.current});
@@ -109,7 +127,7 @@ export default function ChatThreadPanel({ rootId, conversationId, teamId, users,
     setBusy(true); setNotice('');
     try {
       const m = await api(editId ? path + '/' + editId : path, {
-        teamId, method:editId ? 'PATCH' : 'POST', body:editId ? {body} : {body,client_key:attempt.current.key},
+        teamId, method:editId ? 'PATCH' : 'POST', body:editId ? {body} : {body:sent,client_key:attempt.current.key},
       });
       if (!active.current) return;
       if (!m?.id) throw new Error('Reply not confirmed');

@@ -48,8 +48,8 @@ export function SlashMenu({ commands, recent, query, active, onPick, onHover }) 
                 <span className="slash-main">
                   <span className="slash-name">/{c.name}{c.source?.type === 'app' && <em className="slash-app">{c.source.name}</em>}</span>
                   <span className="slash-sum">{c.summary}</span>
+                  {on && <span className="slash-usage" data-no-tr>{c.usage}</span>}
                 </span>
-                {on && <span className="slash-usage" data-no-tr>{c.usage}</span>}
               </button>
             );
           })}

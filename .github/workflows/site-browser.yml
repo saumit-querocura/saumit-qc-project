@@ -83,7 +83,7 @@ jobs:
           kill "$server_pid"
           wait "$server_pid" || true
           start_server /tmp/agram-shared-chats-server.log
-          (cd client && npx playwright test tests/shared-chats.spec.mjs --workers=1 --output=test-results/shared-chats)
+          (cd client && npx playwright test tests/shared-chats.spec.mjs tests/slash-commands.spec.mjs --workers=1 --output=test-results/shared-chats)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
