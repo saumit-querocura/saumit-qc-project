@@ -96,6 +96,7 @@ test('private and assigned-only tasks stay with the people allowed to see them',
   const ownerSocket = await openSocket(owner);
 
   // ── Only me ────────────────────────────────────────────────────────────────
+  const SECRET = /surprise for the offsite|butterscotch|pancake notes/i;
   const secret = await as(mina).post('/tasks', { title: 'Pancake surprise for the offsite', description: 'butterscotch', visibility: 'private' });
   assert.equal(secret.visibility, 'private');
   assert.equal(secret.creator_id, mina.user.id);
@@ -127,15 +128,16 @@ test('private and assigned-only tasks stay with the people allowed to see them',
       view.raw('GET', '/digest?period=today'), view.raw('GET', `/digest/standup?user=${mina.user.id}`),
       view.raw('GET', '/my-day?day=2026-12-15'), view.raw('GET', '/tasks/declined'), view.raw('GET', '/workload-capacity'),
     ]);
+    // Search answers repeat the query words, so look for the task's own text rather than the word searched for.
     for (const r of looks) {
-      assert.ok(!/pancake|butterscotch/i.test(r.text), `${who.user.name} must not see the private task: ${r.text.slice(0, 300)}`);
+      assert.ok(!SECRET.test(r.text), `${who.user.name} must not see the private task: ${r.text.slice(0, 300)}`);
     }
   }
-  assert.ok(/pancake/i.test((await as(mina).raw('GET', '/search?q=pancake')).text), 'the person who made it can search for it');
+  assert.ok(SECRET.test((await as(mina).raw('GET', '/search?q=pancake')).text), 'the person who made it can search for it');
 
   const feed1 = await mcp(raviToken, 'get_changes', { team_id: team.id, cursor: feed0.cursor });
-  assert.ok(!JSON.stringify(feed1).toLowerCase().includes('pancake'), 'the AI change feed leaves the private task out');
-  assert.ok(!JSON.stringify(await mcp(raviToken, 'search', { team_id: team.id, query: 'pancake' })).toLowerCase().includes('pancake'), 'AI search leaves it out');
+  assert.ok(!SECRET.test(JSON.stringify(feed1)) && !/pancake/i.test(JSON.stringify(feed1)), 'the AI change feed leaves the private task out');
+  assert.ok(!SECRET.test(JSON.stringify(await mcp(raviToken, 'search', { team_id: team.id, query: 'pancake' }))), 'AI search leaves it out');
 
   // Only the person who made it changes who can see it.
   const shared = await as(mina).patch(`/tasks/${secret.id}`, { visibility: 'team' });
