@@ -450,6 +450,8 @@ function handleEvent(type, payload, teamId, fromWorkflow) {
   if (type === 'task:created' || type === 'task:updated') {
     const t = payload;
     if (!t?.id) return;
+    // Only teams with a workflow that watches tasks keep a record of where each task stood
+    if (!kinds.has('task_created') && !kinds.has('task_status') && !kinds.has('task_assigned')) return;
     const prev = db.prepare('SELECT status, assignees FROM workflow_task_state WHERE task_id = ?').get(t.id);
     const assignees = (t.assignee_ids || []).slice().sort((a, b) => a - b);
     db.prepare('INSERT INTO workflow_task_state (task_id, status, assignees) VALUES (?, ?, ?) ON CONFLICT(task_id) DO UPDATE SET status = excluded.status, assignees = excluded.assignees')
@@ -553,7 +555,7 @@ const bad = (res, error, code = 400, extra = {}) => res.status(code).json({ erro
 
 function snapshotTasks() {
   // So "moves to Done" and "is given to" know where every task stood before the first change
-  db.exec(`INSERT OR IGNORE INTO workflow_task_state (task_id, status, assignees)
+  db.exec(`INSERT OR REPLACE INTO workflow_task_state (task_id, status, assignees)
     SELECT t.id, t.status, COALESCE((SELECT group_concat(user_id, ',') FROM (SELECT user_id FROM task_assignees WHERE task_id = t.id ORDER BY user_id)), '')
     FROM tasks t WHERE t.archived_at IS NULL`);
 }
