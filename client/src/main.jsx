@@ -44,6 +44,7 @@ import './workspace-cinema.css'; // corners, gradients and motion
 import './workspace-glow.css'; // moving light in the sidebar and task panel
 import './workspace-motion.css'; // moving between sections, and small finishing touches
 import './task-aurora.css'; // moving light in the theme's colours: the task panel and phone menus
+import './workspace-luxe.css'; // the premium finish: depth, grain, type and hairlines (desktop)
 import './ui-touch.css'; // a ring of light where a button is pressed, a glow that follows the pointer over panels
 import './auth-fancy.css'; // last: the sign-in stage
 import { startI18n } from './i18n.js';
