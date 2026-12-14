@@ -36,7 +36,7 @@ test('two organisations share a chat: clear sides, links, new-message line, edit
   const made = await request.post(base + '/api/shared-chats', { headers: ada.headers, data: { name: 'Launch plan', invite_emails: [bob.email] } });
   expect(made.status()).toBe(201);
   const { chat, invites } = await made.json();
-  const token = new URL(invites[0].link).searchParams.get('shared');
+  const token = invites[0].token; // the link is only built when the server knows its public address
   const joined = await request.post(`${base}/api/shared-invites/${token}/accept`, { headers: bob.headers, data: { as: 'team', team_id: bob.team.id } });
   expect(joined.status()).toBe(201);
   expect((await request.post(`${base}/api/shared-chats/${chat.id}/messages`, { headers: ada.headers, data: { body: 'Hello from Acme' } })).status()).toBe(201);
@@ -88,7 +88,7 @@ test('an admin trusts or blocks an organisation they work with', async ({ page, 
   const bob = await person(request, 'Bea', 'Southwind');
   const made = await request.post(base + '/api/shared-chats', { headers: ada.headers, data: { name: 'Supply', invite_emails: [bob.email] } });
   const { chat, invites } = await made.json();
-  const token = new URL(invites[0].link).searchParams.get('shared');
+  const token = invites[0].token; // the link is only built when the server knows its public address
   expect((await request.post(`${base}/api/shared-invites/${token}/accept`, { headers: bob.headers, data: { as: 'team', team_id: bob.team.id } })).status()).toBe(201);
 
   await page.setViewportSize({ width: 1440, height: 900 });
