@@ -45,6 +45,7 @@ import './workspace-glow.css'; // moving light in the sidebar and task panel
 import './workspace-motion.css'; // moving between sections, and small finishing touches
 import './task-aurora.css'; // moving light in the theme's colours: the task panel and phone menus
 import './ui-touch.css'; // a ring of light where a button is pressed, a glow that follows the pointer over panels
+import './workspace-soft.css'; // a softer page: light in the team's colour, gentle cards, friendlier help notes
 import './auth-fancy.css'; // last: the sign-in stage
 import { startI18n } from './i18n.js';
 import { StoreProvider } from './store.jsx';
