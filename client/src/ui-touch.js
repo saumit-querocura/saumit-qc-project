@@ -47,11 +47,37 @@ function onPress(e) {
 }
 
 let spotPanel = null;
+let saved = null; // the panel's own inline background, put back when the pointer leaves
 let frame = 0;
 let lastMove = null;
+const GLOW = 'radial-gradient(360px circle at var(--spot-x, 50%) var(--spot-y, 50%), var(--spot-glow), transparent 72%)';
+
 function clearSpot() {
-  if (spotPanel) spotPanel.removeAttribute('data-spot');
+  if (spotPanel) {
+    spotPanel.removeAttribute('data-spot');
+    for (const [k, v] of Object.entries(saved || {})) spotPanel.style[k] = v;
+  }
   spotPanel = null;
+  saved = null;
+}
+// The glow goes on top of whatever background the panel already draws, as one more layer
+function startSpot(panel) {
+  const cs = getComputedStyle(panel);
+  if (cs.animationName !== 'none' || /url\(/.test(cs.backgroundImage)) { panel.setAttribute('data-spot-skip', ''); return false; }
+  saved = { backgroundImage: panel.style.backgroundImage, backgroundSize: panel.style.backgroundSize,
+    backgroundPosition: panel.style.backgroundPosition, backgroundRepeat: panel.style.backgroundRepeat };
+  const own = cs.backgroundImage;
+  if (own === 'none') {
+    panel.style.backgroundImage = GLOW;
+    panel.style.backgroundRepeat = 'no-repeat';
+  } else {
+    panel.style.backgroundImage = `${GLOW}, ${own}`;
+    panel.style.backgroundSize = `auto, ${cs.backgroundSize}`;
+    panel.style.backgroundPosition = `0 0, ${cs.backgroundPosition}`;
+    panel.style.backgroundRepeat = `no-repeat, ${cs.backgroundRepeat}`;
+  }
+  spotPanel = panel;
+  return true;
 }
 function placeSpot() {
   frame = 0;
@@ -60,10 +86,7 @@ function placeSpot() {
   const panel = e.target?.closest?.(SPOT);
   if (panel !== spotPanel) {
     clearSpot();
-    // Only plain panels: one that already draws its own picture or gradient keeps it
-    if (!panel || panel.hasAttribute('data-spot-skip')) return;
-    if (getComputedStyle(panel).backgroundImage !== 'none') { panel.setAttribute('data-spot-skip', ''); return; }
-    spotPanel = panel;
+    if (!panel || panel.hasAttribute('data-spot-skip') || !startSpot(panel)) return;
   }
   const r = panel.getBoundingClientRect();
   panel.style.setProperty('--spot-x', `${Math.round(e.clientX - r.left)}px`);

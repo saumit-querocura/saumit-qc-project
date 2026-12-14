@@ -19,18 +19,10 @@
   to { --press-r: calc(var(--press-reach, 80px) * 1.15); --press-fade: 0; }
 }
 
-.workspace-shell .panel[data-spot] {
-  background-image: radial-gradient(360px circle at var(--spot-x, 50%) var(--spot-y, 50%),
-    color-mix(in srgb, var(--accent) 7%, transparent), transparent 72%);
-}
-:root[data-theme="dark"] .workspace-shell .panel[data-spot] {
-  background-image: radial-gradient(360px circle at var(--spot-x, 50%) var(--spot-y, 50%),
-    color-mix(in srgb, var(--accent) 12%, transparent), transparent 72%);
-}
+:root { --spot-glow: color-mix(in srgb, var(--accent) 7%, transparent); }
+:root[data-theme="dark"] { --spot-glow: color-mix(in srgb, var(--accent) 12%, transparent); }
 
 :root[data-reduce-motion] :is(.btn, .icon-btn, .icon-btn-dark)[data-press]::after { content: none; }
-:root[data-contrast] .workspace-shell .panel[data-spot] { background-image: none; }
 @media (forced-colors: active) {
   :is(.btn, .icon-btn, .icon-btn-dark)[data-press]::after { content: none; }
-  .workspace-shell .panel[data-spot] { background-image: none; }
 }
