@@ -290,9 +290,9 @@ export function StoreProvider({ children }) {
     if (!authed) return;
     try {
       const q = new URLSearchParams(location.search);
-      const t = { team: q.get('team'), chat: q.get('chat'), task: q.get('task'), call: q.get('call'), page: q.get('page'), event: q.get('event'), view: ['inbox','digest','plans'].includes(q.get('view')) ? q.get('view') : null, sharedChat: q.get('shared_chat') };
-      if (t.team || t.chat || t.task || t.call || t.page || t.event || t.view || t.sharedChat) {
-        ['team', 'chat', 'task', 'call', 'page', 'event', 'view', 'shared_chat'].forEach((k) => q.delete(k));
+      const t = { team: q.get('team'), chat: q.get('chat'), task: q.get('task'), call: q.get('call'), page: q.get('page'), event: q.get('event'), view: ['inbox','digest','plans'].includes(q.get('view')) ? q.get('view') : null, sharedChat: q.get('shared_chat'), form: q.get('form') };
+      if (t.team || t.chat || t.task || t.call || t.page || t.event || t.view || t.sharedChat || t.form) {
+        ['team', 'chat', 'task', 'call', 'page', 'event', 'view', 'shared_chat', 'form'].forEach((k) => q.delete(k));
         history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : ''));
         openTarget(t);
       }
@@ -306,6 +306,7 @@ export function StoreProvider({ children }) {
     if (!t || !s.loaded || (t.team && Number(t.team) !== teamId)) return;
     pendingOpen.current = null;
     if (t.sharedChat && Number(t.sharedChat) > 0) setRoute({ view: 'shared', id: Number(t.sharedChat) });
+    else if (t.form && Number(t.form) > 0) setRoute({ view: 'workflows', form: Number(t.form) });
     else if (t.chat) setRoute({ view: 'messages', id: Number(t.chat) });
     else if (t.page) setRoute({ view: 'notebooks', page: Number(t.page) });
     else if (t.task) setOpenTaskId(Number(t.task));
@@ -420,6 +421,7 @@ export function StoreProvider({ children }) {
           toast(`${payload?.author?.name || 'Someone'}${payload?.author?.org ? ` (${payload.author.org})` : ''}: ${String(payload?.body || '').slice(0, 80)}`, 'notify', { label: 'Open', run: () => setRoute({ view: 'shared', id: payload.chat_id }) });
         return;
       }
+      if (typeof type === 'string' && type.startsWith('workflow:')) { window.dispatchEvent(new CustomEvent('qc:team-event', { detail: { type, payload } })); return; }
       if (type === 'teams:changed' || type === 'team:deleted') { loadTeams().catch(() => {}); if (type === 'team:deleted') chooseTeam(null, 'That team was deleted by its admin.'); return; }
       if (type === 'team:updated') setTeams((list) => list?.map((t) => (t.id === payload.id ? { ...t, ...payload } : t)));
       if (type === 'message:new') {

@@ -103,11 +103,20 @@ function send(ws, msg) {
   if (ws.readyState === 1 && currentSession(ws)) ws.send(JSON.stringify(msg));
 }
 
+/** Things inside the server that react to a team's events (workflows). A listener's failure never breaks the request. */
+const teamListeners = [];
+export const onTeamEvent = (fn) => { teamListeners.push(fn); };
+export function emitLocalEvent(type, payload, teamId = currentTeamId()) {
+  if (!teamId) return;
+  for (const fn of teamListeners) { try { fn(type, payload, teamId); } catch (e) { console.error('Team event listener failed:', e.message); } }
+}
+
 /** Send an event to everyone currently looking at this team (the team of the current request). */
 export function broadcast(type, payload, teamId = currentTeamId()) {
   if (!teamId) return;
   for (const [ws, c] of clients) if (c.teamId === teamId) send(ws, { type, payload });
   emitTeamEvent(type, payload, teamId); // the team's webhooks (Zapier, Make, n8n, their own systems)
+  emitLocalEvent(type, payload, teamId);
 }
 
 /** Send an event to one person, in every window they have open (whichever team it shows). */

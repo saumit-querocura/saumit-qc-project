@@ -108,41 +108,46 @@ function postAssignNote(taskId, user, note, userIds) {
   broadcast('comment:created', db.prepare('SELECT * FROM comments WHERE id = ?').get(Number(info.lastInsertRowid)));
 }
 
-r.post('/', (req, res) => {
-  const b = req.body || {};
+/**
+ * Create a task as this person: the same checks, notifications and live updates as the app.
+ * Returns { task, existing }. Throws an Error with .status for a request that isn't valid.
+ * Used by the route below and by workflows.
+ */
+export function createTaskAs(user, b) {
+  const fail = (message, status = 400) => Object.assign(new Error(message), { status });
   const err = validate(b, false);
-  if (err) return bad(res, err);
+  if (err) throw fail(err);
   // Idempotency: a retried request with the same client_key returns the task created the first time.
   const clientKey = b.client_key ? String(b.client_key).slice(0, 80) : null;
   if (clientKey) {
     const existing = db.prepare('SELECT id FROM tasks WHERE client_key = ?').get(clientKey);
-    if (existing) return res.status(200).json(getTask(existing.id));
+    if (existing) return { task: getTask(existing.id), existing: true };
   }
   normalizeRepeat(b);
   const issue = repeatIssue(b);
-  if (issue) return bad(res, issue.error, issue.code);
+  if (issue) throw fail(issue.error, issue.code);
   const status = b.status || 'todo';
   const maxPos = db.prepare('SELECT COALESCE(MAX(position), 0) p FROM tasks WHERE status = ?').get(status).p;
   const id = tx(() => {
     const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, parent_id, creator_id, start_date, due_date, estimate_hours, recurrence, position, completed_at, client_key, repeat_weeks)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       String(b.title).trim(), b.description || '', status, b.priority || 'medium', b.project_id || null, b.parent_id || null,
-      req.user.id, b.start_date || null, b.due_date || null, b.estimate_hours ?? null, b.recurrence || null, maxPos + 1024,
+      user.id, b.start_date || null, b.due_date || null, b.estimate_hours ?? null, b.recurrence || null, maxPos + 1024,
       status === 'done' ? now() : null, clientKey, b.repeat_weeks ?? null
     );
     const id = Number(info.lastInsertRowid);
     if (status === 'done') recordPausedCompletion(id);
     if (b.start_time || b.due_time) db.prepare('UPDATE tasks SET start_time = ?, due_time = ? WHERE id = ?').run(b.start_time || null, b.due_time || null, id);
     if (b.due_reminders?.length) db.prepare('UPDATE tasks SET due_reminders = ? WHERE id = ?').run(cleanReminders(b.due_reminders), id);
-    const { added } = setAssignees(id, b.assignee_ids || [], req.user.id);
+    const { added } = setAssignees(id, b.assignee_ids || [], user.id);
     setLabels(id, b.label_ids || []);
     (b.checklist || []).forEach((text, i) => db.prepare('INSERT INTO checklist_items (task_id, text, position) VALUES (?, ?, ?)').run(id, text, i));
-    logActivity(id, req.user.id, 'created', { title: b.title });
+    logActivity(id, user.id, 'created', { title: b.title });
     if (added.length) {
-      awardTeamPlayer(req.user.id, added);
-      logActivity(id, req.user.id, 'assigned', { user_ids: added });
-      notify(added, { actorId: req.user.id, taskId: id, type: 'assigned', message: `${req.user.name} assigned you “${b.title}”${b.assign_note ? `: “${String(b.assign_note).trim().slice(0, 80)}”` : ''}` });
-      postAssignNote(id, req.user, b.assign_note, added.filter((u) => u !== req.user.id));
+      awardTeamPlayer(user.id, added);
+      logActivity(id, user.id, 'assigned', { user_ids: added });
+      notify(added, { actorId: user.id, taskId: id, type: 'assigned', message: `${user.name} assigned you “${b.title}”${b.assign_note ? `: “${String(b.assign_note).trim().slice(0, 80)}”` : ''}` });
+      postAssignNote(id, user, b.assign_note, added.filter((u) => u !== user.id));
     }
     return id;
   });
@@ -150,7 +155,17 @@ r.post('/', (req, res) => {
   broadcast('task:created', task);
   if (task.parent_id) broadcastTask(task.parent_id);
   remindersMayHaveChanged(b);
-  res.status(201).json(task);
+  return { task, existing: false };
+}
+
+r.post('/', (req, res) => {
+  try {
+    const { task, existing } = createTaskAs(req.user, req.body || {});
+    res.status(existing ? 200 : 201).json(task);
+  } catch (e) {
+    if (e.status) return bad(res, e.message, e.status);
+    throw e;
+  }
 });
 
 // ---- bulk -----------------------------------------------------------------
@@ -195,7 +210,7 @@ r.get('/:id', (req, res) => {
   res.json(t);
 });
 
-function applyPatch(id, b, user) {
+export function applyPatch(id, b, user) {
   const before = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
   if (!before) return { error: 'Task not found', code: 404 };
   const issue = repeatIssue(b, before);

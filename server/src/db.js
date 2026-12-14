@@ -544,6 +544,42 @@ function initTeamSchema(d) {
     label_id INTEGER REFERENCES labels(id) ON DELETE SET NULL,
     priority TEXT CHECK (priority IN ('low','medium','high','urgent'))
   )`);
+  // Workflows: "when this happens, do these steps". trigger and steps are JSON; runs keep a readable log.
+  d.exec(`CREATE TABLE IF NOT EXISTS workflows (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    emoji TEXT,
+    enabled INTEGER NOT NULL DEFAULT 0,
+    trigger TEXT NOT NULL,
+    steps TEXT NOT NULL DEFAULT '[]',
+    owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    template TEXT,
+    next_run_at TEXT,
+    run_count INTEGER NOT NULL DEFAULT 0,
+    last_run_at TEXT,
+    last_status TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE TABLE IF NOT EXISTS workflow_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workflow_id INTEGER NOT NULL REFERENCES workflows(id) ON DELETE CASCADE,
+    status TEXT NOT NULL,
+    cause TEXT NOT NULL DEFAULT '',
+    context TEXT NOT NULL DEFAULT '{}',
+    log TEXT NOT NULL DEFAULT '[]',
+    step_index INTEGER NOT NULL DEFAULT 0,
+    resume_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    finished_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS workflow_runs_by_flow ON workflow_runs (workflow_id, id);
+  CREATE INDEX IF NOT EXISTS workflow_runs_waiting ON workflow_runs (resume_at) WHERE status = 'waiting';
+  CREATE TABLE IF NOT EXISTS workflow_task_state (
+    task_id INTEGER PRIMARY KEY,
+    status TEXT,
+    assignees TEXT NOT NULL DEFAULT ''
+  );`);
   d.exec(`CREATE TABLE IF NOT EXISTS event_reminders_sent (
     event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
     minutes INTEGER NOT NULL,

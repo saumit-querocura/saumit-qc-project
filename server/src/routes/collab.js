@@ -7,7 +7,7 @@ import { db, DATA_DIR, currentTeamId, now, tx, purgeWal, sqlLocal, localDay, get
 import { requireRole, teamAccess } from '../auth.js';
 import { iceServersFor, relayHealth, relayConfigured } from '../relay.js';
 import { callTimeToday, currentLimits } from '../call-budget.js';
-import { sendToUserInTeam, sendToUser, sendCrossTeamMessage, broadcast } from '../realtime.js';
+import { sendToUserInTeam, sendToUser, sendCrossTeamMessage, broadcast, emitLocalEvent } from '../realtime.js';
 import { pushToUser } from '../push.js';
 import { currentTeam } from '../db.js';
 import { pageAccess, searchPages } from './notebooks.js';
@@ -128,7 +128,7 @@ function teamChat() {
   }
   return c;
 }
-function isMember(convId, userId) {
+export function isMember(convId, userId) {
   const c = db.prepare('SELECT kind FROM conversations WHERE id = ?').get(convId);
   if (!c) return false;
   if (c.kind === 'team') return !!db.prepare('SELECT 1 FROM users WHERE id = ? AND active = 1').get(userId);
@@ -246,6 +246,7 @@ function messageSideEffect(channel, messageId, effect) {
 
 function announce(c, m, out = messageOut(m)) {
   messageSideEffect('realtime', m.id, () => toMembers(c, 'message:new', out));
+  messageSideEffect('workflows', m.id, () => emitLocalEvent('message:new', out));
   const recipients = memberIds(c).filter((uid) => uid !== m.user_id);
   for (const uid of recipients) messageSideEffect('team activity', m.id, () => sendToUser(uid, 'team:activity', { team_id: currentTeamId() }));
   if (m.kind === 'call' || !m.user_id) return;

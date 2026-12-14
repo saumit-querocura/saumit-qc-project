@@ -12,7 +12,8 @@ import { db, accounts, now, localDay, tx, purgeWal, sqlLocal, inTeam, currentTea
 import { signToken, publicUser, requireAuth, requireRole, teamScope, teamAccess, signTicket, verifyTicket, emailCheckRequired, emailUnverified, VERIFY_ERROR } from './auth.js';
 import { passwordProblem, isNewDevice, listSessions, endSession, endAllSessions, pruneSessions, beginTotp, confirmTotp, checkSecondFactor, disableTotp, regenerateRecovery, twoFactorOn, twoFactorMethods, newEmailCode, enableEmailTwoFactor, verifyEmailCode, markEmailVerified } from './security.js';
 import { audit } from './services.js';
-import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dropFromTeam } from './realtime.js';
+import { mountWorkflowRoutes, startWorkflowTimer } from './workflows.js';
+import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dropFromTeam, emitLocalEvent } from './realtime.js';
 import { hydrate, broadcastTask } from './services.js';
 import tasksRouter from './routes/tasks.js';
 import earlyAccessPlansRouter from './routes/early-access-plans.js';
@@ -236,10 +237,11 @@ function teamList(userId) {
 function addMember(teamId, account, role = 'member') {
   accounts.prepare('INSERT OR IGNORE INTO memberships (team_id, user_id) VALUES (?, ?)').run(teamId, account.id);
   inTeam(teamId, () => {
-    const existing = db.prepare('SELECT id FROM users WHERE id = ?').get(account.id);
+    const existing = db.prepare('SELECT id, active FROM users WHERE id = ?').get(account.id);
     if (existing) db.prepare('UPDATE users SET active = 1, name = ?, email = ?, avatar = ?, color = ? WHERE id = ?').run(account.name, account.email, account.avatar, account.color, account.id);
     else db.prepare("INSERT INTO users (id, email, name, password_hash, role, color, avatar) VALUES (?, ?, ?, '', ?, ?, ?)").run(account.id, account.email, account.name, role, account.color, account.avatar);
     broadcast('user:updated', publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(account.id)));
+    if (!existing || !existing.active) emitLocalEvent('member:joined', { user_id: account.id }, teamId); // workflows: "when someone joins
   });
 }
 
@@ -787,6 +789,7 @@ app.use('/api', teamScope);
 app.use('/api', auditApiWrites(audit));
 mountTeamRoutes(app);
 mountCommandRoutes(app);
+mountWorkflowRoutes(app);
 app.use('/api/enterprise-blueprint', enterpriseBlueprintRouter);
 app.use('/api/personal-insights', personalInsightsRouter);
 app.use('/api/admin/audit-report', auditReportRouter);
@@ -1391,6 +1394,7 @@ sweepBulkInvites();
 timers.push(setInterval(sweepBulkInvites, 60 * 60e3));
 timers.push(setInterval(pruneSessions, 6 * 3600e3));
 timers.push(setInterval(() => forEachTeam(sweepFiles), 3600e3));
+timers.push(startWorkflowTimer());
 timers.push(setInterval(deliverAllReminders, Number(process.env.QC_REMINDER_INTERVAL_MS) || 30e3));
 
 // Graceful shutdown: finish in-flight requests and close the database cleanly.
