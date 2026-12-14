@@ -1269,7 +1269,6 @@
   "{0} asked to connect {1}": "{0} {1} ஐ இணைக்கக் கேட்டார்",
   "{0} cancelled an invite": "{0} ஓர் அழைப்பை ரத்துசெய்தார்",
   "{0} changed its settings": "{0} தன் அமைப்புகளை மாற்றியது",
-  "{0} chat{1} · {2} of their people": "{0} அரட்டை{1} · அவர்களில் {2} பேர்",
   "{0} doesn’t share chats with an organisation in this one.": "இந்த அரட்டையில் உள்ள ஒரு நிறுவனத்துடன் {0} அரட்டைகளைப் பகிர்வதில்லை.",
   "{0} has turned shared chats off.": "{0} பகிர்ந்த அரட்டைகளை அணைத்துள்ளது.",
   "{0} invited someone at {1}": "{0} {1} இல் உள்ள ஒருவரை அழைத்தார்",
@@ -1340,6 +1339,8 @@
   "Who can use /{0}": "/{0} ஐ யார் பயன்படுத்தலாம்",
   "You're invited to join {0} on Agram. Sign in as {1}, open Join a team → Employee invite, and paste this code: {2}": "Agram-இல் {0} குழுவில் சேர உங்களுக்கு அழைப்பு. {1} ஆக உள்நுழைந்து, குழுவில் சேர் → பணியாளர் அழைப்பு திறந்து, இந்தக் குறியீட்டை ஒட்டவும்: {2}",
   "You've got the hang of {0} 🎉": "{0} உங்களுக்குப் பழகிவிட்டது 🎉",
-  "Your team sees {0}, pushes, issues, releases and failed {1} in the chat where you already talk about the code.": "குறியீட்டைப் பற்றி நீங்கள் ஏற்கெனவே பேசும் அரட்டையிலேயே உங்கள் குழு {0}, புஷ்கள், இஷ்யூக்கள், வெளியீடுகள், தோல்வியடைந்த {1} ஆகியவற்றைப் பார்க்கும்."
+  "Your team sees {0}, pushes, issues, releases and failed {1} in the chat where you already talk about the code.": "குறியீட்டைப் பற்றி நீங்கள் ஏற்கெனவே பேசும் அரட்டையிலேயே உங்கள் குழு {0}, புஷ்கள், இஷ்யூக்கள், வெளியீடுகள், தோல்வியடைந்த {1} ஆகியவற்றைப் பார்க்கும்.",
+  "1 chat · {0} of their people": "1 அரட்டை · அவர்களில் {0} பேர்",
+  "{0} chats · {1} of their people": "{0} அரட்டைகள் · அவர்களில் {1} பேர்"
  }
 }

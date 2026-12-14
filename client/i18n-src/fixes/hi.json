@@ -1222,7 +1222,6 @@
   "{0} asked to connect {1}": "{0} ने {1} को कनेक्ट करने का अनुरोध किया",
   "{0} cancelled an invite": "{0} ने एक आमंत्रण रद्द किया",
   "{0} changed its settings": "{0} ने अपनी सेटिंग्स बदलीं",
-  "{0} chat{1} · {2} of their people": "{0} चैट{1} · उनके {2} लोग",
   "{0} doesn’t share chats with an organisation in this one.": "{0} इस चैट के किसी संगठन के साथ चैट साझा नहीं करता।",
   "{0} has turned shared chats off.": "{0} ने साझा चैट बंद कर दी हैं।",
   "{0} invited someone at {1}": "{0} ने {1} के किसी व्यक्ति को आमंत्रित किया",
@@ -1287,6 +1286,8 @@
   "This invite was sent to {0}. You’re signed in as {1}. Sign in with the invited address, and confirm it, to accept.": "यह आमंत्रण {0} पर भेजा गया था। आप {1} के रूप में साइन इन हैं। स्वीकार करने के लिए आमंत्रित पते से साइन इन करें और उसकी पुष्टि करें।",
   "Token “{0}”": "टोकन “{0}”",
   "Who can use /{0}": "/{0} कौन इस्तेमाल कर सकता है",
-  "Your team sees {0}, pushes, issues, releases and failed {1} in the chat where you already talk about the code.": "आपकी टीम को {0}, पुश, इश्यू, रिलीज़ और फ़ेल हुई {1} उसी चैट में दिखती हैं जहाँ आप कोड के बारे में बात करते हैं।"
+  "Your team sees {0}, pushes, issues, releases and failed {1} in the chat where you already talk about the code.": "आपकी टीम को {0}, पुश, इश्यू, रिलीज़ और फ़ेल हुई {1} उसी चैट में दिखती हैं जहाँ आप कोड के बारे में बात करते हैं।",
+  "1 chat · {0} of their people": "1 चैट · उनके {0} लोग",
+  "{0} chats · {1} of their people": "{0} चैट · उनके {1} लोग"
  }
 }

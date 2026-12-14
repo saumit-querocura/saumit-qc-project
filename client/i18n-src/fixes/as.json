@@ -1295,5 +1295,8 @@
   "Your webhook address": "আপোনাৰ ৱেবহুক ঠিকনা",
   "Zed’s agent panel with your team’s tasks and notes in reach.": "Zed-ৰ এজেণ্ট পেনেলত আপোনাৰ দলৰ কাম আৰু টোকা হাতৰ কাষতে।"
  },
- "templates": {}
+ "templates": {
+  "1 chat · {0} of their people": "1টা চেট · তেওঁলোকৰ {0} জন",
+  "{0} chats · {1} of their people": "{0}টা চেট · তেওঁলোকৰ {1} জন"
+ }
 }

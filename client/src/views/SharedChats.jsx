@@ -669,7 +669,7 @@ function SharedAdmin({ onChanged, onBack }) {
               return (
                 <li key={o.team_id}>
                   <span className="sc-org-mark small" aria-hidden="true">{o.name.slice(0, 1).toUpperCase()}</span>
-                  <span className="sc-conn-main"><b>{o.name}</b><small>{o.chats ? `${o.chats} chat${o.chats === 1 ? '' : 's'} · ${o.people} of their people` : 'No shared chats right now'}{o.last_active ? ` · active ${timeAgo(o.last_active)}` : ''}</small></span>
+                  <span className="sc-conn-main"><b>{o.name}</b><small>{o.chats ? (o.chats === 1 ? `1 chat · ${o.people} of their people` : `${o.chats} chats · ${o.people} of their people`) : 'No shared chats right now'}{o.last_active ? ` · active ${timeAgo(o.last_active)}` : ''}</small></span>
                   <span className="sc-seg" role="group" aria-label={`How ${team.name} works with ${o.name}`}>
                     {[['trusted', 'Trusted'], ['normal', 'Ask'], ['blocked', 'Blocked']].map(([k, label]) => (
                       <button key={k} className={now === k ? `on ${k}` : ''} aria-pressed={now === k} disabled={!data.can_edit} onClick={() => now !== k && standing(o, k)}>{label}</button>

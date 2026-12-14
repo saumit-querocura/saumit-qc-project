@@ -2697,6 +2697,8 @@
   "This invite was sent to {0}. You’re signed in as {1}. Sign in with the invited address, and confirm it, to accept.": "हे आमंत्रण {0} ला पाठवले होते. तुम्ही {1} म्हणून साइन इन आहात. स्वीकारण्यासाठी आमंत्रित पत्त्याने साइन इन करा आणि तो निश्चित करा.",
   "Token “{0}”": "टोकन “{0}”",
   "Who can use /{0}": "/{0} कोण वापरू शकते",
-  "Your team sees {0}, pushes, issues, releases and failed {1} in the chat where you already talk about the code.": "तुम्ही आधीच कोडबद्दल बोलता त्याच चॅटमध्ये तुमच्या टीमला {0}, pushes, issues, releases आणि अयशस्वी {1} दिसतात."
+  "Your team sees {0}, pushes, issues, releases and failed {1} in the chat where you already talk about the code.": "तुम्ही आधीच कोडबद्दल बोलता त्याच चॅटमध्ये तुमच्या टीमला {0}, pushes, issues, releases आणि अयशस्वी {1} दिसतात.",
+  "1 chat · {0} of their people": "1 चॅट · त्यांचे {0} लोक",
+  "{0} chats · {1} of their people": "{0} चॅट · त्यांचे {1} लोक"
  }
 }

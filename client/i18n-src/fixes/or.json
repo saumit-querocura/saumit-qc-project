@@ -1341,6 +1341,8 @@
   "Who can use /{0}": "/{0} କିଏ ବ୍ୟବହାର କରିପାରିବେ",
   "You're invited to join {0} on Agram. Sign in as {1}, open Join a team → Employee invite, and paste this code: {2}": "ଆପଣଙ୍କୁ Agramରେ {0}ରେ ଯୋଗ ଦେବାକୁ ନିମନ୍ତ୍ରଣ କରାଯାଇଛି। {1} ଭାବେ ସାଇନ୍ ଇନ୍ କରନ୍ତୁ, ଟିମ୍‌ରେ ଯୋଗ ଦିଅନ୍ତୁ → କର୍ମଚାରୀ ନିମନ୍ତ୍ରଣ ଖୋଲନ୍ତୁ, ଏବଂ ଏହି କୋଡ୍ ପେଷ୍ଟ କରନ୍ତୁ: {2}",
   "You've got the hang of {0} 🎉": "ଆପଣ {0} ଭଲଭାବେ ଶିଖିଗଲେ 🎉",
-  "Your team sees {0}, pushes, issues, releases and failed {1} in the chat where you already talk about the code.": "ଆପଣ କୋଡ୍ ବିଷୟରେ କଥା ହେଉଥିବା ଚାଟ୍‌ରେ ହିଁ ଆପଣଙ୍କ ଟିମ୍ {0}, pushes, issues, releases ଓ ବିଫଳ {1} ଦେଖେ।"
+  "Your team sees {0}, pushes, issues, releases and failed {1} in the chat where you already talk about the code.": "ଆପଣ କୋଡ୍ ବିଷୟରେ କଥା ହେଉଥିବା ଚାଟ୍‌ରେ ହିଁ ଆପଣଙ୍କ ଟିମ୍ {0}, pushes, issues, releases ଓ ବିଫଳ {1} ଦେଖେ।",
+  "1 chat · {0} of their people": "1ଟି ଚାଟ୍ · ସେମାନଙ୍କ {0} ଜଣ",
+  "{0} chats · {1} of their people": "{0}ଟି ଚାଟ୍ · ସେମାନଙ୍କ {1} ଜଣ"
  }
 }

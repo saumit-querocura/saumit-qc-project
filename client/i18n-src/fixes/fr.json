@@ -1263,7 +1263,6 @@
   "{0} asked to connect {1}": "{0} a demandé à connecter {1}",
   "{0} cancelled an invite": "{0} a annulé une invitation",
   "{0} changed its settings": "{0} a modifié ses paramètres",
-  "{0} chat{1} · {2} of their people": "{0} discussion{1} · {2} de leurs membres",
   "{0} doesn’t share chats with an organisation in this one.": "{0} ne partage pas de discussions avec une organisation de celle-ci.",
   "{0} has turned shared chats off.": "{0} a désactivé les discussions partagées.",
   "{0} invited someone at {1}": "{0} a invité une personne de {1}",
@@ -1328,6 +1327,8 @@
   "This invite was sent to {0}. You’re signed in as {1}. Sign in with the invited address, and confirm it, to accept.": "Cette invitation a été envoyée à {0}. Vous êtes connecté en tant que {1}. Connectez-vous avec l’adresse invitée, puis confirmez-la, pour accepter.",
   "Token “{0}”": "Jeton « {0} »",
   "Who can use /{0}": "Qui peut utiliser /{0}",
-  "Your team sees {0}, pushes, issues, releases and failed {1} in the chat where you already talk about the code.": "Votre équipe voit les {0}, pushs, tickets, versions et {1} en échec dans la discussion où vous parlez déjà du code."
+  "Your team sees {0}, pushes, issues, releases and failed {1} in the chat where you already talk about the code.": "Votre équipe voit les {0}, pushs, tickets, versions et {1} en échec dans la discussion où vous parlez déjà du code.",
+  "1 chat · {0} of their people": "1 discussion · {0} de leurs membres",
+  "{0} chats · {1} of their people": "{0} discussions · {1} de leurs membres"
  }
 }

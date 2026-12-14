@@ -1618,7 +1618,6 @@
   "{0} asked to connect {1}": "{0} solicitó conectar {1}",
   "{0} cancelled an invite": "{0} canceló una invitación",
   "{0} changed its settings": "{0} cambió sus ajustes",
-  "{0} chat{1} · {2} of their people": "{0} chat{1} · {2} de su organización",
   "{0} doesn’t share chats with an organisation in this one.": "{0} no comparte chats con una de las organizaciones de este chat.",
   "{0} has turned shared chats off.": "{0} ha desactivado los chats compartidos.",
   "{0} invited someone at {1}": "{0} invitó a alguien de {1}",
@@ -1679,6 +1678,8 @@
   "This invite was sent to {0}. You’re signed in as {1}. Sign in with the invited address, and confirm it, to accept.": "Esta invitación se envió a {0}. Has iniciado sesión como {1}. Para aceptarla, inicia sesión con la dirección invitada y confírmala.",
   "Token “{0}”": "Token «{0}»",
   "Who can use /{0}": "Quién puede usar /{0}",
-  "Your team sees {0}, pushes, issues, releases and failed {1} in the chat where you already talk about the code.": "Tu equipo ve {0}, pushes, issues, releases y {1} fallidos en el chat donde ya se habla del código."
+  "Your team sees {0}, pushes, issues, releases and failed {1} in the chat where you already talk about the code.": "Tu equipo ve {0}, pushes, issues, releases y {1} fallidos en el chat donde ya se habla del código.",
+  "1 chat · {0} of their people": "1 chat · {0} de su organización",
+  "{0} chats · {1} of their people": "{0} chats · {1} de su organización"
  }
 }

@@ -1280,7 +1280,6 @@
   "{0} asked to connect {1}": "{0} {1}ని కనెక్ట్ చేయమని అడిగారు",
   "{0} cancelled an invite": "{0} ఒక ఆహ్వానాన్ని రద్దు చేశారు",
   "{0} changed its settings": "{0} తన సెట్టింగ్‌లు మార్చింది",
-  "{0} chat{1} · {2} of their people": "{0} చాట్‌{1} · వారి {2} మంది",
   "{0} doesn’t share chats with an organisation in this one.": "ఈ చాట్‌లోని ఒక సంస్థతో {0} చాట్‌లు షేర్ చేయదు.",
   "{0} has turned shared chats off.": "{0} షేర్డ్ చాట్‌లను ఆఫ్ చేసింది.",
   "{0} invited someone at {1}": "{0} {1}లోని ఒకరిని ఆహ్వానించారు",
@@ -1346,6 +1345,8 @@
   "Who can use /{0}": "/{0}ని ఎవరు వాడగలరు",
   "You're invited to join {0} on Agram. Sign in as {1}, open Join a team → Employee invite, and paste this code: {2}": "Agramలో {0}లో చేరడానికి మీకు ఆహ్వానం వచ్చింది. {1}గా సైన్ ఇన్ చేసి, టీమ్‌లో చేరండి → ఉద్యోగి ఆహ్వానం తెరిచి, ఈ కోడ్ పేస్ట్ చేయండి: {2}",
   "You've got the hang of {0} 🎉": "{0} మీకు బాగా అలవాటైంది 🎉",
-  "Your team sees {0}, pushes, issues, releases and failed {1} in the chat where you already talk about the code.": "మీరు ఇప్పటికే కోడ్ గురించి మాట్లాడుకునే చాట్‌లోనే మీ టీమ్ {0}, పుష్‌లు, ఇష్యూలు, రిలీజ్‌లు, విఫలమైన {1} చూస్తుంది."
+  "Your team sees {0}, pushes, issues, releases and failed {1} in the chat where you already talk about the code.": "మీరు ఇప్పటికే కోడ్ గురించి మాట్లాడుకునే చాట్‌లోనే మీ టీమ్ {0}, పుష్‌లు, ఇష్యూలు, రిలీజ్‌లు, విఫలమైన {1} చూస్తుంది.",
+  "1 chat · {0} of their people": "1 చాట్ · వారి {0} మంది",
+  "{0} chats · {1} of their people": "{0} చాట్‌లు · వారి {1} మంది"
  }
 }

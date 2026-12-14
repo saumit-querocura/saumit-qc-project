@@ -1920,7 +1920,6 @@
   "{0} asked to connect {1}": "{0} pediu para conectar {1}",
   "{0} cancelled an invite": "{0} cancelou um convite",
   "{0} changed its settings": "{0} alterou as configurações",
-  "{0} chat{1} · {2} of their people": "{0} conversa{1} · {2} pessoas deles",
   "{0} doesn’t share chats with an organisation in this one.": "{0} não compartilha conversas com nenhuma organização desta conversa.",
   "{0} has turned shared chats off.": "{0} desativou as conversas compartilhadas.",
   "{0} invited someone at {1}": "{0} convidou alguém de {1}",
@@ -1986,6 +1985,8 @@
   "This invite was sent to {0}. You’re signed in as {1}. Sign in with the invited address, and confirm it, to accept.": "Este convite foi enviado para {0}. Você entrou como {1}. Entre com o endereço convidado e confirme-o para aceitar.",
   "Who can use /{0}": "Quem pode usar /{0}",
   "You're invited to join {0} on Agram. Sign in as {1}, open Join a team → Employee invite, and paste this code: {2}": "Você foi convidado para entrar em {0} no Agram. Entre como {1}, abra Entrar em uma equipe → Convite de funcionário e cole este código: {2}",
-  "Your team sees {0}, pushes, issues, releases and failed {1} in the chat where you already talk about the code.": "Sua equipe vê {0}, pushes, issues, releases e {1} com falha na conversa onde vocês já falam sobre o código."
+  "Your team sees {0}, pushes, issues, releases and failed {1} in the chat where you already talk about the code.": "Sua equipe vê {0}, pushes, issues, releases e {1} com falha na conversa onde vocês já falam sobre o código.",
+  "1 chat · {0} of their people": "1 conversa · {0} pessoas deles",
+  "{0} chats · {1} of their people": "{0} conversas · {1} pessoas deles"
  }
 }
