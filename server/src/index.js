@@ -13,6 +13,7 @@ import { signToken, publicUser, requireAuth, requireRole, teamScope, teamAccess,
 import { passwordProblem, isNewDevice, listSessions, endSession, endAllSessions, pruneSessions, beginTotp, confirmTotp, checkSecondFactor, disableTotp, regenerateRecovery, twoFactorOn, twoFactorMethods, newEmailCode, enableEmailTwoFactor, verifyEmailCode, markEmailVerified } from './security.js';
 import { audit } from './services.js';
 import { mountWorkflowRoutes, startWorkflowTimer } from './workflows.js';
+import { mountSearchRoutes } from './search.js';
 import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dropFromTeam, emitLocalEvent } from './realtime.js';
 import { hydrate, broadcastTask } from './services.js';
 import tasksRouter from './routes/tasks.js';
@@ -790,6 +791,7 @@ app.use('/api', auditApiWrites(audit));
 mountTeamRoutes(app);
 mountCommandRoutes(app);
 mountWorkflowRoutes(app);
+mountSearchRoutes(app);
 app.use('/api/enterprise-blueprint', enterpriseBlueprintRouter);
 app.use('/api/personal-insights', personalInsightsRouter);
 app.use('/api/admin/audit-report', auditReportRouter);

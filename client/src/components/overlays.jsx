@@ -330,7 +330,9 @@ export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
     const msgs = (remote?.messages || []).map((m) => ({ group: 'Messages', icon: 'chat', label: `${users[m.user_id]?.name?.split(' ')[0] || 'Someone'}: ${m.body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1')}`, run: () => setRoute({ view: 'messages', id: m.conversation_id }) }));
     const files = (remote?.files || []).map((f) => ({ group: 'Files', icon: 'paperclip', label: f.name, hint: f.task_title ? `on “${f.task_title}”` : 'in a chat', run: () => (f.task_id ? setOpenTaskId(f.task_id) : setRoute({ view: 'messages', id: f.conversation_id })) }));
     const pages = (remote?.pages || []).map((p) => ({ group: 'Notebook pages', icon: 'book', label: `${p.icon || '📄'} ${p.title || 'Untitled'}`, hint: `${p.nb_icon} ${p.nb_title}`, run: () => setRoute({ view: 'notebooks', id: p.notebook_id, page: p.id }) }));
-    return s ? [...tasks, ...more, ...pages, ...msgs, ...files, ...nav] : [...nav.slice(0, 8), ...tasks];
+    // Every result with filters (who, where, when, status) on the full search page
+    const everything = s.length >= 2 ? [{ group: 'Search', icon: 'search', label: `Search everything for “${q.trim()}”`, hint: 'With filters for who, where and when', run: () => setRoute({ view: 'search', q: q.trim() }) }] : [];
+    return s ? [...tasks, ...more, ...pages, ...msgs, ...files, ...everything, ...nav] : [...nav.slice(0, 8), ...tasks];
   }, [q, taskList, projectList, userList, onQuickAdd, setRoute, setOpenTaskId, toggleTheme, remote, users, me]);
 
   const index = Math.min(hl, Math.max(0, items.length - 1));

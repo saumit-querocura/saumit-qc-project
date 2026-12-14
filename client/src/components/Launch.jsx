@@ -17,6 +17,7 @@ const cmp = (a, b) => {
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
   '2.29.0': [
+    ['search', 'Search everything with filters: messages and thread replies, tasks, notebook pages, files and people, narrowed by who, where, when and status. Type from:ravi or is:open as shortcuts'],
     ['bolt', 'Workflows: let Agram do routine steps for you. Pick what starts it (a task is done, someone posts, a form is filled in, every weekday at 9:30) and what happens next. It reads back in plain words and shows an example run before you turn it on'],
     ['sparkle', 'Connect your AI assistant: Claude, ChatGPT, Cursor and others can now find your work, plan your day, update tasks, catch up on chats and write notebook pages for you. Set it up in Settings → Integrations & AI'],
     ['calendar', 'See your Agram deadlines and events in Google Calendar, Outlook or Apple Calendar with a private calendar link'],

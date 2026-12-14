@@ -480,7 +480,7 @@ r.post('/messages/:id/reactions', (req, res) => {
 });
 
 /** The chats this person can read (for search and the files list). */
-const myConversationIds = (userId) => db.prepare(`SELECT id FROM conversations WHERE kind = 'team' OR id IN (SELECT conversation_id FROM conversation_members WHERE user_id = ?)`).all(userId).map((c) => c.id);
+export const myConversationIds = (userId) => db.prepare(`SELECT id FROM conversations WHERE kind = 'team' OR id IN (SELECT conversation_id FROM conversation_members WHERE user_id = ?)`).all(userId).map((c) => c.id);
 const like = (q) => `%${q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
 
 // Search only the selected conversation, including history not currently loaded.

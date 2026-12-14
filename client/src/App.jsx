@@ -21,6 +21,7 @@ import TasksView from './views/TasksView.jsx';
 import Home from './views/Home.jsx';
 import Integrations from './components/Integrations.jsx';
 import Workflows from './views/Workflows.jsx';
+import Search from './views/Search.jsx';
 import { EarlyAccessGate, useAccountPlanGate } from './views/EarlyAccessPlans.jsx';
 import MyDay from './views/MyDay.jsx';
 import { ErrorBoundary, OfflineBanner, NotifyPrompt, UpdateBanner } from './components/reliability.jsx';
@@ -222,6 +223,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
     team: ['People', 'Everyone in this team'],
     settings: ['Settings', ''],
     integrations: ['Integrations & AI', 'Connect your AI assistant and the tools you already use'],
+    search: ['Search', 'Messages, tasks, notebook pages, files and people'],
     workflows: route.form ? ['Form', 'Send your answers to the team'] : ['Workflows', 'Let Agram do the routine steps for you'],
     plans: ['Plans & access', 'For you and your workspace'],
     project: [projects[route.id]?.name, projects[route.id]?.description],
@@ -247,6 +249,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   else if (route.view === 'digest') body = <Digest />;
   else if (route.view === 'plans') body = <Plans />;
   else if (route.view === 'integrations') body = <div className="content"><Integrations key={team.id} /></div>;
+  else if (route.view === 'search') body = <div className="content"><Search key={team.id} /></div>;
   else if (route.view === 'workflows') body = <div className="content"><Workflows key={team.id} /></div>;
   else if (route.view === 'settings') body = <Settings theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />;
   else if (route.view === 'dashboard') body = <Dashboard onQuickAdd={openQuickAdd} />;
