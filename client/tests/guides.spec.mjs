@@ -7,10 +7,12 @@ import { readFileSync } from 'node:fs';
 const base = 'http://127.0.0.1:4174';
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const stamp = Date.now();
+let runs = 0;
 
 async function setup(request) {
+  const run = ++runs; // each test registers its own people
   const reg = async (name, extra = {}) => {
-    const r = await request.post(base + '/api/auth/register', { data: { name, email: `${name.split(' ')[0].toLowerCase()}-${stamp}@guides-test.invalid`, password: 'silver kite orange', ...extra } });
+    const r = await request.post(base + '/api/auth/register', { data: { name, email: `${name.split(' ')[0].toLowerCase()}-${stamp}-${run}@guides-test.invalid`, password: 'silver kite orange', ...extra } });
     expect(r.status()).toBe(201);
     return r.json();
   };
