@@ -242,3 +242,39 @@ test('a notebook page is a sheet of paper with room to write, and the paragraph 
   await page.locator('.nb-prose p', { hasText: 'The second paragraph.' }).click();
   await expect(page.locator('.nb-prose > p.has-focus')).toHaveText('The second paragraph.');
 });
+
+// Pictures of the main screens in light and dark, kept with the test results so the look can be reviewed
+test('screen pictures for design review', async ({ page, request }) => {
+  test.setTimeout(90_000);
+  const { token, team } = await signIn(page, request);
+  const headers = { Authorization: 'Bearer ' + token, 'X-Team': String(team.id) };
+  for (const title of ['Print the launch flyers', 'Book the venue for Friday', 'Send the press kit to Meera', 'Review the onboarding copy']) {
+    expect((await request.post(base + '/api/tasks', { headers, data: { title } })).status()).toBe(201);
+  }
+  const text = (t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] });
+  const nb = await (await request.post(base + '/api/notebooks', { headers, data: {
+    title: 'Field notes', visibility: 'team',
+    first_page: { title: 'Site visit', content: { type: 'doc', content: [
+      { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'What we saw' }] },
+      text('The hall is bright in the morning and quiet after four. The stage needs a second power line.'),
+      text('Parking fits about sixty cars. The caterer can use the side kitchen.'),
+    ] } },
+  } })).json();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(base + '/app');
+  await expect(page.getByRole('heading', { name: 'Bring your AI into Agram' })).toBeVisible();
+  const go = (route) => page.evaluate((r) => window.__setRoute(r), route);
+  const routes = [['home', { view: 'home' }], ['board', { view: 'all' }], ['messages', { view: 'messages' }],
+    ['notebook', { view: 'notebooks', id: nb.id, page: nb.first_page_id }], ['integrations', { view: 'integrations' }], ['settings', { view: 'settings' }]];
+  for (const mode of ['light', 'dark']) {
+    if (mode === 'dark') {
+      await page.getByTitle('Toggle theme').click();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    }
+    for (const [name, route] of routes) {
+      await go(route);
+      await page.waitForTimeout(900);
+      await page.screenshot({ path: test.info().outputPath(`${mode}-${name}.png`) });
+    }
+  }
+});
