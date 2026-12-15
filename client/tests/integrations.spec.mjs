@@ -274,7 +274,18 @@ test('screen pictures for design review', async ({ page, request }) => {
     for (const [name, route] of routes) {
       await go(route);
       await page.waitForTimeout(900);
-      await page.screenshot({ path: test.info().outputPath(`${mode}-${name}.png`) });
+      const shot = await page.screenshot({ path: test.info().outputPath(`${mode}-${name}.png`) });
+      // A half-size copy in the job log, for reviewers who can read logs but not download artifacts
+      const small = await page.evaluate(async (src) => {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width / 2; canvas.height = img.height / 2;
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/jpeg', 0.7).split(',')[1];
+      }, `data:image/png;base64,${shot.toString('base64')}`);
+      for (let i = 0; i < small.length; i += 8000) console.log(`AGRAM-SHOT ${mode}-${name} ${i / 8000} ${small.slice(i, i + 8000)}`);
     }
   }
 });
