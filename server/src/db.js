@@ -357,6 +357,13 @@ function initTeamSchema(d) {
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
   );
   CREATE INDEX IF NOT EXISTS idx_nb_versions ON notebook_page_versions(page_id, id);
+  -- Links between pages ([[page]] in the writing), for the "Linked from" list under a page
+  CREATE TABLE IF NOT EXISTS notebook_page_links (
+    from_id INTEGER NOT NULL REFERENCES notebook_pages(id) ON DELETE CASCADE,
+    to_id INTEGER NOT NULL REFERENCES notebook_pages(id) ON DELETE CASCADE,
+    PRIMARY KEY (from_id, to_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_nb_links_to ON notebook_page_links(to_id);
   CREATE TABLE IF NOT EXISTS notebook_favourites (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     page_id INTEGER NOT NULL REFERENCES notebook_pages(id) ON DELETE CASCADE,
@@ -468,6 +475,11 @@ function initTeamSchema(d) {
   CREATE INDEX IF NOT EXISTS idx_audit_at ON audit_log(at)`);
   // Locked (end-to-end encrypted) notebook pages; India: work week and holidays per team
   addColumn('notebook_pages', 'locked', 'locked TEXT');
+  // Notebook databases: a database page keeps its schema; its rows are pages with property values
+  addColumn('notebook_pages', 'kind', "kind TEXT NOT NULL DEFAULT 'page'");
+  addColumn('notebook_pages', 'db_schema', 'db_schema TEXT');
+  addColumn('notebook_pages', 'row_of', 'row_of INTEGER');
+  addColumn('notebook_pages', 'props', "props TEXT NOT NULL DEFAULT '{}'");
   // Reminders before a task's deadline: which ones are on (minutes before: 240, 60, 30, 5) and which were sent.
   // Sent ones are kept per deadline, so moving the deadline brings its reminders back.
   addColumn('tasks', 'due_reminders', "due_reminders TEXT NOT NULL DEFAULT '[]'");

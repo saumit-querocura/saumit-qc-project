@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const PORT = 5800 + Math.floor(Math.random() * 300);
+// Node's fetch refuses port 6000 (X11), so stay below it
+const PORT = 5800 + Math.floor(Math.random() * 200);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xf-site-'));
 const client = path.join(dir, 'client');
 let server;

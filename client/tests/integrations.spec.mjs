@@ -209,4 +209,85 @@ test('a pressed button answers with a ring of light, and panels glow where the p
   await expect(btn).not.toHaveAttribute('data-press', /.*/);
   await page.mouse.move(2, 2);
   await page.mouse.up();
+  // The premium finish: paper grain behind the pages, and panels resting with depth and a light top edge
+  await expect(page.locator('.app.workspace-shell')).toHaveCSS('background-image', /svg/);
+  await expect(page.locator('.workspace-shell .main .panel').first()).toHaveCSS('box-shadow', /inset/);
+  // Once the page is scrolled, its top bar lifts off with a shadow
+  const content = page.locator('.workspace-shell .main .view-enter > .content');
+  const topbar = page.locator('.workspace-shell .main > .topbar');
+  const resting = await topbar.evaluate((el) => getComputedStyle(el).boxShadow);
+  await content.evaluate((el) => { el.scrollTop = 200; });
+  await expect(content).toHaveAttribute('data-scrolled', '');
+  await expect.poll(() => topbar.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe(resting);
+});
+
+test('a notebook page is a sheet of paper with room to write, and the paragraph being written is marked', async ({ page, request }) => {
+  const { token, team } = await signIn(page, request);
+  const headers = { Authorization: 'Bearer ' + token, 'X-Team': String(team.id) };
+  const text = (t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] });
+  const nb = await request.post(base + '/api/notebooks', { headers, data: {
+    title: 'Field notes', visibility: 'team',
+    first_page: { title: 'Site visit', content: { type: 'doc', content: [text('The first paragraph.'), text('The second paragraph.')] } },
+  } });
+  expect(nb.status()).toBe(201);
+  const notebook = await nb.json();
+  await page.goto(base + '/app');
+  await expect(page.getByRole('heading', { name: 'Bring your AI into Agram' })).toBeVisible();
+  await page.evaluate((route) => window.__setRoute(route), { view: 'notebooks', id: notebook.id, page: notebook.first_page_id });
+  const sheet = page.locator('.notebook-desk .nb-page-view');
+  await expect(page.locator('.tiptap')).toContainText('The second paragraph.');
+  await expect(sheet).toHaveCSS('background-image', /svg/);
+  await expect(sheet).toHaveCSS('box-shadow', /5px 6px 0px -1px/);
+  expect(parseFloat(await page.locator('.nb-prose').evaluate((el) => getComputedStyle(el).lineHeight))).toBeGreaterThan(29);
+  await page.locator('.nb-prose p', { hasText: 'The second paragraph.' }).click();
+  await expect(page.locator('.nb-prose > p.has-focus')).toHaveText('The second paragraph.');
+});
+
+// Pictures of the main screens in light and dark, kept with the test results so the look can be reviewed
+test('screen pictures for design review', async ({ page, request }) => {
+  test.setTimeout(90_000);
+  const { token, team } = await signIn(page, request);
+  const headers = { Authorization: 'Bearer ' + token, 'X-Team': String(team.id) };
+  for (const title of ['Print the launch flyers', 'Book the venue for Friday', 'Send the press kit to Meera', 'Review the onboarding copy']) {
+    expect((await request.post(base + '/api/tasks', { headers, data: { title } })).status()).toBe(201);
+  }
+  const text = (t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] });
+  const nb = await (await request.post(base + '/api/notebooks', { headers, data: {
+    title: 'Field notes', visibility: 'team',
+    first_page: { title: 'Site visit', content: { type: 'doc', content: [
+      { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'What we saw' }] },
+      text('The hall is bright in the morning and quiet after four. The stage needs a second power line.'),
+      text('Parking fits about sixty cars. The caterer can use the side kitchen.'),
+    ] } },
+  } })).json();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(base + '/app');
+  await expect(page.getByRole('heading', { name: 'Bring your AI into Agram' })).toBeVisible();
+  const go = (route) => page.evaluate((r) => window.__setRoute(r), route);
+  const routes = [['home', { view: 'home' }], ['board', { view: 'all' }], ['messages', { view: 'messages' }],
+    ['notebook', { view: 'notebooks', id: nb.id, page: nb.first_page_id }], ['integrations', { view: 'integrations' }], ['settings', { view: 'settings' }]];
+  for (const mode of ['light', 'dark']) {
+    if (mode === 'dark') {
+      await page.getByTitle('Toggle theme').click();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    }
+    for (const [name, route] of routes) {
+      await go(route);
+      await page.waitForTimeout(900);
+      const shot = await page.screenshot({ path: test.info().outputPath(`${mode}-${name}.png`) });
+      // A half-size copy in the job log, for reviewers who can read logs but not download artifacts
+      const small = await page.evaluate(async (src) => {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width / 2; canvas.height = img.height / 2;
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/jpeg', 0.7).split(',')[1];
+      }, `data:image/png;base64,${shot.toString('base64')}`);
+      for (let i = 0; i < small.length; i += 8000) console.log(`AGRAM-SHOT ${mode}-${name} ${i / 8000} ${small.slice(i, i + 8000)}`);
+      if (mode === 'light' && name === 'board') await expect(page.locator('.board .column-empty').first()).toHaveCSS('border-top-style', 'dashed');
+      if (mode === 'light' && name === 'notebook' && await page.locator('.page-tip').count()) await expect(page.locator('.page-tip')).toHaveCSS('margin-top', '18px');
+    }
+  }
 });
