@@ -138,5 +138,67 @@ html .workspace-shell .notebook-library .notebook-volume {
 @media (forced-colors:active) {
   .notebook-filters button[aria-pressed="true"],.notebook-desk .notebook-writing-toggle[aria-pressed="true"] { border:1px solid Highlight; }
 }
+
+/* ---- Paper -------------------------------------------------------------------------------------------------------
+   A notebook page is a sheet of good paper on a desk: warm off-white with a faint fibre texture, a soft shadow and two
+   more sheets peeking out underneath. The writing gets more room: wider margins, a taller line and a calmer rhythm. */
+.notebook-desk {
+  --paper-fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55 .9' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .28 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+}
+:root:not([data-theme="dark"]):not([data-contrast]) .notebook-desk {
+  --note-paper: color-mix(in srgb, #fffcf4 72%, var(--surface));
+  --note-matte: color-mix(in srgb, #ece6da 55%, var(--bg));
+}
+:root[data-theme="dark"]:not([data-contrast]) .notebook-desk {
+  --note-paper: color-mix(in srgb, #24221e 70%, var(--surface));
+  --note-matte: color-mix(in srgb, #12110f 60%, var(--bg));
+}
+:root:not([data-contrast]) .notebook-desk .nb-page-view {
+  background-color: var(--note-paper);
+  background-image: var(--paper-fibre), linear-gradient(180deg, rgb(255 255 255 / .35), transparent 220px);
+  background-size: 240px 240px, auto;
+}
+:root[data-theme="dark"]:not([data-contrast]) .notebook-desk .nb-page-view { background-image: var(--paper-fibre), none; }
+
+@media (min-width: 861px) {
+  :root:not([data-contrast]) .notebook-desk .nb-main { padding: 34px 28px 64px; }
+  :root:not([data-contrast]) .notebook-desk .nb-page-view {
+    min-height: calc(100% - 20px); border: 1px solid color-mix(in srgb, var(--note-rule) 70%, transparent); border-radius: 3px;
+    box-shadow:
+      0 1px 1px rgb(60 45 20 / .05), 0 3px 8px -2px rgb(60 45 20 / .07), 0 28px 60px -28px rgb(60 45 20 / .32),
+      5px 6px 0 -1px var(--note-paper), 5px 6px 0 0 color-mix(in srgb, var(--note-rule) 75%, transparent),
+      10px 12px 0 -2px var(--note-paper), 10px 12px 0 -1px color-mix(in srgb, var(--note-rule) 55%, transparent);
+  }
+  :root[data-theme="dark"]:not([data-contrast]) .notebook-desk .nb-page-view {
+    box-shadow: 0 2px 6px rgb(0 0 0 / .4), 0 30px 70px -30px rgb(0 0 0 / .8),
+      5px 6px 0 -1px var(--note-paper), 5px 6px 0 0 rgb(255 255 255 / .06),
+      10px 12px 0 -2px var(--note-paper), 10px 12px 0 -1px rgb(255 255 255 / .04);
+  }
+  .notebook-desk .nb-page-view .nb-page-top { border-radius: 3px 3px 0 0; }
+  .notebook-desk .nb-page-inner { padding-inline: clamp(28px, 6vw, 84px); }
+  .notebook-desk .nb-head { margin-block: 34px 18px; padding-block-end: 14px; }
+}
+
+/* Room to breathe: a taller line, wider gaps between paragraphs and more air around headings and lists */
+.notebook-desk .nb-prose { font-size: calc(16.5px * var(--fs, 1)); line-height: 1.8; padding-block: 6px 40px; hyphens: auto; text-wrap: pretty; }
+.notebook-desk .nb-prose > * + * { margin-top: .7em; }
+.notebook-desk .nb-prose > p + p { margin-top: .95em; }
+.notebook-desk .nb-prose :is(h1, h2, h3) { margin: 1.5em 0 .35em; text-wrap: balance; }
+.notebook-desk .nb-prose > :is(h1, h2, h3):first-child { margin-top: .2em; }
+.notebook-desk .nb-prose :is(ul, ol) { margin: .45em 0; }
+.notebook-desk .nb-prose li + li { margin-top: .3em; }
+.notebook-desk .nb-prose blockquote { margin: 1em 0; padding: 4px 0 4px 20px; }
+.notebook-desk .nb-prose hr { margin: 2em 0; }
+.notebook-desk .nb-prose ::selection { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+
+/* Writing mode: the paragraph being written stays bright and the rest of the page steps back */
+.notebook-writing .nb-prose > * { transition: opacity 320ms var(--ease-out, ease-out); }
+.notebook-writing .nb-prose.ProseMirror-focused:has(> .has-focus) > :not(.has-focus) { opacity: .42; }
+:root[data-reduce-motion] .notebook-writing .nb-prose > * { transition: none; }
+
+@media (forced-colors: active) {
+  .notebook-desk .nb-page-view { background-image: none; box-shadow: none; }
+  .notebook-writing .nb-prose > * { opacity: 1; }
+}
 .nb-crumb-link { border:0; background:none; color:inherit; font:inherit; padding:0 2px; cursor:pointer; text-decoration:underline; text-decoration-color:color-mix(in srgb, currentColor 35%, transparent); }
 .nb-crumb-link:hover { color:var(--text); }
