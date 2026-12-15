@@ -27,7 +27,8 @@
   }
 
   /* Panels and cards rest on the page with real depth and a thin highlight along the top edge */
-  :root:not([data-contrast]) .workspace-shell .main :is(.panel, .soft-panel, .settings-group-body > .panel, .list-panel) {
+  /* Written strongly enough to sit above the softer card shadow in workspace-soft.css, which loads later */
+  :root:not([data-contrast]) .app.workspace-shell .main :is(.panel, .soft-panel, .settings-group-body > .panel, .list-panel):not(.stat-tile):not(.luxe-flat) {
     border-color: var(--luxe-rule);
     box-shadow: var(--luxe-sheen), var(--luxe-lift);
   }
