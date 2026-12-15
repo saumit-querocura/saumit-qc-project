@@ -4,7 +4,6 @@ import { db, now, tx, localDay, inTeam, currentTeamId, teamsDue, setTeamNext, NE
 import { broadcast } from '../realtime.js';
 import { hydrate, notify, getTask, setAssignees, setLabels, logActivity } from '../services.js';
 import { requireRole } from '../auth.js';
-import { canSeeTask, visibleSql, visibilityIssue } from '../task-access.js';
 
 const r = Router();
 const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
@@ -26,7 +25,7 @@ function rollOver(userId, day) {
 
 function dayList(userId, day) {
   const rows = db.prepare('SELECT task_id, position, carried FROM my_day WHERE user_id = ? AND day = ? ORDER BY position').all(userId, day);
-  const tasks = Object.fromEntries(hydrate(rows.length ? db.prepare(`SELECT * FROM tasks t WHERE id IN (${rows.map(() => '?').join(',')}) AND ${visibleSql('t', userId)}`).all(...rows.map((x) => x.task_id)) : []).map((t) => [t.id, t]));
+  const tasks = Object.fromEntries(hydrate(rows.length ? db.prepare(`SELECT * FROM tasks WHERE id IN (${rows.map(() => '?').join(',')})`).all(...rows.map((x) => x.task_id)) : []).map((t) => [t.id, t]));
   return rows.filter((x) => tasks[x.task_id]).map((x) => ({ task_id: x.task_id, position: x.position, carried: !!x.carried }));
 }
 
@@ -39,7 +38,7 @@ r.get('/my-day', (req, res) => {
 
 r.post('/my-day', (req, res) => {
   const { day, task_id } = req.body || {};
-  if (!isDay(day) || !getTask(Number(task_id)) || !canSeeTask(Number(task_id), req.user.id)) return bad(res, 'A valid day and task are required');
+  if (!isDay(day) || !getTask(Number(task_id))) return bad(res, 'A valid day and task are required');
   const pos = db.prepare('SELECT COALESCE(MAX(position), 0) + 1024 p FROM my_day WHERE user_id = ? AND day = ?').get(req.user.id, day).p;
   db.prepare('INSERT OR IGNORE INTO my_day (user_id, task_id, day, position) VALUES (?, ?, ?, ?)').run(req.user.id, Number(task_id), day, pos);
   res.status(201).json({ day, items: dayList(req.user.id, day) });
@@ -62,13 +61,13 @@ r.delete('/my-day/:taskId', (req, res) => {
 
 // ---- Reminders --------------------------------------------------------------
 r.get('/reminders', (req, res) => {
-  res.json(db.prepare(`SELECT r.*, t.title task_title FROM reminders r JOIN tasks t ON t.id = r.task_id WHERE r.user_id = ? AND r.sent_at IS NULL AND ${visibleSql('t', req.user.id)} ORDER BY r.remind_at`).all(req.user.id));
+  res.json(db.prepare(`SELECT r.*, t.title task_title FROM reminders r JOIN tasks t ON t.id = r.task_id WHERE r.user_id = ? AND r.sent_at IS NULL ORDER BY r.remind_at`).all(req.user.id));
 });
 
 r.post('/reminders', (req, res) => {
   const { task_id, remind_at, note } = req.body || {};
   const when = new Date(remind_at);
-  if (!canSeeTask(Number(task_id), req.user.id)) return bad(res, 'Task not found', 404);
+  if (!getTask(Number(task_id))) return bad(res, 'Task not found', 404);
   if (Number.isNaN(when.getTime())) return bad(res, 'Pick a valid date and time');
   if (when.getTime() < Date.now() - 60e3) return bad(res, 'Pick a time in the future');
   remindersChanged(currentTeamId());
@@ -180,12 +179,12 @@ r.post('/templates', (req, res) => {
   let d = {};
   if (from_task_id) {
     const t = getTask(Number(from_task_id));
-    if (!t || !canSeeTask(t, req.user.id)) return bad(res, 'Task not found', 404);
+    if (!t) return bad(res, 'Task not found', 404);
     d = {
       title: t.title, description: t.description, priority: t.priority, project_id: t.project_id, estimate_hours: t.estimate_hours,
       label_ids: t.label_ids, recurrence: t.recurrence,
       checklist: db.prepare('SELECT text FROM checklist_items WHERE task_id = ? ORDER BY position, id').all(t.id).map((c) => c.text),
-      subtasks: db.prepare(`SELECT title FROM tasks t WHERE parent_id = ? AND ${visibleSql('t', req.user.id)} ORDER BY position, id`).all(t.id).map((x) => x.title),
+      subtasks: db.prepare('SELECT title FROM tasks WHERE parent_id = ? ORDER BY position, id').all(t.id).map((x) => x.title),
     };
   } else {
     d = Object.fromEntries(Object.entries(data || {}).filter(([k]) => TEMPLATE_FIELDS.includes(k)));
@@ -210,9 +209,6 @@ r.delete('/templates/:id', (req, res) => {
 r.post('/templates/:id/use', (req, res) => {
   const o = req.body || {};
   if ('assignee_ids' in o && !Array.isArray(o.assignee_ids)) return bad(res, 'Choose a list of assignees');
-  const visibility = o.visibility || 'team';
-  const visErr = visibilityIssue(visibility, { task: null, user: req.user, assigneeIds: o.assignee_ids || [] });
-  if (visErr) return bad(res, visErr);
   const clientKey = o.client_key ? String(o.client_key).slice(0, 80) : null;
   if (clientKey) {
     const existing = db.prepare('SELECT id, creator_id FROM tasks WHERE client_key = ?').get(clientKey);
@@ -228,12 +224,12 @@ r.post('/templates/:id/use', (req, res) => {
   const due = o.due_date || (Number.isInteger(d.due_in_days) ? localDay(d.due_in_days) : null);
   const id = tx(() => {
     const pos = db.prepare("SELECT COALESCE(MAX(position), 0) + 1024 p FROM tasks WHERE status = 'todo'").get().p;
-    const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, creator_id, due_date, estimate_hours, recurrence, position, client_key, visibility)
-      VALUES (?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(title, d.description || '', d.priority || 'medium', o.project_id ?? d.project_id ?? null, req.user.id, due, d.estimate_hours ?? null, d.recurrence || null, pos, clientKey, visibility);
+    const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, creator_id, due_date, estimate_hours, recurrence, position, client_key)
+      VALUES (?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?)`).run(title, d.description || '', d.priority || 'medium', o.project_id ?? d.project_id ?? null, req.user.id, due, d.estimate_hours ?? null, d.recurrence || null, pos, clientKey);
     const id = Number(info.lastInsertRowid);
     setLabels(id, d.label_ids || []);
     (d.checklist || []).forEach((text, i) => db.prepare('INSERT INTO checklist_items (task_id, text, position) VALUES (?, ?, ?)').run(id, text, i));
-    (d.subtasks || []).forEach((st, i) => db.prepare('INSERT INTO tasks (title, parent_id, project_id, status, priority, creator_id, position, visibility) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(st, id, o.project_id ?? d.project_id ?? null, 'todo', 'medium', req.user.id, i, visibility));
+    (d.subtasks || []).forEach((st, i) => db.prepare('INSERT INTO tasks (title, parent_id, project_id, status, priority, creator_id, position) VALUES (?, ?, ?, ?, ?, ?, ?)').run(st, id, o.project_id ?? d.project_id ?? null, 'todo', 'medium', req.user.id, i));
     const { added } = setAssignees(id, o.assignee_ids || [], req.user.id);
     logActivity(id, req.user.id, 'created', { title, template: tpl.name });
     if (added.length) notify(added, { actorId: req.user.id, taskId: id, type: 'assigned', message: `${req.user.name} assigned you “${title}”` });

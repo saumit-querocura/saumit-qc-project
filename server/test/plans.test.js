@@ -110,9 +110,7 @@ test('scoped plans do not grant membership or leak or retroactively award Journe
   await req('POST', `/templates/${template.id}/use`, member.token, a, { assignee_ids: [lead.user.id] }, 403);
   const imported = await req('POST', '/import', owner.token, a, { rows: [{ title: 'Import keeps work', assignee: 'lead@example.test' }] }, 201);
   assert.equal(imported.created, 1);
-  // Admins may hand work to managers and other admins; members still can't (above).
-  assert.deepEqual(imported.skipped, []);
-  await task(owner, a, { title: 'Admin delegates to lead', assignee_ids: [lead.user.id] });
+  assert.match(imported.skipped[0].reason, /Restricted assignee/);
 
   const starting = await task(member, a, { title: 'Focus spans a switch' });
   await req('POST', `/tasks/${starting.id}/timer/start`, member.token, a, {});

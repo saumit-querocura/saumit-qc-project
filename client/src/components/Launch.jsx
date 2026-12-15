@@ -16,18 +16,6 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
-  '2.29.0': [
-    ['book', 'Notebook databases: keep projects, bugs, reading lists, meetings or contacts as pages with properties, and see them as a table, board, list, gallery or calendar. Each view keeps its own filters, sorting and grouping'],
-    ['edit', 'Write like a wiki: type [[ to link another page and see which pages link back, fold text away in toggles, put blocks in columns, add a table of contents, and drag any block to move it'],
-    ['search', 'Search everything with filters: messages and thread replies, tasks, notebook pages, files and people, narrowed by who, where, when and status. Type from:ravi or is:open as shortcuts'],
-    ['bolt', 'Workflows: let Agram do routine steps for you. Pick what starts it (a task is done, someone posts, a form is filled in, every weekday at 9:30) and what happens next. It reads back in plain words and shows an example run before you turn it on'],
-    ['sparkle', 'Connect your AI assistant: Claude, ChatGPT, Cursor and others can now find your work, plan your day, update tasks, catch up on chats and write notebook pages for you. Set it up in Settings → Integrations & AI'],
-    ['calendar', 'See your Agram deadlines and events in Google Calendar, Outlook or Apple Calendar with a private calendar link'],
-    ['chat', 'Get alerts, GitHub activity and messages from other apps in your chats, and send Agram events to Zapier, Make or n8n'],
-    ['bolt', 'Type / in any chat to make tasks, reminders, polls and events, see what will happen before you send, and tick things off right on the card. Admins can add commands from their own tools. Commands work in thread replies too'],
-    ['team', 'Shared chats: talk with another organisation, clients or guests in one chat, with each side clearly marked and your own rules for who can join. They show in your Messages list too, and you can see when someone from the other side is typing'],
-    ['book', 'Notebooks on phones: the page list now fills the screen and scrolls all the way to your last page'],
-  ],
   '2.28.0': [
     ['sparkle', 'Agram now speaks 22 languages: Assamese, Bengali, Gujarati, Hindi, Kannada, Marathi, Malayalam, Manipuri, Odia, Sikkimese, Tamil and Telugu, plus Spanish, French, German, Greek, Italian, Portuguese, Indonesian, Filipino and Vietnamese. Pick yours in Settings. Manipuri and Sikkimese cover the main screens for now'],
     ['checklist', 'Voice typing listens in more of those languages, and dates follow the language you choose'],

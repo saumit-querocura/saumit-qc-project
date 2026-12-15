@@ -4,7 +4,6 @@
 
 User-agent: *
 Allow: /
-Allow: /api/v1/openapi.json
 Disallow: /api/
 Disallow: /app
 
@@ -30,7 +29,6 @@ User-agent: MistralAI-User
 User-agent: cohere-ai
 User-agent: CCBot
 Allow: /
-Allow: /api/v1/openapi.json
 Disallow: /api/
 Disallow: /app
 

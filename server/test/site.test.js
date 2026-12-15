@@ -7,8 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-// Node's fetch refuses port 6000 (X11), so stay below it
-const PORT = 5800 + Math.floor(Math.random() * 200);
+const PORT = 5800 + Math.floor(Math.random() * 300);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xf-site-'));
 const client = path.join(dir, 'client');
 let server;
@@ -27,8 +26,6 @@ before(async () => {
   fs.writeFileSync(path.join(client, 'blog', 'sample.html'), '<title>ARTICLE</title>');
   fs.writeFileSync(path.join(client, 'sitemap.xml'), '<urlset><url><loc>https://agram.work/blog.html</loc></url></urlset>');
   fs.writeFileSync(path.join(client, 'assets', 'a.js'), 'x');
-  fs.mkdirSync(path.join(client, 'site'), { recursive: true });
-  fs.writeFileSync(path.join(client, 'site', 'site.css'), 'body{}');
   server = spawn(process.execPath, ['--no-warnings', 'src/index.js'], { env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: path.join(dir, 'data'), QC_CLIENT_DIR: client, QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_PUBLIC_URL: 'https://agram.example.in', QC_VERIFY_EMAIL: 'off' }, stdio: 'ignore' });
   for (let i = 0; i < 60; i++) { try { if ((await get('/api/health')).status === 200) return; } catch { /* starting */ } await new Promise((r) => setTimeout(r, 100)); }
   throw new Error('server did not start');
@@ -105,17 +102,4 @@ test('built files keep long caching; the API is untouched', async () => {
   const api = await get('/api/nope');
   assert.equal(api.status, 401);
   assert.doesNotMatch(api.body, /APP|SITE/);
-});
-
-test('website pages without ".html" lead to the real page, and versioned site styles can be kept a day', async () => {
-  for (const p of ['/blog', '/blog/']) {
-    const r = await get(p);
-    assert.equal(r.status, 301, p);
-    assert.equal(r.headers.location, '/blog.html', p);
-  }
-  assert.equal((await get('/blog/?ref=x')).headers.location, '/blog.html?ref=x');
-  // No pricing page in this build, so the address is left to the app as before
-  assert.match((await get('/pricing')).body, /APP/);
-  assert.equal((await get('/site/site.css?v=abc')).headers['cache-control'], 'public, max-age=86400');
-  assert.equal((await get('/site/site.css')).headers['cache-control'], 'no-cache');
 });

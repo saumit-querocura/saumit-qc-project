@@ -143,7 +143,7 @@ export function setWorkspacePlanByUid(uid, plan) {
 
 export class DelegationPolicyError extends Error {
   constructor() {
-    super('You can assign tasks only to active members of this workspace. Only admins can assign tasks to admins and managers');
+    super('You can delegate only to active members of this workspace who are not admins or managers');
     this.name = 'DelegationPolicyError';
   }
 }
@@ -154,12 +154,7 @@ export function allowedDelegates(userIds, actorId, existing = []) {
   if (currentTeam()?.kind === 'personal') return next.filter(id => id === actorId);
   const plan = workspacePlan().plan;
   if (!plan) return next;
-  // Admins can hand work to anyone active here, other admins included. Everyone else hands work
-  // to members, so nobody can fill an admin's or a manager's list without them asking.
-  const actorIsAdmin = db.prepare("SELECT 1 FROM users WHERE id = ? AND active = 1 AND role = 'admin'").get(actorId);
-  const local = actorIsAdmin
-    ? db.prepare('SELECT 1 FROM users WHERE id = ? AND active = 1')
-    : db.prepare("SELECT 1 FROM users WHERE id = ? AND active = 1 AND role = 'member'");
+  const local = db.prepare("SELECT 1 FROM users WHERE id = ? AND active = 1 AND role = 'member'");
   const member = accounts.prepare('SELECT 1 FROM memberships WHERE team_id = ? AND user_id = ?');
   const teamId = currentTeamId();
   return next.filter(id => id === actorId || existing.includes(id) || (

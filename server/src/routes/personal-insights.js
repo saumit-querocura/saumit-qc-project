@@ -3,15 +3,12 @@ import { currentTeam, db, teamTimeZone, tzOffsetMinutes, zonedTime } from '../db
 import { personalPlan } from '../plans.js';
 import { taskRisk } from '../risk.js';
 import { progressOf } from '../services.js';
-import { visibleSql } from '../task-access.js';
 
 const r = Router();
 const DAY = 86400000;
 const maxPreview = 5;
-const topLevelBase = `t.parent_id IS NULL AND t.archived_at IS NULL
+const topLevel = `t.parent_id IS NULL AND t.archived_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM projects p WHERE p.id = t.project_id AND p.archived = 1)`;
-/** Live top-level work this person can see (private tasks of others are left out). */
-const topLevelFor = (userId) => `${topLevelBase} AND ${visibleSql('t', userId)}`;
 
 const dateValue = (value) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
@@ -29,8 +26,7 @@ function keepPreview(rows, row, order) {
   if (rows.length > maxPreview) rows.pop();
 }
 
-function scheduleRisk(asOf, timezone, userId) {
-  const topLevel = topLevelFor(userId);
+function scheduleRisk(asOf, timezone) {
   const counts = { open: 0, overdue: 0, at_risk: 0, watch: 0, on_track: 0,
     needs_dates: 0, missing_due_date: 0, missing_estimate: 0, invalid_schedule: 0, with_gaps: 0 };
   const overdue = [], atRisk = [], gaps = [];
@@ -102,7 +98,6 @@ function scheduleRisk(asOf, timezone, userId) {
 }
 
 r.get('/', (req, res) => {
-  const topLevel = topLevelFor(req.user.id);
   res.set('Cache-Control', 'private, no-store');
   const space = currentTeam();
   // A Personal entitlement does not authorize reads from team data.
@@ -154,7 +149,7 @@ r.get('/', (req, res) => {
     completed, overdue: open.overdue, due_next_7: open.due_next_7,
     tracked_seconds: Math.round(time.seconds), logged_sessions: time.sessions,
     overdue_tasks: preview(true), upcoming_tasks: preview(false),
-    schedule_risk: scheduleRisk(+asOf, tz, req.user.id),
+    schedule_risk: scheduleRisk(+asOf, tz),
   });
 });
 

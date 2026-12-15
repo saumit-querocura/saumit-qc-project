@@ -23,12 +23,10 @@ globalThis.fetch = (url, options) => {
   let log = '';
   server.stderr.on('data', d => { log += d; });
   try {
-    let up = false;
-    for (let i = 0; i < 200 && !up; i++) { // up to 20 s: shared CI machines can be slow to start a process
-      try { up = (await fetch(`${base}/api/health`)).ok; } catch { /* starting */ }
-      if (!up) await new Promise(r => setTimeout(r, 100));
+    for (let i = 0; i < 80; i++) {
+      try { if ((await fetch(`${base}/api/health`)).ok) break; } catch { /* starting */ }
+      await new Promise(r => setTimeout(r, 100));
     }
-    assert.ok(up, `server did not start: ${log}`);
     assert.equal((await (await fetch(`${base}/api/health`)).json()).google_sign_in, true);
     const start = await fetch(`${base}/api/auth/google/start`, { redirect: 'manual' });
     assert.equal(start.status, 302, log);

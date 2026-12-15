@@ -1,9 +1,7 @@
 import FoldlingFamily, { FoldlingChat, FoldlingNook } from '../components/FoldlingFamily.jsx';
 import SmartCapture from '../components/SmartCapture.jsx';
 import HomeToday from '../components/HomeToday.jsx';
-import { IntegrationsPromo } from '../components/Integrations.jsx';
 import './home-sunset.css';
-import './home-polish.css';
 import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DEFAULT_LOGO, logoOf } from '../brand.js';
@@ -271,7 +269,6 @@ export default function Home({ onQuickAdd, onEvent, foldlingsSuspended, theme })
         </div>
 
         <aside className="home-side">
-          <IntegrationsPromo />
           <HomeToday today={today} tasks={mine} />
           <section className="soft-panel home-activity" aria-labelledby="home-activity-title">
             <header className="soft-h"><h2 id="home-activity-title">Activity</h2></header>

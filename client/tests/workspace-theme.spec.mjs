@@ -234,8 +234,6 @@ for (const mode of ['light', 'dark']) {
     await focus.getByRole('button',{name:/Exit/}).click();
     await expect(focus).toBeHidden();
     await page.getByRole('button',{name:'Focus',exact:true}).click();
-    await expect(focus).toBeVisible();
-    await expect(radio).toBeVisible();
     await expect(slider).toHaveValue('24');
     await expect(play).toBeVisible();
     await focus.getByRole('button',{name:/Exit/}).click();

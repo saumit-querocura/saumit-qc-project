@@ -75,9 +75,6 @@ body:not(.cinema) main, body:not(.cinema) .legal { padding-top: 4.5rem; }
 .cine-in { position: relative; text-align: center; display: grid; justify-items: center; }
 .cine-kicker { display: inline-flex; align-items: center; gap: .75rem; margin: 0 0 1.4rem; color: #f1e7d6; font: 700 .76rem/1 var(--font); letter-spacing: .28em; text-transform: uppercase; }
 .cine-rule { width: 2.4rem; height: 1px; background: var(--sun); }
-/* The kicker sits inside the h1 so the heading names what Agram is; it keeps its own small look */
-.cine-hero h1 .cine-kicker { display: flex; flex-wrap: wrap; max-width: none; letter-spacing: .28em; line-height: 1.4; text-shadow: none; text-wrap: wrap; }
-.cine-hero h1 .cine-title { display: block; }
 .cine-hero h1 { margin: 0; color: #fbf7f0; font-size: clamp(3.2rem, 9.2vw, 8.6rem); line-height: .92; letter-spacing: -.06em; text-wrap: balance; max-width: 13ch; text-shadow: 0 2px 40px rgba(0, 0, 0, .25); }
 .cine-hero h1 em { display: inline-block; font-style: normal; background: linear-gradient(100deg, #ff4a3d, #ff9a2e 28%, #ffd84d 52%, #59de8f 76%, #ff9a2e 100%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: sweep-text 9s linear infinite; padding-bottom: .06em; }
 @keyframes sweep-text { to { background-position: -200% 0; } }

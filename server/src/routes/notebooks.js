@@ -6,7 +6,6 @@ import { sendToUserInTeam } from '../realtime.js';
 import { notify } from '../services.js';
 import { workspacePlan } from '../plans.js';
 import { saveUpload, upload, filePath } from './collab.js';
-import { cleanSchema, cleanProps, defaultSchema, propsText } from '../notebook-databases.js';
 
 const r = Router();
 const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
@@ -87,11 +86,8 @@ function nbOut(nb, userId, user) {
   const recent = db.prepare('SELECT id, title, icon FROM notebook_pages WHERE notebook_id = ? ORDER BY updated_at DESC LIMIT 3').all(nb.id);
   return { ...nb, members: membersOf(nb.id), access: notebookAccess(nb, userId, user), page_count: stats.n, last_edit: stats.last || nb.updated_at, recent };
 }
-const pageMeta = (p) => ({ id: p.id, notebook_id: p.notebook_id, parent_id: p.parent_id, title: p.title, icon: p.icon, position: p.position, updated_at: p.updated_at, updated_by: p.updated_by, created_by: p.created_by, words: p.text ? p.text.split(/\s+/).filter(Boolean).length : 0, locked: !!p.locked, kind: p.kind || 'page', row_of: p.row_of || null });
-const schemaOf = (p) => (p?.db_schema ? JSON.parse(p.db_schema) : null);
-const rowOut = (p) => ({ id: p.id, title: p.title, icon: p.icon, position: p.position, props: JSON.parse(p.props || '{}'), created_at: p.created_at, updated_at: p.updated_at, created_by: p.created_by, updated_by: p.updated_by, words: p.text ? p.text.split(/\s+/).filter(Boolean).length : 0 });
-const rowsOf = (dbId) => db.prepare('SELECT * FROM notebook_pages WHERE row_of = ? ORDER BY position, id').all(dbId).map(rowOut);
-const pageOut = (p, userId) => ({ ...pageMeta(p), props: JSON.parse(p.props || '{}'), ...(p.kind === 'database' ? { schema: schemaOf(p) } : {}), cover: p.cover, content: JSON.parse(p.content), lock: p.locked ? JSON.parse(p.locked) : null, version: p.version, created_at: p.created_at, favourite: !!db.prepare('SELECT 1 FROM notebook_favourites WHERE user_id = ? AND page_id = ?').get(userId, p.id) });
+const pageMeta = (p) => ({ id: p.id, notebook_id: p.notebook_id, parent_id: p.parent_id, title: p.title, icon: p.icon, position: p.position, updated_at: p.updated_at, updated_by: p.updated_by, created_by: p.created_by, words: p.text ? p.text.split(/\s+/).filter(Boolean).length : 0, locked: !!p.locked });
+const pageOut = (p, userId) => ({ ...pageMeta(p), cover: p.cover, content: JSON.parse(p.content), lock: p.locked ? JSON.parse(p.locked) : null, version: p.version, created_at: p.created_at, favourite: !!db.prepare('SELECT 1 FROM notebook_favourites WHERE user_id = ? AND page_id = ?').get(userId, p.id) });
 
 function setMembers(nbId, list, ownerId) {
   db.prepare('DELETE FROM notebook_members WHERE notebook_id = ?').run(nbId);
@@ -140,19 +136,6 @@ function validDoc(content) {
   const s = JSON.stringify(tidyNode(JSON.parse(JSON.stringify(content))));
   return s.length > MAX_CONTENT ? null : s;
 }
-
-/** Remember which pages a page links to ([[page]] links), for backlinks. Links stay inside one notebook. */
-function saveLinks(pageId, notebookId, doc) {
-  const ids = new Set();
-  const walk = (n) => { if (!n || typeof n !== 'object') return; if (n.type === 'pageLink' && Number(n.attrs?.id)) ids.add(Number(n.attrs.id)); (n.content || []).forEach(walk); };
-  try { walk(typeof doc === 'string' ? JSON.parse(doc) : doc); } catch { /* not a document */ }
-  ids.delete(pageId);
-  db.prepare('DELETE FROM notebook_page_links WHERE from_id = ?').run(pageId);
-  const add = db.prepare('INSERT OR IGNORE INTO notebook_page_links (from_id, to_id) SELECT ?, id FROM notebook_pages WHERE id = ? AND notebook_id = ?');
-  for (const id of [...ids].slice(0, 500)) add.run(pageId, id, notebookId);
-}
-const backlinksOf = (pageId) => db.prepare(`SELECT p.id, p.title, p.icon, p.row_of FROM notebook_page_links l JOIN notebook_pages p ON p.id = l.from_id
-  WHERE l.to_id = ? AND p.locked IS NULL ORDER BY p.updated_at DESC LIMIT 50`).all(pageId);
 
 function removePageFiles(pageIds) {
   if (!pageIds.length) return;
@@ -268,24 +251,10 @@ r.post('/notebooks/:id/pages', (req, res) => {
   const doc = b.content ? validDoc(b.content) : '{"type":"doc","content":[{"type":"paragraph"}]}';
   if (!doc) return bad(res, 'That page is too large');
   const pos = db.prepare('SELECT COALESCE(MAX(position), 0) + 1 p FROM notebook_pages WHERE notebook_id = ? AND parent_id IS ?').get(nb.id, parent?.id ?? null).p;
-  const isDb = b.kind === 'database';
-  let schema = null;
-  try { schema = isDb ? JSON.stringify(cleanSchema(b.schema || defaultSchema())) : null; } catch (e) { return bad(res, e.message); }
-  const id = tx(() => {
-    const info = db.prepare('INSERT INTO notebook_pages (notebook_id, parent_id, title, icon, cover, content, text, position, created_by, updated_by, kind, db_schema) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
-      nb.id, parent?.id ?? null, cleanTitle(b.title), b.icon ? cleanIcon(b.icon, null) : null, COVERS.includes(b.cover) ? b.cover : null, doc, plain(JSON.parse(doc)), pos, req.user.id, req.user.id,
-      isDb ? 'database' : 'page', schema);
-    const dbId = Number(info.lastInsertRowid);
-    // A new database can come with starter rows (from a template)
-    if (isDb && Array.isArray(b.rows)) {
-      const sc = JSON.parse(schema);
-      b.rows.slice(0, 50).forEach((row, i) => insertRow(nb, dbId, sc, row, req.user.id, i + 1));
-    }
-    return dbId;
-  });
+  const info = db.prepare('INSERT INTO notebook_pages (notebook_id, parent_id, title, icon, cover, content, text, position, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+    nb.id, parent?.id ?? null, cleanTitle(b.title), b.icon ? cleanIcon(b.icon, null) : null, COVERS.includes(b.cover) ? b.cover : null, doc, plain(JSON.parse(doc)), pos, req.user.id, req.user.id);
   touch(nb.id);
-  saveLinks(id, nb.id, doc);
-  const p = db.prepare('SELECT * FROM notebook_pages WHERE id = ?').get(id);
+  const p = db.prepare('SELECT * FROM notebook_pages WHERE id = ?').get(Number(info.lastInsertRowid));
   tell(nb, 'notebook:changed', { id: nb.id }, req.user.id);
   res.status(201).json(pageOut(p, req.user.id));
 });
@@ -293,13 +262,7 @@ r.post('/notebooks/:id/pages', (req, res) => {
 r.get('/pages/:id', (req, res) => {
   const x = loadPage(req, res);
   if (!x) return;
-  const dbPage = x.p.row_of ? db.prepare('SELECT id, title, icon, db_schema FROM notebook_pages WHERE id = ?').get(x.p.row_of) : null;
-  res.json({
-    ...pageOut(x.p, req.user.id), access: x.a, notebook: { id: x.nb.id, title: x.nb.title, icon: x.nb.icon, cover: x.nb.cover, visibility: x.nb.visibility },
-    ...(x.p.kind === 'database' ? { rows: rowsOf(x.p.id) } : {}),
-    backlinks: backlinksOf(x.p.id),
-    ...(dbPage ? { database: { id: dbPage.id, title: dbPage.title, icon: dbPage.icon, schema: schemaOf(dbPage) } } : {}),
-  });
+  res.json({ ...pageOut(x.p, req.user.id), access: x.a, notebook: { id: x.nb.id, title: x.nb.title, icon: x.nb.icon, cover: x.nb.cover, visibility: x.nb.visibility } });
 });
 
 /**
@@ -339,26 +302,9 @@ r.patch('/pages/:id', (req, res) => {
   if (changed && !lock && p.text.trim() && (!lastV || lastV.user_id !== p.updated_by || Date.now() - Date.parse(lastV.created_at) > VERSION_EVERY_MS)) {
     keepVersion(p, p.updated_by);
   }
-  // A database's properties and views, or a row's values
-  let schemaJson = p.db_schema, propsJson = p.props || '{}';
-  if ('schema' in b) {
-    if (p.kind !== 'database') return bad(res, 'Only a database has properties and views');
-    try { schemaJson = JSON.stringify(cleanSchema(b.schema)); } catch (e) { return bad(res, e.message); }
-  }
-  const rowSchema = p.row_of ? schemaOf(db.prepare('SELECT db_schema FROM notebook_pages WHERE id = ?').get(p.row_of)) : null;
-  if ('props' in b) {
-    if (!rowSchema) return bad(res, 'Only a database row has property values');
-    propsJson = JSON.stringify(cleanProps(b.props, rowSchema, JSON.parse(p.props || '{}')));
-  }
-  const propsChanged = propsJson !== (p.props || '{}') || schemaJson !== p.db_schema;
-  db.prepare('UPDATE notebook_pages SET db_schema = ?, props = ? WHERE id = ?').run(schemaJson, propsJson, p.id);
-  if (propsChanged && !changed) db.prepare('UPDATE notebook_pages SET updated_by = ?, updated_at = ? WHERE id = ?').run(req.user.id, now(), p.id);
   db.prepare('UPDATE notebook_pages SET title = ?, icon = ?, cover = ?, content = ?, text = ?, locked = ?, version = version + ?, updated_by = ?, updated_at = ? WHERE id = ?').run(
     title, 'icon' in b ? (b.icon ? cleanIcon(b.icon, p.icon) : null) : p.icon, 'cover' in b ? (COVERS.includes(b.cover) ? b.cover : null) : p.cover,
     doc, lock ? '' : doc === p.content ? p.text : plain(JSON.parse(doc)), lock, changed ? 1 : 0, req.user.id, now(), p.id);
-  // A locked page's links are not kept: they would show what it is about
-  if (lock) db.prepare('DELETE FROM notebook_page_links WHERE from_id = ?').run(p.id);
-  else if (doc !== p.content) saveLinks(p.id, nb.id, doc);
   touch(nb.id);
   const next = db.prepare('SELECT * FROM notebook_pages WHERE id = ?').get(p.id);
   // New @mentions get a notification (only people who can open the notebook)
@@ -372,9 +318,7 @@ r.patch('/pages/:id', (req, res) => {
     const gone = db.prepare('SELECT * FROM attachments WHERE page_id = ? AND created_at < ?').all(p.id, new Date(Date.now() - 60e3).toISOString()).filter((a) => !used.has(a.id));
     for (const a of gone) { db.prepare('DELETE FROM attachments WHERE id = ?').run(a.id); fs.rmSync(filePath(a.stored), { force: true }); }
   }
-  if (rowSchema) db.prepare('UPDATE notebook_pages SET text = ? WHERE id = ?').run(`${lock ? '' : plain(JSON.parse(next.content))} ${propsText(JSON.parse(next.props || '{}'), rowSchema)}`.trim(), p.id);
-  tell(nb, 'notebook:page', { id: p.id, notebook_id: nb.id, version: next.version, by: req.user.id, title: next.title, icon: next.icon, row_of: next.row_of || null }, req.user.id);
-  if (p.row_of || p.kind === 'database') tell(nb, 'notebook:db', { id: p.row_of || p.id, notebook_id: nb.id, by: req.user.id }, req.user.id);
+  tell(nb, 'notebook:page', { id: p.id, notebook_id: nb.id, version: next.version, by: req.user.id, title: next.title, icon: next.icon }, req.user.id);
   res.json(pageOut(next, req.user.id));
 });
 
@@ -407,61 +351,14 @@ r.post('/pages/:id/move', (req, res) => {
   res.json({ ok: true });
 });
 
-/** Add a row (a page with property values) to a database page. */
-function insertRow(nb, dbId, schema, b, userId, position = null) {
-  const pos = position ?? db.prepare('SELECT COALESCE(MAX(position), 0) + 1 p FROM notebook_pages WHERE row_of = ?').get(dbId).p;
-  const values = JSON.stringify(cleanProps(b?.props || {}, schema));
-  const doc = b?.content ? validDoc(b.content) : '{"type":"doc","content":[{"type":"paragraph"}]}';
-  const info = db.prepare('INSERT INTO notebook_pages (notebook_id, parent_id, row_of, title, icon, content, text, props, position, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
-    nb.id, dbId, dbId, cleanTitle(b?.title), b?.icon ? cleanIcon(b.icon, null) : null, doc || '{"type":"doc","content":[{"type":"paragraph"}]}',
-    propsText(JSON.parse(values), schema), values, pos, userId, userId);
-  return Number(info.lastInsertRowid);
-}
-r.post('/pages/:id/rows', (req, res) => {
-  const x = loadPage(req, res, true);
-  if (!x) return;
-  const { p, nb } = x;
-  if (p.kind !== 'database') return bad(res, 'Rows can only be added to a database');
-  if (db.prepare('SELECT COUNT(*) c FROM notebook_pages WHERE notebook_id = ?').get(nb.id).c >= 2000) return bad(res, 'A notebook can have up to 2,000 pages and rows');
-  const b = req.body || {};
-  let position = null;
-  if (b.after_id) { const after = db.prepare('SELECT position FROM notebook_pages WHERE id = ? AND row_of = ?').get(Number(b.after_id), p.id); if (after) position = after.position + 0.5; }
-  const rowId = insertRow(nb, p.id, schemaOf(p), b, req.user.id, position);
-  touch(nb.id);
-  db.prepare('UPDATE notebook_pages SET updated_at = ?, updated_by = ? WHERE id = ?').run(now(), req.user.id, p.id);
-  tell(nb, 'notebook:db', { id: p.id, notebook_id: nb.id, by: req.user.id }, req.user.id);
-  res.status(201).json(rowOut(db.prepare('SELECT * FROM notebook_pages WHERE id = ?').get(rowId)));
-});
-/** Reorder rows (drag in a table or between board columns): positions for the given ids, in order. */
-r.post('/pages/:id/rows/order', (req, res) => {
-  const x = loadPage(req, res, true);
-  if (!x) return;
-  const { p, nb } = x;
-  if (p.kind !== 'database') return bad(res, 'Only a database has rows');
-  const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).slice(0, 2000);
-  tx(() => ids.forEach((rid, i) => db.prepare('UPDATE notebook_pages SET position = ? WHERE id = ? AND row_of = ?').run(i + 1, rid, p.id)));
-  tell(nb, 'notebook:db', { id: p.id, notebook_id: nb.id, by: req.user.id }, req.user.id);
-  res.json({ ok: true });
-});
-
 r.post('/pages/:id/duplicate', (req, res) => {
   const x = loadPage(req, res, true);
   if (!x) return;
   const { p, nb } = x;
-  const info = db.prepare('INSERT INTO notebook_pages (notebook_id, parent_id, title, icon, cover, content, text, locked, position, created_by, updated_by, kind, db_schema, row_of, props) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
-    nb.id, p.parent_id, `${p.title || 'Untitled'} (copy)`.slice(0, 140), p.icon, p.cover, p.content, p.text, p.locked, p.position + 0.5, req.user.id, req.user.id,
-    p.kind || 'page', p.db_schema, p.row_of, p.props || '{}');
-  // A copied database brings its rows
-  if (p.kind === 'database') {
-    const copyId = Number(info.lastInsertRowid);
-    for (const row of db.prepare('SELECT * FROM notebook_pages WHERE row_of = ? ORDER BY position').all(p.id)) {
-      db.prepare('INSERT INTO notebook_pages (notebook_id, parent_id, row_of, title, icon, content, text, props, position, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(nb.id, copyId, copyId, row.title, row.icon, row.content, row.text, row.props, row.position, req.user.id, req.user.id);
-    }
-  }
+  const info = db.prepare('INSERT INTO notebook_pages (notebook_id, parent_id, title, icon, cover, content, text, locked, position, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+    nb.id, p.parent_id, `${p.title || 'Untitled'} (copy)`.slice(0, 140), p.icon, p.cover, p.content, p.text, p.locked, p.position + 0.5, req.user.id, req.user.id);
   touch(nb.id);
   tell(nb, 'notebook:changed', { id: nb.id }, req.user.id);
-  if (!p.locked) saveLinks(Number(info.lastInsertRowid), nb.id, p.content);
   res.status(201).json(pageOut(db.prepare('SELECT * FROM notebook_pages WHERE id = ?').get(Number(info.lastInsertRowid)), req.user.id));
 });
 
@@ -542,7 +439,6 @@ r.post('/pages/:id/versions/:vid/restore', (req, res) => {
   tx(() => {
     keepVersion(p, p.updated_by);
     db.prepare('UPDATE notebook_pages SET title = ?, content = ?, text = ?, version = version + 1, updated_by = ?, updated_at = ? WHERE id = ?').run(v.title, v.content, plain(JSON.parse(v.content)), req.user.id, now(), p.id);
-    saveLinks(p.id, nb.id, v.content);
     touch(nb.id);
   });
   const next = db.prepare('SELECT * FROM notebook_pages WHERE id = ?').get(p.id);

@@ -14,4 +14,3 @@ desktop/build/xfactor-signing.cer
 client/test-results/
 client/playwright-report/
 client/pw.local.config.mjs
-test-results/

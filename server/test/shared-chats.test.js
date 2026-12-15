@@ -167,14 +167,6 @@ test('external people are clearly marked, and email addresses stay inside each o
   assert.ok(!pushes.some((p) => p.userId === uid.ada && p.payload.shared_chat_id), 'the sender gets no push');
 });
 
-test('typing signals reach members only, and are never stored', async () => {
-  assert.equal((await call('zoe', 'POST', `/shared-chats/${uid.chat}/typing`, {})).status, 200);
-  assert.equal((await call('zoe', 'POST', `/shared-chats/${uid.chat}/typing`, {})).status, 200, 'a quick repeat is fine, just not sent again');
-  assert.equal((await call('eve', 'POST', `/shared-chats/${uid.chat}/typing`, {})).status, 404, 'a stranger cannot signal into the chat');
-  const msgs = await call('ada', 'GET', `/shared-chats/${uid.chat}/messages`);
-  assert.ok(!msgs.data.some((m) => /typing/i.test(m.body || '')));
-});
-
 test('each organisation manages only its own people and its own people’s messages', async () => {
   assert.equal((await call('ben', 'GET', `/shared-chats/${uid.chat}`)).status, 404);
   assert.equal((await call('ada', 'POST', `/shared-chats/${uid.chat}/members`, { account_ids: [uid.yan] })).status, 400, 'cannot add another organisation’s people');
@@ -319,20 +311,4 @@ test('an organisation leaves (optionally taking its messages); the host can disc
   assert.equal((await call('ada', 'POST', `/shared-chats/${uid.chat}/party/leave`, {})).status, 200);
   assert.equal(fs.readdirSync(file).filter((f) => f.endsWith('.db')).length, 0, 'nobody left: the conversation file is erased');
   assert.equal((await call('ada', 'GET', `/shared-chats/${uid.chat}`)).status, 404);
-});
-
-test('starting is quick: an email is enough, colleagues come in at once, and AI assistants stay out', async () => {
-  assert.equal((await call('ada', 'POST', '/shared-chats', {}, team.acme)).status, 400, 'a name or an invite is needed');
-  assert.equal((await call('ada', 'POST', '/shared-chats', { invite_emails: ['priya@client-co.com'], member_ids: [uid.eve] }, team.acme)).status, 400, 'only colleagues from your own team');
-  const quick = await call('ada', 'POST', '/shared-chats', { invite_emails: ['priya@client-co.com', 'sam@client-co.com', 'zed@beta.io'], member_ids: [uid.ben] }, team.acme);
-  assert.equal(quick.status, 201, JSON.stringify(quick.data));
-  assert.equal(quick.data.chat.name, 'Acme × Client Co & Beta');
-  assert.equal(quick.data.invites.length, 3);
-  const forBen = await call('ben', 'GET', `/shared-chats/${quick.data.chat.id}`);
-  assert.equal(forBen.status, 200, 'the colleague is in from the start');
-  assert.equal((await call('ada', 'POST', '/shared-chats', { name: 'Named', invite_emails: ['x@gamma.dev'] }, team.acme)).data.chat.name, 'Named');
-  const key = await call('ada', 'POST', '/integrations/tokens', { name: 'Assistant', write: true, team_id: team.acme });
-  assert.equal(key.status, 201);
-  const viaToken = await fetch(BASE + '/shared-chats', { headers: { Authorization: `Bearer ${key.data.token}`, 'X-Team': String(team.acme) } });
-  assert.equal(viaToken.status, 403, 'shared chats stay closed to API tokens and AI assistants');
 });

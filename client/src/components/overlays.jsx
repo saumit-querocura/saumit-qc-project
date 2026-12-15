@@ -6,7 +6,6 @@ import { api, getTeamId, getToken, newKey, uploadFile } from '../api.js';
 import { parseQuickAdd, PRIORITY, STATUS, STATUSES, dueInfo } from '../lib.js';
 import { Avatar, Icon, LabelChip, Modal, Picker, PriorityBadge, StatusPill, Swatches, useUserOptions, priorityOptions } from './ui.jsx';
 import { MessageSourceNotice } from './MessageSource.jsx';
-import { VisibilityPicker, visibilityFor } from './TaskVisibility.jsx';
 import { confirmDelete } from './ConfirmDelete.jsx';
 import { DueReminders, ScheduleEditor } from './Schedule.jsx';
 import { interpretSchedule, resolveTaskSchedule, teamReferenceDate, toTeamInstant } from '../smart-schedule.js';
@@ -27,7 +26,6 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
   const [picked, setPicked] = useState(() => smart?.assignee_ids?.length ? smart.assignee_ids : null);
   const userOptions = useUserOptions();
   const [status, setStatus] = useState(preset.status || 'todo');
-  const [seeChoice, setSeeChoice] = useState(preset.visibility || 'team');
   const [busy, setBusy] = useState(false);
   const [attachments, setAttachments] = useState([]);
   const [createdTask, setCreatedTask] = useState(null);
@@ -85,9 +83,6 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
     assign_note: note.trim() || undefined,
   };
   const othersAssigned = data.assignee_ids.filter((u) => u !== me.id);
-  // A private task can't have other owners, so choosing people keeps it between you and them.
-  const sharedSpace = team?.kind !== 'personal';
-  if (sharedSpace) data.visibility = visibilityFor(seeChoice, data.assignee_ids, me.id);
   const twins = useMemo(() => natural.kind === 'task' && !createdTask && title.trim().length > 6 ? similarTasks(title, taskList) : [], [natural.kind, createdTask, title, taskList]);
   const addFiles = (files) => {
     setFormError(files.some((file) => !file.size) ? 'Empty files weren’t added.' : '');
@@ -129,7 +124,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
       if (!t) {
         const key = draft.current ??= newKey();
         t = tpl
-          ? await createFromTemplate(tpl.id, { title: data.title.trim() || undefined, assignee_ids: data.assignee_ids, project_id: data.project_id ?? undefined, due_date: data.due_date || undefined, visibility: data.visibility, client_key: key }, teamId)
+          ? await createFromTemplate(tpl.id, { title: data.title.trim() || undefined, assignee_ids: data.assignee_ids, project_id: data.project_id ?? undefined, due_date: data.due_date || undefined, client_key: key }, teamId)
           : await createTask(data, { clientKey: key, onlineOnly: attachments.length > 0, teamId });
         if (!ownsTask()) return;
         if (attachments.length) setCreatedTask(t);
@@ -250,9 +245,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
           renderButton={() => <button className="btn sm tinted"><Icon name="user" size={13} /> {data.assignee_ids.length ? `Assigned (${data.assignee_ids.length})` : 'Assign to…'}</button>} />
         {!data.assignee_ids.includes(me.id) && <button className="btn sm" onClick={() => setPicked([...(picked ?? preset.assignee_ids ?? []), me.id])}>Assign to me</button>}
         <button className="btn ghost sm" onClick={() => setMore(!more)}>{more ? 'Hide description' : 'Add description'}</button>
-        {sharedSpace && !source && <VisibilityPicker value={data.visibility} onChange={setSeeChoice} />}
       </div>
-      {sharedSpace && seeChoice === 'private' && othersAssigned.length > 0 && <p className="hint visibility-note" role="status">Only you and the people assigned will see it.</p>}
       {documents}
       {!source && <details className="syntax-help adv">
         <summary>Typing shortcuts</summary>
@@ -337,9 +330,7 @@ export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
     const msgs = (remote?.messages || []).map((m) => ({ group: 'Messages', icon: 'chat', label: `${users[m.user_id]?.name?.split(' ')[0] || 'Someone'}: ${m.body.replace(/@\[([^\]]+)\]\(\d+\)/g, '@$1')}`, run: () => setRoute({ view: 'messages', id: m.conversation_id }) }));
     const files = (remote?.files || []).map((f) => ({ group: 'Files', icon: 'paperclip', label: f.name, hint: f.task_title ? `on “${f.task_title}”` : 'in a chat', run: () => (f.task_id ? setOpenTaskId(f.task_id) : setRoute({ view: 'messages', id: f.conversation_id })) }));
     const pages = (remote?.pages || []).map((p) => ({ group: 'Notebook pages', icon: 'book', label: `${p.icon || '📄'} ${p.title || 'Untitled'}`, hint: `${p.nb_icon} ${p.nb_title}`, run: () => setRoute({ view: 'notebooks', id: p.notebook_id, page: p.id }) }));
-    // Every result with filters (who, where, when, status) on the full search page
-    const everything = s.length >= 2 ? [{ group: 'Search', icon: 'search', label: `Search everything for “${q.trim()}”`, hint: 'With filters for who, where and when', run: () => setRoute({ view: 'search', q: q.trim() }) }] : [];
-    return s ? [...tasks, ...more, ...pages, ...msgs, ...files, ...everything, ...nav] : [...nav.slice(0, 8), ...tasks];
+    return s ? [...tasks, ...more, ...pages, ...msgs, ...files, ...nav] : [...nav.slice(0, 8), ...tasks];
   }, [q, taskList, projectList, userList, onQuickAdd, setRoute, setOpenTaskId, toggleTheme, remote, users, me]);
 
   const index = Math.min(hl, Math.max(0, items.length - 1));

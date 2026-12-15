@@ -86,12 +86,9 @@
 
   // Light/dark preview in the hero
   var img = document.getElementById('hero-img');
-  var heroSrc = img && img.getAttribute('src'), heroSrcset = img && img.getAttribute('srcset');
   document.querySelectorAll('[data-theme-img]').forEach(function (b) {
     b.addEventListener('click', function () {
       document.querySelectorAll('[data-theme-img]').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
-      // The light board has a smaller copy for phones; the dark one has only the full size
-      if (b.dataset.themeImg === heroSrc && heroSrcset) img.setAttribute('srcset', heroSrcset); else img.removeAttribute('srcset');
       img.src = b.dataset.themeImg;
       img.parentElement.href = img.src;
     });

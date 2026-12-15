@@ -2,15 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, newKey } from '../api.js';
 import { Avatar, Modal } from '../components/ui.jsx';
 import { renderMentions } from '../lib.js';
-import { escapedText, splitCommand } from '../slash-commands.js';
-import { useScriptTyping } from '../components/ScriptTyping.jsx';
 
 const order = (a, b) => a.id - b.id;
 const merge = (rows, extra) => [...new Map([...rows, ...extra].map(r => [r.id, r])).values()].sort(order);
 const copy = (body, users) => renderMentions(body, users).map(p => typeof p === 'string' ? p : '@' + p.mention).join('');
 const date = value => new Date(value).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-export default function ChatThreadPanel({ rootId, conversationId, teamId, users, me, isAdmin, subscribe, connected, onClose, draft, saveDraft, setCount, unread, onRead, onDecision, onConvert, onCommand }) {
+export default function ChatThreadPanel({ rootId, conversationId, teamId, users, me, isAdmin, subscribe, connected, onClose, draft, saveDraft, setCount, unread, onRead, onDecision, onConvert }) {
   const path = `/conversations/${conversationId}/threads/${rootId}`;
   const [root, setRoot] = useState(null);
   const [replies, setReplies] = useState([]);
@@ -98,32 +96,11 @@ export default function ChatThreadPanel({ rootId, conversationId, teamId, users,
     if (attempt.current && attempt.current.body !== value.trim()) attempt.current = null;
     saveDraft({text:value,attempt:attempt.current});
   };
-  const changeDraft = e => editing ? setEditing({...editing,body:e.target.value}) : updateDraft(e.target.value);
-  const keyboard = useScriptTyping({ ref: compose, value: editing ? editing.body : text, onChange: changeDraft });
   const submit = async e => {
     e.preventDefault();
-    const finished = keyboard.finish(editing ? editing.body : text);
-    if (finished !== (editing ? editing.body : text)) { if (editing) setEditing({...editing,body:finished}); else updateDraft(finished); }
-    const body = finished.trim();
+    const body = (editing ? editing.body : text).trim();
     if (busy || loadState !== 'ready' || !body || body.length > 8000) return;
     const editId = editing?.id;
-    // "/task …" typed in a thread runs in this chat: cards go to the chat, private answers show here
-    if (!editId && onCommand && escapedText(body) == null && splitCommand(body)) {
-      setBusy(true); setNotice('');
-      try {
-        const out = await onCommand(body);
-        if (!active.current) return;
-        if (out?.ok) updateDraft('');
-        const said = out?.ephemeral?.text;
-        setNotice(out?.ok
-          ? (out.message ? `Done. The /${out.command} card is in the chat.` : said || `Ran /${out.command}.`)
-          : said || 'That command didn’t run. Your text is still here.');
-      } catch (err) {
-        if (active.current) setNotice(err?.message && !/fetch|network/i.test(err.message) ? err.message : 'Commands need a connection. Your text is still here.');
-      } finally { if (active.current) setBusy(false); }
-      return;
-    }
-    const sent = !editId && escapedText(body) != null ? escapedText(body).trim() : body;
     if (!editId && (!attempt.current || attempt.current.body !== body)) {
       attempt.current = {body, key:newKey()};
       saveDraft({text,attempt:attempt.current});
@@ -132,7 +109,7 @@ export default function ChatThreadPanel({ rootId, conversationId, teamId, users,
     setBusy(true); setNotice('');
     try {
       const m = await api(editId ? path + '/' + editId : path, {
-        teamId, method:editId ? 'PATCH' : 'POST', body:editId ? {body} : {body:sent,client_key:attempt.current.key},
+        teamId, method:editId ? 'PATCH' : 'POST', body:editId ? {body} : {body,client_key:attempt.current.key},
       });
       if (!active.current) return;
       if (!m?.id) throw new Error('Reply not confirmed');
@@ -182,10 +159,8 @@ export default function ChatThreadPanel({ rootId, conversationId, teamId, users,
     footer={loadState === 'ready' && <form className="thread-compose" onSubmit={submit}>
       {editing && <div className="thread-editing"><strong>Editing a reply</strong><button className="btn ghost sm" type="button" disabled={busy} onClick={() => setEditing(null)}>Cancel edit</button></div>}
       <label htmlFor="chat-thread-draft">{label}</label>
-      {keyboard.bar}
-      <div className="thread-compose-box">{keyboard.switchButton}
       <textarea id="chat-thread-draft" ref={compose} rows={2} className="input" maxLength={8000} readOnly={busy} value={editing ? editing.body : text}
-        {...keyboard.inputProps} onChange={keyboard.onChange} onKeyDown={keyboard.onKeyDown()} /></div>
+        onChange={e => editing ? setEditing({...editing,body:e.target.value}) : updateDraft(e.target.value)} />
       <button type="submit" className="btn primary" disabled={busy || !(editing ? editing.body : text).trim()}>{busy ? 'Saving…' : editing ? 'Save edit' : 'Send reply'}</button>
     </form>}>
     {loadState === 'loading' && <p role="status">Loading thread…</p>}

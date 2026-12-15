@@ -13,10 +13,7 @@ import { allowsWorkspaceFeature } from '../plan-access.js';
 const SESSIONS = [25, 50];
 
 /** Full-screen, distraction-free focus session on one task. Time is tracked on the task. */
-import FocusScene, { ScenePicker, savedScene } from './FocusScene.jsx';
-
 export default function FocusMode({ id, onClose }) {
-  const [scene, setScene] = useState(savedScene);
   const store = useStore();
   const { tasks, projects, timer, startTimer, stopTimer, updateTask, setOpenTaskId, me, announceAchievements, team } = store;
   const canTrack = allowsWorkspaceFeature(store, 'time_tracking');
@@ -35,38 +32,15 @@ export default function FocusMode({ id, onClose }) {
   closeRef.current = onClose;
   useEffect(() => {
     const el = focusRef.current;
-    let alive = true;
     const change = () => {
-      if (!alive) return;
       const active = document.fullscreenElement === el;
       setFullscreen(active);
       if (active) entered.current = true;
       else if (entered.current) closeRef.current();
     };
     document.addEventListener('fullscreenchange', change);
-    // When focus mode opens again straight after closing, the closed screen can still be leaving full screen
-    // (its element is gone but the browser hasn't finished). Going full screen now lets that late exit land
-    // afterwards, which reads as the person leaving and closes this screen. So wait until it has left.
-    const enter = () => { if (alive) el?.requestFullscreen?.().catch(() => {}); };
-    const leaving = document.fullscreenElement && document.fullscreenElement !== el && !document.fullscreenElement.isConnected ? document.fullscreenElement : null;
-    let waitTimer = 0;
-    const settled = (force) => {
-      if (force !== true && document.fullscreenElement === leaving) return;
-      document.removeEventListener('fullscreenchange', settled);
-      clearTimeout(waitTimer);
-      enter();
-    };
-    if (leaving) {
-      document.addEventListener('fullscreenchange', settled);
-      waitTimer = setTimeout(() => settled(true), 1500);
-    } else enter();
-    return () => {
-      alive = false;
-      clearTimeout(waitTimer);
-      document.removeEventListener('fullscreenchange', settled);
-      document.removeEventListener('fullscreenchange', change);
-      if (document.fullscreenElement === el) document.exitFullscreen?.().catch(() => {});
-    };
+    el?.requestFullscreen?.().catch(() => {});
+    return () => { document.removeEventListener('fullscreenchange', change); if (document.fullscreenElement === el) document.exitFullscreen?.().catch(() => {}); };
   }, []);
 
   const loadChecklist = () => api(`/tasks/${id}`).then((d) => setChecklist(d.checklist || [])).catch(() => {});
@@ -110,24 +84,19 @@ export default function FocusMode({ id, onClose }) {
     started.current = true;
   };
   const pause = () => { setEndsAt(null); stopTaskTimer(); };
-  // Leave full screen before closing, so the task behind is back in a normal window and a quick reopen starts clean
-  const leaveFullscreen = () => (document.fullscreenElement === focusRef.current ? document.exitFullscreen?.().catch(() => {}) : null);
-  const exit = async () => { if (running) stopTaskTimer(); await leaveFullscreen(); onClose(); };
+  const exit = () => { if (running) stopTaskTimer(); onClose(); };
   const done = async () => {
     if (running || timer?.task_id === id) await stopTaskTimer();
     await updateTask(id, { status: 'done' }).catch(() => {});
-    await leaveFullscreen();
     onClose();
   };
   const toggleItem = (c) => api(`/tasks/${id}/checklist/${c.id}`, { method: 'PATCH', body: { done: !c.done } }).then(loadChecklist);
   const r = 120, circ = 2 * Math.PI * r;
 
   return (
-    <div className={`fm fm-scened ${running ? 'is-running' : ''}`} role="dialog" aria-modal="true" aria-label="Focus mode" ref={focusRef}>
-      <FocusScene scene={scene} running={running} />
+    <div className={`fm ${running ? 'is-running' : ''}`} role="dialog" aria-modal="true" aria-label="Focus mode" ref={focusRef}>
       <div className="fm-top">
         <span className="fm-brand"><img src={logoOf(team.brand, true)} alt="" /> Focus mode</span>
-        <ScenePicker value={scene} onChange={setScene} />
         {!fullscreen && <button className="btn glass sm" onClick={() => focusRef.current?.requestFullscreen?.().catch(() => {})}><Icon name="expand" size={13} /> Enter full screen</button>}
         <button className="btn glass sm" onClick={exit}><Icon name="close" size={13} /> Exit <span className="kbd dark-on">Esc</span></button>
       </div>
@@ -149,9 +118,9 @@ export default function FocusMode({ id, onClose }) {
         </div>
 
         <div className="fm-controls">
-          {!running && !finished && <div className="fm-sessions" role="group" aria-label="Session length">{SESSIONS.map((m) => (
-            <button key={m} className={`btn glass sm ${minutes === m ? 'on' : ''}`} aria-pressed={minutes === m} onClick={() => { setMinutes(m); try { localStorage.setItem('qc.focusMinutes', String(m)); } catch { /* ignore */ } }}>{m} min</button>
-          ))}</div>}
+          {!running && !finished && SESSIONS.map((m) => (
+            <button key={m} className={`btn glass sm ${minutes === m ? 'on' : ''}`} onClick={() => { setMinutes(m); try { localStorage.setItem('qc.focusMinutes', String(m)); } catch { /* ignore */ } }}>{m} min</button>
+          ))}
           {running ? <button className="btn lg glass" onClick={pause}><Icon name="stop" size={14} /> Pause</button>
             : <button className="btn lg primary" onClick={start}><Icon name="play" size={14} /> {finished ? 'Another session' : endsAt === null && started.current ? 'Resume' : 'Start focusing'}</button>}
           <button className="btn lg glass" onClick={done}><Icon name="check" size={15} /> Mark done</button>

@@ -74,25 +74,6 @@ test('two organisations share a chat: clear sides, links, new-message line, edit
   await details.locator('.sc-invite-row').getByRole('button', { name: 'Cancel' }).click();
   await expect(details.locator('.sc-open-invites')).toHaveCount(0);
 
-  // Side by side on a computer: the list and the chat, with the message box at the bottom
-  const listBox = await page.locator('.sc-list').boundingBox(), threadBox = await thread.boundingBox();
-  expect(threadBox.x).toBeGreaterThanOrEqual(listBox.x + listBox.width - 1);
-  const composeBox = await thread.locator('.sc-compose').boundingBox();
-  expect(composeBox.y + composeBox.height).toBeGreaterThan(900 - 40);
-
-  // "Bob from Beta is typing…" shows live, then goes when he sends
-  expect((await request.post(`${base}/api/shared-chats/${chat.id}/typing`, { headers: bob.headers, data: {} })).ok()).toBeTruthy();
-  await expect(thread.locator('.sc-typing')).toContainText('Bob from Beta is typing');
-  await request.post(`${base}/api/shared-chats/${chat.id}/messages`, { headers: bob.headers, data: { body: 'Done typing' } });
-  await expect(thread.locator('.sc-typing')).not.toContainText('typing');
-
-  // The same chat is in the Messages list, marked with who it's with
-  await page.getByRole('button', { name: 'Messages', exact: true }).first().click();
-  const sharedRow = page.getByRole('group', { name: 'Shared with other organisations' }).getByRole('button', { name: /Launch plan/ });
-  await expect(sharedRow).toContainText('Beta');
-  await sharedRow.click();
-  await expect(page.locator('.sc-thread').getByRole('heading', { name: 'Launch plan' })).toBeVisible();
-
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${base}/app?shared_chat=${chat.id}`);
   await expect(page.locator('.sc-thread').getByRole('heading', { name: 'Launch plan' })).toBeVisible();

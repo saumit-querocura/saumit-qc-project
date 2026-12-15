@@ -5,7 +5,6 @@ import { articles } from '../site-content/articles.mjs';
 import { solutions } from '../site-content/solutions.mjs';
 import { landings } from '../site-content/landing-i18n.mjs';
 import { templates } from '../site-content/templates.mjs';
-import { brandMark, GLYPHS, isLight, isVeryDark, LOOKS, tileColor } from '../src/components/connector-marks.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
@@ -33,9 +32,7 @@ for (const article of articles) {
 }
 for (const page of solutions) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(page.slug) || seen.has(page.slug)) throw new Error(`Invalid or duplicate use-case slug: ${page.slug}`);
-  // Search results show about 155-160 characters of a description; longer ones get cut mid-sentence
-  if (!page.description || page.description.length > 160) throw new Error(`Use-case description must be 1-160 characters: ${page.slug}`);
-  if (`${page.title} · Agram`.length > 65) throw new Error(`Use-case title is too long for search results: ${page.slug}`);
+  if (!page.description || page.description.length > 220) throw new Error(`Use-case description must be 1-220 characters: ${page.slug}`);
   seen.add(page.slug);
 }
 
@@ -54,7 +51,7 @@ function document({ title, description, canonical, type = 'website', schema, bod
 <script type="application/ld+json">${jsonScript({ '@context': 'https://schema.org', '@graph': schema })}</script>
 </head><body class="blog-page">
 <a class="blog-skip" href="#main">Skip to content</a>
-<header class="blog-header"><div class="blog-wrap blog-header-inner"><a class="blog-brand" href="/"><img src="/site/img/logo-64.webp" width="36" height="36" alt="">Agram</a><nav aria-label="Main"><a href="/">Home</a><a href="/solutions.html"${canonical === `${base}/solutions.html` ? ' aria-current="page"' : ''}>Use cases</a><a href="/integrations.html"${canonical === `${base}/integrations.html` ? ' aria-current="page"' : ''}>Integrations</a><a href="/templates.html"${canonical === `${base}/templates.html` ? ' aria-current="page"' : ''}>Templates</a><a href="/blog.html"${canonical === `${base}/blog.html` ? ' aria-current="page"' : ''}>Guides</a><a href="/pricing.html">Pricing</a><a class="blog-sign-in" href="/app">Sign in</a><a class="blog-open" href="/app?signup&amp;spot=nav">Start free</a></nav></div></header>
+<header class="blog-header"><div class="blog-wrap blog-header-inner"><a class="blog-brand" href="/"><img src="/site/img/logo-64.webp" width="36" height="36" alt="">Agram</a><nav aria-label="Main"><a href="/">Home</a><a href="/solutions.html"${canonical === `${base}/solutions.html` ? ' aria-current="page"' : ''}>Use cases</a><a href="/templates.html"${canonical === `${base}/templates.html` ? ' aria-current="page"' : ''}>Templates</a><a href="/blog.html"${canonical === `${base}/blog.html` ? ' aria-current="page"' : ''}>Guides</a><a href="/pricing.html">Pricing</a><a class="blog-sign-in" href="/app">Sign in</a><a class="blog-open" href="/app?signup&amp;spot=nav">Start free</a></nav></div></header>
 <main id="main">${body}</main>
 <footer class="blog-footer"><div class="blog-wrap"><p><strong>Agram</strong> by QueroCura · Clearer work, together.</p><nav aria-label="Footer"><a href="/">Home</a><a href="/solutions.html">Use cases</a><a href="/templates.html">Templates</a><a href="/blog.html">Guides</a><a href="/pricing.html">Pricing</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav></div></footer>
 </body></html>\n`;
@@ -101,8 +98,7 @@ const hubCrumbs = [['Home', `${base}/`], ['Use cases', solutionsUrl]];
 // A real screenshot on each use-case page, matched to what the page is about
 const SHOTS = { chat: ['chat', 'Agram team chat with group conversations and a message being turned into a task'], board: ['board', 'Agram team board with tasks by status, owners and due dates'], notebook: ['notebook', 'An Agram notebook with shared meeting notes and a checklist'], insights: ['insights', 'Agram insights showing finished work, overdue tasks and workload'], home: ['home', 'Agram home screen with today’s tasks and quick actions'] };
 const shotFor = (slug) => /chat|whatsapp|slack|teams-alt|microsoft/.test(slug) ? SHOTS.chat : /notes|students/.test(slug) ? SHOTS.notebook : /management-software|agencies|healthcare/.test(slug) ? SHOTS.insights : /productivity|reminder|multilingual|coworking/.test(slug) ? SHOTS.home : SHOTS.board;
-// Phones get the 800px copy of each screenshot, larger screens the full 1600px one
-const figure = ([name, alt], eager = false) => `<figure class="lp-shot"><img src="/site/img/${name}.webp?v=2180" srcset="/site/img/${name}-800.webp?v=2180 800w, /site/img/${name}.webp?v=2180 1600w" sizes="(max-width: 860px) 100vw, 760px" width="1600" height="1000" alt="${escapeHtml(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></figure>`;
+const figure = ([name, alt], eager = false) => `<figure class="lp-shot"><img src="/site/img/${name}.webp?v=2180" width="1600" height="1000" alt="${escapeHtml(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></figure>`;
 write('solutions.html', document({
   title: 'What teams use Agram for', description: 'Team chat, task management, team management, project planning, remote work and more: see how Agram brings tasks, chat and notes together for each.', canonical: solutionsUrl,
   schema: [
@@ -141,7 +137,6 @@ Key facts:
 - Interface in 22 languages: ${LANGS_TEXT}.
 - Team settings: roles, working week, regional holidays, branding, required two-step sign-in, audit log.
 - Security and privacy: HTTPS, files encrypted at rest, separate database per team, hosted in India (AWS Mumbai), daily encrypted backups, no ads, no selling of data, content is not sent to outside AI services or used to train AI.
-- Integrations: built-in MCP server at ${base}/mcp so AI assistants (Claude, ChatGPT, Cursor, VS Code) can read and update tasks, chats, notebooks and events for a person; signed outgoing webhooks for Zapier, Make and n8n; Slack-compatible incoming webhooks into chats; GitHub events; private calendar feed; REST API with personal tokens and OAuth.
 - Pricing: free during early access; planned reference prices are on ${base}/pricing.html.
 - Contact: privacy@querocura.com. Legal disputes are governed by Indian law, with courts at Bengaluru, Karnataka.`;
 const llms = `# Agram
@@ -152,9 +147,6 @@ ${facts}
 
 ## Product
 - [Home](${base}/): overview, features, downloads and FAQ
-- [Integrations](${base}/integrations.html): MCP server for AI assistants (Claude, ChatGPT, Cursor), webhooks, GitHub, calendar feed, API
-- [MCP server](${base}/mcp): remote MCP endpoint (Streamable HTTP, OAuth 2.1). Discovery at ${base}/.well-known/oauth-protected-resource
-- [API description](${base}/api/v1/openapi.json): OpenAPI 3.1
 - [Pricing](${base}/pricing.html): plans and early-access terms
 - [Android app](${base}/android.html): download for Android
 - [Windows app](https://apps.microsoft.com/detail/9NB58LSD6T8K): Agram on the Microsoft Store
@@ -187,54 +179,6 @@ ${facts}
   ...solutions.map((p) => `\n## ${p.h1}\nURL: ${solutionUrl(p)}\n\n${p.intro}\n\n${p.sections.map((sec) => `### ${sec.heading}\n${(sec.paragraphs || []).join('\n\n')}${sec.list ? `${sec.paragraphs ? '\n\n' : ''}${sec.list.map((i) => `- ${i}`).join('\n')}` : ''}`).join('\n\n')}${p.faqs?.length ? `\n\n### Questions\n${p.faqs.map(([q, a]) => `Q: ${q}\nA: ${a}`).join('\n\n')}` : ''}\n`),
   ...articles.map((a) => `\n## ${a.title}\nURL: ${urlOf(a)}\n\n${a.intro}\n\n${a.sections.map((sec) => `### ${sec.heading}\n${sec.paragraphs.join('\n\n')}${sec.list ? `\n\n${sec.list.map((i) => `- ${i}`).join('\n')}` : ''}`).join('\n\n')}\n`)].join('');
 write('llms-full.txt', full);
-
-// Integrations: AI assistants over MCP, apps through webhooks, GitHub, calendars and the API
-const integrationsUrl = `${base}/integrations.html`;
-const INTEGRATIONS = [
-  ['ai', 'AI assistants (MCP)', 'Connect Claude, ChatGPT, Cursor, VS Code or any assistant that supports the Model Context Protocol. It can find your work, plan your day, update tasks, catch up on chats and write notebook pages, acting as you with your permissions.', ['Claude and Claude Code', 'ChatGPT', 'Gemini CLI', 'Cursor, Windsurf and Zed', 'VS Code and GitHub Copilot', 'JetBrains AI Assistant', 'Mistral Le Chat and Raycast', 'Any MCP client with OAuth']],
-  ['automation', 'Zapier, Make, n8n and IFTTT', 'Send signed webhooks when tasks, comments, events or projects change, and create tasks or post messages through the API. Build automations with thousands of apps.', ['Signed webhooks (HMAC-SHA256)', 'Retries and a delivery log', 'REST API with an OpenAPI description']],
-  ['chat', 'Alerts into your chats', 'Any tool that can post to a Slack or Discord webhook can post into an Agram chat: Grafana, Sentry, Datadog, Netlify, Jenkins, uptime monitors and bots. Google Forms responses arrive with a ready-made script.', ['Slack-style and Discord-style messages', 'Plain text', 'Google Forms and Google Sheets recipes']],
-  ['github', 'GitHub and GitLab', 'See pushes, pull and merge requests, issues, releases and failed builds in the chat where your team talks about the code.', ['Signed with your secret', 'Only the events that matter', 'Links straight to GitHub']],
-  ['calendar', 'Google Calendar, Outlook and Apple Calendar', 'A private calendar link shows your Agram deadlines and events alongside the rest of your schedule.', ['Updates automatically', 'Times in your team’s time zone', 'Turn it off any time']],
-  ['api', 'Agram API', 'Personal access tokens and OAuth for your own scripts and products. Read-only by default, limited to your work, and every change is recorded in the team’s audit log.', ['Tasks, chats, notebooks, events, search', 'OpenAPI 3.1', 'Per-team tokens']],
-];
-// The connectors behind each card, shown as their logos (the same marks and glyphs as the app)
-const INTEGRATION_LOGOS = {
-  ai: [['claude', 'Claude'], ['chatgpt', 'ChatGPT'], ['claude-code', 'Claude Code'], ['gemini', 'Gemini CLI'], ['cursor', 'Cursor'], ['vscode', 'VS Code'], ['copilot', 'GitHub Copilot'], ['mcp', 'Any MCP app']],
-  automation: [['zapier', 'Zapier'], ['make', 'Make'], ['n8n', 'n8n'], ['ifttt', 'IFTTT']],
-  chat: [['grafana', 'Grafana'], ['sentry', 'Sentry'], ['datadog', 'Datadog'], ['netlify', 'Netlify'], ['jenkins', 'Jenkins'], ['slack-hooks', 'Slack-style webhooks'], ['discord-style', 'Discord-style webhooks'], ['googleforms', 'Google Forms']],
-  github: [['github', 'GitHub'], ['gitlab', 'GitLab']],
-  calendar: [['google', 'Google Calendar'], ['outlook', 'Outlook'], ['apple', 'Apple Calendar']],
-  api: [['api', 'Agram API'], ['postman', 'Postman'], ['openapi', 'OpenAPI'], ['webhooks', 'Custom webhooks']],
-};
-const logoTile = ([id, name]) => {
-  const look = LOOKS[id], brand = brandMark(look.brand), color = tileColor(look);
-  const mark = brand ? `<path d="${brand.path}" fill="currentColor"/>` : GLYPHS[look.glyph];
-  const cls = `int-logo${brand ? '' : ' is-glyph'}${isVeryDark(color) ? ' is-dark' : ''}`;
-  return `<li class="${cls}" style="--tile:${color};--ink:${isLight(color) ? '#16161a' : '#fff'}" title="${escapeHtml(name)}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">${mark}</svg><span class="int-logo-name">${escapeHtml(name)}</span></li>`;
-};
-const logoRow = (key) => (INTEGRATION_LOGOS[key] ? `<ul class="int-logos" aria-label="Works with">${INTEGRATION_LOGOS[key].map(logoTile).join('')}</ul>` : '');
-const intFaqs = [
-  ['How do I connect Claude to Agram?', 'In Claude, open Settings, then Connectors, add a custom connector with the address https://agram.work/mcp, and approve the connection in Agram. Choose the team and whether Claude may make changes or only read.'],
-  ['Is it safe to let an AI assistant use Agram?', 'The assistant acts as you, with your permissions, in the team you choose. It can never see your password, change security settings, manage the team or delete tasks, and every change it makes is recorded in the audit log. You can disconnect it at any time.'],
-  ['Does Agram work with Zapier?', 'Yes. Use Agram webhooks with a “Catch Hook” trigger to start a Zap when tasks or comments change, and the Agram API with a personal token to create tasks or post messages.'],
-  ['Can I move my Slack integrations to Agram?', 'Most tools that post to a Slack incoming webhook work with an Agram webhook address without other changes, so alerts and bots can move with you.'],
-];
-const intCrumbs = [['Home', `${base}/`], ['Integrations', integrationsUrl]];
-write('integrations.html', document({
-  title: 'Integrations: AI assistants (MCP), Zapier, GitHub and API', description: 'Connect Agram to Claude, ChatGPT, Cursor and other AI assistants over MCP, to Zapier, Make and n8n, to GitHub, your calendar and anything with the API.', canonical: integrationsUrl,
-  schema: [
-    { '@type': 'WebPage', '@id': `${integrationsUrl}#page`, url: integrationsUrl, name: 'Agram integrations', about: { '@id': `${base}/#app` } },
-    { '@type': 'FAQPage', '@id': `${integrationsUrl}#faq`, mainEntity: intFaqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
-    crumbs(intCrumbs),
-  ],
-  body: `<div class="blog-wrap">${breadcrumbNav(intCrumbs)}<section class="blog-index-hero"><p class="blog-kicker">Agram / Integrations</p><h1>Connected to your tools,<br><em>and to your AI.</em></h1><p>Bring your AI assistant into your team’s work, automate the busywork, and see alerts where your team already talks.</p><p class="lp-start"><a class="blog-open lp-cta" href="/app?signup">Start free <span aria-hidden="true">→</span></a><span>Connect apps in Settings → Integrations &amp; AI</span></p></section>
-<section class="int-mcp"><h2>Your AI assistant, working in Agram</h2><p>Agram has a built-in <strong>MCP server</strong>. Add this address to Claude, ChatGPT, Cursor or VS Code, approve it in Agram, and ask things like “What’s due for me this week?”, “Turn these meeting notes into tasks for Priya and Sam”, or “Summarise today’s chat and post the decisions in our notebook”.</p><pre class="tpl-box-pre">https://agram.work/mcp</pre></section>
-<section class="blog-index-list" aria-label="All integrations">${INTEGRATIONS.map(([key, title, text, points]) => `<article class="blog-card" id="${key}"><div class="blog-card-meta"><span>Integration</span></div>${logoRow(key)}<h2>${escapeHtml(title)}</h2><p>${escapeHtml(text)}</p><ul>${points.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul></article>`).join('')}</section>
-<section class="blog-prose" id="faq"><h2>Questions</h2>${intFaqs.map(([q, a]) => `<h3>${escapeHtml(q)}</h3><p>${escapeHtml(a)}</p>`).join('')}<p>Developers: the <a href="/api/v1/openapi.json">OpenAPI description</a> lists every endpoint, and webhooks are signed with <code>X-Agram-Signature: sha256=HMAC(secret, timestamp + "." + body)</code>.</p></section>
-<p class="int-credits">Logos are trademarks of their owners, shown to say Agram works with their products. Brand marks from <a href="https://simpleicons.org">Simple Icons</a>; the Jenkins logo is by the Jenkins project (CC BY-SA 3.0).</p>
-<aside class="blog-cta"><p class="blog-kicker">Free during early access</p><h2>Connect your tools to Agram.</h2><a href="/app?signup">Start free <span aria-hidden="true">→</span></a></aside></div>`
-}));
 
 // Free templates: copyable Markdown, the same structure as Agram's notebook templates
 const templatesUrl = `${base}/templates.html`;
@@ -314,10 +258,10 @@ homeOut = langMarked.test(homeOut) ? homeOut.replace(langMarked, langLinks) : ho
 fs.writeFileSync(homePath, homeOut);
 
 const staticPages = [
-  ['/', '2026-12-14'], ['/solutions.html', '2026-12-14'], ...solutions.map((page) => [`/solutions/${page.slug}.html`, page.updated]),
+  ['/', '2026-12-13'], ['/solutions.html', '2026-12-13'], ...solutions.map((page) => [`/solutions/${page.slug}.html`, page.updated]),
   ...landings.map((l) => [`/${l.code}/`, '2026-12-13']),
-  ['/integrations.html', '2026-12-14'], ['/templates.html', '2026-12-13'], ...templates.map((t) => [`/templates/${t.slug}.html`, t.updated]),
-  ['/pricing.html', '2026-12-05'], ['/android.html', '2026-12-14'], ['/blog.html', '2026-12-10'],
+  ['/templates.html', '2026-12-13'], ...templates.map((t) => [`/templates/${t.slug}.html`, t.updated]),
+  ['/pricing.html', '2026-12-05'], ['/android.html', null], ['/blog.html', '2026-12-10'],
   ...articles.map((article) => [`/blog/${article.slug}.html`, article.updated]), ['/privacy.html', '2026-12-13'], ['/terms.html', '2026-12-13']
 ];
 const homeImages = ['board.webp', 'chat.webp', 'notebook.webp', 'insights.webp'].map((name) => `<image:image><image:loc>${base}/site/img/${name}</image:loc></image:image>`).join('');

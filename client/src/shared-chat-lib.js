@@ -153,12 +153,3 @@ export function filterChats(chats = [], { query = '', side = 'all' } = {}) {
     && (!q || [c.name, c.purpose, ...(c.organisations || []).map((o) => o.name)].some((x) => String(x || '').toLowerCase().includes(q))))
     .sort((a, b) => ((b.unread > 0) - (a.unread > 0)) || String(b.last_message_at).localeCompare(String(a.last_message_at)));
 }
-
-/** The name a chat gets when you leave it blank: "Acme × Client Co & Beta" (the server makes the same one). */
-export function nameFromInvites(teamName, emails = []) {
-  const orgs = [...new Set(emails.map((e) => String(e || '').trim().toLowerCase().split('@')[1]).filter(Boolean)
-    .map((d) => d.split('.')[0].split(/[-_]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')).filter(Boolean))];
-  if (!orgs.length) return '';
-  const shown = orgs.length > 3 ? `${orgs.slice(0, 2).join(', ')} and ${orgs.length - 2} more` : orgs.length === 3 ? `${orgs[0]}, ${orgs[1]} & ${orgs[2]}` : orgs.join(' & ');
-  return `${teamName} × ${shown}`;
-}

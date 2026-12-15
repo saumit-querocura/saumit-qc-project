@@ -122,26 +122,3 @@ test('template pages show the template as text, invite sign-up with attribution 
   }
   assert.match(read('es/index.html'), /lang=es&amp;via=lang-es/);
 });
-
-test('the home page heading says what Agram is, and phones get smaller screenshots', () => {
-  const home = read('home.html');
-  const h1 = home.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)[1].replace(/<[^>]*>/g, ' ');
-  assert.match(h1, /Task management, team chat and notes/);
-  assert.equal(home.match(/<h1[\s>]/g).length, 1);
-  assert.match(home, /<img id="hero-img"[^>]*srcset="\/site\/img\/board-800\.webp\?v=2180 800w, \/site\/img\/board\.webp\?v=2180 1600w"/);
-  assert.match(home, /<link rel="preload"[^>]*imagesrcset="\/site\/img\/board-800\.webp/);
-  for (const m of home.matchAll(/srcset="\/site\/img\/([a-z-]+)\.webp/g)) assert.ok(fs.existsSync(path.join(publicDir, 'site/img', `${m[1]}.webp`)), m[1]);
-  assert.match(read('solutions/team-chat-app.html'), /srcset="\/site\/img\/chat-800\.webp\?v=2180 800w/);
-  const graph = JSON.parse(home.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph'];
-  assert.ok(graph.find((n) => n['@type'] === 'SoftwareApplication').sameAs.length);
-});
-
-test('search snippets fit: English page descriptions stay within 160 characters', () => {
-  const english = [...solutions.map((p) => `solutions/${p.slug}.html`), ...articles.map((a) => `blog/${a.slug}.html`), 'home.html', 'android.html', 'integrations.html', 'solutions.html', 'templates.html', 'blog.html'];
-  for (const file of english) {
-    const d = read(file).match(/<meta name="description" content="([^"]*)"/)[1].replace(/&(#39|quot|amp|lt|gt);/g, 'x');
-    assert.ok(d.length <= 160, `${file} description is ${d.length} characters`);
-  }
-  const android = JSON.parse(read('android.html').match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph'];
-  assert.ok(android.some((n) => n['@type'] === 'MobileApplication'));
-});

@@ -4,7 +4,6 @@ import { db } from '../db.js';
 import { requireRole } from '../auth.js';
 import { workspacePlan } from '../plans.js';
 import { broadcast } from '../realtime.js';
-import { canSeeTask } from '../task-access.js';
 
 const r = Router();
 const admin = requireRole('admin');
@@ -121,7 +120,7 @@ function taskWithAccess(req) {
   const task = db.prepare(`SELECT id, creator_id, archived_at, EXISTS (
     SELECT 1 FROM task_assignees WHERE task_id = tasks.id AND user_id = ?
   ) assigned FROM tasks WHERE id = ?`).get(req.user.id, id);
-  if (!task || !canSeeTask(task.id, req.user.id)) return null;
+  if (!task) return null;
   return { ...task, canEdit: !task.archived_at && (task.assigned || task.creator_id === req.user.id || ['admin', 'manager'].includes(req.user.role)) };
 }
 

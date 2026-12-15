@@ -10,9 +10,6 @@ import {
   hydrate, getTask, getTaskDetail, logActivity, notify, taskAudience, setAssignees, setLabels,
   createsCycle, userName, extractMentions, addPeriod, broadcastTask, delegatorsOf,
 } from '../services.js';
-import {
-  VISIBILITIES, visibleSql, canSeeTask, visibilityIssue, forgetForOthers, taskAudience as whoCanSee,
-} from '../task-access.js';
 
 const r = Router();
 
@@ -36,7 +33,6 @@ function validate(body, partial) {
     if (String(body.title).length > 300) return 'Title is too long';
   }
   if ('assignee_ids' in body && !Array.isArray(body.assignee_ids)) return 'Choose a list of assignees';
-  if ('visibility' in body && !VISIBILITIES.includes(body.visibility)) return 'Choose who can see this task: the team, only you, or you and the people assigned';
   if ('status' in body && !STATUSES.includes(body.status)) return 'Unknown status';
   if ('priority' in body && !PRIORITIES.includes(body.priority)) return 'Unknown priority';
   if ('recurrence' in body && body.recurrence && !['daily', 'weekly', 'monthly', 'quarterly', 'yearly'].includes(body.recurrence)) return 'Unknown repeat option';
@@ -76,22 +72,14 @@ function repeatIssue(body, before = {}) {
   return null;
 }
 
-// A task someone can't see doesn't exist for them: every /:id route answers "not found".
-r.param('id', (req, res, next, raw) => {
-  const id = Number(raw);
-  if (!Number.isSafeInteger(id) || id <= 0 || !canSeeTask(id, req.user.id)) return bad(res, 'Task not found', 404);
-  next();
-});
-
 // ---- list -----------------------------------------------------------------
-r.get('/declined', (req, res) => {
-  const rows = db.prepare(`SELECT a.id, a.task_id, a.user_id, a.data, a.created_at, t.title, u.name AS person FROM activity a JOIN tasks t ON t.id = a.task_id LEFT JOIN users u ON u.id = a.user_id WHERE a.type = 'declined' AND ${visibleSql('t', req.user.id)} ORDER BY a.created_at DESC LIMIT 1000`).all();
+r.get('/declined', (_req, res) => {
+  const rows = db.prepare("SELECT a.id, a.task_id, a.user_id, a.data, a.created_at, t.title, u.name AS person FROM activity a JOIN tasks t ON t.id = a.task_id LEFT JOIN users u ON u.id = a.user_id WHERE a.type = 'declined' ORDER BY a.created_at DESC LIMIT 1000").all();
   res.json(rows.map((row) => ({ ...row, reason: JSON.parse(row.data || '{}').reason || '' })));
 });
 r.get('/', (req, res) => {
   const { status, assignee, project, label, q, parent, mine, due_from, due_to, include_done, archived } = req.query;
-  const where = [archived === '1' ? 't.archived_at IS NOT NULL' : 't.archived_at IS NULL', visibleSql('t', req.user.id)];
-  if (['team', 'private', 'assigned'].includes(req.query.visibility)) where.push(`t.visibility = '${req.query.visibility}'`);
+  const where = [archived === '1' ? 't.archived_at IS NOT NULL' : 't.archived_at IS NULL'];
   if (archived !== '1') where.push('(t.parent_id IS NULL OR EXISTS (SELECT 1 FROM tasks parent WHERE parent.id = t.parent_id AND parent.archived_at IS NULL))');
   const args = [];
   if (parent === 'any') { /* include subtasks */ } else if (parent) { where.push('t.parent_id = ?'); args.push(Number(parent)); } else where.push('t.parent_id IS NULL');
@@ -120,56 +108,41 @@ function postAssignNote(taskId, user, note, userIds) {
   broadcast('comment:created', db.prepare('SELECT * FROM comments WHERE id = ?').get(Number(info.lastInsertRowid)));
 }
 
-/**
- * Create a task as this person: the same checks, notifications and live updates as the app.
- * Returns { task, existing }. Throws an Error with .status for a request that isn't valid.
- * Used by the route below and by workflows.
- */
-export function createTaskAs(user, b) {
-  const fail = (message, status = 400) => Object.assign(new Error(message), { status });
+r.post('/', (req, res) => {
+  const b = req.body || {};
   const err = validate(b, false);
-  if (err) throw fail(err);
+  if (err) return bad(res, err);
   // Idempotency: a retried request with the same client_key returns the task created the first time.
   const clientKey = b.client_key ? String(b.client_key).slice(0, 80) : null;
   if (clientKey) {
     const existing = db.prepare('SELECT id FROM tasks WHERE client_key = ?').get(clientKey);
-    if (existing && canSeeTask(existing.id, user.id)) return { task: getTask(existing.id), existing: true };
-    if (existing) throw fail('That request was already used. Try again');
+    if (existing) return res.status(200).json(getTask(existing.id));
   }
   normalizeRepeat(b);
   const issue = repeatIssue(b);
-  if (issue) throw fail(issue.error, issue.code);
-  // Who sees it: a subtask follows its main task; otherwise the team unless the maker chose otherwise.
-  let visibility = b.visibility || 'team';
-  if (b.parent_id) {
-    const parent = db.prepare('SELECT id, creator_id, visibility FROM tasks WHERE id = ?').get(Number(b.parent_id));
-    if (!parent || !canSeeTask(parent, user.id)) throw fail('Task not found', 404);
-    visibility = parent.visibility || 'team';
-  }
-  const visErr = visibilityIssue(visibility, { task: null, user, assigneeIds: b.assignee_ids || [] });
-  if (visErr) throw fail(visErr);
+  if (issue) return bad(res, issue.error, issue.code);
   const status = b.status || 'todo';
   const maxPos = db.prepare('SELECT COALESCE(MAX(position), 0) p FROM tasks WHERE status = ?').get(status).p;
   const id = tx(() => {
-    const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, parent_id, creator_id, start_date, due_date, estimate_hours, recurrence, position, completed_at, client_key, repeat_weeks, visibility)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, parent_id, creator_id, start_date, due_date, estimate_hours, recurrence, position, completed_at, client_key, repeat_weeks)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       String(b.title).trim(), b.description || '', status, b.priority || 'medium', b.project_id || null, b.parent_id || null,
-      user.id, b.start_date || null, b.due_date || null, b.estimate_hours ?? null, b.recurrence || null, maxPos + 1024,
-      status === 'done' ? now() : null, clientKey, b.repeat_weeks ?? null, visibility
+      req.user.id, b.start_date || null, b.due_date || null, b.estimate_hours ?? null, b.recurrence || null, maxPos + 1024,
+      status === 'done' ? now() : null, clientKey, b.repeat_weeks ?? null
     );
     const id = Number(info.lastInsertRowid);
     if (status === 'done') recordPausedCompletion(id);
     if (b.start_time || b.due_time) db.prepare('UPDATE tasks SET start_time = ?, due_time = ? WHERE id = ?').run(b.start_time || null, b.due_time || null, id);
     if (b.due_reminders?.length) db.prepare('UPDATE tasks SET due_reminders = ? WHERE id = ?').run(cleanReminders(b.due_reminders), id);
-    const { added } = setAssignees(id, b.assignee_ids || [], user.id);
+    const { added } = setAssignees(id, b.assignee_ids || [], req.user.id);
     setLabels(id, b.label_ids || []);
     (b.checklist || []).forEach((text, i) => db.prepare('INSERT INTO checklist_items (task_id, text, position) VALUES (?, ?, ?)').run(id, text, i));
-    logActivity(id, user.id, 'created', { title: b.title });
+    logActivity(id, req.user.id, 'created', { title: b.title });
     if (added.length) {
-      awardTeamPlayer(user.id, added);
-      logActivity(id, user.id, 'assigned', { user_ids: added });
-      notify(added, { actorId: user.id, taskId: id, type: 'assigned', message: `${user.name} assigned you “${b.title}”${b.assign_note ? `: “${String(b.assign_note).trim().slice(0, 80)}”` : ''}` });
-      postAssignNote(id, user, b.assign_note, added.filter((u) => u !== user.id));
+      awardTeamPlayer(req.user.id, added);
+      logActivity(id, req.user.id, 'assigned', { user_ids: added });
+      notify(added, { actorId: req.user.id, taskId: id, type: 'assigned', message: `${req.user.name} assigned you “${b.title}”${b.assign_note ? `: “${String(b.assign_note).trim().slice(0, 80)}”` : ''}` });
+      postAssignNote(id, req.user, b.assign_note, added.filter((u) => u !== req.user.id));
     }
     return id;
   });
@@ -177,33 +150,19 @@ export function createTaskAs(user, b) {
   broadcast('task:created', task);
   if (task.parent_id) broadcastTask(task.parent_id);
   remindersMayHaveChanged(b);
-  return { task, existing: false };
-}
-
-r.post('/', (req, res) => {
-  try {
-    const { task, existing } = createTaskAs(req.user, req.body || {});
-    res.status(existing ? 200 : 201).json(task);
-  } catch (e) {
-    if (e.status) return bad(res, e.message, e.status);
-    throw e;
-  }
+  res.status(201).json(task);
 });
 
 // ---- bulk -----------------------------------------------------------------
 r.post('/bulk', (req, res) => {
-  const { changes = {}, action } = req.body || {};
-  if (!Array.isArray(req.body?.ids) || !req.body.ids.length) return bad(res, 'No tasks selected');
-  // Only tasks this person can see: the rest are left alone, as if they weren't asked for.
-  const ids = req.body.ids.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0 && canSeeTask(id, req.user.id));
-  if (!ids.length) return bad(res, 'Task not found', 404);
+  const { ids = [], changes = {}, action } = req.body || {};
+  if (!Array.isArray(ids) || !ids.length) return bad(res, 'No tasks selected');
   if (action === 'delete') {
     if (!['admin', 'manager'].includes(req.user.role)) return bad(res, 'Only admins and managers can bulk delete', 403);
-    const gone = ids.flatMap((id) => [id, ...db.prepare('SELECT id FROM tasks WHERE parent_id = ?').all(id).map((x) => x.id)]).map((id) => ({ id, audience: whoCanSee(id) }));
     tx(() => ids.forEach((id) => db.prepare('DELETE FROM tasks WHERE id = ?').run(Number(id))));
     purgeWal();
     sweepFiles();
-    gone.forEach(({ id, audience }) => broadcast('task:deleted', audience ? { id, audience } : { id }));
+    ids.forEach((id) => broadcast('task:deleted', { id: Number(id) }));
     return res.json({ ok: true });
   }
   if ('archived_at' in changes) changes.archived_at = changes.archived_at ? now() : null;
@@ -231,12 +190,12 @@ r.post('/bulk', (req, res) => {
 
 // ---- detail ---------------------------------------------------------------
 r.get('/:id', (req, res) => {
-  const t = getTaskDetail(Number(req.params.id), req.user.id);
+  const t = getTaskDetail(Number(req.params.id));
   if (!t) return bad(res, 'Task not found', 404);
   res.json(t);
 });
 
-export function applyPatch(id, b, user) {
+function applyPatch(id, b, user) {
   const before = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
   if (!before) return { error: 'Task not found', code: 404 };
   const issue = repeatIssue(b, before);
@@ -244,36 +203,13 @@ export function applyPatch(id, b, user) {
   const priorRisk = b.status === 'done' && before.status !== 'done' ? getTask(id)?.risk_score || 0 : 0;
 
   if (b.status === 'done' && before.status !== 'done') {
-    const open = db.prepare(`SELECT t.id, t.title, t.creator_id, t.visibility FROM task_dependencies d JOIN tasks t ON t.id = d.blocked_by_id WHERE d.task_id = ? AND t.status <> 'done'`).all(id);
-    if (open.length) return { error: canSeeTask(open[0], user.id) ? `Blocked by #${open[0].id} “${open[0].title}”. Finish it first.` : 'Blocked by a task you can’t see. Ask whoever made this task about it.', code: 409 };
+    const open = db.prepare(`SELECT t.id, t.title FROM task_dependencies d JOIN tasks t ON t.id = d.blocked_by_id WHERE d.task_id = ? AND t.status <> 'done'`).all(id);
+    if (open.length) return { error: `Blocked by #${open[0].id} “${open[0].title}”. Finish it first.`, code: 409 };
   }
   if (b.parent_id && Number(b.parent_id) === id) return { error: 'A task cannot be its own parent' };
-  // Who sees it: only its maker changes that, and a subtask always follows its main task.
-  let visibility = null;
-  if (b.parent_id && Number(b.parent_id) !== before.parent_id) {
-    const parent = db.prepare('SELECT id, creator_id, visibility FROM tasks WHERE id = ?').get(Number(b.parent_id));
-    if (!parent || !canSeeTask(parent, user.id)) return { error: 'Task not found', code: 404 };
-    if ((parent.visibility || 'team') !== (before.visibility || 'team')) {
-      if (before.creator_id !== user.id) return { error: 'Only the person who made this task can move it under a task with different viewers', code: 403 };
-      visibility = parent.visibility || 'team';
-    }
-  }
-  if ('visibility' in b && b.visibility !== (before.visibility || 'team')) {
-    const assigneeIds = 'assignee_ids' in b ? b.assignee_ids : db.prepare('SELECT user_id FROM task_assignees WHERE task_id = ?').all(id).map((x) => x.user_id);
-    const err = visibilityIssue(b.visibility, { task: { ...before, parent_id: 'parent_id' in b ? b.parent_id : before.parent_id }, user, assigneeIds });
-    if (err) return { error: err, code: before.creator_id !== user.id ? 403 : 400 };
-    visibility = b.visibility;
-  }
-  const audienceBefore = visibility ? whoCanSee(id) : null;
 
   let spawned = null;
   tx(() => {
-    if (visibility) {
-      // The task and everything under it, so a private task's subtasks stay private too.
-      db.prepare(`WITH RECURSIVE tree(id) AS (SELECT ? UNION SELECT t.id FROM tasks t JOIN tree ON t.parent_id = tree.id)
-        UPDATE tasks SET visibility = ?, updated_at = ? WHERE id IN (SELECT id FROM tree)`).run(id, visibility, now());
-      logActivity(id, user.id, 'visibility', { from: before.visibility || 'team', to: visibility });
-    }
     const sets = [];
     const args = [];
     for (const k of EDITABLE) {
@@ -358,9 +294,9 @@ export function applyPatch(id, b, user) {
           };
         }
         if (nextDates) {
-          const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, creator_id, start_date, due_date, estimate_hours, recurrence, position, repeat_weeks, visibility)
-            VALUES (?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(cur.title, cur.description, cur.priority, cur.project_id, cur.creator_id,
-            nextDates.startDate, nextDates.dueDate, cur.estimate_hours, cur.recurrence, cur.position, cur.repeat_weeks, cur.visibility || 'team');
+          const info = db.prepare(`INSERT INTO tasks (title, description, status, priority, project_id, creator_id, start_date, due_date, estimate_hours, recurrence, position, repeat_weeks)
+            VALUES (?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(cur.title, cur.description, cur.priority, cur.project_id, cur.creator_id,
+            nextDates.startDate, nextDates.dueDate, cur.estimate_hours, cur.recurrence, cur.position, cur.repeat_weeks);
           spawned = Number(info.lastInsertRowid);
           // The next one keeps its times of day and its reminders
           db.prepare('UPDATE tasks SET start_time = ?, due_time = ?, due_reminders = ? WHERE id = ?').run(cur.start_time, cur.due_time, cur.due_reminders || '[]', spawned);
@@ -375,17 +311,6 @@ export function applyPatch(id, b, user) {
       applyTaskWorkflow(id, b.status, user.id);
     }
   });
-  if (visibility) {
-    // Windows that could show it before and can't now drop it; everyone who can see it now gets it.
-    const after = whoCanSee(id);
-    const subtree = db.prepare('WITH RECURSIVE tree(id) AS (SELECT ? UNION SELECT t.id FROM tasks t JOIN tree ON t.parent_id = tree.id) SELECT id FROM tree').all(id).map((x) => x.id);
-    subtree.forEach(forgetForOthers);
-    if (after) {
-      const lost = (audienceBefore ?? db.prepare('SELECT id FROM users').all().map((u) => u.id)).filter((u) => !after.includes(u));
-      if (lost.length) subtree.forEach((sid) => broadcast('task:deleted', { id: sid, audience: lost }));
-    }
-    subtree.forEach((sid) => broadcast('task:created', getTask(sid)));
-  }
   const task = broadcastTask(id);
   if (spawned) broadcast('task:created', getTask(spawned));
   if (before.parent_id) broadcastTask(before.parent_id);
@@ -413,11 +338,11 @@ r.delete('/:id', (req, res) => {
   if (t.creator_id !== req.user.id && !['admin', 'manager'].includes(req.user.role)) return bad(res, 'Only the creator, a manager or an admin can delete this task', 403);
   // Subtasks, checklist, comments, time, reminders, My Day entries and notifications go with it (ON DELETE CASCADE).
   const subIds = db.prepare('SELECT id FROM tasks WHERE parent_id = ?').all(id).map((x) => x.id);
-  const audiences = new Map([id, ...subIds].map((x) => [x, whoCanSee(x)]));
   db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
   purgeWal();
   sweepFiles();
-  for (const [x, audience] of audiences) broadcast('task:deleted', audience ? { id: x, audience } : { id: x });
+  broadcast('task:deleted', { id });
+  subIds.forEach((sid) => broadcast('task:deleted', { id: sid }));
   if (t.parent_id) broadcastTask(t.parent_id);
   res.json({ ok: true });
 });
@@ -608,7 +533,7 @@ r.post('/:id/dependencies', personalFeature('task_dependencies', 'Adding task de
   const id = Number(req.params.id);
   const blocker = Number(req.body?.blocked_by_id);
   if (!blocker || blocker === id) return bad(res, 'Pick a different task');
-  if (!canSeeTask(blocker, req.user.id)) return bad(res, 'Task not found', 404);
+  if (!db.prepare('SELECT 1 FROM tasks WHERE id = ?').get(blocker)) return bad(res, 'Task not found', 404);
   if (createsCycle(id, blocker)) return bad(res, 'That would create a circular dependency', 409);
   db.prepare('INSERT OR IGNORE INTO task_dependencies (task_id, blocked_by_id) VALUES (?, ?)').run(id, blocker);
   logActivity(id, req.user.id, 'dependency_added', { blocked_by_id: blocker });

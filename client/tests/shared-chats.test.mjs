@@ -114,11 +114,3 @@ test('invite choices explain trusted and blocked organisations', () => {
   assert.equal(optionUsable({ outcome: 'blocked' }), false);
   assert.match(optionLabel({ as: 'team', team_name: 'Beta', outcome: 'connect', trusted: true }).note, /straight away/);
 });
-
-test('a new chat is named from the invited organisations when no name is given', async () => {
-  const { nameFromInvites } = await import('../src/shared-chat-lib.js');
-  assert.equal(nameFromInvites('Acme', []), '');
-  assert.equal(nameFromInvites('Acme', ['priya@client-co.com', 'sam@client-co.com']), 'Acme × Client Co');
-  assert.equal(nameFromInvites('Acme', ['priya@client-co.com', 'zed@beta.io']), 'Acme × Client Co & Beta');
-  assert.equal(nameFromInvites('Acme', ['a@one.com', 'b@two.com', 'c@three.com', 'd@four.com']), 'Acme × One, Two and 2 more');
-});

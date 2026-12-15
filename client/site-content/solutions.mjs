@@ -33,7 +33,7 @@ export const solutions = [
     slug: 'task-management-app',
     title: 'Task management app for teams',
     h1: 'Task management that shows who owns what, and by when',
-    description: 'Assign tasks with owners, deadlines and priorities, see them on a board, list, calendar or timeline, and get reminders before they are due.',
+    description: 'Assign tasks with owners, deadlines and priorities, track them on a board, list, calendar or timeline, and get reminders before they are due. Agram task management for teams.',
     kicker: 'Task management', updated: '2026-12-13',
     intro: 'A task is only useful if everyone agrees who is doing it and when it is due. Agram keeps that agreement visible, from the moment work is assigned to the moment it is done.',
     sections: [
@@ -160,7 +160,7 @@ export const solutions = [
     slug: 'multilingual-team-app',
     title: 'Work app in 22 languages',
     h1: 'A work app in 22 languages, so everyone on the team feels at home',
-    description: 'Agram works in 22 languages, from English, Hindi, Tamil and Bengali to Spanish, French and Vietnamese, and each person picks their own.',
+    description: 'Use Agram in English, Hindi, Bengali, Assamese, Gujarati, Kannada, Marathi, Malayalam, Manipuri, Odia, Sikkimese, Tamil, Telugu, Spanish, French, German, Greek, Italian, Portuguese, Indonesian, Filipino or Vietnamese.',
     kicker: 'Languages', updated: '2026-12-13',
     intro: 'Teams are multilingual. In Agram, each person chooses their own interface language, while tasks and messages are always shown exactly as they were written.',
     sections: [
@@ -181,7 +181,7 @@ export const solutions = [
     slug: 'slack-alternative',
     title: 'Slack alternative with tasks and notes',
     h1: 'Looking for a Slack alternative? Try chat, tasks and notes in one app',
-    description: 'An honest comparison: when Agram suits small teams that want chat, task management and shared notes in one app, and when Slack is the better fit.',
+    description: 'An honest comparison: when Agram is a good Slack alternative for small and growing teams that want chat, task management and shared notes together, and when it is not.',
     kicker: 'Comparison', updated: '2026-12-13',
     intro: 'Slack is an excellent chat tool with a huge app ecosystem. Many small teams, though, use it alongside a separate task tracker and a separate notes app. Agram combines the three, so it fits teams who want fewer tools.',
     sections: [
@@ -210,7 +210,7 @@ export const solutions = [
     slug: 'whatsapp-groups-for-work-alternative',
     title: 'Better than WhatsApp groups for work',
     h1: 'Running your team on WhatsApp groups? Here is a calmer way to work',
-    description: 'Tasks get lost in the scroll of WhatsApp groups. Agram keeps team chat next to tasks with owners, deadlines and reminders. Free during early access.',
+    description: 'WhatsApp groups are great for talking but tasks get lost in the scroll. Agram keeps team chat with tasks that have owners, deadlines and reminders. Free during early access.',
     kicker: 'Comparison', updated: '2026-12-13',
     intro: 'Many teams start on WhatsApp because everyone already has it. It works until a request gets buried under fifty messages, nobody is sure who agreed to do it, and work chats spill into family time.',
     sections: [
@@ -263,7 +263,7 @@ export const solutions = [
     slug: 'trello-alternative',
     title: 'Trello alternative with team chat',
     h1: 'A Trello alternative with chat and notes built in',
-    description: 'Like Trello boards but want your team’s chat and notes next to the cards? Agram has boards, lists, calendars and timelines, plus chat and notebooks.',
+    description: 'Like Trello boards but want your team’s conversations and notes next to the cards? Agram has boards, lists, calendars and timelines, plus team chat and notebooks.',
     kicker: 'Comparison', updated: '2026-12-13',
     intro: 'Trello made boards popular, and boards are a great way to see work move. Agram keeps the board and adds the conversations and notes that usually happen somewhere else.',
     sections: [
@@ -339,7 +339,7 @@ export const solutions = [
     slug: 'task-reminder-app-with-alarms',
     title: 'Task reminder app with alarms',
     h1: 'Task reminders that actually get noticed',
-    description: 'Reminders 4 hours, 1 hour, 30 minutes or 5 minutes before a task is due, with alarms that ring on Windows and Android, so deadlines never slip quietly.',
+    description: 'Set reminders 4 hours, 1 hour, 30 minutes or 5 minutes before a task is due, with alarms that ring on Windows and Android. Agram never lets a deadline slip quietly.',
     kicker: 'Reminders', updated: '2026-12-13',
     intro: 'A notification is easy to swipe away. For the deadlines that matter, Agram can ring an alarm until you respond, and remind you at the moments you choose.',
     sections: [
@@ -362,7 +362,7 @@ export const solutions = [
     slug: 'for-small-businesses',
     title: 'Team app for small businesses',
     h1: 'The work app for small businesses that are growing fast',
-    description: 'Assign work, follow up with staff, chat as a team and keep procedures in one place. Agram is free during early access on Windows, Android and the web.',
+    description: 'Agram helps small businesses assign work, follow up with staff, chat as a team and keep procedures in one place. Free during early access, on Windows, Android and the web.',
     kicker: 'Small businesses', updated: '2026-12-13',
     intro: 'In a small business, everyone does a bit of everything, and the owner often keeps the plan in their head. Agram puts it where the whole team can see it.',
     sections: [
@@ -386,7 +386,7 @@ export const solutions = [
     slug: 'for-agencies',
     title: 'Project and team app for agencies',
     h1: 'Keep every client project moving: Agram for agencies',
-    description: 'Agencies use Agram to plan client projects, hand work between people, chat as a team and keep briefs and decisions in shared notes.',
+    description: 'Creative, marketing and digital agencies use Agram to plan client projects, hand off work between people, chat as a team and keep briefs and decisions in shared notes.',
     kicker: 'Agencies', updated: '2026-12-13',
     intro: 'Agencies juggle many clients, deadlines and hand-offs. Agram keeps each project’s tasks, conversations and briefs together, so the next person always knows what to do.',
     sections: [
@@ -434,7 +434,7 @@ export const solutions = [
     slug: 'for-healthcare-teams',
     title: 'Team coordination app for clinics and care teams',
     h1: 'Coordinate your clinic’s daily work in one place',
-    description: 'Clinics and care teams use Agram for staff task hand-offs, shift notes, procedures and team chat. It coordinates staff work; it does not store patient records.',
+    description: 'Clinics and care teams use Agram for internal task hand-offs, shift notes, procedures and team chat. Designed for coordinating staff work, not for storing patient records.',
     kicker: 'Healthcare teams', updated: '2026-12-13',
     intro: 'Busy clinics depend on clear hand-offs between people and shifts. Agram helps teams coordinate the operational side of care: who is doing what, by when, and how.',
     sections: [
@@ -457,7 +457,7 @@ export const solutions = [
     slug: 'notion-alternative',
     title: 'Notion alternative for team tasks and chat',
     h1: 'A Notion alternative when your team needs tasks and chat, not just pages',
-    description: 'Notion is great for documents. If your team also needs assigned tasks with reminders and team chat, Agram puts all three in one simpler app.',
+    description: 'Notion is great for documents. If your team also needs assigned tasks with reminders and a team chat, Agram puts notes, tasks and chat in one simpler app. An honest comparison.',
     kicker: 'Comparison', updated: '2026-12-13',
     intro: 'Notion is a flexible workspace for documents and databases. Many teams end up building their own task system in it, then keep chatting somewhere else. Agram starts with tasks and chat, and keeps notes beside them.',
     sections: [
@@ -484,7 +484,7 @@ export const solutions = [
     slug: 'clickup-alternative',
     title: 'Simpler ClickUp alternative',
     h1: 'A simpler ClickUp alternative your whole team can learn in a day',
-    description: 'ClickUp does a lot. If your team wants the essentials (tasks, boards, reminders, chat and notes) without the setup, Agram is a calmer choice.',
+    description: 'ClickUp does a lot. If your team wants the essentials (assigned tasks, boards, reminders, chat and notes) without the setup, Agram is a calmer choice. An honest comparison.',
     kicker: 'Comparison', updated: '2026-12-13',
     intro: 'ClickUp aims to do everything, which suits teams that want deep customisation. Agram does fewer things and makes them easy, so new people are productive on their first day.',
     sections: [
@@ -508,7 +508,7 @@ export const solutions = [
     slug: 'zoho-cliq-alternative',
     title: 'Zoho Cliq alternative with tasks built in',
     h1: 'Looking beyond Zoho Cliq? Team chat with tasks and notes built in',
-    description: 'Zoho Cliq is a solid team chat inside Zoho. Agram combines chat with assigned tasks, reminders and shared notes in one app, in 22 languages.',
+    description: 'Zoho Cliq is a solid team chat, especially inside Zoho. Agram combines team chat with assigned tasks, reminders and shared notes in one app, in 22 languages. An honest comparison.',
     kicker: 'Comparison', updated: '2026-12-13',
     intro: 'Zoho Cliq works well for companies already running on Zoho apps. Teams that just want chat and task follow-up in one place, without a suite, may find Agram simpler.',
     sections: [
@@ -532,7 +532,7 @@ export const solutions = [
     slug: 'google-chat-alternative',
     title: 'Google Chat alternative with tasks and notes',
     h1: 'A Google Chat alternative that keeps tasks and decisions with the conversation',
-    description: 'Google Chat works well inside Workspace. Agram adds assigned tasks with reminders, boards and shared notes to team chat, on Windows, Android and the web.',
+    description: 'Google Chat works well inside Google Workspace. Agram adds assigned tasks with reminders, team boards and shared notes to team chat, on Windows, Android and the web. An honest comparison.',
     kicker: 'Comparison', updated: '2026-12-13',
     intro: 'Google Chat is convenient if your company lives in Google Workspace. Teams that need clear task ownership and follow-up alongside chat often add a separate tool. Agram brings both together.',
     sections: [
@@ -552,117 +552,6 @@ export const solutions = [
     faqs: [
       ['Can I sign in to Agram with my Google account?', 'Yes, on the web you can sign up and sign in with Google.'],
       ['Does Agram replace Google Docs?', 'Agram notebooks cover team notes, plans and guides. For long formatted documents you may still prefer Docs.'],
-    ],
-  },
-  {
-    slug: 'monday-alternative',
-    title: 'monday.com alternative for small teams',
-    h1: 'A monday.com alternative with team chat and notes built in',
-    description: 'monday.com is a flexible work platform. If your team wants assigned tasks, boards, reminders, chat and notes without building it all first, Agram is simpler.',
-    kicker: 'Comparison', updated: '2026-12-14',
-    intro: 'monday.com can be shaped into almost any workflow, with boards, dashboards and automations. That flexibility suits teams with someone to set it up. Smaller teams often want the essentials ready on day one, with the conversation about the work in the same place. That is what Agram is for.',
-    sections: [
-      { heading: 'Agram may suit you if', list: [
-        'You want tasks with owners, deadlines and reminders working on the first day',
-        'You want team chat and shared notes next to the tasks, not in another app',
-        'Your team works in several languages, including Indian languages',
-        'You want your data hosted in India',
-        'You want a capable free option while you grow',
-      ] },
-      { heading: 'monday.com may suit you better if', list: [
-        'You need custom dashboards across many departments',
-        'You rely on a large marketplace of apps and automations',
-        'You have someone whose job is to design and maintain your workflows',
-      ] },
-      { heading: 'Moving over a little at a time', paragraphs: [
-        'Start Agram with one team or one project. Boards, lists, calendars and timelines work the way most people expect, and anyone can turn a chat message into a task. Move more over once it helps.',
-      ] },
-    ],
-    faqs: [
-      ['Is Agram free?', 'Agram is free during early access, with no automatic billing. Planned prices after early access are on the pricing page.'],
-      ['Does Agram have boards like monday.com?', 'Yes. Tasks can be seen as a board by status, a list, a calendar or a timeline, with owners, due dates, priorities and checklists.'],
-    ],
-  },
-  {
-    slug: 'jira-alternative-for-business-teams',
-    title: 'Jira alternative for business teams',
-    h1: 'A Jira alternative for teams that are not writing software',
-    description: 'Jira is built for software teams. Marketing, operations, sales and support teams can use Agram for tasks, boards, reminders, team chat and notes instead.',
-    kicker: 'Comparison', updated: '2026-12-14',
-    intro: 'Jira is a strong tool for software development, with issues, sprints and detailed workflows. Teams outside engineering often find it more than they need. Agram gives them clear tasks with owners and deadlines, a board to see progress, and team chat and notes in the same app.',
-    sections: [
-      { heading: 'Agram may suit you if', list: [
-        'Your team plans campaigns, operations, events or client work rather than code',
-        'You want tasks people understand without training',
-        'You want to discuss work in chat and turn any message into a task',
-        'Your team includes people on Android phones and Windows PCs',
-      ] },
-      { heading: 'Jira may suit you better if', list: [
-        'You run sprints, story points and release planning',
-        'You need custom issue types and strict workflow rules',
-        'Your engineers already track everything in Jira',
-      ] },
-      { heading: 'Working next to your engineers', paragraphs: [
-        'Agram can post GitHub and GitLab events, such as merged pull requests, new releases and failed builds, into a team chat. Business teams see what shipped without opening the engineering tools.',
-      ] },
-    ],
-    faqs: [
-      ['Can Agram replace Jira for a software team?', 'For a very small team, it may. Larger engineering teams that depend on sprints and detailed workflows usually keep Jira and use Agram for everyone around them.'],
-      ['Is Agram free?', 'Agram is free during early access, with no automatic billing.'],
-    ],
-  },
-  {
-    slug: 'basecamp-alternative',
-    title: 'Basecamp alternative with boards and reminders',
-    h1: 'A Basecamp alternative with task boards, reminders and 22 languages',
-    description: 'Basecamp organises work by project. Agram adds task boards, timelines, reminders with alarms and 22 interface languages, with team chat and notes alongside.',
-    kicker: 'Comparison', updated: '2026-12-14',
-    intro: 'Basecamp keeps each project in one place, with to-dos, message boards, schedules and docs. Agram shares that idea of fewer tools, and adds views and follow-up that many growing teams ask for: boards and timelines, reminders before deadlines, and an interface in the language each person prefers.',
-    sections: [
-      { heading: 'Agram may suit you if', list: [
-        'You want boards, calendars and timelines as well as lists',
-        'You want reminders and alarms before a deadline, on Windows and Android',
-        'People on your team prefer to work in Hindi, Tamil, Spanish or another language',
-        'You want to see who has too much on their plate',
-      ] },
-      { heading: 'Basecamp may suit you better if', list: [
-        'You prefer its calm, project-by-project way of working exactly as it is',
-        'You work mostly with clients inside each project',
-      ] },
-      { heading: 'Keep what works', paragraphs: [
-        'Agram notebooks hold plans, briefs and decisions, and every team chat sits next to its tasks. Teams moving from Basecamp usually start with one project and bring the rest over when it feels right.',
-      ] },
-    ],
-    faqs: [
-      ['Does Agram have message boards?', 'Agram uses team chat, group chats and threaded replies for discussion, and notebooks for longer write-ups that should stay put.'],
-      ['Is Agram free?', 'Agram is free during early access, with no automatic billing.'],
-    ],
-  },
-  {
-    slug: 'todoist-for-teams-alternative',
-    title: 'Todoist alternative for teams',
-    h1: 'Outgrowing a personal to-do app? A Todoist alternative built for teams',
-    description: 'Todoist is a great personal to-do list. When a team needs owners, deadlines, accepted tasks, chat and shared notes in one place, Agram is built for that.',
-    kicker: 'Comparison', updated: '2026-12-14',
-    intro: 'Todoist is one of the best ways to manage your own tasks, and it can share projects. As a team grows, people need to know who owns what, whether a task was accepted, and where it was discussed. Agram starts from the team: tasks, chat and notes together.',
-    sections: [
-      { heading: 'Agram may suit you if', list: [
-        'You hand out work and want people to accept or decline it',
-        'You want reminders 4 hours, 1 hour, 30 minutes or 5 minutes before a deadline',
-        'You want a team board, workload and insights, not only lists',
-        'You want the conversation about each task in the same app',
-      ] },
-      { heading: 'Todoist may suit you better if', list: [
-        'You mainly manage your own tasks',
-        'You love its quick-add shortcuts and personal filters',
-      ] },
-      { heading: 'Your own day still matters', paragraphs: [
-        'My Day and focus mode in Agram show just your work for today, so the personal side of a to-do list is still there inside the team app.',
-      ] },
-    ],
-    faqs: [
-      ['Can I use Agram on my own?', 'Yes. You can keep a personal space for your own tasks and notes, and invite your team when you are ready.'],
-      ['Is Agram free?', 'Agram is free during early access, with no automatic billing.'],
     ],
   },
 ];

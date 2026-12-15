@@ -3,7 +3,6 @@ import { requireRole } from '../auth.js';
 import { db, localDay } from '../db.js';
 import { workspacePlan } from '../plans.js';
 import { broadcast } from '../realtime.js';
-import { visibleSql } from '../task-access.js';
 
 const r = Router();
 const needsPlan = (res) => res.status(403).json({ error: 'Weekly capacity planning is available on Teams Pro, Business and Enterprise.', reason: 'plan_required' });
@@ -40,7 +39,6 @@ r.get('/', (req, res) => {
       SELECT t.id, t.estimate_hours, COALESCE(NULLIF(t.due_date, ''), NULLIF(t.start_date, '')) AS scheduled_on
       FROM tasks t LEFT JOIN projects p ON p.id = t.project_id
       WHERE t.parent_id IS NULL AND t.archived_at IS NULL AND t.status <> 'done' AND COALESCE(p.archived, 0) = 0
-        AND ${visibleSql('t', req.user.id)}
     ), assigned AS (
       SELECT a.task_id, a.user_id FROM task_assignees a JOIN users u ON u.id = a.user_id
       WHERE a.state = 'accepted' AND u.active = 1

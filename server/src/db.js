@@ -256,9 +256,6 @@ function initTeamSchema(d) {
   // Idempotency key so a retried "create task" request never makes a duplicate.
   addColumn('tasks', 'client_key', 'client_key TEXT');
   addColumn('tasks', 'archived_at', 'archived_at TEXT');
-  // Who can see a task: the whole team, only its maker, or its maker and the people assigned (task-access.js).
-  addColumn('tasks', 'visibility', "visibility TEXT NOT NULL DEFAULT 'team' CHECK (visibility IN ('team','private','assigned'))");
-  d.exec("CREATE INDEX IF NOT EXISTS idx_tasks_visibility ON tasks(visibility) WHERE visibility <> 'team'");
   // Profile photo as a small data URL (resized in the app before upload).
   addColumn('users', 'avatar', 'avatar TEXT');
   // Bumped on password change/reset and deactivation: signs out every existing session.
@@ -357,13 +354,6 @@ function initTeamSchema(d) {
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
   );
   CREATE INDEX IF NOT EXISTS idx_nb_versions ON notebook_page_versions(page_id, id);
-  -- Links between pages ([[page]] in the writing), for the "Linked from" list under a page
-  CREATE TABLE IF NOT EXISTS notebook_page_links (
-    from_id INTEGER NOT NULL REFERENCES notebook_pages(id) ON DELETE CASCADE,
-    to_id INTEGER NOT NULL REFERENCES notebook_pages(id) ON DELETE CASCADE,
-    PRIMARY KEY (from_id, to_id)
-  );
-  CREATE INDEX IF NOT EXISTS idx_nb_links_to ON notebook_page_links(to_id);
   CREATE TABLE IF NOT EXISTS notebook_favourites (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     page_id INTEGER NOT NULL REFERENCES notebook_pages(id) ON DELETE CASCADE,
@@ -475,11 +465,6 @@ function initTeamSchema(d) {
   CREATE INDEX IF NOT EXISTS idx_audit_at ON audit_log(at)`);
   // Locked (end-to-end encrypted) notebook pages; India: work week and holidays per team
   addColumn('notebook_pages', 'locked', 'locked TEXT');
-  // Notebook databases: a database page keeps its schema; its rows are pages with property values
-  addColumn('notebook_pages', 'kind', "kind TEXT NOT NULL DEFAULT 'page'");
-  addColumn('notebook_pages', 'db_schema', 'db_schema TEXT');
-  addColumn('notebook_pages', 'row_of', 'row_of INTEGER');
-  addColumn('notebook_pages', 'props', "props TEXT NOT NULL DEFAULT '{}'");
   // Reminders before a task's deadline: which ones are on (minutes before: 240, 60, 30, 5) and which were sent.
   // Sent ones are kept per deadline, so moving the deadline brings its reminders back.
   addColumn('tasks', 'due_reminders', "due_reminders TEXT NOT NULL DEFAULT '[]'");
@@ -559,42 +544,6 @@ function initTeamSchema(d) {
     label_id INTEGER REFERENCES labels(id) ON DELETE SET NULL,
     priority TEXT CHECK (priority IN ('low','medium','high','urgent'))
   )`);
-  // Workflows: "when this happens, do these steps". trigger and steps are JSON; runs keep a readable log.
-  d.exec(`CREATE TABLE IF NOT EXISTS workflows (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    emoji TEXT,
-    enabled INTEGER NOT NULL DEFAULT 0,
-    trigger TEXT NOT NULL,
-    steps TEXT NOT NULL DEFAULT '[]',
-    owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-    template TEXT,
-    next_run_at TEXT,
-    run_count INTEGER NOT NULL DEFAULT 0,
-    last_run_at TEXT,
-    last_status TEXT,
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-  );
-  CREATE TABLE IF NOT EXISTS workflow_runs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    workflow_id INTEGER NOT NULL REFERENCES workflows(id) ON DELETE CASCADE,
-    status TEXT NOT NULL,
-    cause TEXT NOT NULL DEFAULT '',
-    context TEXT NOT NULL DEFAULT '{}',
-    log TEXT NOT NULL DEFAULT '[]',
-    step_index INTEGER NOT NULL DEFAULT 0,
-    resume_at TEXT,
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-    finished_at TEXT
-  );
-  CREATE INDEX IF NOT EXISTS workflow_runs_by_flow ON workflow_runs (workflow_id, id);
-  CREATE INDEX IF NOT EXISTS workflow_runs_waiting ON workflow_runs (resume_at) WHERE status = 'waiting';
-  CREATE TABLE IF NOT EXISTS workflow_task_state (
-    task_id INTEGER PRIMARY KEY,
-    status TEXT,
-    assignees TEXT NOT NULL DEFAULT ''
-  );`);
   d.exec(`CREATE TABLE IF NOT EXISTS event_reminders_sent (
     event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
     minutes INTEGER NOT NULL,
