@@ -107,7 +107,7 @@ jobs:
             else bash android/scripts/smoke.sh Agram-Android-${{ steps.meta.outputs.version }}.apk com.querocura.agram; fi
         env:
           AGRAM_FCM_PROJECT_ID: ${{ vars.AGRAM_FCM_PROJECT_ID }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Agram-Android-Website
           path: |
