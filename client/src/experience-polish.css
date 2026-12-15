@@ -1,0 +1,54 @@
+/* Small finishing touches picked from looking at the main screens in light and dark (Dec 15).
+   Loaded last so these few rules sit on top of the layered workspace styles. */
+
+/* An open notebook hides the top bar, so the page tip needs its own room from the top edge */
+.workspace-shell .main > .nb-topbar ~ .page-tip { margin-top: 18px; }
+
+/* Empty board columns read as a place to put work: a soft dashed tray that lights up when a card is dragged over it */
+.workspace-shell .board .column-empty {
+  margin: 2px 2px 6px;
+  padding: 16px 8px;
+  border: 1.5px dashed color-mix(in srgb, var(--line-strong) 70%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-2) 45%, transparent);
+  transition: border-color .2s ease, background-color .2s ease, color .2s ease;
+}
+.workspace-shell .board .column.drop .column-empty {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--text);
+}
+
+/* Scrollbars stay out of the way until you are in the area that scrolls (desktop mouse only) */
+@media (hover: hover) and (pointer: fine) {
+  .workspace-shell .main :is(.content, .column-b, .nb-tree, .drawer-b) {
+    scrollbar-color: transparent transparent;
+    transition: scrollbar-color .25s ease;
+  }
+  .workspace-shell .main :is(.content, .column-b, .nb-tree, .drawer-b):hover {
+    scrollbar-color: color-mix(in srgb, var(--accent) 28%, var(--line-strong)) transparent;
+  }
+  .workspace-shell .main :is(.content, .column-b, .nb-tree, .drawer-b)::-webkit-scrollbar-thumb { background-color: transparent; }
+  .workspace-shell .main :is(.content, .column-b, .nb-tree, .drawer-b):hover::-webkit-scrollbar-thumb {
+    background-color: color-mix(in srgb, var(--accent) 28%, var(--line-strong));
+  }
+}
+
+/* "Loading…" notes carry a gentle moving sheen, so a wait looks alive rather than stuck */
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-shell :is(.hint[role="status"], .view-enter > .content > .hint:only-child) {
+    background: linear-gradient(100deg, var(--muted) 35%, var(--text) 50%, var(--muted) 65%) 0 0 / 250% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: agram-loading-sheen 1.6s ease-in-out infinite;
+  }
+}
+@keyframes agram-loading-sheen { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+
+@media (forced-colors: active) {
+  .workspace-shell .board .column-empty { border-color: CanvasText; background: Canvas; }
+  .workspace-shell :is(.hint[role="status"], .view-enter > .content > .hint:only-child) { color: CanvasText; background: none; animation: none; }
+}
+:root[data-contrast] .workspace-shell .main :is(.content, .column-b, .nb-tree, .drawer-b) { scrollbar-color: var(--line-strong) transparent; }
+:root[data-contrast] .workspace-shell .main :is(.content, .column-b, .nb-tree, .drawer-b)::-webkit-scrollbar-thumb { background-color: var(--line-strong); }

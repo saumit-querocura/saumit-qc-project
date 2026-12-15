@@ -47,6 +47,7 @@ import './task-aurora.css'; // moving light in the theme's colours: the task pan
 import './workspace-luxe.css'; // the premium finish: depth, grain, type and hairlines (desktop)
 import './ui-touch.css'; // a ring of light where a button is pressed, a glow that follows the pointer over panels
 import './workspace-soft.css'; // a softer page: light in the team's colour, gentle cards, friendlier help notes
+import './experience-polish.css'; // finishing touches from the Dec 15 screen review: empty columns, quiet scrollbars, loading sheen
 import './auth-fancy.css'; // last: the sign-in stage
 import { startI18n } from './i18n.js';
 import { StoreProvider } from './store.jsx';

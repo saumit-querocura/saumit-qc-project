@@ -286,6 +286,8 @@ test('screen pictures for design review', async ({ page, request }) => {
         return canvas.toDataURL('image/jpeg', 0.7).split(',')[1];
       }, `data:image/png;base64,${shot.toString('base64')}`);
       for (let i = 0; i < small.length; i += 8000) console.log(`AGRAM-SHOT ${mode}-${name} ${i / 8000} ${small.slice(i, i + 8000)}`);
+      if (mode === 'light' && name === 'board') await expect(page.locator('.board .column-empty').first()).toHaveCSS('border-top-style', 'dashed');
+      if (mode === 'light' && name === 'notebook' && await page.locator('.page-tip').count()) await expect(page.locator('.page-tip')).toHaveCSS('margin-top', '18px');
     }
   }
 });
