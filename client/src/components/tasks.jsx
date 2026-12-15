@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { dueInfo, fmtMinutes, PRIORITIES, PRIORITY, STATUSES } from '../lib.js';
 import TaskRiskBadge from './TaskRiskBadge.jsx';
+import { VisibilityBadge } from './TaskVisibility.jsx';
 import { AvatarStack, Icon, LabelChip, useOutside } from './ui.jsx';
 
 export function DueChip({ task }) {
@@ -45,8 +46,9 @@ export function TaskCard({ task, onOpen, draggable, onDragStart, onDragEnd, clas
           </select>
         </label>}
       </div>
-      {(task.label_ids.length > 0 || task.is_blocked || task.priority === 'urgent') && (
+      {(task.label_ids.length > 0 || task.is_blocked || task.priority === 'urgent' || (task.visibility && task.visibility !== 'team')) && (
         <div className="meta">
+          <VisibilityBadge task={task} />
           {task.priority === 'urgent' && !done && <span className="chip urgent"><Icon name="bolt" size={11} /> Urgent</span>}
           {task.is_blocked && <span className="chip blocked"><Icon name="lock" size={11} /> Blocked</span>}
           {task.label_ids.slice(0, 3).map((id) => <LabelChip key={id} label={labels[id]} />)}

@@ -12,6 +12,7 @@ import { confirmDelete } from './ConfirmDelete.jsx';
 import { DeadlineModal, Documents, DeadlineHistory, ProgressBlock, TransferModal } from './TaskExtras.jsx';
 import CustomTaskFields from './CustomTaskFields.jsx';
 import TaskRiskBadge from './TaskRiskBadge.jsx';
+import { VisibilityPicker, visibilityFor, visibilityLabel } from './TaskVisibility.jsx';
 import TaskRepeat from './TaskRepeat.jsx';
 import { DueReminders, ScheduleEditor } from './Schedule.jsx';
 import { offDay } from '../holidays.js';
@@ -21,7 +22,7 @@ const FIELD_LABEL = { title: 'title', status: 'status', priority: 'priority', du
 
 export default function TaskDrawer({ id, onClose }) {
   const store = useStore();
-  const { tasks, users, labels, projects, labelList, projectList, me, updateTask, deleteTask, createTask, createLabel, setOpenTaskId, setFocusTaskId, addToMyDay, subscribe, timer, startTimer, stopTimer, canManage, toast } = store;
+  const { tasks, users, labels, projects, labelList, projectList, me, updateTask, deleteTask, createTask, createLabel, setOpenTaskId, setFocusTaskId, addToMyDay, subscribe, timer, startTimer, stopTimer, canManage, toast, team } = store;
   const task = tasks[id];
   const canTrackTime = allowsWorkspaceFeature(store, 'time_tracking');
   const [detail, setDetail] = useState(null);
@@ -84,6 +85,15 @@ export default function TaskDrawer({ id, onClose }) {
     ...nearbyEvents.filter((event) => range.start < event.ends_at && event.starts_at < range.end).map((event) => event.title),
   ] : [];
   const set = (changes) => updateTask(id, changes).catch(() => {});
+  const isMaker = t.creator_id === me.id;
+  const seen = t.visibility || 'team';
+  // Who can see it: only whoever made the task chooses; a subtask follows its main task.
+  const canChooseViewers = isMaker && !t.parent_id && team?.kind !== 'personal' && id > 0;
+  const setOwners = (assignee_ids) => {
+    const next = visibilityFor(seen, assignee_ids, me.id);
+    if (next !== seen && isMaker) { set({ visibility: next, assignee_ids }); toast('Only you and the people assigned can see this task now.', 'success'); }
+    else set({ assignee_ids });
+  };
   const running = timer?.task_id === id;
   const canDelete = t.creator_id === me.id || canManage;
   // Changing an existing deadline asks why, so whoever handed the task out knows
@@ -148,7 +158,7 @@ export default function TaskDrawer({ id, onClose }) {
 
             <div className="prop-strip task-facts" role="group" aria-label="Task essentials">
               <div className="task-fact"><span className="task-fact-label">Owner</span>
-              <Picker multi options={userOptions} value={t.assignee_ids} onChange={(assignee_ids) => set({ assignee_ids })} placeholder="Assign to…"
+              <Picker multi options={userOptions} value={t.assignee_ids} onChange={setOwners} placeholder="Assign to…"
                 renderButton={() => (
                   <button className="strip-btn" title="Assignees">
                     {t.assignee_ids.length ? t.assignee_ids.map((u) => {
@@ -185,6 +195,11 @@ export default function TaskDrawer({ id, onClose }) {
                 </select>
               </label>
               </div>
+              {(canChooseViewers || seen !== 'team') && <div className="task-fact"><span className="task-fact-label">Who can see</span>
+                {canChooseViewers
+                  ? <VisibilityPicker compact value={seen} onChange={(visibility) => set({ visibility: visibilityFor(visibility, t.assignee_ids, me.id) })} />
+                  : <span className="strip-btn visibility-read" title="Only the person who made this task can change who sees it"><Icon name="lock" size={13} /> {visibilityLabel(seen, isMaker)}</span>}
+              </div>}
               <div className="task-fact-actions">
                 {!t.assignee_ids.includes(me.id) && <button className="btn ghost sm" onClick={() => set({ assignee_ids: [...t.assignee_ids, me.id] })}>Assign to me</button>}
                 {canTransfer && <button className="btn ghost sm" onClick={() => setTransfer(true)} title="Hand this task to someone else"><Icon name="transfer" size={13} /> Transfer</button>}
@@ -465,9 +480,9 @@ function Dependencies({ task, detail, reload }) {
       {!canAdd && <p className="hint">Adding dependencies is available on Personal Premium and verified Student plans.</p>}
       {canAdd && !blockedBy.length && !blocking.length && <div className="hint">No dependencies. Add tasks that must be finished before this one.</div>}
       {blockedBy.map((b) => (
-        <div key={b.id} className={`sub-row ${b.status === 'done' ? 'done' : ''}`} onClick={() => setOpenTaskId(b.id)}>
+        <div key={b.id} className={`sub-row ${b.status === 'done' ? 'done' : ''}`} onClick={() => !b.hidden && setOpenTaskId(b.id)}>
           <Icon name="lock" size={13} style={{ color: b.status === 'done' ? 'var(--teal)' : 'var(--coral)' }} />
-          <span className="hint">Blocked by</span><span className="txt">#{b.id} {b.title}</span><StatusPill status={b.status} />
+          <span className="hint">Blocked by</span><span className="txt">{b.hidden ? 'A task you can’t see' : `#${b.id} ${b.title}`}</span><StatusPill status={b.status} />
           <button className="icon-btn" onClick={(e) => { e.stopPropagation(); remove(b.id); }} title="Remove"><Icon name="close" size={13} /></button>
         </div>
       ))}

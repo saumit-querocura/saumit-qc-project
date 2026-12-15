@@ -4,16 +4,35 @@ import { HI, HI_RULES } from './i18n-hi.js';
 import { loadCoreDictionary, hasCoreLocale } from './i18n-core.js';
 import { loadFullLocale, hasFullLocale } from './i18n-full.js';
 
+// Every interface language: its own name in its own script, its English name, and where it is spoken.
+// `partial` languages translate the main screens for now; the rest of the app stays in English.
+export const LANGUAGE_LIST = [
+  { code: 'en', native: 'English', english: 'English', group: 'world' },
+  { code: 'as', native: 'অসমীয়া', english: 'Assamese', group: 'india' },
+  { code: 'bn', native: 'বাংলা', english: 'Bengali', group: 'india' },
+  { code: 'gu', native: 'ગુજરાતી', english: 'Gujarati', group: 'india' },
+  { code: 'hi', native: 'हिन्दी', english: 'Hindi', group: 'india' },
+  { code: 'kn', native: 'ಕನ್ನಡ', english: 'Kannada', group: 'india' },
+  { code: 'mr', native: 'मराठी', english: 'Marathi', group: 'india' },
+  { code: 'ml', native: 'മലയാളം', english: 'Malayalam', group: 'india' },
+  { code: 'mni', native: 'মৈতৈলোন্', english: 'Manipuri', group: 'india', partial: true },
+  { code: 'or', native: 'ଓଡ଼ିଆ', english: 'Odia', group: 'india' },
+  { code: 'sip', native: 'འབྲས་ལྗོངས་སྐད།', english: 'Sikkimese', group: 'india', partial: true },
+  { code: 'ta', native: 'தமிழ்', english: 'Tamil', group: 'india' },
+  { code: 'te', native: 'తెలుగు', english: 'Telugu', group: 'india' },
+  { code: 'es', native: 'Español', english: 'Spanish', group: 'world' },
+  { code: 'fr', native: 'Français', english: 'French', group: 'world' },
+  { code: 'de', native: 'Deutsch', english: 'German', group: 'world' },
+  { code: 'el', native: 'Ελληνικά', english: 'Greek', group: 'world' },
+  { code: 'it', native: 'Italiano', english: 'Italian', group: 'world' },
+  { code: 'pt', native: 'Português', english: 'Portuguese', group: 'world' },
+  { code: 'id', native: 'Bahasa Indonesia', english: 'Indonesian', group: 'world' },
+  { code: 'fil', native: 'Filipino', english: 'Filipino', group: 'world' },
+  { code: 'vi', native: 'Tiếng Việt', english: 'Vietnamese', group: 'world' },
+];
+
 // Each language's own name, then its English name, so anyone can find theirs.
-const LANGS = {
-  en: 'English',
-  as: 'অসমীয়া (Assamese)', bn: 'বাংলা (Bengali)', gu: 'ગુજરાતી (Gujarati)', hi: 'हिन्दी (Hindi)',
-  kn: 'ಕನ್ನಡ (Kannada)', mr: 'मराठी (Marathi)', ml: 'മലയാളം (Malayalam)', mni: 'মৈতৈলোন্ (Manipuri)',
-  or: 'ଓଡ଼ିଆ (Odia)', sip: 'འབྲས་ལྗོངས་སྐད། (Sikkimese)', ta: 'தமிழ் (Tamil)', te: 'తెలుగు (Telugu)',
-  es: 'Español (Spanish)', fr: 'Français (French)', de: 'Deutsch (German)', el: 'Ελληνικά (Greek)',
-  it: 'Italiano (Italian)', pt: 'Português (Portuguese)', id: 'Bahasa Indonesia (Indonesian)',
-  fil: 'Filipino', vi: 'Tiếng Việt (Vietnamese)',
-};
+const LANGS = Object.fromEntries(LANGUAGE_LIST.map((l) => [l.code, l.native === l.english ? l.native : `${l.native} (${l.english})`]));
 export const languages = LANGS;
 
 // BCP 47 tags, for <html lang>, dates and voice typing
@@ -41,7 +60,7 @@ export function getLang() {
 }
 export function setLang(l) { try { localStorage.setItem('qc.lang', l); } catch { /* ignore */ } location.reload(); }
 
-const PT = {
+export const PT = {
   'A shared desk': 'Um espaço compartilhado', 'for your team.': 'para sua equipe.',
   'Plan tasks, talk with your team and keep decisions in one workspace.': 'Planeje tarefas, converse com a equipe e reúna as decisões em um só lugar.',
   'Daily summary': 'Resumo do dia', 'Focus on next task': 'Focar na próxima tarefa',
@@ -185,7 +204,7 @@ const PT = {
 };
 
 // Sentences with numbers or names in them
-const PT_RULES = [
+export const PT_RULES = [
   [/^(\d+) pages? · edited (.+)$/, '$1 página(s) · editado $2'],
   [/^Edited by (.+)$/, 'Editado por $1'],
   [/^(.+) · (\d+) pages?$/, '$1 · $2 página(s)'],

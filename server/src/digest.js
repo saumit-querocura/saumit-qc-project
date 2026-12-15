@@ -3,6 +3,7 @@
 import { descriptionPoints, tidyDescription } from './describe.js';
 import { db, getSetting, setSetting, forEachTeam, teamTimeZone, tzOffsetMinutes, currentTeamId, teamsDue, setTeamNext } from './db.js';
 import { hydrate, notify, riskOf } from './services.js';
+import { visibleSql, canSeeTask } from './task-access.js';
 
 const STATUS_LABEL = { backlog: 'Backlog', todo: 'To do', in_progress: 'In progress', review: 'In review', done: 'Done' };
 const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3 };
@@ -58,14 +59,17 @@ function statusSince(taskIds) {
 
 
 // ---- team digest ---------------------------------------------------------------
-export function teamDigest(period = 'today', now = new Date()) {
+/** The team's digest as `viewerId` sees it: tasks they can't see (others' private tasks) aren't counted or named. */
+export function teamDigest(period = 'today', now = new Date(), viewerId = null) {
+  const vis = viewerId == null ? '1' : visibleSql('t', viewerId);
   const { start, end, label } = periodRange(period, now);
   const s = start.toISOString(), e = end.toISOString();
   const today = startOfDay(now);
   const todayStr = ymd(today), soonStr = ymd(addDays(today, 2));
   const U = users();
 
-  const all = hydrate(db.prepare('SELECT * FROM tasks').all());
+  const all = hydrate(db.prepare(`SELECT * FROM tasks t WHERE ${vis}`).all());
+  const seenIds = new Set(all.map((t) => t.id));
   const top = all.filter((t) => !t.parent_id);
   const completed = all.filter((t) => t.completed_at && t.completed_at >= s && t.completed_at < e);
   const created = top.filter((t) => t.created_at >= s && t.created_at < e);
@@ -75,9 +79,9 @@ export function teamDigest(period = 'today', now = new Date()) {
   const blocked = open.filter((t) => t.is_blocked);
   const unassigned = open.filter((t) => !t.assignee_ids.length && t.status !== 'backlog');
   const stale = open.filter((t) => (t.status === 'in_progress' || t.status === 'review') && daysBetween(new Date(t.updated_at), now) >= STALE_DAYS);
-  const toReview = db.prepare(`SELECT DISTINCT task_id FROM activity WHERE type = 'changed' AND json_extract(data, '$.field') = 'status' AND json_extract(data, '$.to') = 'review' AND created_at >= ? AND created_at < ?`).all(s, e).map((r) => r.task_id);
-  const comments = db.prepare('SELECT COUNT(*) c FROM comments WHERE created_at >= ? AND created_at < ?').get(s, e).c;
-  const minutesByUser = Object.fromEntries(db.prepare(`SELECT user_id, SUM((julianday(COALESCE(ended_at, ?)) - julianday(started_at)) * 1440) m FROM time_entries WHERE started_at >= ? AND started_at < ? GROUP BY user_id`).all(now.toISOString(), s, e).map((r) => [r.user_id, r.m]));
+  const toReview = db.prepare(`SELECT DISTINCT task_id FROM activity WHERE type = 'changed' AND json_extract(data, '$.field') = 'status' AND json_extract(data, '$.to') = 'review' AND created_at >= ? AND created_at < ?`).all(s, e).map((r) => r.task_id).filter((id) => seenIds.has(id));
+  const comments = db.prepare(`SELECT COUNT(*) c FROM comments c JOIN tasks t ON t.id = c.task_id WHERE c.created_at >= ? AND c.created_at < ? AND ${vis}`).get(s, e).c;
+  const minutesByUser = Object.fromEntries(db.prepare(`SELECT user_id, SUM((julianday(COALESCE(ended_at, ?)) - julianday(started_at)) * 1440) m FROM time_entries e JOIN tasks t ON t.id = e.task_id WHERE e.started_at >= ? AND e.started_at < ? AND ${vis} GROUP BY e.user_id`).all(now.toISOString(), s, e).map((r) => [r.user_id, r.m]));
 
   // per-person rollup
   const people = Object.values(U).filter((u) => u.active).map((u) => {
@@ -132,13 +136,15 @@ export function teamDigest(period = 'today', now = new Date()) {
 }
 
 // ---- standup notes -----------------------------------------------------------------
-export function standup(userId, now = new Date()) {
+/** One person's standup, as `viewerId` sees it (by default, as they see it themselves). */
+export function standup(userId, now = new Date(), viewerId = userId) {
+  const vis = visibleSql('t', viewerId);
   const today = startOfDay(now);
   const { start, end } = previousWorkWindow(today);
   const s = start.toISOString(), e = end.toISOString();
   const todayStr = ymd(today);
   const U = users();
-  const mine = hydrate(db.prepare('SELECT t.* FROM tasks t JOIN task_assignees a ON a.task_id = t.id WHERE a.user_id = ?').all(userId));
+  const mine = hydrate(db.prepare(`SELECT t.* FROM tasks t JOIN task_assignees a ON a.task_id = t.id WHERE a.user_id = ? AND ${vis}`).all(userId));
 
   const done = mine.filter((t) => t.completed_at && t.completed_at >= s && t.completed_at < e);
   const doneToday = mine.filter((t) => t.completed_at && t.completed_at >= today.toISOString());
@@ -147,8 +153,8 @@ export function standup(userId, now = new Date()) {
   const commentedIds = db.prepare('SELECT DISTINCT task_id FROM comments WHERE user_id = ? AND created_at >= ? AND created_at < ?').all(userId, s, e).map((r) => r.task_id);
   const timedIds = db.prepare('SELECT DISTINCT task_id FROM time_entries WHERE user_id = ? AND started_at >= ? AND started_at < ?').all(userId, s, e).map((r) => r.task_id);
   const progressedIds = [...new Set([...touchedIds, ...commentedIds, ...timedIds])].filter((id) => !done.some((d) => d.id === id));
-  const progressed = progressedIds.length ? hydrate(db.prepare(`SELECT * FROM tasks WHERE id IN (${progressedIds.map(() => '?').join(',')}) AND status <> 'done'`).all(...progressedIds)) : [];
-  const minutes = db.prepare(`SELECT COALESCE(SUM((julianday(COALESCE(ended_at, ?)) - julianday(started_at)) * 1440), 0) m FROM time_entries WHERE user_id = ? AND started_at >= ? AND started_at < ?`).get(now.toISOString(), userId, s, e).m;
+  const progressed = progressedIds.length ? hydrate(db.prepare(`SELECT * FROM tasks t WHERE id IN (${progressedIds.map(() => '?').join(',')}) AND status <> 'done' AND ${vis}`).all(...progressedIds)) : [];
+  const minutes = db.prepare(`SELECT COALESCE(SUM((julianday(COALESCE(ended_at, ?)) - julianday(started_at)) * 1440), 0) m FROM time_entries e JOIN tasks t ON t.id = e.task_id WHERE e.user_id = ? AND e.started_at >= ? AND e.started_at < ? AND ${vis}`).get(now.toISOString(), userId, s, e).m;
 
   const open = mine.filter((t) => t.status !== 'done');
   const score = (t) => (t.due_date && t.due_date < todayStr ? 0 : t.due_date === todayStr ? 1 : t.status === 'in_progress' ? 2 : 3) * 10 + PRIORITY_RANK[t.priority];
@@ -173,7 +179,8 @@ export function standup(userId, now = new Date()) {
   const blockerText = (t) => {
     const ids = t.blocked_by.filter((b) => !b.done).map((b) => b.id);
     const rows = ids.length ? db.prepare(`SELECT t.id, t.title, (SELECT GROUP_CONCAT(user_id) FROM task_assignees WHERE task_id = t.id) who FROM tasks t WHERE id IN (${ids.map(() => '?').join(',')})`).all(...ids) : [];
-    return rows.map((r) => `#${r.id} “${r.title}”${r.who ? ` (${r.who.split(',').map((w) => first(U[w]?.name)).join(', ')})` : ''}`).join(', ');
+    return rows.map((r) => (!canSeeTask(r.id, viewerId) ? 'a task you can’t see'
+      : `#${r.id} “${r.title}”${r.who ? ` (${r.who.split(',').map((w) => first(U[w]?.name)).join(', ')})` : ''}`)).join(', ');
   };
 
   const prevTitle = prevLabel(start, today);
@@ -211,7 +218,7 @@ export function standup(userId, now = new Date()) {
 }
 
 // ---- task catch-up summary ---------------------------------------------------------
-export function taskSummary(taskId, now = new Date()) {
+export function taskSummary(taskId, now = new Date(), viewerId = null) {
   const [t] = hydrate(db.prepare('SELECT * FROM tasks WHERE id = ?').all(taskId));
   if (!t) return null;
   const U = users();
@@ -246,7 +253,7 @@ export function taskSummary(taskId, now = new Date()) {
   // blockers
   if (t.is_blocked) {
     const open = db.prepare(`SELECT t.id, t.title FROM task_dependencies d JOIN tasks t ON t.id = d.blocked_by_id WHERE d.task_id = ? AND t.status <> 'done'`).all(t.id);
-    lines.push(`Blocked by ${open.map((b) => `#${b.id} “${b.title}”`).join(', ')}.`);
+    lines.push(`Blocked by ${open.map((b) => (viewerId == null || canSeeTask(b.id, viewerId) ? `#${b.id} “${b.title}”` : 'a task you can’t see')).join(', ')}.`);
   }
   const blocking = db.prepare(`SELECT COUNT(*) c FROM task_dependencies d JOIN tasks x ON x.id = d.task_id WHERE d.blocked_by_id = ? AND x.status <> 'done'`).get(t.id).c;
   if (blocking && t.status !== 'done') lines.push(`${plural(blocking, 'other task is', 'other tasks are')} waiting on this one.`);

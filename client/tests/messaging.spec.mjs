@@ -377,6 +377,8 @@ test('finds a group by member, lands on unread history and keeps replies when sw
   const preview = thread.locator('[data-chat-message="'+message.id+'"]').getByRole('button',{name:'Preview earlier message'});
   await expect(preview).toBeVisible();
   await expect(thread.locator('[data-chat-message="'+original.id+'"]')).toHaveCount(0);
+  // Let messages finish sliding in first: clicking a moving button makes the test runner scroll the chat itself
+  await thread.evaluate(el => Promise.all(el.getAnimations({ subtree:true }).filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))));
   const scrollTop = await thread.locator('.ct-body').evaluate(el => el.scrollTop);
   await preview.click();
   const quote = page.getByRole('dialog',{name:'Earlier message'});

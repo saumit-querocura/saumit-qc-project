@@ -5,6 +5,7 @@ import { celebrate, cheer, lastPointer } from './celebrate.js';
 import { checkAchievements, chime, personalStats } from './achievements.js';
 import { disablePush, enablePush, isAndroidApp, isPhonePushClient, showPushNotification } from './push.js';
 import { alarmKey, addAlarm, removeAlarm, snoozeAlarm as postponeAlarm, nextAlarm, recentReminder } from './alarm-state.js';
+import { goToSection } from './section-transition.js';
 
 const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
@@ -110,11 +111,16 @@ export function StoreProvider({ children }) {
   const signedInToken = authed ? getToken() : null;
   const signedInServer = getServerUrl();
   const [toasts, setToasts] = useState([]);
-  const [route, setRoute] = useState({ view: 'home' });
+  const [route, setRouteNow] = useState({ view: 'home' });
   const routeRef = useRef(route);
   routeRef.current = route;
-  // Lets automated checks move between pages (navigation only)
-  useEffect(() => { window.__setRoute = setRoute; return () => { delete window.__setRoute; }; }, []);
+  // Going to another section animates the change (section-transition.js); staying on the page doesn't
+  const setRoute = useCallback((next) => {
+    const prev = routeRef.current;
+    goToSection(prev, next, () => { routeRef.current = next; setRouteNow(next); });
+  }, []);
+  // Lets automated checks move between pages (navigation only, without the animation)
+  useEffect(() => { window.__setRoute = setRouteNow; return () => { delete window.__setRoute; }; }, []);
   const [openTaskId, setOpenTaskId] = useState(null);
   const [focusTaskId, setFocusTaskId] = useState(null);
   const listeners = useRef(new Set());
@@ -290,9 +296,9 @@ export function StoreProvider({ children }) {
     if (!authed) return;
     try {
       const q = new URLSearchParams(location.search);
-      const t = { team: q.get('team'), chat: q.get('chat'), task: q.get('task'), call: q.get('call'), page: q.get('page'), event: q.get('event'), view: ['inbox','digest','plans'].includes(q.get('view')) ? q.get('view') : null, sharedChat: q.get('shared_chat') };
-      if (t.team || t.chat || t.task || t.call || t.page || t.event || t.view || t.sharedChat) {
-        ['team', 'chat', 'task', 'call', 'page', 'event', 'view', 'shared_chat'].forEach((k) => q.delete(k));
+      const t = { team: q.get('team'), chat: q.get('chat'), task: q.get('task'), call: q.get('call'), page: q.get('page'), event: q.get('event'), view: ['inbox','digest','plans'].includes(q.get('view')) ? q.get('view') : null, sharedChat: q.get('shared_chat'), form: q.get('form') };
+      if (t.team || t.chat || t.task || t.call || t.page || t.event || t.view || t.sharedChat || t.form) {
+        ['team', 'chat', 'task', 'call', 'page', 'event', 'view', 'shared_chat', 'form'].forEach((k) => q.delete(k));
         history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : ''));
         openTarget(t);
       }
@@ -306,6 +312,7 @@ export function StoreProvider({ children }) {
     if (!t || !s.loaded || (t.team && Number(t.team) !== teamId)) return;
     pendingOpen.current = null;
     if (t.sharedChat && Number(t.sharedChat) > 0) setRoute({ view: 'shared', id: Number(t.sharedChat) });
+    else if (t.form && Number(t.form) > 0) setRoute({ view: 'workflows', form: Number(t.form) });
     else if (t.chat) setRoute({ view: 'messages', id: Number(t.chat) });
     else if (t.page) setRoute({ view: 'notebooks', page: Number(t.page) });
     else if (t.task) setOpenTaskId(Number(t.task));
@@ -420,6 +427,7 @@ export function StoreProvider({ children }) {
           toast(`${payload?.author?.name || 'Someone'}${payload?.author?.org ? ` (${payload.author.org})` : ''}: ${String(payload?.body || '').slice(0, 80)}`, 'notify', { label: 'Open', run: () => setRoute({ view: 'shared', id: payload.chat_id }) });
         return;
       }
+      if (typeof type === 'string' && type.startsWith('workflow:')) { window.dispatchEvent(new CustomEvent('qc:team-event', { detail: { type, payload } })); return; }
       if (type === 'teams:changed' || type === 'team:deleted') { loadTeams().catch(() => {}); if (type === 'team:deleted') chooseTeam(null, 'That team was deleted by its admin.'); return; }
       if (type === 'team:updated') setTeams((list) => list?.map((t) => (t.id === payload.id ? { ...t, ...payload } : t)));
       if (type === 'message:new') {
@@ -547,7 +555,7 @@ export function StoreProvider({ children }) {
           const st = stateRef.current;
           const temp = { id: -Date.now(), title: body.title, description: body.description || '', status: body.status || 'todo', priority: body.priority || 'medium', project_id: body.project_id || null, parent_id: body.parent_id || null,
             due_date: body.due_date || null, start_date: body.start_date || null, due_time: body.due_time || null, start_time: body.start_time || null, assignee_ids: body.assignee_ids || [], label_ids: labelIds, assignments: [], blocked_by: [],
-            creator_id: st.me.id, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), subtask_total: 0, subtask_done: 0, checklist_total: 0, checklist_done: 0, comment_count: 0, offline: true };
+            creator_id: st.me.id, visibility: body.visibility || 'team', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), subtask_total: 0, subtask_done: 0, checklist_total: 0, checklist_done: 0, comment_count: 0, offline: true };
           dispatch({ type: 'task', task: temp });
           await queue({ team: teamId, method: 'POST', path: '/tasks', body, kind: 'task-create', ref: temp.id, label: `new task “${body.title}”` });
           savedOffline();

@@ -188,6 +188,8 @@ test('plan type, terms, prices and controls meet AA in light and dark modes', as
   }, selectors);
   for (const theme of ['light', 'dark']) {
     await page.evaluate(theme => document.documentElement.setAttribute('data-theme', theme), theme);
+    // Measure the settled colours people see, not a colour transition half-way from the other theme
+    await page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))));
     const ratios = await measure();
     expect(ratios.length).toBeGreaterThan(100);
     expect(ratios.filter(row => row.value < 4.5), theme).toEqual([]);

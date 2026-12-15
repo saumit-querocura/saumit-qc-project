@@ -1,4 +1,6 @@
+import AuthorizeApp, { authorizeRequestFromUrl } from './components/AuthorizeApp.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
+import { withThemeRipple } from './theme-ripple.js';
 import { useStore } from './store.jsx';
 import { useWindowsStats } from './product-stats.js';
 import { ProductStatsShortcut } from './components/ProductStats.jsx';
@@ -18,6 +20,9 @@ import { VersionBanner, WhatsNew } from './components/Launch.jsx';
 import { CommandPalette, ProjectModal, QuickAdd } from './components/overlays.jsx';
 import TasksView from './views/TasksView.jsx';
 import Home from './views/Home.jsx';
+import Integrations from './components/Integrations.jsx';
+import Workflows from './views/Workflows.jsx';
+import Search from './views/Search.jsx';
 import { EarlyAccessGate, useAccountPlanGate } from './views/EarlyAccessPlans.jsx';
 import MyDay from './views/MyDay.jsx';
 import { ErrorBoundary, OfflineBanner, NotifyPrompt, UpdateBanner } from './components/reliability.jsx';
@@ -28,8 +33,10 @@ import { CallLayer } from './components/Calls.jsx';
 import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx';
 import { inviteFromUrl, TeamGate, TeamSwitcher } from './components/Teams.jsx';
 import { HelpCentre, PageTip } from './components/Onboarding.jsx';
+import { GuideHost } from './components/HowItWorks.jsx';
 import { hasTeamPalette, logoOf, useDark, useTeamBrand } from './brand.js';
 import WelcomeQuestions from './components/WelcomeQuestions.jsx';
+import { LanguageButton, LanguagePickerHost } from './components/LanguagePicker.jsx';
 import { pendingSharedInvite, SharedInviteDialog, SharedInviteNotice, useSharedUnread } from './components/SharedInvite.jsx';
 
 // Screens used less often load when first opened, keeping the first start quick. They are fetched in the
@@ -76,17 +83,23 @@ function useAccent(branded) {
 export default function App() {
   const store = useStore();
   useWindowsStats(store.authed);
-  const [theme, setTheme] = useAppearance(store.authed);
+  const [theme, setThemeNow] = useAppearance(store.authed);
   const branded = hasTeamPalette(store.team?.brand);
-  const [accent, setAccent] = useAccent(branded);
+  const [accent, setAccentNow] = useAccent(branded);
+  // A new theme or colour spreads out from where it was picked
+  const setTheme = useCallback((mode) => (mode === theme ? setThemeNow(mode) : withThemeRipple(() => setThemeNow(mode))), [theme, setThemeNow]);
+  const setAccent = useCallback((a) => (a === accent ? setAccentNow(a) : withThemeRipple(() => setAccentNow(a))), [accent, setAccentNow]);
   useTeamBrand(store.authed && store.teamId && store.loaded ? store.team : null);
   // An invite link opened while already signed in: offer to join that team first.
   // (only when already signed in at load; sign-up and sign-in from an invite link join the team themselves)
   const [joining, setJoining] = useState(() => !!store.authed && !!inviteFromUrl());
+  const [authorizing, setAuthorizing] = useState(authorizeRequestFromUrl);
   const planGate = useAccountPlanGate({ authed: store.authed, secure: !store.needsVerify && !store.needs2fa, teamId: store.teamId });
   if (!store.authed) return <><Login /><SharedInviteNotice /><Toasts /><ConfirmDeleteHost /></>;
   if (store.needsVerify) return <><VerifyEmail /><Toasts /></>;
   if (store.needs2fa) return <><NeedsTwoFactor /><Toasts /></>;
+  // An AI assistant or another app asked to connect (OAuth): show the approval screen first
+  if (authorizing) return <><AuthorizeApp requestId={authorizing} onDone={() => setAuthorizing(null)} /><Toasts /></>;
   if (planGate.status !== 'ready') return <><EarlyAccessGate gate={planGate} onSignOut={store.signOut}
     onSaved={snapshot => { planGate.accepted(snapshot); store.syncPlanSnapshot(snapshot); }} /><Toasts /></>;
   if (!store.teamId || joining) return <><TeamGate onExit={store.teamId ? () => setJoining(false) : null} /><SharedInviteNotice signedIn /><Toasts /><ConfirmDeleteHost /></>;
@@ -215,6 +228,9 @@ function Shell({ theme, setTheme, accent, setAccent }) {
     digest: ['Digest', 'Summaries, standups and what needs attention'],
     team: ['People', 'Everyone in this team'],
     settings: ['Settings', ''],
+    integrations: ['Integrations & AI', 'Connect your AI assistant and the tools you already use'],
+    search: ['Search', 'Messages, tasks, notebook pages, files and people'],
+    workflows: route.form ? ['Form', 'Send your answers to the team'] : ['Workflows', 'Let Agram do the routine steps for you'],
     plans: ['Plans & access', 'For you and your workspace'],
     project: [projects[route.id]?.name, projects[route.id]?.description],
     person: [users[route.id] ? `${users[route.id].name}${route.id === me.id ? ' (you)' : ''}` : '', users[route.id]?.title || 'Assigned tasks'],
@@ -238,6 +254,9 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   else if (route.view === 'team') body = <Team onQuickAdd={openQuickAdd} />;
   else if (route.view === 'digest') body = <Digest />;
   else if (route.view === 'plans') body = <Plans />;
+  else if (route.view === 'integrations') body = <div className="content"><Integrations key={team.id} /></div>;
+  else if (route.view === 'search') body = <div className="content"><Search key={team.id} /></div>;
+  else if (route.view === 'workflows') body = <div className="content"><Workflows key={team.id} /></div>;
   else if (route.view === 'settings') body = <Settings theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />;
   else if (route.view === 'dashboard') body = <Dashboard onQuickAdd={openQuickAdd} />;
   else if (route.view === 'achievements') body = <div className="content"><Achievements /></div>;
@@ -303,9 +322,11 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       {help && <HelpCentre onClose={() => setHelp(false)} onShortcuts={() => { setHelp(false); setShortcuts(true); }} onTour={() => { setHelp(false); window.dispatchEvent(new Event('qc:tour')); }} />}
       <WelcomeQuestions theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />
       <AppTour />
+      <GuideHost />
       <WhatsNew />
       <TabBar onNewTask={() => openQuickAdd(scopePreset(route, me))} onNewEvent={() => openEvent()} />
       <Toasts />
+      <LanguagePickerHost />
       {sharedInvite && <SharedInviteDialog token={sharedInvite} onClose={() => setSharedInvite(null)} />}
       <ConfirmDeleteHost />
       <CallLayer />
@@ -316,7 +337,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
 const PHONE_SECTIONS = [
   ['Workspace', [['inbox', 'inbox', 'Inbox'], ['shared', 'external', 'Shared chats'], ['events', 'calendar', 'Events'], ['all', 'board', 'Team board'], ['team', 'team', 'People']]],
   ['Your work', [['myday', 'sun', 'My Day'], ['delegated', 'sub', 'Delegated'], ['declined', 'declined', 'Declined tasks'], ['archived', 'archive', 'Archived tasks'], ['achievements', 'star', 'Achievements']]],
-  ['Team tools', [['notebooks', 'book', 'Notebooks'], ['files', 'files', 'Files'], ['digest', 'activity', 'Digest'], ['dashboard', 'insights', 'Insights']]],
+  ['Team tools', [['notebooks', 'book', 'Notebooks'], ['files', 'files', 'Files'], ['digest', 'activity', 'Digest'], ['dashboard', 'insights', 'Insights'], ['workflows', 'bolt', 'Workflows'], ['integrations', 'sparkle', 'Integrations & AI']]],
 ];
 
 /** Phone controls, using the same routes, permissions and theme as the desktop rail. */
@@ -364,6 +385,7 @@ function TabBar({ onNewTask, onNewEvent }) {
           <button onClick={() => { close(false); onNewTask(); }}><i><Icon name="checklist" size={20} /></i><span><strong>New task</strong><small>Capture work or set a deadline</small></span><Icon name="chevron" size={14} /></button>
           <button onClick={() => { close(false); onNewEvent(); }}><i><Icon name="calendar" size={20} /></i><span><strong>New event</strong><small>Put time on the team calendar</small></span><Icon name="chevron" size={14} /></button>
         </div> : <div className="phone-menu">
+          <LanguageButton variant="row" onBeforeOpen={() => close(false)} />
           {PHONE_SECTIONS.map(([label, links]) => <section className="phone-menu-section" key={label}>
             <h3>{label}</h3><div className="phone-menu-grid">{links.filter(([v]) => v !== 'achievements' || workspacePlan?.capabilities?.journey !== false).map(([v, i, l]) =>
               <button key={v} aria-current={route.view === v ? 'page' : undefined} onClick={() => go(v)}>
@@ -484,6 +506,12 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
         {item('files', 'files', 'Files')}
         {item('dashboard', 'insights', 'Insights')}
         {item('team', 'team', 'People')}
+        <button className={`nav-item nav-integrations ${route.view === 'workflows' ? 'active' : ''}`} aria-current={route.view === 'workflows' ? 'page' : undefined} onClick={() => setRoute({ view: 'workflows' })}>
+          <Icon name="bolt" size={16} /> <span className="nav-label">Workflows</span><span className="nav-new">New</span>
+        </button>
+        <button className={`nav-item nav-integrations ${route.view === 'integrations' ? 'active' : ''}`} aria-current={route.view === 'integrations' ? 'page' : undefined} data-tour="nav-integrations" onClick={() => setRoute({ view: 'integrations' })}>
+          <Icon name="sparkle" size={16} /> <span className="nav-label">Integrations & AI</span><span className="nav-new">New</span>
+        </button>
 
         {viewList.length > 0 && (
           <div className="adv">
@@ -534,6 +562,7 @@ function Sidebar({ onNewProject, onEditProject, toggleTheme, onNewTask, onNewEve
         <a className="nav-item website-link" href={desktop ? `${getServerUrl()}/home.html` : '/home.html'} target="_blank" rel="noopener noreferrer">Visit Agram website <Icon name="external" size={14} /></a>
       </nav>
       <div className="sidebar-foot">
+        <LanguageButton variant="sidebar" />
         <button type="button" className="sidebar-settings" aria-current={route.view === 'settings' ? 'page' : undefined}
           onClick={() => setRoute({ view: 'settings' })}>
           <Icon name="settings" size={17} /> <span>Settings</span>
