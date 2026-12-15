@@ -217,7 +217,7 @@ function NewSharedChat({ canStart, onClose, onCreated }) {
           <small id="sc-new-emails-hint" className="muted">Each person gets a link that only works for their address. You can invite more later.</small>
         </label>
         {parsed.valid.length > 0 && <div className="sc-chips">{parsed.valid.map((x) => <span key={x} className="chip">{x}</span>)}</div>}
-        {sameTeam && colleagueOptions.length > 0 && <div className="field"><span>{`Bring colleagues from ${fromName || 'your team'}`} <span className="muted">(optional)</span></span>
+        {sameTeam && colleagueOptions.length > 0 && <div className="field"><span>{fromName ? `Bring colleagues from ${fromName}` : 'Add colleagues'} <span className="muted">(optional)</span></span>
           <Picker multi options={colleagueOptions} value={colleagues} onChange={setColleagues} placeholder="Search colleagues…"
             renderButton={() => <button type="button" className="btn sm sc-colleagues">
               <Icon name="adduser" size={14} /> {colleagues.length ? colleagues.map((u) => users[u]?.name.split(' ')[0]).filter(Boolean).join(', ') : 'Add colleagues'}
