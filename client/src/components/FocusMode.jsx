@@ -15,6 +15,9 @@ const SESSIONS = [25, 50];
 /** Full-screen, distraction-free focus session on one task. Time is tracked on the task. */
 import FocusScene, { ScenePicker, savedScene } from './FocusScene.jsx';
 
+// The previous focus screen's exit from full screen, which can still be settling when focus mode opens again
+let leavingFullscreen = Promise.resolve();
+
 export default function FocusMode({ id, onClose }) {
   const [scene, setScene] = useState(savedScene);
   const store = useStore();
@@ -35,15 +38,23 @@ export default function FocusMode({ id, onClose }) {
   closeRef.current = onClose;
   useEffect(() => {
     const el = focusRef.current;
+    let alive = true;
     const change = () => {
+      if (!alive) return;
       const active = document.fullscreenElement === el;
       setFullscreen(active);
       if (active) entered.current = true;
       else if (entered.current) closeRef.current();
     };
     document.addEventListener('fullscreenchange', change);
-    el?.requestFullscreen?.().catch(() => {});
-    return () => { document.removeEventListener('fullscreenchange', change); if (document.fullscreenElement === el) document.exitFullscreen?.().catch(() => {}); };
+    // Wait for the last focus screen to finish leaving full screen. Otherwise its late exit lands after this
+    // screen has gone full screen, reads as the person leaving, and closes focus mode straight after it opened.
+    leavingFullscreen.then(() => { if (alive) el?.requestFullscreen?.().catch(() => {}); });
+    return () => {
+      alive = false;
+      document.removeEventListener('fullscreenchange', change);
+      if (document.fullscreenElement === el) leavingFullscreen = document.exitFullscreen?.().catch(() => {}) || Promise.resolve();
+    };
   }, []);
 
   const loadChecklist = () => api(`/tasks/${id}`).then((d) => setChecklist(d.checklist || [])).catch(() => {});
