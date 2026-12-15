@@ -50,6 +50,12 @@ export const hasFullLocale = (code) => Object.hasOwn(modules, code);
 export async function loadFullLocale(code) {
   const load = modules[code];
   if (!load) return { dict: {}, rules: [] };
-  const { default: data } = await load();
-  return { dict: data.d || {}, rules: compileTemplates(data.t) };
+  const [{ default: data }, ...extras] = await Promise.all([
+    load(), import('./locales/focus-music.js'), import('./locales/task-privacy.js'),
+  ]);
+  const more = extras.map(({ default: e }) => e[code] || {});
+  return {
+    dict: Object.assign({}, data.d, ...more.map((m) => m.d)),
+    rules: compileTemplates([...(data.t || []), ...more.flatMap((m) => m.t || [])]),
+  };
 }

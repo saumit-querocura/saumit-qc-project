@@ -1,0 +1,9 @@
+/* Who can see a task: the choice in the new-task form and the task panel, and the lock on cards. */
+.visibility-pick { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.visibility-pick select { min-width: 0; }
+.visibility-pick.restricted { color: var(--accent-text); }
+.visibility-pick.compact select { border: 0; background: transparent; padding-left: 0; font: inherit; color: inherit; cursor: pointer; }
+.visibility-pick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chip.visibility-chip { background: var(--accent-soft); color: var(--accent-text); }
+.visibility-note { margin: 4px 0 0; }
+.visibility-read { color: var(--muted); cursor: default; }

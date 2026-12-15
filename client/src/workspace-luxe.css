@@ -1,0 +1,72 @@
+/* The premium finish: quiet depth, fine paper grain, crafted type and hairlines that catch the light.
+   Desktop only (wider than 820px); phones keep their own flatter, roomier look. High contrast and forced colours
+   keep everything plain. Loaded after the other workspace layers so it has the last word on these few things. */
+
+@media (min-width: 821px) {
+  :root .workspace-shell {
+    /* Two-part shadows: a tight contact shadow and a long soft one, the way real objects sit on a desk */
+    --luxe-lift: 0 1px 1px rgb(15 23 42 / .04), 0 2px 4px -1px rgb(15 23 42 / .04), 0 16px 36px -22px rgb(15 23 42 / .22);
+    --luxe-float: 0 1px 2px rgb(15 23 42 / .06), 0 10px 24px -10px rgb(15 23 42 / .16), 0 34px 80px -30px rgb(15 23 42 / .32);
+    --luxe-sheen: inset 0 1px 0 rgb(255 255 255 / .7);
+    --luxe-rule: color-mix(in srgb, var(--text) 10%, var(--surface));
+  }
+  :root[data-theme="dark"] .workspace-shell {
+    --luxe-lift: 0 1px 1px rgb(0 0 0 / .3), 0 18px 40px -24px rgb(0 0 0 / .7);
+    --luxe-float: 0 1px 2px rgb(0 0 0 / .4), 0 14px 30px -12px rgb(0 0 0 / .55), 0 40px 90px -30px rgb(0 0 0 / .75);
+    --luxe-sheen: inset 0 1px 0 rgb(255 255 255 / .06);
+    --luxe-rule: color-mix(in srgb, var(--text) 13%, var(--surface));
+  }
+
+  /* Fine paper grain behind the pages, so large surfaces never look flat or digital */
+  :root .app.workspace-shell {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 180px 180px;
+  }
+  :root[data-theme="dark"] .app.workspace-shell {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Panels and cards rest on the page with real depth and a thin highlight along the top edge */
+  /* Written strongly enough to sit above the softer card shadow in workspace-soft.css, which loads later */
+  :root:not([data-contrast]) .app.workspace-shell .main :is(.panel, .soft-panel, .settings-group-body > .panel, .list-panel):not(.stat-tile):not(.luxe-flat) {
+    border-color: var(--luxe-rule);
+    box-shadow: var(--luxe-sheen), var(--luxe-lift);
+  }
+  :root .workspace-shell .main .board .card { box-shadow: var(--luxe-sheen), 0 1px 1px rgb(15 23 42 / .04), 0 6px 14px -10px rgb(15 23 42 / .2); }
+  :root[data-theme="dark"] .workspace-shell .main .board .card { box-shadow: var(--luxe-sheen), 0 8px 18px -12px rgb(0 0 0 / .7); }
+
+  /* Things that float over the page float properly */
+  :root .workspace-shell :is(.modal, .popover, .palette, .task-detail-drawer) { box-shadow: var(--luxe-float); }
+
+  /* Type set with care: headings drawn a touch tighter and balanced over their lines, figures that line up */
+  :root .workspace-shell :is(h1, h2, .h1, .h2, .topbar-title > b, .topbar-title h1) { letter-spacing: -.018em; text-wrap: balance; }
+  :root .workspace-shell :is(.h3, h3) { letter-spacing: -.01em; }
+  :root .workspace-shell :is(.stat-tile, .sr-count, .count, .badge, time, .kbd) { font-variant-numeric: tabular-nums; }
+  :root .workspace-shell { text-rendering: optimizeLegibility; font-kerning: normal; }
+
+  /* Main buttons: a soft glow of their own colour underneath and a light edge on top */
+  :root .workspace-shell .btn.primary:not(:disabled) {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 1px 2px color-mix(in srgb, var(--accent) 30%, transparent), 0 8px 18px -10px color-mix(in srgb, var(--accent) 70%, transparent);
+    transition: box-shadow 200ms var(--ease-out, ease-out), filter 200ms var(--ease-out, ease-out), transform 160ms var(--ease-out, ease-out);
+  }
+  :root .workspace-shell .btn.primary:not(:disabled):hover {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .26), 0 2px 4px color-mix(in srgb, var(--accent) 30%, transparent), 0 12px 26px -12px color-mix(in srgb, var(--accent) 80%, transparent);
+  }
+
+  /* Keyboard focus: a crisp ring in the theme's colour with a hair of space around it */
+  :root .workspace-shell :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--accent) 85%, var(--text));
+    outline-offset: 2px;
+  }
+
+  /* Selected text in the theme's colour */
+  :root .workspace-shell ::selection { background: color-mix(in srgb, var(--accent) 24%, transparent); color: inherit; }
+}
+
+/* Plain wherever plain is asked for */
+:root[data-contrast] .workspace-shell, :root[data-contrast] .app.workspace-shell { background-image: none; }
+:root[data-contrast] .workspace-shell .main :is(.panel, .soft-panel) { box-shadow: none; }
+@media (forced-colors: active) {
+  :root .app.workspace-shell { background-image: none; }
+  :root .workspace-shell :is(button, a, input, select, textarea, [tabindex]):focus-visible { outline-color: Highlight; }
+}

@@ -6,6 +6,8 @@ import { handleCallMessage, leaveAllCalls, ringAgain } from './calls.js';
 import { relayTyping } from './routes/collab.js';
 import { inTeam } from './db.js';
 import { workspacePlan } from './plans.js';
+import { emitTeamEvent } from './integrations/webhooks.js';
+import { audienceOf } from './task-access.js';
 
 const clients = new Map(); // ws -> { userId, teamId }: each window watches one team
 let wssRef = null;
@@ -102,15 +104,54 @@ function send(ws, msg) {
   if (ws.readyState === 1 && currentSession(ws)) ws.send(JSON.stringify(msg));
 }
 
+/** Things inside the server that react to a team's events (workflows). A listener's failure never breaks the request. */
+const teamListeners = [];
+export const onTeamEvent = (fn) => { teamListeners.push(fn); };
+export function emitLocalEvent(type, payload, teamId = currentTeamId()) {
+  if (!teamId) return;
+  for (const fn of teamListeners) { try { fn(type, payload, teamId); } catch (e) { console.error('Team event listener failed:', e.message); } }
+}
+
 /** Send an event to everyone currently looking at this team (the team of the current request). */
 export function broadcast(type, payload, teamId = currentTeamId()) {
   if (!teamId) return;
+  // A private task (or one only its maker and assignees see) reaches only those people:
+  // their windows and their assistants, never the team's webhooks or team-wide workflows.
+  const only = restrictedAudience(type, payload, teamId);
+  if (only) {
+    const { audience, ...clean } = payload || {};
+    const people = new Set(only.map(Number));
+    for (const [ws, c] of clients) if (c.teamId === teamId && people.has(c.userId)) send(ws, { type, payload: clean });
+    for (const uid of people) emitUserEvent(uid, type, clean, teamId);
+    return;
+  }
   for (const [ws, c] of clients) if (c.teamId === teamId) send(ws, { type, payload });
+  emitTeamEvent(type, payload, teamId); // the team's webhooks (Zapier, Make, n8n, their own systems)
+  emitLocalEvent(type, payload, teamId);
+}
+
+/** null for an event the whole team may see, or the people a restricted task's event may reach. Fails closed. */
+function restrictedAudience(type, payload, teamId) {
+  try {
+    return currentTeamId() === teamId ? audienceOf(type, payload) : inTeam(teamId, () => audienceOf(type, payload));
+  } catch (e) {
+    console.error('Task audience check failed:', e.message);
+    return /^(task:|comment:|activity$)/.test(type) ? [] : null;
+  }
+}
+
+/** Things inside the server that follow one person's live updates (assistants connected over MCP). Never breaks the request. */
+const userListeners = [];
+export const onUserEvent = (fn) => { userListeners.push(fn); };
+function emitUserEvent(userId, type, payload, teamId) {
+  if (!teamId) return;
+  for (const fn of userListeners) { try { fn(userId, type, payload, teamId); } catch (e) { console.error('User event listener failed:', e.message); } }
 }
 
 /** Send an event to one person, in every window they have open (whichever team it shows). */
 export function sendToUser(userId, type, payload) {
   for (const [ws, c] of clients) if (c.userId === userId) send(ws, { type, payload });
+  emitUserEvent(userId, type, payload, payload?.team_id ?? currentTeamId());
 }
 
 /** Deliver a short preview only to eligible recipients on another team, and only to clients that render it. */
@@ -135,6 +176,7 @@ export function isUserConnected(userId, teamId = null) {
 /** Send an event to one person, only in windows showing this team. */
 export function sendToUserInTeam(userId, type, payload, teamId = currentTeamId()) {
   for (const [ws, c] of clients) if (c.userId === userId && c.teamId === teamId) send(ws, { type, payload });
+  emitUserEvent(userId, type, payload, teamId);
 }
 
 /** Disconnect a person's windows on a team (they were removed from it). */
