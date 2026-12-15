@@ -106,7 +106,7 @@ export const articles = [
   {
     slug: 'delegate-tasks-without-micromanaging',
     title: 'How to delegate tasks without micromanaging',
-    description: 'Delegation that works: define the outcome, agree the deadline, share context, set check-in points, and let the owner decide how. A practical guide for team leads.',
+    description: 'Delegation that works: define the outcome, agree the deadline, share context, set check-ins and let the owner decide how. A practical guide for team leads.',
     category: 'Leadership', published: '2026-12-13', updated: '2026-12-13', readMinutes: 6,
     intro: 'Most people who micromanage do not want to. They just were not sure the work was understood, so they keep checking. Good delegation removes that uncertainty up front, so both sides can relax.',
     sections: [
@@ -133,7 +133,7 @@ export const articles = [
   {
     slug: 'team-chat-etiquette',
     title: 'Team chat etiquette: habits that keep work chat calm',
-    description: 'Simple team chat rules that reduce noise and stress: write complete messages, use threads, turn requests into tasks, respect off-hours, and keep decisions findable.',
+    description: 'Team chat rules that cut noise and stress: write complete messages, use threads, turn requests into tasks, respect off-hours and keep decisions findable.',
     category: 'Communication', published: '2026-12-13', updated: '2026-12-13', readMinutes: 5,
     intro: 'Team chat is fast, friendly and always on. That is exactly why it can become exhausting. A few shared habits make it calmer for everyone without making it formal.',
     sections: [

@@ -7,12 +7,13 @@ import { db, DATA_DIR, currentTeamId, now, tx, purgeWal, sqlLocal, localDay, get
 import { requireRole, teamAccess } from '../auth.js';
 import { iceServersFor, relayHealth, relayConfigured } from '../relay.js';
 import { callTimeToday, currentLimits } from '../call-budget.js';
-import { sendToUserInTeam, sendToUser, sendCrossTeamMessage, broadcast } from '../realtime.js';
+import { sendToUserInTeam, sendToUser, sendCrossTeamMessage, broadcast, emitLocalEvent } from '../realtime.js';
 import { pushToUser } from '../push.js';
 import { currentTeam } from '../db.js';
 import { pageAccess, searchPages } from './notebooks.js';
 import { seal, unseal } from '../security.js';
 import { getTask, logActivity, broadcastTask, notify, extractMentions, hydrate, audit } from '../services.js';
+import { canSeeTask, visibleSql } from '../task-access.js';
 import { journeyFor } from '../journey.js';
 
 const r = Router();
@@ -67,7 +68,7 @@ const attachmentOut = (a) => ({ id: a.id, task_id: a.task_id, message_id: a.mess
 r.post('/tasks/:id/attachments', upload, (req, res) => {
   const id = Number(req.params.id);
   const t = getTask(id);
-  if (!t) return bad(res, 'Task not found', 404);
+  if (!t || !canSeeTask(t, req.user.id)) return bad(res, 'Task not found', 404);
   const uploadKey = req.get('X-Upload-Key') || null;
   if (uploadKey && !/^[a-zA-Z0-9-]{1,80}$/.test(uploadKey)) return bad(res, 'Invalid upload key');
   if (uploadKey) {
@@ -82,9 +83,9 @@ r.post('/tasks/:id/attachments', upload, (req, res) => {
   res.status(201).json(attachmentOut(db.prepare('SELECT * FROM attachments WHERE id = ?').get(Number(info.lastInsertRowid))));
 });
 
-/** Who may open an attachment: anyone in the team for task files; only chat members for chat files. */
+/** Who may open an attachment: whoever can see the task for task files; only chat members for chat files. */
 function canSee(a, userId) {
-  if (a.task_id) return true;
+  if (a.task_id) return canSeeTask(a.task_id, userId);
   if (a.page_id) return !!pageAccess(a.page_id, userId);
   const m = db.prepare('SELECT conversation_id FROM messages WHERE id = ?').get(a.message_id);
   return !!m && isMember(m.conversation_id, userId);
@@ -128,7 +129,7 @@ function teamChat() {
   }
   return c;
 }
-function isMember(convId, userId) {
+export function isMember(convId, userId) {
   const c = db.prepare('SELECT kind FROM conversations WHERE id = ?').get(convId);
   if (!c) return false;
   if (c.kind === 'team') return !!db.prepare('SELECT 1 FROM users WHERE id = ? AND active = 1').get(userId);
@@ -246,6 +247,7 @@ function messageSideEffect(channel, messageId, effect) {
 
 function announce(c, m, out = messageOut(m)) {
   messageSideEffect('realtime', m.id, () => toMembers(c, 'message:new', out));
+  messageSideEffect('workflows', m.id, () => emitLocalEvent('message:new', out));
   const recipients = memberIds(c).filter((uid) => uid !== m.user_id);
   for (const uid of recipients) messageSideEffect('team activity', m.id, () => sendToUser(uid, 'team:activity', { team_id: currentTeamId() }));
   if (m.kind === 'call' || !m.user_id) return;
@@ -440,6 +442,7 @@ r.post('/conversations/:id/read', (req, res) => {
 r.patch('/messages/:id', (req, res) => {
   const m = db.prepare('SELECT * FROM messages WHERE id = ?').get(Number(req.params.id));
   if (!m || m.user_id !== req.user.id || m.kind !== 'text') return bad(res, 'You can only edit your own messages', 403);
+  if (JSON.parse(m.data || '{}').card) return bad(res, 'Cards from slash commands can’t be edited. Delete it and run the command again.');
   const body = String(req.body?.body || '').trim();
   if (!body) return bad(res, 'A message cannot be empty');
   db.prepare('UPDATE messages SET body = ?, edited_at = ? WHERE id = ?').run(body.slice(0, 8000), now(), m.id);
@@ -478,7 +481,7 @@ r.post('/messages/:id/reactions', (req, res) => {
 });
 
 /** The chats this person can read (for search and the files list). */
-const myConversationIds = (userId) => db.prepare(`SELECT id FROM conversations WHERE kind = 'team' OR id IN (SELECT conversation_id FROM conversation_members WHERE user_id = ?)`).all(userId).map((c) => c.id);
+export const myConversationIds = (userId) => db.prepare(`SELECT id FROM conversations WHERE kind = 'team' OR id IN (SELECT conversation_id FROM conversation_members WHERE user_id = ?)`).all(userId).map((c) => c.id);
 const like = (q) => `%${q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
 
 // Search only the selected conversation, including history not currently loaded.
@@ -541,12 +544,13 @@ function decisionSource(messageId, replyId, userId) {
   const reply = findThreadReply(root.id,replyId);
   return reply ? { ...reply, conversation_id:root.conversation_id, reply_id:reply.id } : null;
 }
-const decisionFields = `SELECT d.id,d.title,d.resolved,d.created_at,d.task_id,t.title task_title,t.status task_status
+// A linked task that has since become private to someone else shows without its title.
+const decisionFields = (owner) => `SELECT d.id,d.title,d.resolved,d.created_at,d.task_id,CASE WHEN ${visibleSql('t', owner)} THEN t.title END task_title,CASE WHEN ${visibleSql('t', owner)} THEN t.status END task_status
   FROM decision_marks d LEFT JOIN tasks t ON t.id=d.task_id`;
-const decisionOut = (id, owner) => db.prepare(decisionFields + ' WHERE d.id=? AND d.owner_id=?').get(id,owner);
+const decisionOut = (id, owner) => db.prepare(decisionFields(owner) + ' WHERE d.id=? AND d.owner_id=?').get(id,owner);
 r.get('/decisions', (req,res) => {
   res.set('Cache-Control','no-store');
-  res.json(db.prepare(decisionFields + ' WHERE d.owner_id=? ORDER BY d.id DESC LIMIT 250').all(req.user.id));
+  res.json(db.prepare(decisionFields(req.user.id) + ' WHERE d.owner_id=? ORDER BY d.id DESC LIMIT 250').all(req.user.id));
 });
 r.post('/decisions', (req,res) => {
   res.set('Cache-Control','no-store');
@@ -577,7 +581,7 @@ r.patch('/decisions/:id', (req,res) => {
   const task = Object.hasOwn(patch,'task_id') ? patch.task_id : row.task_id;
   const resolved = Object.hasOwn(patch,'resolved') ? patch.resolved : Boolean(row.resolved);
   if (typeof resolved !== 'boolean' || (task !== null && (!Number.isSafeInteger(task) || task < 1))) return bad(res,'Invalid task or status.');
-  if (task !== null && !db.prepare('SELECT 1 FROM tasks WHERE id=?').get(task)) return bad(res,'Task not found',404);
+  if (task !== null && !canSeeTask(task, req.user.id)) return bad(res,'Task not found',404);
   db.prepare('UPDATE decision_marks SET task_id=?,resolved=? WHERE id=? AND owner_id=?').run(task,Number(resolved),row.id,req.user.id);
   res.json(decisionOut(row.id,req.user.id));
 });
@@ -597,10 +601,10 @@ r.get('/search', (req, res) => {
   const convs = myConversationIds(req.user.id);
   const inConvs = convs.length ? `IN (${convs.map(() => '?').join(',')})` : 'IN (NULL)';
   const num = /^#?\d+$/.test(q) ? Number(q.replace('#', '')) : -1;
-  const tasks = hydrate(db.prepare(`SELECT * FROM tasks WHERE id = ? OR title LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' ORDER BY (status = 'done'), (id = ?) DESC, updated_at DESC LIMIT 12`).all(num, L, L, num));
+  const tasks = hydrate(db.prepare(`SELECT * FROM tasks t WHERE (id = ? OR title LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\') AND ${visibleSql('t', req.user.id)} ORDER BY (status = 'done'), (id = ?) DESC, updated_at DESC LIMIT 12`).all(num, L, L, num));
   const messages = db.prepare(`SELECT m.* FROM messages m WHERE m.kind = 'text' AND m.conversation_id ${inConvs} AND m.body LIKE ? ESCAPE '\\' ORDER BY m.id DESC LIMIT 12`).all(...convs, L).map(messageOut);
   const files = db.prepare(`SELECT a.*, t.title task_title, m.conversation_id FROM attachments a LEFT JOIN tasks t ON t.id = a.task_id LEFT JOIN messages m ON m.id = a.message_id
-    WHERE a.name LIKE ? ESCAPE '\\' AND (a.task_id IS NOT NULL OR m.conversation_id ${inConvs}) ORDER BY a.id DESC LIMIT 12`).all(L, ...convs).map((a) => ({ ...attachmentOut(a), task_title: a.task_title, conversation_id: a.conversation_id }));
+    WHERE a.name LIKE ? ESCAPE '\\' AND ((a.task_id IS NOT NULL AND ${visibleSql('t', req.user.id)}) OR m.conversation_id ${inConvs}) ORDER BY a.id DESC LIMIT 12`).all(L, ...convs).map((a) => ({ ...attachmentOut(a), task_title: a.task_title, conversation_id: a.conversation_id }));
   const people = db.prepare(`SELECT id, name, email, title, color, avatar, role, active FROM users WHERE active = 1 AND (name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\') ORDER BY name LIMIT 8`).all(L, L, L);
   const projects = db.prepare(`SELECT id, name, color, description FROM projects WHERE name LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' ORDER BY archived, name LIMIT 8`).all(L, L);
   res.json({ tasks, messages, files, people, projects, pages: searchPages(q, req.user) });
@@ -613,7 +617,7 @@ r.get('/files', (req, res) => {
   const q = String(req.query.q || '').trim();
   const where = q ? `AND a.name LIKE ? ESCAPE '\\'` : '';
   const rows = db.prepare(`SELECT a.*, t.title task_title, t.project_id, m.conversation_id FROM attachments a LEFT JOIN tasks t ON t.id = a.task_id LEFT JOIN messages m ON m.id = a.message_id
-    WHERE (a.task_id IS NOT NULL OR m.conversation_id ${inConvs}) ${where} ORDER BY a.id DESC LIMIT 500`).all(...convs, ...(q ? [like(q)] : []));
+    WHERE ((a.task_id IS NOT NULL AND ${visibleSql('t', req.user.id)}) OR m.conversation_id ${inConvs}) ${where} ORDER BY a.id DESC LIMIT 500`).all(...convs, ...(q ? [like(q)] : []));
   res.json({ files: rows.map((a) => ({ ...attachmentOut(a), task_title: a.task_title, project_id: a.project_id, conversation_id: a.conversation_id })), used: storageUsed(), quota: TEAM_QUOTA });
 });
 
@@ -694,4 +698,51 @@ r.get('/progress/me', (req, res) => {
   res.json({ today: localDay(), days: Object.fromEntries(Object.entries(byDay).map(([d, s]) => [d, [...s]])) });
 });
 
+/**
+ * A message posted by a connected app (an incoming webhook such as GitHub or a monitoring tool) on behalf of the
+ * person who connected it. It shows as theirs, marked with the app's name, and reaches everyone like any message.
+ */
+export function postAppMessage(convId, userId, body, app) {
+  const c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(Number(convId));
+  if (!c) throw new Error('That chat no longer exists');
+  if (!isMember(c.id, userId)) throw new Error('The person who connected this app is no longer in the chat');
+  const text = String(body || '').trim().slice(0, 8000);
+  if (!text) throw new Error('Nothing to post');
+  const { m, out } = tx(() => {
+    const m = postMessage(c, userId, { body: text, data: { app: { name: String(app?.name || 'App').slice(0, 60) } } });
+    return { m, out: messageOut(m) };
+  });
+  messageSideEffect('fan-out', m.id, () => announce(c, m, out));
+  return out;
+}
+
 export default r;
+
+/**
+ * A message from a slash command: the person's own message carrying an interactive card (a task, a poll, an
+ * event, or an app's reply with buttons). `body` is the plain-text version for search, previews and push.
+ */
+export function postCommandMessage(convId, userId, body, data, clientKey = null) {
+  const c = db.prepare('SELECT * FROM conversations WHERE id = ?').get(Number(convId));
+  if (!c || !isMember(c.id, userId)) throw new Error('Chat not found');
+  const text = String(body || '').trim().slice(0, 8000) || 'Shared a card';
+  const { m, out } = tx(() => {
+    const m = postMessage(c, userId, { body: text, data, clientKey });
+    return { m, out: messageOut(m) };
+  });
+  messageSideEffect('fan-out', m.id, () => announce(c, m, out));
+  return out;
+}
+
+/** Replace a message's card (after a vote, an RSVP or an app's update) and show the change to everyone in the chat. */
+export function updateMessageData(messageId, update, body = null) {
+  const m = db.prepare('SELECT * FROM messages WHERE id = ?').get(Number(messageId));
+  if (!m) return null;
+  const data = typeof update === 'function' ? update(JSON.parse(m.data || '{}')) : update;
+  db.prepare('UPDATE messages SET data = ?, body = COALESCE(?, body) WHERE id = ?').run(JSON.stringify(data), body == null ? null : String(body).slice(0, 8000), m.id);
+  const fresh = messageOut(db.prepare('SELECT * FROM messages WHERE id = ?').get(m.id));
+  toMembers(db.prepare('SELECT * FROM conversations WHERE id = ?').get(m.conversation_id), 'message:updated', fresh);
+  return fresh;
+}
+export const messageRow = (id) => db.prepare('SELECT * FROM messages WHERE id = ?').get(Number(id)) || null;
+export const outMessage = (m) => messageOut(m);

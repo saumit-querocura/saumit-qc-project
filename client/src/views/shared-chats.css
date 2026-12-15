@@ -1,5 +1,9 @@
 /* Shared chats: chats with people from other organisations. People from outside are always marked in amber. */
 .sc { display: grid; grid-template-columns: 280px 1fr; min-height: 0; height: 100%; }
+/* .content.flush lays pages out in a column; shared chats need the list and the chat side by side, filling the screen */
+.content.flush.sc { display: grid; grid-template-rows: minmax(0, 1fr); overflow: hidden; }
+.sc > .sc-main, .sc > .sc-blank, .sc > .sc-admin { min-height: 0; height: 100%; }
+.sc-item-side .count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; font-size: calc(11px * var(--fs, 1)); font-weight: 750; background: var(--accent); color: var(--accent-text, #fff); }
 .sc { --sc-ext: #8a5a00; --sc-ext-bg: rgba(224, 165, 44, 0.16); }
 :root[data-theme='dark'] .sc, :root[data-theme='dark'] .modal-wrap { --sc-ext: #ffd27a; --sc-ext-bg: rgba(224, 165, 44, 0.2); }
 .sc-pad { padding: 12px 14px; }
@@ -172,3 +176,12 @@
   .sc-details { position: fixed; inset: 0 0 0 auto; width: min(360px, 100vw); z-index: 30; box-shadow: -8px 0 30px rgba(0, 0, 0, 0.18); }
   .sc-admin { padding: 16px; }
 }
+
+/* "Bob from Beta is typing…" just above the message box; the line keeps its height so nothing jumps */
+.sc-typing { min-height: 20px; padding: 0 18px; display: flex; align-items: center; gap: 6px; font-size: calc(12px * var(--fs, 1)); color: var(--muted); }
+.sc-typing.typing { padding: 0 18px; }
+
+/* Starting a chat: the email box comes first, everything else is optional. */
+.sc-new-lead { margin: 0 0 4px; }
+.sc-colleagues { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-empty-invite { display: inline-flex; margin: 10px auto 0; }

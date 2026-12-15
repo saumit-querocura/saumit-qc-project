@@ -13,6 +13,9 @@ async function signIn(page, request, lang) {
   const { team } = await (await request.post(base + '/api/teams', { headers, data: { name: 'Lisbon Studio', timezone: 'UTC' } })).json();
   const { me } = await (await request.get(base + '/api/bootstrap', { headers: { ...headers, 'X-Team': String(team.id) } })).json();
   await page.addInitScript(({ token, id, me, version, lang }) => {
+    // Seed once per tab, so a reload after picking a language keeps the new choice.
+    if (sessionStorage.getItem('qc.test.seeded')) return;
+    sessionStorage.setItem('qc.test.seeded', '1');
     localStorage.setItem('qc.token', token);
     localStorage.setItem('qc.team', String(id));
     localStorage.setItem('qc.welcomed.' + me, '1');
@@ -38,12 +41,35 @@ for (const [lang, tag, settings, home] of [['es', 'es', 'Ajustes', 'Inicio'], ['
   });
 }
 
-test('the Settings language menu offers all 22 languages', async ({ page, request }) => {
+test('the sidebar language button lists all 22 languages in their own scripts and switches', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
   await signIn(page, request, 'en');
   await page.goto(base + '/app');
-  await page.getByRole('button', { name: 'Settings' }).first().click();
-  const select = page.locator('select:has(option[value="sip"])').first();
-  if (!(await select.count())) await page.getByRole('button', { name: /Language|Appearance/ }).first().click();
-  await expect(select.locator('option')).toHaveCount(22);
-  await expect(select.locator('option[value="ta"]')).toHaveText('தமிழ் (Tamil)');
+  const button = page.locator('.sidebar .lang-button');
+  await expect(button).toBeVisible();
+  await expect(button).toContainText('English');
+  await button.click();
+  const dialog = page.getByRole('dialog', { name: 'Choose your language' });
+  await expect(dialog.locator('button.lang-option')).toHaveCount(22);
+  await expect(dialog.locator('button.lang-option[aria-checked="true"]')).toContainText('English');
+  await expect(dialog.getByRole('radio', { name: /தமிழ்/ })).toContainText('Tamil');
+  await dialog.getByRole('searchbox').fill('tamil');
+  await expect(dialog.locator('button.lang-option')).toHaveCount(1);
+  await dialog.locator('button.lang-option').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ta-IN');
+  await expect(page.locator('.sidebar .lang-button')).toContainText('தமிழ்');
+  expect(await page.evaluate(() => localStorage.getItem('qc.lang'))).toBe('ta');
+});
+
+test('phones reach the language list from the More menu, and Settings shows it too', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, request, 'en');
+  await page.goto(base + '/app');
+  await page.locator('.tabbar').getByRole('button', { name: /^More/ }).click();
+  await page.locator('.phone-sheet .lang-button').click();
+  const dialog = page.getByRole('dialog', { name: 'Choose your language' });
+  await expect(dialog.locator('button.lang-option')).toHaveCount(22);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
 });

@@ -1,0 +1,33 @@
+/* The press ring on buttons and the pointer glow on panels (ui-touch.js) */
+@property --press-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --press-fade { syntax: '<number>'; inherits: false; initial-value: 0; }
+
+.btn[data-press-anchor], .icon-btn[data-press-anchor], .icon-btn-dark[data-press-anchor] { position: relative; }
+:is(.btn, .icon-btn, .icon-btn-dark)[data-press]::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(circle at var(--press-x, 50%) var(--press-y, 50%),
+    color-mix(in srgb, currentColor calc(var(--press-fade) * 22%), transparent) 0,
+    color-mix(in srgb, currentColor calc(var(--press-fade) * 14%), transparent) calc(var(--press-r) * .7),
+    transparent var(--press-r));
+  animation: agram-press-ring 560ms cubic-bezier(.2, .7, .3, 1) both;
+}
+.btn.primary[data-press]::after { background: radial-gradient(circle at var(--press-x, 50%) var(--press-y, 50%),
+  rgba(255, 255, 255, calc(var(--press-fade) * .38)) 0, rgba(255, 255, 255, calc(var(--press-fade) * .2)) calc(var(--press-r) * .7), transparent var(--press-r)); }
+@keyframes agram-press-ring {
+  from { --press-r: 0px; --press-fade: 1; }
+  60% { --press-fade: .8; }
+  to { --press-r: calc(var(--press-reach, 80px) * 1.15); --press-fade: 0; }
+}
+
+:root { --spot-glow: color-mix(in srgb, var(--accent) 7%, transparent); }
+:root[data-theme="dark"] { --spot-glow: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+:root[data-reduce-motion] :is(.btn, .icon-btn, .icon-btn-dark)[data-press]::after { content: none; }
+@media (forced-colors: active) {
+  :is(.btn, .icon-btn, .icon-btn-dark)[data-press]::after { content: none; }
+}
+
+.workspace-shell .main > .topbar { transition: box-shadow 240ms var(--ease-out, ease-out); }
+.workspace-shell .main:has(.view-enter > .content[data-scrolled]) > .topbar { box-shadow: 0 10px 24px -18px rgb(15 23 42 / .45); }
+:root[data-theme="dark"] .workspace-shell .main:has(.view-enter > .content[data-scrolled]) > .topbar { box-shadow: 0 10px 26px -16px rgb(0 0 0 / .7); }
+@media (forced-colors: active) { .workspace-shell .main:has(.view-enter > .content[data-scrolled]) > .topbar { box-shadow: none; } }
