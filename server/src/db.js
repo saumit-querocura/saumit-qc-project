@@ -610,9 +610,10 @@ const als = new AsyncLocalStorage();
 export const teamDbPath = (teamId) => path.join(TEAMS_DIR, `${Number(teamId)}.db`);
 // With thousands of teams, keep only the most recently used databases open; the rest reopen on demand.
 const MAX_OPEN = Number(process.env.QC_OPEN_TEAMS || 500);
-// Bump whenever initTeamSchema changes. Version 14 adds task attachment retry keys.
-// Older v12 files can also be missing messages.reply_to_id.
-export const SCHEMA_VERSION = 19;
+// Bump whenever initTeamSchema changes, or existing team files skip the change (test/schema-version.test.js checks).
+// Version 14 adds task attachment retry keys. Older v12 files can also be missing messages.reply_to_id.
+// Version 20 adds tasks.visibility, notebook page links, notebook databases and workflows.
+export const SCHEMA_VERSION = 20;
 export function teamDb(teamId) {
   const id = Number(teamId);
   let d = pool.get(id);
