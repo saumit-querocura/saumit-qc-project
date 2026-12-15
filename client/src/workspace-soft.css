@@ -1,0 +1,67 @@
+/* A softer, calmer feel across the workspace: light that washes in from the top of each page in the team's own
+   colour, cards with gentle depth and rounder corners, friendlier help notes, and small lifts on hover.
+   Home keeps its sky (views/home-sunset.css). Colours only tint the page behind content, never the text. */
+
+/* The page: a soft wash of the team's colour from the top left, and a warm one from the far corner. It sits
+   behind every page at full width (pages are see-through over it); Home keeps its own sky. */
+.workspace-shell .main {
+  background-image:
+    radial-gradient(1100px 560px at 12% -160px, color-mix(in srgb, var(--accent) 15%, transparent), transparent 72%),
+    radial-gradient(800px 520px at 100% 0%, color-mix(in srgb, #f0a46a 10%, transparent), transparent 70%);
+  background-repeat: no-repeat;
+}
+:root[data-theme='dark'] .workspace-shell .main {
+  background-image:
+    radial-gradient(1100px 560px at 12% -160px, color-mix(in srgb, var(--accent) 20%, transparent), transparent 72%),
+    radial-gradient(800px 520px at 100% 0%, color-mix(in srgb, #7a5cff 12%, transparent), transparent 70%);
+}
+.workspace-shell .content:not(.home) { background-color: transparent; }
+/* The top bar lets that light through instead of a flat strip */
+.workspace-shell .topbar:not(.bare) {
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  -webkit-backdrop-filter: saturate(1.2) blur(14px);
+  backdrop-filter: saturate(1.2) blur(14px);
+}
+
+/* Cards: rounder, lighter edges, a soft shadow that suggests paper rather than boxes */
+.workspace-shell .content:not(.home) :is(.soft-panel, .panel, .inbox-notices, .events-calendar, .events-toolbar.calendar-mast, .column):not(.stat-tile) {
+  border-radius: 16px;
+  border-color: color-mix(in srgb, var(--line) 75%, transparent);
+  box-shadow: 0 1px 2px rgba(16, 32, 48, .04), 0 10px 30px -18px rgba(16, 32, 48, .22);
+}
+.workspace-shell .content:not(.home) .events-calendar { overflow: hidden; }
+:root[data-theme='dark'] .workspace-shell .content:not(.home) :is(.soft-panel, .panel, .inbox-notices, .events-calendar, .events-toolbar.calendar-mast, .column):not(.stat-tile) {
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 14px 34px -20px rgba(0, 0, 0, .7);
+}
+/* Board columns are a quiet tray; the task cards on them lift a little when you point at them */
+.workspace-shell .column { background-color: color-mix(in srgb, var(--surface) 70%, transparent); }
+.workspace-shell .column .card { border-radius: 12px; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.workspace-shell .column .card:hover { transform: translateY(-2px); box-shadow: 0 12px 26px -16px rgba(16, 32, 48, .35); }
+:root[data-theme='dark'] .workspace-shell .column .card:hover { box-shadow: 0 14px 28px -16px rgba(0, 0, 0, .8); }
+
+/* Help notes at the top of a page: a friendly tinted card instead of a grey strip */
+.workspace-shell .page-tip {
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--surface) 60%);
+  box-shadow: 0 10px 30px -22px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.workspace-shell .page-tip .pt-icon {
+  border-radius: 12px;
+  background: linear-gradient(140deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #7a5cff));
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 80%, transparent);
+}
+.workspace-shell .page-tip .btn { border-radius: 999px; }
+
+/* Empty states breathe a little more */
+.workspace-shell :is(.empty, .empty-art) { border-radius: 16px; }
+
+/* Phones: the help note is shorter, so the page's own content comes sooner */
+@media (max-width: 760px) {
+  .workspace-shell .page-tip { padding: 12px 14px; gap: 10px; }
+  .workspace-shell .page-tip .pt-default-copy { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}
+
+@media (prefers-reduced-motion: reduce) { .workspace-shell .column .card { transition: none; } .workspace-shell .column .card:hover { transform: none; } }
+:root[data-reduce-motion] .workspace-shell .column .card:hover { transform: none; }
+@media (forced-colors: active) { .workspace-shell .main { background-image: none; } .workspace-shell .page-tip { background: Canvas; } }

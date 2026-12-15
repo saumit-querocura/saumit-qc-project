@@ -200,3 +200,5 @@ html .workspace-shell .notebook-library .notebook-volume {
   .notebook-desk .nb-page-view { background-image: none; box-shadow: none; }
   .notebook-writing .nb-prose > * { opacity: 1; }
 }
+.nb-crumb-link { border:0; background:none; color:inherit; font:inherit; padding:0 2px; cursor:pointer; text-decoration:underline; text-decoration-color:color-mix(in srgb, currentColor 35%, transparent); }
+.nb-crumb-link:hover { color:var(--text); }

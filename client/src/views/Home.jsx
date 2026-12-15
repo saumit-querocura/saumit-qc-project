@@ -3,6 +3,7 @@ import SmartCapture from '../components/SmartCapture.jsx';
 import HomeToday from '../components/HomeToday.jsx';
 import { IntegrationsPromo } from '../components/Integrations.jsx';
 import './home-sunset.css';
+import './home-polish.css';
 import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DEFAULT_LOGO, logoOf } from '../brand.js';
