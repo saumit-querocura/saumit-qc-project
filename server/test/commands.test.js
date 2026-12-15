@@ -9,7 +9,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const PORT = 5000 + Math.floor(Math.random() * 90);
+// Node's fetch refuses ports browsers block (5060 and 5061 are SIP), so stay below them
+const PORT = 5000 + Math.floor(Math.random() * 58);
 const ROOT = `http://127.0.0.1:${PORT}`;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agram-commands-'));
 process.env.QC_DATA_DIR = path.join(dataDir, 'helpers');
