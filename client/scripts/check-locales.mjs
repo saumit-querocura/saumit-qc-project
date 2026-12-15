@@ -20,6 +20,8 @@ export async function coverage() {
   const { HI } = await import('../src/i18n-hi.js');
   const { PT } = await import('../src/i18n.js');
   const built = build({ write: false });
+  // Text added after the generated dictionaries were made, merged in at runtime by src/i18n-full.js
+  const extras = await Promise.all(['focus-music', 'task-privacy'].map(async (f) => (await import(path.join(root, 'src', 'locales', `${f}.js`))).default));
   const out = {};
   for (const code of LOCALE_CODES) {
     const fixes = JSON.parse(fs.existsSync(path.join(root, 'i18n-src', 'fixes', `${code}.json`)) ? fs.readFileSync(path.join(root, 'i18n-src', 'fixes', `${code}.json`), 'utf8') : '{}');
@@ -30,8 +32,9 @@ export async function coverage() {
     const fullPath = path.join(root, 'src', 'locales', 'full', `${code}.js`);
     const committed = fs.existsSync(fullPath) ? fs.readFileSync(fullPath, 'utf8') : '';
     const { default: full } = await import(fullPath);
-    const tpl = new Set(full.t.map(([en]) => en));
-    const missing = [...strings.keys()].filter((en) => !(en in hand) && !(en in core) && !(en in full.d) && !keep.has(en));
+    const tpl = new Set([...full.t, ...extras.flatMap((e) => e[code]?.t || [])].map(([en]) => en));
+    const added = Object.assign({}, ...extras.map((e) => e[code]?.d || {}));
+    const missing = [...strings.keys()].filter((en) => !(en in hand) && !(en in core) && !(en in full.d) && !(en in added) && !keep.has(en));
     const missingTemplates = [...templates.keys()].filter((en) => !NOT_TEXT(en) && !tpl.has(en) && !keep.has(en));
     out[code] = { total: strings.size, missing, totalTemplates: templates.size, missingTemplates, stale: committed !== built[code].body };
   }

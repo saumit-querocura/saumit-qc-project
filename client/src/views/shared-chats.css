@@ -180,3 +180,8 @@
 /* "Bob from Beta is typing…" just above the message box; the line keeps its height so nothing jumps */
 .sc-typing { min-height: 20px; padding: 0 18px; display: flex; align-items: center; gap: 6px; font-size: calc(12px * var(--fs, 1)); color: var(--muted); }
 .sc-typing.typing { padding: 0 18px; }
+
+/* Starting a chat: the email box comes first, everything else is optional. */
+.sc-new-lead { margin: 0 0 4px; }
+.sc-colleagues { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-empty-invite { display: inline-flex; margin: 10px auto 0; }

@@ -555,7 +555,7 @@ export function StoreProvider({ children }) {
           const st = stateRef.current;
           const temp = { id: -Date.now(), title: body.title, description: body.description || '', status: body.status || 'todo', priority: body.priority || 'medium', project_id: body.project_id || null, parent_id: body.parent_id || null,
             due_date: body.due_date || null, start_date: body.start_date || null, due_time: body.due_time || null, start_time: body.start_time || null, assignee_ids: body.assignee_ids || [], label_ids: labelIds, assignments: [], blocked_by: [],
-            creator_id: st.me.id, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), subtask_total: 0, subtask_done: 0, checklist_total: 0, checklist_done: 0, comment_count: 0, offline: true };
+            creator_id: st.me.id, visibility: body.visibility || 'team', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), subtask_total: 0, subtask_done: 0, checklist_total: 0, checklist_done: 0, comment_count: 0, offline: true };
           dispatch({ type: 'task', task: temp });
           await queue({ team: teamId, method: 'POST', path: '/tasks', body, kind: 'task-create', ref: temp.id, label: `new task “${body.title}”` });
           savedOffline();

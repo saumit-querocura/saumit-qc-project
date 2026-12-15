@@ -40,10 +40,14 @@ test('full dictionaries load, keep placeholders and brand names, and translate s
     }
     for (const [en, out] of data.t) for (const ph of en.match(/\{\d+\}/g) || []) assert.equal(out.split(ph).length, 2, `${code}: ${en}`);
     const full = await loadFullLocale(code);
-    // The loader adds the Focus radio track list's text (locales/focus-music.js) to the generated templates
-    const { default: extra } = await import('../src/locales/focus-music.js');
-    assert.equal(full.rules.length, data.t.length + (extra[code]?.t.length || 0));
-    for (const [en, out] of Object.entries(extra[code]?.d || {})) assert.equal(full.dict[en], out, `${code}: ${en}`);
+    // The loader adds the Focus radio track list's text (locales/focus-music.js) and the text about who can see a task
+    // and starting a shared chat (locales/task-privacy.js) to the generated dictionary and templates
+    const extras = await Promise.all(['focus-music', 'task-privacy'].map((f) => import(`../src/locales/${f}.js`)));
+    assert.equal(full.rules.length, data.t.length + extras.reduce((n, { default: e }) => n + (e[code]?.t.length || 0), 0));
+    for (const { default: extra } of extras) {
+      for (const [en, out] of Object.entries(extra[code]?.d || {})) assert.equal(full.dict[en], out, `${code}: ${en}`);
+      for (const [en, out] of extra[code]?.t || []) for (const ph of en.match(/\{\d+\}/g) || []) assert.equal(out.split(ph).length, 2, `${code}: ${en}`);
+    }
   }
   const [rule] = compileTemplates([['{0} of {1} done', '{1} में से {0} पूरे']]);
   assert.equal('3 of 5 done'.replace(rule[0], rule[1]), '5 में से 3 पूरे');

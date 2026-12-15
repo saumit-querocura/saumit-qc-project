@@ -131,7 +131,7 @@ function taskBrief(t, names) {
   return { id: t.id, title: t.title, status: t.status, priority: t.priority, start_date: t.start_date || null, due_date: t.due_date || null,
     due_time: t.due_time || null, project_id: t.project_id || null, assignee_ids: ids,
     ...(names ? { assignees: ids.map((id) => names.get(id) || `Person ${id}`) } : {}), progress: t.progress ?? null,
-    description: clip(readable(t.description), 400), archived: !!t.archived_at, updated_at: t.updated_at || null };
+    description: clip(readable(t.description), 400), archived: !!t.archived_at, visibility: t.visibility || 'team', updated_at: t.updated_at || null };
 }
 
 /** Plain text of a notebook page (TipTap JSON) as light Markdown, so an assistant can read it. */
@@ -591,6 +591,7 @@ export function buildServer({ api, canWrite, McpServer, ResourceTemplate = null,
     status: STATUS.optional(),
     project_id: ID.optional(),
     parent_id: ID.optional().describe('Make it a subtask of this task'),
+    visibility: z.enum(['team', 'private', 'assigned']).optional().describe('Who can see it: team (everyone, the default), private (only you), or assigned (you and the people assigned)'),
   }, RW, async ({ team_id, description, ...b }) => {
     if (b.start_date && b.due_date && b.start_date > b.due_date) throw new AgramError('start_date must be on or before due_date.');
     const body = { ...b, ...(description ? { description: await mention(team_id, description) } : {}), assignee_ids: b.assignee_ids?.length ? b.assignee_ids : [api.meId] };
@@ -605,6 +606,7 @@ export function buildServer({ api, canWrite, McpServer, ResourceTemplate = null,
     due_date: DAY.nullable().optional(), due_time: TIME.nullable().optional(), start_date: DAY.nullable().optional(),
     project_id: ID.nullable().optional(), assignee_ids: z.array(ID).min(1).max(20).optional(),
     progress: z.number().int().min(0).max(100).optional(),
+    visibility: z.enum(['team', 'private', 'assigned']).optional().describe('Who can see it (only the person who made the task can change this): team (everyone), private (only you), or assigned (you and the people assigned)'),
     expected_updated_at: z.string().max(40).optional().describe('updated_at from get_task or list_tasks. If someone changed the task since, nothing is changed and you get the newer version.'),
   }, RW, async ({ team_id, task_id, description, expected_updated_at, ...b }) => {
     if (!Object.keys(b).length && description === undefined) throw new AgramError('Say what to change.');

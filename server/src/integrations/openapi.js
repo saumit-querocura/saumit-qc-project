@@ -15,6 +15,7 @@ const Task = {
     start_date: { type: 'string', format: 'date', nullable: true }, due_date: { type: 'string', format: 'date', nullable: true },
     due_time: { type: 'string', example: '17:30', nullable: true }, project_id: { type: 'integer', nullable: true },
     assignee_ids: { type: 'array', items: { type: 'integer' } }, progress: { type: 'integer', minimum: 0, maximum: 100 },
+    visibility: { type: 'string', enum: ['team', 'private', 'assigned'], description: 'team: everyone in the workspace; private: only whoever made it; assigned: whoever made it, the people assigned and whoever assigned them' },
   },
 };
 const TaskInput = { type: 'object', properties: { ...Task.properties }, required: ['title'] };
