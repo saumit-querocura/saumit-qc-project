@@ -1307,7 +1307,10 @@
   "Typing help works on this device and never sends what you type anywhere. Word lists come from Google’s Dakshina dataset and Hermit Dave’s FrequencyWords (CC BY-SA 4.0).": "தட்டச்சு உதவி இந்தச் சாதனத்திலேயே இயங்குகிறது, நீங்கள் எழுதுவதை எங்கும் அனுப்புவதில்லை. சொல் பட்டியல்கள் Google-இன் Dakshina தரவுத்தொகுப்பு மற்றும் Hermit Dave-இன் FrequencyWords (CC BY-SA 4.0) இலிருந்து எடுக்கப்பட்டவை.",
   "Typing & keyboard": "தட்டச்சு & விசைப்பலகை",
   "Keyboard language, typing in English letters and word suggestions.": "விசைப்பலகை மொழி, ஆங்கில எழுத்துகளில் தட்டச்சு மற்றும் சொல் பரிந்துரைகள்.",
-  "Typing in other languages": "பிற மொழிகளில் தட்டச்சு"
+  "Typing in other languages": "பிற மொழிகளில் தட்டச்சு",
+  "person in": "நபர்",
+  "No tasks here yet": "இங்கே இன்னும் பணிகள் இல்லை",
+  "Tasks show up here as soon as they're added or assigned.": "பணிகள் சேர்க்கப்பட்டதும் அல்லது ஒதுக்கப்பட்டதும் இங்கே தோன்றும்."
  },
  "templates": {
   ", last {0}": ", கடைசியாக {0}",

@@ -325,7 +325,9 @@ function ListView({ tasks, filters, setFilters, defaultGroup }) {
             ))}
           </tbody>
         </table>
-      </div> : <div className="panel list-panel"><div className="empty"><b>No tasks match</b>Try clearing filters or add a new task.</div></div>}
+      </div> : <div className="panel list-panel"><div className="empty">{['q', 'project', 'assignee', 'priority', 'label', 'due', 'status'].some((k) => filters[k]) || filters.hideDone
+        ? <><b>No tasks match</b>Try clearing filters or add a new task.</>
+        : <><b>No tasks here yet</b>Tasks show up here as soon as they're added or assigned.</>}</div></div>}
       <FoldlingDock id="list-shelf" />
       {sel.length > 0 && (
         <div className="bulkbar">

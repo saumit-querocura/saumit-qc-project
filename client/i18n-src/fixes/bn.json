@@ -1318,7 +1318,10 @@
   "Typing help works on this device and never sends what you type anywhere. Word lists come from Google’s Dakshina dataset and Hermit Dave’s FrequencyWords (CC BY-SA 4.0).": "টাইপিং সহায়তা এই ডিভাইসেই চলে, আপনার লেখা কোথাও পাঠায় না। শব্দতালিকা নেওয়া হয়েছে Google-এর Dakshina ডেটাসেট আর Hermit Dave-এর FrequencyWords (CC BY-SA 4.0) থেকে।",
   "Typing & keyboard": "টাইপিং ও কীবোর্ড",
   "Keyboard language, typing in English letters and word suggestions.": "কীবোর্ডের ভাষা, ইংরেজি অক্ষরে টাইপিং আর শব্দের পরামর্শ।",
-  "Typing in other languages": "অন্য ভাষায় টাইপিং"
+  "Typing in other languages": "অন্য ভাষায় টাইপিং",
+  "person in": "জন মানুষ",
+  "No tasks here yet": "এখানে এখনও কোনো কাজ নেই",
+  "Tasks show up here as soon as they're added or assigned.": "কাজ যোগ বা বরাদ্দ করার সঙ্গে সঙ্গে এখানে দেখা যাবে।"
  },
  "templates": {
   ", last {0}": ", শেষ {0}",

@@ -342,3 +342,21 @@ test('more screen pictures for design review', async ({ page, request }) => {
     await snap(`phone-${view}`);
   }
 });
+
+test('shared chats tabs sit on one line, and the people count reads naturally for one person', async ({ page, request }) => {
+  await signIn(page, request);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(base + '/app');
+  await expect(page.getByRole('heading', { name: 'Bring your AI into Agram' })).toBeVisible();
+  const go = (route) => page.evaluate((r) => window.__setRoute(r), route);
+  await go({ view: 'shared' });
+  const tab = page.locator('.sc-tabs button').last();
+  await expect(tab).toHaveCSS('white-space', 'nowrap');
+  await expect(tab).toHaveCSS('border-top-width', '0px');
+  const height = await tab.evaluate((el) => el.getBoundingClientRect().height);
+  expect(height).toBeLessThan(36);
+  await go({ view: 'team' });
+  await expect(page.getByText(/^1 person in /)).toBeVisible();
+  await go({ view: 'my' });
+  await expect(page.getByText('No tasks here yet')).toBeVisible();
+});

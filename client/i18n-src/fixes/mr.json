@@ -2674,7 +2674,10 @@
   "Typing help works on this device and never sends what you type anywhere. Word lists come from Google’s Dakshina dataset and Hermit Dave’s FrequencyWords (CC BY-SA 4.0).": "टाइपिंगची मदत याच डिव्हाइसवर चालते आणि तुम्ही लिहिलेले कुठेही पाठवत नाही. शब्दयाद्या Google च्या Dakshina डेटासेट आणि Hermit Dave च्या FrequencyWords (CC BY-SA 4.0) मधून आहेत.",
   "Typing & keyboard": "टाइपिंग आणि कीबोर्ड",
   "Keyboard language, typing in English letters and word suggestions.": "कीबोर्डची भाषा, इंग्रजी अक्षरांत टाइपिंग आणि शब्द सूचना.",
-  "Typing in other languages": "इतर भाषांमध्ये टाइपिंग"
+  "Typing in other languages": "इतर भाषांमध्ये टाइपिंग",
+  "person in": "व्यक्ती",
+  "No tasks here yet": "येथे अद्याप कोणतीही कामे नाहीत",
+  "Tasks show up here as soon as they're added or assigned.": "कामे जोडली किंवा सोपवली की लगेच येथे दिसतील."
  },
  "templates": {
   ", last {0}": ", शेवटचे {0}",

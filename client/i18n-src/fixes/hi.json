@@ -1550,7 +1550,10 @@
   "Linked from": "यहाँ से लिंक किया गया",
   "That database has too many settings": "उस डेटाबेस में बहुत ज़्यादा सेटिंग्स हैं",
   "Notebook databases: keep projects, bugs, reading lists, meetings or contacts as pages with properties, and see them as a table, board, list, gallery or calendar. Each view keeps its own filters, sorting and grouping": "नोटबुक डेटाबेस: प्रोजेक्ट, बग, पढ़ने की सूची, मीटिंग या संपर्क को प्रॉपर्टी वाले पेज के रूप में रखें, और उन्हें तालिका, बोर्ड, सूची, गैलरी या कैलेंडर के रूप में देखें। हर व्यू अपने फ़िल्टर, क्रम और समूह याद रखता है",
-  "Write like a wiki: type [[ to link another page and see which pages link back, fold text away in toggles, put blocks in columns, add a table of contents, and drag any block to move it": "विकी की तरह लिखें: किसी दूसरे पेज का लिंक जोड़ने के लिए [[ टाइप करें और देखें कि कौन-से पेज वापस लिंक करते हैं, टॉगल में टेक्स्ट समेटें, ब्लॉक को कॉलम में रखें, विषय-सूची जोड़ें, और किसी भी ब्लॉक को खींचकर खिसकाएँ"
+  "Write like a wiki: type [[ to link another page and see which pages link back, fold text away in toggles, put blocks in columns, add a table of contents, and drag any block to move it": "विकी की तरह लिखें: किसी दूसरे पेज का लिंक जोड़ने के लिए [[ टाइप करें और देखें कि कौन-से पेज वापस लिंक करते हैं, टॉगल में टेक्स्ट समेटें, ब्लॉक को कॉलम में रखें, विषय-सूची जोड़ें, और किसी भी ब्लॉक को खींचकर खिसकाएँ",
+  "person in": "व्यक्ति",
+  "No tasks here yet": "अभी यहाँ कोई कार्य नहीं",
+  "Tasks show up here as soon as they're added or assigned.": "कार्य जोड़े या सौंपे जाते ही यहाँ दिखेंगे।"
  },
  "templates": {
   ", last {0}": ", पिछली बार {0}",
