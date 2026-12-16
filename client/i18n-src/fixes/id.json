@@ -2145,7 +2145,10 @@
   "Linked from": "Ditautkan dari",
   "That database has too many settings": "Basis data itu punya terlalu banyak pengaturan",
   "Notebook databases: keep projects, bugs, reading lists, meetings or contacts as pages with properties, and see them as a table, board, list, gallery or calendar. Each view keeps its own filters, sorting and grouping": "Basis data di buku catatan: simpan proyek, bug, daftar bacaan, rapat, atau kontak sebagai halaman dengan properti, lalu lihat sebagai tabel, papan, daftar, galeri, atau kalender. Setiap tampilan menyimpan filter, urutan, dan pengelompokannya sendiri",
-  "Write like a wiki: type [[ to link another page and see which pages link back, fold text away in toggles, put blocks in columns, add a table of contents, and drag any block to move it": "Menulis seperti wiki: ketik [[ untuk menautkan halaman lain dan lihat halaman mana yang menaut balik, lipat teks, letakkan blok dalam kolom, tambahkan daftar isi, dan seret blok mana pun untuk memindahkannya"
+  "Write like a wiki: type [[ to link another page and see which pages link back, fold text away in toggles, put blocks in columns, add a table of contents, and drag any block to move it": "Menulis seperti wiki: ketik [[ untuk menautkan halaman lain dan lihat halaman mana yang menaut balik, lipat teks, letakkan blok dalam kolom, tambahkan daftar isi, dan seret blok mana pun untuk memindahkannya",
+  "person in": "orang di",
+  "No tasks here yet": "Belum ada tugas di sini",
+  "New and assigned tasks show up here.": "Tugas baru dan yang ditugaskan muncul di sini."
  },
  "templates": {
   ", last {0}": ", terakhir {0}",

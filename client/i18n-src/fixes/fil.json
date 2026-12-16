@@ -2114,7 +2114,10 @@
   "Linked from": "Naka-link mula sa",
   "That database has too many settings": "Masyadong marami ang setting ng database na iyon",
   "Notebook databases: keep projects, bugs, reading lists, meetings or contacts as pages with properties, and see them as a table, board, list, gallery or calendar. Each view keeps its own filters, sorting and grouping": "Mga database sa notebook: itago ang mga proyekto, bug, listahan ng babasahin, pulong o contact bilang mga pahinang may property, at tingnan sila bilang talahanayan, board, listahan, gallery o kalendaryo. May sariling filter, pagkakaayos at pag-grupo ang bawat view",
-  "Write like a wiki: type [[ to link another page and see which pages link back, fold text away in toggles, put blocks in columns, add a table of contents, and drag any block to move it": "Sumulat na parang wiki: i-type ang [[ para mag-link sa ibang pahina at makita kung aling mga pahina ang nagli-link pabalik, itupi ang teksto sa toggle, ilagay ang mga block sa column, magdagdag ng talaan ng nilalaman, at i-drag ang anumang block para ilipat"
+  "Write like a wiki: type [[ to link another page and see which pages link back, fold text away in toggles, put blocks in columns, add a table of contents, and drag any block to move it": "Sumulat na parang wiki: i-type ang [[ para mag-link sa ibang pahina at makita kung aling mga pahina ang nagli-link pabalik, itupi ang teksto sa toggle, ilagay ang mga block sa column, magdagdag ng talaan ng nilalaman, at i-drag ang anumang block para ilipat",
+  "person in": "tao sa",
+  "No tasks here yet": "Wala pang gawain dito",
+  "New and assigned tasks show up here.": "Dito lumalabas ang mga bago at itinalagang gawain."
  },
  "templates": {
   ", last {0}": ", huli {0}",

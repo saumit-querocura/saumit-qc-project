@@ -1318,7 +1318,10 @@
   "Typing help works on this device and never sends what you type anywhere. Word lists come from Google’s Dakshina dataset and Hermit Dave’s FrequencyWords (CC BY-SA 4.0).": "టైపింగ్ సహాయం ఈ డివైస్‌లోనే నడుస్తుంది, మీరు రాసేదాన్ని ఎక్కడికీ పంపదు. పద జాబితాలు Google Dakshina డేటాసెట్, Hermit Dave FrequencyWords (CC BY-SA 4.0) నుంచి తీసుకున్నవి.",
   "Typing & keyboard": "టైపింగ్ & కీబోర్డ్",
   "Keyboard language, typing in English letters and word suggestions.": "కీబోర్డ్ భాష, ఇంగ్లీష్ అక్షరాల్లో టైపింగ్, పద సూచనలు.",
-  "Typing in other languages": "ఇతర భాషల్లో టైపింగ్"
+  "Typing in other languages": "ఇతర భాషల్లో టైపింగ్",
+  "person in": "వ్యక్తి",
+  "No tasks here yet": "ఇక్కడ ఇంకా పనులు లేవు",
+  "New and assigned tasks show up here.": "కొత్త మరియు కేటాయించిన పనులు ఇక్కడ కనిపిస్తాయి."
  },
  "templates": {
   ", last {0}": ", చివరిగా {0}",

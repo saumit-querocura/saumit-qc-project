@@ -1627,7 +1627,10 @@
   "Linked from": "Collegata da",
   "That database has too many settings": "Quel database ha troppe impostazioni",
   "Notebook databases: keep projects, bugs, reading lists, meetings or contacts as pages with properties, and see them as a table, board, list, gallery or calendar. Each view keeps its own filters, sorting and grouping": "Database nei quaderni: tieni progetti, bug, liste di lettura, riunioni o contatti come pagine con proprietà e visualizzali come tabella, bacheca, elenco, galleria o calendario. Ogni vista conserva i propri filtri, ordinamenti e raggruppamenti",
-  "Write like a wiki: type [[ to link another page and see which pages link back, fold text away in toggles, put blocks in columns, add a table of contents, and drag any block to move it": "Scrivi come in una wiki: digita [[ per collegare un'altra pagina e vedere quali pagine rimandano indietro, comprimi il testo negli espandibili, metti i blocchi in colonne, aggiungi un indice e trascina qualsiasi blocco per spostarlo"
+  "Write like a wiki: type [[ to link another page and see which pages link back, fold text away in toggles, put blocks in columns, add a table of contents, and drag any block to move it": "Scrivi come in una wiki: digita [[ per collegare un'altra pagina e vedere quali pagine rimandano indietro, comprimi il testo negli espandibili, metti i blocchi in colonne, aggiungi un indice e trascina qualsiasi blocco per spostarlo",
+  "person in": "persona in",
+  "No tasks here yet": "Ancora nessun compito qui",
+  "New and assigned tasks show up here.": "I compiti nuovi e assegnati compaiono qui."
  },
  "templates": {
   ", last {0}": ", l’ultima {0}",

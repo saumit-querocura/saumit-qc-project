@@ -192,7 +192,7 @@ export function Team({ onQuickAdd }) {
   return (
     <div className="content">
       <div className="people-head">
-        <p className="muted" style={{ margin: 0 }}>{userList.filter((u) => u.active).length} people in {team.name} · {online.length} online now</p>
+        <p className="muted" style={{ margin: 0 }}>{userList.filter((u) => u.active).length} {userList.filter((u) => u.active).length === 1 ? 'person in' : 'people in'} {team.name} · {online.length} online now</p>
         <span style={{ display: 'flex', gap: 8 }}>
           {inactive > 0 && <button className="btn ghost sm" onClick={() => setShowInactive(!showInactive)}>{showInactive ? 'Hide' : 'Show'} deactivated ({inactive})</button>}
           {isAdmin && <button className="btn sm primary" onClick={() => setInviting(true)}><Icon name="plus" size={13} /> Invite people</button>}

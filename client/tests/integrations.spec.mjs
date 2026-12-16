@@ -291,3 +291,72 @@ test('screen pictures for design review', async ({ page, request }) => {
     }
   }
 });
+
+// More screens for design review: the rest of the sidebar, an open task, a chat with messages, and phone width.
+// Half-size copies go to the job log (AGRAM-SHOT lines) for reviewers who cannot download artifacts.
+test('more screen pictures for design review', async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const { token, team } = await signIn(page, request);
+  const headers = { Authorization: 'Bearer ' + token, 'X-Team': String(team.id) };
+  for (const title of ['Print the launch flyers', 'Book the venue for Friday', 'Send the press kit to Meera']) {
+    expect((await request.post(base + '/api/tasks', { headers, data: { title } })).status()).toBe(201);
+  }
+  const snap = async (name) => {
+    await page.waitForTimeout(900);
+    const shot = await page.screenshot({ path: test.info().outputPath(`more-${name}.png`) });
+    const small = await page.evaluate(async (src) => {
+      const img = new Image(); img.src = src; await img.decode();
+      const scale = img.width > 1000 ? 2 : 1.5;
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width / scale; canvas.height = img.height / scale;
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', 0.7).split(',')[1];
+    }, `data:image/png;base64,${shot.toString('base64')}`);
+    for (let i = 0; i < small.length; i += 8000) console.log(`AGRAM-SHOT more-${name} ${i / 8000} ${small.slice(i, i + 8000)}`);
+  };
+  const go = (route) => page.evaluate((r) => window.__setRoute(r), route);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(base + '/app');
+  await expect(page.getByRole('heading', { name: 'Bring your AI into Agram' })).toBeVisible();
+  for (const view of ['myday', 'my', 'inbox', 'events', 'files', 'dashboard', 'team', 'workflows', 'delegated', 'shared']) {
+    await go({ view });
+    await snap(view);
+  }
+  await go({ view: 'all' });
+  await page.locator('.board .card', { hasText: 'Book the venue for Friday' }).click();
+  await expect(page.locator('.task-detail-drawer')).toBeVisible();
+  await snap('task');
+  await page.keyboard.press('Escape');
+  await go({ view: 'messages' });
+  await page.getByRole('button', { name: /Everyone/ }).click();
+  const composer = page.locator('.chat-thread').getByRole('textbox', { name: 'Message Everyone' });
+  for (const line of ['Morning all, the venue is booked for Friday.', 'Flyers go to print at noon. Shout if anything needs changing!']) {
+    await composer.fill(line);
+    await composer.press('Enter');
+  }
+  await expect(page.locator('.chat-thread .msg').last()).toContainText('Flyers go to print');
+  await snap('chat');
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const view of ['home', 'all', 'messages']) {
+    await go({ view });
+    await snap(`phone-${view}`);
+  }
+});
+
+test('shared chats tabs sit on one line, and the people count reads naturally for one person', async ({ page, request }) => {
+  await signIn(page, request);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(base + '/app');
+  await expect(page.getByRole('heading', { name: 'Bring your AI into Agram' })).toBeVisible();
+  const go = (route) => page.evaluate((r) => window.__setRoute(r), route);
+  await go({ view: 'shared' });
+  const tab = page.locator('.sc-tabs button').last();
+  await expect(tab).toHaveCSS('white-space', 'nowrap');
+  await expect(tab).toHaveCSS('border-top-width', '0px');
+  const height = await tab.evaluate((el) => el.getBoundingClientRect().height);
+  expect(height).toBeLessThan(36);
+  await go({ view: 'team' });
+  await expect(page.getByText(/^1 person in /)).toBeVisible();
+  await go({ view: 'my' });
+  await expect(page.getByText('No tasks here yet')).toBeVisible();
+});

@@ -1556,7 +1556,10 @@
   "Typing help works on this device and never sends what you type anywhere. Word lists come from Google’s Dakshina dataset and Hermit Dave’s FrequencyWords (CC BY-SA 4.0).": "Phần hỗ trợ gõ chạy ngay trên thiết bị này và không bao giờ gửi những gì bạn gõ đi đâu. Danh sách từ lấy từ bộ dữ liệu Dakshina của Google và FrequencyWords của Hermit Dave (CC BY-SA 4.0).",
   "Typing & keyboard": "Gõ chữ & bàn phím",
   "Keyboard language, typing in English letters and word suggestions.": "Ngôn ngữ bàn phím, gõ bằng chữ Latinh và gợi ý từ.",
-  "Typing in other languages": "Gõ bằng ngôn ngữ khác"
+  "Typing in other languages": "Gõ bằng ngôn ngữ khác",
+  "person in": "trong",
+  "No tasks here yet": "Chưa có công việc nào ở đây",
+  "New and assigned tasks show up here.": "Công việc mới và được giao sẽ hiện ở đây."
  },
  "templates": {
   ", last {0}": ", lần cuối {0}",

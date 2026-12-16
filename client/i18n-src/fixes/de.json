@@ -2014,7 +2014,10 @@
   "Linked from": "Verlinkt von",
   "That database has too many settings": "Diese Datenbank hat zu viele Einstellungen",
   "Notebook databases: keep projects, bugs, reading lists, meetings or contacts as pages with properties, and see them as a table, board, list, gallery or calendar. Each view keeps its own filters, sorting and grouping": "Datenbanken in Notizbüchern: Projekte, Bugs, Leselisten, Meetings oder Kontakte als Seiten mit Eigenschaften verwalten und als Tabelle, Board, Liste, Galerie oder Kalender ansehen. Jede Ansicht behält ihre eigenen Filter, Sortierungen und Gruppen",
-  "Write like a wiki: type [[ to link another page and see which pages link back, fold text away in toggles, put blocks in columns, add a table of contents, and drag any block to move it": "Schreiben wie in einem Wiki: Tippe [[, um eine andere Seite zu verlinken, und sieh, welche Seiten zurückverlinken. Klappe Text ein, setze Blöcke in Spalten, füge ein Inhaltsverzeichnis hinzu und verschiebe jeden Block per Ziehen"
+  "Write like a wiki: type [[ to link another page and see which pages link back, fold text away in toggles, put blocks in columns, add a table of contents, and drag any block to move it": "Schreiben wie in einem Wiki: Tippe [[, um eine andere Seite zu verlinken, und sieh, welche Seiten zurückverlinken. Klappe Text ein, setze Blöcke in Spalten, füge ein Inhaltsverzeichnis hinzu und verschiebe jeden Block per Ziehen",
+  "person in": "Person in",
+  "No tasks here yet": "Hier gibt es noch keine Aufgaben",
+  "New and assigned tasks show up here.": "Neue und zugewiesene Aufgaben erscheinen hier."
  },
  "templates": {
   ", last {0}": ", zuletzt {0}",
