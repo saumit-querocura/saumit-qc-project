@@ -2117,7 +2117,7 @@
   "Write like a wiki: type [[ to link another page and see which pages link back, fold text away in toggles, put blocks in columns, add a table of contents, and drag any block to move it": "Sumulat na parang wiki: i-type ang [[ para mag-link sa ibang pahina at makita kung aling mga pahina ang nagli-link pabalik, itupi ang teksto sa toggle, ilagay ang mga block sa column, magdagdag ng talaan ng nilalaman, at i-drag ang anumang block para ilipat",
   "person in": "tao sa",
   "No tasks here yet": "Wala pang gawain dito",
-  "Tasks show up here as soon as they're added or assigned.": "Lalabas dito ang mga gawain kapag naidagdag o naitalaga na."
+  "New and assigned tasks show up here.": "Dito lumalabas ang mga bago at itinalagang gawain."
  },
  "templates": {
   ", last {0}": ", huli {0}",

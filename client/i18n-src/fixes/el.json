@@ -1821,7 +1821,7 @@
   "Typing in other languages": "Πληκτρολόγηση σε άλλες γλώσσες",
   "person in": "άτομο στο",
   "No tasks here yet": "Δεν υπάρχουν ακόμη εργασίες εδώ",
-  "Tasks show up here as soon as they're added or assigned.": "Οι εργασίες εμφανίζονται εδώ μόλις προστεθούν ή ανατεθούν."
+  "New and assigned tasks show up here.": "Οι νέες και οι ανατεθειμένες εργασίες εμφανίζονται εδώ."
  },
  "templates": {
   ", last {0}": ", τελευταία {0}",

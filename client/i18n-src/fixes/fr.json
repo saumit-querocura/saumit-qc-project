@@ -1595,7 +1595,7 @@
   "Write like a wiki: type [[ to link another page and see which pages link back, fold text away in toggles, put blocks in columns, add a table of contents, and drag any block to move it": "Écrivez comme dans un wiki : tapez [[ pour lier une autre page et voir quelles pages y renvoient, repliez du texte dans des bascules, placez des blocs en colonnes, ajoutez une table des matières et faites glisser n'importe quel bloc pour le déplacer",
   "person in": "personne dans",
   "No tasks here yet": "Aucune tâche pour l’instant",
-  "Tasks show up here as soon as they're added or assigned.": "Les tâches apparaissent ici dès qu’elles sont ajoutées ou assignées."
+  "New and assigned tasks show up here.": "Les tâches nouvelles et assignées apparaissent ici."
  },
  "templates": {
   ", last {0}": ", dernière exécution {0}",

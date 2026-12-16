@@ -1351,7 +1351,7 @@
   "Typing in other languages": "മറ്റ് ഭാഷകളിൽ ടൈപ്പിംഗ്",
   "person in": "ആൾ",
   "No tasks here yet": "ഇവിടെ ഇതുവരെ ചുമതലകളൊന്നുമില്ല",
-  "Tasks show up here as soon as they're added or assigned.": "ചുമതലകൾ ചേർക്കുകയോ ഏൽപ്പിക്കുകയോ ചെയ്താലുടൻ ഇവിടെ കാണാം."
+  "New and assigned tasks show up here.": "പുതിയതും ഏൽപ്പിച്ചതുമായ ചുമതലകൾ ഇവിടെ കാണാം."
  },
  "templates": {
   ", last {0}": ", അവസാനം {0}",

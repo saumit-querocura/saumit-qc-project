@@ -1950,7 +1950,7 @@
   "Write like a wiki: type [[ to link another page and see which pages link back, fold text away in toggles, put blocks in columns, add a table of contents, and drag any block to move it": "Escribe como en una wiki: teclea [[ para enlazar otra página y ver qué páginas enlazan de vuelta, pliega texto en desplegables, pon bloques en columnas, añade un índice y arrastra cualquier bloque para moverlo",
   "person in": "persona en",
   "No tasks here yet": "Todavía no hay tareas aquí",
-  "Tasks show up here as soon as they're added or assigned.": "Las tareas aparecen aquí en cuanto se añaden o se asignan."
+  "New and assigned tasks show up here.": "Las tareas nuevas y asignadas aparecen aquí."
  },
  "templates": {
   ", last {0}": ", la última {0}",

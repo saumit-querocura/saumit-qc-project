@@ -1321,7 +1321,7 @@
   "Typing in other languages": "ఇతర భాషల్లో టైపింగ్",
   "person in": "వ్యక్తి",
   "No tasks here yet": "ఇక్కడ ఇంకా పనులు లేవు",
-  "Tasks show up here as soon as they're added or assigned.": "పనులు జోడించిన లేదా కేటాయించిన వెంటనే ఇక్కడ కనిపిస్తాయి."
+  "New and assigned tasks show up here.": "కొత్త మరియు కేటాయించిన పనులు ఇక్కడ కనిపిస్తాయి."
  },
  "templates": {
   ", last {0}": ", చివరిగా {0}",

@@ -1553,7 +1553,7 @@
   "Write like a wiki: type [[ to link another page and see which pages link back, fold text away in toggles, put blocks in columns, add a table of contents, and drag any block to move it": "विकी की तरह लिखें: किसी दूसरे पेज का लिंक जोड़ने के लिए [[ टाइप करें और देखें कि कौन-से पेज वापस लिंक करते हैं, टॉगल में टेक्स्ट समेटें, ब्लॉक को कॉलम में रखें, विषय-सूची जोड़ें, और किसी भी ब्लॉक को खींचकर खिसकाएँ",
   "person in": "व्यक्ति",
   "No tasks here yet": "अभी यहाँ कोई कार्य नहीं",
-  "Tasks show up here as soon as they're added or assigned.": "कार्य जोड़े या सौंपे जाते ही यहाँ दिखेंगे।"
+  "New and assigned tasks show up here.": "नए और सौंपे गए कार्य यहाँ दिखते हैं।"
  },
  "templates": {
   ", last {0}": ", पिछली बार {0}",

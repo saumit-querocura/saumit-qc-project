@@ -1559,7 +1559,7 @@
   "Typing in other languages": "Gõ bằng ngôn ngữ khác",
   "person in": "trong",
   "No tasks here yet": "Chưa có công việc nào ở đây",
-  "Tasks show up here as soon as they're added or assigned.": "Công việc sẽ hiện ở đây ngay khi được thêm hoặc giao."
+  "New and assigned tasks show up here.": "Công việc mới và được giao sẽ hiện ở đây."
  },
  "templates": {
   ", last {0}": ", lần cuối {0}",

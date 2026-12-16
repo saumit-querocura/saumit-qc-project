@@ -1321,7 +1321,7 @@
   "Typing in other languages": "অন্য ভাষায় টাইপিং",
   "person in": "জন মানুষ",
   "No tasks here yet": "এখানে এখনও কোনো কাজ নেই",
-  "Tasks show up here as soon as they're added or assigned.": "কাজ যোগ বা বরাদ্দ করার সঙ্গে সঙ্গে এখানে দেখা যাবে।"
+  "New and assigned tasks show up here.": "নতুন ও বরাদ্দ করা কাজ এখানে দেখা যায়।"
  },
  "templates": {
   ", last {0}": ", শেষ {0}",

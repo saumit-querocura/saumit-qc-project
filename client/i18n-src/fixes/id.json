@@ -2148,7 +2148,7 @@
   "Write like a wiki: type [[ to link another page and see which pages link back, fold text away in toggles, put blocks in columns, add a table of contents, and drag any block to move it": "Menulis seperti wiki: ketik [[ untuk menautkan halaman lain dan lihat halaman mana yang menaut balik, lipat teks, letakkan blok dalam kolom, tambahkan daftar isi, dan seret blok mana pun untuk memindahkannya",
   "person in": "orang di",
   "No tasks here yet": "Belum ada tugas di sini",
-  "Tasks show up here as soon as they're added or assigned.": "Tugas muncul di sini begitu ditambahkan atau ditugaskan."
+  "New and assigned tasks show up here.": "Tugas baru dan yang ditugaskan muncul di sini."
  },
  "templates": {
   ", last {0}": ", terakhir {0}",

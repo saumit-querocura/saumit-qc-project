@@ -1630,7 +1630,7 @@
   "Write like a wiki: type [[ to link another page and see which pages link back, fold text away in toggles, put blocks in columns, add a table of contents, and drag any block to move it": "Scrivi come in una wiki: digita [[ per collegare un'altra pagina e vedere quali pagine rimandano indietro, comprimi il testo negli espandibili, metti i blocchi in colonne, aggiungi un indice e trascina qualsiasi blocco per spostarlo",
   "person in": "persona in",
   "No tasks here yet": "Ancora nessun compito qui",
-  "Tasks show up here as soon as they're added or assigned.": "I compiti compaiono qui appena vengono aggiunti o assegnati."
+  "New and assigned tasks show up here.": "I compiti nuovi e assegnati compaiono qui."
  },
  "templates": {
   ", last {0}": ", l’ultima {0}",

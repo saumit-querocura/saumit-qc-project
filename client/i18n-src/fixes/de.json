@@ -2017,7 +2017,7 @@
   "Write like a wiki: type [[ to link another page and see which pages link back, fold text away in toggles, put blocks in columns, add a table of contents, and drag any block to move it": "Schreiben wie in einem Wiki: Tippe [[, um eine andere Seite zu verlinken, und sieh, welche Seiten zurückverlinken. Klappe Text ein, setze Blöcke in Spalten, füge ein Inhaltsverzeichnis hinzu und verschiebe jeden Block per Ziehen",
   "person in": "Person in",
   "No tasks here yet": "Hier gibt es noch keine Aufgaben",
-  "Tasks show up here as soon as they're added or assigned.": "Aufgaben erscheinen hier, sobald sie hinzugefügt oder zugewiesen werden."
+  "New and assigned tasks show up here.": "Neue und zugewiesene Aufgaben erscheinen hier."
  },
  "templates": {
   ", last {0}": ", zuletzt {0}",

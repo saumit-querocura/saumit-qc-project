@@ -1310,7 +1310,7 @@
   "Typing in other languages": "பிற மொழிகளில் தட்டச்சு",
   "person in": "நபர்",
   "No tasks here yet": "இங்கே இன்னும் பணிகள் இல்லை",
-  "Tasks show up here as soon as they're added or assigned.": "பணிகள் சேர்க்கப்பட்டதும் அல்லது ஒதுக்கப்பட்டதும் இங்கே தோன்றும்."
+  "New and assigned tasks show up here.": "புதிய மற்றும் ஒதுக்கப்பட்ட பணிகள் இங்கே தோன்றும்."
  },
  "templates": {
   ", last {0}": ", கடைசியாக {0}",
