@@ -339,4 +339,97 @@ export const articles = [
       ] }
     ]
   },
+  {
+    slug: 'manage-staff-tasks-without-whatsapp-groups',
+    title: 'How to manage staff tasks without WhatsApp groups',
+    description: 'Why work requests get lost in WhatsApp groups, and a simple way to move staff tasks into one place with owners, deadlines and reminders.',
+    category: 'Teamwork', published: '2026-12-17', updated: '2026-12-17', readMinutes: 6,
+    related: ['whatsapp-groups-for-work-alternative', 'for-small-businesses', 'employee-task-tracker'],
+    intro: 'Many small businesses run on WhatsApp groups. They are quick to start and everyone already has the app. The trouble starts when the group becomes the task list: requests scroll away, nobody is sure who agreed to what, and the owner ends up chasing people one by one.',
+    sections: [
+      { heading: 'Why WhatsApp groups struggle with tasks', paragraphs: [
+        'A chat is a stream. It is good for quick questions and bad at remembering. A request made on Monday is buried under photos and good-morning messages by Wednesday. There is no owner, no deadline and no way to tick it off, so the only way to know whether something happened is to ask again.',
+        'Work and personal life also mix. Staff get work messages late at night, and leaving the job means leaving the group with all its history still on their phone.'
+      ] },
+      { heading: 'Keep chat for chat, move tasks to a list', paragraphs: [
+        'You do not have to give up chat. Keep it for quick questions and updates, and move anything that needs doing into a shared task list. A task has one owner, a deadline and a place to tick it off. Everyone can see what is open without scrolling.'
+      ], list: ['One owner for each task, never “everyone”', 'A deadline, even a rough one', 'A short checklist for jobs with several steps', 'Photos and files attached to the task, not lost in chat'] },
+      { heading: 'Make the switch in one week', paragraphs: [
+        'Pick one team or one shop to start. For a week, every request that needs action goes into the task app instead of the group. When someone asks for something in chat, reply by creating the task and giving it to them. By the end of the week the habit is usually set.',
+        'Set up repeating tasks for routine work, such as opening checklists, weekly stock counts or monthly reports, so nobody has to remember to ask for them.'
+      ] },
+      { heading: 'Follow up without chasing', paragraphs: [
+        'With tasks in one place, you can see what is overdue at a glance and follow up only where it matters. Reminders before the deadline do the nudging for you.',
+        'Agram was built for this switch: team chat where any message can become a task, staff who accept or decline what they are given, reminders with alarms, offline use and an interface in Hindi, Tamil, Marathi and other languages, free during early access.'
+      ] }
+    ]
+  },
+  {
+    slug: 'raci-chart-guide',
+    title: 'RACI chart: how to make clear who does what',
+    description: 'What a RACI chart is, how to fill one in for a project, the common mistakes to avoid, and a simple version small teams can use in a shared note.',
+    category: 'Teamwork', published: '2026-12-17', updated: '2026-12-17', readMinutes: 5,
+    related: ['project-management-tool', 'team-management-software', 'team-wiki-software'],
+    intro: 'A RACI chart lists the main tasks of a project and, for each one, who is Responsible, Accountable, Consulted and Informed. It takes half an hour to make and saves weeks of confusion about who was meant to do what.',
+    sections: [
+      { heading: 'The four letters', list: ['Responsible: does the work', 'Accountable: owns the outcome and signs it off; only one person', 'Consulted: gives input before the work is done', 'Informed: is told when it is done'], paragraphs: [
+        'Each row is a task or deliverable, and each column is a person or role. In each cell you write one of the letters, or leave it blank.'
+      ] },
+      { heading: 'How to fill one in', paragraphs: [
+        'List the five to fifteen tasks that matter most, not every small step. For each, name exactly one person as Accountable. Then mark who does the work, who must be asked first and who just needs to know. Share the chart and ask each person to confirm their row.'
+      ] },
+      { heading: 'Common mistakes', paragraphs: [
+        'Too many Accountables means nobody is. Too many Consulted slows everything down. A person with no R or A on any task may not need to be on the project. A task with no R will not get done.'
+      ] },
+      { heading: 'Keep it where the work is', paragraphs: [
+        'A RACI chart is only useful if people look at it. Keep it in a shared note next to the project, and make sure each Responsible person also has the task in their list with a deadline.',
+        'In Agram you can keep the chart as a table in a project notebook and give each task one owner who accepts it, so the chart and the work agree.'
+      ] }
+    ]
+  },
+  {
+    slug: 'run-a-weekly-team-meeting',
+    title: 'How to run a weekly team meeting in 30 minutes',
+    description: 'A 30-minute weekly team meeting agenda: wins, priorities, blockers and decisions, with notes that turn into tasks before the meeting ends.',
+    category: 'Meetings', published: '2026-12-17', updated: '2026-12-17', readMinutes: 5,
+    related: ['shared-notes-app-for-teams', 'task-management-app', 'team-calendar-app'],
+    intro: 'A weekly team meeting should leave everyone clear on this week’s priorities and unblocked. It does not need an hour. With a fixed agenda and notes written during the meeting, 30 minutes is enough for most small teams.',
+    sections: [
+      { heading: 'A fixed agenda', list: ['5 minutes: wins from last week', '10 minutes: this week’s top priorities', '10 minutes: blockers and who will clear them', '5 minutes: decisions and action items read back'], paragraphs: [
+        'Keep the same order every week so people know what to bring.'
+      ] },
+      { heading: 'Prepare before, not during', paragraphs: [
+        'Ask everyone to add their priorities and blockers to a shared note before the meeting. The meeting is then for discussing, not for reading out updates that could be read in advance.'
+      ] },
+      { heading: 'Turn talk into tasks', paragraphs: [
+        'Every action agreed in the meeting gets one owner and a date, written down before the meeting ends. Read them back in the last five minutes. If an item has no owner, it is not an action yet.'
+      ] },
+      { heading: 'Keep it short', paragraphs: [
+        'Move long discussions to a separate conversation with only the people involved. Start on time even if someone is late, and end early when you can.',
+        'Agram’s meeting notes template has sections for the agenda, decisions and action items, and each action can become a task with an owner and a deadline.'
+      ] }
+    ]
+  },
+  {
+    slug: 'use-ai-assistant-with-team-tasks',
+    title: 'How to use Claude or ChatGPT with your team’s task list',
+    description: 'Connect an AI assistant to your team’s tasks, chats and notes with MCP, what it can do for you, and how to keep it safe with permissions and an audit log.',
+    category: 'Tools', published: '2026-12-17', updated: '2026-12-17', readMinutes: 6,
+    related: ['ai-productivity-app-mcp', 'productivity-app-for-teams', 'for-software-teams'],
+    intro: 'AI assistants are good at planning, summarising and drafting. Until recently they could not see your team’s actual work. The Model Context Protocol (MCP) changes that: it lets an assistant connect to a work app and use it on your behalf, within your permissions.',
+    sections: [
+      { heading: 'What MCP is', paragraphs: [
+        'MCP is an open standard for connecting AI assistants to apps. An app that runs an MCP server describes what it can do, such as listing tasks or posting a message. An assistant that supports MCP can then use those abilities when you ask it to.'
+      ] },
+      { heading: 'Useful things to ask', list: ['Plan my day from what is due and overdue', 'Summarise the last day of the marketing chat and list decisions', 'Create tasks from these meeting notes and assign them', 'Draft a status update from this week’s finished tasks', 'Find the notebook page about our refund process'], paragraphs: [
+        'Start with reading and summarising, then move to creating and updating once you trust the results.'
+      ] },
+      { heading: 'Keep it safe', paragraphs: [
+        'The assistant should sign in as you and see only what you can see. Check what it is about to change before it sends a message or assigns work to someone. Use an app that records the assistant’s changes in an audit log, and disconnect it when you no longer need it.'
+      ] },
+      { heading: 'Connecting Agram', paragraphs: [
+        'Agram has a built-in MCP server. Add it as a connector in Claude, ChatGPT, Cursor or another assistant that supports remote MCP servers, sign in, and the assistant can read and update your tasks, chats and notebooks as you. Every change appears in your team’s audit log. The integrations page has the details.'
+      ] }
+    ]
+  },
 ];
