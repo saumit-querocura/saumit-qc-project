@@ -137,11 +137,31 @@ test('the home page heading says what Agram is, and phones get smaller screensho
 });
 
 test('search snippets fit: English page descriptions stay within 160 characters', () => {
-  const english = [...solutions.map((p) => `solutions/${p.slug}.html`), ...articles.map((a) => `blog/${a.slug}.html`), 'home.html', 'android.html', 'integrations.html', 'solutions.html', 'templates.html', 'blog.html'];
+  const english = [...solutions.map((p) => `solutions/${p.slug}.html`), ...articles.map((a) => `blog/${a.slug}.html`), 'home.html', 'android.html', 'integrations.html', 'solutions.html', 'compare.html', 'templates.html', 'blog.html'];
   for (const file of english) {
     const d = read(file).match(/<meta name="description" content="([^"]*)"/)[1].replace(/&(#39|quot|amp|lt|gt);/g, 'x');
     assert.ok(d.length <= 160, `${file} description is ${d.length} characters`);
   }
   const android = JSON.parse(read('android.html').match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph'];
   assert.ok(android.some((n) => n['@type'] === 'MobileApplication'));
+});
+
+test('comparison hub lists every comparison, and use-case pages link a short related list', () => {
+  const compare = read('compare.html');
+  const comparisons = solutions.filter((p) => p.kicker === 'Comparison');
+  assert.ok(comparisons.length >= 20);
+  for (const p of comparisons) assert.ok(compare.includes(`href="/solutions/${p.slug}.html"`), p.slug);
+  const graph = JSON.parse(compare.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph'];
+  assert.equal(graph.find((n) => n['@type'] === 'CollectionPage').mainEntity.numberOfItems, comparisons.length);
+  assert.match(read('home.html'), /href="\/compare\.html"/);
+  assert.match(read('solutions.html'), /href="\/compare\.html"/);
+  for (const p of solutions) {
+    const html = read(`solutions/${p.slug}.html`);
+    const aside = html.match(/<aside class="blog-related"[^>]*>([\s\S]*?)<\/aside>/)[1];
+    const links = aside.match(/<li>/g) || [];
+    assert.ok(links.length >= 3 && links.length <= 8, `${p.slug} links ${links.length} related pages`);
+    assert.ok(!aside.includes(`/solutions/${p.slug}.html`), `${p.slug} links to itself`);
+  }
+  // Every guide that names related pages links to them
+  for (const a of articles.filter((x) => x.related)) for (const slug of a.related) assert.ok(read(`blog/${a.slug}.html`).includes(`href="/solutions/${slug}.html"`), `${a.slug} → ${slug}`);
 });

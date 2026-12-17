@@ -179,5 +179,164 @@ export const articles = [
         'Regional holidays and working weeks differ. Put them in the team calendar so deadlines are planned around them, not discovered too late. Agram lets each team set its working week and holidays, and offers its interface in 22 languages.'
       ] }
     ]
-  }
+  },
+  {
+    slug: 'best-productivity-apps-for-teams',
+    title: 'Best productivity apps for teams in 2026: how to choose',
+    description: 'A plain guide to productivity apps for teams: what each kind is for, which well-known tools lead each kind, and how to pick fewer apps that work together.',
+    category: 'Tools', published: '2026-12-17', updated: '2026-12-17', readMinutes: 8,
+    related: ['productivity-app-for-teams', 'task-management-app', 'team-chat-app', 'asana-alternative'],
+    intro: 'Most “best productivity apps” lists name thirty tools and leave you to work out which ones you need. This guide does the opposite. It explains the five jobs a team’s tools have to do, names well-known apps for each, and suggests how to cover all five with as few apps as possible.',
+    sections: [
+      { heading: 'The five jobs your tools have to do', paragraphs: [
+        'Whatever you choose, a working team needs somewhere to agree who is doing what by when (tasks), somewhere to talk (chat and calls), somewhere to keep what was decided (notes and documents), somewhere to see time (a calendar) and a way to be reminded before something is late. Every productivity app covers one or more of these jobs.',
+        'Problems start when the jobs are split across too many apps. A request is made in chat, tracked in a task tool, explained in a document and scheduled in a calendar, and nobody is sure which one is up to date. Before comparing features, decide how many apps your team will realistically keep open every day. For most small teams the honest answer is two or three.'
+      ], list: ['Tasks: owners, deadlines, status and priorities', 'Chat and calls: quick questions, decisions and discussion', 'Notes: plans, how-to guides, meeting notes and decisions', 'Calendar: deadlines, events and time to do the work', 'Reminders: a nudge before something is late, not after'] },
+      { heading: 'Well-known apps for each job', paragraphs: [
+        'For tasks and projects, teams often look at Asana, Trello, monday.com, ClickUp, Jira for software teams and Todoist for individuals. For chat, Slack, Microsoft Teams, Google Chat and, in many Indian teams, WhatsApp groups. For notes and wikis, Notion, Confluence, Google Docs and OneNote. For calendars, Google Calendar and Outlook.',
+        'Each of these is strong at its own job. The question is not which one is best in general, but which combination your team will actually use together, and how much copying between them you are willing to do.'
+      ] },
+      { heading: 'All-in-one or best of breed?', paragraphs: [
+        'There are two sensible strategies. The first is best of breed: pick the strongest tool for each job and connect them with integrations. This suits larger teams with someone to set up and maintain those connections. The second is all-in-one: choose one app that covers tasks, chat and notes well enough, and accept that a specialist tool may beat it at one job.',
+        'Small teams, agencies, schools and field teams usually do better with all-in-one, because the biggest productivity loss is not a missing feature. It is the time spent looking for where something was said, and the work that falls through the gap between two apps.'
+      ] },
+      { heading: 'What to check before you choose', paragraphs: [
+        'Try any shortlisted app with one real project for a week, not a demo. Watch where requests get lost and whether people open the app without being reminded.'
+      ], list: ['Can a message become a task with an owner and deadline in one step?', 'Can the person given a task accept or decline it?', 'Do reminders reach people on their phones and computers?', 'Does it work on the devices and connections your team really has?', 'Can each person use it in their own language?', 'Is the price clear, and what happens to your data if you leave?'] },
+      { heading: 'Where Agram fits', paragraphs: [
+        'Agram is an all-in-one option: tasks with board, list, calendar and timeline views, team chat with voice and video calls, shared notebooks, reminders with alarms and a focus timer, on Windows, Android and the web, in 22 languages. It is free during early access, so it is easy to include in a one-week trial next to whatever you use today. If your team already relies on a specialist tool for one job, our comparison pages say honestly when that tool may suit you better.'
+      ] }
+    ]
+  },
+  {
+    slug: 'how-to-improve-team-productivity',
+    title: 'How to improve team productivity without adding pressure',
+    description: 'Practical ways to improve team productivity: clear owners, fewer handoffs, visible priorities, protected focus time and shorter feedback loops.',
+    category: 'Teamwork', published: '2026-12-17', updated: '2026-12-17', readMinutes: 6,
+    related: ['productivity-app-for-teams', 'workload-management-tool', 'focus-timer-pomodoro-app'],
+    intro: 'Team productivity rarely improves because people work harder. It improves when less work is lost, repeated or waiting on someone. These changes remove that friction without asking anyone to do more hours.',
+    sections: [
+      { heading: 'Give every piece of work one owner', paragraphs: [
+        'Work with two owners often has none. When a task is shared, each person assumes the other is on it. Give every task one named owner, even when several people contribute, and let that person ask for help. A clear owner also makes it obvious who to ask about progress.',
+        'Ask the owner to accept the task. Acceptance is a small step, but it turns “I sent it” into “they have agreed to do it”, and it gives the owner a chance to say no or ask for a different deadline before the work is late.'
+      ] },
+      { heading: 'Make priorities visible', paragraphs: [
+        'People cannot work on the most important thing if they do not know what it is. Keep a shared list of this week’s priorities and review it in a short weekly meeting. When something new arrives, decide what it replaces instead of adding it on top.'
+      ] },
+      { heading: 'Reduce handoffs and status questions', paragraphs: [
+        'Every time work moves between people or apps, something can be lost. Keep the request, the discussion and the task in one place, so the next person sees the full context. When status is visible on a shared board, fewer people need to ask “where are we on this?” and fewer meetings are needed to find out.'
+      ] },
+      { heading: 'Protect time for focused work', paragraphs: [
+        'Constant messages break concentration. Agree on response expectations, such as answering chat within a few hours unless something is marked urgent. Encourage people to block focus time and to work in short, timed sessions on one task, with real breaks in between.'
+      ], list: ['Agree which channels are for urgent issues', 'Turn off notifications during focus blocks', 'Batch replies to non-urgent messages', 'Use a timer to start on the hardest task first'] },
+      { heading: 'Watch workload, not activity', paragraphs: [
+        'Busy is not the same as productive. Look at who has too much scheduled for the week and move work before deadlines slip. Celebrate finished work rather than long hours, and remove recurring tasks that no longer matter.',
+        'Agram helps with each of these steps: tasks with one owner who can accept or decline, a shared board and calendar, chat next to the work, a focus timer and a weekly workload view. The habits matter more than the tool, so start with the one change your team needs most.'
+      ] }
+    ]
+  },
+  {
+    slug: 'kanban-board-guide',
+    title: 'Kanban boards for beginners: a practical guide for teams',
+    description: 'What a kanban board is, how to set up columns, why to limit work in progress and how to run a quick weekly review, with examples for small teams.',
+    category: 'Planning', published: '2026-12-17', updated: '2026-12-17', readMinutes: 6,
+    related: ['kanban-board-app', 'trello-alternative', 'task-management-app'],
+    intro: 'A kanban board shows work as cards moving across columns from “to do” to “done”. It is one of the simplest ways to see what a team is working on. This guide explains how to set one up so it stays useful after the first week.',
+    sections: [
+      { heading: 'What a kanban board is', paragraphs: [
+        'Kanban started in manufacturing as a way to signal when more work could be started. For office teams, it means a board with columns that represent stages of work. Each task is a card. As work progresses, the card moves right. Anyone can look at the board and see what is waiting, what is in progress and what is finished.'
+      ] },
+      { heading: 'Start with three or four columns', paragraphs: [
+        'Resist the urge to model every step. Start with To do, In progress and Done. Add a column such as Review or Waiting only when work regularly gets stuck at that stage. A board with too many columns becomes a form to fill in rather than a picture of the work.'
+      ], list: ['To do: agreed work that has not started', 'In progress: work someone is actively doing', 'Review or waiting: work blocked on someone else', 'Done: finished and accepted'] },
+      { heading: 'Limit work in progress', paragraphs: [
+        'The most useful kanban rule is a limit on how many cards can be in progress at once, for each person or for the team. When the limit is reached, finish something before starting something new. This feels slower at first, but work moves through the board faster because it is not half-done in many places.'
+      ] },
+      { heading: 'Every card needs an owner and a date', paragraphs: [
+        'A card without an owner tends to sit still. Give each card one owner and, where it matters, a due date. Keep the details, files and discussion on the card itself, so nobody has to search chat to understand it.'
+      ] },
+      { heading: 'Review the board once a week', paragraphs: [
+        'Spend fifteen minutes each week looking at the board together. Look for cards that have not moved, cards in Waiting and anything overdue. Decide what to finish, what to drop and what to start next. Clear out the Done column so the board stays easy to read.',
+        'In Agram, the board is one view of your team’s tasks, so you can switch to a list, calendar or timeline without copying anything. Cards have owners who accept the work, deadlines with reminders, and their own comments.'
+      ] }
+    ]
+  },
+  {
+    slug: 'pomodoro-technique-guide',
+    title: 'The Pomodoro technique: how to use it at work',
+    description: 'How the Pomodoro technique works, how to plan sessions, what to do in breaks, how to handle interruptions and when to change the 25-minute default.',
+    category: 'Focus', published: '2026-12-17', updated: '2026-12-17', readMinutes: 5,
+    related: ['focus-timer-pomodoro-app', 'time-tracking-for-tasks', 'to-do-list-app-for-teams'],
+    intro: 'The Pomodoro technique is a way to work in short, focused sessions with planned breaks. It was developed by Francesco Cirillo in the late 1980s and named after a tomato-shaped kitchen timer. It is simple enough to start today.',
+    sections: [
+      { heading: 'How it works', paragraphs: [
+        'Pick one task. Set a timer for 25 minutes and work only on that task until it rings. Take a 5-minute break. After four sessions, take a longer break of 15 to 30 minutes. That is the whole method.'
+      ], list: ['Choose one task', 'Work for 25 minutes without switching', 'Take a 5-minute break', 'After four sessions, take a longer break'] },
+      { heading: 'Plan your sessions', paragraphs: [
+        'At the start of the day, look at your tasks and estimate how many sessions each needs. A task that needs more than four or five sessions is probably several tasks. Breaking it down makes it easier to start and gives you a clear stopping point.'
+      ] },
+      { heading: 'Make breaks real breaks', paragraphs: [
+        'A break spent reading messages is not a break. Stand up, get water, look out of a window or stretch. The point of the break is to come back to the next session rested, so the quality of your attention stays high through the day.'
+      ] },
+      { heading: 'Handle interruptions', paragraphs: [
+        'When something comes up during a session, write it down and return to your task. If it really cannot wait, stop the session and start a new one afterwards rather than pretending the interrupted one counted. Over time, noticing how often you are interrupted helps you protect your focus time.'
+      ] },
+      { heading: 'Adjust it to your work', paragraphs: [
+        'Twenty-five minutes is a starting point, not a rule. Some deep work suits 45 or 50 minutes; some admin suits 15. Keep the idea of a fixed session with a planned break, and change the length to fit the task.',
+        'Agram’s focus mode starts a session from the task you choose, with 25 minutes as the default or a length you pick, suggests a 5-minute break when the timer ends and can play lofi music while you work. The time can be recorded on the task.'
+      ] }
+    ]
+  },
+  {
+    slug: 'eisenhower-matrix-guide',
+    title: 'The Eisenhower matrix: how to prioritise tasks at work',
+    description: 'Use the Eisenhower matrix to sort tasks into do now, schedule, delegate and drop, with examples for team leads and a simple weekly routine.',
+    category: 'Planning', published: '2026-12-17', updated: '2026-12-17', readMinutes: 5,
+    related: ['task-management-app', 'employee-task-tracker', 'team-calendar-app'],
+    intro: 'The Eisenhower matrix sorts tasks by two questions: is it urgent, and is it important? The answers put each task in one of four boxes, and each box has a clear action. It is a quick way to decide what to do first when everything feels pressing.',
+    sections: [
+      { heading: 'The four boxes', paragraphs: [
+        'Urgent means it needs attention soon. Important means it contributes to your goals or your team’s. The two are often confused, which is why the matrix helps.'
+      ], list: ['Urgent and important: do it now', 'Important but not urgent: schedule it', 'Urgent but not important: delegate it', 'Neither: drop it or leave it for later'] },
+      { heading: 'Schedule the important work first', paragraphs: [
+        'The second box, important but not urgent, is where planning, training, improvements and relationships live. It is the box most people neglect because nothing forces it. Put these tasks on the calendar with a real date, or they will be pushed aside by whatever is loudest.'
+      ] },
+      { heading: 'Delegate with a clear handoff', paragraphs: [
+        'Urgent but less important tasks are often good to hand to someone else. Delegation only saves time if the handoff is clear: what done looks like, the deadline and who to ask. Give the task one owner and let them accept it or ask questions before they start.'
+      ] },
+      { heading: 'Be honest about what to drop', paragraphs: [
+        'Some tasks stay on lists for months because nobody wants to admit they no longer matter. Use the fourth box to clear them out. If something turns out to matter after all, it will come back.'
+      ] },
+      { heading: 'Make it a weekly habit', paragraphs: [
+        'Once a week, go through your open tasks and place each one in a box. It takes ten minutes and makes the next week clearer. Teams can do the same with shared work in a short planning meeting.',
+        'In Agram you can use priority and due dates to mirror the matrix, assign tasks with a clear owner and deadline, and see scheduled work on the team calendar.'
+      ] }
+    ]
+  },
+  {
+    slug: 'time-blocking-guide',
+    title: 'Time blocking: how to plan your week around your tasks',
+    description: 'How to time block your week: list your tasks, estimate time, put focus blocks on the calendar, leave buffers and review what actually happened.',
+    category: 'Planning', published: '2026-12-17', updated: '2026-12-17', readMinutes: 5,
+    related: ['team-calendar-app', 'focus-timer-pomodoro-app', 'recurring-tasks-app'],
+    intro: 'Time blocking means giving your important tasks a specific slot on the calendar, instead of fitting them around meetings. It turns a to-do list into a plan you can actually follow.',
+    sections: [
+      { heading: 'Start from your task list', paragraphs: [
+        'List what you need to finish this week, with deadlines. Estimate how long each task will take, and be generous: most work takes longer than we expect. Mark the two or three tasks that matter most.'
+      ] },
+      { heading: 'Block the most important work first', paragraphs: [
+        'Put your most important tasks on the calendar first, at the times you concentrate best. For many people that is the morning. Then add meetings and smaller tasks around them. Treat a focus block like a meeting with yourself that you do not move without a good reason.'
+      ] },
+      { heading: 'Leave buffers', paragraphs: [
+        'A calendar planned to the minute breaks the first time something runs over. Leave gaps between blocks, and keep an open block each day for messages, reviews and the unexpected. Group small tasks, such as replies and approvals, into one block instead of scattering them.'
+      ], list: ['Leave 10 to 15 minutes between blocks', 'Keep one open block each day', 'Batch small tasks together', 'Put recurring work in the same slot each week'] },
+      { heading: 'Review and adjust', paragraphs: [
+        'At the end of the week, compare what you planned with what happened. Which tasks took longer? Which blocks were interrupted? Use what you learn to plan the next week more realistically.'
+      ] },
+      { heading: 'Time blocking in a team', paragraphs: [
+        'Time blocking works best when your team can see your deadlines and respects focus time. Share deadlines on a team calendar, agree when people are expected to answer chat, and avoid booking meetings into others’ focus blocks.',
+        'Agram shows task deadlines on a team calendar and lets each person subscribe to their own deadlines from Google Calendar, Outlook or Apple Calendar, so your blocks and your tasks sit side by side.'
+      ] }
+    ]
+  },
 ];

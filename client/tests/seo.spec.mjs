@@ -1,6 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { articles } from '../site-content/articles.mjs';
 
+// The guides index lists the newest guide first
+const newest = [...articles].sort((a, b) => b.published.localeCompare(a.published))[0];
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 for (const width of [320, 390, 1440]) {
   test(`guides stay readable and linked at ${width}px`, async ({ browser }) => {
     const page = await browser.newPage({ viewport: { width, height: 850 }, javaScriptEnabled: false, reducedMotion: 'reduce' });
@@ -10,9 +14,9 @@ for (const width of [320, 390, 1440]) {
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await page.locator('.blog-card').first().getByRole('heading').getByRole('link').click();
-    await expect(page).toHaveURL(/\/blog\/plan-a-workday-when-priorities-change\.html$/);
+    await expect(page).toHaveURL(new RegExp(`/blog/${escapeRe(newest.slug)}\\.html$`));
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByText('Guides')).toBeVisible();
-    await expect(page.locator('.blog-prose section')).toHaveCount(4);
+    await expect(page.locator('.blog-prose section')).toHaveCount(newest.sections.length);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await page.close();
   });
