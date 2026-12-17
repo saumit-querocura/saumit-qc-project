@@ -1109,6 +1109,184 @@ A: Yes. You can start a voice or video call from any chat, for up to 8 people, w
 Q: Is Agram good for student group projects?
 A: Yes. Students use Agram to split group work, set deadlines and keep notes together, free during early access.
 
+## A task app for field teams that works where the signal does not
+URL: https://agram.work/solutions/for-field-teams.html
+
+Field teams work on sites, in shops, on the road and in places where the internet comes and goes. They need a short list of what to do today, a checklist to follow and a quick way to report back. Agram is built to keep working when the connection does not.
+
+### What field teams get
+- Today’s tasks on their phone, with checklists and deadlines
+- Offline use, with changes sent when the connection is back
+- Photos and files attached to the task they belong to
+- Team chat and calls with a data saver for weak signal
+- An interface in Hindi, Tamil, Marathi and 19 other languages
+
+### What the office sees
+Managers see which tasks are done, overdue or blocked on a shared board and calendar, without calling each person. Repeating checks, such as a daily opening checklist or a weekly site inspection, come back by themselves.
+
+### Works on the phones your team has
+Agram runs on Android and in any modern browser, so staff can use the phones they already carry. Office staff can use the Windows app or the web.
+
+### Questions
+Q: Can field staff use Agram offline?
+A: Yes. Agram keeps a copy of their work on the device, and changes made offline are sent automatically when the connection is back.
+
+Q: Can staff attach photos to a task?
+A: Yes. Files and photos can be attached to tasks and chat messages.
+
+## One work app for a startup that is still finding its shape
+URL: https://agram.work/solutions/for-startups.html
+
+Early teams change how they work every few weeks. Paying for and wiring together a chat app, a task tracker and a wiki is a lot of overhead for five people. Agram covers all three in one place, so the team spends its time on the product.
+
+### Why startups pick Agram
+- Tasks with board, list, calendar and timeline views for sprints and launches
+- Team chat with threads, and voice and video calls for up to 8 people
+- Notebooks for product briefs, decision records and onboarding docs
+- GitHub and GitLab events posted into a team chat
+- An MCP server so Claude, ChatGPT or Cursor can work in your tasks
+
+### Grows with you
+Custom task fields, workflows that run when something changes, roles and an audit log are there when you need them, without having to configure them on day one.
+
+### Questions
+Q: Is Agram free for startups?
+A: Agram is free for every team during early access, with no automatic billing.
+
+Q: Can Agram post GitHub updates into chat?
+A: Yes. A GitHub or GitLab webhook can post pushes, pull requests and other events into a team chat.
+
+## Chat, tasks and docs for software teams, with your repo in the loop
+URL: https://agram.work/solutions/for-software-teams.html
+
+Developers already live in their editor and their repository. Agram keeps the team conversation, the plan and the docs in one place, and brings repository events into the chat so nobody has to switch tabs to see what shipped.
+
+### Built to plug in
+- GitHub and GitLab webhooks that post events into a team chat
+- Incoming webhooks that understand Slack- and Discord-style messages
+- Signed outgoing webhooks and a documented API (OpenAPI 3.1)
+- An MCP server for Claude, ChatGPT, Cursor and other assistants
+
+### For the rest of the work
+Plan sprints on a board or timeline, keep design docs and decision records in notebooks, and use team chat with threads and calls for everything that is faster to say than to write.
+
+### Questions
+Q: Does Agram replace Jira?
+A: For product and business teams it can. Teams with complex issue workflows may prefer to keep Jira and use Agram for chat, notes and cross-team tasks.
+
+Q: Is there an API?
+A: Yes. Agram has a documented API, signed webhooks and an MCP server.
+
+## A Pumble alternative that adds tasks and notes to team chat
+URL: https://agram.work/solutions/pumble-alternative.html
+
+Pumble is a straightforward team messenger. Teams that pair it with a separate task tool sometimes find requests made in chat never make it into the tracker. Agram keeps chat and tasks in one app so a message can become a task in one step.
+
+### Agram may suit you if
+- You want any message to become a task with an owner and a deadline
+- You want boards, a calendar and shared notes next to your chats
+- You want reminders that ring like an alarm before a deadline
+- Your team works in English and Indian languages
+
+### Pumble may suit you better if
+- You only need team chat and already use a task tool you like
+- You already use other apps from the same company and want them together
+
+### Questions
+Q: Does Agram have voice and video calls?
+A: Yes, for up to 8 people, from any chat.
+
+Q: Is Agram free?
+A: Agram is free during early access, with no automatic billing.
+
+## A Chanty alternative with shared notebooks and deadline alarms
+URL: https://agram.work/solutions/chanty-alternative.html
+
+Chanty combines team chat with a simple kanban board. If that is close to what you want but you also need a place for documents and stronger deadline reminders, Agram covers the same ground and adds notebooks, alarms and a focus timer.
+
+### Agram may suit you if
+- You want shared notebooks and databases for plans and procedures
+- You want reminders that ring before a deadline on Windows and Android
+- You want board, list, calendar and timeline views of the same tasks
+- Each person should pick their own interface language
+
+### Chanty may suit you better if
+- You want only chat with a light task board and nothing more
+- Your team already relies on Chanty’s own integrations
+
+### Questions
+Q: Can a chat message become a task in Agram?
+A: Yes. Choose Make this a task, then set an owner and a deadline.
+
+Q: Does Agram work offline?
+A: Yes. It syncs your changes when you reconnect.
+
+## Outgrowing Microsoft To Do? A to-do app built for teams
+URL: https://agram.work/solutions/microsoft-to-do-alternative.html
+
+Microsoft To Do is a clean personal task list. Shared lists help a little, but teams soon need to know who owns each task, whether they agreed to it and how the work is going. Agram is a to-do app designed for that.
+
+### Agram may suit you if
+- You hand tasks to other people and want them to accept or decline
+- You want a team board, calendar and workload view
+- You want the discussion about a task next to it
+- You want a personal space and team spaces in one app
+
+### Microsoft To Do may suit you better if
+- You only keep a personal list
+- You want your tasks inside Outlook and Microsoft 365
+
+### Questions
+Q: Can I keep personal to-dos in Agram?
+A: Yes. Every person has a personal space next to their team spaces.
+
+Q: Can I see Agram deadlines in Outlook?
+A: Yes. Subscribe to your private Agram calendar link from Outlook.
+
+## A TickTick alternative for teams that work together
+URL: https://agram.work/solutions/ticktick-alternative-for-teams.html
+
+TickTick is loved by individuals for its lists, calendar and built-in Pomodoro timer. When the work involves other people, a team needs owners, shared boards and a place to talk. Agram keeps the focus tools and adds the team.
+
+### Agram may suit you if
+- You want a focus timer that starts from a shared team task
+- You assign work to others and want them to accept it
+- You want team chat, calls and shared notes in the same app
+- You want to see your team’s workload for the week
+
+### TickTick may suit you better if
+- You plan only for yourself
+- You want habit tracking in your task app
+
+### Questions
+Q: Does Agram have a Pomodoro timer?
+A: Yes. Focus mode runs a 25-minute session by default, suggests a 5-minute break and can play lofi music.
+
+Q: Is Agram free?
+A: Agram is free during early access.
+
+## A lighter Lark alternative for small teams
+URL: https://agram.work/solutions/lark-alternative.html
+
+Lark is a broad suite with chat, documents, spreadsheets, calendar, approvals and more. Teams that want the all-in-one idea with fewer parts to learn often look for something simpler.
+
+### Agram may suit you if
+- You want tasks, team chat, calls and notes without a full office suite
+- You want new staff to get going without training
+- You want hosting in India and an interface in Indian languages
+- You want reminders with alarms on Windows and Android
+
+### Lark may suit you better if
+- You want spreadsheets, approvals and HR forms in the same suite
+- Your company already runs on Lark across many departments
+
+### Questions
+Q: Where is Agram data hosted?
+A: Agram is hosted in India, on AWS in Mumbai.
+
+Q: Is Agram free?
+A: Agram is free during early access, with no automatic billing.
+
 ## How to plan a workday when priorities keep changing
 URL: https://agram.work/blog/plan-a-workday-when-priorities-change.html
 
@@ -1491,3 +1669,102 @@ At the end of the week, compare what you planned with what happened. Which tasks
 Time blocking works best when your team can see your deadlines and respects focus time. Share deadlines on a team calendar, agree when people are expected to answer chat, and avoid booking meetings into others’ focus blocks.
 
 Agram shows task deadlines on a team calendar and lets each person subscribe to their own deadlines from Google Calendar, Outlook or Apple Calendar, so your blocks and your tasks sit side by side.
+
+## How to manage staff tasks without WhatsApp groups
+URL: https://agram.work/blog/manage-staff-tasks-without-whatsapp-groups.html
+
+Many small businesses run on WhatsApp groups. They are quick to start and everyone already has the app. The trouble starts when the group becomes the task list: requests scroll away, nobody is sure who agreed to what, and the owner ends up chasing people one by one.
+
+### Why WhatsApp groups struggle with tasks
+A chat is a stream. It is good for quick questions and bad at remembering. A request made on Monday is buried under photos and good-morning messages by Wednesday. There is no owner, no deadline and no way to tick it off, so the only way to know whether something happened is to ask again.
+
+Work and personal life also mix. Staff get work messages late at night, and leaving the job means leaving the group with all its history still on their phone.
+
+### Keep chat for chat, move tasks to a list
+You do not have to give up chat. Keep it for quick questions and updates, and move anything that needs doing into a shared task list. A task has one owner, a deadline and a place to tick it off. Everyone can see what is open without scrolling.
+
+- One owner for each task, never “everyone”
+- A deadline, even a rough one
+- A short checklist for jobs with several steps
+- Photos and files attached to the task, not lost in chat
+
+### Make the switch in one week
+Pick one team or one shop to start. For a week, every request that needs action goes into the task app instead of the group. When someone asks for something in chat, reply by creating the task and giving it to them. By the end of the week the habit is usually set.
+
+Set up repeating tasks for routine work, such as opening checklists, weekly stock counts or monthly reports, so nobody has to remember to ask for them.
+
+### Follow up without chasing
+With tasks in one place, you can see what is overdue at a glance and follow up only where it matters. Reminders before the deadline do the nudging for you.
+
+Agram was built for this switch: team chat where any message can become a task, staff who accept or decline what they are given, reminders with alarms, offline use and an interface in Hindi, Tamil, Marathi and other languages, free during early access.
+
+## RACI chart: how to make clear who does what
+URL: https://agram.work/blog/raci-chart-guide.html
+
+A RACI chart lists the main tasks of a project and, for each one, who is Responsible, Accountable, Consulted and Informed. It takes half an hour to make and saves weeks of confusion about who was meant to do what.
+
+### The four letters
+Each row is a task or deliverable, and each column is a person or role. In each cell you write one of the letters, or leave it blank.
+
+- Responsible: does the work
+- Accountable: owns the outcome and signs it off; only one person
+- Consulted: gives input before the work is done
+- Informed: is told when it is done
+
+### How to fill one in
+List the five to fifteen tasks that matter most, not every small step. For each, name exactly one person as Accountable. Then mark who does the work, who must be asked first and who just needs to know. Share the chart and ask each person to confirm their row.
+
+### Common mistakes
+Too many Accountables means nobody is. Too many Consulted slows everything down. A person with no R or A on any task may not need to be on the project. A task with no R will not get done.
+
+### Keep it where the work is
+A RACI chart is only useful if people look at it. Keep it in a shared note next to the project, and make sure each Responsible person also has the task in their list with a deadline.
+
+In Agram you can keep the chart as a table in a project notebook and give each task one owner who accepts it, so the chart and the work agree.
+
+## How to run a weekly team meeting in 30 minutes
+URL: https://agram.work/blog/run-a-weekly-team-meeting.html
+
+A weekly team meeting should leave everyone clear on this week’s priorities and unblocked. It does not need an hour. With a fixed agenda and notes written during the meeting, 30 minutes is enough for most small teams.
+
+### A fixed agenda
+Keep the same order every week so people know what to bring.
+
+- 5 minutes: wins from last week
+- 10 minutes: this week’s top priorities
+- 10 minutes: blockers and who will clear them
+- 5 minutes: decisions and action items read back
+
+### Prepare before, not during
+Ask everyone to add their priorities and blockers to a shared note before the meeting. The meeting is then for discussing, not for reading out updates that could be read in advance.
+
+### Turn talk into tasks
+Every action agreed in the meeting gets one owner and a date, written down before the meeting ends. Read them back in the last five minutes. If an item has no owner, it is not an action yet.
+
+### Keep it short
+Move long discussions to a separate conversation with only the people involved. Start on time even if someone is late, and end early when you can.
+
+Agram’s meeting notes template has sections for the agenda, decisions and action items, and each action can become a task with an owner and a deadline.
+
+## How to use Claude or ChatGPT with your team’s task list
+URL: https://agram.work/blog/use-ai-assistant-with-team-tasks.html
+
+AI assistants are good at planning, summarising and drafting. Until recently they could not see your team’s actual work. The Model Context Protocol (MCP) changes that: it lets an assistant connect to a work app and use it on your behalf, within your permissions.
+
+### What MCP is
+MCP is an open standard for connecting AI assistants to apps. An app that runs an MCP server describes what it can do, such as listing tasks or posting a message. An assistant that supports MCP can then use those abilities when you ask it to.
+
+### Useful things to ask
+Start with reading and summarising, then move to creating and updating once you trust the results.
+
+- Plan my day from what is due and overdue
+- Summarise the last day of the marketing chat and list decisions
+- Create tasks from these meeting notes and assign them
+- Draft a status update from this week’s finished tasks
+- Find the notebook page about our refund process
+
+### Keep it safe
+The assistant should sign in as you and see only what you can see. Check what it is about to change before it sends a message or assigns work to someone. Use an app that records the assistant’s changes in an audit log, and disconnect it when you no longer need it.
+
+### Connecting Agram
+Agram has a built-in MCP server. Add it as a connector in Claude, ChatGPT, Cursor or another assistant that supports remote MCP servers, sign in, and the assistant can read and update your tasks, chats and notebooks as you. Every change appears in your team’s audit log. The integrations page has the details.

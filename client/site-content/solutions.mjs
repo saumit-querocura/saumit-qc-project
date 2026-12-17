@@ -1175,4 +1175,198 @@ export const solutions = [
       ['Is Agram good for student group projects?', 'Yes. Students use Agram to split group work, set deadlines and keep notes together, free during early access.'],
     ],
   },
+  {
+    slug: 'for-field-teams',
+    title: 'Task app for field teams and site staff',
+    h1: 'A task app for field teams that works where the signal does not',
+    description: 'Give site and field staff clear tasks with checklists and deadlines on their phones, keep working offline, and see progress back at the office.',
+    kicker: 'Field teams', updated: '2026-12-17',
+    intro: 'Field teams work on sites, in shops, on the road and in places where the internet comes and goes. They need a short list of what to do today, a checklist to follow and a quick way to report back. Agram is built to keep working when the connection does not.',
+    sections: [
+      { heading: 'What field teams get', list: [
+        'Today’s tasks on their phone, with checklists and deadlines',
+        'Offline use, with changes sent when the connection is back',
+        'Photos and files attached to the task they belong to',
+        'Team chat and calls with a data saver for weak signal',
+        'An interface in Hindi, Tamil, Marathi and 19 other languages',
+      ] },
+      { heading: 'What the office sees', paragraphs: [
+        'Managers see which tasks are done, overdue or blocked on a shared board and calendar, without calling each person. Repeating checks, such as a daily opening checklist or a weekly site inspection, come back by themselves.',
+      ] },
+      { heading: 'Works on the phones your team has', paragraphs: [
+        'Agram runs on Android and in any modern browser, so staff can use the phones they already carry. Office staff can use the Windows app or the web.',
+      ] },
+    ],
+    faqs: [
+      ['Can field staff use Agram offline?', 'Yes. Agram keeps a copy of their work on the device, and changes made offline are sent automatically when the connection is back.'],
+      ['Can staff attach photos to a task?', 'Yes. Files and photos can be attached to tasks and chat messages.'],
+    ],
+  },
+  {
+    slug: 'for-startups',
+    title: 'Work app for startups: tasks, chat and notes',
+    h1: 'One work app for a startup that is still finding its shape',
+    description: 'Startups use Agram to plan sprints, talk as a team, keep decisions in shared notes and connect their AI assistant, in one app that is free during early access.',
+    kicker: 'Startups', updated: '2026-12-17',
+    intro: 'Early teams change how they work every few weeks. Paying for and wiring together a chat app, a task tracker and a wiki is a lot of overhead for five people. Agram covers all three in one place, so the team spends its time on the product.',
+    sections: [
+      { heading: 'Why startups pick Agram', list: [
+        'Tasks with board, list, calendar and timeline views for sprints and launches',
+        'Team chat with threads, and voice and video calls for up to 8 people',
+        'Notebooks for product briefs, decision records and onboarding docs',
+        'GitHub and GitLab events posted into a team chat',
+        'An MCP server so Claude, ChatGPT or Cursor can work in your tasks',
+      ] },
+      { heading: 'Grows with you', paragraphs: [
+        'Custom task fields, workflows that run when something changes, roles and an audit log are there when you need them, without having to configure them on day one.',
+      ] },
+    ],
+    faqs: [
+      ['Is Agram free for startups?', 'Agram is free for every team during early access, with no automatic billing.'],
+      ['Can Agram post GitHub updates into chat?', 'Yes. A GitHub or GitLab webhook can post pushes, pull requests and other events into a team chat.'],
+    ],
+  },
+  {
+    slug: 'for-software-teams',
+    title: 'Team chat and tasks for software teams',
+    h1: 'Chat, tasks and docs for software teams, with your repo in the loop',
+    description: 'Software teams use Agram for sprint boards, team chat with GitHub and GitLab events, design docs in notebooks, an API, webhooks and an MCP server.',
+    kicker: 'Software teams', updated: '2026-12-17',
+    intro: 'Developers already live in their editor and their repository. Agram keeps the team conversation, the plan and the docs in one place, and brings repository events into the chat so nobody has to switch tabs to see what shipped.',
+    sections: [
+      { heading: 'Built to plug in', list: [
+        'GitHub and GitLab webhooks that post events into a team chat',
+        'Incoming webhooks that understand Slack- and Discord-style messages',
+        'Signed outgoing webhooks and a documented API (OpenAPI 3.1)',
+        'An MCP server for Claude, ChatGPT, Cursor and other assistants',
+      ] },
+      { heading: 'For the rest of the work', paragraphs: [
+        'Plan sprints on a board or timeline, keep design docs and decision records in notebooks, and use team chat with threads and calls for everything that is faster to say than to write.',
+      ] },
+    ],
+    faqs: [
+      ['Does Agram replace Jira?', 'For product and business teams it can. Teams with complex issue workflows may prefer to keep Jira and use Agram for chat, notes and cross-team tasks.'],
+      ['Is there an API?', 'Yes. Agram has a documented API, signed webhooks and an MCP server.'],
+    ],
+  },
+  {
+    slug: 'pumble-alternative',
+    title: 'Pumble alternative with tasks and notes built in',
+    h1: 'A Pumble alternative that adds tasks and notes to team chat',
+    description: 'Pumble is a focused team chat app. Agram adds tasks with owners and deadlines, boards, shared notebooks and reminders with alarms to chat and calls.',
+    kicker: 'Comparison', updated: '2026-12-17',
+    intro: 'Pumble is a straightforward team messenger. Teams that pair it with a separate task tool sometimes find requests made in chat never make it into the tracker. Agram keeps chat and tasks in one app so a message can become a task in one step.',
+    sections: [
+      { heading: 'Agram may suit you if', list: [
+        'You want any message to become a task with an owner and a deadline',
+        'You want boards, a calendar and shared notes next to your chats',
+        'You want reminders that ring like an alarm before a deadline',
+        'Your team works in English and Indian languages',
+      ] },
+      { heading: 'Pumble may suit you better if', list: [
+        'You only need team chat and already use a task tool you like',
+        'You already use other apps from the same company and want them together',
+      ] },
+    ],
+    faqs: [
+      ['Does Agram have voice and video calls?', 'Yes, for up to 8 people, from any chat.'],
+      ['Is Agram free?', 'Agram is free during early access, with no automatic billing.'],
+    ],
+  },
+  {
+    slug: 'chanty-alternative',
+    title: 'Chanty alternative with notebooks and alarms',
+    h1: 'A Chanty alternative with shared notebooks and deadline alarms',
+    description: 'Chanty pairs team chat with a task board. Agram adds shared notebooks and databases, reminders with alarms, a focus timer and 22 interface languages.',
+    kicker: 'Comparison', updated: '2026-12-17',
+    intro: 'Chanty combines team chat with a simple kanban board. If that is close to what you want but you also need a place for documents and stronger deadline reminders, Agram covers the same ground and adds notebooks, alarms and a focus timer.',
+    sections: [
+      { heading: 'Agram may suit you if', list: [
+        'You want shared notebooks and databases for plans and procedures',
+        'You want reminders that ring before a deadline on Windows and Android',
+        'You want board, list, calendar and timeline views of the same tasks',
+        'Each person should pick their own interface language',
+      ] },
+      { heading: 'Chanty may suit you better if', list: [
+        'You want only chat with a light task board and nothing more',
+        'Your team already relies on Chanty’s own integrations',
+      ] },
+    ],
+    faqs: [
+      ['Can a chat message become a task in Agram?', 'Yes. Choose Make this a task, then set an owner and a deadline.'],
+      ['Does Agram work offline?', 'Yes. It syncs your changes when you reconnect.'],
+    ],
+  },
+  {
+    slug: 'microsoft-to-do-alternative',
+    title: 'Microsoft To Do alternative for teams',
+    h1: 'Outgrowing Microsoft To Do? A to-do app built for teams',
+    description: 'Microsoft To Do is a personal list. When you need shared tasks with owners, acceptance, reminders, a team board and chat, Agram is built for teams.',
+    kicker: 'Comparison', updated: '2026-12-17',
+    intro: 'Microsoft To Do is a clean personal task list. Shared lists help a little, but teams soon need to know who owns each task, whether they agreed to it and how the work is going. Agram is a to-do app designed for that.',
+    sections: [
+      { heading: 'Agram may suit you if', list: [
+        'You hand tasks to other people and want them to accept or decline',
+        'You want a team board, calendar and workload view',
+        'You want the discussion about a task next to it',
+        'You want a personal space and team spaces in one app',
+      ] },
+      { heading: 'Microsoft To Do may suit you better if', list: [
+        'You only keep a personal list',
+        'You want your tasks inside Outlook and Microsoft 365',
+      ] },
+    ],
+    faqs: [
+      ['Can I keep personal to-dos in Agram?', 'Yes. Every person has a personal space next to their team spaces.'],
+      ['Can I see Agram deadlines in Outlook?', 'Yes. Subscribe to your private Agram calendar link from Outlook.'],
+    ],
+  },
+  {
+    slug: 'ticktick-alternative-for-teams',
+    title: 'TickTick alternative for teams',
+    h1: 'A TickTick alternative for teams that work together',
+    description: 'TickTick is a strong personal planner with a Pomodoro timer. Agram brings tasks, a focus timer and reminders to the whole team, with chat and notes.',
+    kicker: 'Comparison', updated: '2026-12-17',
+    intro: 'TickTick is loved by individuals for its lists, calendar and built-in Pomodoro timer. When the work involves other people, a team needs owners, shared boards and a place to talk. Agram keeps the focus tools and adds the team.',
+    sections: [
+      { heading: 'Agram may suit you if', list: [
+        'You want a focus timer that starts from a shared team task',
+        'You assign work to others and want them to accept it',
+        'You want team chat, calls and shared notes in the same app',
+        'You want to see your team’s workload for the week',
+      ] },
+      { heading: 'TickTick may suit you better if', list: [
+        'You plan only for yourself',
+        'You want habit tracking in your task app',
+      ] },
+    ],
+    faqs: [
+      ['Does Agram have a Pomodoro timer?', 'Yes. Focus mode runs a 25-minute session by default, suggests a 5-minute break and can play lofi music.'],
+      ['Is Agram free?', 'Agram is free during early access.'],
+    ],
+  },
+  {
+    slug: 'lark-alternative',
+    title: 'Lark alternative: a lighter all-in-one work app',
+    h1: 'A lighter Lark alternative for small teams',
+    description: 'Lark bundles chat, docs, calendar and much more. Agram keeps the essentials, tasks, team chat, calls and notes, in a simpler app with 22 languages.',
+    kicker: 'Comparison', updated: '2026-12-17',
+    intro: 'Lark is a broad suite with chat, documents, spreadsheets, calendar, approvals and more. Teams that want the all-in-one idea with fewer parts to learn often look for something simpler.',
+    sections: [
+      { heading: 'Agram may suit you if', list: [
+        'You want tasks, team chat, calls and notes without a full office suite',
+        'You want new staff to get going without training',
+        'You want hosting in India and an interface in Indian languages',
+        'You want reminders with alarms on Windows and Android',
+      ] },
+      { heading: 'Lark may suit you better if', list: [
+        'You want spreadsheets, approvals and HR forms in the same suite',
+        'Your company already runs on Lark across many departments',
+      ] },
+    ],
+    faqs: [
+      ['Where is Agram data hosted?', 'Agram is hosted in India, on AWS in Mumbai.'],
+      ['Is Agram free?', 'Agram is free during early access, with no automatic billing.'],
+    ],
+  },
 ];

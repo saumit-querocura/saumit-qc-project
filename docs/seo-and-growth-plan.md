@@ -92,10 +92,10 @@ Keep the same honest format ("Agram may suit you if… / X may suit you better i
 
 Done on 17 December: Flock, Bitrix24, Zoho Projects, Microsoft Planner, Google Tasks, Wrike, Discord for work, Taskade and the `compare.html` hub. Still to do:
 
-- Pumble and Chanty (team chat, popular with small teams)
-- Microsoft To Do, Any.do, TickTick (personal task apps people outgrow)
-- Lark and Zoho Workplace (all-in-one suites)
+- Any.do and Zoho Workplace
 - "Agram vs X" head-to-head pages for the strongest rivals (Slack, WhatsApp, Trello)
+
+A second batch on 17 December added Pumble, Chanty, Microsoft To Do, TickTick and Lark (26 comparisons in all), team pages for field teams, startups and software teams, and four guides: staff tasks without WhatsApp groups, RACI charts, a 30-minute weekly meeting, and using Claude or ChatGPT with your team's tasks. The sitemap now has 107 addresses.
 
 ## 5. Listings and directories worth joining
 
@@ -110,15 +110,11 @@ Each needs an account and a profile in Agram's name, so each is the founder's ca
 
 ## 6. Content plan
 
-Two new guides a month, each built around one search and ending with how Agram helps. Suggested next topics:
+Two new guides a month, each built around one search and ending with how Agram helps. Suggested next topics (four earlier topics were written on 17 December):
 
-1. How to manage staff tasks without WhatsApp groups
-2. Shift handover notes: a template for clinics, shops and support teams
-3. How to run a weekly team meeting in 30 minutes
-4. RACI chart: who does what, with a free template
-5. How to use Claude (or ChatGPT) with your team's task list over MCP
-6. Festival season planning for small businesses (Diwali, Eid, Christmas)
-7. Remote team check-ins across time zones
+1. Shift handover notes: a template for clinics, shops and support teams
+2. Festival season planning for small businesses (Diwali, Eid, Christmas)
+3. Remote team check-ins across time zones
 
 Also:
 
