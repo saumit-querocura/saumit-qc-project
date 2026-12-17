@@ -50,13 +50,13 @@ function document({ title, description, canonical, type = 'website', schema, bod
 <meta property="og:title" content="${t}"><meta property="og:description" content="${d}"><meta property="og:url" content="${c}">
 <meta property="og:image" content="${base}/site/img/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${t}"><meta name="twitter:description" content="${d}"><meta name="twitter:image" content="${base}/site/img/og.jpg">
-<link rel="icon" href="/logo.png"><link rel="stylesheet" href="/site/blog.css"><link rel="alternate" type="application/rss+xml" title="Agram Guides" href="/blog/feed.xml">
+<link rel="icon" href="/logo.png"><link rel="stylesheet" href="/site/blog.css?v=seo2"><link rel="alternate" type="application/rss+xml" title="Agram Guides" href="/blog/feed.xml">
 <script type="application/ld+json">${jsonScript({ '@context': 'https://schema.org', '@graph': schema })}</script>
 </head><body class="blog-page">
 <a class="blog-skip" href="#main">Skip to content</a>
-<header class="blog-header"><div class="blog-wrap blog-header-inner"><a class="blog-brand" href="/"><img src="/site/img/logo-64.webp" width="36" height="36" alt="">Agram</a><nav aria-label="Main"><a href="/">Home</a><a href="/solutions.html"${canonical === `${base}/solutions.html` ? ' aria-current="page"' : ''}>Use cases</a><a href="/integrations.html"${canonical === `${base}/integrations.html` ? ' aria-current="page"' : ''}>Integrations</a><a href="/templates.html"${canonical === `${base}/templates.html` ? ' aria-current="page"' : ''}>Templates</a><a href="/blog.html"${canonical === `${base}/blog.html` ? ' aria-current="page"' : ''}>Guides</a><a href="/pricing.html">Pricing</a><a class="blog-sign-in" href="/app">Sign in</a><a class="blog-open" href="/app?signup&amp;spot=nav">Start free</a></nav></div></header>
+<header class="blog-header"><div class="blog-wrap blog-header-inner"><a class="blog-brand" href="/"><img src="/site/img/logo-64.webp" width="36" height="36" alt="">Agram</a><nav aria-label="Main"><a href="/">Home</a><a href="/solutions.html"${canonical === `${base}/solutions.html` ? ' aria-current="page"' : ''}>Use cases</a><a href="/compare.html"${canonical === `${base}/compare.html` ? ' aria-current="page"' : ''}>Compare</a><a href="/integrations.html"${canonical === `${base}/integrations.html` ? ' aria-current="page"' : ''}>Integrations</a><a href="/templates.html"${canonical === `${base}/templates.html` ? ' aria-current="page"' : ''}>Templates</a><a href="/blog.html"${canonical === `${base}/blog.html` ? ' aria-current="page"' : ''}>Guides</a><a href="/pricing.html">Pricing</a><a class="blog-sign-in" href="/app">Sign in</a><a class="blog-open" href="/app?signup&amp;spot=nav">Start free</a></nav></div></header>
 <main id="main">${body}</main>
-<footer class="blog-footer"><div class="blog-wrap"><p><strong>Agram</strong> by QueroCura · Clearer work, together.</p><nav aria-label="Footer"><a href="/">Home</a><a href="/solutions.html">Use cases</a><a href="/templates.html">Templates</a><a href="/blog.html">Guides</a><a href="/pricing.html">Pricing</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav></div></footer>
+<footer class="blog-footer"><div class="blog-wrap"><p><strong>Agram</strong> by QueroCura · Clearer work, together.</p><nav aria-label="Footer"><a href="/">Home</a><a href="/solutions.html">Use cases</a><a href="/compare.html">Compare</a><a href="/integrations.html">Integrations</a><a href="/templates.html">Templates</a><a href="/blog.html">Guides</a><a href="/pricing.html">Pricing</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav></div></footer>
 </body></html>\n`;
 }
 
@@ -65,7 +65,7 @@ const breadcrumbNav = (items) => `<nav class="blog-crumbs" aria-label="Breadcrum
 
 const indexUrl = `${base}/blog.html`;
 const indexCrumbs = [['Home', `${base}/`], ['Guides', indexUrl]];
-const cards = articles.map((article) => `<article class="blog-card"><div class="blog-card-meta"><span>${escapeHtml(article.category)}</span><time datetime="${article.published}">${formatDate(article.published)}</time></div><h2><a href="/blog/${article.slug}.html">${escapeHtml(article.title)}</a></h2><p>${escapeHtml(article.description)}</p><a class="blog-card-link" href="/blog/${article.slug}.html" aria-label="Read ${escapeHtml(article.title)}">Read guide <span aria-hidden="true">→</span></a></article>`).join('');
+const cards = [...articles].sort((a, b) => b.published.localeCompare(a.published)).map((article) => `<article class="blog-card"><div class="blog-card-meta"><span>${escapeHtml(article.category)}</span><time datetime="${article.published}">${formatDate(article.published)}</time></div><h2><a href="/blog/${article.slug}.html">${escapeHtml(article.title)}</a></h2><p>${escapeHtml(article.description)}</p><a class="blog-card-link" href="/blog/${article.slug}.html" aria-label="Read ${escapeHtml(article.title)}">Read guide <span aria-hidden="true">→</span></a></article>`).join('');
 write('blog.html', document({
   title: 'Guides for clearer teamwork', description: 'Practical guides from Agram on planning workdays, handing off tasks and keeping meeting decisions visible.', canonical: indexUrl,
   schema: [
@@ -81,41 +81,67 @@ for (const article of articles) {
   const midway = Math.min(2, article.sections.length - 1);
   const inline = `<aside class="blog-inline-cta" aria-label="Try Agram"><p><strong>Try it with your team.</strong> Agram keeps tasks with owners and deadlines, team chat and shared notes in one place. Free during early access.</p><a href="/app?signup">Start free <span aria-hidden="true">→</span></a></aside>`;
   const sections = article.sections.map((section, index) => `<section id="section-${index + 1}"><h2>${escapeHtml(section.heading)}</h2>${section.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}${section.list ? `<ul>${section.list.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}</section>${index === midway - 1 ? inline : ''}`).join('');
-  const related = articles.filter((item) => item.slug !== article.slug).map((item) => `<li><a href="/blog/${item.slug}.html">${escapeHtml(item.title)} <span aria-hidden="true">→</span></a></li>`).join('');
+  const others = articles.filter((item) => item.slug !== article.slug);
+  const related = [...others.filter((item) => item.category === article.category), ...others.filter((item) => item.category !== article.category)].slice(0, 6).map((item) => `<li><a href="/blog/${item.slug}.html">${escapeHtml(item.title)} <span aria-hidden="true">→</span></a></li>`).join('');
+  const inAgram = (article.related || []).map((slug) => { const page = solutions.find((s) => s.slug === slug); if (!page) throw new Error(`Unknown related page ${slug} in ${article.slug}`); return `<li><a href="/solutions/${page.slug}.html">${escapeHtml(page.title)} <span aria-hidden="true">→</span></a></li>`; }).join('');
   write(`blog/${article.slug}.html`, document({
     title: article.title, description: article.description, canonical: url, type: 'article',
     schema: [
       { '@type': 'BlogPosting', '@id': `${url}#article`, mainEntityOfPage: url, headline: article.title, description: article.description, datePublished: article.published, dateModified: article.updated, inLanguage: 'en', author: { '@type': 'Organization', name: 'Agram editorial team', url: `${base}/` }, publisher: { '@type': 'Organization', name: 'QueroCura', url: 'https://querocura.com/', logo: { '@type': 'ImageObject', url: `${base}/logo.png` } }, image: `${base}/site/img/og.jpg`, isPartOf: { '@id': `${indexUrl}#blog` } },
       crumbs(trail)
     ],
-    body: `<div class="blog-wrap">${breadcrumbNav(trail)}<div class="blog-article-layout"><article class="blog-article"><header><p class="blog-kicker">${escapeHtml(article.category)} / ${article.readMinutes} min read</p><h1>${escapeHtml(article.title)}</h1><p class="blog-deck">${escapeHtml(article.intro)}</p><p class="blog-byline">By Agram · <time datetime="${article.updated}">${formatDate(article.updated)}</time></p></header><div class="blog-prose">${sections}</div><div class="blog-article-end"><p>Put this into practice with your team. Free during early access.</p><a href="/app?signup">Start free <span aria-hidden="true">→</span></a></div></article><aside class="blog-related" aria-label="More guides"><p>Keep reading</p><ul>${related}</ul><a href="/blog.html">All guides <span aria-hidden="true">→</span></a></aside></div></div>`
+    body: `<div class="blog-wrap">${breadcrumbNav(trail)}<div class="blog-article-layout"><article class="blog-article"><header><p class="blog-kicker">${escapeHtml(article.category)} / ${article.readMinutes} min read</p><h1>${escapeHtml(article.title)}</h1><p class="blog-deck">${escapeHtml(article.intro)}</p><p class="blog-byline">By Agram · <time datetime="${article.updated}">${formatDate(article.updated)}</time></p></header><div class="blog-prose">${sections}</div><div class="blog-article-end"><p>Put this into practice with your team. Free during early access.</p><a href="/app?signup">Start free <span aria-hidden="true">→</span></a></div></article><aside class="blog-related" aria-label="More guides">${inAgram ? `<p>In Agram</p><ul>${inAgram}</ul>` : ''}<p>Keep reading</p><ul>${related}</ul><a href="/blog.html">All guides <span aria-hidden="true">→</span></a></aside></div></div>`
   }));
 }
 
 // Use-case pages: what Agram does for one need, with answers to common questions
 const solutionsUrl = `${base}/solutions.html`;
 const solutionUrl = (page) => `${base}/solutions/${page.slug}.html`;
-const appSchema = { '@type': 'SoftwareApplication', '@id': `${base}/#app`, name: 'Agram', applicationCategory: 'BusinessApplication', operatingSystem: 'Windows, Android, Web', offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR', description: 'Free during early access' } };
+const appSchema = { '@type': 'SoftwareApplication', '@id': `${base}/#app`, name: 'Agram', applicationCategory: 'BusinessApplication', operatingSystem: 'Windows, Android, Web', offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR', description: 'Free during early access' }, featureList: ['Task management with board, list, calendar and timeline views', 'Team chat with voice and video calls', 'Shared notebooks and databases', 'Deadline reminders and alarms', 'Recurring tasks', 'Focus timer', 'Time tracking', 'Workload planning', 'Offline use', 'MCP server for AI assistants', '22 interface languages'] };
+// Use-case pages fall into four groups, shown as sections on the hub and used to pick related pages
+const groupOf = (page) => page.kicker === 'Comparison' ? 'compare' : page.kicker === 'Feature' ? 'feature' : page.slug.startsWith('for-') ? 'team' : 'use';
+const GROUPS = [['use', 'Popular uses', 'What teams most often use Agram for.'], ['feature', 'Features', 'The parts of Agram people search for by name.'], ['team', 'By team', 'How different kinds of teams use Agram.'], ['compare', 'Comparisons', 'How Agram compares with tools you may be using now.']];
+const card = (p) => `<article class="blog-card"><div class="blog-card-meta"><span>${escapeHtml(p.kicker)}</span></div><h2><a href="/solutions/${p.slug}.html">${escapeHtml(p.title)}</a></h2><p>${escapeHtml(p.description)}</p><a class="blog-card-link" href="/solutions/${p.slug}.html" aria-label="Read about ${escapeHtml(p.title)}">Learn more <span aria-hidden="true">→</span></a></article>`;
+const itemList = (id, pages) => ({ '@type': 'ItemList', '@id': id, numberOfItems: pages.length, itemListElement: pages.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${base}/solutions/${p.slug}.html`, name: p.title })) });
 const renderSection = (section, index) => `<section id="section-${index + 1}"><h2>${escapeHtml(section.heading)}</h2>${(section.paragraphs || []).map((p) => `<p>${escapeHtml(p)}</p>`).join('')}${section.list ? `<ul>${section.list.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}</section>`;
 const hubCrumbs = [['Home', `${base}/`], ['Use cases', solutionsUrl]];
 // A real screenshot on each use-case page, matched to what the page is about
 const SHOTS = { chat: ['chat', 'Agram team chat with group conversations and a message being turned into a task'], board: ['board', 'Agram team board with tasks by status, owners and due dates'], notebook: ['notebook', 'An Agram notebook with shared meeting notes and a checklist'], insights: ['insights', 'Agram insights showing finished work, overdue tasks and workload'], home: ['home', 'Agram home screen with today’s tasks and quick actions'] };
-const shotFor = (slug) => /chat|whatsapp|slack|teams-alt|microsoft/.test(slug) ? SHOTS.chat : /notes|students/.test(slug) ? SHOTS.notebook : /management-software|agencies|healthcare/.test(slug) ? SHOTS.insights : /productivity|reminder|multilingual|coworking/.test(slug) ? SHOTS.home : SHOTS.board;
+const shotFor = (slug) => /chat|whatsapp|slack|teams-alt|microsoft-teams|flock|discord/.test(slug) ? SHOTS.chat : /notes|students|wiki|notion|taskade/.test(slug) ? SHOTS.notebook : /management-software|agencies|healthcare|workload|employee|time-tracking/.test(slug) ? SHOTS.insights : /productivity|reminder|multilingual|coworking|to-do|focus|google-tasks|offline/.test(slug) ? SHOTS.home : SHOTS.board;
 // Phones get the 800px copy of each screenshot, larger screens the full 1600px one
 const figure = ([name, alt], eager = false) => `<figure class="lp-shot"><img src="/site/img/${name}.webp?v=2180" srcset="/site/img/${name}-800.webp?v=2180 800w, /site/img/${name}.webp?v=2180 1600w" sizes="(max-width: 860px) 100vw, 760px" width="1600" height="1000" alt="${escapeHtml(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></figure>`;
+const grouped = GROUPS.map(([key, name, blurb]) => [key, name, blurb, solutions.filter((p) => groupOf(p) === key)]);
 write('solutions.html', document({
-  title: 'What teams use Agram for', description: 'Team chat, task management, team management, project planning, remote work and more: see how Agram brings tasks, chat and notes together for each.', canonical: solutionsUrl,
+  title: 'What teams use Agram for: features, uses and comparisons', description: 'Team chat, task management, kanban boards, focus timers, team wikis and more, plus how Agram compares with Slack, Trello, Asana, Notion and others.', canonical: solutionsUrl,
   schema: [
-    { '@type': 'CollectionPage', '@id': `${solutionsUrl}#page`, url: solutionsUrl, name: 'Agram use cases', about: { '@id': `${base}/#app` }, hasPart: solutions.map((p) => ({ '@type': 'WebPage', url: solutionUrl(p), name: p.title })) },
+    { '@type': 'CollectionPage', '@id': `${solutionsUrl}#page`, url: solutionsUrl, name: 'Agram use cases', about: { '@id': `${base}/#app` }, mainEntity: itemList(`${solutionsUrl}#list`, solutions) },
     crumbs(hubCrumbs)
   ],
-  body: `<div class="blog-wrap">${breadcrumbNav(hubCrumbs)}<section class="blog-index-hero"><p class="blog-kicker">Agram / Use cases</p><h1>One app,<br><em>many ways to work.</em></h1><p>Agram brings tasks, team chat and shared notes together. Here is what that looks like for the jobs teams most often need done.</p></section><section class="blog-index-list" aria-label="All use cases">${solutions.map((p) => `<article class="blog-card"><div class="blog-card-meta"><span>${escapeHtml(p.kicker)}</span></div><h2><a href="/solutions/${p.slug}.html">${escapeHtml(p.title)}</a></h2><p>${escapeHtml(p.description)}</p><a class="blog-card-link" href="/solutions/${p.slug}.html" aria-label="Read about ${escapeHtml(p.title)}">Learn more <span aria-hidden="true">→</span></a></article>`).join('')}</section><aside class="blog-cta"><p class="blog-kicker">Free during early access</p><h2>Bring your team into focus.</h2><a href="/app?signup">Start free <span aria-hidden="true">→</span></a></aside></div>`
+  body: `<div class="blog-wrap">${breadcrumbNav(hubCrumbs)}<section class="blog-index-hero"><p class="blog-kicker">Agram / Use cases</p><h1>One app,<br><em>many ways to work.</em></h1><p>Agram brings tasks, team chat and shared notes together. Here is what that looks like for the jobs teams most often need done.</p></section>${grouped.map(([key, name, blurb, pages]) => `<section class="blog-index-group" id="${key}" aria-labelledby="group-${key}"><h2 class="blog-group-title" id="group-${key}">${escapeHtml(name)}</h2><p class="blog-group-blurb">${escapeHtml(blurb)}${key === 'compare' ? ' <a href="/compare.html">See all comparisons →</a>' : ''}</p><div class="blog-index-list">${pages.map(card).join('')}</div></section>`).join('')}<aside class="blog-cta"><p class="blog-kicker">Free during early access</p><h2>Bring your team into focus.</h2><a href="/app?signup">Start free <span aria-hidden="true">→</span></a></aside></div>`
+}));
+// Comparison hub: one page that answers "X alternative" searches and links every comparison
+const compareUrl = `${base}/compare.html`;
+const comparisons = solutions.filter((p) => groupOf(p) === 'compare');
+const compareCrumbs = [['Home', `${base}/`], ['Compare', compareUrl]];
+write('compare.html', document({
+  title: 'Agram vs Slack, Trello, Asana, Notion and other apps', description: 'Honest comparisons of Agram with the chat, task and project apps teams use most, with who each one suits better. Free during early access.', canonical: compareUrl,
+  schema: [
+    { '@type': 'CollectionPage', '@id': `${compareUrl}#page`, url: compareUrl, name: 'Compare Agram with other apps', about: { '@id': `${base}/#app` }, mainEntity: itemList(`${compareUrl}#list`, comparisons) },
+    crumbs(compareCrumbs)
+  ],
+  body: `<div class="blog-wrap">${breadcrumbNav(compareCrumbs)}<section class="blog-index-hero"><p class="blog-kicker">Agram / Compare</p><h1>Agram and<br><em>the tools you know.</em></h1><p>Every comparison says who Agram suits and who the other tool suits better. Agram is free during early access, so the quickest test is to try it with one team.</p></section><section class="blog-index-list" aria-label="All comparisons">${comparisons.map(card).join('')}</section><aside class="blog-cta"><p class="blog-kicker">Free during early access</p><h2>Try it with one team this week.</h2><a href="/app?signup">Start free <span aria-hidden="true">→</span></a></aside></div>`
 }));
 for (const page of solutions) {
   const url = solutionUrl(page);
   const trail = [['Home', `${base}/`], ['Use cases', solutionsUrl], [page.title, url]];
   const faq = page.faqs?.length ? `<section id="faq"><h2>Questions</h2>${page.faqs.map(([q, a]) => `<h3>${escapeHtml(q)}</h3><p>${escapeHtml(a)}</p>`).join('')}</section>` : '';
-  const related = solutions.filter((item) => item.slug !== page.slug).map((item) => `<li><a href="/solutions/${item.slug}.html">${escapeHtml(item.title)} <span aria-hidden="true">→</span></a></li>`).join('');
+  // Same-group pages first, then the two broadest pages, so every page links somewhere useful without a list of 40
+  const sameGroup = solutions.filter((item) => item.slug !== page.slug && groupOf(item) === groupOf(page));
+  const start = Math.max(0, solutions.filter((item) => groupOf(item) === groupOf(page)).indexOf(page));
+  const picks = [...sameGroup.slice(start), ...sameGroup.slice(0, start)].slice(0, 6);
+  for (const slug of ['productivity-app-for-teams', 'task-management-app', 'team-chat-app']) { const p = solutions.find((s) => s.slug === slug); if (p && p !== page && !picks.includes(p) && picks.length < 8) picks.push(p); }
+  const related = picks.map((item) => `<li><a href="/solutions/${item.slug}.html">${escapeHtml(item.title)} <span aria-hidden="true">→</span></a></li>`).join('');
+  const hubLink = groupOf(page) === 'compare' ? '<a href="/compare.html">All comparisons <span aria-hidden="true">→</span></a>' : '<a href="/solutions.html">All use cases <span aria-hidden="true">→</span></a>';
   write(`solutions/${page.slug}.html`, document({
     title: page.title, description: page.description, canonical: url,
     schema: [
@@ -124,7 +150,7 @@ for (const page of solutions) {
       ...(page.faqs?.length ? [{ '@type': 'FAQPage', '@id': `${url}#faq`, mainEntity: page.faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : []),
       crumbs(trail)
     ],
-    body: `<div class="blog-wrap">${breadcrumbNav(trail)}<div class="blog-article-layout"><article class="blog-article"><header><p class="blog-kicker">${escapeHtml(page.kicker)}</p><h1>${escapeHtml(page.h1)}</h1><p class="blog-deck">${escapeHtml(page.intro)}</p><p class="lp-start"><a class="blog-open lp-cta" href="/app?signup">Start free <span aria-hidden="true">→</span></a><span>Free during early access · No card needed · Ready in two minutes</span></p></header>${figure(shotFor(page.slug), true)}<div class="blog-prose">${page.sections.map(renderSection).join('')}${faq}</div><div class="blog-article-end"><p>Free during early access. Windows, Android and the web.</p><a href="/app?signup">Start free <span aria-hidden="true">→</span></a></div></article><aside class="blog-related" aria-label="More use cases"><p>Also see</p><ul>${related}</ul><a href="/solutions.html">All use cases <span aria-hidden="true">→</span></a></aside></div></div>`
+    body: `<div class="blog-wrap">${breadcrumbNav(trail)}<div class="blog-article-layout"><article class="blog-article"><header><p class="blog-kicker">${escapeHtml(page.kicker)}</p><h1>${escapeHtml(page.h1)}</h1><p class="blog-deck">${escapeHtml(page.intro)}</p><p class="lp-start"><a class="blog-open lp-cta" href="/app?signup">Start free <span aria-hidden="true">→</span></a><span>Free during early access · No card needed · Ready in two minutes</span></p></header>${figure(shotFor(page.slug), true)}<div class="blog-prose">${page.sections.map(renderSection).join('')}${faq}</div><div class="blog-article-end"><p>Free during early access. Windows, Android and the web.</p><a href="/app?signup">Start free <span aria-hidden="true">→</span></a></div></article><aside class="blog-related" aria-label="More use cases"><p>Also see</p><ul>${related}</ul>${hubLink}</aside></div></div>`
   }));
 }
 
@@ -288,7 +314,7 @@ for (const l of landings) {
 <meta property="og:title" content="${t}"><meta property="og:description" content="${d}"><meta property="og:url" content="${url}">
 <meta property="og:image" content="${base}/site/img/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${t}"><meta name="twitter:description" content="${d}"><meta name="twitter:image" content="${base}/site/img/og.jpg">
-<link rel="icon" href="/logo.png"><link rel="stylesheet" href="/site/blog.css">
+<link rel="icon" href="/logo.png"><link rel="stylesheet" href="/site/blog.css?v=seo2">
 <script type="application/ld+json">${jsonScript({ '@context': 'https://schema.org', '@graph': schema })}</script>
 </head><body class="blog-page">
 <a class="blog-skip" href="#main">${escapeHtml(l.h1.split(/[,—]/)[0])}</a>
@@ -314,7 +340,7 @@ homeOut = langMarked.test(homeOut) ? homeOut.replace(langMarked, langLinks) : ho
 fs.writeFileSync(homePath, homeOut);
 
 const staticPages = [
-  ['/', '2026-12-14'], ['/solutions.html', '2026-12-14'], ...solutions.map((page) => [`/solutions/${page.slug}.html`, page.updated]),
+  ['/', '2026-12-17'], ['/solutions.html', '2026-12-17'], ['/compare.html', '2026-12-17'], ...solutions.map((page) => [`/solutions/${page.slug}.html`, page.updated]),
   ...landings.map((l) => [`/${l.code}/`, '2026-12-13']),
   ['/integrations.html', '2026-12-14'], ['/templates.html', '2026-12-13'], ...templates.map((t) => [`/templates/${t.slug}.html`, t.updated]),
   ['/pricing.html', '2026-12-05'], ['/android.html', '2026-12-14'], ['/blog.html', '2026-12-10'],

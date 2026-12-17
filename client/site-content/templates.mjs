@@ -200,4 +200,99 @@ export const templates = [
       ['How do I hand over tasks in Agram?', 'Use Transfer on a task. The new owner accepts it, and the history stays with the task.'],
     ],
   },
+  {
+    slug: 'sop-template', appName: 'How-to guide', updated: '2026-12-17',
+    title: 'Free SOP template (standard operating procedure)',
+    description: 'A simple SOP template for step-by-step instructions: when to use it, what you need first, the steps, common mistakes and who to ask. Copy it free.',
+    intro: 'A standard operating procedure (SOP) writes down how a recurring job is done, so anyone on the team can do it the same way. The best SOPs are short, numbered and easy to follow while doing the work.',
+    body: `# How to [task]
+
+> ℹ️ When to use this guide and who it is for: [one or two lines]
+
+## Before you start
+- [access, tools or files you need]
+- [anything that must be done first]
+
+## Steps
+1. [first step, starting with a verb]
+2. [next step]
+3. [next step]
+
+> ⚠️ Common mistakes to avoid: [what usually goes wrong]
+
+## Questions?
+Ask @[owner of this process]`,
+    tips: [
+      'Start each step with a verb, and keep it to one action.',
+      'Ask someone new to follow the SOP while you watch. Wherever they hesitate, add detail.',
+      'Name one owner who keeps the SOP up to date when the process changes.',
+    ],
+    faqs: [
+      ['What is an SOP?', 'A standard operating procedure is a written, step-by-step description of how a recurring task is done, so it is done the same way each time.'],
+      ['Where should a team keep its SOPs?', 'Somewhere everyone already works and can search. In Agram, SOPs live in shared notebooks next to the tasks and chats they support.'],
+    ],
+  },
+  {
+    slug: 'brainstorming-template', appName: 'Brainstorm', updated: '2026-12-17',
+    title: 'Free brainstorming template for teams',
+    description: 'A brainstorming template that separates ideas from decisions: the question, every idea, a short impact and effort table, and what you will try first.',
+    intro: 'Brainstorms go wrong when people judge ideas while others are still sharing them. This template keeps the two apart: first collect every idea, then compare the favourites and choose what to try.',
+    body: `# Brainstorm
+
+> 💭 The question we are answering: [question]
+
+## All the ideas (no bad ones)
+- [idea]
+- [idea]
+- [idea]
+
+## Favourites
+| Idea | Impact | Effort |
+| --- | --- | --- |
+| [idea] | [high / medium / low] | [high / medium / low] |
+| [idea] | | |
+
+## Let's try
+- [ ] [first experiment] — @[owner], by [date]`,
+    tips: [
+      'Write the question as something you could answer with a list of ideas.',
+      'Give everyone a few quiet minutes to write ideas before anyone shares.',
+      'Leave with at least one experiment, an owner and a date.',
+    ],
+    faqs: [
+      ['How do you run a good brainstorm?', 'Agree the question, collect ideas without judging them, then compare the best few by impact and effort and choose one to try.'],
+      ['Can this work for remote teams?', 'Yes. Share the notebook before the call so people can add ideas in advance, then use the call to compare and decide.'],
+    ],
+  },
+  {
+    slug: 'research-brief-template', appName: 'Research brief', updated: '2026-12-17',
+    title: 'Free research brief template',
+    description: 'A research brief template for small teams: the question, what you found, sources with evidence and caveats, and open questions to follow up.',
+    intro: 'A research brief keeps an investigation focused and makes the result easy to trust. It states the question, summarises what was found and lists the sources with their limits, so readers can judge the evidence themselves.',
+    body: `# Research brief
+
+## Question
+[What are we trying to find out, and why?]
+
+## What we found
+- [finding]
+- [finding]
+
+## Sources
+| Source | Evidence | Caveat |
+| --- | --- | --- |
+| [source] | [what it shows] | [what it does not show] |
+
+## Open questions
+- [ ] [question to follow up] — @[owner]`,
+    tips: [
+      'Write the question before you start searching, and keep to it.',
+      'Put the findings first. Readers who need detail can go to the sources.',
+      'Note what each source cannot tell you, not only what it can.',
+    ],
+    faqs: [
+      ['What goes in a research brief?', 'The question, a short summary of what was found, the sources with what they show and their limits, and the questions still open.'],
+      ['How long should it be?', 'Usually one page. If it is much longer, consider splitting the question.'],
+    ],
+  },
 ];

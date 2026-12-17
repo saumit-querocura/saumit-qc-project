@@ -2,6 +2,45 @@
 
 Written 14 December 2026. This is a working plan for getting Agram found in search and better known among bigger work apps. Nothing in it has been published, submitted or sent. Each outside step (an account, a listing, a post, an email to a journalist) is for the founder to approve and do one at a time.
 
+## 0. Update, 17 December 2026: the push for productivity-app searches
+
+### Where Agram stands for these searches
+
+On 17 December, searches for "best productivity apps for teams 2026" and for Agram by name with "productivity app" returned nothing from agram.work (checked with a general web search tool, not Google itself, so Search Console is the real test). The first results for the big searches ("best productivity apps", "task management app", "team chat app") are lists written by large companies and publishers: ClickUp, monday.com, Toggl, Pumble, TechRadar and similar.
+
+That shapes the plan. A new site cannot outrank those lists for the biggest searches with its own pages alone. Two things have to happen together:
+
+1. **Agram's own pages rank for the narrower searches** ("kanban board app free", "focus timer app with tasks", "taskade alternative", "team wiki software", "employee task tracker"). That is what this change builds.
+2. **Agram gets named inside the lists that already rank** for the big searches, and listed on review sites. Only the founder can do this part (section 0.3).
+
+### Built in code with this change
+
+- **12 feature pages** for searches people make by feature: kanban board app, shared to-do list for teams, focus timer (Pomodoro) app, time tracking for tasks, recurring tasks, team calendar, AI productivity app (MCP), team chat with voice and video calls, team wiki software, workload management, offline task management, and employee task tracker. Every claim was checked against the app's code.
+- **8 more comparison pages**: Taskade, Flock, Bitrix24, Zoho Projects, Microsoft Planner, Google Tasks, Wrike and Discord for work. That makes 21 comparisons, all in the same honest "may suit you / may suit you better" format.
+- **A comparison hub** at `/compare.html`, linked from the top menu, the footer and the home page.
+- **The use-case hub is grouped** into Popular uses, Features, By team and Comparisons, with list data search engines can read.
+- **6 new guides**, including a pillar guide, "Best productivity apps for teams in 2026: how to choose", plus how to improve team productivity, kanban boards, the Pomodoro technique, the Eisenhower matrix and time blocking. Each links to the matching Agram feature pages. The home page links every guide.
+- **3 new free templates**: SOP (standard operating procedure), brainstorming and research brief, each mirroring a template that ships in Agram notebooks.
+- **Internal links**: each use-case page now links up to 8 closely related pages (same group first, then the broad pillars) instead of a list of 40. Guides link related guides in the same category first.
+- **Structured data**: the app's feature list is now in the home page and use-case page data, and both hubs describe their pages as an ordered list.
+- The sitemap grows from 65 to 95 addresses. IndexNow already tells Bing and others about new pages after each deploy.
+
+### 0.3 Off-site steps only the founder can do, in order
+
+Each step needs an account in Agram's name or a message sent as Agram, so each one is the founder's to approve and do.
+
+1. **Search Console and Bing Webmaster Tools** (from section 2), then use URL Inspection to ask Google to crawl `/compare.html`, `/solutions.html` and the pillar guide. Watch the Pages report for "Discovered, not indexed".
+2. **Review and alternative sites**: G2, Capterra, AlternativeTo, SaaSHub, SoftwareSuggest and Techjockey (section 5). On AlternativeTo, list Agram as an alternative to Slack, Trello, Asana, Notion, Todoist, ClickUp and WhatsApp. Ask 10 early teams for honest reviews; review sites rank for "best X software" searches themselves.
+3. **Get named in the lists that rank**: search Google for "best productivity apps for teams", "best team chat apps", "best task management apps India" and "Notion alternatives". For each list by an independent publisher (not a competitor's own blog), find the author and send a short, factual note: what Agram is, the one thing it does differently (Indian-language interface, chat and tasks together, MCP), and a free account to try. Expect few replies; one or two inclusions are worth more than many new pages.
+4. **Google Play listing** for the Android app, with the same name and wording as the site. App store pages rank for "app" searches.
+5. **MCP directories** (official MCP Registry, Smithery, PulseMCP, mcp.so, Glama), which link back and reach people searching for "AI productivity app".
+6. **Product Hunt launch** once there are reviews, framed around "your AI assistant, working in your team's tasks".
+7. Add each new profile's address to `sameAs` in the home page's structured data, so search engines connect them to Agram.
+
+### What to watch
+
+In Search Console, filter queries containing "alternative", "app", "template" and "how to". The first rankings should come from comparisons, templates and feature pages within 4 to 8 weeks of indexing. If a page gets impressions but no clicks, rewrite its title. If a page gets clicks, give it a second guide that links to it.
+
 ## 1. Where the site stands
 
 The technical base is good. `client/scripts/build-seo.mjs` builds crawlable pages with canonicals, social preview tags, breadcrumbs and structured data, a sitemap with hreflang, `llms.txt`, an RSS feed, and an IndexNow ping after every deploy. Robots rules keep the app and API private and welcome search engines and AI assistants. `www` forwards to the main address.
@@ -51,11 +90,12 @@ Always pair the brand with "app" or "work" in posts and listings, because "Agram
 
 Keep the same honest format ("Agram may suit you if… / X may suit you better if…"), state nothing about a competitor that its own site does not show, and recheck each page every few months.
 
-- Flock and Pumble (team chat, popular with Indian and small teams)
-- Bitrix24 and Zoho Projects (common choices in India)
-- Microsoft Planner and To Do, Google Tasks
-- Wrike, Chanty, Discord for work teams
-- A `compare.html` hub and "Agram vs X" pages for the strongest rivals (Slack, WhatsApp, Trello)
+Done on 17 December: Flock, Bitrix24, Zoho Projects, Microsoft Planner, Google Tasks, Wrike, Discord for work, Taskade and the `compare.html` hub. Still to do:
+
+- Pumble and Chanty (team chat, popular with small teams)
+- Microsoft To Do, Any.do, TickTick (personal task apps people outgrow)
+- Lark and Zoho Workplace (all-in-one suites)
+- "Agram vs X" head-to-head pages for the strongest rivals (Slack, WhatsApp, Trello)
 
 ## 5. Listings and directories worth joining
 
@@ -79,11 +119,10 @@ Two new guides a month, each built around one search and ending with how Agram h
 5. How to use Claude (or ChatGPT) with your team's task list over MCP
 6. Festival season planning for small businesses (Diwali, Eid, Christmas)
 7. Remote team check-ins across time zones
-8. SOP template for small teams
 
 Also:
 
-- **More templates**: daily standup, RACI chart, OKRs, event checklist, SOP, shift handover, client onboarding. Templates attract links and steady searches.
+- **More templates**: daily standup, RACI chart, OKRs, event checklist, shift handover, client onboarding (SOP, brainstorming and research brief were added on 17 December). Templates attract links and steady searches.
 - **Guides in Hindi first**, then Tamil, Bengali and Marathi, written or reviewed by native speakers.
 - **Home pages for Assamese, Odia, Manipuri and Sikkimese**, the four interface languages without one yet. These need native writers before they go live.
 - **Case studies** once two or three teams agree to be named. These also help with review sites and press.

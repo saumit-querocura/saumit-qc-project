@@ -639,6 +639,476 @@ A: Yes. You can keep a personal space for your own tasks and notes, and invite y
 Q: Is Agram free?
 A: Agram is free during early access, with no automatic billing.
 
+## A kanban board app where every card has an owner and a deadline
+URL: https://agram.work/solutions/kanban-board-app.html
+
+A kanban board shows at a glance what is waiting, what is in progress and what is done. Agram’s board is one view of your team’s tasks, so the card you drag is the same task with its owner, deadline, checklist and conversation.
+
+### What the board gives you
+- Columns by status, so you can drag a card from To do to Done
+- Owner, due date, priority and progress on every card
+- Overdue, at risk and blocked work that stands out
+- The same tasks as a list, a calendar or a timeline, one tap away
+- Filters by project, person and priority
+
+### A board that stays honest
+Boards go stale when cards have no owner. In Agram, the person a task is given to accepts it or declines it with a reason, so every card on the board is work someone has actually taken on.
+
+### Talk about the card on the card
+Each task has its own comments and attachments, and any chat message can become a task. The discussion and the work stay together instead of being split across two apps.
+
+### Questions
+Q: Is Agram a free kanban board?
+A: Yes. Agram is free during early access, with no automatic billing and no limit on boards or cards.
+
+Q: Can I use the board on my phone?
+A: Yes. The board works on Android, Windows and in any modern browser.
+
+## A shared to-do list your whole team can see and trust
+URL: https://agram.work/solutions/to-do-list-app-for-teams.html
+
+A personal to-do list works until other people are involved. Then you need to know who has which item, whether they agreed to it and when it will be done. Agram turns the to-do list into something a team can share.
+
+### From personal list to team list
+- A personal space for your own to-dos, and team spaces for shared work
+- Quick add that understands “call supplier tomorrow 4pm”
+- Owners, due dates and priorities on every item
+- Daily, weekly and monthly repeating to-dos
+- Checklists inside a to-do for the smaller steps
+
+### Start each day with My Day
+My Day gathers what is due for you today across every team you belong to, so you do not have to check several lists. Finish an item and it leaves the list.
+
+### Reminders that get noticed
+Choose reminders 4 hours, 1 hour, 30 minutes or 5 minutes before a deadline. On Windows and Android an alarm can ring until you respond.
+
+### Questions
+Q: Can I keep private to-dos?
+A: Yes. Your personal space is only yours, and team tasks live in the team’s space.
+
+Q: Does it work offline?
+A: Yes. You can add and tick off to-dos without a connection, and Agram syncs when you are back online.
+
+## A focus timer that starts from the task you need to finish
+URL: https://agram.work/solutions/focus-timer-pomodoro-app.html
+
+The Pomodoro technique is simple: work on one thing for 25 minutes, then take a short break. Agram builds it into your tasks, so you choose what to work on and start the timer in the same place.
+
+### How focus mode works
+- Open a task and start focus mode
+- Work for 25 minutes, or a length you choose
+- When the timer ends, Agram suggests a 5-minute break
+- Play lofi music in the background if it helps you concentrate
+- Time spent can be recorded on the task
+
+### Why a timer tied to tasks helps
+Standalone timers make it easy to start a session without deciding what it is for. Starting from a task means you begin with one clear goal, and the time you put in is counted against that work.
+
+### Learn the method
+Our guide to the Pomodoro technique explains how to plan sessions, what to do in breaks and how to handle interruptions.
+
+### Questions
+Q: Is there a free Pomodoro timer in Agram?
+A: Yes. Focus mode is part of Agram, which is free during early access.
+
+Q: Can I change the session length?
+A: Yes. 25 minutes is the default, and you can choose another length.
+
+## Track time on the task itself, not in another app
+URL: https://agram.work/solutions/time-tracking-for-tasks.html
+
+Time tracking is most accurate when it happens where the work is. In Agram you log time on the task you are working on, so there is no second app to open and no list of tasks to keep in sync.
+
+### What you can do
+- Record time on any task
+- Count focus mode sessions towards the task
+- See time alongside status, owner and deadline
+- Export task data to CSV for invoices or reports
+
+### Useful for agencies and freelancers
+If you bill by the hour, time recorded on client tasks gives you a clear record to build an invoice from. If you do not bill, it still shows which work takes longer than planned.
+
+### Questions
+Q: Does Agram have a timesheet?
+A: Agram records time against tasks rather than in a separate timesheet, so the time and the work stay together.
+
+Q: Is time tracking free?
+A: Yes, it is included in team workspaces during early access.
+
+## Recurring tasks that come back on time, every time
+URL: https://agram.work/solutions/recurring-tasks-app.html
+
+Every team has work that repeats: the Monday report, the monthly invoice run, the daily stock check. Agram lets you set it up once, so nobody has to remember to create it again.
+
+### Set it once
+- Repeat tasks every day, every week or every month
+- Keep the same owner, checklist and priority each time
+- Get a reminder before each one is due
+- See upcoming repeats on the calendar
+
+### Good uses for recurring tasks
+- Weekly team updates and reports
+- Monthly billing, payroll checks and reconciliations
+- Daily opening and closing checklists
+- Regular maintenance and inspections
+
+### Questions
+Q: Can a recurring task have a checklist?
+A: Yes. The checklist comes back with each new copy of the task.
+
+Q: Is this free?
+A: Daily, weekly and monthly repeats are free during early access.
+
+## A team calendar that shows deadlines and the work behind them
+URL: https://agram.work/solutions/team-calendar-app.html
+
+A team calendar should answer one question quickly: what is due, and when? In Agram the calendar is a view of your tasks, so every date on it is linked to an owner and the work to be done.
+
+### What is on the calendar
+- Task deadlines and date ranges for the whole team
+- Filters by person and project
+- Drag a task to a new day to move its deadline
+- Repeating tasks shown where they fall
+
+### Keep using your own calendar
+Each person gets a private calendar link. Add it to Google Calendar, Outlook or Apple Calendar and your Agram deadlines appear next to your meetings.
+
+### Questions
+Q: Can I see Agram in Google Calendar?
+A: Yes. Subscribe to your private Agram calendar link from Google Calendar, Outlook or Apple Calendar.
+
+Q: Is the team calendar free?
+A: Yes, during early access.
+
+## Let your AI assistant work inside your tasks, chats and notes
+URL: https://agram.work/solutions/ai-productivity-app-mcp.html
+
+Most AI features are a chat box bolted onto an app. Agram takes a different approach: it lets the AI assistant you already use connect to your workspace through the Model Context Protocol (MCP), and act as you, within your permissions.
+
+### What your assistant can do
+- Plan your day from what is due and overdue
+- Create, update and assign tasks
+- Summarise a busy chat and pull out decisions
+- Search and write in shared notebooks
+
+### Safe by design
+The assistant signs in as you and can only see what you can see. Every change it makes is recorded in your team’s audit log, and you can disconnect it at any time.
+
+### Works with the tools you have
+Any assistant that supports MCP can connect. You do not need a separate AI subscription from Agram.
+
+### Questions
+Q: What is MCP?
+A: The Model Context Protocol is an open standard that lets AI assistants connect to apps and use them on your behalf.
+
+Q: Which assistants work with Agram?
+A: Any assistant that supports MCP, including Claude, ChatGPT and Cursor.
+
+## Team chat with voice and video calls, next to your tasks
+URL: https://agram.work/solutions/team-chat-with-video-calls.html
+
+Some things are faster to say than to type. Agram lets you start a call from the chat you are already in, so you do not need a separate meeting link for a quick conversation.
+
+### Calls in Agram
+- Voice and video calls from any group or direct chat
+- Up to 8 people on a call
+- A data saver mode for slow or mobile connections
+- Works on Windows, Android and the web
+
+### After the call
+Write the decisions in a shared notebook, or turn them into tasks with owners and deadlines from the same chat. The follow-up happens where the call started.
+
+### Questions
+Q: How many people can join a call?
+A: Up to 8 people.
+
+Q: Do calls cost extra?
+A: No. Calls are part of Agram, which is free during early access.
+
+## A team wiki that sits next to the work it describes
+URL: https://agram.work/solutions/team-wiki-software.html
+
+A team wiki is only useful if people find it when they need it. Agram keeps your knowledge base in the same app as your tasks and chats, so the answer is a search away instead of in a tool nobody opens.
+
+### Notebooks for your knowledge
+- Rich pages for guides, policies and project notes
+- Templates for how-to guides (SOPs), meeting notes, project briefs and more
+- Databases with table, board, list, gallery and calendar views
+- Search across notebooks, tasks and chats together
+
+### Keep it current
+Because notebooks sit next to the work, it is easy to link a guide from a task or a chat, and to update it when a process changes.
+
+### Questions
+Q: Can I build a database in Agram?
+A: Yes. Notebook databases have table, board, list, gallery and calendar views.
+
+Q: Is there a template for SOPs?
+A: Yes. Agram includes a how-to guide template for standard operating procedures.
+
+## See who has too much on before deadlines slip
+URL: https://agram.work/solutions/workload-management-tool.html
+
+Deadlines are usually missed because one person has too much, not because the team is slow. Agram shows each person’s workload so a manager can move work before it piles up.
+
+### What the workload view shows
+- Each person’s available hours for the week, which they or a manager can set
+- The estimated hours of the tasks scheduled for them that week
+- Tasks with no estimate or no date, so nothing hides from the plan
+- Any week ahead, so you can plan before it starts
+
+### Rebalance in a few taps
+Reassign a task from the person who is overloaded to someone with room. They can accept it, and the change is visible to everyone.
+
+### Questions
+Q: Is workload management free?
+A: Yes, during early access.
+
+Q: Does it work for small teams?
+A: Yes. It is designed for teams of a few people up to a few hundred.
+
+## A task app that keeps working when the internet does not
+URL: https://agram.work/solutions/offline-task-management-app.html
+
+Field teams, site staff and anyone on a train know that the internet is not always there. Agram is built to keep working offline, so a weak signal does not stop the work.
+
+### What works offline
+- Reading and updating your tasks
+- Ticking off checklists
+- Changes are sent automatically when you reconnect
+
+### Light on data
+Voice and video calls have a data saver mode for slow connections, and the Android app runs on the phones your team already has.
+
+### Questions
+Q: Does Agram work without internet?
+A: Yes. You can keep working offline and Agram syncs your changes when you are back online.
+
+Q: Which devices support offline use?
+A: Android, Windows and the web app in a modern browser.
+
+## An employee task tracker that shows progress, not just activity
+URL: https://agram.work/solutions/employee-task-tracker.html
+
+Managers need to know whether work is on track without asking every hour. Agram gives each person clear tasks and shows their progress, so check-ins are about problems, not status.
+
+### Track the work, not the person
+- Assign tasks with owners, deadlines and priority
+- See who accepted or declined each task
+- Progress, overdue and blocked work in one view
+- A weekly workload view to spot overload
+- An audit log of changes to tasks
+
+### Fair and transparent
+Agram tracks tasks, not screens or keystrokes. Everyone can see the same information about the work they share, and private chats stay private.
+
+### Questions
+Q: Does Agram monitor employees’ screens?
+A: No. Agram tracks tasks and their progress, not screens, keystrokes or location.
+
+Q: Can staff use it on their phones?
+A: Yes, on Android, Windows and the web.
+
+## A Taskade alternative for teams that want clear owners and deadlines
+URL: https://agram.work/solutions/taskade-alternative.html
+
+Taskade is a flexible workspace built around outlines, projects and AI agents. Some teams love that freedom. Others want a plainer answer to “who is doing what, by when”, with the conversation next to it. Agram is built for the second kind of team.
+
+### Agram may suit you if
+- You want every task to have one owner, a deadline and reminders before it is due
+- You want people to accept or decline work they are given
+- You want team chat with voice and video calls in the same app
+- Some of your team prefer Hindi, Tamil, Bengali or another Indian language
+- You want your AI assistant to work in your tasks through MCP, with your permissions
+
+### Taskade may suit you better if
+- You think in outlines and mind maps
+- You want AI agents to generate and run whole projects for you
+
+### Bring your own AI
+Agram does not ask you to adopt a new AI. Connect Claude, ChatGPT, Cursor or another assistant to Agram’s MCP server and it can read and update your tasks, chats and notebooks as you, and every change appears in the team’s audit log.
+
+### Questions
+Q: Does Agram have AI features?
+A: Agram connects to the AI assistant you already use through its built-in MCP server, so the assistant can plan your day, update tasks and summarise chats with your permissions.
+
+Q: Is Agram free?
+A: Agram is free during early access, with no automatic billing.
+
+## A Flock alternative that keeps tasks, chat and notes together
+URL: https://agram.work/solutions/flock-alternative.html
+
+Flock is a fast, simple team messenger. Many teams that use a messenger also keep a separate task tracker and a separate place for notes. Agram brings the three together so a message can become a task in one tap and the decision lands in a shared notebook.
+
+### Agram may suit you if
+- Requests in chat keep getting lost and you want them to become tasks with owners
+- You want boards, lists and a calendar for your team’s work
+- Your team works in English and Indian languages side by side
+- You want your data hosted in India
+
+### Flock may suit you better if
+- You only need a messenger and already have a task tool you like
+- Your team relies on integrations built specifically for Flock
+
+### Try it on one team first
+Start with the team whose requests most often get lost in chat. If follow-ups improve, bring the rest of the company over. Agram is free during early access.
+
+### Questions
+Q: Can Agram replace a team messenger?
+A: Yes. Agram has team-wide chat, group chats, direct messages, mentions, files, replies and voice and video calls for up to 8 people.
+
+Q: Does Agram work on Android and Windows?
+A: Yes, with apps for Android and Windows, and the web app in any modern browser.
+
+## A simpler Bitrix24 alternative for small teams
+URL: https://agram.work/solutions/bitrix24-alternative.html
+
+Bitrix24 is a large suite: CRM, sales pipelines, websites, contact centre, tasks and chat. That breadth helps companies that use most of it. Small teams that mainly need to hand out work and talk about it often find a smaller app easier to start and keep using.
+
+### Agram may suit you if
+- You mainly need tasks with owners, deadlines and reminders, plus team chat and notes
+- You want new staff to understand the app without training
+- You want alarms for deadlines on Windows and Android
+- You want a clean interface in Hindi, Tamil, Marathi or another language
+
+### Bitrix24 may suit you better if
+- You need a CRM and sales pipeline in the same product
+- You want to build your website and online store in the same suite
+
+### Keep your other tools
+Agram sends signed webhooks and has an API, so a CRM or form tool you already use can create tasks or post updates into a team chat through Zapier, Make or n8n.
+
+### Questions
+Q: Does Agram include a CRM?
+A: No. Agram focuses on tasks, team chat and notes, and connects to other tools through webhooks and its API.
+
+Q: Is Agram free?
+A: Agram is free during early access, with no automatic billing.
+
+## A Zoho Projects alternative with chat and notes in the same app
+URL: https://agram.work/solutions/zoho-projects-alternative.html
+
+Zoho Projects is a capable project tool, and works best alongside the rest of Zoho’s apps. Teams that do not live in Zoho, or that want chat and notes in the same window as their tasks, often look for one app that covers all three.
+
+### Agram may suit you if
+- You want project tasks, team chat and meeting notes in one place
+- You want a board, a list and a calendar of the same tasks
+- Your team includes people on phones with patchy connections
+- You want each person to pick their own interface language
+
+### Zoho Projects may suit you better if
+- Your company runs on Zoho One and wants everything in that suite
+- You need detailed Gantt dependencies and resource planning
+
+### Moving projects over
+Agram can import tasks from a CSV file, so you can bring an active project across and keep the old one for reference.
+
+### Questions
+Q: Can I import tasks into Agram?
+A: Yes. You can import tasks from a CSV file exported from another tool.
+
+Q: Does Agram work offline?
+A: Yes. You can keep working without a connection and Agram syncs when you are back online.
+
+## A Microsoft Planner alternative with chat, notes and deadline alarms
+URL: https://agram.work/solutions/microsoft-planner-alternative.html
+
+Microsoft Planner is a natural choice when everyone already has Microsoft 365. Teams with people outside that setup, or that want tasks, chat and notes in one app on Windows, Android and the web, often prefer something standalone.
+
+### Agram may suit you if
+- Not everyone on your team has a Microsoft 365 account
+- You want reminders that ring like an alarm before a deadline
+- You want people to accept or decline the tasks they are given
+- You want the chat about a task right next to it
+
+### Planner may suit you better if
+- Your company is standardised on Microsoft 365 and Teams
+- You need Microsoft’s admin and compliance controls across every app
+
+### It runs on Windows too
+Agram is on the Microsoft Store for Windows 10 and 11, with alarms and notifications that work like a native app.
+
+### Questions
+Q: Is there an Agram app for Windows?
+A: Yes, Agram is available on the Microsoft Store for Windows 10 and Windows 11.
+
+Q: Is Agram free?
+A: Agram is free during early access, with no automatic billing.
+
+## Outgrowing Google Tasks? A shared task app for the whole team
+URL: https://agram.work/solutions/google-tasks-alternative.html
+
+Google Tasks is a quick personal to-do list next to Gmail and Calendar. It is not designed for handing work to other people and following it up. When a team starts sharing work, it needs owners, status and a place to discuss each task.
+
+### Agram may suit you if
+- You hand tasks to other people and need to see whether they accepted them
+- You want a shared board and calendar for the team
+- You want reminders 4 hours, 1 hour, 30 minutes or 5 minutes before a deadline
+- You want to sign in with your Google account
+
+### Google Tasks may suit you better if
+- You only keep a personal list and want it inside Gmail
+
+### Your calendar still works
+Agram gives you a private calendar link, so your Agram deadlines and events show in Google Calendar next to everything else.
+
+### Questions
+Q: Can I see Agram tasks in Google Calendar?
+A: Yes. Agram gives each person a private calendar feed that Google Calendar, Outlook and Apple Calendar can subscribe to.
+
+Q: Can I sign in with Google?
+A: Yes, on the web you can sign up and sign in with your Google account.
+
+## A Wrike alternative that small teams can set up in minutes
+URL: https://agram.work/solutions/wrike-alternative.html
+
+Wrike offers deep project planning, custom workflows and reporting for large organisations. Smaller teams often need far less: clear owners and deadlines, a board to see progress, and a place to talk about the work.
+
+### Agram may suit you if
+- You want to start this afternoon, without an admin project first
+- You want chat, calls and shared notes in the same app as tasks
+- You want workload views that show who has too much on
+- You want a capable free option while you grow
+
+### Wrike may suit you better if
+- You run portfolios of projects with detailed dependencies
+- You need enterprise reporting across many departments
+
+### Simple, not basic
+Agram has custom task fields, recurring tasks, workflows that run when something changes, an audit log and roles, so it grows with you without asking you to configure everything up front.
+
+### Questions
+Q: Does Agram have custom fields?
+A: Yes. Teams can add their own fields to tasks, such as a client, a cost or a stage.
+
+Q: Is Agram free?
+A: Agram is free during early access, with no automatic billing.
+
+## Using Discord for work? Try chat and calls with tasks built in
+URL: https://agram.work/solutions/discord-for-work-alternative.html
+
+Plenty of small teams and student groups run their work on Discord because the voice channels and chat are excellent. What it does not give you is a way to assign work, set deadlines and see what is done. Agram keeps the chat and calls and adds the work.
+
+### Agram may suit you if
+- You want any message to become a task with an owner and a deadline
+- You want a board of what is in progress, blocked and done
+- You want shared notes for plans and decisions
+- You want a tool that looks professional to clients and new hires
+
+### Discord may suit you better if
+- You run a public community rather than a work team
+- You depend on bots built for Discord servers
+
+### Alerts can follow you
+Tools that post to a Discord-style webhook can post into an Agram chat, so build alerts and monitoring messages arrive where your team talks.
+
+### Questions
+Q: Does Agram have voice and video calls?
+A: Yes. You can start a voice or video call from any chat, for up to 8 people, with a data saver for slow connections.
+
+Q: Is Agram good for student group projects?
+A: Yes. Students use Agram to split group work, set deadlines and keep notes together, free during early access.
+
 ## How to plan a workday when priorities keep changing
 URL: https://agram.work/blog/plan-a-workday-when-priorities-change.html
 
@@ -845,3 +1315,179 @@ Teams invent their own vocabulary: product names, customer codes, internal terms
 
 ### Respect local calendars
 Regional holidays and working weeks differ. Put them in the team calendar so deadlines are planned around them, not discovered too late. Agram lets each team set its working week and holidays, and offers its interface in 22 languages.
+
+## Best productivity apps for teams in 2026: how to choose
+URL: https://agram.work/blog/best-productivity-apps-for-teams.html
+
+Most “best productivity apps” lists name thirty tools and leave you to work out which ones you need. This guide does the opposite. It explains the five jobs a team’s tools have to do, names well-known apps for each, and suggests how to cover all five with as few apps as possible.
+
+### The five jobs your tools have to do
+Whatever you choose, a working team needs somewhere to agree who is doing what by when (tasks), somewhere to talk (chat and calls), somewhere to keep what was decided (notes and documents), somewhere to see time (a calendar) and a way to be reminded before something is late. Every productivity app covers one or more of these jobs.
+
+Problems start when the jobs are split across too many apps. A request is made in chat, tracked in a task tool, explained in a document and scheduled in a calendar, and nobody is sure which one is up to date. Before comparing features, decide how many apps your team will realistically keep open every day. For most small teams the honest answer is two or three.
+
+- Tasks: owners, deadlines, status and priorities
+- Chat and calls: quick questions, decisions and discussion
+- Notes: plans, how-to guides, meeting notes and decisions
+- Calendar: deadlines, events and time to do the work
+- Reminders: a nudge before something is late, not after
+
+### Well-known apps for each job
+For tasks and projects, teams often look at Asana, Trello, monday.com, ClickUp, Jira for software teams and Todoist for individuals. For chat, Slack, Microsoft Teams, Google Chat and, in many Indian teams, WhatsApp groups. For notes and wikis, Notion, Confluence, Google Docs and OneNote. For calendars, Google Calendar and Outlook.
+
+Each of these is strong at its own job. The question is not which one is best in general, but which combination your team will actually use together, and how much copying between them you are willing to do.
+
+### All-in-one or best of breed?
+There are two sensible strategies. The first is best of breed: pick the strongest tool for each job and connect them with integrations. This suits larger teams with someone to set up and maintain those connections. The second is all-in-one: choose one app that covers tasks, chat and notes well enough, and accept that a specialist tool may beat it at one job.
+
+Small teams, agencies, schools and field teams usually do better with all-in-one, because the biggest productivity loss is not a missing feature. It is the time spent looking for where something was said, and the work that falls through the gap between two apps.
+
+### What to check before you choose
+Try any shortlisted app with one real project for a week, not a demo. Watch where requests get lost and whether people open the app without being reminded.
+
+- Can a message become a task with an owner and deadline in one step?
+- Can the person given a task accept or decline it?
+- Do reminders reach people on their phones and computers?
+- Does it work on the devices and connections your team really has?
+- Can each person use it in their own language?
+- Is the price clear, and what happens to your data if you leave?
+
+### Where Agram fits
+Agram is an all-in-one option: tasks with board, list, calendar and timeline views, team chat with voice and video calls, shared notebooks, reminders with alarms and a focus timer, on Windows, Android and the web, in 22 languages. It is free during early access, so it is easy to include in a one-week trial next to whatever you use today. If your team already relies on a specialist tool for one job, our comparison pages say honestly when that tool may suit you better.
+
+## How to improve team productivity without adding pressure
+URL: https://agram.work/blog/how-to-improve-team-productivity.html
+
+Team productivity rarely improves because people work harder. It improves when less work is lost, repeated or waiting on someone. These changes remove that friction without asking anyone to do more hours.
+
+### Give every piece of work one owner
+Work with two owners often has none. When a task is shared, each person assumes the other is on it. Give every task one named owner, even when several people contribute, and let that person ask for help. A clear owner also makes it obvious who to ask about progress.
+
+Ask the owner to accept the task. Acceptance is a small step, but it turns “I sent it” into “they have agreed to do it”, and it gives the owner a chance to say no or ask for a different deadline before the work is late.
+
+### Make priorities visible
+People cannot work on the most important thing if they do not know what it is. Keep a shared list of this week’s priorities and review it in a short weekly meeting. When something new arrives, decide what it replaces instead of adding it on top.
+
+### Reduce handoffs and status questions
+Every time work moves between people or apps, something can be lost. Keep the request, the discussion and the task in one place, so the next person sees the full context. When status is visible on a shared board, fewer people need to ask “where are we on this?” and fewer meetings are needed to find out.
+
+### Protect time for focused work
+Constant messages break concentration. Agree on response expectations, such as answering chat within a few hours unless something is marked urgent. Encourage people to block focus time and to work in short, timed sessions on one task, with real breaks in between.
+
+- Agree which channels are for urgent issues
+- Turn off notifications during focus blocks
+- Batch replies to non-urgent messages
+- Use a timer to start on the hardest task first
+
+### Watch workload, not activity
+Busy is not the same as productive. Look at who has too much scheduled for the week and move work before deadlines slip. Celebrate finished work rather than long hours, and remove recurring tasks that no longer matter.
+
+Agram helps with each of these steps: tasks with one owner who can accept or decline, a shared board and calendar, chat next to the work, a focus timer and a weekly workload view. The habits matter more than the tool, so start with the one change your team needs most.
+
+## Kanban boards for beginners: a practical guide for teams
+URL: https://agram.work/blog/kanban-board-guide.html
+
+A kanban board shows work as cards moving across columns from “to do” to “done”. It is one of the simplest ways to see what a team is working on. This guide explains how to set one up so it stays useful after the first week.
+
+### What a kanban board is
+Kanban started in manufacturing as a way to signal when more work could be started. For office teams, it means a board with columns that represent stages of work. Each task is a card. As work progresses, the card moves right. Anyone can look at the board and see what is waiting, what is in progress and what is finished.
+
+### Start with three or four columns
+Resist the urge to model every step. Start with To do, In progress and Done. Add a column such as Review or Waiting only when work regularly gets stuck at that stage. A board with too many columns becomes a form to fill in rather than a picture of the work.
+
+- To do: agreed work that has not started
+- In progress: work someone is actively doing
+- Review or waiting: work blocked on someone else
+- Done: finished and accepted
+
+### Limit work in progress
+The most useful kanban rule is a limit on how many cards can be in progress at once, for each person or for the team. When the limit is reached, finish something before starting something new. This feels slower at first, but work moves through the board faster because it is not half-done in many places.
+
+### Every card needs an owner and a date
+A card without an owner tends to sit still. Give each card one owner and, where it matters, a due date. Keep the details, files and discussion on the card itself, so nobody has to search chat to understand it.
+
+### Review the board once a week
+Spend fifteen minutes each week looking at the board together. Look for cards that have not moved, cards in Waiting and anything overdue. Decide what to finish, what to drop and what to start next. Clear out the Done column so the board stays easy to read.
+
+In Agram, the board is one view of your team’s tasks, so you can switch to a list, calendar or timeline without copying anything. Cards have owners who accept the work, deadlines with reminders, and their own comments.
+
+## The Pomodoro technique: how to use it at work
+URL: https://agram.work/blog/pomodoro-technique-guide.html
+
+The Pomodoro technique is a way to work in short, focused sessions with planned breaks. It was developed by Francesco Cirillo in the late 1980s and named after a tomato-shaped kitchen timer. It is simple enough to start today.
+
+### How it works
+Pick one task. Set a timer for 25 minutes and work only on that task until it rings. Take a 5-minute break. After four sessions, take a longer break of 15 to 30 minutes. That is the whole method.
+
+- Choose one task
+- Work for 25 minutes without switching
+- Take a 5-minute break
+- After four sessions, take a longer break
+
+### Plan your sessions
+At the start of the day, look at your tasks and estimate how many sessions each needs. A task that needs more than four or five sessions is probably several tasks. Breaking it down makes it easier to start and gives you a clear stopping point.
+
+### Make breaks real breaks
+A break spent reading messages is not a break. Stand up, get water, look out of a window or stretch. The point of the break is to come back to the next session rested, so the quality of your attention stays high through the day.
+
+### Handle interruptions
+When something comes up during a session, write it down and return to your task. If it really cannot wait, stop the session and start a new one afterwards rather than pretending the interrupted one counted. Over time, noticing how often you are interrupted helps you protect your focus time.
+
+### Adjust it to your work
+Twenty-five minutes is a starting point, not a rule. Some deep work suits 45 or 50 minutes; some admin suits 15. Keep the idea of a fixed session with a planned break, and change the length to fit the task.
+
+Agram’s focus mode starts a session from the task you choose, with 25 minutes as the default or a length you pick, suggests a 5-minute break when the timer ends and can play lofi music while you work. The time can be recorded on the task.
+
+## The Eisenhower matrix: how to prioritise tasks at work
+URL: https://agram.work/blog/eisenhower-matrix-guide.html
+
+The Eisenhower matrix sorts tasks by two questions: is it urgent, and is it important? The answers put each task in one of four boxes, and each box has a clear action. It is a quick way to decide what to do first when everything feels pressing.
+
+### The four boxes
+Urgent means it needs attention soon. Important means it contributes to your goals or your team’s. The two are often confused, which is why the matrix helps.
+
+- Urgent and important: do it now
+- Important but not urgent: schedule it
+- Urgent but not important: delegate it
+- Neither: drop it or leave it for later
+
+### Schedule the important work first
+The second box, important but not urgent, is where planning, training, improvements and relationships live. It is the box most people neglect because nothing forces it. Put these tasks on the calendar with a real date, or they will be pushed aside by whatever is loudest.
+
+### Delegate with a clear handoff
+Urgent but less important tasks are often good to hand to someone else. Delegation only saves time if the handoff is clear: what done looks like, the deadline and who to ask. Give the task one owner and let them accept it or ask questions before they start.
+
+### Be honest about what to drop
+Some tasks stay on lists for months because nobody wants to admit they no longer matter. Use the fourth box to clear them out. If something turns out to matter after all, it will come back.
+
+### Make it a weekly habit
+Once a week, go through your open tasks and place each one in a box. It takes ten minutes and makes the next week clearer. Teams can do the same with shared work in a short planning meeting.
+
+In Agram you can use priority and due dates to mirror the matrix, assign tasks with a clear owner and deadline, and see scheduled work on the team calendar.
+
+## Time blocking: how to plan your week around your tasks
+URL: https://agram.work/blog/time-blocking-guide.html
+
+Time blocking means giving your important tasks a specific slot on the calendar, instead of fitting them around meetings. It turns a to-do list into a plan you can actually follow.
+
+### Start from your task list
+List what you need to finish this week, with deadlines. Estimate how long each task will take, and be generous: most work takes longer than we expect. Mark the two or three tasks that matter most.
+
+### Block the most important work first
+Put your most important tasks on the calendar first, at the times you concentrate best. For many people that is the morning. Then add meetings and smaller tasks around them. Treat a focus block like a meeting with yourself that you do not move without a good reason.
+
+### Leave buffers
+A calendar planned to the minute breaks the first time something runs over. Leave gaps between blocks, and keep an open block each day for messages, reviews and the unexpected. Group small tasks, such as replies and approvals, into one block instead of scattering them.
+
+- Leave 10 to 15 minutes between blocks
+- Keep one open block each day
+- Batch small tasks together
+- Put recurring work in the same slot each week
+
+### Review and adjust
+At the end of the week, compare what you planned with what happened. Which tasks took longer? Which blocks were interrupted? Use what you learn to plan the next week more realistically.
+
+### Time blocking in a team
+Time blocking works best when your team can see your deadlines and respects focus time. Share deadlines on a team calendar, agree when people are expected to answer chat, and avoid booking meetings into others’ focus blocks.
+
+Agram shows task deadlines on a team calendar and lets each person subscribe to their own deadlines from Google Calendar, Outlook or Apple Calendar, so your blocks and your tasks sit side by side.

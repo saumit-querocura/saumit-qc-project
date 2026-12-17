@@ -665,4 +665,514 @@ export const solutions = [
       ['Is Agram free?', 'Agram is free during early access, with no automatic billing.'],
     ],
   },
+  {
+    slug: 'kanban-board-app',
+    title: 'Kanban board app for teams, free to start',
+    h1: 'A kanban board app where every card has an owner and a deadline',
+    description: 'See your team’s work on a kanban board, then switch to a list, calendar or timeline of the same tasks. Owners, deadlines, reminders and chat built in.',
+    kicker: 'Feature', updated: '2026-12-17',
+    intro: 'A kanban board shows at a glance what is waiting, what is in progress and what is done. Agram’s board is one view of your team’s tasks, so the card you drag is the same task with its owner, deadline, checklist and conversation.',
+    sections: [
+      { heading: 'What the board gives you', list: [
+        'Columns by status, so you can drag a card from To do to Done',
+        'Owner, due date, priority and progress on every card',
+        'Overdue, at risk and blocked work that stands out',
+        'The same tasks as a list, a calendar or a timeline, one tap away',
+        'Filters by project, person and priority',
+      ] },
+      { heading: 'A board that stays honest', paragraphs: [
+        'Boards go stale when cards have no owner. In Agram, the person a task is given to accepts it or declines it with a reason, so every card on the board is work someone has actually taken on.',
+      ] },
+      { heading: 'Talk about the card on the card', paragraphs: [
+        'Each task has its own comments and attachments, and any chat message can become a task. The discussion and the work stay together instead of being split across two apps.',
+      ] },
+    ],
+    faqs: [
+      ['Is Agram a free kanban board?', 'Yes. Agram is free during early access, with no automatic billing and no limit on boards or cards.'],
+      ['Can I use the board on my phone?', 'Yes. The board works on Android, Windows and in any modern browser.'],
+    ],
+  },
+  {
+    slug: 'to-do-list-app-for-teams',
+    title: 'Shared to-do list app for teams',
+    h1: 'A shared to-do list your whole team can see and trust',
+    description: 'A to-do list for teams: give each item an owner and a deadline, get reminders before it is due, and see what everyone is doing today in My Day.',
+    kicker: 'Feature', updated: '2026-12-17',
+    intro: 'A personal to-do list works until other people are involved. Then you need to know who has which item, whether they agreed to it and when it will be done. Agram turns the to-do list into something a team can share.',
+    sections: [
+      { heading: 'From personal list to team list', list: [
+        'A personal space for your own to-dos, and team spaces for shared work',
+        'Quick add that understands “call supplier tomorrow 4pm”',
+        'Owners, due dates and priorities on every item',
+        'Daily, weekly and monthly repeating to-dos',
+        'Checklists inside a to-do for the smaller steps',
+      ] },
+      { heading: 'Start each day with My Day', paragraphs: [
+        'My Day gathers what is due for you today across every team you belong to, so you do not have to check several lists. Finish an item and it leaves the list.',
+      ] },
+      { heading: 'Reminders that get noticed', paragraphs: [
+        'Choose reminders 4 hours, 1 hour, 30 minutes or 5 minutes before a deadline. On Windows and Android an alarm can ring until you respond.',
+      ] },
+    ],
+    faqs: [
+      ['Can I keep private to-dos?', 'Yes. Your personal space is only yours, and team tasks live in the team’s space.'],
+      ['Does it work offline?', 'Yes. You can add and tick off to-dos without a connection, and Agram syncs when you are back online.'],
+    ],
+  },
+  {
+    slug: 'focus-timer-pomodoro-app',
+    title: 'Focus timer app with tasks and lofi music',
+    h1: 'A focus timer that starts from the task you need to finish',
+    description: 'Start a 25-minute focus session from any task, take a 5-minute break when it ends, and play lofi music while you work. Built into Agram’s task app.',
+    kicker: 'Feature', updated: '2026-12-17',
+    intro: 'The Pomodoro technique is simple: work on one thing for 25 minutes, then take a short break. Agram builds it into your tasks, so you choose what to work on and start the timer in the same place.',
+    sections: [
+      { heading: 'How focus mode works', list: [
+        'Open a task and start focus mode',
+        'Work for 25 minutes, or a length you choose',
+        'When the timer ends, Agram suggests a 5-minute break',
+        'Play lofi music in the background if it helps you concentrate',
+        'Time spent can be recorded on the task',
+      ] },
+      { heading: 'Why a timer tied to tasks helps', paragraphs: [
+        'Standalone timers make it easy to start a session without deciding what it is for. Starting from a task means you begin with one clear goal, and the time you put in is counted against that work.',
+      ] },
+      { heading: 'Learn the method', paragraphs: [
+        'Our guide to the Pomodoro technique explains how to plan sessions, what to do in breaks and how to handle interruptions.',
+      ] },
+    ],
+    faqs: [
+      ['Is there a free Pomodoro timer in Agram?', 'Yes. Focus mode is part of Agram, which is free during early access.'],
+      ['Can I change the session length?', 'Yes. 25 minutes is the default, and you can choose another length.'],
+    ],
+  },
+  {
+    slug: 'time-tracking-for-tasks',
+    title: 'Time tracking for tasks, built into your to-dos',
+    h1: 'Track time on the task itself, not in another app',
+    description: 'Record time against each task as you work, including focus sessions, so your team sees where the hours went without a separate timesheet app.',
+    kicker: 'Feature', updated: '2026-12-17',
+    intro: 'Time tracking is most accurate when it happens where the work is. In Agram you log time on the task you are working on, so there is no second app to open and no list of tasks to keep in sync.',
+    sections: [
+      { heading: 'What you can do', list: [
+        'Record time on any task',
+        'Count focus mode sessions towards the task',
+        'See time alongside status, owner and deadline',
+        'Export task data to CSV for invoices or reports',
+      ] },
+      { heading: 'Useful for agencies and freelancers', paragraphs: [
+        'If you bill by the hour, time recorded on client tasks gives you a clear record to build an invoice from. If you do not bill, it still shows which work takes longer than planned.',
+      ] },
+    ],
+    faqs: [
+      ['Does Agram have a timesheet?', 'Agram records time against tasks rather than in a separate timesheet, so the time and the work stay together.'],
+      ['Is time tracking free?', 'Yes, it is included in team workspaces during early access.'],
+    ],
+  },
+  {
+    slug: 'recurring-tasks-app',
+    title: 'Recurring tasks app for daily and weekly work',
+    h1: 'Recurring tasks that come back on time, every time',
+    description: 'Set tasks to repeat daily, weekly or monthly, with an owner and a reminder each time. Agram creates the next one when the last is done.',
+    kicker: 'Feature', updated: '2026-12-17',
+    intro: 'Every team has work that repeats: the Monday report, the monthly invoice run, the daily stock check. Agram lets you set it up once, so nobody has to remember to create it again.',
+    sections: [
+      { heading: 'Set it once', list: [
+        'Repeat tasks every day, every week or every month',
+        'Keep the same owner, checklist and priority each time',
+        'Get a reminder before each one is due',
+        'See upcoming repeats on the calendar',
+      ] },
+      { heading: 'Good uses for recurring tasks', list: [
+        'Weekly team updates and reports',
+        'Monthly billing, payroll checks and reconciliations',
+        'Daily opening and closing checklists',
+        'Regular maintenance and inspections',
+      ] },
+    ],
+    faqs: [
+      ['Can a recurring task have a checklist?', 'Yes. The checklist comes back with each new copy of the task.'],
+      ['Is this free?', 'Daily, weekly and monthly repeats are free during early access.'],
+    ],
+  },
+  {
+    slug: 'team-calendar-app',
+    title: 'Team calendar app for deadlines and events',
+    h1: 'A team calendar that shows deadlines and the work behind them',
+    description: 'See every task deadline and event on a shared team calendar, and subscribe from Google Calendar, Outlook or Apple Calendar with a private link.',
+    kicker: 'Feature', updated: '2026-12-17',
+    intro: 'A team calendar should answer one question quickly: what is due, and when? In Agram the calendar is a view of your tasks, so every date on it is linked to an owner and the work to be done.',
+    sections: [
+      { heading: 'What is on the calendar', list: [
+        'Task deadlines and date ranges for the whole team',
+        'Filters by person and project',
+        'Drag a task to a new day to move its deadline',
+        'Repeating tasks shown where they fall',
+      ] },
+      { heading: 'Keep using your own calendar', paragraphs: [
+        'Each person gets a private calendar link. Add it to Google Calendar, Outlook or Apple Calendar and your Agram deadlines appear next to your meetings.',
+      ] },
+    ],
+    faqs: [
+      ['Can I see Agram in Google Calendar?', 'Yes. Subscribe to your private Agram calendar link from Google Calendar, Outlook or Apple Calendar.'],
+      ['Is the team calendar free?', 'Yes, during early access.'],
+    ],
+  },
+  {
+    slug: 'ai-productivity-app-mcp',
+    title: 'AI productivity app that works with your assistant',
+    h1: 'Let your AI assistant work inside your tasks, chats and notes',
+    description: 'Agram has a built-in MCP server, so Claude, ChatGPT, Cursor and other assistants can read and update your tasks, chats and notes with your permissions.',
+    kicker: 'Feature', updated: '2026-12-17',
+    intro: 'Most AI features are a chat box bolted onto an app. Agram takes a different approach: it lets the AI assistant you already use connect to your workspace through the Model Context Protocol (MCP), and act as you, within your permissions.',
+    sections: [
+      { heading: 'What your assistant can do', list: [
+        'Plan your day from what is due and overdue',
+        'Create, update and assign tasks',
+        'Summarise a busy chat and pull out decisions',
+        'Search and write in shared notebooks',
+      ] },
+      { heading: 'Safe by design', paragraphs: [
+        'The assistant signs in as you and can only see what you can see. Every change it makes is recorded in your team’s audit log, and you can disconnect it at any time.',
+      ] },
+      { heading: 'Works with the tools you have', paragraphs: [
+        'Any assistant that supports MCP can connect. You do not need a separate AI subscription from Agram.',
+      ] },
+    ],
+    faqs: [
+      ['What is MCP?', 'The Model Context Protocol is an open standard that lets AI assistants connect to apps and use them on your behalf.'],
+      ['Which assistants work with Agram?', 'Any assistant that supports MCP, including Claude, ChatGPT and Cursor.'],
+    ],
+  },
+  {
+    slug: 'team-chat-with-video-calls',
+    title: 'Team chat with voice and video calls',
+    h1: 'Team chat with voice and video calls, next to your tasks',
+    description: 'Start a voice or video call from any Agram chat for up to 8 people, with a data saver for slow connections. Chat, tasks and notes stay one tap away.',
+    kicker: 'Feature', updated: '2026-12-17',
+    intro: 'Some things are faster to say than to type. Agram lets you start a call from the chat you are already in, so you do not need a separate meeting link for a quick conversation.',
+    sections: [
+      { heading: 'Calls in Agram', list: [
+        'Voice and video calls from any group or direct chat',
+        'Up to 8 people on a call',
+        'A data saver mode for slow or mobile connections',
+        'Works on Windows, Android and the web',
+      ] },
+      { heading: 'After the call', paragraphs: [
+        'Write the decisions in a shared notebook, or turn them into tasks with owners and deadlines from the same chat. The follow-up happens where the call started.',
+      ] },
+    ],
+    faqs: [
+      ['How many people can join a call?', 'Up to 8 people.'],
+      ['Do calls cost extra?', 'No. Calls are part of Agram, which is free during early access.'],
+    ],
+  },
+  {
+    slug: 'team-wiki-software',
+    title: 'Team wiki and knowledge base software',
+    h1: 'A team wiki that sits next to the work it describes',
+    description: 'Write how-to guides, policies and project notes in shared notebooks, organise them in databases, and link them to the tasks and chats they belong to.',
+    kicker: 'Feature', updated: '2026-12-17',
+    intro: 'A team wiki is only useful if people find it when they need it. Agram keeps your knowledge base in the same app as your tasks and chats, so the answer is a search away instead of in a tool nobody opens.',
+    sections: [
+      { heading: 'Notebooks for your knowledge', list: [
+        'Rich pages for guides, policies and project notes',
+        'Templates for how-to guides (SOPs), meeting notes, project briefs and more',
+        'Databases with table, board, list, gallery and calendar views',
+        'Search across notebooks, tasks and chats together',
+      ] },
+      { heading: 'Keep it current', paragraphs: [
+        'Because notebooks sit next to the work, it is easy to link a guide from a task or a chat, and to update it when a process changes.',
+      ] },
+    ],
+    faqs: [
+      ['Can I build a database in Agram?', 'Yes. Notebook databases have table, board, list, gallery and calendar views.'],
+      ['Is there a template for SOPs?', 'Yes. Agram includes a how-to guide template for standard operating procedures.'],
+    ],
+  },
+  {
+    slug: 'workload-management-tool',
+    title: 'Workload management tool for small teams',
+    h1: 'See who has too much on before deadlines slip',
+    description: 'Agram’s workload view compares each person’s estimated task hours with their available hours for the week, so you can spot overload before deadlines slip.',
+    kicker: 'Feature', updated: '2026-12-17',
+    intro: 'Deadlines are usually missed because one person has too much, not because the team is slow. Agram shows each person’s workload so a manager can move work before it piles up.',
+    sections: [
+      { heading: 'What the workload view shows', list: [
+        'Each person’s available hours for the week, which they or a manager can set',
+        'The estimated hours of the tasks scheduled for them that week',
+        'Tasks with no estimate or no date, so nothing hides from the plan',
+        'Any week ahead, so you can plan before it starts',
+      ] },
+      { heading: 'Rebalance in a few taps', paragraphs: [
+        'Reassign a task from the person who is overloaded to someone with room. They can accept it, and the change is visible to everyone.',
+      ] },
+    ],
+    faqs: [
+      ['Is workload management free?', 'Yes, during early access.'],
+      ['Does it work for small teams?', 'Yes. It is designed for teams of a few people up to a few hundred.'],
+    ],
+  },
+  {
+    slug: 'offline-task-management-app',
+    title: 'Offline task management app that syncs later',
+    h1: 'A task app that keeps working when the internet does not',
+    description: 'Agram keeps a copy of your tasks, chats and notes on your device. Work offline on a site, in transit or with patchy signal, and it syncs when you reconnect.',
+    kicker: 'Feature', updated: '2026-12-17',
+    intro: 'Field teams, site staff and anyone on a train know that the internet is not always there. Agram is built to keep working offline, so a weak signal does not stop the work.',
+    sections: [
+      { heading: 'What works offline', list: [
+        'Reading and updating your tasks',
+        'Ticking off checklists',
+        'Changes are sent automatically when you reconnect',
+      ] },
+      { heading: 'Light on data', paragraphs: [
+        'Voice and video calls have a data saver mode for slow connections, and the Android app runs on the phones your team already has.',
+      ] },
+    ],
+    faqs: [
+      ['Does Agram work without internet?', 'Yes. You can keep working offline and Agram syncs your changes when you are back online.'],
+      ['Which devices support offline use?', 'Android, Windows and the web app in a modern browser.'],
+    ],
+  },
+  {
+    slug: 'employee-task-tracker',
+    title: 'Employee task tracker for managers',
+    h1: 'An employee task tracker that shows progress, not just activity',
+    description: 'Give staff clear tasks with deadlines, see who accepted them, track progress and overdue work, and get updates without chasing people in chat.',
+    kicker: 'Feature', updated: '2026-12-17',
+    intro: 'Managers need to know whether work is on track without asking every hour. Agram gives each person clear tasks and shows their progress, so check-ins are about problems, not status.',
+    sections: [
+      { heading: 'Track the work, not the person', list: [
+        'Assign tasks with owners, deadlines and priority',
+        'See who accepted or declined each task',
+        'Progress, overdue and blocked work in one view',
+        'A weekly workload view to spot overload',
+        'An audit log of changes to tasks',
+      ] },
+      { heading: 'Fair and transparent', paragraphs: [
+        'Agram tracks tasks, not screens or keystrokes. Everyone can see the same information about the work they share, and private chats stay private.',
+      ] },
+    ],
+    faqs: [
+      ['Does Agram monitor employees’ screens?', 'No. Agram tracks tasks and their progress, not screens, keystrokes or location.'],
+      ['Can staff use it on their phones?', 'Yes, on Android, Windows and the web.'],
+    ],
+  },
+  {
+    slug: 'taskade-alternative',
+    title: 'Taskade alternative with team chat and alarms',
+    h1: 'A Taskade alternative for teams that want clear owners and deadlines',
+    description: 'Taskade mixes outlines, tasks and AI agents. Agram keeps it simpler: tasks with owners, deadlines and alarms, team chat, notes and calls, in 22 languages.',
+    kicker: 'Comparison', updated: '2026-12-17',
+    intro: 'Taskade is a flexible workspace built around outlines, projects and AI agents. Some teams love that freedom. Others want a plainer answer to “who is doing what, by when”, with the conversation next to it. Agram is built for the second kind of team.',
+    sections: [
+      { heading: 'Agram may suit you if', list: [
+        'You want every task to have one owner, a deadline and reminders before it is due',
+        'You want people to accept or decline work they are given',
+        'You want team chat with voice and video calls in the same app',
+        'Some of your team prefer Hindi, Tamil, Bengali or another Indian language',
+        'You want your AI assistant to work in your tasks through MCP, with your permissions',
+      ] },
+      { heading: 'Taskade may suit you better if', list: [
+        'You think in outlines and mind maps',
+        'You want AI agents to generate and run whole projects for you',
+      ] },
+      { heading: 'Bring your own AI', paragraphs: [
+        'Agram does not ask you to adopt a new AI. Connect Claude, ChatGPT, Cursor or another assistant to Agram’s MCP server and it can read and update your tasks, chats and notebooks as you, and every change appears in the team’s audit log.',
+      ] },
+    ],
+    faqs: [
+      ['Does Agram have AI features?', 'Agram connects to the AI assistant you already use through its built-in MCP server, so the assistant can plan your day, update tasks and summarise chats with your permissions.'],
+      ['Is Agram free?', 'Agram is free during early access, with no automatic billing.'],
+    ],
+  },
+  {
+    slug: 'flock-alternative',
+    title: 'Flock alternative with tasks and notes built in',
+    h1: 'A Flock alternative that keeps tasks, chat and notes together',
+    description: 'Flock is a focused team messenger. Agram pairs team chat and calls with tasks that have owners and deadlines, shared notebooks and 22 interface languages.',
+    kicker: 'Comparison', updated: '2026-12-17',
+    intro: 'Flock is a fast, simple team messenger. Many teams that use a messenger also keep a separate task tracker and a separate place for notes. Agram brings the three together so a message can become a task in one tap and the decision lands in a shared notebook.',
+    sections: [
+      { heading: 'Agram may suit you if', list: [
+        'Requests in chat keep getting lost and you want them to become tasks with owners',
+        'You want boards, lists and a calendar for your team’s work',
+        'Your team works in English and Indian languages side by side',
+        'You want your data hosted in India',
+      ] },
+      { heading: 'Flock may suit you better if', list: [
+        'You only need a messenger and already have a task tool you like',
+        'Your team relies on integrations built specifically for Flock',
+      ] },
+      { heading: 'Try it on one team first', paragraphs: [
+        'Start with the team whose requests most often get lost in chat. If follow-ups improve, bring the rest of the company over. Agram is free during early access.',
+      ] },
+    ],
+    faqs: [
+      ['Can Agram replace a team messenger?', 'Yes. Agram has team-wide chat, group chats, direct messages, mentions, files, replies and voice and video calls for up to 8 people.'],
+      ['Does Agram work on Android and Windows?', 'Yes, with apps for Android and Windows, and the web app in any modern browser.'],
+    ],
+  },
+  {
+    slug: 'bitrix24-alternative',
+    title: 'Bitrix24 alternative that is simpler to start',
+    h1: 'A simpler Bitrix24 alternative for small teams',
+    description: 'Bitrix24 bundles CRM, sites and much more. If your team mainly needs tasks, team chat, notes and reminders that work on day one, Agram is a lighter choice.',
+    kicker: 'Comparison', updated: '2026-12-17',
+    intro: 'Bitrix24 is a large suite: CRM, sales pipelines, websites, contact centre, tasks and chat. That breadth helps companies that use most of it. Small teams that mainly need to hand out work and talk about it often find a smaller app easier to start and keep using.',
+    sections: [
+      { heading: 'Agram may suit you if', list: [
+        'You mainly need tasks with owners, deadlines and reminders, plus team chat and notes',
+        'You want new staff to understand the app without training',
+        'You want alarms for deadlines on Windows and Android',
+        'You want a clean interface in Hindi, Tamil, Marathi or another language',
+      ] },
+      { heading: 'Bitrix24 may suit you better if', list: [
+        'You need a CRM and sales pipeline in the same product',
+        'You want to build your website and online store in the same suite',
+      ] },
+      { heading: 'Keep your other tools', paragraphs: [
+        'Agram sends signed webhooks and has an API, so a CRM or form tool you already use can create tasks or post updates into a team chat through Zapier, Make or n8n.',
+      ] },
+    ],
+    faqs: [
+      ['Does Agram include a CRM?', 'No. Agram focuses on tasks, team chat and notes, and connects to other tools through webhooks and its API.'],
+      ['Is Agram free?', 'Agram is free during early access, with no automatic billing.'],
+    ],
+  },
+  {
+    slug: 'zoho-projects-alternative',
+    title: 'Zoho Projects alternative with team chat built in',
+    h1: 'A Zoho Projects alternative with chat and notes in the same app',
+    description: 'Zoho Projects fits teams inside Zoho. Agram puts project tasks, boards, a calendar, team chat with calls and shared notes in one app, free during early access.',
+    kicker: 'Comparison', updated: '2026-12-17',
+    intro: 'Zoho Projects is a capable project tool, and works best alongside the rest of Zoho’s apps. Teams that do not live in Zoho, or that want chat and notes in the same window as their tasks, often look for one app that covers all three.',
+    sections: [
+      { heading: 'Agram may suit you if', list: [
+        'You want project tasks, team chat and meeting notes in one place',
+        'You want a board, a list and a calendar of the same tasks',
+        'Your team includes people on phones with patchy connections',
+        'You want each person to pick their own interface language',
+      ] },
+      { heading: 'Zoho Projects may suit you better if', list: [
+        'Your company runs on Zoho One and wants everything in that suite',
+        'You need detailed Gantt dependencies and resource planning',
+      ] },
+      { heading: 'Moving projects over', paragraphs: [
+        'Agram can import tasks from a CSV file, so you can bring an active project across and keep the old one for reference.',
+      ] },
+    ],
+    faqs: [
+      ['Can I import tasks into Agram?', 'Yes. You can import tasks from a CSV file exported from another tool.'],
+      ['Does Agram work offline?', 'Yes. You can keep working without a connection and Agram syncs when you are back online.'],
+    ],
+  },
+  {
+    slug: 'microsoft-planner-alternative',
+    title: 'Microsoft Planner alternative with chat and alarms',
+    h1: 'A Microsoft Planner alternative with chat, notes and deadline alarms',
+    description: 'Planner works inside Microsoft 365. Agram gives any team boards, owners, deadlines, reminders with alarms, chat and notes, without a Microsoft 365 account.',
+    kicker: 'Comparison', updated: '2026-12-17',
+    intro: 'Microsoft Planner is a natural choice when everyone already has Microsoft 365. Teams with people outside that setup, or that want tasks, chat and notes in one app on Windows, Android and the web, often prefer something standalone.',
+    sections: [
+      { heading: 'Agram may suit you if', list: [
+        'Not everyone on your team has a Microsoft 365 account',
+        'You want reminders that ring like an alarm before a deadline',
+        'You want people to accept or decline the tasks they are given',
+        'You want the chat about a task right next to it',
+      ] },
+      { heading: 'Planner may suit you better if', list: [
+        'Your company is standardised on Microsoft 365 and Teams',
+        'You need Microsoft’s admin and compliance controls across every app',
+      ] },
+      { heading: 'It runs on Windows too', paragraphs: [
+        'Agram is on the Microsoft Store for Windows 10 and 11, with alarms and notifications that work like a native app.',
+      ] },
+    ],
+    faqs: [
+      ['Is there an Agram app for Windows?', 'Yes, Agram is available on the Microsoft Store for Windows 10 and Windows 11.'],
+      ['Is Agram free?', 'Agram is free during early access, with no automatic billing.'],
+    ],
+  },
+  {
+    slug: 'google-tasks-alternative',
+    title: 'Google Tasks alternative for teams',
+    h1: 'Outgrowing Google Tasks? A shared task app for the whole team',
+    description: 'Google Tasks is a simple personal list. When your team needs shared tasks with owners, deadlines, reminders, a board, chat and notes, Agram is built for it.',
+    kicker: 'Comparison', updated: '2026-12-17',
+    intro: 'Google Tasks is a quick personal to-do list next to Gmail and Calendar. It is not designed for handing work to other people and following it up. When a team starts sharing work, it needs owners, status and a place to discuss each task.',
+    sections: [
+      { heading: 'Agram may suit you if', list: [
+        'You hand tasks to other people and need to see whether they accepted them',
+        'You want a shared board and calendar for the team',
+        'You want reminders 4 hours, 1 hour, 30 minutes or 5 minutes before a deadline',
+        'You want to sign in with your Google account',
+      ] },
+      { heading: 'Google Tasks may suit you better if', list: [
+        'You only keep a personal list and want it inside Gmail',
+      ] },
+      { heading: 'Your calendar still works', paragraphs: [
+        'Agram gives you a private calendar link, so your Agram deadlines and events show in Google Calendar next to everything else.',
+      ] },
+    ],
+    faqs: [
+      ['Can I see Agram tasks in Google Calendar?', 'Yes. Agram gives each person a private calendar feed that Google Calendar, Outlook and Apple Calendar can subscribe to.'],
+      ['Can I sign in with Google?', 'Yes, on the web you can sign up and sign in with your Google account.'],
+    ],
+  },
+  {
+    slug: 'wrike-alternative',
+    title: 'Wrike alternative for small and growing teams',
+    h1: 'A Wrike alternative that small teams can set up in minutes',
+    description: 'Wrike is built for large organisations with complex workflows. Agram gives small teams tasks, boards, a calendar, chat and notes that work on day one.',
+    kicker: 'Comparison', updated: '2026-12-17',
+    intro: 'Wrike offers deep project planning, custom workflows and reporting for large organisations. Smaller teams often need far less: clear owners and deadlines, a board to see progress, and a place to talk about the work.',
+    sections: [
+      { heading: 'Agram may suit you if', list: [
+        'You want to start this afternoon, without an admin project first',
+        'You want chat, calls and shared notes in the same app as tasks',
+        'You want workload views that show who has too much on',
+        'You want a capable free option while you grow',
+      ] },
+      { heading: 'Wrike may suit you better if', list: [
+        'You run portfolios of projects with detailed dependencies',
+        'You need enterprise reporting across many departments',
+      ] },
+      { heading: 'Simple, not basic', paragraphs: [
+        'Agram has custom task fields, recurring tasks, workflows that run when something changes, an audit log and roles, so it grows with you without asking you to configure everything up front.',
+      ] },
+    ],
+    faqs: [
+      ['Does Agram have custom fields?', 'Yes. Teams can add their own fields to tasks, such as a client, a cost or a stage.'],
+      ['Is Agram free?', 'Agram is free during early access, with no automatic billing.'],
+    ],
+  },
+  {
+    slug: 'discord-for-work-alternative',
+    title: 'Discord for work alternative with tasks',
+    h1: 'Using Discord for work? Try chat and calls with tasks built in',
+    description: 'Discord is great for communities. For work, Agram adds tasks with owners and deadlines, shared notes and reminders to team chat and voice and video calls.',
+    kicker: 'Comparison', updated: '2026-12-17',
+    intro: 'Plenty of small teams and student groups run their work on Discord because the voice channels and chat are excellent. What it does not give you is a way to assign work, set deadlines and see what is done. Agram keeps the chat and calls and adds the work.',
+    sections: [
+      { heading: 'Agram may suit you if', list: [
+        'You want any message to become a task with an owner and a deadline',
+        'You want a board of what is in progress, blocked and done',
+        'You want shared notes for plans and decisions',
+        'You want a tool that looks professional to clients and new hires',
+      ] },
+      { heading: 'Discord may suit you better if', list: [
+        'You run a public community rather than a work team',
+        'You depend on bots built for Discord servers',
+      ] },
+      { heading: 'Alerts can follow you', paragraphs: [
+        'Tools that post to a Discord-style webhook can post into an Agram chat, so build alerts and monitoring messages arrive where your team talks.',
+      ] },
+    ],
+    faqs: [
+      ['Does Agram have voice and video calls?', 'Yes. You can start a voice or video call from any chat, for up to 8 people, with a data saver for slow connections.'],
+      ['Is Agram good for student group projects?', 'Yes. Students use Agram to split group work, set deadlines and keep notes together, free during early access.'],
+    ],
+  },
 ];
