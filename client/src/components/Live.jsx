@@ -5,6 +5,7 @@ import { connectPreview } from './preview.mjs'
 import { createPortal } from 'react-dom'
 import { pencil } from './ink.mjs'
 import { slideReader } from './slideReader.mjs'
+import { screenLocator } from './screenRegion.mjs'
 import './Live.css'
 import React, { useRef, useState, useEffect } from 'react'
 import { api, getToken, getServerUrl, getTeamId } from '../api.js'
@@ -558,11 +559,13 @@ export default function Live({ ed, onChange, pageId, userId }) {
           }
         }
       }
+      // A shared screen or tab shows more than the lecture. Read only where it plays.
       const stopReader = slideReader(
         screen,
         acceptText,
         () => setMessage('Video text unavailable. Use a transcript or readable video source.'),
         vision,
+        screenLocator(),
       )
       run.release = () => {
         stopReader()

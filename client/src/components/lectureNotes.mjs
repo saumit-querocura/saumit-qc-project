@@ -1,6 +1,7 @@
 // Agram Live note layouts. Turns a lecture model (lecture.mjs) into editable
 // notebook content (Tiptap JSON) or a printable HTML study guide.
-import { clock, duration, titleCase } from './lecture.mjs'
+import { clock, duration, titleCase, noted } from './lecture.mjs'
+import { split } from './noteform.mjs'
 import { emphasize, reviewReadings } from './notes.mjs'
 import { topicOf, decorate, themeFor, topicCSS } from './topics.mjs'
 import { composition } from './adaptive.mjs'
@@ -67,6 +68,34 @@ function time(model, seconds, label = clock(seconds)) {
 }
 const at = (model, seconds) => (model.timed ? [text(' · '), time(model, seconds)] : [])
 
+// ---------------------------------------------------------------- note lines
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+// A note as inline content: "Term: meaning", "Subject — what about it", arrows kept.
+function noteInline(n, strip) {
+  let t = n.text
+  if (strip) {
+    const re = new RegExp('^' + escapeRe(strip) + '(?:\\s+—\\s+|\\s+|:\\s*)', 'i')
+    if (re.test(t)) t = t.replace(re, '')
+    t = t.charAt(0).toUpperCase() + t.slice(1)
+  }
+  const star = n.stressed ? [bold('★ ')] : []
+  if (n.kind === 'definition' && !strip) return [...star, bold(n.term + ': '), ...emphasize(t)]
+  const dash = t.indexOf(' — ')
+  if (!strip && n.kind === 'property' && dash > 0 && dash < 50) return [...star, bold(t.slice(0, dash)), text(' — '), ...emphasize(t.slice(dash + 3))]
+  return [...star, ...emphasize(t)]
+}
+// A list item, with long notes broken into a head and sub-points.
+function noteItem(model, n, strip) {
+  const { head, subs } = split(n.text)
+  const base = noteInline({ ...n, text: head }, strip)
+  const item = { type: 'listItem', content: [{ type: 'paragraph', content: [...base, ...at(model, n.time)] }] }
+  if (subs.length) item.content.push(bullets(subs.map((x) => emphasize(x))))
+  return item
+}
+const list = (items) => ({ type: 'bulletList', content: items })
+// Note form of any sentence-like item (examples, cautions, stressed points).
+const brief = (s) => (s.note?.text || noted(s)?.text || s.text).replace(/[.]$/, '')
+
 // ---------------------------------------------------------------- shared pieces
 function meta(model) {
   const parts = ['Agram Live notes']
@@ -87,7 +116,7 @@ function sectionHeading(model, sec) {
   return head(2, model.timed ? [time(model, sec.start), text('  ·  ' + sec.title)] : [text(sec.title)])
 }
 function glossaryRows(model, list) {
-  return list.map((d) => [[bold(d.term)], [...emphasize(short(d.meaning, 260)), ...at(model, d.time)]])
+  return list.map((d) => [[bold(d.term)], [...emphasize(short(d.note || d.meaning, 220)), ...at(model, d.time)]])
 }
 function questionToggle(model, q) {
   const content = [para(q.a)]
@@ -132,7 +161,7 @@ export function renderOverview(model, style = 'Study guide') {
         'blue',
         '💡',
         style === 'Exam review' ? 'What this lecture covered' : 'At a glance',
-        [bullets(model.glance.map((g) => [bold(g.sec.title + ' — '), ...emphasize(g.point.text), ...at(model, g.point.time)]))],
+        [bullets(model.glance.map((g) => [bold(g.sec.title + ': '), ...emphasize(g.sec.gist || brief(g.point)), ...at(model, g.point.time)]))],
       ),
     )
   }
@@ -161,11 +190,11 @@ export function renderOverview(model, style = 'Study guide') {
   if (model.stressed.length)
     out.push(
       callout('red', '❗', style === 'Exam review' ? 'Most likely to be examined' : 'The lecturer stressed', [
-        bullets(model.stressed.slice(0, 8).map((s) => [...emphasize(s.text), ...at(model, s.time)])),
+        bullets(model.stressed.slice(0, 8).map((s) => [...emphasize(brief(s)), ...at(model, s.time)])),
       ]),
     )
   if (model.logistics.length)
-    out.push(callout('yellow', '📌', 'Course admin', [bullets(model.logistics.map((s) => [...emphasize(s.text), ...at(model, s.time)]))]))
+    out.push(callout('yellow', '📌', 'Course admin', [bullets(model.logistics.map((s) => [...emphasize(brief(s)), ...at(model, s.time)]))]))
   return out
 }
 
@@ -175,7 +204,7 @@ export function renderSection(model, sec, style = 'Study guide', { preferences, 
   const details = sec.sentences.filter((s) => !s.audience && !s.logistics && s.words >= 4 && s.score > -0.6)
   if (style === 'Detailed outline') {
     const key = new Set(sec.points)
-    out.push(bullets(details.map((s) => (key.has(s) ? [bold(s.text)] : emphasize(s.text)))))
+    out.push(bullets(details.map((s) => (key.has(s) ? [bold(brief(s))] : emphasize(brief(s))))))
     if (sec.definitions.length) out.push(head(3, 'Terms'), bullets(sec.definitions.map((d) => [bold(d.term + ': '), ...emphasize(short(d.meaning))])))
     if (sec.slides.length) out.push(slidesToggle(sec))
     return out
@@ -185,11 +214,11 @@ export function renderSection(model, sec, style = 'Study guide', { preferences, 
       const d = sec.definitions.find((x) => x.meaning === p.text)
       const q = sec.asked.find((a) => a.a.includes(p.text))
       const cue = d ? 'What is ' + d.term + '?' : q ? q.q : p.terms.length ? titleCase(sec.keywords.find((k) => p.text.toLowerCase().includes(k.toLowerCase())) || sec.title) : sec.title
-      return [cue, [...emphasize(p.text), ...at(model, p.time)]]
+      return [cue, [...emphasize(brief(p)), ...at(model, p.time)]]
     })
     out.push(table([['Cues', 'Notes'], ...rows]))
     const summary = [...sec.points].sort((a, b) => b.score - a.score).slice(0, 2).sort((a, b) => a.time - b.time)
-    out.push({ type: 'paragraph', content: [bold('Summary: '), ...emphasize(summary.map((p) => p.text).join(' '))] })
+    out.push({ type: 'paragraph', content: [bold('Summary: '), ...emphasize(sec.gist || summary.map((p) => brief(p)).join('; '))] })
     if (transcript) out.push(transcriptToggle(model, sec))
     return out
   }
@@ -207,32 +236,65 @@ export function renderSection(model, sec, style = 'Study guide', { preferences, 
     return out
   }
   if (style === 'Timeline') {
-    out.push(table([model.timed ? ['Time', 'What happened'] : ['#', 'What happened'], ...sec.points.map((p, i) => [model.timed ? [time(model, p.time)] : String(i + 1), p.text])]))
+    out.push(table([model.timed ? ['Time', 'What happened'] : ['#', 'What happened'], ...sec.notes.map((n, i) => [model.timed ? [time(model, n.time)] : String(i + 1), noteInline(n)])]))
     return out
   }
   if (style === 'Exam review') {
-    const know = [...sec.definitions.filter((d) => d.strong).map((d) => [bold(d.term + ': '), ...emphasize(short(d.meaning))]), ...sec.formulas.slice(0, 3).map((f) => [text(f.text, [{ type: 'code' }])])]
-    out.push(bullets(pointsNotDefined(sec).map((p) => [...emphasize(p.text), ...at(model, p.time)])))
+    const know = [...sec.definitions.filter((d) => d.strong).map((d) => [bold(d.term + ': '), ...emphasize(short(d.note || d.meaning))]), ...sec.formulas.slice(0, 3).map((f) => [text(f.text, [{ type: 'code' }])])]
+    out.push(list(sec.notes.map((n) => noteItem(model, n))))
     if (know.length) out.push(callout('purple', '🎯', 'Know this', [bullets(know)]))
-    for (const c of sec.cautions.slice(0, 2)) out.push(callout('red', '⚠️', 'Common mistake', [para(c.text)]))
+    for (const c of sec.cautions.slice(0, 2)) out.push(callout('red', '⚠️', 'Common mistake', [para(brief(c))]))
     return out
   }
-  // Study guide
+  // Study guide: written like a good student's notebook page.
   const p = plan(sec, preferences)
-  out.push(bullets(pointsNotDefined(sec).map((s) => [...(s.stressed ? [bold('Key: ')] : []), ...emphasize(s.text), ...at(model, s.time)])))
-  const defs = sec.definitions.filter((d) => d.strong || d.meaning.length < 160)
-  if (defs.length) out.push(callout('purple', '📖', 'Terms', [bullets(defs.map((d) => [bold(d.term + ': '), ...emphasize(short(d.meaning))]))]))
+  if (sec.gist) out.push({ type: 'paragraph', content: [bold('In short: '), ...emphasize(sec.gist)] })
+  for (const sl of sec.slideOutline) {
+    out.push(head(3, [text('🖥 ' + sl.title), ...(sl.scan ? [italic('  · read from screen')] : []), ...at(model, sl.time)]))
+    const rows = sl.bullets.map((b) => {
+      const subs = b.notes.map((n) => noteItem(model, n))
+      if (b.text === null) return subs[0]
+      const item = { type: 'listItem', content: [para(b.text)] }
+      if (subs.length) item.content.push(list(subs))
+      return item
+    })
+    if (rows.length) out.push(list(rows))
+  }
+  const defined = new Set(sec.definitions.map((d) => d.term.toLowerCase()))
+  const drawn = new Set(sec.chains.length ? [] : sec.diagrams.slice(0, Math.max(1, p.flowCount)))
+  const keep = (n) => !drawn.has(n) && !(n.kind === 'definition' && defined.has(n.term.toLowerCase())) && n.text !== sec.gist
+  const sameAsTitle = (c) => c.toLowerCase().replace(/s$/, '') === sec.title.toLowerCase().replace(/s$/, '')
+  const items = []
+  for (const g of sec.outline.groups) {
+    const notes = g.notes.filter(keep)
+    if (!notes.length) continue
+    if (sameAsTitle(g.concept)) {
+      for (const n of notes) items.push({ ...noteItem(model, n), time: n.time })
+      continue
+    }
+    items.push({
+      type: 'listItem',
+      content: [{ type: 'paragraph', content: [bold(g.concept.charAt(0).toUpperCase() + g.concept.slice(1))] }, list(notes.map((n) => noteItem(model, n, g.concept)))],
+      time: g.time,
+    })
+  }
+  for (const n of sec.outline.loose) if (keep(n)) items.push({ ...noteItem(model, n), time: n.time })
+  items.sort((x, y) => x.time - y.time)
+  if (items.length) out.push(list(items.map(({ time, ...item }) => item)))
+  const defs = sec.definitions.filter((d) => d.strong || (d.note || '').length < 160)
+  if (defs.length) out.push(callout('purple', '📖', 'Terms', [bullets(defs.map((d) => [bold(d.term + ': '), ...emphasize(short(d.note || d.meaning, 200))]))]))
   if (sec.formulas.length) out.push(callout('purple', '∑', 'Formulas', [bullets(sec.formulas.slice(0, 6).map((f) => [text(f.text, [{ type: 'code' }]), ...at(model, f.time)]))]))
-  for (const pair of sec.flows.slice(0, p.flowCount)) out.push(flow(pair))
-  if (sec.steps.length >= 3) out.push(head(3, 'Step by step'), bullets(sec.steps.map((s) => s.text), true))
+  if (sec.chains.length) out.push(callout('blue', '🔗', 'How it connects', sec.chains.slice(0, 2).map((c) => para(c.join(' → ')))))
+  else for (const n of drawn) out.push(flow([n.from, n.to]))
+  if (sec.steps.length >= 3) out.push(head(3, 'Step by step'), bullets(sec.steps.map((s) => brief(s)), true))
   for (const ex of sec.examples.slice(0, p.fold ? 1 : 2)) {
-    const body = [para(ex.map((s) => s.text).join(' '))]
+    const body = [para('e.g. ' + ex.map((s) => brief(s)).join('; ').replace(/^e\.g\.\s+e\.g\.\s*/i, 'e.g. '))]
     out.push(p.fold ? toggle([bold('Worked example')], body) : callout('green', '✎', 'Worked example', body))
   }
-  if (sec.cautions.length) out.push(callout('red', '⚠️', 'Watch out', [bullets(sec.cautions.slice(0, 2).map((s) => s.text))]))
+  if (sec.cautions.length) out.push(callout('red', '⚠️', 'Watch out', [bullets(sec.cautions.slice(0, 2).map((s) => brief(s)))]))
   if (sec.asked.length) {
     const asked = sec.asked.slice(0, Math.max(1, p.recallCount))
-    out.push(toggle([text('Questions raised in class · ' + asked.length)], asked.flatMap((q) => [{ type: 'paragraph', content: [bold(q.q)] }, para(q.a)])))
+    out.push(toggle([text('Questions raised in class · ' + asked.length)], asked.flatMap((q) => [{ type: 'paragraph', content: [bold(q.q)] }, para('→ ' + (q.brief || q.a))])))
   }
   if (sec.slides.length) out.push(slidesToggle(sec))
   if (transcript) out.push(transcriptToggle(model, sec))

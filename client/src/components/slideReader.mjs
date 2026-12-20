@@ -1,4 +1,6 @@
-export function slideReader(video, onText, onError = () => {}, model = null) {
+export function slideReader(video, onText, onError = () => {}, model = null, locator = null) {
+  // With a locator (screen or tab capture), only the part of the picture where
+  // the lecture plays is read, not the page, sidebar or other windows around it.
   // Use the locally trained model when available, falling back to font matching.
   // All templates are rendered locally. No frame leaves the video tab.
   let templates,
@@ -57,28 +59,56 @@ export function slideReader(video, onText, onError = () => {}, model = null) {
   }
   // Read the next decoded video frame directly. Keep only a change signature
   // and recognized text between scans. Never encode a still or record video.
+  let held = null,
+    holdTimer
   async function consume(frame) {
+    let rgba, plane, width, height
+    try {
+      width = frame.visibleRect.width
+      height = frame.visibleRect.height
+      if (!width || !height || width * height > 16777216) return
+      const options = { format: 'RGBA' }
+      rgba = new Uint8Array(frame.allocationSize(options))
+      ;[plane] = await frame.copyTo(rgba, options)
+    } finally {
+      frame.close()
+    }
+    if (!closed) read(rgba, plane, width, height)
+  }
+  function read(rgba, plane, width, height) {
     let bits,
       w,
       h,
       hash = 2166136261
-    try {
-      const width = frame.visibleRect.width,
-        height = frame.visibleRect.height
-      if (!width || !height || width * height > 16777216) return
-      const options = { format: 'RGBA' }
-      const rgba = new Uint8Array(frame.allocationSize(options))
-      const [plane] = await frame.copyTo(rgba, options)
-      if (closed) return
-      const scale = Math.max(1, width / 1440, height / 1000)
-      w = Math.floor(width / scale)
-      h = Math.floor(height / scale)
+    {
+      let area = { x: 0, y: 0, w: width, h: height }
+      if (locator) {
+        const found = locator.crop(rgba, width, height, plane.stride, plane.offset)
+        if (found === null) {
+          // Still locating the lecture. A still screen sends no new frames, so
+          // keep this one and read it once the locator has decided.
+          held = [rgba, plane, width, height]
+          holdTimer ||= setTimeout(() => {
+            holdTimer = undefined
+            const frame = held
+            held = null
+            if (frame && !closed) read(...frame)
+          }, 6500)
+          return
+        }
+        if (found) area = found
+      }
+      held = null
+      if (area.w < 32 || area.h < 32) return
+      const scale = Math.max(1, area.w / 1440, area.h / 1000)
+      w = Math.floor(area.w / scale)
+      h = Math.floor(area.h / scale)
       bits = new Uint8Array(w * h)
       let dark = 0
       for (let y = 0; y < h; y++) {
-        const base = plane.offset + Math.floor(y * scale) * plane.stride
+        const base = plane.offset + (area.y + Math.floor(y * scale)) * plane.stride
         for (let x = 0; x < w; x++) {
-          const i = base + 4 * Math.floor(x * scale)
+          const i = base + 4 * (area.x + Math.floor(x * scale))
           const bit = Number(rgba[i] + 2 * rgba[i + 1] + rgba[i + 2] < 512)
           bits[y * w + x] = bit
           dark += bit
@@ -89,8 +119,18 @@ export function slideReader(video, onText, onError = () => {}, model = null) {
       signature = hash
       if (Math.min(dark, bits.length - dark) > bits.length * 0.24) return
       if (dark > bits.length / 2) for (let i = 0; i < bits.length; i++) bits[i] ^= 1
-    } finally {
-      frame.close()
+    }
+    // Borders, frames and rules span most of the picture and would join every
+    // text line into one block. Remove long straight lines before reading.
+    for (let x = 0; x < w; x++) {
+      let n = 0
+      for (let y = 0; y < h; y++) n += bits[y * w + x]
+      if (n > h * 0.6) for (let y = 0; y < h; y++) bits[y * w + x] = 0
+    }
+    for (let y = 0; y < h; y++) {
+      let n = 0
+      for (let x = 0; x < w; x++) n += bits[y * w + x]
+      if (n > w * 0.6) bits.fill(0, y * w, y * w + w)
     }
     const value = recognize(bits, w, h)
     if (!closed && value && value !== previous) onText(value)
@@ -233,6 +273,7 @@ export function slideReader(video, onText, onError = () => {}, model = null) {
   } else followPlayer()
   return () => {
     closed = true
+    clearTimeout(holdTimer)
     if (callback !== undefined) video.cancelVideoFrameCallback(callback)
     reader?.cancel().catch(() => {})
   }

@@ -4,6 +4,13 @@
 // formulas, examples, emphasis, questions and course admin. Everything is
 // extractive and runs locally. No lecture text leaves the device here.
 import { classify, cause, subjectOf, clean, prepare, captions } from './notes.mjs'
+import { rewrite, organise, chains } from './noteform.mjs'
+
+// Note form of one sentence, or its cleaned text when no rewrite applies.
+export function noted(s, subject) {
+  const r = rewrite(s.text, { subject })
+  return r && (r.text || r.term) ? r : null
+}
 
 // ---------------------------------------------------------------- vocabulary
 const STOP = new Set(
@@ -846,8 +853,8 @@ export function quality(s) {
   if (/^[\p{Lu}][\p{L}\s-]{2,40} (?:is|are|was|were|has|have|can|will|requires?|produces?|depends?|equals?|means|causes?) /u.test(s.text) && !/^(?:It|This|That|These|Those|There|He|She|They|We|You|I)\b/.test(s.text)) q += 0.1
   return q
 }
-function pick(sentences, k, idf) {
-  const pool = sentences.filter((s) => s.score > -1).sort((a, b) => b.score - a.score)
+function pick(sentences, k, idf, key = 'score') {
+  const pool = sentences.filter((s) => s[key] > -1).sort((a, b) => b[key] - a[key])
   const chosen = []
   const vecs = new Map(pool.map((s) => [s, vec(s.terms, idf)]))
   while (chosen.length < k && pool.length) {
@@ -856,13 +863,13 @@ function pick(sentences, k, idf) {
     for (const s of pool.slice(0, 60)) {
       const redundancy = chosen.reduce((m, c) => Math.max(m, cos(vecs.get(s), vecs.get(c))), 0)
       if (redundancy > 0.75) continue
-      const value = 0.72 * s.score - 0.5 * redundancy
+      const value = 0.72 * s[key] - 0.5 * redundancy
       if (value > bestValue) {
         bestValue = value
         best = s
       }
     }
-    if (!best || best.score < -0.2) break
+    if (!best || best[key] < -0.2) break
     chosen.push(best)
     pool.splice(pool.indexOf(best), 1)
   }
@@ -876,6 +883,13 @@ function goodClause(c) {
   if (/\b(?:talk|remind|lecture|today|discuss|simple to understand|I'd|I'll|let me|you know|kind of)\b/i.test(t)) return false
   return contentTerms(t).length >= 1
 }
+// The meaning of a defined term, in note form: "Photosynthesis: plants convert light → chemical energy".
+function definitionNote(s) {
+  const r = s.note || rewrite(s.text)
+  if (r?.kind === 'definition' && r.text && !r.weak) return r.text
+  if (r?.kind === 'property' && r.text.includes(' — ')) return r.text.split(' — ').slice(1).join(' — ')
+  return r?.text || s.text.replace(/[.!]$/, '')
+}
 function strongDefinition(s) {
   if (s.words > 45 || s.words < 6) return false
   if (/\b(?:this|that|these|those) (?!is\b|are\b)\w+/i.test(s.text) && /\b(?:called|known as|termed|name)\b/i.test(s.text)) return false
@@ -883,6 +897,56 @@ function strongDefinition(s) {
   if ((s.text.match(DEIXIS) || []).length) return false
   const rest = contentTerms(s.text).filter((t) => !contentTerms(s.definition.term).includes(t))
   return rest.length >= 3
+}
+// Clean OCR or slide-text lines into a title and bullets.
+function slideLines(text) {
+  const lines = text
+    .split(/\n+/)
+    .map((l) => l.replace(/^[\s•·▪◦*–—-]+|^\d{1,2}[.)]\s+/u, '').replace(/\s{2,}/g, ' ').trim())
+    .filter((l) => (l.match(/\p{L}/gu) || []).length >= 3 && l.length <= 160)
+  return { title: lines[0] || '', bullets: lines.slice(1, 9) }
+}
+function slideOutline(sec, idf) {
+  const out = []
+  const slides = []
+  for (const sl of sec.slides) {
+    const { title, bullets } = slideLines(sl.text)
+    if (!title) continue
+    // A slide that builds up line by line replaces its previous state.
+    const prev = slides.at(-1)
+    if (prev && prev.title === title) {
+      if (bullets.length >= prev.bullets.length) Object.assign(prev, { bullets, scan: sl.scan })
+      continue
+    }
+    slides.push({ title, bullets, time: sl.time, scan: sl.scan })
+  }
+  if (!slides.length) return out
+  const notes = sec.notes.map((n) => ({ n, v: vec(contentTerms(n.text), idf) }))
+  const used = new Set()
+  slides.forEach((sl, i) => {
+    const until = slides[i + 1]?.time ?? Infinity
+    const bullets = (sl.bullets.length ? sl.bullets : [sl.title]).map((text) => ({ text, notes: [], v: vec(contentTerms(text), idf) }))
+    for (const { n, v } of notes) {
+      if (n.sentence?.slide) continue
+      if (used.has(n) || n.time < sl.time - 5 || n.time > until + 20) continue
+      let best = null,
+        score = 0.18
+      for (const b of bullets) {
+        const c = cos(v, b.v)
+        if (c > score) {
+          score = c
+          best = b
+        }
+      }
+      if (best && best.notes.length < 3) {
+        best.notes.push(n)
+        used.add(n)
+      }
+    }
+    out.push({ title: sl.title, time: sl.time, scan: sl.scan, bullets: sl.bullets.length ? bullets.map(({ v, ...b }) => b) : [], notes: sl.bullets.length ? [] : bullets[0].notes })
+    if (!sl.bullets.length) for (const n of bullets[0].notes) out.at(-1).bullets.push({ text: null, notes: [n] })
+  })
+  return out
 }
 function examplesOf(sentences, limit = 2) {
   const out = []
@@ -926,7 +990,7 @@ function askedOf(sentences, idf) {
     const overlap = cos(qv, vec(answer.flatMap((a) => a.terms), idf))
     if (overlap < 0.2 || answer.reduce((a, b) => a + b.words, 0) < 7) continue
     if (/^(?:if|because|for example|for instance|and|but|so)\b/i.test(answer[0].text)) continue
-    out.push({ q: s.text.replace(/\.$/, '?'), a: answer.map((a) => a.text).join(' '), time: s.time })
+    out.push({ q: s.text.replace(/\.$/, '?'), a: answer.map((a) => a.text).join(' '), brief: answer.map((a) => (a.note || noted(a))?.text || a.text).join('; '), time: s.time })
   }
   return out
 }
@@ -954,9 +1018,34 @@ function analyzeSection(sentences, slides, idf, lectureVocab) {
   // A very short section keeps everything that was said.
   const spoken = sentences.filter((s) => !s.audience && !s.logistics && s.words >= 2)
   sec.points = spoken.length <= 6 ? spoken : pick(sentences, k, idf)
+  // Notes: the important statements, rewritten. Pronouns resolve against everything said.
+  const kNotes = Math.max(3, Math.min(10, Math.round(sec.words / 110)))
+  let subject = null
+  for (const s of sentences) {
+    if (s.audience) continue
+    s.note = noted(s, subject)
+    if (s.note?.subject && s.note.subject.split(' ').length <= 5) subject = s.note.subject
+  }
+  // Choose what to write down by importance and by how well it reads as a note.
+  const candidates = spoken.filter((s) => s.note?.text && !(s.note.kind === 'definition' && s.note.weak))
+  for (const s of candidates) {
+    const t = s.note.text
+    const n = t.split(/\s+/).length
+    s.noteScore =
+      s.score +
+      (/\b(?:you|we|us|our|your)\b/i.test(t) ? -0.3 : 0) +
+      (n > 30 ? -0.25 : n > 22 ? -0.1 : n < 4 ? -0.3 : 0.05) +
+      (['definition', 'cause', 'reason', 'property', 'formula'].includes(s.note.kind) ? 0.12 : 0) +
+      (/[→⇒↑↓≈=><∝]/.test(t) ? 0.05 : 0)
+  }
+  const chosen = new Set(candidates.length <= 6 ? candidates : pick(candidates, kNotes, idf, 'noteScore'))
+  const notes = []
+  for (const s of sentences)
+    if (chosen.has(s)) notes.push({ ...s.note, time: s.time, stressed: s.stressed, score: s.noteScore ?? s.score, sentence: s })
+  sec.notes = unique(notes.map((n) => ({ ...n, terms: n.sentence.terms })))
   sec.definitions = sentences
     .filter((s) => s.definition && !s.audience)
-    .map((s) => ({ term: s.definition.term, meaning: s.text, time: s.time, strong: strongDefinition(s) }))
+    .map((s) => ({ term: s.definition.term, meaning: s.text, note: definitionNote(s), time: s.time, strong: strongDefinition(s) }))
     .filter((d, i, all) => all.findIndex((x) => x.term.toLowerCase() === d.term.toLowerCase()) === i)
   sec.formulas = []
   for (const s of sentences)
@@ -968,6 +1057,11 @@ function analyzeSection(sentences, slides, idf, lectureVocab) {
     .filter((s) => !s.audience && s.score > -0.3 && s.words <= 32)
     .map((s) => cause(s.text))
     .filter((pair) => pair && pair.every(goodClause))
+    .slice(0, 2)
+  sec.chains = chains(sec.notes.filter((n) => n.kind === 'cause' && n.from && n.to))
+  // A clean, short cause → effect note is worth drawing.
+  sec.diagrams = sec.notes
+    .filter((n) => n.kind === 'cause' && n.from && n.to && [n.from, n.to].every((c) => c.split(/\s+/).length >= 2 && c.split(/\s+/).length <= 9 && !/\b(?:may|might|maybe|some|bit|you|we)\b/i.test(c) && !/^(?:it|it's|its|they|those|these|this|that|there|see|think|look|one)\b/i.test(c.trim())))
     .slice(0, 2)
   sec.cautions = unique(sentences).filter(
     (s) =>
@@ -991,6 +1085,19 @@ function analyzeSection(sentences, slides, idf, lectureVocab) {
   sec.titleFrom = announced ? 'announced' : fromSlide ? 'slide' : phrase ? 'phrase' : defined ? 'definition' : 'none'
   sec.keywords = sec.phrases.slice(0, 4).map((p) => p.label)
   sec.emphasis = sec.stressed.length + sec.definitions.length * 0.5 + sec.formulas.length * 0.3
+  // Slides shown in this topic become the outline; explanations go under their bullets.
+  sec.slideOutline = slideOutline(sec, idf)
+  const attached = new Set(sec.slideOutline.flatMap((sl) => sl.bullets.flatMap((b) => b.notes)))
+  // Group notes under the concepts they are about.
+  const concepts = [...sec.phrases.filter((p) => p.len > 1).map((p) => p.label), ...sec.definitions.map((d) => d.term), ...sec.phrases.filter((p) => p.len === 1).map((p) => p.label)]
+  // When slides are the outline, their own lines are not repeated as notes.
+  const fromSlides = (n) => sec.slideOutline.length && n.sentence?.slide
+  sec.outline = organise(sec.notes.filter((n) => !attached.has(n) && !fromSlides(n)), [...new Set(concepts)])
+  // One line that says what this topic is about.
+  const gist = [...sec.notes]
+    .filter((n) => ['property', 'definition', 'point', 'cause', 'reason'].includes(n.kind) && n.text.split(' ').length <= 22 && !/^(?:it|it's|they|those|these|this|that|there|one|think|see|look)\b/i.test(n.text) && !/\b(?:you|we)\b/i.test(n.text))
+    .sort((a, b) => b.score - a.score)[0]
+  sec.gist = gist ? (gist.kind === 'definition' ? gist.term + ': ' + gist.text : gist.text) : null
   void lectureVocab
   return sec
 }
@@ -1129,9 +1236,9 @@ function reviewQuestions(model) {
     const budget = Math.max(1, Math.min(4, Math.round(sec.words / 350)))
     for (const d of sec.definitions.filter((d) => d.strong).slice(0, 2)) {
       const term = /^[A-Z]{2}/.test(d.term) ? d.term : d.term.toLowerCase()
-      add((/[^s]s$|ions$|ies$/i.test(term.split(' ').at(-1)) ? 'What are ' : 'What is ') + term + '?', d.meaning, d.time, 'definition')
+      add((/[^s]s$|ions$|ies$/i.test(term.split(' ').at(-1)) ? 'What are ' : 'What is ') + term + '?', d.note || d.meaning, d.time, 'definition')
     }
-    for (const a of sec.asked.slice(0, 2)) if (out.length - before < budget) add(a.q, a.a, a.time, 'asked')
+    for (const a of sec.asked.slice(0, 2)) if (out.length - before < budget) add(a.q, a.brief || a.a, a.time, 'asked')
     for (const f of sec.formulas.slice(0, 1)) {
       const lhs = f.text.split(/\s*[=≈∝]\s*/)[0]
       if (lhs && lhs.length < 30 && out.length - before < budget) add('Write the relation for ' + lhs.trim() + '.', f.text, f.time, 'formula')
@@ -1141,7 +1248,7 @@ function reviewQuestions(model) {
       if (out.length - before >= budget || clozes >= 1) break
       const c = cloze(p, sec.phrases, model.glossary)
       if (c) {
-        add(c.q, c.a + ' — ' + p.text, p.time, 'cloze')
+        add(c.q, c.a, p.time, 'cloze')
         clozes++
       }
     }
