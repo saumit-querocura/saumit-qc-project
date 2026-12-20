@@ -70,38 +70,244 @@
   box-shadow: 0 2px 0 #28594955;
   transform: translateY(-1px);
 }
+@property --agram-spin {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+/* Agram Live notch: a small "dynamic island" while a lecture is followed. */
 .agram-notch {
   position: fixed;
-  top: max(15px, env(safe-area-inset-top));
+  top: max(12px, env(safe-area-inset-top));
   left: 50%;
-  transform: translateX(-50%);
+  translate: -50% 0;
   z-index: 2147483646;
   display: flex;
   align-items: center;
-  gap: 10px;
-  white-space: nowrap;
-  padding: 8px 16px 9px;
-  background: linear-gradient(#263240, #101620);
-  color: #fff8e2;
+  gap: 6px;
+  width: min(420px, calc(100vw - 24px));
+  height: 54px;
+  padding: 5px 7px 5px 6px;
   border-radius: 999px;
-  font: 600 13px system-ui;
-  box-shadow: 0 4px 18px #172d2b38;
+  color: #f6f8ff;
+  font: 14px 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  isolation: isolate;
+  animation: agram-drop 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+  box-shadow:
+    0 10px 26px #02061566,
+    0 2px 6px #0207134d;
 }
-.agram-notch i {
-  display: block;
-  border-radius: 50%;
-  width: 8px;
-  height: 8px;
-  background: #77dfae;
-  box-shadow: 0 0 0 3px #76d4ab24;
+.agram-notch:before,
+.agram-notch:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: -1;
+  pointer-events: none;
+}
+.agram-notch:before {
+  padding: 1.5px;
+  background: conic-gradient(from var(--agram-spin), #4ff0c5, #4aa8ff 25%, #b98bff 45%, #ff8fb1 60%, #ffd27a 75%, #4ff0c5);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.85;
+  animation: agram-spin 9s linear infinite;
+}
+.agram-notch:after {
+  inset: 1.5px;
+  z-index: -2;
+  background:
+    radial-gradient(ellipse 60% 140% at 8% 0%, #31d6b44d, transparent 60%),
+    radial-gradient(ellipse 50% 120% at 95% 120%, #7a6bff33, transparent 60%),
+    linear-gradient(180deg, #1b2230, #0b0f17 60%, #121826);
+  box-shadow:
+    inset 0 1px 1px #ffffff26,
+    inset 0 -1px 2px #000a;
+}
+@keyframes agram-spin {
+  to {
+    --agram-spin: 360deg;
+  }
+}
+@keyframes agram-drop {
+  from {
+    transform: translateY(-140%) scale(0.85);
+    opacity: 0;
+  }
+}
+@keyframes agram-breathe {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+}
+@keyframes agram-bars {
+  0%,
+  100% {
+    transform: scaleY(0.55);
+  }
+  50% {
+    transform: scaleY(1.15);
+  }
 }
 .agram-notch button {
-  background: #ffffff19;
-  color: white;
-  padding: 3px 9px;
+  font: inherit;
+  color: inherit;
   border: 0;
-  border-radius: 10px;
+  background: transparent;
   cursor: pointer;
+  transition:
+    background 0.18s,
+    transform 0.18s;
+}
+.agram-notch button:focus-visible {
+  outline: 2px solid #5ef0cf;
+  outline-offset: 2px;
+}
+.agram-notch button:active {
+  transform: scale(0.96);
+}
+.agram-notch-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 2px 6px 2px 2px !important;
+  border-radius: 30px;
+  text-align: left;
+}
+.agram-notch-main:hover {
+  background: #ffffff0f !important;
+}
+.agram-orb {
+  flex: none;
+  display: flex;
+  gap: 2.5px;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 20%, #c4fff0, #4de6c6 42%, #0fa595 78%, #0b7f78);
+  box-shadow:
+    0 0 16px #2ff0c188,
+    inset 0 1px 2px #fffe,
+    inset 0 -3px 6px #05504c66;
+}
+.agram-orb i {
+  width: 3px;
+  height: 14px;
+  border-radius: 4px;
+  background: #0b3532;
+  animation: agram-bars 1.1s ease-in-out infinite;
+}
+.agram-orb i:nth-child(1),
+.agram-orb i:nth-child(5) {
+  height: 7px;
+  animation-delay: -0.4s;
+}
+.agram-orb i:nth-child(2),
+.agram-orb i:nth-child(4) {
+  height: 12px;
+  animation-delay: -0.2s;
+}
+.agram-orb i:nth-child(3) {
+  height: 18px;
+}
+.agram-notch-label {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+.agram-notch-label strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+}
+.agram-notch-label strong:after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff5f6d;
+  box-shadow: 0 0 8px #ff5f6d;
+  animation: agram-breathe 1.6s ease-in-out infinite;
+}
+.agram-notch-label small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: #b9c8d8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agram-notch-label b {
+  color: #7ff3d6;
+  font-weight: 600;
+}
+.agram-count {
+  flex: none;
+  font-size: 11px;
+  font-weight: 650;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: #dff9f2;
+  background: #2ad4b01f;
+  border: 1px solid #45e2c040;
+}
+.agram-notch time {
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #d3e4ee;
+}
+.agram-notch-main svg {
+  flex: none;
+  color: #9fb2c6;
+  transition: transform 0.25s;
+}
+.agram-notch-main[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.agram-notch-stop {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50% !important;
+  background: #ff6b6b1f !important;
+  border: 1px solid #ff8a8a40 !important;
+}
+.agram-notch-stop:before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: #ff7a75;
+}
+.agram-notch-stop:hover {
+  background: #ff6b6b44 !important;
+}
+.agram-notch-stop:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+@media (max-width: 380px) {
+  .agram-notch time,
+  .agram-count {
+    display: none;
+  }
 }
 @media print {
   .agram-live,
@@ -109,21 +315,117 @@
     display: none;
   }
 }
+/* The preview under the notch: the lecture and its newest notes. */
 .agram-side {
-  position: fixed;
-  right: calc(50% - 48vw);
-  top: 60px;
-  width: min(360px, 90vw);
-  max-height: 70vh;
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(70vh, 620px);
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  border-radius: 22px;
+  color: #183d38;
+  border: 1px solid #b9d3ca;
+  background:
+    radial-gradient(ellipse 80% 40% at 0% 0%, #dcfff2, transparent 70%),
+    radial-gradient(ellipse 60% 35% at 100% 0%, #ece6ff, transparent 70%),
+    #fffdf7;
+  box-shadow: 0 18px 40px #0b1d2a40;
+  animation: agram-rise 0.3s cubic-bezier(0.2, 0.9, 0.25, 1.05) both;
+  white-space: normal;
+}
+@keyframes agram-rise {
+  from {
+    transform: translateY(-10px) scale(0.98);
+    opacity: 0;
+  }
+}
+.agram-side header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.agram-side header span {
+  font: 700 italic 20px Georgia, serif;
+  background: linear-gradient(transparent 68%, #ffde85 68%);
+}
+.agram-side header button {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 19px;
+  background: #183d380d;
+}
+.agram-side video {
+  display: block;
+  width: 100%;
+  max-height: 30vh;
+  margin-top: 12px;
+  border-radius: 14px;
+  background: #0f2422;
+  object-fit: contain;
+}
+.agram-side-notes {
+  flex: 1;
+  min-height: 0;
   overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  color: #163831;
-  background: #fffbef;
-  padding: 20px;
-  border-radius: 18px;
-  line-height: 1.65;
-  box-shadow: 0 8px 32px #152f3122;
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.55;
+  overscroll-behavior: contain;
+}
+.agram-side-notes h4 {
+  margin: 12px 0 4px;
+  font: 700 13px system-ui;
+  color: #1d5b51;
+}
+.agram-side-notes h4 time {
+  color: #6f8f87;
+  margin-right: 6px;
+  font-size: 12px;
+}
+.agram-side-notes p {
+  margin: 3px 0;
+  padding-left: 14px;
+  position: relative;
+}
+.agram-side-notes p:before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 0.62em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #47c9ad;
+}
+.agram-side-notes .now {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #effbf6;
+  border: 1px dashed #9fd9c7;
+}
+.agram-side-notes .now h4 {
+  margin-top: 0;
+}
+.agram-side-notes .empty {
+  color: #6d8b84;
+  padding: 0;
+}
+.agram-side-notes .empty:before {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .agram-notch,
+  .agram-notch *,
+  .agram-notch:before,
+  .agram-side {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 .agram-feedback {
   margin-top: 16px;
@@ -143,6 +445,10 @@
 .agram-feedback button:hover {
   background: #c2e9d6;
 }
+.agram-full{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px;padding:10px 12px;border-radius:12px;background:#e9f7ef;color:#165f50}
+.agram-paste{margin-top:10px}.agram-paste summary{cursor:pointer;font-size:13px;font-weight:650}
+.agram-paste textarea{display:block;width:100%;margin:8px 0;padding:10px;border-radius:10px;border:1px solid #d7dfdc;font:14px/1.5 system-ui;resize:vertical;background:#fff;color:inherit}
+:root[data-theme='dark'] .agram-full{background:#173a31;color:#bdebd8}:root[data-theme='dark'] .agram-paste textarea{background:#121a18;border-color:#2c3a36}
 
 .agram-flow{display:block;position:relative;padding:22px 18px 20px!important;border:1px solid #dfd9c9;border-radius:18px 12px 20px 11px;background:radial-gradient(#dedccb 0.85px,transparent 1px) 0 0/14px 14px,#fffdf5;color:#213e41;margin:26px 0 20px!important;break-inside:avoid;container-type:inline-size}
 .agram-flow::before{content:"";position:absolute;right:12px;top:-21px;width:49px;height:49px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%2094%22%20fill%3D%22none%22%20stroke%3D%22%23283c40%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%0A%3Cpath%20d%3D%22M8%2082q23-8%2062%200t18%204%22%20stroke%3D%22%23eb9b75%22%2F%3E%0A%3Cg%20transform%3D%22rotate(12%2048%2044)%22%3E%0A%3Cpath%20d%3D%22M30%2065%2028%2019Q27%208%2038%208L56%207Q66%207%2066%2018L67%2065%2049%2086Z%22%20fill%3D%22%23ffda76%22%2F%3E%0A%3Cpath%20d%3D%22M28%2020Q25%207%2038%208L55%207Q67%206%2066%2020Z%22%20fill%3D%22%23ff9b87%22%2F%3E%0A%3Cpath%20d%3D%22M28%2020H66V28H28Z%22%20fill%3D%22%23b1ddd2%22%2F%3E%0A%3Cpath%20d%3D%22M30%2065Q35%2058%2042%2065Q50%2058%2055%2065Q62%2058%2067%2065L49%2086Z%22%20fill%3D%22%23fff2d6%22%2F%3E%0A%3Cpath%20d%3D%22M43%2079H55L49%2086Z%22%20fill%3D%22%23283c40%22%2F%3E%0A%3Cpath%20d%3D%22M39%2040v3m16-3v3m-12%206q5%207%2010%200M29%2046Q13%2051%2018%2062m49-14q19-3%2017-18m-4%200%203%205%206-6%22%2F%3E%0A%3Cpath%20d%3D%22M35%2049h3m20-1h3%22%20stroke%3D%22%23f68361%22%2F%3E%3C%2Fg%3E%0A%3Cpath%20d%3D%22M78%209v10m-5-5h10M10%2025l4%206m-7%201%209-6%22%20stroke%3D%22%234d977b%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;transform:rotate(9deg)}

@@ -16,6 +16,12 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.31.0': [
+    ['book', 'Agram Live now writes lecture notes by topic, with a summary, topic list, key terms and review questions at the top.'],
+    ['sparkle', 'Notes work for lectures of any length, including YouTube captions without punctuation. Timestamps jump back to that moment of the video.'],
+    ['edit', 'Paste a transcript, or use the whole YouTube transcript at once, to get notes for a lecture you have already watched.'],
+    ['chat', 'Hinglish lectures get English notes, and each lecture page is named after the lecture.'],
+  ],
   '2.30.0': [
     ['book', 'Open Agram Live from Notebooks on Windows. Choose a display to collect lecture notes on a new private page.'],
     ['sparkle', 'Tap the floating capsule for a live preview. Stop anytime to return to your notebook.'],

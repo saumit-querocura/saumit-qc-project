@@ -7,13 +7,20 @@
   />
   <title>Agram Live</title>
   <style>
+    /* Agram Live notch: a small "dynamic island" at the top of the shared display. */
     * {
       box-sizing: border-box;
     }
+    @property --spin {
+      syntax: '<angle>';
+      inherits: false;
+      initial-value: 0deg;
+    }
     body {
       margin: 0;
-      font: 14px system-ui;
+      font: 14px 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
       color: #183d38;
+      user-select: none;
     }
     nav,
     section {
@@ -25,76 +32,120 @@
       border: none;
       background: transparent;
       cursor: pointer;
+      transition:
+        background 0.18s,
+        transform 0.18s,
+        opacity 0.18s;
     }
-
-    body {
-      font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
-      user-select: none;
+    button:focus-visible {
+      outline: 2px solid #5ef0cf;
+      outline-offset: 2px;
+    }
+    button:active {
+      transform: scale(0.96);
     }
     .notch {
       padding: 7px 9px;
       overflow: hidden;
     }
     .notch nav {
+      position: relative;
       display: flex;
       align-items: center;
-      height: 54px;
-      padding: 4px 9px 4px 5px;
-      gap: 7px;
-      color: #fafaff;
+      height: 56px;
+      padding: 5px 8px 5px 6px;
+      gap: 8px;
+      color: #f6f8ff;
       border-radius: 999px;
-      border: 1px solid #44525e;
-      background:
-        radial-gradient(ellipse 70% 180% at 12% -80%, #3b968c77, transparent),
-        linear-gradient(180deg, #263240, #101620 55%, #171e2b);
+      isolation: isolate;
+      animation: drop 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
       box-shadow:
-        inset 0 1px 1px #ffffff2b,
-        inset 0 -1px 2px #0008,
-        0 5px 11px #030a184d;
+        0 10px 26px #02061599,
+        0 2px 6px #0207134d;
     }
-    button {
-      transition:
-        background 0.18s,
-        transform 0.18s;
+    /* A slowly turning aurora rim around a deep glass pill. */
+    .notch nav:before,
+    .notch nav:after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      z-index: -1;
     }
-    button:focus-visible {
-      outline: 2px solid #36cdb0;
-      outline-offset: 1px;
+    .notch nav:before {
+      padding: 1.5px;
+      background: conic-gradient(from var(--spin), #4ff0c5, #4aa8ff 25%, #b98bff 45%, #ff8fb1 60%, #ffd27a 75%, #4ff0c5);
+      -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      opacity: 0.85;
+      animation: spin 9s linear infinite;
     }
-    button:active {
-      transform: scale(0.965);
+    .notch nav:after {
+      inset: 1.5px;
+      z-index: -2;
+      background:
+        radial-gradient(ellipse 60% 140% at 8% 0%, #31d6b44d, transparent 60%),
+        radial-gradient(ellipse 50% 120% at 95% 120%, #7a6bff33, transparent 60%),
+        linear-gradient(180deg, #1b2230, #0b0f17 60%, #121826);
+      box-shadow:
+        inset 0 1px 1px #ffffff26,
+        inset 0 -1px 2px #000a;
+    }
+    @keyframes spin {
+      to {
+        --spin: 360deg;
+      }
+    }
+    @keyframes drop {
+      from {
+        transform: translateY(-140%) scale(0.85);
+        opacity: 0;
+      }
+    }
+    @keyframes breathe {
+      50% {
+        opacity: 0.35;
+        transform: scale(0.7);
+      }
     }
     nav button:first-child {
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 2px 4px;
+      padding: 2px 6px 2px 2px;
       flex: 1;
       min-width: 0;
       height: 100%;
       border-radius: 30px;
       text-align: left;
     }
-    nav button:hover {
-      background: #fff1;
+    nav button:first-child:hover {
+      background: #ffffff0f;
     }
+    /* The orb listens: bars move and the glow grows with the lecture's sound. */
     .wave {
+      --level: 0;
       flex: none;
       display: flex;
-      gap: 2px;
+      gap: 2.5px;
       align-items: center;
       justify-content: center;
-      width: 36px;
-      height: 36px;
+      width: 40px;
+      height: 40px;
       border-radius: 50%;
-      background: radial-gradient(circle at 33% 18%, #a5ffe2, #43e0c2 45%, #13ab98);
+      background: radial-gradient(circle at 32% 20%, #c4fff0, #4de6c6 42%, #0fa595 78%, #0b7f78);
       box-shadow:
-        0 0 14px #24edbc30,
-        inset 0 1px 2px #fffe;
+        0 0 calc(10px + 22px * var(--level)) #2ff0c1aa,
+        inset 0 1px 2px #fffe,
+        inset 0 -3px 6px #05504c66;
+      transition: box-shadow 0.2s;
     }
     .wave i {
-      background: #103c3a;
-      width: 2.5px;
+      background: #0b3532;
+      width: 3px;
       border-radius: 4px;
       height: 5px;
       transition: height 0.14s;
@@ -109,166 +160,234 @@
     .label {
       flex: 1;
       min-width: 0;
-      line-height: 1.25;
+      line-height: 1.2;
     }
     strong {
       display: flex;
       align-items: center;
       gap: 7px;
       font-weight: 650;
-      letter-spacing: -0.25px;
+      letter-spacing: -0.2px;
       font-size: 14px;
       white-space: nowrap;
     }
     strong:after {
       content: '';
-      width: 5px;
-      height: 5px;
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
-      background: #68f6cb;
-      box-shadow: 0 0 7px #4cf3b8;
+      background: #ff5f6d;
+      box-shadow: 0 0 8px #ff5f6d;
+      animation: breathe 1.6s ease-in-out infinite;
     }
     small {
-      font-size: 11px;
+      font-size: 11.5px;
       display: block;
       text-overflow: ellipsis;
       overflow: hidden;
       white-space: nowrap;
     }
     nav small {
-      color: #b3c4d4;
-      margin-top: 2px;
+      color: #b9c8d8;
+      margin-top: 3px;
+    }
+    nav small b {
+      color: #7ff3d6;
+      font-weight: 600;
+    }
+    .count {
+      flex: none;
+      font-size: 11px;
+      font-weight: 650;
+      padding: 3px 8px;
+      border-radius: 999px;
+      color: #dff9f2;
+      background: #2ad4b01f;
+      border: 1px solid #45e2c040;
+      font-variant-numeric: tabular-nums;
+    }
+    .count:empty {
+      display: none;
     }
     time {
+      flex: none;
       font-size: 12px;
       font-variant-numeric: tabular-nums;
-      color: #cde5ea;
+      color: #d3e4ee;
     }
     nav svg {
       flex: none;
-      color: #92a8bb;
+      color: #9fb2c6;
+      transition: transform 0.25s;
+    }
+    nav button[aria-expanded='true'] svg {
+      transform: rotate(180deg);
     }
     nav button:last-child {
-      width: 32px;
-      height: 32px;
+      width: 34px;
+      height: 34px;
       flex: none;
-      background: #ff867f1c;
-      border: 1px solid #ff948d36;
+      background: #ff6b6b1f;
+      border: 1px solid #ff8a8a40;
       border-radius: 50%;
       display: grid;
       place-items: center;
     }
     nav button:last-child:before {
       content: '';
-      height: 10px;
-      width: 10px;
-      background: #ff867e;
-      border-radius: 2.5px;
+      height: 11px;
+      width: 11px;
+      background: #ff7a75;
+      border-radius: 3px;
     }
     nav button:last-child:hover {
-      background: #ff867f42;
+      background: #ff6b6b44;
     }
-    @media (max-width: 285px) {
-      time {
+    @media (max-width: 300px) {
+      time,
+      .count {
         display: none;
       }
     }
-    @media (max-width: 224px) {
+    @media (max-width: 230px) {
       nav svg,
       .wave {
         display: none;
       }
     }
-    @media (prefers-reduced-motion: reduce) {
-      button,
-      .wave i {
-        transition: none;
-      }
-    }
+
+    /* The preview: recent notes, written as they are made. */
     .preview section {
       display: flex;
       flex-direction: column;
-      background: #fffcf2;
-      border: 2px solid #c9d8c9;
-      border-radius: 22px;
       height: 100vh;
       overflow: hidden;
-      padding: 20px;
+      padding: 18px 18px 12px;
+      border-radius: 22px;
+      border: 1px solid #b9d3ca;
+      background:
+        radial-gradient(ellipse 80% 40% at 0% 0%, #dcfff2, transparent 70%),
+        radial-gradient(ellipse 60% 35% at 100% 0%, #ece6ff, transparent 70%),
+        #fffdf7;
+      box-shadow: inset 0 1px 0 #fff;
+      animation: rise 0.35s cubic-bezier(0.2, 0.9, 0.25, 1.05) both;
+    }
+    @keyframes rise {
+      from {
+        transform: translateY(-12px) scale(0.98);
+        opacity: 0;
+      }
     }
     header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 4px;
-      font: bold italic 23px Georgia;
+      gap: 10px;
     }
     header span {
-      background: linear-gradient(transparent 70%, #ffdf86 70%);
-    }
-    video {
-      width: 100%;
-      max-height: 36vh;
-      border-radius: 12px;
-      margin-top: 12px;
-      background: #142b29;
-      object-fit: contain;
-    }
-    article {
-      margin-top: 16px;
-      padding: 14px 6px;
-      overflow: auto;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      line-height: 1.65;
-      border-top: 1px dashed #b3bba9;
-    }
-    footer {
-      margin-top: auto;
-      border-top: 1px dashed #bccfc5;
-      padding: 8px 0;
-      font-size: 12px;
-    }
-    footer button {
-      background: #daeee5;
-      padding: 6px 9px;
-      border-radius: 9px;
-      margin: 3px;
-    }
-    footer output {
-      display: block;
-    }
-
-    .preview section {
-      background: linear-gradient(150deg, #edfff7, transparent 35%), #fffdf6;
-      border: 1px solid #b6d1c8;
+      font: 700 italic 22px Georgia, serif;
+      background: linear-gradient(transparent 68%, #ffde85 68%);
     }
     header button {
-      background: #183d380c;
+      background: #183d380d;
       border-radius: 50%;
       font: 20px system-ui;
       width: 32px;
       height: 32px;
     }
+    header button:hover {
+      background: #183d381f;
+    }
     .preview small {
       color: #3f645d;
+      margin-top: 4px;
       flex-shrink: 0;
     }
+    video {
+      width: 100%;
+      max-height: 34vh;
+      border-radius: 14px;
+      margin-top: 12px;
+      background: #0f2422;
+      object-fit: contain;
+      box-shadow: 0 6px 18px #0b2b2733;
+    }
     article {
-      user-select: text;
       flex: 1;
       min-height: 0;
+      margin-top: 14px;
+      padding: 2px 4px 10px;
+      overflow: auto;
+      overflow-wrap: anywhere;
       overscroll-behavior: contain;
-      background: repeating-linear-gradient(transparent 0 24px, #dce9df 24px 25px);
-      line-height: 25px;
-      padding: 0 5px;
+      user-select: text;
       font-size: 14px;
+      line-height: 1.55;
+      scroll-behavior: smooth;
+    }
+    article h4 {
+      margin: 14px 0 4px;
+      font: 700 13px system-ui;
+      color: #1d5b51;
+      letter-spacing: 0.2px;
+    }
+    article h4 time {
+      color: #6f8f87;
+      font-weight: 600;
+      margin-right: 6px;
+    }
+    article p {
+      margin: 3px 0;
+      padding-left: 14px;
+      position: relative;
+    }
+    article p:before {
+      content: '';
+      position: absolute;
+      left: 3px;
+      top: 0.62em;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #47c9ad;
+    }
+    article .now {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: #effbf6;
+      border: 1px dashed #9fd9c7;
+    }
+    article .now h4 {
+      margin-top: 0;
+    }
+    article .now h4:before {
+      content: '✍️ ';
+    }
+    article .empty {
+      color: #6d8b84;
+      padding: 0;
+    }
+    article .empty:before {
+      display: none;
     }
     footer {
       flex-shrink: 0;
-      padding-bottom: 0;
+      border-top: 1px dashed #bccfc5;
+      padding-top: 8px;
+      font-size: 12px;
+    }
+    footer button {
+      background: #daeee5;
+      padding: 6px 10px;
+      border-radius: 999px;
+      margin: 3px;
     }
     footer button:hover {
       background: #b5e8d6;
+    }
+    footer output {
+      display: block;
     }
     @media (max-height: 410px) {
       video {
@@ -288,12 +407,21 @@
         display: none;
       }
     }
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *:before,
+      *:after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
   </style>
   <body>
     <nav>
       <button data-action="toggle" aria-label="Show or hide live notes">
         <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
         <span class="label"><strong>Agram Live</strong><small>Waiting for lecture</small></span>
+        <span class="count" title="Topics written to your notes"></span>
         <time>00:00</time
         ><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
           <path d="m4 6 4 4 4-4" />
@@ -306,7 +434,7 @@
       </header>
       <small>Waiting for lecture content</small>
       <video aria-label="Live lecture" muted autoplay playsinline hidden></video>
-      <article>Notes will appear here as the lecture progresses.</article>
+      <article><p class="empty">Notes appear here as the lecture goes on.</p></article>
       <footer hidden>
         <button data-action="simpler">Less clutter</button
         ><button data-action="diagrams">More diagrams</button

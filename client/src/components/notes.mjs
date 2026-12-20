@@ -29,13 +29,13 @@ export const stamp = (seconds) =>
   [Math.floor(seconds / 60), Math.floor(seconds % 60)].map((n) => String(n).padStart(2, '0')).join(':')
 
 const hindi = (s) => /[\u0900-\u097f]/.test(s)
-const subjectOf = (s) =>
+export const subjectOf = (s) =>
   s.match(
     /^(.{2,55}?) (?:means|is defined as|refers to|is an?|का अर्थ|का मतलब|का तात्पर्य|का सूत्र|ka matlab|ka arth) /i,
   )?.[1]
 const chatter =
   /^(?:hi|hello|hey|good (?:morning|afternoon|evening)|welcome back|can you (?:all )?(?:hear|see) me|please (?:like and subscribe|subscribe|mute your mic)|thank you|thanks|okay|alright|नमस्ते|हेलो|आवाज़ आ रही है|क्या (?:मेरी )?आवाज़ आ रही है|समझ आया|ठीक है|ठीक है ना|आवाज आ रही है|चलिए|धन्यवाद|good morning bachcho|awaaz aa rahi hai|theek hai|samajh aaya)(?:[ ,]+(?:everyone|class|students|guys|friends|दोस्तों|बच्चों|sir|ma'am))?[.!?।, ]*$/i
-function clean(s) {
+export function clean(s) {
   const value = s.trim().replace(/\s+/g, ' ')
   if (chatter.test(value)) return ''
   const greeting =
@@ -45,7 +45,7 @@ function clean(s) {
   if (split && greeting.test(split[1])) return clean(split[2])
   return value.replace(/^(?:okay|alright|um|uh|तो चलिए|अच्छा|ठीक है|चलिए|hello everyone)[,،]\s+/i, '')
 }
-function cause(s) {
+export function cause(s) {
   const value = s.replace(/[.।!]$/, '')
   const reverse = value.match(/^(.{3,100}?) (?:because|क्योंकि|kyunki) (.{3,100})$/i)
   if (reverse) return [reverse[2], reverse[1]]
@@ -66,7 +66,7 @@ const hiLabels = {
   'On the slide': 'बोर्ड पर',
   'Check your understanding': 'खुद को परखें',
 }
-function emphasize(s) {
+export function emphasize(s) {
   if (/^[0-9]+:[0-9]+$/.test(s)) return [text(s)]
   const term = subjectOf(s)
   const spans = []
@@ -204,7 +204,7 @@ export function prepare(cues, mixed = false) {
   return { ready, skipped }
 }
 
-function classify(s) {
+export function classify(s) {
   if (
     /\b(assume|assuming|assumption|provided that|under the condition|valid only|at constant|negligible|neglect|in the limit)\b/i.test(
       s,
@@ -372,7 +372,7 @@ function guide(facts, ranked, topic, preferences) {
 const sessionTopics = new WeakMap()
 // Only compare near-synchronous claims with the same words and units.
 // Keep both readings out of generated answers when numeric values differ.
-function reviewReadings(cues) {
+export function reviewReadings(cues) {
   const candidates = new Map(),
     held = new Set()
   const lines = cues.flatMap((cue) => cue.text.split(/(?<=[.!?।])\s+|\n+/).map((text) => ({ ...cue, text })))
