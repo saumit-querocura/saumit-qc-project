@@ -2525,7 +2525,15 @@
   "Waiting for the lecture": "Aguardando a aula",
   "Stop and finish notes": "Parar e concluir as notas",
   "Close preview": "Fechar prévia",
-  "Notes appear here as the lecture goes on.": "As notas aparecem aqui conforme a aula avança."
+  "Notes appear here as the lecture goes on.": "As notas aparecem aqui conforme a aula avança.",
+  "Live Captions · Opening": "Legendas ao vivo · Abrindo",
+  "Live Captions · Turn on (Win+Ctrl+L)": "Legendas ao vivo · Ative (Win+Ctrl+L)",
+  "Live Captions · Listening": "Legendas ao vivo · Ouvindo",
+  "Live Captions unavailable · Slides only": "Legendas ao vivo indisponíveis · Só slides",
+  "Windows Live Captions": "Legendas ao vivo do Windows",
+  "Live Captions · Waiting for audio": "Legendas ao vivo · Aguardando áudio",
+  "Agram Live on Windows 11 can now take notes from lectures without captions. It uses Windows Live Captions, which turns speech into text on your PC, so the audio never leaves it.": "No Windows 11, o Agram Live agora faz anotações de aulas sem legendas. Ele usa as Legendas ao vivo do Windows, que transformam a fala em texto no seu PC, então o áudio nunca sai dele.",
+  "Topic names are smarter: when a lecturer says \"today we study the cell cycle\", the notes are titled Cell cycle.": "Nomes de tópicos mais inteligentes: quando o professor diz \"today we study the cell cycle\", as anotações recebem o título Cell cycle."
  },
  "templates": {
   ", last {0}": ", última {0}",

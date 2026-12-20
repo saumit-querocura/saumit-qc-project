@@ -1,4 +1,5 @@
 const path = require('node:path')
+const captionsModule = require('./captions.js')
 
 // Only the main renderer can request capture or publish text. The two small
 // overlay windows can only toggle the preview or stop the current session.
@@ -6,8 +7,9 @@ module.exports = function install(
   { BrowserWindow, ipcMain, screen, desktopCapturer, dialog },
   getMain,
   platform = process.platform,
+  captions = captionsModule,
 ) {
-  let notch, panel, owner, armed, target, latest, localSpeech
+  let notch, panel, owner, armed, target, latest, localSpeech, useCaptions, listening
   function bounds(area, preview = false) {
     const width = Math.min(preview ? 376 : 380, Math.max(1, area.width - 24))
     const height = Math.min(560, Math.max(1, area.height - 102))
@@ -28,6 +30,8 @@ module.exports = function install(
     const main = owner
     screen.removeListener?.('display-metrics-changed', reposition)
     screen.removeListener?.('display-removed', reposition)
+    listening?.stop()
+    listening = null
     owner = null
     armed = target = latest = null
     for (const w of [notch, panel]) if (w && !w.isDestroyed()) w.destroy()
@@ -38,6 +42,9 @@ module.exports = function install(
     }
   }
   function stop() {
+    // Hand over the last caption line before the notes are finished.
+    listening?.stop()
+    listening = null
     if (owner && !owner.isDestroyed()) owner.webContents.send('live:stop')
     close()
   }
@@ -92,6 +99,18 @@ module.exports = function install(
       if (!owner || !notch) return false
       notch.showInactive()
       owner.minimize()
+      if (useCaptions) {
+        // Captions go to the renderer on the existing one-way channel.
+        const main = owner
+        const send = (msg) => {
+          if (owner === main && !main.isDestroyed()) main.webContents.send('live:video', msg)
+        }
+        listening = captions.startCaptions({
+          onLine: (text) => send({ type: 'caption', text: String(text).slice(0, 2000) }),
+          onStatus: (status) => send({ type: 'caption-status', status }),
+        })
+        return 'captions'
+      }
       return localSpeech ? 'local' : true
     } catch {
       close()
@@ -177,6 +196,7 @@ module.exports = function install(
         })
         if (!sources.length) return {}
         const audio = platform === 'win32' && req.audioRequested
+        const canCaption = audio && !transcribe && captions.captionsSupported(platform)
         const { response, checkboxChecked } = await dialog.showMessageBox(main, {
           type: 'question',
           title: 'Agram Live',
@@ -187,10 +207,14 @@ module.exports = function install(
               ? 'All playback audio, including headphones, is captured. ' +
                 (transcribe
                   ? 'Audio goes to your Agram server for transcription.'
-                  : 'Audio stays on this PC. By default only slides become notes. Optional English speech recognition is experimental and can produce incorrect notes.')
+                  : canCaption
+                    ? 'Audio stays on this PC. Speech is turned into text by Windows Live Captions, which runs on this PC; Agram opens it for you and reads its text. The first time, Windows may ask you to download speech files.'
+                    : 'Audio stays on this PC. By default only slides become notes. Optional English speech recognition is experimental and can produce incorrect notes.')
               : 'This session reads slides only.') +
             ' Notes go into your current notebook.',
-          ...(audio && !transcribe
+          ...(canCaption
+            ? { checkboxLabel: 'Turn speech into notes with Windows Live Captions (on this PC)', checkboxChecked: true }
+            : audio && !transcribe
             ? {
                 checkboxLabel: 'Try English voice notes locally (experimental, frequent errors)',
                 checkboxChecked: false,
@@ -202,7 +226,8 @@ module.exports = function install(
         })
         const source = sources[response]
         if (!source || main.isDestroyed() || req.frame !== main.webContents.mainFrame) return {}
-        localSpeech = audio && !transcribe && checkboxChecked
+        useCaptions = canCaption && checkboxChecked
+        localSpeech = audio && !transcribe && !canCaption && checkboxChecked
         target =
           screen.getAllDisplays().find((d) => String(d.id) === source.display_id) ||
           screen.getPrimaryDisplay()

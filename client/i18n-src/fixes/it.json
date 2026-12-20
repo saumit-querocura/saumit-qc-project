@@ -1903,7 +1903,15 @@
   "Waiting for the lecture": "In attesa della lezione",
   "Stop and finish notes": "Ferma e completa gli appunti",
   "Close preview": "Chiudi anteprima",
-  "Notes appear here as the lecture goes on.": "Gli appunti compaiono qui mentre la lezione prosegue."
+  "Notes appear here as the lecture goes on.": "Gli appunti compaiono qui mentre la lezione prosegue.",
+  "Live Captions · Opening": "Sottotitoli in tempo reale · Apertura",
+  "Live Captions · Turn on (Win+Ctrl+L)": "Sottotitoli in tempo reale · Attivali (Win+Ctrl+L)",
+  "Live Captions · Listening": "Sottotitoli in tempo reale · In ascolto",
+  "Live Captions unavailable · Slides only": "Sottotitoli in tempo reale non disponibili · Solo diapositive",
+  "Windows Live Captions": "Sottotitoli in tempo reale di Windows",
+  "Live Captions · Waiting for audio": "Sottotitoli in tempo reale · In attesa dell'audio",
+  "Agram Live on Windows 11 can now take notes from lectures without captions. It uses Windows Live Captions, which turns speech into text on your PC, so the audio never leaves it.": "Su Windows 11, Agram Live ora prende appunti anche dalle lezioni senza sottotitoli. Usa i Sottotitoli in tempo reale di Windows, che trasformano la voce in testo sul tuo PC, quindi l’audio non lo lascia mai.",
+  "Topic names are smarter: when a lecturer says \"today we study the cell cycle\", the notes are titled Cell cycle.": "Nomi degli argomenti più intelligenti: quando il docente dice \"today we study the cell cycle\", gli appunti si intitolano Cell cycle."
  },
  "templates": {
   ", last {0}": ", l’ultima {0}",

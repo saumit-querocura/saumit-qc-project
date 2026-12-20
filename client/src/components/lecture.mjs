@@ -442,7 +442,7 @@ export function sentencesOf(cues, { mixed = false } = {}) {
       // Hindi or Hinglish speech: write it as an English note, or keep it in the transcript only.
       if (hindiTurn || (!mixed && hindiShare(group.map((t) => t.w)) >= 0.3)) {
         const said = raw.replace(/\s+/g, ' ').trim()
-        const h = hinglishNote(said, vocab)
+        const h = hinglishNote(said, vocab) || {}
         const base = {
           time: group[0].time,
           end: group.at(-1).end,
@@ -798,7 +798,7 @@ const ANNOUNCE_VERB =
   '(?:talking|talk|looking|look|discussing|discuss|learning|learn|studying|study|covering|cover|introducing|introduce|focusing|focus|thinking|think|working|work|defining|define|deriving|derive|reviewing|review|exploring|explore|examining|examine)'
 const ANNOUNCE = new RegExp(
   "(?:^|\\b)(?:today|now|next|this (?:lecture|class|video|session|time)|in this (?:lecture|class|video|session))?[, ]*" +
-    "(?:we(?:'re| are)? (?:going to|gonna|will|'ll)|we want to|i(?:'m| am)? (?:going to|gonna|will|'ll)|i want to|i'd like to|let's|let us|we need to)(?: now)?(?: briefly| quickly)? " +
+    "(?:we(?:'re| are)? (?:going to|gonna|will|'ll)|we want to|i(?:'m| am)? (?:going to|gonna|will|'ll)|i want to|i'd like to|let's|let us|we need to|(?<=\\b(?:today|lecture|class|video|session),? )we)(?: now)?(?: briefly| quickly)? " +
     '(?:(?:start|begin|continue|go on|move on|turn|switch|get|come|go back|jump)(?: (?:on|to|onto|with|by|over|back|into))?(?: (?:to|with))?(?: ' + ANNOUNCE_VERB + '(?: (?:about|at|on|over|through|into|to|with))?)?' +
     '|' + ANNOUNCE_VERB + '(?: (?:about|at|on|over|through|into|to|with))?) ' +
     "(?:a (?:little )?bit (?:about|more about) |some |the (?:topic|idea|concept|notion|subject) of |what we call |something called |)(.{4,240})$",
@@ -1529,10 +1529,13 @@ export function lectureName({ pageTitle, screenTitle, slideTitle, announced, phr
   ].filter(([t]) => t && t.length >= 3 && t.split(' ').length <= 12)
   let best = null,
     score = -Infinity
-  for (const [t, prior] of candidates) {
-    const keys = contentTerms(t)
+  const keysOf = candidates.map(([t]) => contentTerms(t))
+  for (const [i, [t, prior]] of candidates.entries()) {
+    const keys = keysOf[i]
     const overlap = terms.size && keys.length ? keys.filter((k) => terms.has(k)).length / keys.length : 0.5
-    const value = prior + 2.5 * overlap - (t.split(' ').length > 9 ? 1 : 0)
+    // "Cell cycle" is more specific than "Cell": prefer the title that contains another.
+    const covers = keysOf.some((o, j) => j !== i && o.length && o.length < keys.length && o.every((k) => keys.includes(k)))
+    const value = prior + 2.5 * overlap - (t.split(' ').length > 9 ? 1 : 0) + (covers ? 0.4 : 0)
     if (value > score) {
       score = value
       best = t

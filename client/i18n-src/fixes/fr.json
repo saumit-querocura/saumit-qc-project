@@ -1868,7 +1868,15 @@
   "Waiting for the lecture": "En attente du cours",
   "Stop and finish notes": "Arrêter et terminer les notes",
   "Close preview": "Fermer l'aperçu",
-  "Notes appear here as the lecture goes on.": "Les notes apparaissent ici au fil du cours."
+  "Notes appear here as the lecture goes on.": "Les notes apparaissent ici au fil du cours.",
+  "Live Captions · Opening": "Sous-titres en direct · Ouverture",
+  "Live Captions · Turn on (Win+Ctrl+L)": "Sous-titres en direct · Activez-les (Win+Ctrl+L)",
+  "Live Captions · Listening": "Sous-titres en direct · Écoute",
+  "Live Captions unavailable · Slides only": "Sous-titres en direct indisponibles · Diapositives seulement",
+  "Windows Live Captions": "Sous-titres en direct de Windows",
+  "Live Captions · Waiting for audio": "Sous-titres en direct · En attente du son",
+  "Agram Live on Windows 11 can now take notes from lectures without captions. It uses Windows Live Captions, which turns speech into text on your PC, so the audio never leaves it.": "Sous Windows 11, Agram Live prend désormais des notes sur les cours sans sous-titres. Il utilise les Sous-titres en direct de Windows, qui transforment la parole en texte sur votre PC : le son ne le quitte jamais.",
+  "Topic names are smarter: when a lecturer says \"today we study the cell cycle\", the notes are titled Cell cycle.": "Des noms de thèmes plus malins : quand l’enseignant dit « today we study the cell cycle », les notes s’intitulent Cell cycle."
  },
  "templates": {
   ", last {0}": ", dernière exécution {0}",

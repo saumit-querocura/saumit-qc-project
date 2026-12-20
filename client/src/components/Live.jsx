@@ -142,6 +142,12 @@ function previewText(nodes) {
 }
 
 // Pages Agram Live may rename: still untitled, or named by Agram Live itself.
+const CAPTION_STATUS = {
+  launched: 'Live Captions · Opening',
+  waiting: 'Live Captions · Turn on (Win+Ctrl+L)',
+  ready: 'Live Captions · Listening',
+  failed: 'Live Captions unavailable · Slides only',
+}
 const DEFAULT_TITLE = /^(?:|untitled|lecture · .*|lecture notes)$/i
 export default function Live({ ed, onChange, pageId, userId, pageTitle = '', onTitle }) {
   // Name the page after the lecture, unless the person already named it.
@@ -678,8 +684,39 @@ export default function Live({ ed, onChange, pageId, userId, pageTitle = '', onT
           cleanup()
           native.liveEnd()
         }
+        let captions
+        const stopCaptions = native.liveOnVideo?.((msg) => {
+          if (!captions || session.current !== run) return
+          if (msg?.type === 'caption-status') {
+            captions = msg.status
+            run.status = CAPTION_STATUS[msg.status] || run.status
+            run.publish()
+          } else if (msg?.type === 'caption' && typeof msg.text === 'string' && msg.text.trim()) {
+            captions = 'ready'
+            run.add({
+              text: msg.text.slice(0, 2000),
+              time: Math.floor((performance.now() - started) / 1000),
+              source: 'Windows Live Captions',
+            })
+            run.buffer.sort((a, b) => a.time - b.time)
+            try {
+              run.flush()
+            } catch (e) {
+              run.finish(e.message)
+            }
+          }
+        })
+        const releaseCaptions = run.release
+        run.release = () => {
+          stopCaptions?.()
+          releaseCaptions()
+        }
         const mode = await native.liveStart()
         if (!mode || session.current !== run) return run.finish('Unable to open the desktop notch.')
+        if (mode === 'captions') {
+          captions = 'waiting'
+          run.status = CAPTION_STATUS.waiting
+        }
         if (mode === 'local' && audio && !withAudio) {
           local = offlineVoice()
           withAudio = true
@@ -700,7 +737,9 @@ export default function Live({ ed, onChange, pageId, userId, pageTitle = '', onT
                 if (pendingText) acceptText(pendingText)
               }
               run.level = Math.min(1, Math.sqrt(samples.reduce((v, x) => v + x * x, 0) / samples.length) * 10)
-              if (!run.voiceFailed)
+              if (captions)
+                run.status = captions === 'ready' ? (active ? 'Live Captions · Listening' : 'Live Captions · Waiting for audio') : CAPTION_STATUS[captions] || run.status
+              else if (!run.voiceFailed)
                 run.status = withAudio
                   ? local
                     ? active

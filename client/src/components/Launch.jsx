@@ -16,6 +16,10 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.32.0': [
+    ['book', 'Agram Live on Windows 11 can now take notes from lectures without captions. It uses Windows Live Captions, which turns speech into text on your PC, so the audio never leaves it.'],
+    ['sparkle', 'Topic names are smarter: when a lecturer says "today we study the cell cycle", the notes are titled Cell cycle.'],
+  ],
   '2.31.0': [
     ['book', 'Agram Live now writes lecture notes by topic, with a summary, topic list, key terms and review questions at the top.'],
     ['sparkle', 'Notes work for lectures of any length, including YouTube captions without punctuation. Timestamps jump back to that moment of the video.'],

@@ -552,7 +552,8 @@ const englishWords = (items) => items.filter((x) => x.en !== undefined && !x.sym
 export function hinglishNote(sentence, vocab) {
   const parts = sentence.split(/\s*[,;]\s*/).filter((p) => p.trim())
   if (parts.length < 2) return hinglishClause(sentence, vocab)
-  const notes = parts.map((p) => hinglishClause(p, vocab))
+  const notes = parts.map((p) => hinglishClause(p, vocab)).filter(Boolean)
+  if (!notes.length) return null
   const texts = notes.filter((n) => n.text)
   const first = texts[0] || notes[0]
   return {

@@ -624,7 +624,8 @@
   "NH₃",
   "H₂SO₄",
   "NaCl",
-  "— because"
+  "— because",
+  "Windows Live Captions"
  ],
  "strings": {
   ", Agram will:": ", gagawin ng Agram ang:",
@@ -2390,7 +2391,14 @@
   "Waiting for the lecture": "Hinihintay ang lektyur",
   "Stop and finish notes": "Ihinto at tapusin ang mga tala",
   "Close preview": "Isara ang preview",
-  "Notes appear here as the lecture goes on.": "Lumalabas dito ang mga tala habang tumatakbo ang lektyur."
+  "Notes appear here as the lecture goes on.": "Lumalabas dito ang mga tala habang tumatakbo ang lektyur.",
+  "Live Captions · Opening": "Live Captions · Binubuksan",
+  "Live Captions · Turn on (Win+Ctrl+L)": "Live Captions · I-on (Win+Ctrl+L)",
+  "Live Captions · Listening": "Live Captions · Nakikinig",
+  "Live Captions unavailable · Slides only": "Hindi available ang Live Captions · Slides lang",
+  "Live Captions · Waiting for audio": "Live Captions · Naghihintay ng audio",
+  "Agram Live on Windows 11 can now take notes from lectures without captions. It uses Windows Live Captions, which turns speech into text on your PC, so the audio never leaves it.": "Sa Windows 11, kaya na ng Agram Live na magtala mula sa mga lektyur na walang caption. Gumagamit ito ng Windows Live Captions, na ginagawang teksto ang pananalita sa iyong PC, kaya hindi kailanman lumalabas ang audio.",
+  "Topic names are smarter: when a lecturer says \"today we study the cell cycle\", the notes are titled Cell cycle.": "Mas matalino ang pangalan ng mga paksa: kapag sinabi ng guro na \"today we study the cell cycle\", Cell cycle ang pamagat ng mga tala."
  },
  "templates": {
   ", last {0}": ", huli {0}",

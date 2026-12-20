@@ -2421,7 +2421,15 @@
   "Waiting for the lecture": "Menunggu kuliah",
   "Stop and finish notes": "Hentikan dan selesaikan catatan",
   "Close preview": "Tutup pratinjau",
-  "Notes appear here as the lecture goes on.": "Catatan muncul di sini seiring berjalannya kuliah."
+  "Notes appear here as the lecture goes on.": "Catatan muncul di sini seiring berjalannya kuliah.",
+  "Live Captions · Opening": "Teks langsung · Membuka",
+  "Live Captions · Turn on (Win+Ctrl+L)": "Teks langsung · Aktifkan (Win+Ctrl+L)",
+  "Live Captions · Listening": "Teks langsung · Mendengarkan",
+  "Live Captions unavailable · Slides only": "Teks langsung tidak tersedia · Hanya slide",
+  "Windows Live Captions": "Teks langsung Windows",
+  "Live Captions · Waiting for audio": "Teks langsung · Menunggu audio",
+  "Agram Live on Windows 11 can now take notes from lectures without captions. It uses Windows Live Captions, which turns speech into text on your PC, so the audio never leaves it.": "Di Windows 11, Agram Live kini bisa mencatat kuliah tanpa teks. Agram memakai Teks langsung Windows, yang mengubah ucapan menjadi teks di PC Anda, jadi audio tidak pernah keluar dari PC.",
+  "Topic names are smarter: when a lecturer says \"today we study the cell cycle\", the notes are titled Cell cycle.": "Nama topik lebih cerdas: saat dosen berkata \"today we study the cell cycle\", catatan diberi judul Cell cycle."
  },
  "templates": {
   ", last {0}": ", terakhir {0}",

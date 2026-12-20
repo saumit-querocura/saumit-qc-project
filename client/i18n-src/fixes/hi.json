@@ -1826,7 +1826,15 @@
   "Waiting for the lecture": "लेक्चर का इंतज़ार",
   "Stop and finish notes": "रोकें और नोट्स पूरे करें",
   "Close preview": "प्रीव्यू बंद करें",
-  "Notes appear here as the lecture goes on.": "लेक्चर चलने के साथ नोट्स यहाँ दिखते हैं।"
+  "Notes appear here as the lecture goes on.": "लेक्चर चलने के साथ नोट्स यहाँ दिखते हैं।",
+  "Live Captions · Opening": "लाइव कैप्शन · खुल रहा है",
+  "Live Captions · Turn on (Win+Ctrl+L)": "लाइव कैप्शन · चालू करें (Win+Ctrl+L)",
+  "Live Captions · Listening": "लाइव कैप्शन · सुन रहे हैं",
+  "Live Captions unavailable · Slides only": "लाइव कैप्शन उपलब्ध नहीं · केवल स्लाइड",
+  "Windows Live Captions": "Windows लाइव कैप्शन",
+  "Live Captions · Waiting for audio": "लाइव कैप्शन · ऑडियो की प्रतीक्षा",
+  "Agram Live on Windows 11 can now take notes from lectures without captions. It uses Windows Live Captions, which turns speech into text on your PC, so the audio never leaves it.": "Windows 11 पर Agram Live अब बिना कैप्शन वाले लेक्चर से भी नोट्स बना सकता है। यह Windows लाइव कैप्शन का उपयोग करता है, जो आपके PC पर ही बोली को टेक्स्ट में बदलता है, इसलिए ऑडियो कभी बाहर नहीं जाता।",
+  "Topic names are smarter: when a lecturer says \"today we study the cell cycle\", the notes are titled Cell cycle.": "विषयों के नाम अब और समझदार हैं: जब शिक्षक कहते हैं \"today we study the cell cycle\", तो नोट्स का शीर्षक Cell cycle होता है।"
  },
  "templates": {
   ", last {0}": ", पिछली बार {0}",
