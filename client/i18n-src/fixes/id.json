@@ -2417,7 +2417,11 @@
   "Agram Live now writes lecture notes by topic, with a summary, topic list, key terms and review questions at the top.": "Agram Live kini menulis catatan kuliah per topik, dengan ringkasan, daftar topik, istilah penting, dan pertanyaan ulasan di bagian atas.",
   "Notes work for lectures of any length, including YouTube captions without punctuation. Timestamps jump back to that moment of the video.": "Catatan berfungsi untuk kuliah dengan durasi apa pun, termasuk teks YouTube tanpa tanda baca. Penanda waktu membawa Anda kembali ke momen itu di video.",
   "Paste a transcript, or use the whole YouTube transcript at once, to get notes for a lecture you have already watched.": "Tempel transkrip, atau gunakan seluruh transkrip YouTube sekaligus, untuk mendapatkan catatan kuliah yang sudah Anda tonton.",
-  "Hinglish lectures get English notes, and each lecture page is named after the lecture.": "Kuliah berbahasa Hinglish mendapat catatan berbahasa Inggris, dan setiap halaman kuliah dinamai sesuai kuliahnya."
+  "Hinglish lectures get English notes, and each lecture page is named after the lecture.": "Kuliah berbahasa Hinglish mendapat catatan berbahasa Inggris, dan setiap halaman kuliah dinamai sesuai kuliahnya.",
+  "Waiting for the lecture": "Menunggu kuliah",
+  "Stop and finish notes": "Hentikan dan selesaikan catatan",
+  "Close preview": "Tutup pratinjau",
+  "Notes appear here as the lecture goes on.": "Catatan muncul di sini seiring berjalannya kuliah."
  },
  "templates": {
   ", last {0}": ", terakhir {0}",
@@ -2527,6 +2531,7 @@
   "Page “{0}” made": "Halaman “{0}” dibuat",
   "Finished · {0} topics. The summary is at the top of these notes.": "Selesai · {0} topik. Ringkasan ada di bagian atas catatan ini.",
   "Done · {0} topics. Scroll down to read.": "Selesai · {0} topik. Gulir ke bawah untuk membaca.",
-  "The whole transcript is available ({0} lines).": "Transkrip lengkap tersedia ({0} baris)."
+  "The whole transcript is available ({0} lines).": "Transkrip lengkap tersedia ({0} baris).",
+  "{0} captions read": "{0} teks terbaca"
  }
 }

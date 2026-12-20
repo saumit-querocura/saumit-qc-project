@@ -2286,7 +2286,11 @@
   "Agram Live now writes lecture notes by topic, with a summary, topic list, key terms and review questions at the top.": "Agram Live schreibt Vorlesungsnotizen jetzt nach Themen, mit Zusammenfassung, Themenliste, Schlüsselbegriffen und Wiederholungsfragen ganz oben.",
   "Notes work for lectures of any length, including YouTube captions without punctuation. Timestamps jump back to that moment of the video.": "Notizen funktionieren für Vorlesungen jeder Länge, auch mit YouTube-Untertiteln ohne Satzzeichen. Zeitmarken springen zu dieser Stelle im Video.",
   "Paste a transcript, or use the whole YouTube transcript at once, to get notes for a lecture you have already watched.": "Fügen Sie ein Transkript ein oder verwenden Sie das ganze YouTube-Transkript auf einmal, um Notizen zu einer bereits angesehenen Vorlesung zu erhalten.",
-  "Hinglish lectures get English notes, and each lecture page is named after the lecture.": "Hinglish-Vorlesungen erhalten englische Notizen, und jede Vorlesungsseite wird nach der Vorlesung benannt."
+  "Hinglish lectures get English notes, and each lecture page is named after the lecture.": "Hinglish-Vorlesungen erhalten englische Notizen, und jede Vorlesungsseite wird nach der Vorlesung benannt.",
+  "Waiting for the lecture": "Warten auf die Vorlesung",
+  "Stop and finish notes": "Beenden und Notizen abschließen",
+  "Close preview": "Vorschau schließen",
+  "Notes appear here as the lecture goes on.": "Die Notizen erscheinen hier, während die Vorlesung läuft."
  },
  "templates": {
   ", last {0}": ", zuletzt {0}",
@@ -2398,6 +2402,7 @@
   "Page “{0}” made": "Seite „{0}“ angelegt",
   "Finished · {0} topics. The summary is at the top of these notes.": "Fertig · {0} Themen. Die Zusammenfassung steht oben in diesen Notizen.",
   "Done · {0} topics. Scroll down to read.": "Fertig · {0} Themen. Scrollen Sie nach unten, um sie zu lesen.",
-  "The whole transcript is available ({0} lines).": "Das vollständige Transkript ist verfügbar ({0} Zeilen)."
+  "The whole transcript is available ({0} lines).": "Das vollständige Transkript ist verfügbar ({0} Zeilen).",
+  "{0} captions read": "{0} Untertitel gelesen"
  }
 }

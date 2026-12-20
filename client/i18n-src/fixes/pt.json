@@ -2521,7 +2521,11 @@
   "Agram Live now writes lecture notes by topic, with a summary, topic list, key terms and review questions at the top.": "O Agram Live agora escreve as notas da aula por tópico, com resumo, lista de tópicos, termos-chave e perguntas de revisão no início.",
   "Notes work for lectures of any length, including YouTube captions without punctuation. Timestamps jump back to that moment of the video.": "As notas funcionam para aulas de qualquer duração, incluindo legendas do YouTube sem pontuação. As marcas de tempo voltam a esse momento do vídeo.",
   "Paste a transcript, or use the whole YouTube transcript at once, to get notes for a lecture you have already watched.": "Cole uma transcrição, ou use a transcrição completa do YouTube de uma vez, para ter notas de uma aula que você já assistiu.",
-  "Hinglish lectures get English notes, and each lecture page is named after the lecture.": "Aulas em Hinglish ganham notas em inglês, e cada página de aula recebe o nome da aula."
+  "Hinglish lectures get English notes, and each lecture page is named after the lecture.": "Aulas em Hinglish ganham notas em inglês, e cada página de aula recebe o nome da aula.",
+  "Waiting for the lecture": "Aguardando a aula",
+  "Stop and finish notes": "Parar e concluir as notas",
+  "Close preview": "Fechar prévia",
+  "Notes appear here as the lecture goes on.": "As notas aparecem aqui conforme a aula avança."
  },
  "templates": {
   ", last {0}": ", última {0}",
@@ -2625,6 +2629,7 @@
   "Page “{0}” made": "Página “{0}” criada",
   "Finished · {0} topics. The summary is at the top of these notes.": "Concluído · {0} tópicos. O resumo está no início destas notas.",
   "Done · {0} topics. Scroll down to read.": "Pronto · {0} tópicos. Role para baixo para ler.",
-  "The whole transcript is available ({0} lines).": "A transcrição completa está disponível ({0} linhas)."
+  "The whole transcript is available ({0} lines).": "A transcrição completa está disponível ({0} linhas).",
+  "{0} captions read": "{0} legendas lidas"
  }
 }

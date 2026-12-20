@@ -1864,7 +1864,11 @@
   "Agram Live now writes lecture notes by topic, with a summary, topic list, key terms and review questions at the top.": "Agram Live rédige désormais les notes de cours par thème, avec en haut un résumé, la liste des thèmes, les termes clés et des questions de révision.",
   "Notes work for lectures of any length, including YouTube captions without punctuation. Timestamps jump back to that moment of the video.": "Les notes fonctionnent pour des cours de toute durée, y compris avec des sous-titres YouTube sans ponctuation. Les horodatages renvoient à ce moment de la vidéo.",
   "Paste a transcript, or use the whole YouTube transcript at once, to get notes for a lecture you have already watched.": "Collez une transcription, ou utilisez toute la transcription YouTube d’un coup, pour obtenir les notes d’un cours déjà regardé.",
-  "Hinglish lectures get English notes, and each lecture page is named after the lecture.": "Les cours en hinglish ont des notes en anglais, et chaque page de cours prend le nom du cours."
+  "Hinglish lectures get English notes, and each lecture page is named after the lecture.": "Les cours en hinglish ont des notes en anglais, et chaque page de cours prend le nom du cours.",
+  "Waiting for the lecture": "En attente du cours",
+  "Stop and finish notes": "Arrêter et terminer les notes",
+  "Close preview": "Fermer l'aperçu",
+  "Notes appear here as the lecture goes on.": "Les notes apparaissent ici au fil du cours."
  },
  "templates": {
   ", last {0}": ", dernière exécution {0}",
@@ -1967,6 +1971,7 @@
   "Page “{0}” made": "Page « {0} » créée",
   "Finished · {0} topics. The summary is at the top of these notes.": "Terminé · {0} thèmes. Le résumé se trouve en haut de ces notes.",
   "Done · {0} topics. Scroll down to read.": "Terminé · {0} thèmes. Faites défiler vers le bas pour lire.",
-  "The whole transcript is available ({0} lines).": "La transcription complète est disponible ({0} lignes)."
+  "The whole transcript is available ({0} lines).": "La transcription complète est disponible ({0} lignes).",
+  "{0} captions read": "{0} sous-titres lus"
  }
 }

@@ -9,7 +9,7 @@ module.exports = function install(
 ) {
   let notch, panel, owner, armed, target, latest, localSpeech
   function bounds(area, preview = false) {
-    const width = Math.min(preview ? 376 : 324, Math.max(1, area.width - 24))
+    const width = Math.min(preview ? 376 : 380, Math.max(1, area.width - 24))
     const height = Math.min(560, Math.max(1, area.height - 102))
     return preview
       ? { x: area.x + area.width - width - 12, y: area.y + 90, width, height }
@@ -119,8 +119,10 @@ module.exports = function install(
       feedback: String(data.feedback || '').slice(0, 140),
       notes: data.notes.slice(-5000),
       status: String(data.status).slice(0, 80),
+      topic: typeof data.topic === 'string' ? data.topic.replace(/\s+/g, ' ').slice(0, 80) : '',
+      topics: Math.max(0, Math.min(999, Math.floor(Number(data.topics) || 0))),
     }
-    for (const w of [notch, panel]) w?.webContents.send('live:state', latest)
+    for (const w of [notch, panel]) w?.webContents.send('live:state', { ...latest, open: !!panel })
   })
   ipcMain.on('live:action', async (e, action) => {
     if (!owner || ![notch?.webContents, panel?.webContents].includes(e.sender)) return
@@ -140,6 +142,7 @@ module.exports = function install(
       panel = null
       owner.webContents.send('live:video', { type: 'close' })
       old.destroy()
+      if (latest) notch?.webContents.send('live:state', { ...latest, open: false })
       return
     }
     const area = target.workArea
@@ -147,7 +150,10 @@ module.exports = function install(
     try {
       await w.ready
       if (panel !== w) return
-      if (latest) w.webContents.send('live:state', latest)
+      if (latest) {
+        w.webContents.send('live:state', { ...latest, open: true })
+        notch?.webContents.send('live:state', { ...latest, open: true })
+      }
       owner.webContents.send('live:video', { type: 'open' })
       w.showInactive()
     } catch {

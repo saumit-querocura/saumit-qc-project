@@ -91,6 +91,44 @@ export function LiveLauncher({ notebooks, open }) {
   )
 }
 
+const clockOf = (t) => [Math.floor(t / 60), t % 60].map((n) => String(n).padStart(2, '0')).join(':')
+// The preview's plain text as headings ("12:04 · Topic"), the topic in progress, and points.
+function previewNodes(text) {
+  const out = []
+  let box = null
+  text.split('\n').forEach((raw, i) => {
+    const line = raw.trim()
+    if (!line) return
+    const now = line.match(/^Now · (.*)$/)
+    const head = line.match(/^(\d{1,2}:\d{2}(?::\d{2})?)\s+·\s+(.*)$/)
+    if (now) {
+      box = { key: i, title: now[1], items: [] }
+      out.push(box)
+    } else if (head) {
+      box = null
+      out.push(
+        <h4 key={i}>
+          <time>{head[1]}</time>
+          {head[2]}
+        </h4>,
+      )
+    } else {
+      const p = <p key={i}>{line.replace(/^[•·-]\s*/, '')}</p>
+      if (box) box.items.push(p)
+      else out.push(p)
+    }
+  })
+  return out.map((x) =>
+    x?.items ? (
+      <div className="now" key={x.key}>
+        <h4>Now · {x.title}</h4>
+        {x.items}
+      </div>
+    ) : (
+      x
+    ),
+  )
+}
 const PLACEHOLDER = 'Agram Live is following the lecture. The summary, topic list and key terms appear here when it ends.'
 function previewText(nodes) {
   function plain(node) {
@@ -150,6 +188,16 @@ export default function Live({ ed, onChange, pageId, userId, pageTitle = '', onT
   })
   const [skipped, setSkipped] = useState(0)
   const [full, setFull] = useState(0)
+  const [topicNow, setTopicNow] = useState('')
+  const [topics, setTopics] = useState(0)
+  const [elapsed, setElapsed] = useState(0)
+  // The notch's clock runs while a lecture is followed.
+  useEffect(() => {
+    if (!['voice', 'tab', 'finishing'].includes(phase)) return
+    const started = Date.now() - elapsed * 1000
+    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000)
+    return () => clearInterval(timer)
+  }, [phase === 'idle' || phase === 'import']) // eslint-disable-line react-hooks/exhaustive-deps
   const [paste, setPaste] = useState('')
   const panel = useRef(null)
   const session = useRef(null)
@@ -262,6 +310,9 @@ export default function Live({ ed, onChange, pageId, userId, pageTitle = '', onT
     setCount(0)
     setSkipped(0)
     setFull(0)
+    setTopicNow('')
+    setTopics(0)
+    setElapsed(0)
     setPhase(mode)
     setMessage('')
     const run = { buffer: [], abort: new AbortController(), lecture: createLecture({ mixed }), sections: 0 }
@@ -272,6 +323,8 @@ export default function Live({ ed, onChange, pageId, userId, pageTitle = '', onT
       if (run.native)
         native.liveUpdate({
           notes: run.shown || '',
+          topic: run.topicNow || '',
+          topics: run.sections || 0,
           level: run.level || 0,
           status: run.status,
           canLearn: !!lastPlan.current,
@@ -352,6 +405,7 @@ export default function Live({ ed, onChange, pageId, userId, pageTitle = '', onT
         const editor = editorOrThrow()
         insertAt(editor.state.doc.content.size, fit(content, 400000))
         run.sections += ready.length
+        setTopics(run.sections)
         showPlan()
         run.notes = (run.notes + '\n\n' + previewText(content.filter((n) => n.type !== 'toggle'))).trim().slice(-4000)
       }
@@ -363,6 +417,8 @@ export default function Live({ ed, onChange, pageId, userId, pageTitle = '', onT
       if (!force && run.lastPreview && Date.now() - run.lastPreview < 2000) return
       run.lastPreview = Date.now()
       const draft = run.lecture.draft()
+      run.topicNow = draft?.title || ''
+      setTopicNow(run.topicNow)
       const now = draft
         ? '\n\nNow · ' + (draft.title || 'Listening') + '\n' + draft.points.map((p) => '• ' + p.text).join('\n')
         : ''
@@ -740,33 +796,61 @@ export default function Live({ ed, onChange, pageId, userId, pageTitle = '', onT
       {!native &&
         ['voice', 'tab', 'finishing'].includes(phase) &&
         createPortal(
-          <div className="agram-notch">
-            <i />
-            <button aria-expanded={showPreview} onClick={() => setShowPreview(!showPreview)}>
-              Agram Live · {phase === 'finishing' ? 'Finishing' : count + ' cues'}
+          <div className="agram-notch" role="region" aria-label="Agram Live">
+            <button className="agram-notch-main" aria-expanded={showPreview} onClick={() => setShowPreview(!showPreview)}>
+              <span className="agram-orb" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="agram-notch-label">
+                <strong>Agram Live</strong>
+                <small>
+                  {phase === 'finishing' ? (
+                    'Finishing…'
+                  ) : topicNow ? (
+                    <>
+                      <b>Now · </b>
+                      {topicNow}
+                    </>
+                  ) : count ? (
+                    `${count} captions read`
+                  ) : (
+                    'Waiting for the lecture'
+                  )}
+                </small>
+              </span>
+              {topics > 0 && <span className="agram-count">{topics === 1 ? '1 topic' : `${topics} topics`}</span>}
+              <time>{clockOf(elapsed)}</time>
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                <path d="m4 6 4 4 4-4" />
+              </svg>
             </button>
+            <button className="agram-notch-stop" aria-label="Stop and finish notes" title="Stop and finish notes" disabled={phase === 'finishing'} onClick={stopSession} />
             {showPreview && (
               <aside className="agram-side">
-                {' '}
-                <strong>Live notes</strong>
+                <header>
+                  <span>Live notes</span>
+                  <button aria-label="Close preview" onClick={() => setShowPreview(false)}>
+                    ×
+                  </button>
+                </header>
                 {session.current?.video && (
                   <video
                     aria-label="Live lecture"
                     muted
                     autoPlay
                     playsInline
-                    style={{ display: 'block', width: '100%', borderRadius: 10, marginTop: 10 }}
                     ref={(el) => {
                       if (el) el.srcObject = session.current?.video || null
                     }}
                   />
                 )}
-                <p>{preview || 'Waiting for lecture content…'}</p>
+                <div className="agram-side-notes">{preview ? previewNodes(preview) : <p className="empty">Notes appear here as the lecture goes on.</p>}</div>
               </aside>
             )}
-            <button disabled={phase === 'finishing'} onClick={stopSession}>
-              Stop
-            </button>
           </div>,
           document.body,
         )}

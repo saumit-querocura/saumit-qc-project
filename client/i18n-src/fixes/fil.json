@@ -2386,7 +2386,11 @@
   "Agram Live now writes lecture notes by topic, with a summary, topic list, key terms and review questions at the top.": "Isinusulat na ngayon ng Agram Live ang mga tala ng lektyur ayon sa paksa, may buod, listahan ng paksa, mahahalagang termino at mga tanong sa pagrepaso sa itaas.",
   "Notes work for lectures of any length, including YouTube captions without punctuation. Timestamps jump back to that moment of the video.": "Gumagana ang mga tala sa lektyur ng anumang haba, pati sa YouTube captions na walang bantas. Ibinabalik ka ng mga timestamp sa sandaling iyon ng video.",
   "Paste a transcript, or use the whole YouTube transcript at once, to get notes for a lecture you have already watched.": "Mag-paste ng transcript, o gamitin agad ang buong YouTube transcript, para makakuha ng tala ng lektyur na napanood mo na.",
-  "Hinglish lectures get English notes, and each lecture page is named after the lecture.": "May tala sa Ingles ang mga lektyur na Hinglish, at pinapangalanan ang bawat pahina ayon sa lektyur."
+  "Hinglish lectures get English notes, and each lecture page is named after the lecture.": "May tala sa Ingles ang mga lektyur na Hinglish, at pinapangalanan ang bawat pahina ayon sa lektyur.",
+  "Waiting for the lecture": "Hinihintay ang lektyur",
+  "Stop and finish notes": "Ihinto at tapusin ang mga tala",
+  "Close preview": "Isara ang preview",
+  "Notes appear here as the lecture goes on.": "Lumalabas dito ang mga tala habang tumatakbo ang lektyur."
  },
  "templates": {
   ", last {0}": ", huli {0}",
@@ -2492,6 +2496,7 @@
   "Page “{0}” made": "Nagawa ang pahinang “{0}”",
   "Finished · {0} topics. The summary is at the top of these notes.": "Tapos na · {0} paksa. Nasa itaas ng mga talang ito ang buod.",
   "Done · {0} topics. Scroll down to read.": "Tapos na · {0} paksa. Mag-scroll pababa para basahin.",
-  "The whole transcript is available ({0} lines).": "Available ang buong transcript ({0} linya)."
+  "The whole transcript is available ({0} lines).": "Available ang buong transcript ({0} linya).",
+  "{0} captions read": "{0} caption ang nabasa"
  }
 }

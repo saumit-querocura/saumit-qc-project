@@ -1822,7 +1822,11 @@
   "Agram Live now writes lecture notes by topic, with a summary, topic list, key terms and review questions at the top.": "Agram Live अब लेक्चर नोट्स विषय के हिसाब से लिखता है, और सबसे ऊपर सारांश, विषयों की सूची, ज़रूरी शब्द और दोहराने के सवाल देता है।",
   "Notes work for lectures of any length, including YouTube captions without punctuation. Timestamps jump back to that moment of the video.": "नोट्स किसी भी लंबाई के लेक्चर के लिए बनते हैं, बिना विराम-चिह्न वाले YouTube कैप्शन से भी। टाइमस्टैम्प वीडियो के उसी पल पर ले जाते हैं।",
   "Paste a transcript, or use the whole YouTube transcript at once, to get notes for a lecture you have already watched.": "जो लेक्चर आप देख चुके हैं उसके नोट्स के लिए ट्रांसक्रिप्ट पेस्ट करें, या पूरा YouTube ट्रांसक्रिप्ट एक साथ इस्तेमाल करें।",
-  "Hinglish lectures get English notes, and each lecture page is named after the lecture.": "हिंग्लिश लेक्चर के नोट्स अंग्रेज़ी में बनते हैं, और हर लेक्चर पेज का नाम लेक्चर के हिसाब से रखा जाता है।"
+  "Hinglish lectures get English notes, and each lecture page is named after the lecture.": "हिंग्लिश लेक्चर के नोट्स अंग्रेज़ी में बनते हैं, और हर लेक्चर पेज का नाम लेक्चर के हिसाब से रखा जाता है।",
+  "Waiting for the lecture": "लेक्चर का इंतज़ार",
+  "Stop and finish notes": "रोकें और नोट्स पूरे करें",
+  "Close preview": "प्रीव्यू बंद करें",
+  "Notes appear here as the lecture goes on.": "लेक्चर चलने के साथ नोट्स यहाँ दिखते हैं।"
  },
  "templates": {
   ", last {0}": ", पिछली बार {0}",
@@ -1926,6 +1930,7 @@
   "Page “{0}” made": "पेज “{0}” बन गया",
   "Finished · {0} topics. The summary is at the top of these notes.": "पूरा हुआ · {0} विषय। सारांश इन नोट्स में सबसे ऊपर है।",
   "Done · {0} topics. Scroll down to read.": "हो गया · {0} विषय। पढ़ने के लिए नीचे स्क्रॉल करें।",
-  "The whole transcript is available ({0} lines).": "पूरा ट्रांसक्रिप्ट उपलब्ध है ({0} पंक्तियाँ)।"
+  "The whole transcript is available ({0} lines).": "पूरा ट्रांसक्रिप्ट उपलब्ध है ({0} पंक्तियाँ)।",
+  "{0} captions read": "{0} कैप्शन पढ़े गए"
  }
 }

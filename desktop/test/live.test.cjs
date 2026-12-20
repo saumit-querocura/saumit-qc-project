@@ -63,7 +63,7 @@ test('Windows selection, loopback, minimize, right preview, stop and restore', a
   assert.ok(await ipcMain['live:start'](event))
   assert.ok(main.minimized)
   const notch = windows[1]
-  assert.equal(notch.bounds.x, 1920 + 700 - 162)
+  assert.equal(notch.bounds.x, 1920 + 700 - 190)
   assert.ok(notch.bounds.y > display.workArea.y)
   ipcMain.emit('live:update', event, { notes: 'ΔS = nR ln(V₂/V₁)', status: 'Transcribing' })
   ipcMain.emit('live:action', { sender: notch.webContents }, 'toggle')
