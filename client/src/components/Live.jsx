@@ -8,7 +8,19 @@ import { slideReader } from './slideReader.mjs'
 import './Live.css'
 import React, { useRef, useState, useEffect } from 'react'
 import { api, getToken, getServerUrl, getTeamId } from '../api.js'
-import { sections, captions, capture, styles, studySheet } from './notes.mjs'
+import { captions, capture } from './notes.mjs'
+import { analyze, createLecture, setBoundaryModel, parseTranscript } from './lecture.mjs'
+import { styles, renderLecture, renderOverview, renderSection, renderClosing, renderDraft, DRAFT_LABEL, lectureSheet, videoLink, fit } from './lectureNotes.mjs'
+import { topicOf, decorate } from './topics.mjs'
+
+// The sentence-boundary model is loaded on demand. Until then rules are used.
+let boundaryReady = null
+function loadBoundary() {
+  boundaryReady ||= import('./boundary.json')
+    .then((m) => setBoundaryModel(m.default || m))
+    .catch(() => {})
+  return boundaryReady
+}
 
 const native = window.qcDesktop?.platform === 'win32' && window.qcDesktop.liveArm ? window.qcDesktop : null
 let pending
@@ -78,6 +90,7 @@ export function LiveLauncher({ notebooks, open }) {
   )
 }
 
+const PLACEHOLDER = 'Agram Live is following the lecture. The summary, topic list and key terms appear here when it ends.'
 function previewText(nodes) {
   function plain(node) {
     if (node.type === 'text') return node.text
@@ -120,6 +133,8 @@ export default function Live({ ed, onChange, pageId, userId }) {
     }
   })
   const [skipped, setSkipped] = useState(0)
+  const [full, setFull] = useState(0)
+  const [paste, setPaste] = useState('')
   const panel = useRef(null)
   const session = useRef(null)
   const history = useRef([])
@@ -188,44 +203,35 @@ export default function Live({ ed, onChange, pageId, userId }) {
       {feedback && <small role="status">{feedback}</small>}
     </div>
   )
-  function append(cues, seen) {
-    let pendingPlan
-    const content = sections(cues, style, seen, mixed, (n) => setSkipped((old) => (seen ? old + n : n)), {
-      weights: weights.current,
-      observe: (value) => (pendingPlan = value),
-    })
-    if (!content.length) return
-    if (cues.some((c) => c.experimental) && !seen?.has('\0localVoiceBeta')) {
-      seen?.add('\0localVoiceBeta')
-      content.unshift({
-        type: 'paragraph',
-        content: [
-          {
-            type: 'text',
-            text: 'Experimental English transcription · Check all notes against the lecture.',
-            marks: [{ type: 'bold' }],
-          },
-        ],
-      })
-    }
+  const preferences = () => ({
+    weights: weights.current,
+    observe: (value) => (lastPlan.current = value),
+  })
+  function editorOrThrow() {
     const editor = ed.current?.editor
-    if (
-      !editor?.isEditable ||
-      !editor.commands.insertContentAt(editor.state.doc.content.size, content, { updateSelection: false })
-    )
+    if (!editor?.isEditable) throw Error('The editor is unavailable. Try again when the page has loaded.')
+    return editor
+  }
+  function insertAt(pos, content) {
+    const editor = editorOrThrow()
+    if (!content.length) return
+    if (!editor.commands.insertContentAt(pos, content, { updateSelection: false }))
       throw Error('The editor is unavailable. Try again when the page has loaded.')
     changed.current(editor.getJSON())
-    if (pendingPlan) {
-      lastPlan.current = pendingPlan
-      setPlan(pendingPlan.focus)
-    }
-    if (session.current) {
-      const run = session.current
-      run.notes = (run.notes + '\n\n' + previewText(content)).trim().slice(-4800)
-      if (panel.current && phase !== 'import') panel.current.dataset.latest = run.notes
-      setPreview(run.notes)
-      run.publish()
-    }
+  }
+  function showPlan() {
+    if (lastPlan.current) setPlan(lastPlan.current.focus)
+  }
+  // Notes for a whole lecture at once (import, paste, full transcript, another style).
+  function append(cues, link) {
+    const model = analyze(cues, { mixed, link })
+    setSkipped(model.skipped)
+    if (!model.sentences.length && !model.slides.length) throw Error('No readable lecture text found.')
+    const content = renderLecture(model, style, { preferences: preferences() })
+    const editor = editorOrThrow()
+    insertAt(editor.state.doc.content.size, content)
+    showPlan()
+    return model
   }
 
   function begin(mode) {
@@ -238,15 +244,17 @@ export default function Live({ ed, onChange, pageId, userId }) {
     history.current = []
     setCount(0)
     setSkipped(0)
+    setFull(0)
     setPhase(mode)
     setMessage('')
-    const run = { seen: new Set(), buffer: [], abort: new AbortController() }
+    const run = { buffer: [], abort: new AbortController(), lecture: createLecture({ mixed }), sections: 0 }
     session.current = run
     run.notes = ''
+    loadBoundary()
     run.publish = () => {
       if (run.native)
         native.liveUpdate({
-          notes: run.notes,
+          notes: run.shown || '',
           level: run.level || 0,
           status: run.status,
           canLearn: !!lastPlan.current,
@@ -255,30 +263,139 @@ export default function Live({ ed, onChange, pageId, userId }) {
     }
     run.add = (cue) => {
       if (session.current !== run) return
+      if (cue.link && !run.link) run.link = videoLink(cue.link)
       history.current.push(cue)
       run.buffer.push(cue)
+      run.lecture.add(cue)
       setCount(history.current.length)
+    }
+    // A placeholder marks where the lecture overview goes. Its position follows edits.
+    run.ensureAnchor = () => {
+      if (run.anchor !== undefined) return
+      const editor = editorOrThrow()
+      run.anchor = editor.state.doc.content.size
+      insertAt(run.anchor, [{ type: 'paragraph', content: [{ type: 'text', text: PLACEHOLDER, marks: [{ type: 'italic' }] }] }])
+      run.track = ({ transaction }) => {
+        if (!transaction.docChanged) return
+        run.anchor = transaction.mapping.map(run.anchor, -1)
+        if (run.draftAt !== undefined) run.draftAt = transaction.mapping.map(run.draftAt, -1)
+      }
+      editor.on('transaction', run.track)
+    }
+    run.context = () => ({ timed: true, link: run.link, cues: history.current })
+    // The "In progress" block for the topic being taught, kept up to date in place.
+    run.draftNode = () => {
+      const editor = ed.current?.editor
+      if (!editor || run.draftAt === undefined) return null
+      const node = editor.state.doc.nodeAt(Math.min(run.draftAt, editor.state.doc.content.size))
+      return node && node.textContent.includes(DRAFT_LABEL) ? node : null
+    }
+    run.clearDraft = () => {
+      const node = run.draftNode()
+      if (node) {
+        const editor = ed.current.editor
+        editor.commands.deleteRange({ from: run.draftAt, to: run.draftAt + node.nodeSize })
+        changed.current(editor.getJSON())
+      }
+      run.draftAt = undefined
+      run.draftKey = ''
+    }
+    run.writeDraft = (force = false) => {
+      const draft = run.lecture.draft()
+      if (!draft) return
+      const key = draft.title + '|' + draft.points.map((p) => p.text).join('|')
+      if (!force && (key === run.draftKey || (run.draftWritten && Date.now() - run.draftWritten < 8000))) return
+      run.ensureAnchor()
+      const editor = editorOrThrow()
+      const content = [renderDraft(run.context(), draft)]
+      const node = run.draftNode()
+      if (node) {
+        editor.commands.insertContentAt({ from: run.draftAt, to: run.draftAt + node.nodeSize }, content, { updateSelection: false })
+        changed.current(editor.getJSON())
+      } else {
+        run.draftAt = editor.state.doc.content.size
+        insertAt(run.draftAt, content)
+      }
+      run.draftKey = key
+      run.draftWritten = Date.now()
+    }
+    // Write every topic that is now complete. With final=true, write the rest too.
+    run.commit = (final = false) => {
+      if (session.current !== run && !final) return
+      const ready = run.lecture.take(final)
+      if (ready.length) {
+        run.ensureAnchor()
+        run.clearDraft()
+        const all = run.lecture.pending().concat(...run.lecture.sections.map((s) => s.sentences))
+        run.topic = topicOf(all.map((s) => s.text).join(' ').slice(0, 40000), run.topic || 'general')
+        const content = decorate(
+          ready.flatMap((sec) => renderSection(run.context(), sec, style, { preferences: preferences() })),
+          run.topic,
+        )
+        const editor = editorOrThrow()
+        insertAt(editor.state.doc.content.size, fit(content, 400000))
+        run.sections += ready.length
+        showPlan()
+        run.notes = (run.notes + '\n\n' + previewText(content.filter((n) => n.type !== 'toggle'))).trim().slice(-4000)
+      }
+      run.preview(ready.length > 0)
+      if (!final) run.writeDraft(ready.length > 0)
+    }
+    run.preview = (force = false) => {
+      // The draft re-reads the open topic; once every two seconds is plenty.
+      if (!force && run.lastPreview && Date.now() - run.lastPreview < 2000) return
+      run.lastPreview = Date.now()
+      const draft = run.lecture.draft()
+      const now = draft
+        ? '\n\nNow · ' + (draft.title || 'Listening') + '\n' + draft.points.map((p) => '• ' + p.text).join('\n')
+        : ''
+      const text = ((run.notes || '') + now).trim().slice(-4800)
+      run.shown = text
+      if (panel.current && phase !== 'import') panel.current.dataset.latest = text
+      setPreview(text)
+      run.publish()
     }
     run.flush = () => {
       if (session.current !== run) return
-      append(run.buffer, run.seen)
       run.buffer = []
+      run.commit(false)
+    }
+    run.overview = () => {
+      if (run.anchor === undefined) return
+      const editor = editorOrThrow()
+      const model = run.lecture.model(run.link)
+      setSkipped(model.skipped)
+      const overview = decorate(renderOverview(model, style), run.topic || 'general')
+      const at = Math.min(run.anchor, editor.state.doc.content.size)
+      const node = editor.state.doc.nodeAt(at)
+      if (node?.type.name === 'paragraph' && node.textContent === PLACEHOLDER) {
+        editor.commands.insertContentAt({ from: at, to: at + node.nodeSize }, overview, { updateSelection: false })
+        changed.current(editor.getJSON())
+      } else insertAt(at, overview)
+      insertAt(editor.state.doc.content.size, renderClosing(model, style, history.current))
     }
     run.finish = (msg) => {
       if (session.current !== run) return
       clearInterval(run.timer)
       run.release?.()
       try {
-        run.flush()
+        run.commit(true)
+        run.clearDraft()
+        run.overview()
       } catch (e) {
         msg = e.message
       }
+      if (run.track) ed.current?.editor?.off('transaction', run.track)
       session.current = null
       setPhase('idle')
       setMessage(
         msg ||
           (history.current.length
-            ? 'Finished. Check the notes below.'
+            ? run.sections === 1
+              ? 'Finished · 1 topic. The summary is at the top of these notes.'
+              : run.sections
+                ? `Finished · ${run.sections} topics. The summary is at the top of these notes.`
+                : 'Finished. Check the notes below.'
             : 'No readable text found. Try opening the video transcript or import a file.'),
       )
     }
@@ -308,6 +425,15 @@ export default function Live({ ed, onChange, pageId, userId }) {
       if (cue.ready)
         return setMessage('Click the extension on your lecture tab within two minutes. CC can stay off.')
       if (cue.ended) return run.finish()
+      if (Array.isArray(cue.full)) {
+        run.full = cue.full
+          .filter((r) => Number.isFinite(r.time) && typeof r.text === 'string')
+          .slice(0, 30000)
+          .map((r) => ({ time: r.time, text: r.text.slice(0, 2000), source: cue.source || 'YouTube transcript', link: cue.link }))
+        if (cue.link && !run.link) run.link = videoLink(cue.link)
+        setFull(run.full.length)
+        return
+      }
       if (cue.heartbeat) {
         if (!run.lastText || Date.now() - run.lastText > 12000)
           setMessage(
@@ -323,12 +449,10 @@ export default function Live({ ed, onChange, pageId, userId }) {
       )
       if (Number.isFinite(cue.time) && typeof cue.text === 'string' && cue.text.length <= 4000) {
         run.add(cue)
-        if (
-          !run.notes &&
-          (cue.slide || /[.!?।]$/.test(cue.text) || cue.text.trim().split(/\s+/).length >= 6)
-        ) {
+        if (!run.notes) run.preview()
+        if (!run.draftWritten) {
           try {
-            run.flush()
+            run.writeDraft(true)
           } catch (e) {
             run.finish(e.message)
           }
@@ -533,24 +657,45 @@ export default function Live({ ed, onChange, pageId, userId }) {
     }
   }
 
-  async function load(file) {
-    if (!file) return
-    const run = begin('import')
+  // Whole-lecture notes from a file, a pasted transcript or the full video transcript.
+  async function whole(getCues, link) {
+    begin('import')
+    setMessage('Reading the lecture…')
+    await new Promise((r) => setTimeout(r, 30))
     try {
-      if (file.size > 200000) throw Error('Split the file into sections under 200 KB.')
-      const data = await file.text()
-      const cues = /\.txt$/i.test(file.name)
-        ? data
-            .split(/\n+/)
-            .filter(Boolean)
-            .map((text) => ({ text, time: 0 }))
-        : captions(data)
+      await loadBoundary()
+      const cues = await getCues()
       if (!cues.length) throw Error('Choose a valid SRT, WebVTT or plain text transcript.')
-      cues.forEach(run.add)
-      run.finish()
+      history.current = cues
+      setCount(cues.length)
+      const model = append(cues, link)
+      session.current = null
+      setPhase('idle')
+      const n = model.sections.length
+      setMessage(n === 1 ? 'Done · 1 topic. Scroll down to read.' : `Done · ${n} topics. Scroll down to read.`)
     } catch (e) {
-      run.finish(e.message)
+      session.current = null
+      setPhase('idle')
+      setMessage(e.message)
     }
+  }
+  function load(file) {
+    if (!file) return
+    whole(async () => {
+      if (file.size > 3000000) throw Error('Choose a transcript under 3 MB.')
+      const data = await file.text()
+      return /\.(?:vtt|srt)$/i.test(file.name) ? captions(data) : parseTranscript(data)
+    })
+  }
+  function useFull() {
+    const run = session.current
+    const cues = run?.full
+    const link = run?.link
+    if (!cues?.length) return
+    run.release?.()
+    clearInterval(run.timer)
+    session.current = null
+    whole(async () => cues, link)
   }
 
   function stopSession() {
@@ -633,7 +778,7 @@ export default function Live({ ed, onChange, pageId, userId }) {
               <input
                 hidden
                 type="file"
-                accept=".vtt,.srt,.txt"
+                accept=".vtt,.srt,.txt,.text"
                 onChange={(e) => {
                   load(e.target.files[0])
                   e.target.value = ''
@@ -655,12 +800,13 @@ export default function Live({ ed, onChange, pageId, userId }) {
                 className="btn sm"
                 onClick={() => {
                   const link = document.createElement('a')
+                  const model = analyze(history.current, { mixed, link: history.current.find((c) => c.link)?.link })
                   link.href = URL.createObjectURL(
-                    new Blob([studySheet(history.current, mixed, { weights: weights.current })], {
+                    new Blob([lectureSheet(model, style, { preferences: { weights: weights.current } })], {
                       type: 'text/html',
                     }),
                   )
-                  link.download = 'Agram-study-guide.html'
+                  link.download = 'Agram-' + style.replace(/\s+/g, '-').toLowerCase() + '.html'
                   link.click()
                   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
                 }}
@@ -673,7 +819,7 @@ export default function Live({ ed, onChange, pageId, userId }) {
                 className="btn sm"
                 onClick={() => {
                   try {
-                    append(history.current)
+                    append(history.current, history.current.find((c) => c.link)?.link)
                     setMessage('Added another version below.')
                   } catch (e) {
                     setMessage(e.message)
@@ -690,6 +836,38 @@ export default function Live({ ed, onChange, pageId, userId }) {
           </button>
         )}
       </div>
+      {phase === 'tab' && full > 0 && (
+        <div className="agram-full">
+          <small>{`The whole transcript is available (${full} lines).`}</small>
+          <button className="btn sm agram-start" type="button" onClick={useFull}>
+            Make notes for the whole video now
+          </button>
+        </div>
+      )}
+      {phase === 'idle' && (
+        <details className="agram-paste">
+          <summary>Paste a transcript</summary>
+          <textarea
+            aria-label="Lecture transcript"
+            value={paste}
+            rows={6}
+            placeholder={'Paste the transcript here. Timestamps such as 0:00 or 12:04 are kept.'}
+            onChange={(e) => setPaste(e.target.value)}
+          />
+          <button
+            className="btn sm agram-start"
+            type="button"
+            disabled={!paste.trim()}
+            onClick={() => {
+              const value = paste
+              setPaste('')
+              whole(async () => parseTranscript(value))
+            }}
+          >
+            Make notes
+          </button>
+        </details>
+      )}
       {controls}
       <details style={{ marginTop: 12 }}>
         <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 650 }}>
