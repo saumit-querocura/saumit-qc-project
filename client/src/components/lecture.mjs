@@ -5,6 +5,7 @@
 // extractive and runs locally. No lecture text leaves the device here.
 import { classify, cause, subjectOf, clean, prepare, captions } from './notes.mjs'
 import { rewrite, organise, chains } from './noteform.mjs'
+import { hinglishNote, hindiShare, segmentHindi, makeVocab, englishPhrase } from './hinglish.mjs'
 
 // Note form of one sentence, or its cleaned text when no rewrite applies.
 export function noted(s, subject) {
@@ -191,6 +192,15 @@ function splitWords(words) {
 let boundary = null
 export function setBoundaryModel(model) {
   boundary = model && model.weights ? model : null
+  shipped = null
+}
+// English words the boundary model knows (its vocabulary of spoken English).
+let shipped = null
+function englishWords() {
+  if (shipped) return shipped
+  shipped = []
+  if (boundary) for (const k of Object.keys(boundary.weights)) if (k.startsWith('n:') && /^[a-z]{3,}$/.test(k.slice(2))) shipped.push(k.slice(2))
+  return shipped
 }
 const normWord = (w) => {
   const v = (lower(w).match(/[\p{L}\p{M}\p{N}_']+/gu) || []).join('')
@@ -319,6 +329,31 @@ function unroll(cues) {
 }
 
 // ---------------------------------------------------------------- sentences
+// One vocabulary (with its reading caches) per lecture, so a live session that
+// re-reads the lecture every few seconds only does new work for new speech.
+let vocabCache = null
+function sharedVocab(slides, speech) {
+  const board = slides.flatMap((sl) => sl.text.match(/[A-Za-z][A-Za-z-]{1,}/g) || [])
+  const heard = speech.flatMap((c) => c.text.match(/[A-Za-z][A-Za-z-]{2,}/g) || []).filter((w) => !hindiShare([w]))
+  const key = speech[0]?.text + '|' + speech[0]?.time
+  if (!vocabCache || vocabCache.key !== key || vocabCache.general !== englishWords()) {
+    vocabCache = { key, general: englishWords(), seen: new Set(), vocab: makeVocab({ general: englishWords() }) }
+  }
+  // New board or English words join the existing vocabulary.
+  let added = false
+  for (const w of [...board, ...heard])
+    if (!vocabCache.seen.has(w)) {
+      vocabCache.seen.add(w)
+      vocabCache.vocab.add(w, 2)
+      added = true
+    }
+  // A new word can change how Devanagari words read: start those caches again.
+  if (added) {
+    vocabCache.vocab.words.clear()
+    vocabCache.vocab.scores.clear()
+  }
+  return vocabCache.vocab
+}
 export function sentencesOf(cues, { mixed = false } = {}) {
   const sorted = cues
     .filter((c) => c && typeof c.text === 'string')
@@ -326,7 +361,17 @@ export function sentencesOf(cues, { mixed = false } = {}) {
     .sort((a, b) => a.time - b.time || a.i - b.i)
   const speech = unroll(sorted.filter((c) => !c.slide))
   const slides = sorted.filter((c) => c.slide)
-  const { ready, skipped } = prepare(speech, mixed)
+  // Hindi is handled below, sentence by sentence; here only small talk is removed.
+  const { ready } = prepare(speech, true)
+  let skipped = 0
+  // Words for recovering English loanwords spoken in Hindi: the board first, then
+  // English heard in this lecture, then the English vocabulary we ship.
+  const vocab = sharedVocab(slides, speech)
+  void makeVocab({
+    board: slides.flatMap((sl) => sl.text.match(/[A-Za-z][A-Za-z-]{1,}/g) || []),
+    heard: speech.flatMap((c) => c.text.match(/[A-Za-z][A-Za-z-]{2,}/g) || []).filter((w) => !hindiShare([w])),
+    general: englishWords(),
+  })
   const lowerCase = ready.length > 0 && ready.every((c) => c.text === c.text.toLowerCase())
   // Token stream with interpolated times.
   const words = []
@@ -390,9 +435,38 @@ export function sentencesOf(cues, { mixed = false } = {}) {
   }
   const out = []
   for (const turn of turns) {
-    for (const group of splitWords(turn)) {
+    const hindiTurn = !mixed && hindiShare(turn.map((t) => t.w)) >= 0.25
+    for (const group of hindiTurn ? segmentHindi(turn, vocab) : splitWords(turn)) {
       const raw = fixCase(group.map((t) => t.w).join(' '), lowerCase)
       if (BOILERPLATE.test(raw)) continue
+      // Hindi or Hinglish speech: write it as an English note, or keep it in the transcript only.
+      if (hindiTurn || (!mixed && hindiShare(group.map((t) => t.w)) >= 0.3)) {
+        const said = raw.replace(/\s+/g, ' ').trim()
+        const h = hinglishNote(said, vocab)
+        const base = {
+          time: group[0].time,
+          end: group.at(-1).end,
+          source: group[0].source,
+          experimental: group.some((t) => t.experimental),
+          audience: AUDIENCE.test(group[0].speaker || ''),
+        }
+        if (h.text) {
+          out.push({ ...base, text: h.text, spoken: said, stressed: h.stressed, hindi: true, hkind: h.kind, term: h.term, from: h.from, to: h.to, announce: h.announce, transition: h.transition })
+        } else if (h.stressed && out.at(-1)?.hindi && out.at(-1).text) {
+          // "yeh important hai, exam mein aata hai" points back at the last note.
+          out.at(-1).stressed = true
+          out.at(-1).spoken += ' ' + said
+        } else if (h.announce || h.transition) {
+          // An announced topic opens a new part even when it carries no note.
+          out.push({ ...base, text: '', spoken: said, hindi: true, announce: h.announce, transition: true, silent: true })
+        } else {
+          skipped++
+          const prev = out.at(-1)
+          if (prev && prev.hindi) prev.spoken += ' ' + said
+          else out.push({ ...base, text: '', spoken: said, hindi: true, silent: true })
+        }
+        continue
+      }
       const said = clean(polish(raw))
       if (!said || !/[\p{L}\p{N}]/u.test(said)) continue
       const { text, stressed } = condense(said)
@@ -452,9 +526,9 @@ function featurize(sentences) {
       /\b(?:where|what|how|why) (?:does|do|is|are|can) (?:it|this|that|they|we) (?:go|do|work|happen|mean|look like)\.$/i.test(s.text)
     s.logistics = LOGISTICS.test(s.text) && s.words < 45
     if (s.question || /^(?:what|how|why|which)\b/i.test(s.text)) s.stressed = false
-    s.transition = TRANSITION.test(s.spoken.replace(/^[^\p{L}]+/u, ''))
+    s.transition = s.transition || TRANSITION.test(s.spoken.replace(/^[^\p{L}]+/u, ''))
     s.example = EXAMPLE_START.test(s.text) || s.kind === 'Examples'
-    s.definition = definitionOf(s.text)
+    s.definition = s.hkind === 'definition' && s.term ? { term: s.term, meaning: s.text } : s.hindi ? null : definitionOf(s.text)
     s.formula = formulaOf(s.text)
   }
 }
@@ -773,6 +847,13 @@ function recurs(title, sentences, min = 3) {
   return keys.some((k) => (counts.get(k) || 0) >= min)
 }
 function announcedTitle(sentences, limit = 12, { today = false } = {}) {
+  // Hindi announcements were already read: "aaj ka topic hai X", "ab hum X padhenge".
+  for (const s of sentences.slice(0, today ? limit : 4)) {
+    if (!s.announce || s.audience) continue
+    if (today && s.transition && !/\b(?:aaj|aj|आज)\b/i.test(s.spoken)) continue
+    const t = s.announce.replace(/^(?:the|a|an)\s+/i, '')
+    if (t.split(' ').length <= 8) return titleCase(t)
+  }
   // An explicit "now let's move on to X" near the start names the section.
   if (!today)
     for (const s of sentences.slice(0, 4)) {
@@ -1023,7 +1104,7 @@ function analyzeSection(sentences, slides, idf, lectureVocab) {
   let subject = null
   for (const s of sentences) {
     if (s.audience) continue
-    s.note = noted(s, subject)
+    s.note = s.hindi ? (s.text ? { kind: s.hkind || 'point', text: s.text, term: s.term, from: s.from, to: s.to } : null) : noted(s, subject)
     if (s.note?.subject && s.note.subject.split(' ').length <= 5) subject = s.note.subject
   }
   // Choose what to write down by importance and by how well it reads as a note.
@@ -1039,6 +1120,10 @@ function analyzeSection(sentences, slides, idf, lectureVocab) {
       (/[→⇒↑↓≈=><∝]/.test(t) ? 0.05 : 0)
   }
   const chosen = new Set(candidates.length <= 6 ? candidates : pick(candidates, kNotes, idf, 'noteScore'))
+  // Notes read from Hindi speech are already short and structured: keep every
+  // definition, cause, reason and equation among them.
+  for (const s of candidates)
+    if (chosen.size < 14 && s.hindi && (['definition', 'cause', 'reason'].includes(s.note.kind) || /[=:⇒→]/.test(s.note.text))) chosen.add(s)
   const notes = []
   for (const s of sentences)
     if (chosen.has(s)) notes.push({ ...s.note, time: s.time, stressed: s.stressed, score: s.noteScore ?? s.score, sentence: s })
@@ -1103,13 +1188,13 @@ function analyzeSection(sentences, slides, idf, lectureVocab) {
 }
 
 // ---------------------------------------------------------------- lecture
-export function analyze(cues, { mixed = false, targetWords, link } = {}) {
+export function analyze(cues, { mixed = false, targetWords, link, pageTitle, screenTitle } = {}) {
   const { sentences, slides, skipped, timed } = sentencesOf(cues, { mixed })
   featurize(sentences)
-  return build(sentences, slides, { skipped, timed, targetWords, link, cues })
+  return build(sentences, slides, { skipped, timed, targetWords, link, cues, pageTitle, screenTitle })
 }
 
-export function build(sentences, slides, { skipped = 0, timed = true, targetWords, link, cues = [] } = {}) {
+export function build(sentences, slides, { skipped = 0, timed = true, targetWords, link, cues = [], pageTitle, screenTitle } = {}) {
   const words = sentences.reduce((a, s) => a + s.words, 0)
   const span = sentences.length ? sentences.at(-1).end - sentences[0].time : 0
   // About five minutes of speech per section, never fewer than ~500 words.
@@ -1135,6 +1220,8 @@ function unique(list) {
       const w = new Set(o.terms || contentTerms(o.text))
       let shared = 0
       for (const t of v) if (w.has(t)) shared++
+      // Short notes need a near-identical match to count as a repeat.
+      if (Math.min(v.size, w.size) < 3) return shared === v.size && shared === w.size
       return shared / Math.max(1, Math.min(v.size, w.size)) > 0.8
     }))
       continue
@@ -1187,12 +1274,23 @@ function finish(model) {
       }
     }
   }
+  // What the lecture is about, as word stems, to check title candidates against.
+  const terms = new Set()
+  {
+    const counts = new Map()
+    for (const s of sentences) for (const t of s.terms || []) counts.set(t, (counts.get(t) || 0) + 1)
+    for (const [t, n] of counts) if (n >= 2) terms.add(t)
+    for (const sl of slides) for (const t of contentTerms(sl.text)) terms.add(t)
+  }
   model.title =
-    announced ||
-    firstSlide ||
-    spanning ||
-    (model.concepts.length ? titleCase(model.concepts.filter((c) => !ADMIN_TITLE.test(c)).slice(0, 2).join(' and ')) : '') ||
-    'Lecture notes'
+    lectureName({
+      pageTitle: model.pageTitle,
+      screenTitle: model.screenTitle,
+      slideTitle: firstSlide,
+      announced,
+      phrase: spanning || (model.concepts.length ? titleCase(model.concepts.filter((c) => !ADMIN_TITLE.test(c)).slice(0, 2).join(' and ')) : ''),
+      terms,
+    }) || 'Lecture notes'
   // At a glance: the strongest point of each important section.
   const glance = []
   for (const sec of sections) {
@@ -1331,13 +1429,13 @@ export function createLecture({ mixed = false } = {}) {
       return sentences.filter((s) => s.time > committed)
     },
     // Whole-lecture model for the overview, built from committed sections.
-    model(link) {
+    model(link, { pageTitle, screenTitle } = {}) {
       const { sentences, slides, skipped, timed } = sentencesOf(cues, { mixed })
       featurize(sentences)
       const idf = idfOf(chunked(sentences))
       const words = sentences.reduce((a, s) => a + s.words, 0)
       const span = sentences.length ? sentences.at(-1).end - sentences[0].time : 0
-      return finish({ sentences, slides, sections: [...sections], idf, skipped, timed, span, words, link, cues })
+      return finish({ sentences, slides, sections: [...sections], idf, skipped, timed, span, words, link, cues, pageTitle, screenTitle })
     },
   }
 }
@@ -1374,4 +1472,71 @@ export function parseTranscript(data) {
   }
   const timed = cues.some((c) => c.time > 0)
   return timed ? cues.sort((a, b) => a.time - b.time) : cues.map((c) => ({ ...c, time: 0 }))
+}
+
+// ---------------------------------------------------------------- lecture name
+// Video titles carry a lot besides the lecture's name: channel, class, "one shot",
+// "Hindi", lecture numbers, hashtags. Split on separators and keep the part that
+// is about what was actually taught.
+const TITLE_JUNK =
+  /\b(?:lecture|lec|class|part|episode|ep|session|video|chapter|ch|unit|module|week|day|l)\s*[-#.:]?\s*\d+[a-z]?\b|\b(?:one\s*shot|full\s*(?:course|chapter|lecture|video)|crash\s*course|complete\s*(?:chapter|course)|marathon|revision|live|hindi|english|hinglish|in\s+hindi|in\s+english|ncert|cbse|icse|jee(?:\s*mains?|\s*advanced)?|neet|upsc|gate|ssc|board\s*exams?|class\s*\d+(?:th)?|\d+(?:th|st|nd|rd)\s*class|by\s+[\p{Lu}][\p{L}.]+(?:\s+[\p{Lu}][\p{L}.]+)?|sir|ma'?am|physics\s*wallah|pw|unacademy|vedantu|byju'?s|khan\s*academy|mit\s*ocw|opencourseware|nptel|coursera|edx|udemy|youtube|tricks?|shortcuts?|best|free|new|20\d\d|19\d\d|#\S+)\b/giu
+export function cleanTitle(raw, terms = new Set()) {
+  if (!raw) return null
+  let t = raw
+    .replace(/\s+[-–—|]\s+(?:YouTube|Google Chrome|Microsoft Edge|Mozilla Firefox|Brave|Opera)\s*$/i, '')
+    .replace(/^\(\d+\)\s*/, '') // "(3) " unread-notification prefix
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, ' ')
+    .replace(/[【\[(][^\])】]{0,40}[\])】]/g, (m) => (/\b(?:hindi|english|full|lecture|part|live|class|hd|\d+)\b/i.test(m) ? ' ' : m))
+  const parts = t
+    .split(/\s*(?:\|\||[|｜•·]|\s[-–—]\s|:\s|::)\s*/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+  let best = null,
+    bestScore = -Infinity
+  for (const part of parts) {
+    let cleaned = part.replace(TITLE_JUNK, ' ').replace(/\s{2,}/g, ' ').replace(/^[\s,&+-]+|[\s,&+-]+$/g, '').trim()
+    // ALL CAPS reads as shouting; Hindi titles are read in English.
+    const caps = cleaned.split(' ').filter((w) => /^[A-Z]{3,}$/.test(w)).length
+    if (caps && caps >= cleaned.split(' ').length / 2) cleaned = cleaned.toLowerCase()
+    if (hindiShare(cleaned.split(/\s+/)) >= 0.25) cleaned = englishPhrase(cleaned) || cleaned
+    // A bare subject name ("Science", "Physics") adds nothing next to a real topic.
+    const subjectless = cleaned.replace(/\b(?:science|physics|chemistry|biology|maths?|mathematics|economics|history|geography)\b/gi, ' ').replace(/\s{2,}/g, ' ').trim()
+    if (subjectless && contentTerms(subjectless).length) cleaned = subjectless
+    const ws = cleaned.split(' ').filter(Boolean)
+    if (!ws.length || !/\p{L}{3}/u.test(cleaned)) continue
+    const keys = contentTerms(cleaned)
+    if (!keys.length) continue
+    const overlap = terms.size ? keys.filter((k) => terms.has(k)).length / keys.length : 0
+    // Prefer the part about the lecture's content, of a sensible length, early in the title.
+    const value = overlap * 3 + (ws.length >= 2 && ws.length <= 8 ? 1 : ws.length > 12 ? -1.5 : 0) - 0.15 * parts.indexOf(part) - (part.length - cleaned.length > part.length * 0.5 ? 0.5 : 0)
+    if (value > bestScore) {
+      bestScore = value
+      best = cleaned
+    }
+  }
+  if (!best) return null
+  return /[\p{Lu}]/u.test(best.slice(1)) ? best.charAt(0).toUpperCase() + best.slice(1) : titleCase(best)
+}
+// Pick the lecture's name from everything that might carry it, weighing how
+// reliable each source is and how well it matches what was taught.
+export function lectureName({ pageTitle, screenTitle, slideTitle, announced, phrase, terms = new Set() }) {
+  const candidates = [
+    [cleanTitle(pageTitle, terms), 3],
+    [cleanTitle(screenTitle, terms), 2.4],
+    [announced, 2.2],
+    [slideTitle, 2],
+    [phrase, 1],
+  ].filter(([t]) => t && t.length >= 3 && t.split(' ').length <= 12)
+  let best = null,
+    score = -Infinity
+  for (const [t, prior] of candidates) {
+    const keys = contentTerms(t)
+    const overlap = terms.size && keys.length ? keys.filter((k) => terms.has(k)).length / keys.length : 0.5
+    const value = prior + 2.5 * overlap - (t.split(' ').length > 9 ? 1 : 0)
+    if (value > score) {
+      score = value
+      best = t
+    }
+  }
+  return best
 }

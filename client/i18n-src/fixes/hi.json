@@ -1821,7 +1821,8 @@
   "Make notes": "नोट्स बनाएँ",
   "Agram Live now writes lecture notes by topic, with a summary, topic list, key terms and review questions at the top.": "Agram Live अब लेक्चर नोट्स विषय के हिसाब से लिखता है, और सबसे ऊपर सारांश, विषयों की सूची, ज़रूरी शब्द और दोहराने के सवाल देता है।",
   "Notes work for lectures of any length, including YouTube captions without punctuation. Timestamps jump back to that moment of the video.": "नोट्स किसी भी लंबाई के लेक्चर के लिए बनते हैं, बिना विराम-चिह्न वाले YouTube कैप्शन से भी। टाइमस्टैम्प वीडियो के उसी पल पर ले जाते हैं।",
-  "Paste a transcript, or use the whole YouTube transcript at once, to get notes for a lecture you have already watched.": "जो लेक्चर आप देख चुके हैं उसके नोट्स के लिए ट्रांसक्रिप्ट पेस्ट करें, या पूरा YouTube ट्रांसक्रिप्ट एक साथ इस्तेमाल करें।"
+  "Paste a transcript, or use the whole YouTube transcript at once, to get notes for a lecture you have already watched.": "जो लेक्चर आप देख चुके हैं उसके नोट्स के लिए ट्रांसक्रिप्ट पेस्ट करें, या पूरा YouTube ट्रांसक्रिप्ट एक साथ इस्तेमाल करें।",
+  "Hinglish lectures get English notes, and each lecture page is named after the lecture.": "हिंग्लिश लेक्चर के नोट्स अंग्रेज़ी में बनते हैं, और हर लेक्चर पेज का नाम लेक्चर के हिसाब से रखा जाता है।"
  },
  "templates": {
   ", last {0}": ", पिछली बार {0}",

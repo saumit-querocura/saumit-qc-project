@@ -2385,7 +2385,8 @@
   "Make notes": "Gumawa ng tala",
   "Agram Live now writes lecture notes by topic, with a summary, topic list, key terms and review questions at the top.": "Isinusulat na ngayon ng Agram Live ang mga tala ng lektyur ayon sa paksa, may buod, listahan ng paksa, mahahalagang termino at mga tanong sa pagrepaso sa itaas.",
   "Notes work for lectures of any length, including YouTube captions without punctuation. Timestamps jump back to that moment of the video.": "Gumagana ang mga tala sa lektyur ng anumang haba, pati sa YouTube captions na walang bantas. Ibinabalik ka ng mga timestamp sa sandaling iyon ng video.",
-  "Paste a transcript, or use the whole YouTube transcript at once, to get notes for a lecture you have already watched.": "Mag-paste ng transcript, o gamitin agad ang buong YouTube transcript, para makakuha ng tala ng lektyur na napanood mo na."
+  "Paste a transcript, or use the whole YouTube transcript at once, to get notes for a lecture you have already watched.": "Mag-paste ng transcript, o gamitin agad ang buong YouTube transcript, para makakuha ng tala ng lektyur na napanood mo na.",
+  "Hinglish lectures get English notes, and each lecture page is named after the lecture.": "May tala sa Ingles ang mga lektyur na Hinglish, at pinapangalanan ang bawat pahina ayon sa lektyur."
  },
  "templates": {
   ", last {0}": ", huli {0}",

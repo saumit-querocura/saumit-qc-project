@@ -232,5 +232,15 @@ export function screenLocator({ waitMs = 6000, now = () => performance.now() } =
         y = Math.max(0, Math.floor(region.y * height))
       return { x, y, w: Math.min(width - x, Math.ceil(region.w * width)), h: Math.min(height - y, Math.ceil(region.h * height)) }
     },
+    // The strip under the player, where video sites show the title.
+    titleArea(width, height) {
+      const r = tracker.region
+      // Only a player-sized area has a title under it.
+      if (!r || r.w * r.h < 0.12) return null
+      const y = Math.floor((r.y + r.h) * height) + 4
+      const h = Math.min(Math.floor(height * 0.14), height - y)
+      if (h < 16) return null
+      return { x: Math.max(0, Math.floor(r.x * width)), y, w: Math.min(width - Math.floor(r.x * width), Math.ceil(r.w * width)), h }
+    },
   }
 }

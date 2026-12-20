@@ -1,4 +1,4 @@
-export function slideReader(video, onText, onError = () => {}, model = null, locator = null) {
+export function slideReader(video, onText, onError = () => {}, model = null, locator = null, onTitle = null) {
   // With a locator (screen or tab capture), only the part of the picture where
   // the lecture plays is read, not the page, sidebar or other windows around it.
   // Use the locally trained model when available, falling back to font matching.
@@ -60,7 +60,27 @@ export function slideReader(video, onText, onError = () => {}, model = null, loc
   // Read the next decoded video frame directly. Keep only a change signature
   // and recognized text between scans. Never encode a still or record video.
   let held = null,
-    holdTimer
+    holdTimer,
+    titleTick = 0,
+    lastTitle = ''
+  // Text in one rectangle of a frame, for the title strip.
+  function readArea(rgba, plane, area) {
+    if (area.w < 32 || area.h < 12) return ''
+    const scale = Math.max(1, area.w / 1440)
+    const w = Math.floor(area.w / scale),
+      h = Math.floor(area.h / scale)
+    const bits = new Uint8Array(w * h)
+    let dark = 0
+    for (let y = 0; y < h; y++) {
+      const base = plane.offset + (area.y + Math.floor(y * scale)) * plane.stride
+      for (let x = 0; x < w; x++) {
+        const i = base + 4 * (area.x + Math.floor(x * scale))
+        dark += bits[y * w + x] = Number(rgba[i] + 2 * rgba[i + 1] + rgba[i + 2] < 512)
+      }
+    }
+    if (dark > bits.length / 2) for (let i = 0; i < bits.length; i++) bits[i] ^= 1
+    return recognize(bits, w, h)
+  }
   async function consume(frame) {
     let rgba, plane, width, height
     try {
@@ -100,6 +120,20 @@ export function slideReader(video, onText, onError = () => {}, model = null, loc
       }
       held = null
       if (area.w < 32 || area.h < 32) return
+      // Every few seconds, read the strip under the player: video sites print the
+      // lecture's name there.
+      // Look often until a title is found, then now and again in case it changes.
+      if (onTitle && locator?.titleArea && ++titleTick % (lastTitle ? 30 : 4) === 1) {
+        const strip = locator.titleArea(width, height)
+        if (strip) {
+          const lines = readArea(rgba, plane, strip)
+          const name = lines && lines.split('\n').find((l) => (l.match(/[A-Za-z]/g) || []).length >= 6)
+          if (name && name !== lastTitle) {
+            lastTitle = name
+            onTitle(name)
+          }
+        }
+      }
       const scale = Math.max(1, area.w / 1440, area.h / 1000)
       w = Math.floor(area.w / scale)
       h = Math.floor(area.h / scale)

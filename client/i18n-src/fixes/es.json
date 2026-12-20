@@ -2218,7 +2218,8 @@
   "Make notes": "Crear notas",
   "Agram Live now writes lecture notes by topic, with a summary, topic list, key terms and review questions at the top.": "Agram Live ahora escribe los apuntes de clase por temas, con un resumen, la lista de temas, los términos clave y preguntas de repaso al principio.",
   "Notes work for lectures of any length, including YouTube captions without punctuation. Timestamps jump back to that moment of the video.": "Los apuntes funcionan con clases de cualquier duración, incluso con subtítulos de YouTube sin puntuación. Las marcas de tiempo llevan a ese momento del vídeo.",
-  "Paste a transcript, or use the whole YouTube transcript at once, to get notes for a lecture you have already watched.": "Pega una transcripción, o usa toda la transcripción de YouTube a la vez, para obtener apuntes de una clase que ya viste."
+  "Paste a transcript, or use the whole YouTube transcript at once, to get notes for a lecture you have already watched.": "Pega una transcripción, o usa toda la transcripción de YouTube a la vez, para obtener apuntes de una clase que ya viste.",
+  "Hinglish lectures get English notes, and each lecture page is named after the lecture.": "Las clases en hinglish tienen apuntes en inglés, y cada página de clase toma el nombre de la clase."
  },
  "templates": {
   ", last {0}": ", la última {0}",

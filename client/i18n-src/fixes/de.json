@@ -2285,7 +2285,8 @@
   "Make notes": "Notizen erstellen",
   "Agram Live now writes lecture notes by topic, with a summary, topic list, key terms and review questions at the top.": "Agram Live schreibt Vorlesungsnotizen jetzt nach Themen, mit Zusammenfassung, Themenliste, Schlüsselbegriffen und Wiederholungsfragen ganz oben.",
   "Notes work for lectures of any length, including YouTube captions without punctuation. Timestamps jump back to that moment of the video.": "Notizen funktionieren für Vorlesungen jeder Länge, auch mit YouTube-Untertiteln ohne Satzzeichen. Zeitmarken springen zu dieser Stelle im Video.",
-  "Paste a transcript, or use the whole YouTube transcript at once, to get notes for a lecture you have already watched.": "Fügen Sie ein Transkript ein oder verwenden Sie das ganze YouTube-Transkript auf einmal, um Notizen zu einer bereits angesehenen Vorlesung zu erhalten."
+  "Paste a transcript, or use the whole YouTube transcript at once, to get notes for a lecture you have already watched.": "Fügen Sie ein Transkript ein oder verwenden Sie das ganze YouTube-Transkript auf einmal, um Notizen zu einer bereits angesehenen Vorlesung zu erhalten.",
+  "Hinglish lectures get English notes, and each lecture page is named after the lecture.": "Hinglish-Vorlesungen erhalten englische Notizen, und jede Vorlesungsseite wird nach der Vorlesung benannt."
  },
  "templates": {
   ", last {0}": ", zuletzt {0}",

@@ -2416,7 +2416,8 @@
   "Make notes": "Buat catatan",
   "Agram Live now writes lecture notes by topic, with a summary, topic list, key terms and review questions at the top.": "Agram Live kini menulis catatan kuliah per topik, dengan ringkasan, daftar topik, istilah penting, dan pertanyaan ulasan di bagian atas.",
   "Notes work for lectures of any length, including YouTube captions without punctuation. Timestamps jump back to that moment of the video.": "Catatan berfungsi untuk kuliah dengan durasi apa pun, termasuk teks YouTube tanpa tanda baca. Penanda waktu membawa Anda kembali ke momen itu di video.",
-  "Paste a transcript, or use the whole YouTube transcript at once, to get notes for a lecture you have already watched.": "Tempel transkrip, atau gunakan seluruh transkrip YouTube sekaligus, untuk mendapatkan catatan kuliah yang sudah Anda tonton."
+  "Paste a transcript, or use the whole YouTube transcript at once, to get notes for a lecture you have already watched.": "Tempel transkrip, atau gunakan seluruh transkrip YouTube sekaligus, untuk mendapatkan catatan kuliah yang sudah Anda tonton.",
+  "Hinglish lectures get English notes, and each lecture page is named after the lecture.": "Kuliah berbahasa Hinglish mendapat catatan berbahasa Inggris, dan setiap halaman kuliah dinamai sesuai kuliahnya."
  },
  "templates": {
   ", last {0}": ", terakhir {0}",

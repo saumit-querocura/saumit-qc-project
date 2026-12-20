@@ -576,7 +576,7 @@ function PageView({ id, nb, canEdit, writing, toggleWriting, reloadNb, onDeleted
             {isDb ? <span>· Database</span> : <span>{`· ${words || page.words} words · ${Math.max(1, Math.round((words || page.words) / 220))} min read`}</span>}
           </div>
         </div>
-        {canEdit && !isDb && !page.lock && !conflict && <Live key={me.id} userId={me.id} pageId={id} ed={ed} onChange={onChange} />}
+        {canEdit && !isDb && !page.lock && !conflict && <Live key={me.id} userId={me.id} pageId={id} ed={ed} onChange={onChange} pageTitle={title} onTitle={(t) => { setTitle(t); queue({ title: t }); }} />}
         {page.database && !page.lock && <Suspense fallback={null}><RowProperties page={page} database={page.database} canEdit={canEdit} onOpenDatabase={() => openPage(page.database.id)} /></Suspense>}
         {isDb ? <Suspense fallback={<div className="hint">Loading the database…</div>}><DatabaseView page={page} canEdit={canEdit} openRow={openPage} /></Suspense> : <Suspense fallback={<div className="hint">Loading the editor…</div>}>
           <NoteEditor ref={(r) => { ed.current = r; if (r && !words) setTimeout(() => setWords(r.words()), 0); }} content={page.content} editable={canEdit} people={userList} onChange={onChange} onMakeTask={canEdit ? makeTask : null}

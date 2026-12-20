@@ -10,7 +10,7 @@ import './Live.css'
 import React, { useRef, useState, useEffect } from 'react'
 import { api, getToken, getServerUrl, getTeamId } from '../api.js'
 import { captions, capture } from './notes.mjs'
-import { analyze, createLecture, setBoundaryModel, parseTranscript } from './lecture.mjs'
+import { analyze, createLecture, setBoundaryModel, parseTranscript, cleanTitle } from './lecture.mjs'
 import { styles, renderLecture, renderOverview, renderSection, renderClosing, renderDraft, DRAFT_LABEL, lectureSheet, videoLink, fit } from './lectureNotes.mjs'
 import { topicOf, decorate } from './topics.mjs'
 
@@ -103,7 +103,22 @@ function previewText(nodes) {
   return nodes.map(plain).filter(Boolean).join('\n')
 }
 
-export default function Live({ ed, onChange, pageId, userId }) {
+// Pages Agram Live may rename: still untitled, or named by Agram Live itself.
+const DEFAULT_TITLE = /^(?:|untitled|lecture · .*|lecture notes)$/i
+export default function Live({ ed, onChange, pageId, userId, pageTitle = '', onTitle }) {
+  // Name the page after the lecture, unless the person already named it.
+  const autoTitle = useRef('')
+  const currentTitle = useRef(pageTitle)
+  currentTitle.current = pageTitle
+  function nameLecture(name) {
+    if (!onTitle || !name) return
+    const title = name.replace(/\s+/g, ' ').trim().slice(0, 140)
+    const now = (currentTitle.current || '').trim()
+    if (!title || title === now) return
+    if (!DEFAULT_TITLE.test(now) && now !== autoTitle.current) return
+    autoTitle.current = title
+    onTitle(title)
+  }
   const [preview, setPreview] = useState('')
   const [showPreview, setShowPreview] = useState(false)
   useEffect(() => {
@@ -224,8 +239,9 @@ export default function Live({ ed, onChange, pageId, userId }) {
     if (lastPlan.current) setPlan(lastPlan.current.focus)
   }
   // Notes for a whole lecture at once (import, paste, full transcript, another style).
-  function append(cues, link) {
-    const model = analyze(cues, { mixed, link })
+  function append(cues, link, titles = {}) {
+    const model = analyze(cues, { mixed, link, ...titles })
+    if (model.title !== 'Lecture notes') nameLecture(model.title)
     setSkipped(model.skipped)
     if (!model.sentences.length && !model.slides.length) throw Error('No readable lecture text found.')
     const content = renderLecture(model, style, { preferences: preferences() })
@@ -364,8 +380,9 @@ export default function Live({ ed, onChange, pageId, userId }) {
     run.overview = () => {
       if (run.anchor === undefined) return
       const editor = editorOrThrow()
-      const model = run.lecture.model(run.link)
+      const model = run.lecture.model(run.link, { pageTitle: run.pageTitle, screenTitle: run.screenTitle })
       setSkipped(model.skipped)
+      nameLecture(model.title !== 'Lecture notes' ? model.title : '')
       const overview = decorate(renderOverview(model, style), run.topic || 'general')
       const at = Math.min(run.anchor, editor.state.doc.content.size)
       const node = editor.state.doc.nodeAt(at)
@@ -426,6 +443,11 @@ export default function Live({ ed, onChange, pageId, userId }) {
       if (cue.ready)
         return setMessage('Click the extension on your lecture tab within two minutes. CC can stay off.')
       if (cue.ended) return run.finish()
+      if (typeof cue.pageTitle === 'string' && cue.pageTitle !== run.pageTitle) {
+        run.pageTitle = cue.pageTitle.slice(0, 300)
+        // The video's title names the page straight away; the overview refines it later.
+        nameLecture(cleanTitle(run.pageTitle))
+      }
       if (Array.isArray(cue.full)) {
         run.full = cue.full
           .filter((r) => Number.isFinite(r.time) && typeof r.text === 'string')
@@ -566,6 +588,11 @@ export default function Live({ ed, onChange, pageId, userId }) {
         () => setMessage('Video text unavailable. Use a transcript or readable video source.'),
         vision,
         screenLocator(),
+        (title) => {
+          if (session.current !== run) return
+          run.screenTitle = title
+          nameLecture(cleanTitle(title))
+        },
       )
       run.release = () => {
         stopReader()
@@ -661,7 +688,7 @@ export default function Live({ ed, onChange, pageId, userId }) {
   }
 
   // Whole-lecture notes from a file, a pasted transcript or the full video transcript.
-  async function whole(getCues, link) {
+  async function whole(getCues, link, titles) {
     begin('import')
     setMessage('Reading the lecture…')
     await new Promise((r) => setTimeout(r, 30))
@@ -671,7 +698,7 @@ export default function Live({ ed, onChange, pageId, userId }) {
       if (!cues.length) throw Error('Choose a valid SRT, WebVTT or plain text transcript.')
       history.current = cues
       setCount(cues.length)
-      const model = append(cues, link)
+      const model = append(cues, link, titles)
       session.current = null
       setPhase('idle')
       const n = model.sections.length
@@ -698,7 +725,7 @@ export default function Live({ ed, onChange, pageId, userId }) {
     run.release?.()
     clearInterval(run.timer)
     session.current = null
-    whole(async () => cues, link)
+    whole(async () => cues, link, { pageTitle: run?.pageTitle })
   }
 
   function stopSession() {

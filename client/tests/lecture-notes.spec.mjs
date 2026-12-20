@@ -46,14 +46,14 @@ function lectureCues(repeat = 8) {
   return cues;
 }
 
-async function signIn(page, request) {
+async function signIn(page, request, pageTitle = 'Week 3') {
   const r = await request.post(base + '/api/auth/register', { data: { name: 'Lena Ortiz', email: `lena-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@notes-test.invalid`, password: 'silver kite orange' } });
   expect(r.status()).toBe(201);
   const { token, user } = await r.json();
   const auth = { Authorization: 'Bearer ' + token };
   const { team } = await (await request.post(base + '/api/teams', { headers: auth, data: { name: 'Study Group', timezone: 'UTC' } })).json();
   const headers = { ...auth, 'X-Team': String(team.id) };
-  await request.post(base + '/api/notebooks', { headers, data: { title: 'Biology', visibility: 'private', first_page: { title: 'Week 3' } } });
+  await request.post(base + '/api/notebooks', { headers, data: { title: 'Biology', visibility: 'private', first_page: { title: pageTitle } } });
   await page.addInitScript(({ token, id, me, version }) => {
     localStorage.setItem('qc.token', token); localStorage.setItem('qc.team', String(id));
     localStorage.setItem('qc.welcomed.' + me, '1'); localStorage.setItem('qc.launchDone.' + id, '1'); localStorage.setItem('qc.seenVersion.' + me, version);
@@ -84,6 +84,8 @@ test('a pasted transcript becomes topic notes with an overview', async ({ page, 
   // Transcripts are folded under each topic
   await expect(editor.getByText(/^Transcript · /).first()).toBeVisible();
   await expect(page.locator('.nb-save')).toHaveText(/Saved/, { timeout: 10000 });
+  // A page the person named keeps its name.
+  await expect(page.locator('.nb-title')).toHaveValue('Week 3');
   expect(errors).toEqual([]);
 });
 
@@ -133,4 +135,38 @@ test('the whole YouTube transcript can be used at once', async ({ page, request 
   await page.getByRole('button', { name: 'Make notes for the whole video now' }).click();
   await expect(page.locator('.agram-live [role=status]')).toContainText(/Done · \d+ topics?/);
   await expect(page.locator('.ProseMirror').getByText('At a glance')).toBeVisible();
+});
+
+test('a Hinglish lecture gets English notes and names an untitled page after the lecture', async ({ page, request }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await signIn(page, request, 'Untitled');
+  const hinglish =
+    'namaste bachcho aaj hum padhenge Newton ke laws of motion toh sabse pehle force ka matlab hota hai push ya pull ' +
+    'force ek vector quantity hai kyunki iski direction hoti hai agar mass badhta hai toh inertia bhi badhta hai ' +
+    'Newton ka second law kehta hai ki force mass into acceleration ke barabar hota hai';
+  const words = hinglish.split(' ');
+  let transcript = '';
+  for (let k = 0, t = 0; k < words.length; k += 7, t += 3) transcript += `0:${String(t).padStart(2, '0')}\n${words.slice(k, k + 7).join(' ')}\n`;
+  await page.locator('.agram-paste summary').click();
+  await page.getByLabel('Lecture transcript').fill(transcript);
+  await page.locator('.agram-paste').getByRole('button', { name: 'Make notes' }).click();
+  await expect(page.locator('.agram-live [role=status]')).toContainText(/Done/);
+  const editor = page.locator('.ProseMirror');
+  await expect(editor).toContainText('Force: push or pull');
+  await expect(editor).toContainText("Newton's second law: force = mass × acceleration");
+  await expect(editor).toContainText('Mass ↑ ⇒ inertia ↑');
+  await expect(page.locator('.nb-title')).toHaveValue("Newton's Laws of Motion");
+  await expect(page.locator('.nb-save')).toHaveText(/Saved/, { timeout: 10000 });
+  expect(errors).toEqual([]);
+});
+
+test('the video title names the page while the lecture plays', async ({ page, request }) => {
+  await signIn(page, request, 'Untitled');
+  await page.getByRole('button', { name: 'Connect tab' }).click();
+  const panel = page.locator('[data-live-waiting]');
+  const send = (cue) => panel.evaluate((el, c) => el.dispatchEvent(new CustomEvent('agram-cue', { detail: JSON.stringify(c) })), cue);
+  await send({ ready: true });
+  await send({ time: 1, text: 'today we will talk about how energy flows through living things', source: 'Subtitle track', pageTitle: 'Energy Flow in Ecosystems | Class 10 Biology | One Shot | in Hindi' });
+  await expect(page.locator('.nb-title')).toHaveValue('Energy Flow in Ecosystems');
 });
