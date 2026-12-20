@@ -1,3 +1,4 @@
+import { LiveFigure } from './LiveFigure.mjs';
 // The notebook page editor (TipTap): a sticky toolbar, a bubble menu on selected text,
 // "/" for blocks, "@" for people, callouts, images, tables and checklists.
 import { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from 'react';
@@ -217,7 +218,7 @@ const NoteEditor = forwardRef(function NoteEditor({ content, editable = true, on
       TaskList, TaskItem.configure({ nested: true }),
       Highlight.configure({ multicolor: true }), TextStyle, Color,
       TableKit.configure({ table: { resizable: true } }),
-      TeamImage, Callout, Typography, CharacterCount,
+      TeamImage, Callout, LiveFigure, Typography, CharacterCount,
       // Marks the block being written in, so writing mode can bring it forward and quiet the rest
       Focus.configure({ className: 'has-focus', mode: 'shallowest' }),
       PageLink.configure({ store: store.current }), Toggle, Columns, Column, TableOfContents,
@@ -481,6 +482,7 @@ export function toMarkdown(title, doc) {
       case 'orderedList': return c.map((li, i) => item(li, `${indent}${i + 1}. `, indent)).join('\n');
       case 'taskList': return c.map((li) => item(li, `${indent}- [${li.attrs?.checked ? 'x' : ' '}] `, indent)).join('\n');
       case 'blockquote': return c.map((x) => `> ${block(x)}`).join('\n');
+      case 'lectureFlow': return c.map(x => block(x)).join(' → ');
       case 'callout': return c.map((x, i) => `> ${i === 0 ? `${n.attrs.emoji} ` : ''}${block(x)}`).join('\n');
       case 'codeBlock': return `\`\`\`\n${c.map((x) => x.text).join('')}\n\`\`\``;
       case 'horizontalRule': return '---';

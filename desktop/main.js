@@ -13,6 +13,7 @@ const MAC = process.platform === 'darwin';
 const PACKAGE_SMOKE = MAC && process.argv.includes('--agram-package-smoke');
 const NAME = 'Agram';
 let win = null;
+const liveController = require('./desktop-live/controller.js')(require('electron'), () => win);
 let tray = null;
 let quitting = false;
 
@@ -103,6 +104,9 @@ function createWindow() {
       chatNotifications.reset(null);
     }
   });
+  win.webContents.on('render-process-gone', liveController.close);
+  win.webContents.on('did-start-navigation', (event, url, inPlace, mainFrame) => { if ((event.isMainFrame ?? mainFrame) && !(event.isSameDocument ?? inPlace)) liveController.close(); });
+  win.once('closed', liveController.close);
   const rendererReady = win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.once('ready-to-show', () => { if (!startHidden && !PACKAGE_SMOKE) win.show(); });
 
@@ -266,6 +270,7 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(ALLOWED.includes(permission)));
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => ALLOWED.includes(permission));
   session.defaultSession.setDisplayMediaRequestHandler((_req, cb) => {
+    if (liveController.handle(_req, cb)) return;
     desktopCapturer.getSources({ types: ['screen'] }).then((s) => cb(s[0] ? { video: s[0] } : {})).catch(() => cb({}));
   }, { useSystemPicker: true });
   if (PACKAGE_SMOKE) {

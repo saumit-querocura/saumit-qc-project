@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; media-src 'self' blob:; style-src 'unsafe-inline'"
+  />
+  <title>Agram Live</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font: 14px system-ui;
+      color: #183d38;
+    }
+    nav,
+    section {
+      display: none;
+    }
+    button {
+      font: inherit;
+      color: inherit;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    body {
+      font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+      user-select: none;
+    }
+    .notch {
+      padding: 7px 9px;
+      overflow: hidden;
+    }
+    .notch nav {
+      display: flex;
+      align-items: center;
+      height: 54px;
+      padding: 4px 9px 4px 5px;
+      gap: 7px;
+      color: #fafaff;
+      border-radius: 999px;
+      border: 1px solid #44525e;
+      background:
+        radial-gradient(ellipse 70% 180% at 12% -80%, #3b968c77, transparent),
+        linear-gradient(180deg, #263240, #101620 55%, #171e2b);
+      box-shadow:
+        inset 0 1px 1px #ffffff2b,
+        inset 0 -1px 2px #0008,
+        0 5px 11px #030a184d;
+    }
+    button {
+      transition:
+        background 0.18s,
+        transform 0.18s;
+    }
+    button:focus-visible {
+      outline: 2px solid #36cdb0;
+      outline-offset: 1px;
+    }
+    button:active {
+      transform: scale(0.965);
+    }
+    nav button:first-child {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 2px 4px;
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      border-radius: 30px;
+      text-align: left;
+    }
+    nav button:hover {
+      background: #fff1;
+    }
+    .wave {
+      flex: none;
+      display: flex;
+      gap: 2px;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 33% 18%, #a5ffe2, #43e0c2 45%, #13ab98);
+      box-shadow:
+        0 0 14px #24edbc30,
+        inset 0 1px 2px #fffe;
+    }
+    .wave i {
+      background: #103c3a;
+      width: 2.5px;
+      border-radius: 4px;
+      height: 5px;
+      transition: height 0.14s;
+    }
+    .wave i:nth-child(2),
+    .wave i:nth-child(4) {
+      height: 12px;
+    }
+    .wave i:nth-child(3) {
+      height: 19px;
+    }
+    .label {
+      flex: 1;
+      min-width: 0;
+      line-height: 1.25;
+    }
+    strong {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 650;
+      letter-spacing: -0.25px;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    strong:after {
+      content: '';
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #68f6cb;
+      box-shadow: 0 0 7px #4cf3b8;
+    }
+    small {
+      font-size: 11px;
+      display: block;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    nav small {
+      color: #b3c4d4;
+      margin-top: 2px;
+    }
+    time {
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: #cde5ea;
+    }
+    nav svg {
+      flex: none;
+      color: #92a8bb;
+    }
+    nav button:last-child {
+      width: 32px;
+      height: 32px;
+      flex: none;
+      background: #ff867f1c;
+      border: 1px solid #ff948d36;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+    }
+    nav button:last-child:before {
+      content: '';
+      height: 10px;
+      width: 10px;
+      background: #ff867e;
+      border-radius: 2.5px;
+    }
+    nav button:last-child:hover {
+      background: #ff867f42;
+    }
+    @media (max-width: 285px) {
+      time {
+        display: none;
+      }
+    }
+    @media (max-width: 224px) {
+      nav svg,
+      .wave {
+        display: none;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      button,
+      .wave i {
+        transition: none;
+      }
+    }
+    .preview section {
+      display: flex;
+      flex-direction: column;
+      background: #fffcf2;
+      border: 2px solid #c9d8c9;
+      border-radius: 22px;
+      height: 100vh;
+      overflow: hidden;
+      padding: 20px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+      font: bold italic 23px Georgia;
+    }
+    header span {
+      background: linear-gradient(transparent 70%, #ffdf86 70%);
+    }
+    video {
+      width: 100%;
+      max-height: 36vh;
+      border-radius: 12px;
+      margin-top: 12px;
+      background: #142b29;
+      object-fit: contain;
+    }
+    article {
+      margin-top: 16px;
+      padding: 14px 6px;
+      overflow: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      line-height: 1.65;
+      border-top: 1px dashed #b3bba9;
+    }
+    footer {
+      margin-top: auto;
+      border-top: 1px dashed #bccfc5;
+      padding: 8px 0;
+      font-size: 12px;
+    }
+    footer button {
+      background: #daeee5;
+      padding: 6px 9px;
+      border-radius: 9px;
+      margin: 3px;
+    }
+    footer output {
+      display: block;
+    }
+
+    .preview section {
+      background: linear-gradient(150deg, #edfff7, transparent 35%), #fffdf6;
+      border: 1px solid #b6d1c8;
+    }
+    header button {
+      background: #183d380c;
+      border-radius: 50%;
+      font: 20px system-ui;
+      width: 32px;
+      height: 32px;
+    }
+    .preview small {
+      color: #3f645d;
+      flex-shrink: 0;
+    }
+    article {
+      user-select: text;
+      flex: 1;
+      min-height: 0;
+      overscroll-behavior: contain;
+      background: repeating-linear-gradient(transparent 0 24px, #dce9df 24px 25px);
+      line-height: 25px;
+      padding: 0 5px;
+      font-size: 14px;
+    }
+    footer {
+      flex-shrink: 0;
+      padding-bottom: 0;
+    }
+    footer button:hover {
+      background: #b5e8d6;
+    }
+    @media (max-height: 410px) {
+      video {
+        max-height: 24vh;
+      }
+      .preview section {
+        padding: 10px;
+      }
+      footer button {
+        padding: 4px;
+        font-size: 11px;
+      }
+    }
+    @media (max-height: 270px) {
+      video,
+      footer {
+        display: none;
+      }
+    }
+  </style>
+  <body>
+    <nav>
+      <button data-action="toggle" aria-label="Show or hide live notes">
+        <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="label"><strong>Agram Live</strong><small>Waiting for lecture</small></span>
+        <time>00:00</time
+        ><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="m4 6 4 4 4-4" />
+        </svg></button
+      ><button data-action="stop" title="Stop and return to notebook" aria-label="Stop Agram Live"></button>
+    </nav>
+    <section>
+      <header>
+        <span>Live notes</span><button data-action="toggle" aria-label="Close preview">×</button>
+      </header>
+      <small>Waiting for lecture content</small>
+      <video aria-label="Live lecture" muted autoplay playsinline hidden></video>
+      <article>Notes will appear here as the lecture progresses.</article>
+      <footer hidden>
+        <button data-action="simpler">Less clutter</button
+        ><button data-action="diagrams">More diagrams</button
+        ><button data-action="recall">More practice</button><output></output>
+      </footer>
+    </section>
+  </body>
+</html>

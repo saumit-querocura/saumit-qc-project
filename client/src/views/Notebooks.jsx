@@ -1,3 +1,4 @@
+import Live, {LiveLauncher} from '../components/Live.jsx';
 import FoldlingDock from '../components/FoldlingDock.jsx';
 // Notebooks: personal, shared with chosen people, or for the whole team.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -61,7 +62,10 @@ function NotebookHome({ data, reload }) {
       <section className="notebook-library-head" aria-label="Notebook library">
         <span className="notebook-library-mark"><Icon name="book" size={26} /></span>
         <div><p>NOTEBOOK LIBRARY</p><h2>A place to write.</h2><span>Private notes, shared ideas and team knowledge.</span></div>
-        <button className="btn primary" onClick={()=>setCreating(true)}><Icon name="plus" size={16} /> New notebook</button>
+        <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+          <LiveLauncher notebooks={data?.notebooks} open={open}/>
+          <button className="btn primary" onClick={()=>setCreating(true)}><Icon name="plus" size={16} /> New notebook</button>
+        </div>
       </section>
       {data?.favourites?.length > 0 && (
         <section className="notebook-favourites" aria-label="Favourite pages">
@@ -572,6 +576,7 @@ function PageView({ id, nb, canEdit, writing, toggleWriting, reloadNb, onDeleted
             {isDb ? <span>· Database</span> : <span>{`· ${words || page.words} words · ${Math.max(1, Math.round((words || page.words) / 220))} min read`}</span>}
           </div>
         </div>
+        {canEdit && !isDb && !page.lock && !conflict && <Live key={me.id} userId={me.id} pageId={id} ed={ed} onChange={onChange} />}
         {page.database && !page.lock && <Suspense fallback={null}><RowProperties page={page} database={page.database} canEdit={canEdit} onOpenDatabase={() => openPage(page.database.id)} /></Suspense>}
         {isDb ? <Suspense fallback={<div className="hint">Loading the database…</div>}><DatabaseView page={page} canEdit={canEdit} openRow={openPage} /></Suspense> : <Suspense fallback={<div className="hint">Loading the editor…</div>}>
           <NoteEditor ref={(r) => { ed.current = r; if (r && !words) setTimeout(() => setWords(r.words()), 0); }} content={page.content} editable={canEdit} people={userList} onChange={onChange} onMakeTask={canEdit ? makeTask : null}

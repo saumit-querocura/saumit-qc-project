@@ -1,3 +1,4 @@
+import { mountLive } from './live.mjs';
 import express from 'express';
 import cors from 'cors';
 import compression from 'compression';
@@ -1107,6 +1108,7 @@ app.use('/api/task-workflows', taskWorkflowRouter);
 app.use('/api/events', eventsRouter);
 app.use('/api', organizeRouter);
 app.use('/api', collabRouter);
+mountLive(app, express);
 app.use('/api', notebooksRouter);
 
 app.get('/api/timer', (req, res) => {

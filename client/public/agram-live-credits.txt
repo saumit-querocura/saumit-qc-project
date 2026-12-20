@@ -1,0 +1,15 @@
+Agram Live 2.30.0 — English voice trial
+
+Agram's speech model was trained from scratch on a subset of LibriSpeech
+(c) 2014 Vassil Panayotov and contributors, via Mini LibriSpeech
+https://www.openslr.org/31/ (CC BY 4.0).
+Audio was transformed into normalized acoustic features and paired with text.
+
+The word and character frequency model includes normalized excerpts from
+University Physics Volume 1, OpenStax, Samuel J. Ling, Jeff Sanny and
+William Moebs, under CC BY 4.0 at revision
+https://github.com/openstax/osbooks-university-physics-bundle/tree/9364cbc32511afea3d4695e70a88687ffc1a3696
+Paragraphs were filtered, normalized and converted into frequency counts.
+
+License https://creativecommons.org/licenses/by/4.0/
+No endorsement is implied. Recognition is experimental and often inaccurate.

@@ -16,6 +16,11 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.30.0': [
+    ['book', 'Open Agram Live from Notebooks on Windows. Choose a display to collect lecture notes on a new private page.'],
+    ['sparkle', 'Tap the floating capsule for a live preview. Stop anytime to return to your notebook.'],
+    ['edit', 'Try optional English voice notes on your PC. Recognition is experimental and frequently inaccurate. Check your notes against the lecture.'],
+  ],
   '2.29.0': [
     ['book', 'Notebook databases: keep projects, bugs, reading lists, meetings or contacts as pages with properties, and see them as a table, board, list, gallery or calendar. Each view keeps its own filters, sorting and grouping'],
     ['edit', 'Write like a wiki: type [[ to link another page and see which pages link back, fold text away in toggles, put blocks in columns, add a table of contents, and drag any block to move it'],
