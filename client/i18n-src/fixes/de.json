@@ -2435,7 +2435,14 @@
   "Post Agram updates in Slack, Microsoft Teams, Discord, Google Chat, Mattermost or Rocket.Chat: new tasks, finished work, comments and events, as short readable messages.": "Agram-Neuigkeiten in Slack, Microsoft Teams, Discord, Google Chat, Mattermost oder Rocket.Chat posten: neue Aufgaben, erledigte Arbeit, Kommentare und Termine als kurze, gut lesbare Nachrichten.",
   "Move to Agram from Trello, Asana, Jira, ClickUp, Todoist, Notion, monday.com or Linear. Agram reads each app’s export with its statuses, priorities, dates and labels.": "Von Trello, Asana, Jira, ClickUp, Todoist, Notion, monday.com oder Linear zu Agram wechseln. Agram liest den Export jeder App mit Status, Prioritäten, Daten und Labels.",
   "See your Google, Outlook or Apple calendar inside Agram’s calendar, so clashes with outside meetings show up. Only you see them.": "Ihren Google-, Outlook- oder Apple-Kalender im Agram-Kalender sehen, damit Überschneidungen mit externen Terminen auffallen. Nur Sie sehen sie.",
-  "Smoother everyday use: “send April invoices today” now sets today as the due date, task schedules read “On track” or “Behind” instead of a percentage, and the mascot no longer covers the search box.": "Einfacher im Alltag: „send April invoices today“ setzt jetzt heute als Fälligkeit, der Zeitplan von Aufgaben zeigt „Im Plan“ oder „Im Rückstand“ statt einer Prozentzahl, und das Maskottchen verdeckt die Suche nicht mehr."
+  "Smoother everyday use: “send April invoices today” now sets today as the due date, task schedules read “On track” or “Behind” instead of a percentage, and the mascot no longer covers the search box.": "Einfacher im Alltag: „send April invoices today“ setzt jetzt heute als Fälligkeit, der Zeitplan von Aufgaben zeigt „Im Plan“ oder „Im Rückstand“ statt einer Prozentzahl, und das Maskottchen verdeckt die Suche nicht mehr.",
+  "Delete a notebook you own from its Share settings. Agram asks first and lists what goes with it.": "Löschen Sie ein eigenes Notizbuch in seinen Freigabe-Einstellungen. Agram fragt vorher und zeigt, was mitgelöscht wird.",
+  "Agram Live lecture notes have been retired. Notes it already wrote stay in your notebooks.": "Die Vorlesungsnotizen von Agram Live wurden eingestellt. Bereits geschriebene Notizen bleiben in Ihren Notizbüchern.",
+  "Delete this notebook?": "Dieses Notizbuch löschen?",
+  "Its page, with its history and images": "Seine Seite mit Verlauf und Bildern",
+  "It disappears for everyone it is shared with": "Es verschwindet für alle, mit denen es geteilt ist",
+  "Delete notebook": "Notizbuch löschen",
+  "Notebook deleted": "Notizbuch gelöscht"
  },
  "templates": {
   ", last {0}": ", zuletzt {0}",
@@ -2560,6 +2567,7 @@
   "{0} messages ·": "{0}-Nachrichten ·",
   "Schedule pressure {0}: this measures progress against time used, not the probability of failure.": "Termindruck {0}: misst den Fortschritt im Verhältnis zur verbrauchten Zeit, nicht die Wahrscheinlichkeit eines Scheiterns.",
   "{0}: {1} · {2} (only you see this)": "{0}: {1} · {2} (nur Sie sehen das)",
-  "Events: {0} · from {1}": "Termine: {0} · von {1}"
+  "Events: {0} · from {1}": "Termine: {0} · von {1}",
+  "All {0} pages, with their history and images": "Alle {0} Seiten mit Verlauf und Bildern"
  }
 }

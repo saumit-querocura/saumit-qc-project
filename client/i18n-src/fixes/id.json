@@ -2566,7 +2566,14 @@
   "Post Agram updates in Slack, Microsoft Teams, Discord, Google Chat, Mattermost or Rocket.Chat: new tasks, finished work, comments and events, as short readable messages.": "Kirim kabar Agram ke Slack, Microsoft Teams, Discord, Google Chat, Mattermost, atau Rocket.Chat: tugas baru, pekerjaan selesai, komentar, dan acara, sebagai pesan singkat yang mudah dibaca.",
   "Move to Agram from Trello, Asana, Jira, ClickUp, Todoist, Notion, monday.com or Linear. Agram reads each app’s export with its statuses, priorities, dates and labels.": "Pindah ke Agram dari Trello, Asana, Jira, ClickUp, Todoist, Notion, monday.com, atau Linear. Agram membaca ekspor setiap aplikasi beserta status, prioritas, tanggal, dan labelnya.",
   "See your Google, Outlook or Apple calendar inside Agram’s calendar, so clashes with outside meetings show up. Only you see them.": "Lihat kalender Google, Outlook, atau Apple Anda di dalam kalender Agram, jadi bentrokan dengan rapat luar terlihat. Hanya Anda yang melihatnya.",
-  "Smoother everyday use: “send April invoices today” now sets today as the due date, task schedules read “On track” or “Behind” instead of a percentage, and the mascot no longer covers the search box.": "Lebih lancar sehari-hari: “send April invoices today” kini menjadikan hari ini sebagai tenggat, jadwal tugas tertulis “Sesuai jadwal” atau “Tertinggal” alih-alih persentase, dan maskot tidak lagi menutupi kotak pencarian."
+  "Smoother everyday use: “send April invoices today” now sets today as the due date, task schedules read “On track” or “Behind” instead of a percentage, and the mascot no longer covers the search box.": "Lebih lancar sehari-hari: “send April invoices today” kini menjadikan hari ini sebagai tenggat, jadwal tugas tertulis “Sesuai jadwal” atau “Tertinggal” alih-alih persentase, dan maskot tidak lagi menutupi kotak pencarian.",
+  "Delete a notebook you own from its Share settings. Agram asks first and lists what goes with it.": "Hapus buku catatan milik Anda dari pengaturan Bagikan. Agram bertanya dulu dan menunjukkan apa saja yang ikut terhapus.",
+  "Agram Live lecture notes have been retired. Notes it already wrote stay in your notebooks.": "Catatan kuliah Agram Live telah dihentikan. Catatan yang sudah ditulis tetap ada di buku catatan Anda.",
+  "Delete this notebook?": "Hapus buku catatan ini?",
+  "Its page, with its history and images": "Halamannya, beserta riwayat dan gambarnya",
+  "It disappears for everyone it is shared with": "Buku catatan hilang bagi semua orang yang diberi akses",
+  "Delete notebook": "Hapus buku catatan",
+  "Notebook deleted": "Buku catatan dihapus"
  },
  "templates": {
   ", last {0}": ", terakhir {0}",
@@ -2689,6 +2696,7 @@
   "{0} messages ·": "Pesan {0} ·",
   "Schedule pressure {0}: this measures progress against time used, not the probability of failure.": "Tekanan jadwal {0}: mengukur kemajuan dibanding waktu yang terpakai, bukan peluang gagal.",
   "{0}: {1} · {2} (only you see this)": "{0}: {1} · {2} (hanya Anda yang melihat ini)",
-  "Events: {0} · from {1}": "Acara: {0} · dari {1}"
+  "Events: {0} · from {1}": "Acara: {0} · dari {1}",
+  "All {0} pages, with their history and images": "Semua {0} halaman, beserta riwayat dan gambarnya"
  }
 }

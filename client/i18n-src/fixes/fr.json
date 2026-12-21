@@ -2013,7 +2013,14 @@
   "Post Agram updates in Slack, Microsoft Teams, Discord, Google Chat, Mattermost or Rocket.Chat: new tasks, finished work, comments and events, as short readable messages.": "Publiez les nouvelles d’Agram dans Slack, Microsoft Teams, Discord, Google Chat, Mattermost ou Rocket.Chat : nouvelles tâches, travail terminé, commentaires et événements, en messages courts et faciles à lire.",
   "Move to Agram from Trello, Asana, Jira, ClickUp, Todoist, Notion, monday.com or Linear. Agram reads each app’s export with its statuses, priorities, dates and labels.": "Passez à Agram depuis Trello, Asana, Jira, ClickUp, Todoist, Notion, monday.com ou Linear. Agram lit l’export de chaque app avec ses statuts, priorités, dates et étiquettes.",
   "See your Google, Outlook or Apple calendar inside Agram’s calendar, so clashes with outside meetings show up. Only you see them.": "Voyez votre agenda Google, Outlook ou Apple dans l’agenda d’Agram, pour repérer les conflits avec les réunions extérieures. Vous seul les voyez.",
-  "Smoother everyday use: “send April invoices today” now sets today as the due date, task schedules read “On track” or “Behind” instead of a percentage, and the mascot no longer covers the search box.": "Plus simple au quotidien : « send April invoices today » fixe maintenant l’échéance à aujourd’hui, le planning des tâches indique « Dans les temps » ou « En retard » au lieu d’un pourcentage, et la mascotte ne cache plus la recherche."
+  "Smoother everyday use: “send April invoices today” now sets today as the due date, task schedules read “On track” or “Behind” instead of a percentage, and the mascot no longer covers the search box.": "Plus simple au quotidien : « send April invoices today » fixe maintenant l’échéance à aujourd’hui, le planning des tâches indique « Dans les temps » ou « En retard » au lieu d’un pourcentage, et la mascotte ne cache plus la recherche.",
+  "Delete a notebook you own from its Share settings. Agram asks first and lists what goes with it.": "Supprimez un carnet qui vous appartient depuis ses réglages de partage. Agram demande d’abord et indique ce qui part avec.",
+  "Agram Live lecture notes have been retired. Notes it already wrote stay in your notebooks.": "Les notes de cours d’Agram Live sont retirées. Les notes déjà écrites restent dans vos carnets.",
+  "Delete this notebook?": "Supprimer ce carnet ?",
+  "Its page, with its history and images": "Sa page, avec son historique et ses images",
+  "It disappears for everyone it is shared with": "Il disparaît pour toutes les personnes avec qui il est partagé",
+  "Delete notebook": "Supprimer le carnet",
+  "Notebook deleted": "Carnet supprimé"
  },
  "templates": {
   ", last {0}": ", dernière exécution {0}",
@@ -2129,6 +2136,7 @@
   "{0} messages ·": "Messages {0} ·",
   "Schedule pressure {0}: this measures progress against time used, not the probability of failure.": "Pression sur le planning {0} : mesure l’avancement par rapport au temps écoulé, pas la probabilité d’échec.",
   "{0}: {1} · {2} (only you see this)": "{0} : {1} · {2} (vous seul le voyez)",
-  "Events: {0} · from {1}": "Événements : {0} · depuis {1}"
+  "Events: {0} · from {1}": "Événements : {0} · depuis {1}",
+  "All {0} pages, with their history and images": "Les {0} pages, avec leur historique et leurs images"
  }
 }

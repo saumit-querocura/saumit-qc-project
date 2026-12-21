@@ -115,3 +115,19 @@ test('[[ links pages, backlinks list them, toggles fold and blocks move', async 
   await expect(page.locator('.nb-backlinks')).toContainText('Welcome');
   expect(errors).toEqual([]);
 });
+
+test('the owner deletes a notebook from its settings after a clear confirmation', async ({ page, request }) => {
+  const { headers, nbId } = await signIn(page, request);
+  await page.getByTitle('Sharing and look').click();
+  await page.getByRole('button', { name: 'Delete notebook' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Delete this notebook?' });
+  await expect(confirm).toContainText('Handbook');
+  await expect(confirm).toContainText('Its page, with its history and images');
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  expect((await request.get(`${base}/api/notebooks/${nbId}`, { headers })).status()).toBe(200);
+  await page.getByRole('button', { name: 'Delete notebook' }).click();
+  await page.getByRole('dialog', { name: 'Delete this notebook?' }).getByRole('button', { name: 'Delete notebook' }).click();
+  await expect(page.getByText('Notebook deleted')).toBeVisible();
+  await expect(page.getByText('No notebooks yet')).toBeVisible();
+  expect((await request.get(`${base}/api/notebooks/${nbId}`, { headers })).status()).toBe(404);
+});

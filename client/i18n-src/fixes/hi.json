@@ -1971,7 +1971,14 @@
   "Post Agram updates in Slack, Microsoft Teams, Discord, Google Chat, Mattermost or Rocket.Chat: new tasks, finished work, comments and events, as short readable messages.": "Agram के अपडेट Slack, Microsoft Teams, Discord, Google Chat, Mattermost या Rocket.Chat में पोस्ट करें: नए कार्य, पूरा हुआ काम, टिप्पणियाँ और इवेंट, छोटे और पढ़ने में आसान संदेशों के रूप में।",
   "Move to Agram from Trello, Asana, Jira, ClickUp, Todoist, Notion, monday.com or Linear. Agram reads each app’s export with its statuses, priorities, dates and labels.": "Trello, Asana, Jira, ClickUp, Todoist, Notion, monday.com या Linear से Agram पर आएँ। Agram हर ऐप का एक्सपोर्ट उसके स्टेटस, प्राथमिकताओं, तारीखों और लेबल के साथ पढ़ता है।",
   "See your Google, Outlook or Apple calendar inside Agram’s calendar, so clashes with outside meetings show up. Only you see them.": "अपना Google, Outlook या Apple कैलेंडर Agram के कैलेंडर में देखें, ताकि बाहर की मीटिंग से टकराव दिखें। इन्हें केवल आप देखते हैं।",
-  "Smoother everyday use: “send April invoices today” now sets today as the due date, task schedules read “On track” or “Behind” instead of a percentage, and the mascot no longer covers the search box.": "रोज़ के काम और आसान: “send April invoices today” अब आज को नियत तारीख बनाता है, कार्यों का शेड्यूल प्रतिशत की जगह “समय पर” या “पीछे” दिखाता है, और मैस्कॉट अब खोज बॉक्स को नहीं ढकता।"
+  "Smoother everyday use: “send April invoices today” now sets today as the due date, task schedules read “On track” or “Behind” instead of a percentage, and the mascot no longer covers the search box.": "रोज़ के काम और आसान: “send April invoices today” अब आज को नियत तारीख बनाता है, कार्यों का शेड्यूल प्रतिशत की जगह “समय पर” या “पीछे” दिखाता है, और मैस्कॉट अब खोज बॉक्स को नहीं ढकता।",
+  "Delete a notebook you own from its Share settings. Agram asks first and lists what goes with it.": "जो नोटबुक आपकी है, उसे उसकी शेयर सेटिंग से मिटाएँ। Agram पहले पूछता है और बताता है कि उसके साथ क्या-क्या हटेगा।",
+  "Agram Live lecture notes have been retired. Notes it already wrote stay in your notebooks.": "Agram Live लेक्चर नोट्स बंद कर दिए गए हैं। इसके लिखे नोट्स आपकी नोटबुक में बने रहेंगे।",
+  "Delete this notebook?": "यह नोटबुक मिटाएँ?",
+  "Its page, with its history and images": "इसका पेज, उसके इतिहास और चित्रों के साथ",
+  "It disappears for everyone it is shared with": "यह उन सभी के लिए गायब हो जाएगी जिनके साथ शेयर की गई है",
+  "Delete notebook": "नोटबुक मिटाएँ",
+  "Notebook deleted": "नोटबुक मिटा दी गई"
  },
  "templates": {
   ", last {0}": ", पिछली बार {0}",
@@ -2088,6 +2095,7 @@
   "{0} messages ·": "{0} संदेश ·",
   "Schedule pressure {0}: this measures progress against time used, not the probability of failure.": "शेड्यूल दबाव {0}: यह बीते समय की तुलना में प्रगति मापता है, असफलता की संभावना नहीं।",
   "{0}: {1} · {2} (only you see this)": "{0}: {1} · {2} (इसे केवल आप देखते हैं)",
-  "Events: {0} · from {1}": "इवेंट: {0} · {1} से"
+  "Events: {0} · from {1}": "इवेंट: {0} · {1} से",
+  "All {0} pages, with their history and images": "सभी {0} पेज, उनके इतिहास और चित्रों के साथ"
  }
 }

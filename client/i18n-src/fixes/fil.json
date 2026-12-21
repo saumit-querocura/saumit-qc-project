@@ -2535,7 +2535,14 @@
   "Post Agram updates in Slack, Microsoft Teams, Discord, Google Chat, Mattermost or Rocket.Chat: new tasks, finished work, comments and events, as short readable messages.": "Mag-post ng mga update ng Agram sa Slack, Microsoft Teams, Discord, Google Chat, Mattermost o Rocket.Chat: mga bagong gawain, natapos na trabaho, komento at event, bilang maiikli at madaling basahing mensahe.",
   "Move to Agram from Trello, Asana, Jira, ClickUp, Todoist, Notion, monday.com or Linear. Agram reads each app’s export with its statuses, priorities, dates and labels.": "Lumipat sa Agram mula sa Trello, Asana, Jira, ClickUp, Todoist, Notion, monday.com o Linear. Binabasa ng Agram ang export ng bawat app kasama ang status, priyoridad, petsa at label.",
   "See your Google, Outlook or Apple calendar inside Agram’s calendar, so clashes with outside meetings show up. Only you see them.": "Tingnan ang Google, Outlook o Apple calendar mo sa loob ng kalendaryo ng Agram, para makita ang banggaan sa mga meeting sa labas. Ikaw lang ang nakakakita.",
-  "Smoother everyday use: “send April invoices today” now sets today as the due date, task schedules read “On track” or “Behind” instead of a percentage, and the mascot no longer covers the search box.": "Mas magaan araw-araw: ang “send April invoices today” ay naglalagay na ngayon ng due date na ngayong araw, nakasulat na sa iskedyul ng gawain ang “Nasa iskedyul” o “Nahuhuli” sa halip na porsiyento, at hindi na tinatakpan ng mascot ang search."
+  "Smoother everyday use: “send April invoices today” now sets today as the due date, task schedules read “On track” or “Behind” instead of a percentage, and the mascot no longer covers the search box.": "Mas magaan araw-araw: ang “send April invoices today” ay naglalagay na ngayon ng due date na ngayong araw, nakasulat na sa iskedyul ng gawain ang “Nasa iskedyul” o “Nahuhuli” sa halip na porsiyento, at hindi na tinatakpan ng mascot ang search.",
+  "Delete a notebook you own from its Share settings. Agram asks first and lists what goes with it.": "Burahin ang notebook na sa iyo mula sa Share settings nito. Nagtatanong muna ang Agram at ipinapakita kung ano ang mabubura kasama nito.",
+  "Agram Live lecture notes have been retired. Notes it already wrote stay in your notebooks.": "Itinigil na ang lecture notes ng Agram Live. Mananatili sa mga notebook mo ang mga tala na naisulat na nito.",
+  "Delete this notebook?": "Burahin ang notebook na ito?",
+  "Its page, with its history and images": "Ang page nito, kasama ang history at mga larawan",
+  "It disappears for everyone it is shared with": "Mawawala ito para sa lahat ng pinagbahagian",
+  "Delete notebook": "Burahin ang notebook",
+  "Notebook deleted": "Nabura ang notebook"
  },
  "templates": {
   ", last {0}": ", huli {0}",
@@ -2654,6 +2661,7 @@
   "{0} messages ·": "Mga mensaheng {0} ·",
   "Schedule pressure {0}: this measures progress against time used, not the probability of failure.": "Presyon sa iskedyul {0}: sinusukat ang progreso kumpara sa nagamit na oras, hindi ang posibilidad na pumalpak.",
   "{0}: {1} · {2} (only you see this)": "{0}: {1} · {2} (ikaw lang ang nakakakita nito)",
-  "Events: {0} · from {1}": "Mga event: {0} · mula sa {1}"
+  "Events: {0} · from {1}": "Mga event: {0} · mula sa {1}",
+  "All {0} pages, with their history and images": "Lahat ng {0} page, kasama ang history at mga larawan"
  }
 }

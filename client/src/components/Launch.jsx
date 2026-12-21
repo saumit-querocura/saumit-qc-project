@@ -17,23 +17,12 @@ const cmp = (a, b) => {
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
   '2.32.0': [
-    ['book', 'Agram Live on Windows 11 can now take notes from lectures without captions. It uses Windows Live Captions, which turns speech into text on your PC, so the audio never leaves it.'],
-    ['sparkle', 'Topic names are smarter: when a lecturer says "today we study the cell cycle", the notes are titled Cell cycle.'],
     ['chat', 'Post Agram updates in Slack, Microsoft Teams, Discord, Google Chat, Mattermost or Rocket.Chat: new tasks, finished work, comments and events, as short readable messages.'],
     ['download', 'Move to Agram from Trello, Asana, Jira, ClickUp, Todoist, Notion, monday.com or Linear. Agram reads each app’s export with its statuses, priorities, dates and labels.'],
     ['calendar', 'See your Google, Outlook or Apple calendar inside Agram’s calendar, so clashes with outside meetings show up. Only you see them.'],
+    ['trash', 'Delete a notebook you own from its Share settings. Agram asks first and lists what goes with it.'],
+    ['book', 'Agram Live lecture notes have been retired. Notes it already wrote stay in your notebooks.'],
     ['check', 'Smoother everyday use: “send April invoices today” now sets today as the due date, task schedules read “On track” or “Behind” instead of a percentage, and the mascot no longer covers the search box.'],
-  ],
-  '2.31.0': [
-    ['book', 'Agram Live now writes lecture notes by topic, with a summary, topic list, key terms and review questions at the top.'],
-    ['sparkle', 'Notes work for lectures of any length, including YouTube captions without punctuation. Timestamps jump back to that moment of the video.'],
-    ['edit', 'Paste a transcript, or use the whole YouTube transcript at once, to get notes for a lecture you have already watched.'],
-    ['chat', 'Hinglish lectures get English notes, and each lecture page is named after the lecture.'],
-  ],
-  '2.30.0': [
-    ['book', 'Open Agram Live from Notebooks on Windows. Choose a display to collect lecture notes on a new private page.'],
-    ['sparkle', 'Tap the floating capsule for a live preview. Stop anytime to return to your notebook.'],
-    ['edit', 'Try optional English voice notes on your PC. Recognition is experimental and frequently inaccurate. Check your notes against the lecture.'],
   ],
   '2.29.0': [
     ['book', 'Notebook databases: keep projects, bugs, reading lists, meetings or contacts as pages with properties, and see them as a table, board, list, gallery or calendar. Each view keeps its own filters, sorting and grouping'],
