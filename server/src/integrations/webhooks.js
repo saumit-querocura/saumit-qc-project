@@ -9,8 +9,9 @@ import dns from 'node:dns';
 import net from 'node:net';
 import https from 'node:https';
 import http from 'node:http';
-import { accounts, now } from '../db.js';
+import { accounts, db, now } from '../db.js';
 import { hashToken } from './tokens.js';
+import { detectFormat, describe, render, FORMATS } from './chat-formats.js';
 
 accounts.exec(`
   CREATE TABLE IF NOT EXISTS webhooks (
@@ -57,6 +58,11 @@ accounts.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_incoming_hooks_team ON incoming_hooks(team_id);
 `);
+// Chat apps (Slack, Discord, Teams, Google Chat) get readable messages instead of signed JSON.
+if (!accounts.prepare("SELECT 1 FROM pragma_table_info('webhooks') WHERE name = 'format'").get()) {
+  accounts.exec("ALTER TABLE webhooks ADD COLUMN format TEXT NOT NULL DEFAULT 'agram'");
+}
+export { detectFormat, FORMATS };
 
 // ---- Which events can be sent -----------------------------------------------------------------
 export const WEBHOOK_EVENTS = {
@@ -129,7 +135,10 @@ const RETRY_DELAYS = [0, 30e3, 5 * 60e3, 30 * 60e3];
 const pausedAfter = 20; // a hook that keeps failing is paused so it doesn't pile up work
 
 async function deliver(hook, envelope, attempt = 0) {
-  const body = JSON.stringify(envelope);
+  const chat = hook.format && hook.format !== 'agram' && envelope.message ? render(hook.format, envelope.message) : null;
+  if (hook.format && hook.format !== 'agram' && !chat) return { ok: true, skipped: true };
+  const { message, ...plain } = envelope;
+  const body = JSON.stringify(chat || plain);
   const ts = String(Math.floor(Date.now() / 1000));
   const r = await safePost(hook.url, body, {
     'X-Agram-Event': envelope.type, 'X-Agram-Delivery': envelope.id, 'X-Agram-Timestamp': ts, 'X-Agram-Signature': signPayload(hook.secret, ts, body),
@@ -166,11 +175,28 @@ export function emitTeamEvent(internalType, payload, teamId) {
   if (!wanted.length) return;
   const team = accounts.prepare('SELECT id, name FROM teams WHERE id = ?').get(teamId);
   const envelope = { id: 'evt_' + crypto.randomBytes(12).toString('hex'), type, created_at: now(), team: { id: team?.id, name: team?.name }, data: payload };
-  for (const h of wanted) setImmediate(() => deliver(h, envelope).catch((e) => console.error('Webhook delivery failed:', e.message)));
+  // Chat apps get one short message, worked out now while the team's data is at hand.
+  let message = null;
+  if (wanted.some((h) => h.format && h.format !== 'agram')) {
+    try { message = describe(type, payload, teamId, { look: chatLookups(), link: (p) => publicBase() + p }); } catch (e) { console.error('Chat message failed:', e.message); }
+  }
+  for (const h of wanted) {
+    if (h.format && h.format !== 'agram' && !message) continue;
+    setImmediate(() => deliver(h, message ? { ...envelope, message } : envelope).catch((e) => console.error('Webhook delivery failed:', e.message)));
+  }
+}
+
+const publicBase = () => (process.env.QC_PUBLIC_URL || '').replace(/\/+$/, '') || 'https://agram.work';
+/** Names of people, projects and tasks in the current team, for chat messages. */
+function chatLookups() {
+  const one = (sql) => (id) => { try { return db.prepare(sql).get(id) || null; } catch { return null; } };
+  const user = one('SELECT name FROM users WHERE id = ?'), project = one('SELECT name FROM projects WHERE id = ?'), task = one('SELECT title FROM tasks WHERE id = ?');
+  return { user: (id) => user(id)?.name, project: (id) => project(id)?.name, task };
 }
 
 /** Send a test event to one hook now (for the "Send test" button). */
-export const sendTest = (hook, team) => deliver(hook, { id: 'evt_' + crypto.randomBytes(12).toString('hex'), type: 'ping', created_at: now(), team: { id: team?.id, name: team?.name }, data: { message: 'Hello from Agram. This webhook works.' } });
+export const sendTest = (hook, team) => deliver(hook, { id: 'evt_' + crypto.randomBytes(12).toString('hex'), type: 'ping', created_at: now(), team: { id: team?.id, name: team?.name }, data: { message: 'Hello from Agram. This webhook works.' },
+  message: { title: `Agram is connected to ${team?.name || 'your team'}`, text: 'Updates from your Agram team will appear in this channel.', color: 0x0e8f83 } });
 
 // ---- Incoming webhooks -------------------------------------------------------------------------
 /** Readable text from what tools commonly send: Slack ({text, blocks, attachments}), Discord ({content, embeds}), or plain. */

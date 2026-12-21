@@ -6,6 +6,7 @@ import { api, getServerUrl } from '../api.js';
 import { useStore } from '../store.jsx';
 import { Icon } from './ui.jsx';
 import { ConnectorLogo } from './ConnectorLogo.jsx';
+import ImportCsv from './ImportCsv.jsx';
 import { lookFor, tileColor } from './connector-marks.js';
 import { prefersLessMotion } from '../section-transition.js';
 import './integrations.css';
@@ -26,7 +27,7 @@ export const PROMPTS = [
   'Draft a project brief page for the website relaunch.',
 ];
 
-const CATEGORIES = [['all', 'All'], ['ai', 'AI assistants'], ['automation', 'Automation'], ['alerts', 'Code & alerts'], ['forms', 'Forms & sheets'], ['calendar', 'Calendars'], ['developer', 'Developers']];
+const CATEGORIES = [['all', 'All'], ['ai', 'AI assistants'], ['chat', 'Team chats'], ['move', 'Move to Agram'], ['automation', 'Automation'], ['alerts', 'Code & alerts'], ['forms', 'Forms & sheets'], ['calendar', 'Calendars'], ['developer', 'Developers']];
 
 // Each connector: its brand mark (from Simple Icons, when the brand allows it) or a lettered tile, what it does,
 // and which setup it uses. `how` gives tool-specific steps for chat webhooks.
@@ -44,6 +45,20 @@ const CONNECTORS = [
   { id: 'mistral', name: 'Le Chat', cat: 'ai', brand: 'mistralai', setup: 'mcp', blurb: 'Mistral’s Le Chat with Agram as a custom connector.' },
   { id: 'raycast', name: 'Raycast', cat: 'ai', brand: 'raycast', setup: 'mcp', blurb: 'Ask Raycast AI about your work from anywhere on your Mac.' },
   { id: 'mcp', name: 'Any MCP app', cat: 'ai', color: '#7c3aed', mark: 'MCP', setup: 'mcp', blurb: 'Any assistant that supports remote MCP servers with sign-in.' },
+  { id: 'slack', name: 'Slack', cat: 'chat', setup: 'webhook', format: 'slack', blurb: 'Post new tasks, finished work, comments and events into a Slack channel.' },
+  { id: 'teams', name: 'Microsoft Teams', cat: 'chat', setup: 'webhook', format: 'teams', blurb: 'Send Agram updates to a Teams channel as tidy cards.' },
+  { id: 'discord', name: 'Discord', cat: 'chat', brand: 'discord', setup: 'webhook', format: 'discord', blurb: 'Keep a Discord channel up to date with your team’s work.' },
+  { id: 'googlechat', name: 'Google Chat', cat: 'chat', brand: 'googlechat', setup: 'webhook', format: 'googlechat', blurb: 'Share task and event updates in a Google Chat space.' },
+  { id: 'mattermost', name: 'Mattermost', cat: 'chat', brand: 'mattermost', setup: 'webhook', format: 'slack', blurb: 'Updates in your own Mattermost, through its incoming webhooks.' },
+  { id: 'rocketchat', name: 'Rocket.Chat', cat: 'chat', brand: 'rocketdotchat', setup: 'webhook', format: 'slack', blurb: 'Updates in a Rocket.Chat channel, through an incoming integration.' },
+  { id: 'trello', name: 'Trello', cat: 'move', brand: 'trello', setup: 'import', blurb: 'Bring boards over with their lists, labels, members, due dates and checklists.' },
+  { id: 'asana', name: 'Asana', cat: 'move', brand: 'asana', setup: 'import', blurb: 'Move projects with sections, assignees, tags and finished work.' },
+  { id: 'jira', name: 'Jira', cat: 'move', brand: 'jira', setup: 'import', blurb: 'Import issues with status, priority, labels, estimates and their keys.' },
+  { id: 'clickup', name: 'ClickUp', cat: 'move', brand: 'clickup', setup: 'import', blurb: 'Import tasks with statuses, assignees, priorities and time estimates.' },
+  { id: 'todoist', name: 'Todoist', cat: 'move', brand: 'todoist', setup: 'import', blurb: 'Bring projects over with sections, notes, priorities and dates.' },
+  { id: 'notion', name: 'Notion', cat: 'move', brand: 'notion', setup: 'import', blurb: 'Turn a Notion task database into Agram tasks.' },
+  { id: 'monday', name: 'monday.com', cat: 'move', setup: 'import', blurb: 'Move boards with people, status, dates and timelines.' },
+  { id: 'spreadsheet', name: 'Any spreadsheet', cat: 'move', brand: 'googlesheets', setup: 'import', blurb: 'Excel, Google Sheets or Linear: save as CSV and match the columns.' },
   { id: 'zapier', name: 'Zapier', cat: 'automation', brand: 'zapier', setup: 'webhook', blurb: 'Start Zaps when tasks change; create tasks from 7,000+ apps.' },
   { id: 'make', name: 'Make', cat: 'automation', brand: 'make', setup: 'webhook', blurb: 'Build visual scenarios that react to your team’s work.' },
   { id: 'n8n', name: 'n8n', cat: 'automation', brand: 'n8n', setup: 'webhook', blurb: 'Self-hosted workflows with Agram events and the API.' },
@@ -71,6 +86,7 @@ const CONNECTORS = [
   { id: 'google', name: 'Google Calendar', cat: 'calendar', brand: 'googlecalendar', setup: 'calendar', blurb: 'Your deadlines and events next to the rest of your day.' },
   { id: 'outlook', name: 'Outlook', cat: 'calendar', color: '#0f6cbd', mark: 'O', setup: 'calendar', blurb: 'Subscribe in Outlook on the web or the desktop app.' },
   { id: 'apple', name: 'Apple Calendar', cat: 'calendar', brand: 'apple', setup: 'calendar', blurb: 'On your iPhone, iPad and Mac, always up to date.' },
+  { id: 'ical', name: 'Any iCal calendar', cat: 'calendar', setup: 'subscribe', blurb: 'See another calendar’s events in Agram, from any app with an .ics address.' },
   { id: 'api', name: 'Agram API', cat: 'developer', color: '#0b2240', mark: '{ }', setup: 'token', blurb: 'Personal tokens and a documented REST API for your own tools.' },
   { id: 'postman', name: 'Postman', cat: 'developer', brand: 'postman', setup: 'token', blurb: 'Import the Agram API and try every request in a minute.', script: 'postman' },
   { id: 'openapi', name: 'OpenAPI & SDKs', cat: 'developer', brand: 'swagger', setup: 'token', blurb: 'Generate a client in any language from the OpenAPI description.', script: 'openapi' },
@@ -92,7 +108,14 @@ const MCP_STEPS = {
   raycast: (url) => <ol><li>In Raycast, run <b>Install Server</b> (MCP) and choose <b>HTTP</b>.</li><li>Name it <b>Agram</b> and paste <code data-no-tr>{url}</code>.</li><li>Mention <b>@agram</b> in Raycast AI and sign in the first time.</li></ol>,
   mcp: (url) => <ol><li>Add a remote MCP server with the address <code data-no-tr>{url}</code>.</li><li>Choose OAuth sign-in. Agram supports dynamic client registration and PKCE.</li><li>Apps that only take a token can use a personal API token in an <code>Authorization: Bearer</code> header.</li></ol>,
 };
+const FORMAT_LABEL = { slack: 'Slack-style', discord: 'Discord', teams: 'Teams card', googlechat: 'Google Chat' };
 const WEBHOOK_STEPS = {
+  slack: <ol><li>Open <b>api.slack.com/apps</b>, create an app for your workspace and turn on <b>Incoming Webhooks</b>.</li><li>Choose <b>Add New Webhook to Workspace</b>, pick the channel and copy the address.</li><li>Paste it below and press <b>Send test</b>.</li></ol>,
+  teams: <ol><li>In the Teams channel, open <b>⋯ → Workflows</b> and choose <b>Post to a channel when a webhook request is received</b>.</li><li>Pick the team and channel, finish, and copy the address it shows.</li><li>Paste it below and press <b>Send test</b>.</li></ol>,
+  discord: <ol><li>In Discord, open <b>Server Settings → Integrations → Webhooks → New Webhook</b>.</li><li>Choose the channel and press <b>Copy Webhook URL</b>.</li><li>Paste it below and press <b>Send test</b>.</li></ol>,
+  googlechat: <ol><li>In the Google Chat space, open the space name → <b>Apps &amp; integrations → Webhooks → Add webhook</b>.</li><li>Name it <b>Agram</b>, save and copy the address. (Google Workspace accounts only.)</li><li>Paste it below and press <b>Send test</b>.</li></ol>,
+  mattermost: <ol><li>In Mattermost, open <b>Integrations → Incoming Webhooks → Add Incoming Webhook</b>.</li><li>Choose the channel, save and copy the address.</li><li>Paste it below and press <b>Send test</b>.</li></ol>,
+  rocketchat: <ol><li>In Rocket.Chat, open <b>Administration → Integrations → New → Incoming</b>.</li><li>Turn it on, choose the channel, save and copy the <b>Webhook URL</b>.</li><li>Paste it below and press <b>Send test</b>.</li></ol>,
   zapier: <ol><li>Create a Zap with the trigger <b>Webhooks by Zapier → Catch Hook</b> and copy its address.</li><li>Paste it below and choose the events. Use <b>Send test</b> so Zapier can see a sample.</li><li>To create tasks from Zapier, use an <b>API request</b> step with a personal token (Developers → Agram API).</li></ol>,
   make: <ol><li>In a scenario, add <b>Webhooks → Custom webhook</b> and copy its address.</li><li>Paste it below, choose events and press <b>Send test</b> so Make learns the data.</li><li>Use the <b>HTTP</b> module with a personal token to create tasks or post messages.</li></ol>,
   n8n: <ol><li>Add a <b>Webhook</b> node (method POST) and copy the production URL.</li><li>Paste it below and choose events.</li><li>Check the <code>X-Agram-Signature</code> header with your secret in a Code node if you like.</li></ol>,
@@ -118,6 +141,44 @@ const colorOf = (c) => tileColor(lookFor({ id: c.id, name: c.name }));
 const Tile = ({ c, size = 44 }) => <ConnectorLogo c={c} size={size} />;
 // A small logo with the status dot on its corner, for the Connected list
 const Badge = ({ dot = 'on', ...logo }) => <span className="conn-stack"><ConnectorLogo size={30} {...logo} /><span className={`int-dot ${dot}`} aria-hidden="true" /></span>;
+
+// Where each calendar app keeps the private address of a calendar
+const SUBSCRIBE_STEPS = {
+  google: <ol><li>In Google Calendar on a computer, open <b>Settings</b> and choose your calendar under <b>Settings for my calendars</b>.</li><li>In <b>Integrate calendar</b>, copy <b>Secret address in iCal format</b>.</li></ol>,
+  outlook: <ol><li>In Outlook on the web, open <b>Settings → Calendar → Shared calendars</b>.</li><li>Under <b>Publish a calendar</b>, choose the calendar and <b>Can view all details</b>, then <b>Publish</b> and copy the <b>ICS</b> link.</li></ol>,
+  apple: <ol><li>On a Mac, open Calendar, Control-click the calendar and choose <b>Share Calendar → Public Calendar</b>.</li><li>Copy the <b>webcal://</b> address it shows.</li></ol>,
+  ical: <ol><li>In your calendar app, find the calendar’s private <b>iCal</b>, <b>ICS</b> or <b>webcal</b> address.</li><li>Paste it below. Agram reads it every 15 minutes.</li></ol>,
+};
+
+/** Calendars from other apps shown inside Agram's calendar, only to you. */
+function SubscribeCalendars({ provider, name, reload, first = false }) {
+  const { toast } = useStore();
+  const [list, setList] = useState(null);
+  const [url, setUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => api('/calendars').then(setList).catch(() => setList([])), []);
+  useEffect(() => { load(); }, [load]);
+  const add = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try { const c = await api('/calendars', { method: 'POST', body: { url } }); setUrl(''); toast?.(`${c.name} now shows in your Agram calendar`); load(); reload?.(); }
+    catch (err) { toast?.(err.message, 'error'); } finally { setBusy(false); }
+  };
+  return <section className="int-subscribe" aria-labelledby={`sub-${provider}`}>
+    <h4 id={`sub-${provider}`}>{first ? 'See another calendar in Agram' : `And the other way: see ${name} in Agram`}</h4>
+    <p className="hint">Its events show in Agram’s calendar next to your team’s, so clashes are easy to spot. Only you see them, and Agram never changes that calendar.</p>
+    <div className="int-steps">{SUBSCRIBE_STEPS[provider] || SUBSCRIBE_STEPS.ical}</div>
+    <form className="int-form" onSubmit={add}>
+      <label className="field int-wide">Calendar address<input className="input" required placeholder="https://… or webcal://…" value={url} onChange={(e) => setUrl(e.target.value)} data-no-tr /></label>
+      <button className="btn primary" disabled={busy || !url.trim()}>{busy ? 'Checking…' : 'Show in Agram'}</button>
+    </form>
+    {!!list?.length && <ul className="int-calendars">{list.map((c) => <li key={c.id}>
+      <i style={{ background: c.color }} aria-hidden="true" />
+      <div><b>{c.name}</b><span className="hint">{c.last_error ? `Couldn’t read it: ${c.last_error}` : `Events: ${c.event_count} · from ${c.host}`}</span></div>
+      <button type="button" className="btn sm danger" onClick={async () => { await api(`/calendars/${c.id}`, { method: 'DELETE' }).catch(() => {}); load(); reload?.(); }} aria-label={`Stop showing ${c.name}`}>Remove</button>
+    </li>)}</ul>}
+  </section>;
+}
 
 /** All integration data for the current team, loaded once and refreshed after changes. */
 function useIntegrations() {
@@ -150,14 +211,14 @@ function statusOf(c, s, isAdmin) {
   if (c.setup === 'calendar') return s.calendar?.active ? { on: true, text: 'Link on' } : null;
   if (c.setup === 'github' || c.setup === 'gitlab') return s.incoming.some((h) => h.kind === c.setup) ? { on: true, text: 'Connected' } : null;
   if (c.setup === 'incoming') { const n = s.incoming.filter((h) => h.kind === 'generic' && h.name.toLowerCase() === c.name.toLowerCase()).length; return n ? { on: true, text: `${n} address${n === 1 ? '' : 'es'}` } : null; }
-  if (c.setup === 'webhook') { if (!isAdmin) return { on: false, text: 'Admins' }; const n = s.webhooks.length; return n ? { on: true, text: `${n} webhook${n === 1 ? '' : 's'}` } : null; }
+  if (c.setup === 'webhook') { if (!isAdmin) return { on: false, text: 'Admins' }; const n = c.id === 'webhooks' ? s.webhooks.length : s.webhooks.filter((w) => (w.description || '').toLowerCase() === c.name.toLowerCase()).length; return n ? { on: true, text: `${n} webhook${n === 1 ? '' : 's'}` } : null; }
   if (c.setup === 'token') { const n = s.tokens.personal.length; return n ? { on: true, text: `${n} token${n === 1 ? '' : 's'}` } : null; }
   return null;
 }
 
 // ---- Setup panel ------------------------------------------------------------------------------
 function SetupPanel({ connector: c, state, reload, onClose, leaving }) {
-  const { toast, isAdmin, team } = useStore();
+  const { toast, isAdmin, canManage, team } = useStore();
   const panel = useRef(null);
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState(null);
@@ -183,12 +244,15 @@ function SetupPanel({ connector: c, state, reload, onClose, leaving }) {
       <ul className="int-prompts">{PROMPTS.slice(0, 4).map((p) => <li key={p}><span>“{p}”</span><CopyButton value={p} label="" className="btn sm icon-only" /></li>)}</ul>
       <p className="hint">It can never see your password, change security settings, manage the team or delete tasks, and every change it makes is recorded in the audit log.</p>
     </>;
+  } else if (c.setup === 'import') {
+    body = canManage ? <ImportCsv /> : <p className="int-lead">Ask a team admin or manager to import from {c.name}: imported tasks are shared with the whole team.</p>;
   } else if (c.setup === 'webhook') {
     body = !isAdmin ? <p className="int-lead">Ask a team admin to connect {c.name}: webhooks send the whole team’s task activity, so only admins can set them up. You can still use a personal API token to create tasks from {c.name}.</p> : <>
-      <p className="int-lead">Agram sends a signed message to {c.name} whenever tasks, comments, events or projects change.</p>
+      <p className="int-lead">{c.format ? `Agram posts a short message in ${c.name} when a task is added, moves along or is done, when someone comments, and when an event is planned. Private tasks are never posted.` : `Agram sends a signed message to ${c.name} whenever tasks, comments, events or projects change.`}</p>
       <div className="int-steps">{WEBHOOK_STEPS[c.id] || WEBHOOK_STEPS.webhooks}</div>
-      {made && <ShowOnce title="Signing secret" value={made.secret} note="Use it to check X-Agram-Signature. It isn’t shown again." />}
-      <form className="int-form" onSubmit={(e) => { e.preventDefault(); run(async () => { const r = await api('/integrations/webhooks', { method: 'POST', body: { url: form.url, events: form.events?.length ? form.events : ['*'], description: c.name } }); setMade(r); setForm({}); reload(); }); }}>
+      {c.format && <div className="int-preview" aria-label={`How it looks in ${c.name}`}><b>✅ Done: Send the April invoices</b><span>Completed by Asha · Open in Agram</span></div>}
+      {made?.secret && <ShowOnce title="Signing secret" value={made.secret} note="Use it to check X-Agram-Signature. It isn’t shown again." />}
+      <form className="int-form" onSubmit={(e) => { e.preventDefault(); run(async () => { const r = await api('/integrations/webhooks', { method: 'POST', body: { url: form.url, events: form.events?.length ? form.events : ['*'], description: c.name, ...(c.format ? { format: c.format } : {}) } }); setMade(r); setForm({}); reload(); }); }}>
         <label className="field int-wide">{c.name} address<input className="input" type="url" required placeholder="https://…" value={form.url || ''} onChange={(e) => setForm({ ...form, url: e.target.value })} data-no-tr /></label>
         <fieldset className="int-events int-wide"><legend>Events</legend>
           <label><input type="checkbox" checked={!form.events?.length} onChange={(e) => setForm({ ...form, events: e.target.checked ? [] : ['task.created'] })} /> All events</label>
@@ -247,7 +311,10 @@ function onFormSubmit(e) {
       </>}
       <div className="int-steps"><ol>{c.id === 'google' ? <><li>Choose <b>Add to Google Calendar</b> and confirm.</li><li>Google refreshes subscribed calendars every few hours.</li></> : c.id === 'outlook' ? <><li>Choose <b>Add to Outlook</b> (Outlook on the web), or in the desktop app use <b>Add calendar → From internet</b> with the link.</li></> : <><li>Choose <b>Add to Apple Calendar</b> on your iPhone, iPad or Mac, then <b>Subscribe</b>.</li></>}</ol></div>
       {state.calendar?.active && <button type="button" className="btn sm" disabled={busy} onClick={() => run(async () => { await api('/integrations/calendar', { method: 'DELETE' }); setMade(null); reload(); toast?.('Calendar link turned off'); })}>Turn the link off</button>}
+      <SubscribeCalendars provider={c.id} name={c.name} reload={reload} />
     </>;
+  } else if (c.setup === 'subscribe') {
+    body = <SubscribeCalendars provider="ical" name="another calendar" reload={reload} first />;
   } else if (c.setup === 'token') {
     const example = `curl -H "Authorization: Bearer YOUR_TOKEN" ${publicBase()}/api/tasks?mine=1`;
     body = <>
@@ -309,7 +376,7 @@ function Manage({ state, reload }) {
         <button type="button" className="btn sm danger" onClick={() => run(() => api('/integrations/calendar', { method: 'DELETE' }), 'Calendar link turned off')}>Turn off</button></li>}
       {state.incoming.map((h) => <li key={`in${h.id}`}><Badge id={h.kind === 'github' || h.kind === 'gitlab' ? h.kind : undefined} name={h.name} fallback="slack-hooks" /><div><b>{h.name}</b><span className="hint">{h.kind === 'github' ? 'GitHub' : 'Webhook'} into {chatName(h.conversation_id)} · last used {when(h.last_used_at)}</span></div>
         <button type="button" className="btn sm danger" onClick={() => run(() => api(`/integrations/incoming/${h.id}`, { method: 'DELETE' }), `${h.name} removed`)}>Remove</button></li>)}
-      {isAdmin && state.webhooks.map((w) => <li key={`wh${w.id}`}><Badge name={w.description} url={w.url} fallback="webhooks" dot={w.active ? (w.consecutive_failures ? 'warn' : 'on') : 'off'} /><div><b>{w.description || 'Webhook'}</b><span className="hint" data-no-tr>{w.url}</span><span className="hint">{w.events.includes('*') ? 'All events' : w.events.join(', ')} · {w.active ? 'On' : 'Paused'}{w.last_status != null ? ` · last answer ${w.last_status}` : ''}{w.consecutive_failures ? ` · ${w.consecutive_failures} failed in a row` : ''}</span></div>
+      {isAdmin && state.webhooks.map((w) => <li key={`wh${w.id}`}><Badge name={w.description} url={w.url} fallback="webhooks" dot={w.active ? (w.consecutive_failures ? 'warn' : 'on') : 'off'} /><div><b>{w.description || 'Webhook'}</b><span className="hint" data-no-tr>{w.url}</span><span className="hint">{w.format && w.format !== 'agram' ? `${FORMAT_LABEL[w.format] || w.format} messages · ` : ''}{w.events.includes('*') ? 'All events' : w.events.join(', ')} · {w.active ? 'On' : 'Paused'}{w.last_status != null ? ` · last answer ${w.last_status}` : ''}{w.consecutive_failures ? ` · ${w.consecutive_failures} failed in a row` : ''}</span></div>
         <div className="int-actions">
           <button type="button" className="btn sm" onClick={() => run(async () => { const r = await api(`/integrations/webhooks/${w.id}/test`, { method: 'POST' }); if (!r.ok) throw new Error(`Test failed: ${r.error || r.status}`); }, 'Test delivered')}>Send test</button>
           <button type="button" className="btn sm" onClick={() => run(() => api(`/integrations/webhooks/${w.id}`, { method: 'PATCH', body: { active: !w.active } }))}>{w.active ? 'Pause' : 'Turn on'}</button>
@@ -421,6 +488,8 @@ export default function Integrations() {
   }, []);
   useEffect(() => () => clearTimeout(leaveTimer.current), []);
   const openConnector = useCallback((c) => { clearTimeout(leaveTimer.current); setLeaving(false); setOpen(c); }, []);
+  const { route } = useStore();
+  useEffect(() => { const c = route?.connector && CONNECTORS.find((x) => x.id === route.connector); if (c) { setCat(c.cat); openConnector(c); } }, [route?.connector, openConnector]);
   const [copied, copy] = useCopy();
   const url = state.mcp || mcpAddress();
   const shown = useMemo(() => CONNECTORS.filter((c) => cat === 'all' || c.cat === cat), [cat]);

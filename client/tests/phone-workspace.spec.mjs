@@ -387,7 +387,7 @@ test('the phone workspace keeps real priorities and the main dock within reach',
   await expect(planBuddy).toBeVisible();
   await expect(planBuddy).toHaveAttribute('data-character', 'sprig');
   await expect(page.locator('.myday-head')).not.toContainText('Planned work');
-  await expect(page.locator('.myday-meters .meter')).toHaveCount(1);
+  await expect(page.locator('.myday-meters .meter')).toHaveCount(0); // no empty progress bar before anything is planned
   await expect(page.getByText('Nothing planned yet')).toBeVisible();
   await page.locator('.myday-grid > section').screenshot({ path: info.outputPath('agram-warm-my-day.png'), animations: 'disabled' });
   await page.getByRole('button', { name: 'See suggestions' }).tap();

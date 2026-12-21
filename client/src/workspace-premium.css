@@ -21,6 +21,12 @@
   :root:is([data-windows-foldlings], [data-wide-foldlings]):not([data-no-playful], [data-simple]) .topbar .foldling-header-space {
     justify-content: center; pointer-events: none;
   }
+  /* The title bar is its own frame (it blurs what's behind it), so a fixed position inside it would be
+     measured from the bar, not the window, and land on the search box. Centre it in the bar instead. */
+  :root:is([data-windows-foldlings], [data-wide-foldlings]):not([data-no-playful], [data-simple]) .topbar:has(.foldling-header-space) { position: sticky; }
+  :root:is([data-windows-foldlings], [data-wide-foldlings]):not([data-no-playful], [data-simple]) .topbar .foldling-header-space {
+    position: absolute; left: 50%;
+  }
   :root:is([data-windows-foldlings], [data-wide-foldlings]):not([data-no-playful], [data-simple]) :is(.room-foldling-stop, .topbar .foldling-header-space) .foldling-perch {
     scale: .7;
     transform-origin: 50% 50%;
@@ -232,3 +238,6 @@ html .workspace-shell .events-page .calendar-mast { background: transparent; bor
 :root .pb-slider.done { background: linear-gradient(90deg, var(--st-done, var(--teal)) 0 var(--pct), var(--sunken) var(--pct) 100%); }
 :root .pb-pct.mid { color: var(--accent); }
 :root .workspace-shell .drawer .progress > i, :root .workspace-shell .drawer .progress > span { background: linear-gradient(90deg, #35b8d6, var(--accent)); }
+
+/* Headings are focused only so screen readers announce a new step or page; they aren't controls, so no ring. */
+:is(h1, h2, h3, h4)[tabindex="-1"]:focus { outline: none; }

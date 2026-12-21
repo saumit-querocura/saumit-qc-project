@@ -19,6 +19,10 @@ const CHANGES = {
   '2.32.0': [
     ['book', 'Agram Live on Windows 11 can now take notes from lectures without captions. It uses Windows Live Captions, which turns speech into text on your PC, so the audio never leaves it.'],
     ['sparkle', 'Topic names are smarter: when a lecturer says "today we study the cell cycle", the notes are titled Cell cycle.'],
+    ['chat', 'Post Agram updates in Slack, Microsoft Teams, Discord, Google Chat, Mattermost or Rocket.Chat: new tasks, finished work, comments and events, as short readable messages.'],
+    ['download', 'Move to Agram from Trello, Asana, Jira, ClickUp, Todoist, Notion, monday.com or Linear. Agram reads each app’s export with its statuses, priorities, dates and labels.'],
+    ['calendar', 'See your Google, Outlook or Apple calendar inside Agram’s calendar, so clashes with outside meetings show up. Only you see them.'],
+    ['check', 'Smoother everyday use: “send April invoices today” now sets today as the due date, task schedules read “On track” or “Behind” instead of a percentage, and the mascot no longer covers the search box.'],
   ],
   '2.31.0': [
     ['book', 'Agram Live now writes lecture notes by topic, with a summary, topic list, key terms and review questions at the top.'],

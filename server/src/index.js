@@ -105,6 +105,8 @@ app.use(compression({ threshold: 1024 }));
 app.use(cors());
 // Incoming webhooks read the raw body (to check signatures), so they come before the JSON parser
 mountBeforeJson(app, { postAppMessage });
+// A whole board moved from another app can be large; everything else stays small.
+app.use('/api/import', express.json({ limit: '8mb' }));
 app.use(express.json({ limit: '1mb' }));
 
 const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
@@ -1170,7 +1172,7 @@ app.patch('/api/admin/backup-copy', requireRole('admin'), (req, res) => {
 
 // ---- import from a spreadsheet (CSV parsed in the app) --------------------
 app.post('/api/import', requireRole('admin', 'manager'), (req, res) => {
-  const rows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 2000) : null;
+  const rows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 5000) : null;
   if (!rows?.length) return bad(res, 'Nothing to import');
   const users = db.prepare('SELECT id, name, email FROM users WHERE active = 1').all();
   const findUser = (v) => {

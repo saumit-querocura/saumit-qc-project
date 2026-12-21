@@ -108,7 +108,7 @@ function NotebookHome({ data, reload }) {
           </article>)}
           {!list.length && <div className="empty-art nb-empty"><Icon name="book" size={28} />
             <b>{data.notebooks.length ? 'No notebooks match.' : 'No notebooks yet'}</b>
-            {data.notebooks.length ? <button className="btn sm" onClick={()=>{setQ('');setFilter('all');}}>Clear filters</button> : <span>Start blank or from a template.</span>}
+            {data.notebooks.length ? <button className="btn sm" onClick={()=>{setQ('');setFilter('all');}}>Clear filters</button> : <><span>Start blank or from a template.</span><button className="btn primary sm" onClick={()=>setCreating(true)}><Icon name="plus" size={14} /> Create your first notebook</button></>}
           </div>}
         </div>
       )}

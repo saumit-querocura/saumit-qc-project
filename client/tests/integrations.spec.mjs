@@ -291,3 +291,76 @@ test('screen pictures for design review', async ({ page, request }) => {
     }
   }
 });
+
+test('Team chats: connect a Slack channel in place; it gets readable messages and needs no secret', async ({ page, request }) => {
+  await signIn(page, request);
+  await page.goto(base + '/app');
+  await page.getByRole('button', { name: 'Connect in a minute' }).click();
+  await page.getByRole('tab', { name: 'Team chats' }).click();
+  for (const name of ['Slack', 'Microsoft Teams', 'Discord', 'Google Chat', 'Mattermost', 'Rocket.Chat']) await expect(page.getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')}: `) })).toBeVisible();
+  await page.getByRole('button', { name: /^Slack: / }).click();
+  await expect(page.getByText('Incoming Webhooks', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('How it looks in Slack')).toContainText('Done: Send the April invoices');
+  await page.getByLabel('Slack address').fill('https://hooks.slack.com/services/T000/B000/XXXXXXXX');
+  await page.getByRole('button', { name: 'Connect Slack' }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Send test' })).toBeVisible();
+  await expect(page.getByText('Signing secret')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.int-manage li')).toHaveCount(1);
+  await expect(page.locator('.int-manage li')).toContainText('Slack-style messages · All events');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});
+
+test('Move to Agram: an Asana CSV and a Trello board come in with statuses, dates and labels', async ({ page, request }) => {
+  const { token, team } = await signIn(page, request);
+  await page.goto(base + '/app');
+  await page.getByRole('button', { name: 'Connect in a minute' }).click();
+  await page.getByRole('tab', { name: 'Move to Agram' }).click();
+  await page.getByRole('button', { name: /^Asana: / }).click();
+  const asana = 'Task ID,Created At,Completed At,Last Modified,Name,Section/Column,Assignee,Assignee Email,Start Date,Due Date,Tags,Notes,Projects,Parent task\n'
+    + '1,2025-01-02,,2025-01-03,Write launch post,In Progress,,,2025-03-01,2025-03-15,"marketing,blog",Draft first,Launch,\n'
+    + '2,2025-01-02,2025-01-09,2025-01-09,Pick a date,Done,,,,2025-02-01,,,Launch,\n';
+  await page.getByLabel('Choose an export file').setInputFiles({ name: 'launch.csv', mimeType: 'text/csv', buffer: Buffer.from(asana) });
+  await expect(page.getByRole('status').filter({ hasText: 'Recognised your Asana export' })).toContainText('2 tasks ready');
+  await page.getByRole('button', { name: 'Import 2 tasks' }).click();
+  await expect(page.getByText(/Imported 2 tasks/).first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Trello: / }).click();
+  const board = { name: 'Offsite', lists: [{ id: 'l1', name: 'Doing' }], labels: [{ id: 'x', name: 'Events' }], members: [], checklists: [],
+    cards: [{ name: 'Book venue', desc: 'Two options', idList: 'l1', idLabels: ['x'], due: '2025-03-10T06:30:00.000Z' }, { name: 'Old card', idList: 'l1', closed: true }] };
+  await page.getByLabel('Choose an export file').setInputFiles({ name: 'board.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(board)) });
+  await expect(page.getByRole('status').filter({ hasText: 'Recognised your Trello export' })).toContainText('1 task ready, 1 archived or empty left out');
+  await page.getByRole('button', { name: 'Import 1 task' }).click();
+  await expect(page.getByText(/Imported 1 task\b/).first()).toBeVisible();
+  const tasks = await (await request.get(base + '/api/tasks', { headers: { Authorization: 'Bearer ' + token, 'X-Team': String(team.id) } })).json();
+  const by = Object.fromEntries((tasks.tasks || tasks).map((t) => [t.title, t]));
+  expect(by['Write launch post'].status).toBe('in_progress');
+  expect(by['Write launch post'].due_date).toBe('2025-03-15');
+  expect(by['Pick a date'].status).toBe('done');
+  expect(by['Book venue'].status).toBe('in_progress');
+  expect(by['Book venue'].due_date).toBe('2025-03-10');
+  expect(by['Old card']).toBeUndefined();
+});
+
+test('your Google calendar shows in Agram’s calendar, only to you, and counts towards clashes', async ({ page, request }) => {
+  const { token, team } = await signIn(page, request);
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  await request.post(base + '/api/events', { headers: { Authorization: 'Bearer ' + token, 'X-Team': String(team.id) }, data: { title: 'Team sync', starts_at: `${today}T10:00`, ends_at: `${today}T11:00`, attendee_ids: [], reminder_minutes: [] } });
+  await page.route('**/api/calendars/events?*', (route) => route.fulfill({ json: {
+    calendars: [{ id: 1, name: 'Work (Google)', color: '#f97316', host: 'calendar.google.com', event_count: 1 }],
+    events: [{ id: 'cal1:x:1', calendar_id: 1, calendar: 'Work (Google)', color: '#f97316', title: 'Dentist', location: 'MG Road', all_day: false, starts_at: `${today}T10:30`, ends_at: `${today}T11:30` }],
+  } }));
+  await page.goto(base + '/app');
+  await page.getByRole('button', { name: 'Events', exact: true }).first().click();
+  await expect(page.getByLabel('Your other calendars')).toContainText('Work (Google)');
+  await expect(page.getByLabel('Your other calendars')).toContainText('Only you see these');
+  const chip = page.locator('.calendar-external').filter({ hasText: 'Dentist' }).first();
+  await expect(chip).toBeVisible();
+  await expect(chip).toHaveAttribute('title', /Work \(Google\) \(only you see this\)/);
+  await expect(page.locator('.events-conflict').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Manage' }).click();
+  await expect(page.getByRole('heading', { name: 'See another calendar in Agram' })).toBeVisible();
+  await page.getByLabel('Calendar address').fill('ftp://example.com/cal.ics');
+  await page.getByRole('button', { name: 'Show in Agram' }).click();
+  await expect(page.getByText(/Calendar addresses must start with https/).first()).toBeVisible();
+});
