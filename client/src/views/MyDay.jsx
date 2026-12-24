@@ -106,12 +106,12 @@ export default function MyDay() {
           {planned.length > 0 && done < planned.length && <p className="muted small" style={{ margin: '2px 0 0' }}>{done} finished · {moved >= Math.min(3, planned.length) ? 'daily goal reached 🎯' : `move ${Math.min(3, planned.length) - moved} more forward for your daily goal`}</p>}
           <p className="muted" style={{ margin: '4px 0 0' }}>{planned.length ? 'Unfinished tasks carry over to tomorrow.' : 'Pick the few things that matter today.'}</p>
         </div>
-        <div className="myday-meters">
+        {planned.length > 0 && <div className="myday-meters">
           <div className="meter">
-            <span>Progress</span>
+            <span>Progress · {Math.round(pct)}%</span>
             <div className="progress"><i style={{ width: `${pct}%` }} /></div>
           </div>
-        </div>
+        </div>}
       </section>
 
       <div className="myday-grid">

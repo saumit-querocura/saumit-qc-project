@@ -33,7 +33,10 @@ export function interpretSchedule(input, { referenceDate = new Date(), mode = 't
   // An event noun must be the object of the scheduling verb, not a modifier in "meeting notes".
   const eventObject = /^(?:schedule|book|plan|create|add)\s+(?:(?:an?|the|team|design|project|client)\s+){0,3}(?:event|meeting|call|sync|appointment|session|workshop)\b(?=\s*(?:$|[.!?,;:]|(?:with|about|for|at|on|tomorrow|today|tonight|next|this|from|between|in)\b|\d))/i.test(normalized);
   const parseText = usableDuration && (mode === 'event' || eventObject) ? normalized.replace(duration[0], '') : normalized;
-  const result = chrono.parse(parseText, referenceDate, { forwardDate: true })[0];
+  // A month on its own ("send April invoices today") names a period; look past it to a real date.
+  const found = chrono.parse(parseText, referenceDate, { forwardDate: true });
+  const periodOnly = (r) => r.start.isCertain('month') && !r.start.isCertain('day') && !r.start.isCertain('weekday') && !r.start.isCertain('hour');
+  const result = found.find((r) => !periodOnly(r)) || found[0];
   const betweenEvent = /^(?:team\s+)?(?:event|meeting|call|sync|appointment|session|workshop)\s+between\b/i.test(raw);
   const eventIntent = mode === 'event' || eventObject || (/^(?:schedule|book|plan|create|add)\b/i.test(normalized) && (/\bfrom\b.+\b(?:to|until)\b/i.test(normalized) || Boolean(result?.end))) || (betweenEvent && Boolean(result?.end));
   const reminderPrefix = /^(?:(?:(?:could|can|would)\s+you\s+)?(?:please\s+)?remind\s+me|set\s+(?:me\s+)?(?:an?\s+)?(?:reminder|alarm)|remember\s+to|(?:notify|alert)\s+me)\b/i;

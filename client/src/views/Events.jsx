@@ -21,12 +21,14 @@ const teamToday = (timeZone) => {
 const editable = (event, me) => !event.id || event.creator_id === me.id || ['admin', 'manager'].includes(me.role);
 
 export default function Events({ draft, onDraftUsed }) {
-  const { taskList, userList, me, team, route, subscribe, toast, setOpenTaskId } = useStore();
+  const { taskList, userList, me, team, route, subscribe, toast, setOpenTaskId, setRoute } = useStore();
   const [events, setEvents] = useState([]);
   const [loadState, setLoadState] = useState(null);
   const fetchSequence = useRef(0);
   const agendaTitle = useRef(null);
   const [leave, setLeave] = useState([]);
+  // Your own Google, Outlook or Apple calendars, read-only and visible only to you
+  const [external, setExternal] = useState({ events: [], calendars: [] });
   const [leaveDates, setLeaveDates] = useState(null);
   const [view, setView] = useState(() => window.matchMedia('(max-width: 820px)').matches ? 'day' : 'month');
   const [messageSource, setMessageSource] = useState(null);
@@ -76,14 +78,16 @@ export default function Events({ draft, onDraftUsed }) {
     Promise.allSettled([
       api(`/events?from=${from}&to=${to}`, {teamId:team.id}),
       api(`/events/leave?from=${from.slice(0, 10)}&to=${to.slice(0, 10)}`, {teamId:team.id}),
-    ]).then(([ev, lv])=>{
+      api(`/calendars/events?from=${from}&to=${to}`, {teamId:team.id}),
+    ]).then(([ev, lv, ext])=>{
       if (seq !== fetchSequence.current) return;
+      if (ext.status === 'fulfilled') setExternal({ events: (ext.value.events || []).map((e) => ({ ...e, external: true })), calendars: ext.value.calendars || [] });
       if (ev.status === 'fulfilled') setEvents(ev.value);
       if (lv.status === 'fulfilled') setLeave(lv.value);
       setLoadState({key:rangeKey, status:ev.status === 'fulfilled' && lv.status === 'fulfilled' ? 'ready' : 'error'});
     });
   };
-  useEffect(() => { setEvents([]); setLeave([]); refresh(); return () => { fetchSequence.current++; }; }, [rangeKey, to]);
+  useEffect(() => { setEvents([]); setLeave([]); setExternal({ events: [], calendars: [] }); refresh(); return () => { fetchSequence.current++; }; }, [rangeKey, to]);
   useEffect(() => subscribe((m) => {
     if (!m.type.startsWith('event:')) return;
     if (m.type.startsWith('event:leave-')) { refresh(true); return; }
@@ -107,20 +111,22 @@ export default function Events({ draft, onDraftUsed }) {
   const relevantTasks = useMemo(() => taskList.filter(t => !t.archived_at && t.status !== 'done' && t.due_date), [taskList]);
   const cachedDay = (day) => {
     const tomorrow = localDate(shiftDate(dateFromString(day),1,'day'));
-    const entries = events.filter(e => inCalendarDay(e,day,tomorrow));
+    const entries = [...events, ...external.events].filter(e => inCalendarDay(e,day,tomorrow)).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+    const busy = entries.filter((e) => !e.free && !(e.external && e.all_day));
     const absences = leave.filter(item => item.starts_on <= day && item.ends_on >= day);
     const tasks = relevantTasks.filter(t => t.due_date === day);
     const clipped = (item) => ({
       starts_at: item.starts_at < stamp(day,'00:00') ? stamp(day,'00:00') : item.starts_at,
       ends_at: item.ends_at > stamp(tomorrow,'00:00') ? stamp(tomorrow,'00:00') : item.ends_at,
     });
-    const collision = entries.some((e, i) => entries.slice(i+1).some(other=>overlaps(clipped(e),clipped(other)))) ||
-      entries.some(e=>tasks.some(t=>(t.start_date || t.start_time) && overlaps(clipped(e), clipped({starts_at:stamp(t.start_date || t.due_date,t.start_time || '00:00'), ends_at:stamp(t.due_date,t.due_time || '23:59')}))));
+    const collision = busy.some((e, i) => busy.slice(i+1).some(other=>overlaps(clipped(e),clipped(other)))) ||
+      busy.some(e=>tasks.some(t=>(t.start_date || t.start_time) && overlaps(clipped(e), clipped({starts_at:stamp(t.start_date || t.due_date,t.start_time || '00:00'), ends_at:stamp(t.due_date,t.due_time || '23:59')}))));
     return { entries, absences, tasks, collision };
   };
   const dayData = new Map([...new Set([...visibleDays,...(view==='day' ? week : [])])].map(day=>[day,cachedDay(day)]));
   const conflicts = editing ? [
     ...events.filter((e) => e.id !== editing.id && overlaps(e, editing)).map((e) => ({ key: `e${e.id}`, label: e.title })),
+    ...external.events.filter((e) => !e.free && !e.all_day && overlaps(e, editing)).map((e) => ({ key: e.id, label: `${e.title} (${e.calendar})` })),
     ...taskList.filter((t) => !t.archived_at && t.status !== 'done' && t.due_date && (t.start_date || t.start_time) && overlaps({ starts_at: stamp(t.start_date || t.due_date, t.start_time || '00:00'), ends_at: stamp(t.due_date, t.due_time || '23:59') }, editing)).map((t) => ({ key: `t${t.id}`, label: `Task: ${t.title}` })),
   ] : [];
   const canEdit = editing && editable(editing, me);
@@ -187,6 +193,14 @@ export default function Events({ draft, onDraftUsed }) {
     if (event) move(event, day);
   };
   const renderEvent = (event, day, full = false) => {
+    if (event.external) {
+      const time = event.all_day ? 'All day' : dayEventTime(event, day);
+      return <div key={event.id} role="note" className={`${full ? 'agenda-item agenda-event' : 'events-chip calendar-entry'} calendar-external`} style={{ '--cal': event.color }}
+        title={`${time}: ${event.title} · ${event.calendar} (only you see this)`}>
+        <span className="calendar-entry-time">{time}</span>
+        <span className="calendar-entry-main"><strong>{event.title}</strong>{full && <small>{[event.location, event.calendar].filter(Boolean).join(' · ')}</small>}</span>
+      </div>;
+    }
     const status = event.attendee_statuses?.find(a=>a.user_id === me.id)?.status;
     const time = dayEventTime(event, day);
     return <button key={`event-${event.id}`} draggable={editable(event, me)} onDragStart={e=>e.dataTransfer.setData('application/x-event',String(event.id))}
@@ -222,6 +236,13 @@ export default function Events({ draft, onDraftUsed }) {
         <button className="btn primary events-schedule-trigger" onClick={()=>openNew(selected)}><Icon name="plus" size={16} /> Schedule event</button>
       </div>
     </section>
+    <div className="calendar-mine" aria-label="Your other calendars">
+      {external.calendars.length ? <>
+        {external.calendars.map((c) => <span key={c.id} className="calendar-mine-chip" title={c.last_error ? `Couldn’t read it: ${c.last_error}` : undefined}><i style={{ background: c.color }} aria-hidden="true" />{c.name}{c.last_error ? ' ⚠' : ''}</span>)}
+        <span className="calendar-mine-note">Only you see these</span>
+        <button type="button" className="btn ghost sm" onClick={() => setRoute({ view: 'integrations', connector: 'ical' })}>Manage</button>
+      </> : <button type="button" className="btn ghost sm" onClick={() => setRoute({ view: 'integrations', connector: 'google' })}><Icon name="calendar" size={14} /> See your Google or Outlook calendar here</button>}
+    </div>
     {rangeError && <div className="calendar-load-note" role="alert">Some calendar entries couldn’t be loaded. <button className="btn ghost sm" onClick={()=>refresh()}>Try again</button></div>}
     {view === 'day' ? <section className="events-calendar events-view-day agenda-surface" aria-label="Team events calendar">
       <div className="agenda-week" role="group" aria-label="Choose a day this week">

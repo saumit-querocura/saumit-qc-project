@@ -202,3 +202,4 @@ html .workspace-shell .notebook-library .notebook-volume {
 }
 .nb-crumb-link { border:0; background:none; color:inherit; font:inherit; padding:0 2px; cursor:pointer; text-decoration:underline; text-decoration-color:color-mix(in srgb, currentColor 35%, transparent); }
 .nb-crumb-link:hover { color:var(--text); }
+.nb-delete { margin-inline-end: auto; }

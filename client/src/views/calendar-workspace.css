@@ -115,3 +115,13 @@ html .workspace-shell .events-page .events-day.today { background: var(--calenda
   .agenda-week button[aria-pressed="true"], .agenda-item .calendar-entry-main { border-color: Highlight; }
   .agenda-week button i[data-busy] { forced-color-adjust: none; background: CanvasText; }
 }
+
+/* Your own calendars from Google, Outlook or Apple: read-only, in the calendar's colour, only for you */
+.events-page .calendar-external { cursor: default; background: color-mix(in srgb, var(--cal, #0ea5e9) 12%, var(--surface, #fff)); border-inline-start: 3px solid var(--cal, #0ea5e9); }
+.events-page .calendar-external strong { font-weight: 640; }
+.calendar-mine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; font-size: calc(13px * var(--fs, 1)); }
+.calendar-mine-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--surface-2, rgba(0, 0, 0, .05)); }
+.calendar-mine-chip i { width: 9px; height: 9px; border-radius: 3px; }
+.calendar-mine-note { color: var(--muted); }
+.events-page .agenda-item.calendar-external { background: color-mix(in srgb, var(--cal, #0ea5e9) 7%, transparent); border-inline-start-width: 3px; }
+.events-page .calendar-external .calendar-entry-main { border-inline-start-color: var(--cal, #0ea5e9); }

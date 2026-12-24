@@ -12,7 +12,7 @@ test('every connector look has a brand mark or an Agram glyph', () => {
 });
 
 test('brands that withdrew their marks from Simple Icons get a glyph, not a logo', () => {
-  for (const id of ['chatgpt', 'vscode', 'outlook', 'slack-hooks']) assert.equal(LOOKS[id].brand, undefined, id);
+  for (const id of ['chatgpt', 'vscode', 'outlook', 'slack-hooks', 'slack', 'teams']) assert.equal(LOOKS[id].brand, undefined, id);
   for (const key of ['openai', 'visualstudiocode', 'microsoftoutlook', 'slack']) assert.equal(BRANDS[key], undefined, key);
 });
 

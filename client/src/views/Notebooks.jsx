@@ -1,4 +1,3 @@
-import Live, {LiveLauncher} from '../components/Live.jsx';
 import FoldlingDock from '../components/FoldlingDock.jsx';
 // Notebooks: personal, shared with chosen people, or for the whole team.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -63,7 +62,6 @@ function NotebookHome({ data, reload }) {
         <span className="notebook-library-mark"><Icon name="book" size={26} /></span>
         <div><p>NOTEBOOK LIBRARY</p><h2>A place to write.</h2><span>Private notes, shared ideas and team knowledge.</span></div>
         <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-          <LiveLauncher notebooks={data?.notebooks} open={open}/>
           <button className="btn primary" onClick={()=>setCreating(true)}><Icon name="plus" size={16} /> New notebook</button>
         </div>
       </section>
@@ -108,7 +106,7 @@ function NotebookHome({ data, reload }) {
           </article>)}
           {!list.length && <div className="empty-art nb-empty"><Icon name="book" size={28} />
             <b>{data.notebooks.length ? 'No notebooks match.' : 'No notebooks yet'}</b>
-            {data.notebooks.length ? <button className="btn sm" onClick={()=>{setQ('');setFilter('all');}}>Clear filters</button> : <span>Start blank or from a template.</span>}
+            {data.notebooks.length ? <button className="btn sm" onClick={()=>{setQ('');setFilter('all');}}>Clear filters</button> : <><span>Start blank or from a template.</span><button className="btn primary sm" onClick={()=>setCreating(true)}><Icon name="plus" size={14} /> Create your first notebook</button></>}
           </div>}
         </div>
       )}
@@ -119,7 +117,7 @@ function NotebookHome({ data, reload }) {
 }
 
 // ---- create / share --------------------------------------------------------------------
-function ShareModal({ notebook, onClose, onSaved }) {
+function ShareModal({ notebook, onClose, onSaved, onDeleted }) {
   const { userList, me, toast, users } = useStore();
   const editing = !!notebook;
   const [title, setTitle] = useState(notebook?.title || '');
@@ -145,8 +143,24 @@ function ShareModal({ notebook, onClose, onSaved }) {
       }
     } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
   };
+  // Deleting is for good: every page, its history and images go, for everyone it was shared with.
+  const remove = async () => {
+    const pages = (notebook.pages || []).filter((p) => !p.row_of).length;
+    const shared = notebook.visibility !== 'private';
+    const ok = await confirmDelete({
+      title: 'Delete this notebook?',
+      what: `${notebook.icon || '📓'} ${notebook.title || 'Untitled notebook'}`,
+      removes: [pages === 1 ? 'Its page, with its history and images' : `All ${pages} pages, with their history and images`, ...(shared ? ['It disappears for everyone it is shared with'] : [])],
+      confirmLabel: 'Delete notebook',
+    });
+    if (!ok) return;
+    setBusy(true);
+    try { await api(`/notebooks/${notebook.id}`, { method: 'DELETE' }); toast('Notebook deleted', 'success'); onDeleted(); }
+    catch (e) { toast(e.message, 'error'); setBusy(false); }
+  };
   return (
     <Modal title={editing ? 'Notebook settings' : 'New notebook'} onClose={onClose} wide footer={<>
+      {editing && onDeleted && (notebook.can_manage || notebook.access === 'owner') && <button className="btn danger nb-delete" disabled={busy} onClick={remove}><Icon name="trash" size={14} /> Delete notebook</button>}
       <button className="btn ghost" onClick={onClose}>Cancel</button>
       <button className="btn primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : editing ? 'Save' : 'Create notebook'}</button>
     </>}>
@@ -322,7 +336,7 @@ function NotebookView({ id, pageId, reloadList }) {
       <div className="nb-main">
         {current ? <PageView key={current} id={current} nb={nb} canEdit={canEdit} writing={writing} toggleWriting={()=>setWriting(v=>!v)} reloadNb={load} onDeleted={()=>{load();setRoute({view:'notebooks',id});}} /> : <div className="hint">No pages yet.</div>}
       </div>
-      {share && <ShareModal notebook={nb} onClose={() => setShare(false)} onSaved={() => { setShare(false); load(); reloadList(); }} />}
+      {share && <ShareModal notebook={nb} onClose={() => setShare(false)} onSaved={() => { setShare(false); load(); reloadList(); }} onDeleted={() => { setShare(false); reloadList(); setRoute({ view: 'notebooks' }); }} />}
       {newPage != null && (
         <Modal title={newPage ? 'New page inside this page' : 'New page'} onClose={() => setNewPage(null)} wide>
           <div className="nb-templates">
@@ -576,7 +590,6 @@ function PageView({ id, nb, canEdit, writing, toggleWriting, reloadNb, onDeleted
             {isDb ? <span>· Database</span> : <span>{`· ${words || page.words} words · ${Math.max(1, Math.round((words || page.words) / 220))} min read`}</span>}
           </div>
         </div>
-        {canEdit && !isDb && !page.lock && !conflict && <Live key={me.id} userId={me.id} pageId={id} ed={ed} onChange={onChange} pageTitle={title} onTitle={(t) => { setTitle(t); queue({ title: t }); }} />}
         {page.database && !page.lock && <Suspense fallback={null}><RowProperties page={page} database={page.database} canEdit={canEdit} onOpenDatabase={() => openPage(page.database.id)} /></Suspense>}
         {isDb ? <Suspense fallback={<div className="hint">Loading the database…</div>}><DatabaseView page={page} canEdit={canEdit} openRow={openPage} /></Suspense> : <Suspense fallback={<div className="hint">Loading the editor…</div>}>
           <NoteEditor ref={(r) => { ed.current = r; if (r && !words) setTimeout(() => setWords(r.words()), 0); }} content={page.content} editable={canEdit} people={userList} onChange={onChange} onMakeTask={canEdit ? makeTask : null}

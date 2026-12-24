@@ -55,7 +55,7 @@ export function GettingStarted({ onQuickAdd }) {
 const TIPS = {
   messages: ['chat', 'Chat with your team', 'Use “Everyone” for team news, or start a private or group chat with New. Type @ to mention someone, drop files in, and use Call for voice or video.'],
   all: ['board', 'The team board', 'Use Overdue, Blocked or In review to focus the board. Drag a card or use its Move control to change columns.'],
-  myday: ['sun', 'Plan your day', 'Add the few tasks you want to move forward today. Your daily goal is to move 3 tasks forward; finishing is great, but any real step counts.'],
+  myday: ['sun', 'How My Day works', 'Add the few tasks you want to move forward today. Your daily goal is to move 3 tasks forward; finishing is great, but any real step counts.'],
   delegated: ['sub', 'Work you handed out', 'Everything you assigned to others: who has accepted, what is waiting, what is at risk, and deadlines that moved (open a task to see why).'],
   notebooks: ['book', 'Notes that look great', 'Type / to insert a block or @ to mention someone.'],
   files: ['paperclip', 'Every document in one place', 'Files from tasks and chats collect here. Click where a file was shared to jump to its task or conversation.'],

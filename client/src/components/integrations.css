@@ -76,6 +76,8 @@
 .int-sheet-body { display: grid; gap: 14px; padding: 20px 22px 32px; }
 .int-sheet-body h4 { margin: 6px 0 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .int-lead { margin: 0; font-size: 15px; line-height: 1.55; }
+.int-preview { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; border-inline-start: 4px solid #16a34a; background: var(--surface-2, rgba(0, 0, 0, .05)); font-size: 14px; }
+.int-preview span { color: var(--muted, #64748b); font-size: 13px; }
 .int-steps ol { margin: 0; padding-inline-start: 22px; display: grid; gap: 6px; line-height: 1.5; }
 .int-steps code, .int-lead code { padding: 1px 5px; border-radius: 5px; background: var(--surface-2, rgba(0, 0, 0, .06)); font-size: 12.5px; }
 .int-code-row { display: flex; gap: 8px; align-items: center; min-width: 0; margin-top: 4px; }
@@ -157,3 +159,10 @@
 .int-slash-form .wide { grid-column: 1 / -1; }
 .int-slash-log { margin-top: 14px; }
 .int-slash-log summary, .int-slash-form summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+
+.int-subscribe { display: grid; gap: 10px; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line, rgba(0, 0, 0, .1)); }
+.int-subscribe h4 { margin: 0; }
+.int-calendars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.int-calendars li { display: flex; align-items: center; gap: 10px; }
+.int-calendars li > i { width: 12px; height: 12px; border-radius: 4px; flex: none; }
+.int-calendars li > div { display: grid; flex: 1; min-width: 0; }

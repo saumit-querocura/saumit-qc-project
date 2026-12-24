@@ -3,13 +3,6 @@ const { contextBridge, ipcRenderer } = require('electron');
 // The small, safe API the UI can use when it runs inside the desktop app.
 contextBridge.exposeInMainWorld('qcDesktop', {
   platform: process.platform,
-  liveArm: (voice) => ipcRenderer.invoke("live:arm", voice),
-  liveStart: () => ipcRenderer.invoke("live:start"),
-  liveUpdate: (data) => ipcRenderer.send("live:update", data),
-  liveEnd: () => ipcRenderer.send("live:end"),
-  liveVideo: (description) => ipcRenderer.send("live:video", description),
-  liveOnVideo: (cb) => { const handler = (_, message) => cb(message); ipcRenderer.on("live:video", handler); return () => ipcRenderer.removeListener("live:video", handler); },
-  liveOnStop: (cb) => { const stop = () => cb(); ipcRenderer.on("live:stop", stop); return () => ipcRenderer.removeListener("live:stop", stop); },
   version: () => ipcRenderer.invoke('app:version'),
   installationStats: () => ipcRenderer.invoke('app:installation-stats'),
   getAutoStart: () => ipcRenderer.invoke('autostart:get'),

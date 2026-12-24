@@ -557,6 +557,78 @@ test('outgoing webhooks are signed, filtered by event, and admin-only', async ()
   assert.ok(!('secret' in listed[0]), 'the secret is shown only once');
 });
 
+test('chat apps get readable messages: format from the address, Slack, Discord, Teams and Google Chat', async () => {
+  const { detectFormat, describe, render, _resetSeen } = await import('../src/integrations/chat-formats.js');
+  assert.equal(detectFormat('https://hooks.slack.com/services/T/B/x'), 'slack');
+  assert.equal(detectFormat('https://discord.com/api/webhooks/1/abc'), 'discord');
+  assert.equal(detectFormat('https://discord.com/channels/1'), 'agram');
+  assert.equal(detectFormat('https://acme.webhook.office.com/webhookb2/x'), 'teams');
+  assert.equal(detectFormat('https://prod-12.westus.logic.azure.com/workflows/x'), 'teams');
+  assert.equal(detectFormat('https://chat.googleapis.com/v1/spaces/A/messages?key=k'), 'googlechat');
+  assert.equal(detectFormat('https://hooks.zapier.com/x'), 'agram');
+  _resetSeen();
+  const look = { user: (id) => ({ 1: 'Ravi', 2: 'Asha' })[id], project: (id) => (id === 5 ? 'Launch' : null), task: (id) => (id === 9 ? { title: 'Ship the deck' } : null) };
+  const link = (p) => 'https://agram.work' + p;
+  const created = describe('task.created', { id: 9, title: 'Ship the deck', status: 'todo', priority: 'urgent', due_date: '2026-03-02', project_id: 5, creator_id: 1, assignee_ids: [2] }, 1, { look, link });
+  assert.equal(created.title, 'New task: Ship the deck');
+  assert.match(created.text, /Added by Ravi\nDue Mon 2 Mar · Urgent · Launch · Asha/);
+  assert.equal(created.url, 'https://agram.work/app?task=9');
+  assert.equal(describe('task.updated', { id: 9, title: 'Ship the deck', status: 'todo' }, 1, { look, link }), null, 'an edit that keeps the status is not news');
+  const moved = describe('task.updated', { id: 9, title: 'Ship the deck', status: 'review', assignee_ids: [2] }, 1, { look, link });
+  assert.equal(moved.title, 'Ship the deck → In review');
+  assert.match(moved.text, /Moved from To do · Asha/);
+  assert.equal(describe('task.updated', { id: 9, title: 'Ship the deck', status: 'done', assignee_ids: [2] }, 1, { look, link }).title, '✅ Done: Ship the deck');
+  assert.equal(describe('task.updated', { id: 77, title: 'Old', status: 'review' }, 1, { look, link }), null, 'unknown earlier status: stay quiet');
+  assert.match(describe('task.updated', { id: 78, title: 'Old', status: 'done' }, 1, { look, link }).title, /Done: Old/);
+  assert.equal(describe('task.created', { id: 10, parent_id: 9, title: 'sub' }, 1, { look, link }), null);
+  assert.equal(describe('comment.created', { task_id: 9, user_id: 1, body: 'Looks good' }, 1, { look, link }).title, '💬 Ravi on Ship the deck');
+  assert.equal(describe('comment.created', { task_id: 404, user_id: 1, body: 'x' }, 1, { look, link }), null);
+  assert.match(describe('event.created', { title: 'Standup', starts_at: '2026-03-02T09:30', ends_at: '2026-03-02T09:45', location: 'Room 2' }, 1, { look, link }).text, /Mon 2 Mar, 09:30–09:45 · Room 2/);
+  assert.equal(describe('task.deleted', { id: 9 }, 1, { look, link }).title, 'Task removed: Ship the deck');
+  assert.equal(describe('project.updated', { id: 5 }, 1, { look, link }), null);
+  const m = { title: 'A <b> & c', text: 'line', url: 'https://agram.work/app?task=1', color: 1 };
+  const slack = render('slack', m);
+  assert.equal(slack.blocks[0].text.text, '*<https://agram.work/app?task=1|A &lt;b&gt; &amp; c>*\nline');
+  assert.match(slack.text, /A <b> & c/);
+  const discord = render('discord', m);
+  assert.deepEqual(discord.allowed_mentions, { parse: [] }, 'never pings @everyone');
+  assert.equal(discord.embeds[0].url, m.url);
+  const teams = render('teams', m);
+  assert.equal(teams.attachments[0].contentType, 'application/vnd.microsoft.card.adaptive');
+  assert.equal(teams.attachments[0].content.actions[0].url, m.url);
+  assert.equal(render('googlechat', m).text, '*<https://agram.work/app?task=1|A b & c>*\nline');
+  assert.equal(render('agram', m), null);
+});
+
+test('a Slack-style hook gets readable messages, only for real news, without a secret', async () => {
+  const received = [];
+  const sink = http.createServer((q, r) => { let b = ''; q.on('data', (c) => (b += c)); q.on('end', () => { received.push(JSON.parse(b)); r.end('ok'); }); });
+  await new Promise((r) => sink.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${sink.address().port}/slack`;
+  const hook = await req('POST', '/api/integrations/webhooks', { body: { url, format: 'slack', events: ['task.created', 'task.updated', 'comment.created'] }, headers: auth(s.session, s.team) });
+  assert.equal(hook.status, 201);
+  assert.equal(hook.data.format, 'slack');
+  assert.ok(!('secret' in hook.data), 'a chat app has no use for the signing secret');
+  const wait = async (n) => { for (let i = 0; i < 60 && received.length < n; i++) await new Promise((r) => setTimeout(r, 50)); };
+  assert.ok((await req('POST', `/api/integrations/webhooks/${hook.data.id}/test`, { headers: auth(s.session, s.team) })).data.ok);
+  await wait(1);
+  assert.match(received[0].blocks[0].text.text, /Agram is connected/);
+  const task = (await req('POST', '/api/tasks', { body: { title: 'Chat news check' }, headers: auth(s.session, s.team) })).data;
+  await wait(2);
+  assert.match(received[1].text, /New task: Chat news check/);
+  await req('PATCH', `/api/tasks/${task.id}`, { body: { description: 'only an edit' }, headers: auth(s.session, s.team) });
+  await req('PATCH', `/api/tasks/${task.id}`, { body: { status: 'done' }, headers: auth(s.session, s.team) });
+  await wait(3);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(received.length, 3, 'the plain edit was not posted');
+  assert.match(received[2].text, /✅ Done: Chat news check/);
+  await req('POST', `/api/tasks/${task.id}/comments`, { body: { body: 'Nice work' }, headers: auth(s.session, s.team) });
+  await wait(4);
+  sink.close();
+  assert.match(received[3].text, /on Chat news check\nNice work/);
+  await req('DELETE', `/api/integrations/webhooks/${hook.data.id}`, { headers: auth(s.session, s.team) });
+});
+
 test('incoming webhooks post into a chat; GitHub signatures are checked', async () => {
   const inc = (await req('POST', '/api/integrations/incoming', { body: { conversation_id: s.conv, name: 'Uptime' }, headers: auth(s.session, s.team) })).data;
   const p = new URL(inc.url).pathname;
@@ -580,6 +652,72 @@ test('incoming webhooks post into a chat; GitHub signatures are checked', async 
   assert.ok(bodies.some((x) => x.startsWith('Site is down') && x.includes('HTTP 503')));
   assert.ok(bodies.some((x) => x.includes('opened pull request #42 in x/y')));
   assert.ok(bodies.some((x) => x.includes('Ravi opened issue #3 in kite/app: Login loop')));
+});
+
+test('other calendars: iCalendar events, time zones, repeats, exceptions and moved meetings', async () => {
+  const { parseIcs, expand, zoneOf, msToWall } = await import('../src/integrations/ical-import.js');
+  const ics = [
+    'BEGIN:VCALENDAR', 'X-WR-CALNAME:Work (Google)',
+    'BEGIN:VTIMEZONE', 'TZID:Asia/Kolkata', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0530', 'TZOFFSETTO:+0530', 'END:STANDARD', 'END:VTIMEZONE',
+    'BEGIN:VEVENT', 'UID:standup', 'SUMMARY:Standup', 'DTSTART;TZID=Asia/Kolkata:20250303T093000', 'DTEND;TZID=Asia/Kolkata:20250303T094500',
+    'RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=6', 'EXDATE;TZID=Asia/Kolkata:20250305T093000', 'BEGIN:VALARM', 'TRIGGER:-PT10M', 'SUMMARY:not an event', 'END:VALARM', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:standup', 'RECURRENCE-ID;TZID=Asia/Kolkata:20250307T093000', 'SUMMARY:Standup (moved)', 'DTSTART;TZID=Asia/Kolkata:20250307T110000', 'DTEND;TZID=Asia/Kolkata:20250307T111500', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:trip', 'SUMMARY:Offsite\\, Goa', 'DTSTART;VALUE=DATE:20250310', 'DTEND;VALUE=DATE:20250312', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:review', 'SUMMARY:Monthly review', 'LOCATION:Room 4', 'DTSTART;TZID=India Standard Time:20250128T160000', 'DURATION:PT1H', 'RRULE:FREQ=MONTHLY;BYDAY=-1FR', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:gone', 'SUMMARY:Cancelled', 'STATUS:CANCELLED', 'DTSTART:20250304T050000Z', 'DTEND:20250304T060000Z', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:utc', 'SUMMARY:Call with ', ' Lisbon', 'DTSTART:20250304T120000Z', 'DTEND:20250304T130000Z', 'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const cal = parseIcs(ics);
+  assert.equal(cal.name, 'Work (Google)');
+  assert.equal(cal.events.length, 6, 'the alarm is not an event');
+  const tz = 'Asia/Kolkata';
+  const from = Date.UTC(2025, 2, 1), to = Date.UTC(2025, 3, 1);
+  const got = expand(cal.events, from, to, tz).map((o) => [o.title, o.allDay ? new Date(o.start).toISOString().slice(0, 10) : msToWall(o.start, tz), msToWall(o.end, tz).slice(11)]);
+  const standups = got.filter(([t]) => t.startsWith('Standup'));
+  assert.deepEqual(standups, [
+    ['Standup', '2025-03-03T09:30', '09:45'], ['Standup (moved)', '2025-03-07T11:00', '11:15'], ['Standup', '2025-03-10T09:30', '09:45'], ['Standup', '2025-03-12T09:30', '09:45'], ['Standup', '2025-03-14T09:30', '09:45'],
+  ], 'six repeats: 5 March skipped, 7 March moved');
+  assert.ok(got.some(([t, d]) => t === 'Offsite, Goa' && d === '2025-03-10'));
+  assert.ok(got.some(([t, d, e]) => t === 'Monthly review' && d === '2025-03-28T16:00' && e === '17:00'), 'last Friday of March, Outlook zone name');
+  assert.ok(got.some(([t, d]) => t === 'Call with Lisbon' && d === '2025-03-04T17:30'), 'folded line and UTC time');
+  assert.ok(!got.some(([t]) => t === 'Cancelled'));
+  assert.equal(zoneOf('India Standard Time', 'UTC'), 'Asia/Kolkata');
+  assert.equal(zoneOf('/mozilla.org/20050126_1/Europe/London', 'UTC'), 'Europe/London');
+  assert.equal(zoneOf('Nowhere/Strange', 'Asia/Kolkata'), 'Asia/Kolkata');
+  // New York changes its clocks on 9 March 2025: a 9:00 meeting stays at 9:00 there
+  const ny = parseIcs('BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:ny\nSUMMARY:NY\nDTSTART;TZID=America/New_York:20250306T090000\nDTEND;TZID=America/New_York:20250306T093000\nRRULE:FREQ=DAILY;UNTIL=20250311T235959Z\nEND:VEVENT\nEND:VCALENDAR');
+  assert.deepEqual(expand(ny.events, from, to, tz).map((o) => msToWall(o.start, 'America/New_York')), ['2025-03-06T09:00', '2025-03-07T09:00', '2025-03-08T09:00', '2025-03-09T09:00', '2025-03-10T09:00', '2025-03-11T09:00']);
+});
+
+test('other calendars: add a calendar address, see its events in team time, only you, then remove it', async () => {
+  const body = 'BEGIN:VCALENDAR\r\nX-WR-CALNAME:Personal\r\nBEGIN:VEVENT\r\nUID:dentist\r\nSUMMARY:Dentist\r\nDTSTART:20300304T043000Z\r\nDTEND:20300304T053000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
+  let hits = 0;
+  const cal = http.createServer((q, r) => { hits++; if (q.url === '/old') { r.writeHead(302, { Location: '/private.ics' }); return r.end(); } if (q.url === '/private.ics') { r.writeHead(200, { 'Content-Type': 'text/calendar' }); return r.end(body); } r.writeHead(404); r.end(); });
+  await new Promise((r) => cal.listen(0, '127.0.0.1', r));
+  const addr = `http://127.0.0.1:${cal.address().port}`;
+  const h = auth(s.session, s.team);
+  assert.equal((await req('POST', '/api/calendars', { body: { url: `${addr}/missing.ics` }, headers: h })).status, 400);
+  assert.equal((await req('POST', '/api/calendars', { body: { url: 'ftp://example.com/x.ics' }, headers: h })).status, 400);
+  const made = await req('POST', '/api/calendars', { body: { url: `${addr}/old` }, headers: h });
+  assert.equal(made.status, 201, JSON.stringify(made.data));
+  assert.equal(made.data.name, 'Personal');
+  assert.equal(made.data.event_count, 1);
+  assert.ok(!('url' in made.data) && !('url_sealed' in made.data), 'the private address is never sent back');
+  const list = await req('GET', '/api/calendars/events?from=2030-03-01T00:00&to=2030-04-01T00:00', { headers: h });
+  assert.equal(list.status, 200);
+  const team = (await req('GET', '/api/team', { headers: h })).data;
+  const ev = list.data.events.find((e) => e.title === 'Dentist');
+  assert.ok(ev, JSON.stringify(list.data));
+  assert.equal(ev.calendar, 'Personal');
+  if ((team.timezone || team.team?.timezone) === 'Asia/Kolkata') assert.equal(ev.starts_at, '2030-03-04T10:00');
+  const before = hits;
+  await req('GET', '/api/calendars/events?from=2030-03-01T00:00&to=2030-04-01T00:00', { headers: h });
+  assert.equal(hits, before, 'read again from memory within 15 minutes');
+  assert.equal((await req('GET', '/api/calendars/events?from=bad&to=2030-04-01T00:00', { headers: h })).status, 400);
+  assert.equal((await req('DELETE', `/api/calendars/${made.data.id}`, { headers: h })).status, 200);
+  assert.equal((await req('GET', '/api/calendars', { headers: h })).data.length, 0);
+  cal.close();
 });
 
 test('calendar feed lists your dated tasks in team time and can be turned off', async () => {

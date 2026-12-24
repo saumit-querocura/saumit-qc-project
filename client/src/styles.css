@@ -1016,6 +1016,11 @@ kbd { font-family: var(--font); font-size: calc(11.5px * var(--fs, 1)); font-wei
 .map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
 .map-grid .select { width: 100%; }
 .import-preview { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
+.import-found { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--ok, #16a34a) 10%, transparent); color: var(--text); font-size: calc(14px * var(--fs, 1)); }
+.import-found > svg { color: var(--ok, #16a34a); flex: none; }
+.import-found .btn { margin-inline-start: auto; }
+.import-how summary { cursor: pointer; font-size: calc(13.5px * var(--fs, 1)); color: var(--muted); }
+.import-how ul { margin: 8px 0 0; padding-inline-start: 18px; display: grid; gap: 4px; font-size: calc(13px * var(--fs, 1)); }
 .import-preview .table td { font-size: calc(12.5px * var(--fs, 1)); white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .connecting { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
 .connecting-card { text-align: center; display: grid; gap: 10px; justify-items: center; max-width: 440px; }

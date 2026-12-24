@@ -110,3 +110,10 @@ test('real deadlines with a day still work', () => {
   assert.equal(parse('Call Rohan tomorrow at 5pm').date, '2026-12-05');
   assert.equal(parse('File GSTR-1 by Friday').title, 'File GSTR-1');
 });
+
+test('a month named in the task does not hide a real date after it', () => {
+  const at = new Date('2026-12-21T09:00:00');
+  assert.deepEqual(interpretSchedule('Urgent: send April invoices today', { referenceDate: at }), { kind: 'task', title: 'Urgent: send April invoices', date: '2026-12-21', time: null, end: null });
+  assert.equal(interpretSchedule('March report due Friday', { referenceDate: at }).date, '2026-12-25');
+  assert.equal(interpretSchedule('Salaries for March 2027', { referenceDate: at }).date, null, 'a month alone is still a period');
+});

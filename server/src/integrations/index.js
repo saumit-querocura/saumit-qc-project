@@ -7,8 +7,9 @@ import { accounts, db, inTeam, now, currentTeamId, teamTimeZone, zonedTime } fro
 import { issueToken, listTokens, revokeToken, normaliseScopes, findToken, hashToken } from './tokens.js';
 import { oauthRouter, oauthApprovalRoutes, baseUrl } from './oauth.js';
 import { mountMcp } from './mcp.js';
-import { destinationProblem, sendTest, PUBLIC_EVENTS, incomingHandler } from './webhooks.js';
+import { destinationProblem, sendTest, PUBLIC_EVENTS, incomingHandler, detectFormat, FORMATS } from './webhooks.js';
 import { openApiDocument } from './openapi.js';
+import { mountCalendarRoutes } from './ical-import.js';
 
 const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
 const sessionOnly = (req, res, next) => (req.apiToken ? bad(res, 'Manage integrations in the Agram app', 403) : next());
@@ -121,9 +122,11 @@ export function auditApiWrites(audit) {
 
 /** Team-level routes (after teamScope): webhooks (admins), incoming hooks, calendar feed. */
 export function mountTeamRoutes(app) {
+  // Your other calendars (Google, Outlook, Apple…), shown only to you
+  mountCalendarRoutes(app, { teamId: currentTeamId, tz: teamTimeZone, sessionOnly });
   const admin = (req, res, next) => (req.user.role === 'admin' ? next() : bad(res, 'Only team admins can manage webhooks', 403));
   const hookOut = (h, withDeliveries = false) => ({
-    id: h.id, url: h.url, events: h.events === '*' ? ['*'] : h.events.split(','), description: h.description, active: !!h.active,
+    id: h.id, url: h.url, format: h.format || 'agram', events: h.events === '*' ? ['*'] : h.events.split(','), description: h.description, active: !!h.active,
     created_at: h.created_at, last_delivery_at: h.last_delivery_at, last_status: h.last_status, consecutive_failures: h.consecutive_failures,
     ...(withDeliveries ? { deliveries: accounts.prepare('SELECT event, attempt, status, ok, error, duration_ms, at FROM webhook_deliveries WHERE webhook_id = ? ORDER BY id DESC LIMIT 20').all(h.id) } : {}),
   });
@@ -151,9 +154,12 @@ export function mountTeamRoutes(app) {
     if (!events) return bad(res, 'Choose events from the list');
     if (accounts.prepare('SELECT COUNT(*) n FROM webhooks WHERE team_id = ?').get(currentTeamId()).n >= 20) return bad(res, 'A team can have up to 20 webhooks');
     const secret = 'whsec_' + crypto.randomBytes(24).toString('base64url');
-    const info = accounts.prepare('INSERT INTO webhooks (team_id, url, secret, events, description, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(currentTeamId(), url, secret, events, String(req.body?.description || '').slice(0, 120), req.user.id, now());
-    res.status(201).json({ ...hookOut(accounts.prepare('SELECT * FROM webhooks WHERE id = ?').get(Number(info.lastInsertRowid))), secret });
+    const format = FORMATS.includes(req.body?.format) ? req.body.format : detectFormat(url);
+    const info = accounts.prepare('INSERT INTO webhooks (team_id, url, secret, events, description, created_by, created_at, format) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(currentTeamId(), url, secret, events, String(req.body?.description || '').slice(0, 120), req.user.id, now(), format);
+    const hook = hookOut(accounts.prepare('SELECT * FROM webhooks WHERE id = ?').get(Number(info.lastInsertRowid)));
+    // A chat app reads messages, not signatures, so it has no secret to show.
+    res.status(201).json(format === 'agram' ? { ...hook, secret } : hook);
   });
   app.patch('/api/integrations/webhooks/:id', sessionOnly, admin, (req, res) => {
     const h = accounts.prepare('SELECT * FROM webhooks WHERE id = ? AND team_id = ?').get(Number(req.params.id), currentTeamId());
@@ -162,8 +168,9 @@ export function mountTeamRoutes(app) {
     if ('url' in b) { const p = destinationProblem(String(b.url)); if (p) return bad(res, p); }
     const events = 'events' in b ? cleanEvents(b.events) : h.events;
     if (!events) return bad(res, 'Choose events from the list');
-    accounts.prepare('UPDATE webhooks SET url = ?, events = ?, description = ?, active = ?, consecutive_failures = CASE WHEN ? = 1 THEN 0 ELSE consecutive_failures END WHERE id = ?')
-      .run('url' in b ? String(b.url).trim() : h.url, events, 'description' in b ? String(b.description).slice(0, 120) : h.description, 'active' in b ? (b.active ? 1 : 0) : h.active, b.active ? 1 : 0, h.id);
+    const url = 'url' in b ? String(b.url).trim() : h.url;
+    accounts.prepare('UPDATE webhooks SET url = ?, format = ?, events = ?, description = ?, active = ?, consecutive_failures = CASE WHEN ? = 1 THEN 0 ELSE consecutive_failures END WHERE id = ?')
+      .run(url, FORMATS.includes(b.format) ? b.format : 'url' in b ? detectFormat(url) : h.format || 'agram', events, 'description' in b ? String(b.description).slice(0, 120) : h.description, 'active' in b ? (b.active ? 1 : 0) : h.active, b.active ? 1 : 0, h.id);
     res.json(hookOut(accounts.prepare('SELECT * FROM webhooks WHERE id = ?').get(h.id), true));
   });
   app.delete('/api/integrations/webhooks/:id', sessionOnly, admin, (req, res) => {

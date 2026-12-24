@@ -8,7 +8,6 @@ directories:
   buildResources: build
 files:
   - main.js
-  - desktop-live/**
   - installation-stats.js
   - alarm-window.js
   - chat-notifications.js
