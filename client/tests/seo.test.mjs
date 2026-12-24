@@ -130,7 +130,7 @@ test('the home page heading says what Agram is, and phones get smaller screensho
   assert.equal(home.match(/<h1[\s>]/g).length, 1);
   // The picture at the top comes in two sizes, and the early download asks for exactly the same files
   const set = home.match(/<img[^>]*srcset="([^"]+)"[^>]*id="hero-img"/)[1];
-  assert.match(set, /^\/site\/img\/thread-hero-800\.webp\?v=\d+ 800w, \/site\/img\/thread-hero\.webp\?v=\d+ 1300w$/);
+  assert.match(set, /^\/site\/img\/thread-app-800\.webp\?v=\d+ 800w, \/site\/img\/thread-app\.webp\?v=\d+ 1600w$/);
   assert.equal(home.match(/<link rel="preload"[^>]*imagesrcset="([^"]+)"/)[1], set);
   for (const m of home.matchAll(/srcset="\/site\/img\/([a-z-]+)\.webp/g)) assert.ok(fs.existsSync(path.join(publicDir, 'site/img', `${m[1]}.webp`)), m[1]);
   assert.match(read('solutions/team-chat-app.html'), /srcset="\/site\/img\/chat-800\.webp\?v=2180 800w/);

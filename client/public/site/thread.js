@@ -11,7 +11,7 @@
   /* ---- The yarn ----
      Each section lists the points its piece passes through, in % of the section ("o" is a little loop).
      Words name a spot on a picture where the drawn yarn meets the yarn in the artwork. */
-  var SPOTS = { hero: ['.hero-art img', 0, .915], hopL: ['.hop img', .055, .515], hopR: ['.hop img', .945, .515], crew: ['.crew img', 1, .669] };
+  var SPOTS = { hero: ['.hero-art .win', .02, .8], crew: ['.crew img', 1, .563] };
   var pieces = [], needle, root = document.documentElement;
   if (!calm.matches && 'IntersectionObserver' in window) root.classList.add('mv');
 
@@ -27,14 +27,11 @@
   }
   // A smooth curve through the points, as a list of close-together positions, with loops added where asked
   // that begins and ends straight up and down at a seam, so the pieces of two sections meet without a corner
-  function curve(list, radius, spotFirst, spotLast, hop) {
+  function curve(list, radius, spotFirst, spotLast) {
     var P = [], loops = {};
     list.forEach(function (p) { if (p === 'o') loops[P.length - 1] = true; else P.push(p); });
     var z = P.length - 1, gap = function (i, j) { return Math.min(260, Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1])) * 1.1; };
     var start = spotFirst ? null : [P[1][0], P[1][1] - gap(0, 1) * 1.4], end = spotLast ? null : [P[z - 1][0], P[z - 1][1] + gap(z, z - 1) * 1.4];
-    // Where the jumping robot holds the yarn, run on in the direction the drawn yarn takes
-    if (hop && spotFirst) start = [P[1][0] - 400, P[1][1] + 90];
-    if (hop && spotLast) end = [P[z - 1][0] + 400, P[z - 1][1] + 90];
     var bend = function (from, to, most) { var x = (to[0] - from[0]) / 2, y = (to[1] - from[1]) / 2, k = Math.min(1, most / (Math.hypot(x, y) || 1)); return [x * k, y * k]; };
     var out = [];
     for (var i = 0; i < P.length - 1; i++) {
@@ -61,11 +58,10 @@
     pieces = [];
     var narrow = window.innerWidth <= 860;
     $$('[data-thread]').forEach(function (section, i) {
-      var box = section.getBoundingClientRect(), w = box.width, h = box.height;
-      var svg = el('svg', { 'class': 'yarn', 'aria-hidden': 'true', width: w, height: h });
+      var box = section.getBoundingClientRect(), w = box.width, full = box.height, h = full - (section.matches('.last') ? 0 : 40); // the next section overlaps this one by 40px
+      var svg = el('svg', { 'class': 'yarn', 'aria-hidden': 'true', width: w, height: full });
       section.appendChild(svg);
-      [section.getAttribute('data-thread'), section.getAttribute('data-thread2')].forEach(function (list, j) {
-        if (!list) return;
+      [section.getAttribute('data-thread')].forEach(function (list, j) {
         var names = list.trim().split(/\s+/), first = !!SPOTS[names[0]], final = !!SPOTS[names[names.length - 1]];
         var at = points(section, list, w, h, box);
         // On phones the yarn keeps to the edges and crosses over only between sections
@@ -77,12 +73,12 @@
             : (A[0] < w / 2) === (Z[0] < w / 2) ? [A, [side, 110], [side, h - 110], Z]
             : [A, [side, 110], [side, h - 178], [w * .5, h - 82], Z];
         }
-        var pts = curve(at, 34, first, final, /hop/.test(list)), len = [0], high = [pts[0][1]];
+        var pts = curve(at, 30, first, final), len = [0], high = [pts[0][1]];
         for (var k = 1; k < pts.length; k++) { len.push(len[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])); high.push(Math.max(high[k - 1], pts[k][1])); }
         var d = 'M' + pts.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('L');
         var id = 'yarn-' + i + '-' + j, total = len[len.length - 1] + 2;
         var mask = el('mask', { id: id, maskUnits: 'userSpaceOnUse', x: -40, y: -40, width: w + 80, height: h + 80 });
-        var pen = el('path', { d: d, stroke: '#fff', 'stroke-width': 26, 'stroke-dasharray': total + ' ' + (total + 40), 'stroke-dashoffset': total });
+        var pen = el('path', { d: d, stroke: '#fff', 'stroke-width': 18, 'stroke-dasharray': total + ' ' + (total + 40), 'stroke-dashoffset': total });
         mask.appendChild(pen); svg.appendChild(mask);
         var lines = [pen], g = el('g', { mask: 'url(#' + id + ')' });
         ['y0', 'y1', 'y2', 'y3'].forEach(function (c) { var line = el('path', { 'class': c, d: d }); lines.push(line); g.appendChild(line); });
@@ -92,8 +88,8 @@
     });
     root.classList.remove('still');
     needle = el('g', { 'class': 'needle' });
-    needle.appendChild(el('path', { d: 'M-4 0C-4-4 0-5.5 7-5L74 0L7 5C0 5.5-4 4-4 0Z', style: 'fill:#eef3ff;stroke:#5c6aa8;stroke-width:1.6' }));
-    needle.appendChild(el('path', { d: 'M2 0H14', style: 'stroke:#5c6aa8;stroke-width:3.4' }));
+    needle.appendChild(el('path', { d: 'M-2 0C-2-1.9 0-2.7 4-2.5L46 0L4 2.5C0 2.7-2 1.9-2 0Z', style: 'fill:#f4f1ea;stroke:#7d7668;stroke-width:.9' }));
+    needle.appendChild(el('path', { d: 'M1.5 0H8', style: 'stroke:#7d7668;stroke-width:1.6' }));
     if (calm.matches) pieces.forEach(function (p) { p.at = p.total; p.pen.setAttribute('stroke-dashoffset', 0); });
     else { pieces.forEach(function (p) { p.at = Math.min(p.at, want(p)); }); wake(); }
   }
@@ -233,12 +229,12 @@
   if (rewind) {
     var mood = $('.pinned'), body = $('[data-nbody]'), meta = $('[data-nmeta]'), range = $('input', rewind), latest = body.innerHTML;
     var PAGES = [
-      ['Version 1, saved by Ravi', '<p>Poster ideas. Mango? Everyone likes mango.</p>'],
-      ['Version 2, saved by Ravi', '<p>Going with a <mark>sad mango</mark>. It’s funny because the festival is ending.</p><ul class="checks"><li>Date: Sunday</li><li>Logo bigger</li></ul>'],
-      ['Version 3, saved by Priya', '<p>Nobody will come to see a sad mango, Ravi.</p><ul class="checks"><li class="on">Date fixed: Saturday, not Sunday</li><li>Logo bigger. No, smaller?</li><li>Draw a <mark>happy mango</mark></li></ul>'],
+      ['Version 1, saved by Ravi', '<p>Poster ideas. A sunrise, since it’s a festival of lights?</p>'],
+      ['Version 2, saved by Ravi', '<p>First layout, <mark>in grey for now</mark>, to get the spacing right.</p><ul class="checks"><li>Date: Sunday</li><li>Logo at the top</li></ul>'],
+      ['Version 3, saved by Priya', '<p>The layout works, but it needs colour to be seen from across the street.</p><ul class="checks"><li class="on">Date fixed: Saturday, not Sunday</li><li>Logo smaller</li><li>Try the <mark>sunrise colours</mark></li></ul>'],
       [meta.textContent, latest]
     ];
-    var turn = function () { var p = PAGES[range.value]; meta.textContent = p[0]; body.innerHTML = p[1]; mood.dataset.mood = range.value > 2 ? 'joy' : 'sad'; range.setAttribute('aria-valuetext', p[0]); };
+    var turn = function () { var p = PAGES[range.value]; meta.textContent = p[0]; body.innerHTML = p[1]; mood.dataset.mood = range.value > 2 ? 'joy' : range.value > 1 ? 'dated' : 'sad'; range.setAttribute('aria-valuetext', p[0]); };
     rewind.hidden = false; range.value = 3; turn(); range.addEventListener('input', turn);
   }
 
@@ -281,48 +277,41 @@
     h.classList.add('words');
   });
   $$('.card-stage, .note, .cardy.wide').forEach(function (e, i) { e.classList.add('swing'); if (i % 2) e.classList.add('right'); });
-  each('.talk .bub', 'say', 6); each('.asks > *', 'say', 6); each('.play-column', 'drop', 3); each('.plans article', 'drop', 2); each('.guides-grid article', 'drop', 3); each('.faq-item', 'drop', 9); each('.reader', 'drop'); each('.planner', 'drop'); each('.courier', 'drop'); each('.folls li', 'drop', 5); each('.plain li', 'drop', 3);
+  each('.talk .bub', 'say', 6); each('.asks > *', 'say', 6); each('.play-column', 'drop', 3); each('.plans article', 'drop', 2); each('.guides-grid article', 'drop', 3); each('.faq-item', 'drop', 9); each('.patch', 'drop', 4); each('.folls li', 'drop', 5); each('.plain li', 'drop', 3);
   var seen = new IntersectionObserver(function (list) {
-    list.forEach(function (x) { if (x.isIntersecting) { x.target.classList.add('in'); if (!x.target.matches('.hop')) seen.unobserve(x.target); } else x.target.classList.toggle('in', !x.target.matches('.hop')&& x.target.classList.contains('in')); });
+    list.forEach(function (x) { if (x.isIntersecting) { x.target.classList.add('in'); seen.unobserve(x.target); } });
   }, { rootMargin: '0px 0px -12% 0px', threshold: .05 });
-  $$('.words, .swing, .say, .drop, .hop').forEach(function (e) { seen.observe(e); });
+  $$('.words, .swing, .say, .drop').forEach(function (e) { seen.observe(e); });
 
-  // The task is done: a little confetti, once, when the robot has the whole thread
+  // The task is done: a little confetti, once
   var party = $('[data-party]');
   if (party) {
     var once = new IntersectionObserver(function (l) {
       if (!l[0].isIntersecting) return;
       once.disconnect();
       stage(party)(function (add, w, h, t) {
-        for (var i = 0; i < 150; i++) { var side = i % 2; add({ x: side ? w * .98 : w * .02, y: h * .5, vx: (side ? -1 : 1) * R(80, w * .62), vy: R(-760, -260), g: 620, a: R(0, 6), spin: R(-6, 6), s: R(5, 10), c: ['#0b0a0f', '#fbf3e6', '#ff4a3d', '#38d27a', '#ffd23f', '#fff'][i % 6], t0: t + R(0, 350), life: R(2400, 3600) }); }
+        for (var i = 0; i < 90; i++) { var side = i % 2; add({ x: side ? w * .98 : w * .02, y: h * .5, vx: (side ? -1 : 1) * R(80, w * .62), vy: R(-760, -260), g: 620, a: R(0, 6), spin: R(-6, 6), s: R(3, 6), c: ['#0b0a0f', '#fbf3e6', '#ff4a3d', '#38d27a', '#ffd23f', '#fff'][i % 6], t0: t + R(0, 350), life: R(2400, 3600) }); }
       });
     }, { threshold: .7 });
-    once.observe($('.hop'));
+    once.observe($('.finish h2'));
   }
 
-  // The quilt's patches lie loose and come together as you scroll
-  var quilt = $('.quilt'), patches = $$('.patch', quilt), loose = false;
-  patches.forEach(function (p, i) { var a = i * 2.4 + .6; p.style.setProperty('--dx', (Math.cos(a) * 130).toFixed() + 'px'); p.style.setProperty('--dy', (60 + Math.abs(Math.sin(a)) * 150).toFixed() + 'px'); p.style.setProperty('--dr', (i % 2 ? 1 : -1) * (6 + i % 4 * 4) + 'deg'); });
-  var shot = $$('.panel > img'), seams = $$('.seam'), scraps = $$('.scrap'), hero = $('.cine-hero');
+  var shot = $$('.panel > img'), floats = $$('.float, .mate'), scene = $('.scene'), hero = $('.cine-hero');
   var speed = 0, lastY = window.scrollY, mx = 0, my = 0, cx = 0, cy = 0, live = false, before = 0;
   function go() { if (!live) { live = true; before = 0; requestAnimationFrame(tick); } }
   function tick(now) {
     var dt = before ? Math.min(.05, (now - before) / 1000) : .016, y = window.scrollY, vh = window.innerHeight; before = now;
     speed += ((y - lastY) / dt - speed) * Math.min(1, dt * 7); lastY = y;
     cx += (mx - cx) * Math.min(1, dt * 5); cy += (my - cy) * Math.min(1, dt * 5);
-    // Cloth: seams ripple with the speed of the scroll
-    var ripple = 1 + Math.max(-.45, Math.min(.6, speed / 4200));
-    seams.forEach(function (s) { s.style.setProperty('--ripple', ripple.toFixed(3)); });
-    if (y < hero.offsetHeight) scraps.forEach(function (s, i) { var k = [26, -20, 38, -32][i]; s.style.setProperty('--px', (cx * k).toFixed(1) + 'px'); s.style.setProperty('--py', (cy * k * .7 - y * [.16, .05, .24, .11][i]).toFixed(1) + 'px'); });
-    var r = quilt.getBoundingClientRect();
-    if (r.top < vh * 1.3 && r.bottom > -200) {
-      var any = false, across = patches.length;
-      patches.forEach(function (p) { var top = r.top + p.offsetTop, k = Math.max(0, Math.min(1, (top + 40 - vh * .42) / (vh * .5))); var off = k * k * (3 - 2 * k); if (off > .002) any = true; p.style.setProperty('--off', off.toFixed(3)); });
-      if (any !== loose && across) { loose = any; quilt.classList.toggle('loose', any); }
+    // The opening scene has depth: the window turns a little toward the pointer, and what floats in front moves more
+    if (y < hero.offsetHeight) {
+      var gone = Math.min(1, y / vh);
+      scene.style.setProperty('--ry', (-13 + cx * 9 + gone * 9).toFixed(2) + 'deg'); scene.style.setProperty('--rx', (6 - cy * 7 - gone * 5).toFixed(2) + 'deg');
+      floats.forEach(function (s, i) { var k = [30, -22, 38, 16][i]; s.style.translate = (cx * k).toFixed(1) + 'px ' + (cy * k * .7 - y * [.10, .04, .15, .02][i]).toFixed(1) + 'px'; });
     }
     shot.forEach(function (i) { if (!i.offsetParent) return; var b = i.getBoundingClientRect().top; i.style.setProperty('--lift', Math.max(0, Math.min(1, (b - vh * .3) / (vh * .6))).toFixed(3)); });
     var more = pluck(now);
-    if (Math.abs(speed) > 4 || Math.abs(mx - cx) + Math.abs(my - cy) > .004 || more) requestAnimationFrame(tick); else { live = false; seams.forEach(function (s) { s.style.setProperty('--ripple', 1); }); }
+    if (Math.abs(speed) > 4 || Math.abs(mx - cx) + Math.abs(my - cy) > .004 || more) requestAnimationFrame(tick); else live = false;
   }
   // The yarn is a string: brush across it and it hums
   var plucks = [];
@@ -358,10 +347,12 @@
     });
     px = e.clientX; py = e.clientY; go();
   }, { passive: true });
+  // A soft light follows the pointer across the dark cards
+  if (fine) $$('.quilt').forEach(function (q) { q.addEventListener('pointermove', function (e) { $$('.patch', q).forEach(function (p) { var b = p.getBoundingClientRect(); p.style.setProperty('--mx', (e.clientX - b.left).toFixed() + 'px'); p.style.setProperty('--my', (e.clientY - b.top).toFixed() + 'px'); }); }, { passive: true }); });
   // Cards lean toward the pointer
   if (fine) $$('.card-stage, .note, .cardy.wide, .panel').forEach(function (card) {
     card.classList.add('tilt');
-    card.addEventListener('pointermove', function (e) { if (e.target.matches('input')) return; var b = card.getBoundingClientRect(), x = (e.clientX - b.left) / b.width - .5, y = (e.clientY - b.top) / b.height - .5; card.style.rotate = (-y).toFixed(2) + ' ' + x.toFixed(2) + ' 0 ' + (Math.hypot(x, y) * (card.matches('.panel') ? 3 : 9)).toFixed(1) + 'deg'; });
+    card.addEventListener('pointermove', function (e) { if (e.target.matches('input')) return; var b = card.getBoundingClientRect(), x = (e.clientX - b.left) / b.width - .5, y = (e.clientY - b.top) / b.height - .5; card.style.rotate = (-y).toFixed(2) + ' ' + x.toFixed(2) + ' 0 ' + (Math.hypot(x, y) * (card.matches('.panel') ? 2 : 5)).toFixed(1) + 'deg'; });
     card.addEventListener('pointerleave', function () { card.style.rotate = ''; });
   });
   window.addEventListener('scroll', go, { passive: true }); window.addEventListener('resize', go);

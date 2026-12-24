@@ -64,11 +64,12 @@
 
   // Pictures inside tabs and story steps are hidden until chosen: fetch them once the page has loaded,
   // so switching tabs never shows an empty frame.
-  window.addEventListener('load', function () {
-    setTimeout(function () {
-      document.querySelectorAll('img[loading="lazy"]').forEach(function (im) { im.loading = 'eager'; });
-    }, 600);
-  });
+  var tabImages = document.querySelectorAll('[role="tabpanel"] img[loading="lazy"], .story-stage img[loading="lazy"]');
+  var fetchTabs = function () { tabImages.forEach(function (im) { im.loading = 'eager'; }); };
+  if (tabImages.length && 'IntersectionObserver' in window) {
+    var near = new IntersectionObserver(function (seen) { if (seen.some(function (x) { return x.isIntersecting; })) { near.disconnect(); fetchTabs(); } }, { rootMargin: '900px 0px' });
+    near.observe((tabImages[0].closest('section') || tabImages[0].parentNode));
+  } else fetchTabs();
 
   // Mobile menu
   var btn = document.querySelector('.menu-btn'), menu = document.getElementById('mobile-menu');
