@@ -35,7 +35,7 @@ jobs:
       VITE_XFACTOR_SERVER: ${{ inputs.server_url || vars.XFACTOR_SERVER_URL || 'https://agram.work' }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
@@ -232,7 +232,7 @@ jobs:
       VITE_XFACTOR_SERVER: ${{ vars.XFACTOR_CLOUD_URL }}
       VITE_XFACTOR_STORE_URL: ${{ vars.XFACTOR_STORE_URL }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
