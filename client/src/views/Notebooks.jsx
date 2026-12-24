@@ -9,6 +9,7 @@ import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { COVERS, EMOJI, TEMPLATES } from '../components/noteTemplates.js';
 import { DB_TEMPLATES } from '../components/dbTemplates.js';
 import { NOTEBOOK_TEMPLATES, pageCount } from '../components/notebookTemplates.js';
+import { forgetTemplate } from '../components/pendingTemplate.js';
 import { celebrate } from '../celebrate.js';
 import { newLock, open as openSealed, seal as sealPage, deriveKey, unlocked } from '../components/pageLock.js';
 import './notebook-studio.css';
@@ -59,7 +60,7 @@ function NotebookHome({ data, reload }) {
   const open = (id,page) => setRoute({view:'notebooks',id,page});
   return (
     <div className="content nb-home notebook-library">
-      {route.template && <UseTemplate key={route.template} slug={route.template} onClose={() => setRoute({ view: 'notebooks' })} onMade={(id) => { reload(); setRoute({ view: 'notebooks', id }); }} />}
+      {route.template && <UseTemplate key={route.template} slug={route.template} onClose={() => { forgetTemplate(); setRoute({ view: 'notebooks' }); }} onMade={(id) => { forgetTemplate(); reload(); setRoute({ view: 'notebooks', id }); }} />}
       <section className="notebook-library-head" aria-label="Notebook library">
         <span className="notebook-library-mark"><Icon name="book" size={26} /></span>
         <div><p>NOTEBOOK LIBRARY</p><h2>A place to write.</h2><span>Private notes, shared ideas and team knowledge.</span></div>
