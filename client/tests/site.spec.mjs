@@ -64,7 +64,7 @@ test('without JavaScript, content and navigation remain available', async ({ bro
   // Demos that need JavaScript stay away; what they would show is written out
   for (const part of ['[data-try]', '[data-rewind]', '[data-langs]', '[data-fx]', '[data-make]']) await expect(page.locator(part)).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Send Priya the poster' })).toBeVisible();
-  await expect(page.locator('[data-nbody]')).toContainText('happy mango');
+  await expect(page.locator('[data-nbody]')).toContainText('sunrise poster');
   await page.close();
 });
 
@@ -173,7 +173,7 @@ test('a message becomes a task, a page goes back in time, and a task changes lan
   await expect(page.locator('[data-nmeta]')).toContainText('Version 1');
   await expect(back).toHaveAttribute('aria-valuetext', /Version 1/);
   await page.keyboard.press('End');
-  await expect(page.locator('[data-nbody]')).toContainText('happy mango');
+  await expect(page.locator('[data-nbody]')).toContainText('sunrise poster');
   await page.getByRole('button', { name: 'Español' }).click();
   await expect(page.locator('[data-l0]')).toHaveAttribute('lang', 'es');
   await expect(page.getByRole('button', { name: 'Español' })).toHaveAttribute('aria-pressed', 'true');
