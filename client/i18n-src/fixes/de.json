@@ -2458,7 +2458,9 @@
   "Start a notebook from a template": "Notizbuch aus einer Vorlage beginnen",
   "You get your own copy: change anything, and nobody else sees it unless you share it.": "Sie erhalten Ihre eigene Kopie: Ändern Sie alles, niemand sonst sieht sie, außer Sie teilen sie.",
   "Notebook name": "Name des Notizbuchs",
-  "pages": "Seiten"
+  "pages": "Seiten",
+  "No account uses this email yet. Create an account, or check the email for a typo.": "Mit dieser E-Mail gibt es noch kein Konto. Erstelle ein Konto oder prüfe die E-Mail auf Tippfehler.",
+  "No account yet? Continuing with Google creates one.": "Noch kein Konto? Wenn du mit Google fortfährst, wird eines erstellt."
  },
  "templates": {
   ", last {0}": ", zuletzt {0}",

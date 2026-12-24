@@ -1818,7 +1818,9 @@
   "Typing help works on this device and never sends what you type anywhere. Word lists come from Google’s Dakshina dataset and Hermit Dave’s FrequencyWords (CC BY-SA 4.0).": "Η βοήθεια πληκτρολόγησης λειτουργεί σε αυτή τη συσκευή και δεν στέλνει ποτέ πουθενά ό,τι γράφεις. Οι λίστες λέξεων προέρχονται από το σύνολο δεδομένων Dakshina της Google και το FrequencyWords του Hermit Dave (CC BY-SA 4.0).",
   "Typing & keyboard": "Πληκτρολόγηση & πληκτρολόγιο",
   "Keyboard language, typing in English letters and word suggestions.": "Γλώσσα πληκτρολογίου, γράψιμο με λατινικά γράμματα και προτάσεις λέξεων.",
-  "Typing in other languages": "Πληκτρολόγηση σε άλλες γλώσσες"
+  "Typing in other languages": "Πληκτρολόγηση σε άλλες γλώσσες",
+  "No account uses this email yet. Create an account, or check the email for a typo.": "Κανένας λογαριασμός δεν χρησιμοποιεί ακόμη αυτό το email. Δημιούργησε λογαριασμό ή έλεγξε το email για τυπογραφικό λάθος.",
+  "No account yet? Continuing with Google creates one.": "Δεν έχεις λογαριασμό; Αν συνεχίσεις με το Google, θα δημιουργηθεί ένας."
  },
  "templates": {
   ", last {0}": ", τελευταία {0}",

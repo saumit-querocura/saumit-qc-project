@@ -389,10 +389,28 @@ test('sign-in rate limit is per visitor behind the local tunnel, not shared by e
   let last;
   for (let i = 0; i < 31; i++) last = await attempt('203.0.113.7');
   assert.equal(last.status, 429, 'one visitor hammering sign-in is slowed down');
-  assert.equal((await attempt('198.51.100.9')).status, 401, 'another visitor is not affected');
+  assert.equal((await attempt('198.51.100.9')).status, 404, 'another visitor is not affected');
   const h = await fetch(BASE + '/health');
   assert.equal(h.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(h.headers.get('x-powered-by'), null);
+});
+
+test('signing in without an account points to sign-up, but nobody can check a long list of emails', async () => {
+  const attempt = async (email, ip = '203.0.113.50') => {
+    const r = await fetch(BASE + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip }, body: JSON.stringify({ email, password: 'wrong' }) });
+    return { status: r.status, ...(await r.json()) };
+  };
+  const unknown = await attempt('brand-new@x.com');
+  assert.equal(unknown.status, 404);
+  assert.equal(unknown.reason, 'no_account');
+  const known = await attempt('ada@x.com');
+  assert.equal(known.status, 401, 'a wrong password on a real account stays a sign-in problem');
+  assert.equal(known.reason, undefined);
+  assert.equal((await attempt('not-an-email')).status, 401);
+  for (let i = 0; i < 19; i++) await attempt(`list-${i}@x.com`);
+  const capped = await attempt('list-20@x.com');
+  assert.deepEqual([capped.status, capped.error, capped.reason], [401, known.error, undefined], 'past the limit the answer is the same as for a real account');
+  assert.equal((await attempt('brand-new@x.com', '198.51.100.50')).status, 404, 'other visitors are not affected');
 });
 
 test('deleting a task erases it with its subtasks, comments, time, reminders and notifications', async () => {
@@ -924,7 +942,7 @@ test('people can delete their own account (and teams only they belong to)', asyn
   assert.equal((await call('gina', 'DELETE', '/me', { password: 'wrong' }, null)).status, 403);
   assert.equal((await call('gina', 'DELETE', '/me', { password: 'mango river lantern', erase_content: true }, null)).status, 200);
   assert.equal((await call('gina', 'GET', '/me', undefined, null)).status, 401, 'signed out');
-  assert.equal((await call(null, 'POST', '/auth/login', { email: 'gina@x.com', password: 'mango river lantern' }, null)).status, 401, 'account gone');
+  assert.equal((await call(null, 'POST', '/auth/login', { email: 'gina@x.com', password: 'mango river lantern' }, null)).status, 404, 'account gone');
   assert.ok(!fs.existsSync(path.join(dataDir, 'teams', `${solo}.db`)), 'her solo team is erased');
   assert.equal((await call('ada', 'GET', `/conversations/${dm.id}/messages`)).data.length, 0, 'her messages are erased');
   assert.deepEqual((await call('ada', 'GET', thread)).data.replies.map(r => r.body), ['A teammate reply']);

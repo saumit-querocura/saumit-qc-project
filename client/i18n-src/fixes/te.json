@@ -1318,7 +1318,9 @@
   "Typing help works on this device and never sends what you type anywhere. Word lists come from Google’s Dakshina dataset and Hermit Dave’s FrequencyWords (CC BY-SA 4.0).": "టైపింగ్ సహాయం ఈ డివైస్‌లోనే నడుస్తుంది, మీరు రాసేదాన్ని ఎక్కడికీ పంపదు. పద జాబితాలు Google Dakshina డేటాసెట్, Hermit Dave FrequencyWords (CC BY-SA 4.0) నుంచి తీసుకున్నవి.",
   "Typing & keyboard": "టైపింగ్ & కీబోర్డ్",
   "Keyboard language, typing in English letters and word suggestions.": "కీబోర్డ్ భాష, ఇంగ్లీష్ అక్షరాల్లో టైపింగ్, పద సూచనలు.",
-  "Typing in other languages": "ఇతర భాషల్లో టైపింగ్"
+  "Typing in other languages": "ఇతర భాషల్లో టైపింగ్",
+  "No account uses this email yet. Create an account, or check the email for a typo.": "ఈ ఇమెయిల్‌తో ఇంకా ఖాతా లేదు. కొత్త ఖాతా తెరవండి, లేదా ఇమెయిల్‌లో తప్పు ఉందేమో చూడండి.",
+  "No account yet? Continuing with Google creates one.": "ఇంకా ఖాతా లేదా? Google తో కొనసాగితే ఒకటి తయారవుతుంది."
  },
  "templates": {
   ", last {0}": ", చివరిగా {0}",

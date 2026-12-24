@@ -1994,7 +1994,9 @@
   "Start a notebook from a template": "टेम्पलेट से नोटबुक शुरू करें",
   "You get your own copy: change anything, and nobody else sees it unless you share it.": "आपको अपनी कॉपी मिलती है: कुछ भी बदलें, और जब तक आप शेयर न करें, कोई और इसे नहीं देखता।",
   "Notebook name": "नोटबुक का नाम",
-  "pages": "पेज"
+  "pages": "पेज",
+  "No account uses this email yet. Create an account, or check the email for a typo.": "इस ईमेल से अभी कोई अकाउंट नहीं है। नया अकाउंट बनाएँ, या देखें कि ईमेल में कोई ग़लती तो नहीं।",
+  "No account yet? Continuing with Google creates one.": "अभी अकाउंट नहीं है? Google से जारी रखने पर बन जाएगा।"
  },
  "templates": {
   ", last {0}": ", पिछली बार {0}",
