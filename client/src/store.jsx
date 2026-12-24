@@ -86,6 +86,17 @@ function reducer(s, a) {
   }
 }
 
+// A template link (/t/<key>) may be opened before signing in, and some sign-ins (Google) come back to a plain
+// address: remember it for this browser tab until it is used.
+const TEMPLATE_KEY = 'qc.pendingTemplate';
+const okTemplate = (v) => (/^[a-z0-9-]{1,40}$/.test(v || '') ? v : null);
+try { const v = okTemplate(new URLSearchParams(location.search).get('template')); if (v) sessionStorage.setItem(TEMPLATE_KEY, v); } catch { /* private mode */ }
+function pendingTemplate() {
+  let v = null;
+  try { v = okTemplate(new URLSearchParams(location.search).get('template')) || okTemplate(sessionStorage.getItem(TEMPLATE_KEY)); sessionStorage.removeItem(TEMPLATE_KEY); } catch { /* private mode */ }
+  return v;
+}
+
 export function StoreProvider({ children }) {
   const [s, dispatch] = useReducer(reducer, initial);
   const [authed, setAuthed] = useState(!!getToken());
@@ -296,9 +307,9 @@ export function StoreProvider({ children }) {
     if (!authed) return;
     try {
       const q = new URLSearchParams(location.search);
-      const t = { team: q.get('team'), chat: q.get('chat'), task: q.get('task'), call: q.get('call'), page: q.get('page'), event: q.get('event'), view: ['inbox','digest','plans'].includes(q.get('view')) ? q.get('view') : null, sharedChat: q.get('shared_chat'), form: q.get('form') };
-      if (t.team || t.chat || t.task || t.call || t.page || t.event || t.view || t.sharedChat || t.form) {
-        ['team', 'chat', 'task', 'call', 'page', 'event', 'view', 'shared_chat', 'form'].forEach((k) => q.delete(k));
+      const t = { team: q.get('team'), chat: q.get('chat'), task: q.get('task'), call: q.get('call'), page: q.get('page'), event: q.get('event'), view: ['inbox','digest','plans'].includes(q.get('view')) ? q.get('view') : null, sharedChat: q.get('shared_chat'), form: q.get('form'), template: pendingTemplate() };
+      if (t.team || t.chat || t.task || t.call || t.page || t.event || t.view || t.sharedChat || t.form || t.template) {
+        ['team', 'chat', 'task', 'call', 'page', 'event', 'view', 'shared_chat', 'form', 'template'].forEach((k) => q.delete(k));
         history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : ''));
         openTarget(t);
       }
@@ -313,6 +324,7 @@ export function StoreProvider({ children }) {
     pendingOpen.current = null;
     if (t.sharedChat && Number(t.sharedChat) > 0) setRoute({ view: 'shared', id: Number(t.sharedChat) });
     else if (t.form && Number(t.form) > 0) setRoute({ view: 'workflows', form: Number(t.form) });
+    else if (t.template) setRoute({ view: 'notebooks', template: t.template });
     else if (t.chat) setRoute({ view: 'messages', id: Number(t.chat) });
     else if (t.page) setRoute({ view: 'notebooks', page: Number(t.page) });
     else if (t.task) setOpenTaskId(Number(t.task));

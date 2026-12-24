@@ -679,7 +679,17 @@
   "issue type",
   "task name",
   "task content",
-  "Part of “{0}” in Asana."
+  "Part of “{0}” in Asana.",
+  "Practicals",
+  "Doubts",
+  "Class 12",
+  "Salt analysis",
+  "Volumetric analysis",
+  "organic analysis",
+  "Math",
+  "Computers",
+  "functions and exception handling present within these codes.",
+  "English"
  ],
  "strings": {
   ", Agram will:": ", gagawin ng Agram ang:",
@@ -2542,7 +2552,13 @@
   "Its page, with its history and images": "Ang page nito, kasama ang history at mga larawan",
   "It disappears for everyone it is shared with": "Mawawala ito para sa lahat ng pinagbahagian",
   "Delete notebook": "Burahin ang notebook",
-  "Notebook deleted": "Nabura ang notebook"
+  "Notebook deleted": "Nabura ang notebook",
+  "Physics, Chemistry, Math, Computers and English: every chapter as a checklist, with Practicals and Doubts pages for each subject.": "Physics, Chemistry, Math, Computers at English: bawat kabanata bilang checklist, may Practicals at Doubts na page para sa bawat subject.",
+  "That template link isn’t valid. Check the address.": "Hindi valid ang template link na iyan. Tingnan ang address.",
+  "Start a notebook from a template": "Magsimula ng notebook mula sa template",
+  "You get your own copy: change anything, and nobody else sees it unless you share it.": "Makakakuha ka ng sarili mong kopya: baguhin ang kahit ano, at walang ibang makakakita maliban kung ibabahagi mo.",
+  "Notebook name": "Pangalan ng notebook",
+  "pages": "page"
  },
  "templates": {
   ", last {0}": ", huli {0}",
@@ -2662,6 +2678,8 @@
   "Schedule pressure {0}: this measures progress against time used, not the probability of failure.": "Presyon sa iskedyul {0}: sinusukat ang progreso kumpara sa nagamit na oras, hindi ang posibilidad na pumalpak.",
   "{0}: {1} · {2} (only you see this)": "{0}: {1} · {2} (ikaw lang ang nakakakita nito)",
   "Events: {0} · from {1}": "Mga event: {0} · mula sa {1}",
-  "All {0} pages, with their history and images": "Lahat ng {0} page, kasama ang history at mga larawan"
+  "All {0} pages, with their history and images": "Lahat ng {0} page, kasama ang history at mga larawan",
+  "{0} is ready": "Handa na ang {0}",
+  "Creating {0} of {1} pages…": "Ginagawa ang {0} sa {1} na page…"
  }
 }

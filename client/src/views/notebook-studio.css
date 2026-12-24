@@ -203,3 +203,10 @@ html .workspace-shell .notebook-library .notebook-volume {
 .nb-crumb-link { border:0; background:none; color:inherit; font:inherit; padding:0 2px; cursor:pointer; text-decoration:underline; text-decoration-color:color-mix(in srgb, currentColor 35%, transparent); }
 .nb-crumb-link:hover { color:var(--text); }
 .nb-delete { margin-inline-end: auto; }
+.nb-tpl-use { display: grid; gap: 14px; }
+.nb-tpl-use .nb-form-preview { height: 84px; border-radius: 12px; position: relative; }
+.nb-tpl-use .nb-form-preview .nb-form-emoji { position: absolute; inset-inline-start: 18px; top: 50%; translate: 0 -50%; bottom: auto; font-size: 34px; }
+.nb-tpl-use > .hint { margin: 0; }
+.nb-tpl-pages { max-height: 230px; overflow-y: auto; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.nb-tpl-tree { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-weight: 500; }
+.nb-tpl-tree .nb-tpl-tree { margin-top: 3px; font-weight: 400; color: var(--muted); }

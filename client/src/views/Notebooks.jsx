@@ -8,6 +8,7 @@ import { Avatar, AvatarStack, Icon, Modal } from '../components/ui.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
 import { COVERS, EMOJI, TEMPLATES } from '../components/noteTemplates.js';
 import { DB_TEMPLATES } from '../components/dbTemplates.js';
+import { NOTEBOOK_TEMPLATES, pageCount } from '../components/notebookTemplates.js';
 import { celebrate } from '../celebrate.js';
 import { newLock, open as openSealed, seal as sealPage, deriveKey, unlocked } from '../components/pageLock.js';
 import './notebook-studio.css';
@@ -43,7 +44,7 @@ export default function Notebooks() {
 
 // ---- home: every notebook you can open ---------------------------------------------------
 function NotebookHome({ data, reload }) {
-  const { setRoute, users } = useStore();
+  const { setRoute, users, route } = useStore();
   const [filter, setFilter] = useState('all');
   const [creating, setCreating] = useState(false);
   const [q, setQ] = useState('');
@@ -58,6 +59,7 @@ function NotebookHome({ data, reload }) {
   const open = (id,page) => setRoute({view:'notebooks',id,page});
   return (
     <div className="content nb-home notebook-library">
+      {route.template && <UseTemplate key={route.template} slug={route.template} onClose={() => setRoute({ view: 'notebooks' })} onMade={(id) => { reload(); setRoute({ view: 'notebooks', id }); }} />}
       <section className="notebook-library-head" aria-label="Notebook library">
         <span className="notebook-library-mark"><Icon name="book" size={26} /></span>
         <div><p>NOTEBOOK LIBRARY</p><h2>A place to write.</h2><span>Private notes, shared ideas and team knowledge.</span></div>
@@ -113,6 +115,63 @@ function NotebookHome({ data, reload }) {
       <FoldlingDock id="notebook-shelf" />
       {creating && <ShareModal onClose={() => setCreating(false)} onSaved={(nb) => { setCreating(false); reload(); if (!data?.notebooks.length) celebrate(); setRoute({ view: 'notebooks', id: nb.id, page: nb.first_page_id }); }} />}
     </div>
+  );
+}
+
+// ---- a whole notebook from a template link (/t/<key>) -----------------------------------
+function TemplateTree({ pages, depth = 0 }) {
+  return <ul className="nb-tpl-tree" style={{ paddingInlineStart: depth ? 18 : 0 }}>
+    {pages.map((pg, i) => <li key={i}><span aria-hidden="true">{pg.icon}</span> {pg.title}{pg.children?.length > 0 && <TemplateTree pages={pg.children} depth={depth + 1} />}</li>)}
+  </ul>;
+}
+function UseTemplate({ slug, onClose, onMade }) {
+  const { toast } = useStore();
+  const tpl = NOTEBOOK_TEMPLATES[slug];
+  const [title, setTitle] = useState(tpl?.title || '');
+  const [vis, setVis] = useState('private');
+  const [made, setMade] = useState(null); // pages created so far, while working
+  useEffect(() => { if (!tpl) { toast('That template link isn’t valid. Check the address.', 'error'); onClose(); } }, [tpl]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!tpl) return null;
+  const total = pageCount(tpl.pages);
+  const create = async () => {
+    setMade(0);
+    try {
+      const [first, ...rest] = tpl.pages;
+      const nb = await api('/notebooks', { method: 'POST', body: { title: title.trim() || tpl.title, icon: tpl.icon, cover: tpl.cover, visibility: vis, team_role: 'edit', members: [], first_page: { title: first.title, icon: first.icon, content: first.content } } });
+      const id = nb.notebook?.id || nb.id;
+      let n = 1; setMade(n);
+      // Children go in order under their parent, so the notebook looks exactly like the template
+      const add = async (pages, parent) => {
+        for (const pg of pages) {
+          const out = await api(`/notebooks/${id}/pages`, { method: 'POST', body: { title: pg.title, icon: pg.icon, content: pg.content, parent_id: parent } });
+          setMade(++n);
+          if (pg.children?.length) await add(pg.children, out.id);
+        }
+      };
+      await add(first.children || [], nb.first_page_id);
+      for (const pg of rest) await add([pg], null);
+      toast(`${title.trim() || tpl.title} is ready`, 'success');
+      onMade(id);
+    } catch (e) { toast(e.message, 'error'); setMade(null); }
+  };
+  const busy = made != null;
+  return (
+    <Modal title="Start a notebook from a template" onClose={busy ? () => {} : onClose} wide footer={<>
+      <button className="btn ghost" disabled={busy} onClick={onClose}>Cancel</button>
+      <button className="btn primary" disabled={busy} onClick={create}>{busy ? `Creating ${made} of ${total} pages…` : 'Create notebook'}</button>
+    </>}>
+      <div className="nb-tpl-use">
+        <div className="nb-form-preview" style={coverStyle(tpl.cover)}><span className="nb-form-emoji" aria-hidden="true">{tpl.icon}</span></div>
+        <p className="hint">{tpl.hint} You get your own copy: change anything, and nobody else sees it unless you share it.</p>
+        <label className="field">Notebook name<input className="input" maxLength={140} value={title} onChange={(e) => setTitle(e.target.value)} disabled={busy} /></label>
+        <div className="field">Who can see it
+          <div className="nb-vis-pick">
+            {['private', 'team'].map((k) => <button key={k} type="button" className={vis === k ? 'on' : ''} onClick={() => setVis(k)} disabled={busy}><span className="e">{VIS[k].icon}</span><b>{VIS[k].label}</b><small>{VIS[k].hint}</small></button>)}
+          </div>
+        </div>
+        <div className="field">{total} pages<div className="nb-tpl-pages"><TemplateTree pages={tpl.pages} /></div></div>
+      </div>
+    </Modal>
   );
 }
 
