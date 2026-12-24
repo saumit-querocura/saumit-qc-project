@@ -1341,6 +1341,8 @@ if (fs.existsSync(clientDist)) {
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(LANDING);
   });
+  // A notebook template's own link: agram.work/t/class-12 opens the app ready to make a copy (after signing in)
+  app.get('/t/:key', (req, res) => (/^[a-z0-9-]{1,40}$/.test(req.params.key) ? res.redirect(302, `/app?template=${req.params.key}`) : res.status(404).type('text/plain').send('Template not found')));
   // Agram no longer offers a Mac installer: old links to the Mac page land on the downloads (the browser works on a Mac)
   app.get('/mac.html', (req, res) => res.redirect(301, '/#download'));
   app.get('/home.html', (req, res, next) => {

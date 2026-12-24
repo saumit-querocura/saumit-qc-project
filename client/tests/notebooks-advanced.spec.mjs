@@ -131,3 +131,75 @@ test('the owner deletes a notebook from its settings after a clear confirmation'
   await expect(page.getByText('No notebooks yet')).toBeVisible();
   expect((await request.get(`${base}/api/notebooks/${nbId}`, { headers })).status()).toBe(404);
 });
+
+test('a template link makes a whole notebook: subjects, practicals and doubts, with every chapter as a checklist', async ({ page, request }) => {
+  const r = await request.post(base + '/api/auth/register', { data: { name: 'Riya Sen', email: `tpl-${Date.now()}@notes-test.invalid`, password: 'silver kite orange' } });
+  const { token, user } = await r.json();
+  const { team } = await (await request.post(base + '/api/teams', { headers: { Authorization: 'Bearer ' + token }, data: { name: 'Class 12 B', timezone: 'Asia/Kolkata' } })).json();
+  const headers = { Authorization: 'Bearer ' + token, 'X-Team': String(team.id) };
+  await page.addInitScript(({ token, id, me, version }) => {
+    localStorage.setItem('qc.token', token); localStorage.setItem('qc.team', String(id));
+    localStorage.setItem('qc.welcomed.' + me, '1'); localStorage.setItem('qc.launchDone.' + id, '1'); localStorage.setItem('qc.seenVersion.' + me, version);
+  }, { token, id: team.id, me: user.id, version });
+  await page.goto(base + '/t/class-12');
+  const dialog = page.getByRole('dialog', { name: 'Start a notebook from a template' });
+  await expect(dialog).toContainText('18 pages');
+  await expect(dialog).toContainText('Physics');
+  await expect(page).not.toHaveURL(/template=/);
+  await dialog.getByRole('button', { name: 'Create notebook' }).click();
+  await expect(page.getByText('Class 12 is ready')).toBeVisible({ timeout: 20000 });
+  const { notebooks } = await (await request.get(base + '/api/notebooks', { headers })).json();
+  const nb = await (await request.get(`${base}/api/notebooks/${notebooks[0].id}`, { headers })).json();
+  const byId = Object.fromEntries(nb.pages.map((p) => [p.id, p]));
+  const path = (p) => (p.parent_id ? path(byId[p.parent_id]) + ' / ' : '') + p.title;
+  const find = (t) => nb.pages.find((p) => path(p) === t);
+  expect(nb.title).toBe('Class 12');
+  expect(nb.visibility).toBe('private');
+  expect([...nb.pages.map(path)].sort()).toEqual([
+    'Physics', 'Chemistry', 'Math', 'Computers', 'English',
+    'Physics / Practicals', 'Physics / Doubts', 'Physics / Practicals / Doubts',
+    'Chemistry / Practicals', 'Chemistry / Doubts', 'Chemistry / Practicals / Doubts',
+    'Math / Practicals', 'Math / Doubts', 'Math / Practicals / Doubts',
+    'Computers / Practicals', 'Computers / Doubts', 'Computers / Practicals / Doubts',
+    'English / Doubts',
+  ].sort());
+  // Subjects stay in the template's order, and each subject's Practicals come before its Doubts
+  expect(nb.pages.filter((p) => !p.parent_id).map((p) => p.title)).toEqual(['Physics', 'Chemistry', 'Math', 'Computers', 'English']);
+  const kids = (t) => nb.pages.filter((p) => p.parent_id === find(t).id).map((p) => p.title);
+  expect(kids('Physics')).toEqual(['Practicals', 'Doubts']);
+  expect(kids('English')).toEqual(['Doubts']);
+  expect(new Set(nb.pages.map(path)).size).toBe(18);
+  const text = async (p) => JSON.stringify((await (await request.get(`${base}/api/pages/${p.id}`, { headers })).json()).content);
+  expect(await text(find('English'))).toContain('25. Memories of Childhood');
+  expect(await text(find('Physics'))).toContain('14. semiconductors');
+  expect(await text(find('Physics'))).toContain('4. moving charges and magnetism');
+  expect(await text(find('Chemistry'))).toContain('2. Electrochemistry');
+  expect(await text(find('Chemistry'))).toContain('8. Aldehydes, ketones and carboxylic acids');
+  expect(await text(find('Math'))).toContain('2. Inverse Trigonometric functions');
+  expect(await text(find('Computers'))).toContain('2. Exception Handling');
+  expect(await text(find('Computers / Practicals'))).toContain('functions and exception handling present within these codes.');
+  expect(await text(find('Chemistry / Practicals'))).toContain('organic analysis');
+  expect(find('Physics').icon).toBe('📘');
+  await expect(page.getByRole('heading', { name: 'Physics' }).first()).toBeVisible();
+});
+
+test('an unknown template link says so and leaves the notebook list as it was', async ({ page, request }) => {
+  await signIn(page, request);
+  await page.goto(base + '/t/no-such-template');
+  await expect(page.getByText('That template link isn’t valid. Check the address.')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Start a notebook from a template' })).toHaveCount(0);
+});
+
+test('someone signed out opens a template link, signs in, and lands on the template', async ({ page, request }) => {
+  const email = `tpl-out-${Date.now()}@notes-test.invalid`;
+  const { token, user } = await (await request.post(base + '/api/auth/register', { data: { name: 'Kabir Shah', email, password: 'silver kite orange' } })).json();
+  const { team } = await (await request.post(base + '/api/teams', { headers: { Authorization: 'Bearer ' + token }, data: { name: 'Study group', timezone: 'Asia/Kolkata' } })).json();
+  await page.addInitScript(({ id, me, version }) => {
+    localStorage.setItem('qc.team', String(id)); localStorage.setItem('qc.welcomed.' + me, '1'); localStorage.setItem('qc.launchDone.' + id, '1'); localStorage.setItem('qc.seenVersion.' + me, version);
+  }, { id: team.id, me: user.id, version });
+  await page.goto(base + '/t/class-12');
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Password', { exact: true }).fill('silver kite orange');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Start a notebook from a template' })).toContainText('18 pages', { timeout: 15000 });
+});
