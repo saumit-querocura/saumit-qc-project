@@ -172,6 +172,11 @@ test('a template link makes a whole notebook: subjects, practicals and doubts, w
   const text = async (p) => JSON.stringify((await (await request.get(`${base}/api/pages/${p.id}`, { headers })).json()).content);
   expect(await text(find('English'))).toContain('25. Memories of Childhood');
   expect(await text(find('Physics'))).toContain('14. semiconductors');
+  expect(await text(find('Physics'))).toContain('4. moving charges and magnetism');
+  expect(await text(find('Chemistry'))).toContain('2. Electrochemistry');
+  expect(await text(find('Chemistry'))).toContain('8. Aldehydes, ketones and carboxylic acids');
+  expect(await text(find('Math'))).toContain('2. Inverse Trigonometric functions');
+  expect(await text(find('Computers'))).toContain('2. Exception Handling');
   expect(await text(find('Computers / Practicals'))).toContain('functions and exception handling present within these codes.');
   expect(await text(find('Chemistry / Practicals'))).toContain('organic analysis');
   expect(find('Physics').icon).toBe('📘');

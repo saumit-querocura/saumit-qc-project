@@ -20,7 +20,7 @@ export const NOTEBOOK_TEMPLATES = {
       {
         title: 'Physics', icon: '📘',
         content: doc(todo(
-          '1. electric charges and fields', '2. electrostatic potential and capacitance', '3. current electricity', '4. moving charges and magnitism',
+          '1. electric charges and fields', '2. electrostatic potential and capacitance', '3. current electricity', '4. moving charges and magnetism',
           '5. magnetism and matter', '6. electromagnetic induction', '7. alternating current', '8. electromagnetic waves',
           '9. ray optics and optical instruments', '10. wave optics', '11. dual nature of radiation and matter', '12. atoms', '13. nuclei', '14. semiconductors',
         )),
@@ -29,15 +29,15 @@ export const NOTEBOOK_TEMPLATES = {
       {
         title: 'Chemistry', icon: '📗',
         content: doc(todo(
-          '1. Solutions', '2. Electrichemistry', '3. Chemical Kinetics', '4. d and f block', '5. Co-ordinate compounds',
-          '6. Haloalkanes and haloarenes', '7. Alcohols, Phenols and ethers', '8. Aldeydes, ketones and carboxylic acids', '9. Amines', '10. Biomolecules',
+          '1. Solutions', '2. Electrochemistry', '3. Chemical Kinetics', '4. d and f block', '5. Coordination compounds',
+          '6. Haloalkanes and haloarenes', '7. Alcohols, Phenols and ethers', '8. Aldehydes, ketones and carboxylic acids', '9. Amines', '10. Biomolecules',
         )),
         children: [practicals(todo('Salt analysis', 'Volumetric analysis', 'organic analysis')), doubts],
       },
       {
         title: 'Math', icon: '📕',
         content: doc(todo(
-          '1. Relations and Functions', '2. Inverse Trignometric functions', '3. Matrices', '4. Determinants', '5. Continuity and Differentiability',
+          '1. Relations and Functions', '2. Inverse Trigonometric functions', '3. Matrices', '4. Determinants', '5. Continuity and Differentiability',
           '6. AOD', '7. integrals', '8. AOI', '9. Differential equations', '10. Vectors', '11. 3D', '12. LPP', '13. Probability',
         )),
         children: [practicals(), doubts],
@@ -45,7 +45,7 @@ export const NOTEBOOK_TEMPLATES = {
       {
         title: 'Computers', icon: '📙',
         content: doc(todo(
-          '1. Functions', '2. Exception Handelling', '3. Data Structures', '4. File Handling', '5. Computer networks', '6. Database management', '7. 11th revision',
+          '1. Functions', '2. Exception Handling', '3. Data Structures', '4. File Handling', '5. Computer networks', '6. Database management', '7. 11th revision',
         )),
         children: [practicals(todo('1. Stacks', '2. File Handling', '3. Databases'), callout('📌', 'blue', 'functions and exception handling present within these codes.')), doubts],
       },
