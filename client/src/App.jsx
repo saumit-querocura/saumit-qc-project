@@ -16,6 +16,7 @@ import TaskDrawer from './components/TaskDrawer.jsx';
 import FocusMode from './components/FocusMode.jsx';
 import { ShortcutsSheet } from './components/Guides.jsx';
 import { AppTour } from './components/Tour.jsx';
+import TemplateOpener from './components/TemplateOpener.jsx';
 import { VersionBanner, WhatsNew } from './components/Launch.jsx';
 import { CommandPalette, ProjectModal, QuickAdd } from './components/overlays.jsx';
 import TasksView from './views/TasksView.jsx';
@@ -322,6 +323,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
       {help && <HelpCentre onClose={() => setHelp(false)} onShortcuts={() => { setHelp(false); setShortcuts(true); }} onTour={() => { setHelp(false); window.dispatchEvent(new Event('qc:tour')); }} />}
       <WelcomeQuestions theme={theme} setTheme={setTheme} accent={accent} setAccent={setAccent} />
       <AppTour />
+      <TemplateOpener />
       <GuideHost />
       <WhatsNew />
       <TabBar onNewTask={() => openQuickAdd(scopePreset(route, me))} onNewEvent={() => openEvent()} />

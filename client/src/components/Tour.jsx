@@ -1,4 +1,5 @@
 // A guided tour of the whole app: it moves through the real pages and spotlights the actual buttons.
+import { pendingTemplate } from './pendingTemplate.js';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '../store.jsx';
@@ -31,10 +32,11 @@ export function AppTour() {
   const store = useStore();
   const { me, team, isAdmin, canManage, teams, setRoute, setOpenTaskId, loaded, callsOn } = store;
   const key = `qc.welcomed.${me.id}`;
-  const [i, setI] = useState(() => { try { return localStorage.getItem(key) || welcomePending(me) ? -1 : 0; } catch { return -1; } });
+  const [i, setI] = useState(() => { try { return localStorage.getItem(key) || welcomePending(me) || pendingTemplate() ? -1 : 0; } catch { return -1; } });
   // New here: the welcome questions come first, then the tour starts
   useEffect(() => {
-    const go = () => { try { if (!localStorage.getItem(key)) setI(0); } catch { /* ignore */ } };
+    // (someone who came through a notebook template link goes to their template instead)
+    const go = () => { try { if (!localStorage.getItem(key) && !pendingTemplate()) setI(0); } catch { /* ignore */ } };
     window.addEventListener('agram:welcome-done', go);
     return () => window.removeEventListener('agram:welcome-done', go);
   }, [key]);
