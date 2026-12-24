@@ -128,8 +128,10 @@ test('the home page heading says what Agram is, and phones get smaller screensho
   const h1 = home.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)[1].replace(/<[^>]*>/g, ' ');
   assert.match(h1, /Task management, team chat and notes/);
   assert.equal(home.match(/<h1[\s>]/g).length, 1);
-  assert.match(home, /<img id="hero-img"[^>]*srcset="\/site\/img\/board-800\.webp\?v=2180 800w, \/site\/img\/board\.webp\?v=2180 1600w"/);
-  assert.match(home, /<link rel="preload"[^>]*imagesrcset="\/site\/img\/board-800\.webp/);
+  // The picture at the top comes in two sizes, and the early download asks for exactly the same files
+  const set = home.match(/<img[^>]*srcset="([^"]+)"[^>]*id="hero-img"/)[1];
+  assert.match(set, /^\/site\/img\/thread-hero-800\.webp\?v=\d+ 800w, \/site\/img\/thread-hero\.webp\?v=\d+ 1300w$/);
+  assert.equal(home.match(/<link rel="preload"[^>]*imagesrcset="([^"]+)"/)[1], set);
   for (const m of home.matchAll(/srcset="\/site\/img\/([a-z-]+)\.webp/g)) assert.ok(fs.existsSync(path.join(publicDir, 'site/img', `${m[1]}.webp`)), m[1]);
   assert.match(read('solutions/team-chat-app.html'), /srcset="\/site\/img\/chat-800\.webp\?v=2180 800w/);
   const graph = JSON.parse(home.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph'];
