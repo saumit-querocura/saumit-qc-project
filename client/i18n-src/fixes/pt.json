@@ -2693,7 +2693,9 @@
   "Start a notebook from a template": "Começar um caderno a partir de um modelo",
   "You get your own copy: change anything, and nobody else sees it unless you share it.": "Você recebe sua própria cópia: mude o que quiser, e ninguém mais vê a menos que você compartilhe.",
   "Notebook name": "Nome do caderno",
-  "pages": "páginas"
+  "pages": "páginas",
+  "No account uses this email yet. Create an account, or check the email for a typo.": "Ainda não há conta com este e-mail. Crie uma conta ou veja se o e-mail tem algum erro.",
+  "No account yet? Continuing with Google creates one.": "Ainda não tem conta? Ao continuar com o Google, uma é criada."
  },
  "templates": {
   ", last {0}": ", última {0}",

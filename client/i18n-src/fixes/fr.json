@@ -2036,7 +2036,9 @@
   "Start a notebook from a template": "Créer un carnet à partir d’un modèle",
   "You get your own copy: change anything, and nobody else sees it unless you share it.": "Vous obtenez votre propre copie : modifiez tout, personne d’autre ne la voit sauf si vous la partagez.",
   "Notebook name": "Nom du carnet",
-  "pages": "pages"
+  "pages": "pages",
+  "No account uses this email yet. Create an account, or check the email for a typo.": "Aucun compte n’utilise encore cet e-mail. Créez un compte ou vérifiez que l’e-mail ne contient pas d’erreur.",
+  "No account yet? Continuing with Google creates one.": "Pas encore de compte ? Continuer avec Google en crée un."
  },
  "templates": {
   ", last {0}": ", dernière exécution {0}",

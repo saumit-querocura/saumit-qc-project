@@ -47,6 +47,9 @@ globalThis.fetch = (url, options) => {
     assert.ok(result.token);
     assert.equal((await fetch(`${base}/api/auth/google/complete`, { method: 'POST', headers: { cookie: ticket } })).status, 401);
     assert.equal((await fetch(`${base}/api/auth/google/start`, { redirect: 'manual' })).status, 302);
+    // An old team invite never stops someone from signing in; signing up with one says so
+    assert.equal((await fetch(`${base}/api/auth/google/start?invite=DEADBEEF&from=login`, { redirect: 'manual' })).status, 302);
+    assert.equal((await fetch(`${base}/api/auth/google/start?invite=DEADBEEF`, { redirect: 'manual' })).status, 403);
   } finally {
     server.kill('SIGTERM');
     await new Promise(r => server.once('exit', r));

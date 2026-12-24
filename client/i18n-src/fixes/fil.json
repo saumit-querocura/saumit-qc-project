@@ -2558,7 +2558,9 @@
   "Start a notebook from a template": "Magsimula ng notebook mula sa template",
   "You get your own copy: change anything, and nobody else sees it unless you share it.": "Makakakuha ka ng sarili mong kopya: baguhin ang kahit ano, at walang ibang makakakita maliban kung ibabahagi mo.",
   "Notebook name": "Pangalan ng notebook",
-  "pages": "page"
+  "pages": "page",
+  "No account uses this email yet. Create an account, or check the email for a typo.": "Wala pang account na gumagamit ng email na ito. Gumawa ng account, o tingnan kung may mali sa email.",
+  "No account yet? Continuing with Google creates one.": "Wala ka pang account? Gagawa ng isa ang pagpapatuloy gamit ang Google."
  },
  "templates": {
   ", last {0}": ", huli {0}",

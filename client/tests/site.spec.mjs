@@ -9,8 +9,9 @@ for (const colorScheme of ['light', 'dark']) {
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
       await page.goto(url);
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Bring everything.*into focus/s);
-      await expect(page.locator('.day-step')).toHaveCount(3);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Task management, team chat and notes.*Don’t lose the thread/s);
+      // One task, told step by step, with no clock on it
+      await expect(page.locator('.when b')).toHaveText(['Tasks', 'Chat', 'Notebooks', '22 languages', 'Your AI', 'Done']);
       const plans = page.locator('#pricing');
       await expect(plans.getByRole('list', { name: 'Personal plans' }).getByRole('link')).toHaveCount(3);
       await expect(plans.getByRole('list', { name: 'Workspace plans' }).getByRole('link')).toHaveCount(4);
@@ -27,8 +28,11 @@ for (const colorScheme of ['light', 'dark']) {
       await expect(page.locator('a[href*="mac.html"]')).toHaveCount(0);
       await expect(downloads.getByRole('link', { name: /Windows/ })).toBeVisible();
       await expect(downloads.getByRole('link', { name: /Android/ })).toHaveAttribute('href', '/android.html');
-      await page.getByRole("tab", { name: /Get a decision/ }).click();
-      await page.getByRole('link', { name: 'Messages and calls', exact: true }).click();
+      await expect(downloads.getByRole('link', { name: /Browser/ })).toHaveAttribute('href', '/app');
+      // With "reduce motion" the yarn is already sewn: nothing left to draw, and no needle
+      expect(await page.locator('.yarn mask path').evaluateAll(all => all.length > 9 && all.every(p => +p.getAttribute('stroke-dashoffset') === 0))).toBe(true);
+      await expect(page.locator('.needle')).toHaveCount(0);
+      await page.getByRole('tab', { name: 'Messages', exact: true }).click();
       await expect(page.getByRole('tabpanel', { name: 'Messages' })).toBeVisible();
       await page.getByRole('tab', { name: 'Messages' }).focus();
       await page.keyboard.press('ArrowRight');
@@ -57,8 +61,10 @@ test('without JavaScript, content and navigation remain available', async ({ bro
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   await expect(page.locator('#p-chat')).toBeVisible();
   await expect(page.locator('#p-notes')).toBeVisible();
-  await expect(page.locator("[data-chapter-panel]:visible")).toHaveCount(3);
-  await expect(page.locator(".chapter-tabs")).toBeHidden();
+  // Demos that need JavaScript stay away; what they would show is written out
+  for (const part of ['[data-try]', '[data-rewind]', '[data-langs]', '[data-fx]', '[data-make]']) await expect(page.locator(part)).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Send Priya the poster' })).toBeVisible();
+  await expect(page.locator('[data-nbody]')).toContainText('happy mango');
   await page.close();
 });
 
@@ -141,24 +147,57 @@ for (const colorScheme of ['light', 'dark']) {
   });
 }
 
-test('day walkthrough supports deep links, keyboard, and full-size previews', async ({ page }) => {
-  await page.goto(url + '#story-discuss');
-  const tour = page.getByRole('tablist', { name: 'A day in Agram' });
-  const discuss = tour.getByRole('tab', { name: /Get a decision/ });
-  await expect(discuss).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tabpanel', {name: /Get a decision/})).toBeVisible();
-  await discuss.focus();
+test('typing a task finds the person, the day and how much it matters', async ({ page }) => {
+  await page.goto(url);
+  const card = page.locator('[data-card]'), box = page.getByLabel('Type a task, any way you like');
+  await box.fill('urgent: call Meera about the hall by friday @kabir');
+  await expect(card.getByRole('heading')).toHaveText('Call Meera about the hall');
+  await expect(card.locator('[data-prio]')).toHaveText('Urgent');
+  await expect(card.locator('[data-due]')).toHaveText('Friday');
+  await expect(card.locator('[data-who]')).toHaveText('Kabir');
+  await box.fill('<b>Hi</b>');
+  await expect(card.getByRole('heading')).toHaveText('<b>Hi</b>');
+  await expect(card.locator('[data-who]')).toHaveText('Nobody');
+  await page.getByRole('button', { name: 'Book the hall tomorrow @Meera' }).click();
+  await expect(card.locator('[data-due]')).toHaveText('Tomorrow');
+});
+
+test('a message becomes a task, a page goes back in time, and a task changes language', async ({ page }) => {
+  await page.goto(url);
+  await page.getByRole('button', { name: 'Make it a task' }).click();
+  await expect(page.locator('[data-made]')).toBeVisible();
+  for (const name of ['Confetti', 'Fireworks', 'Hearts', 'Rangoli']) await page.getByRole('button', { name }).click();
+  const back = page.getByRole('slider');
+  await back.focus();
+  await page.keyboard.press('Home');
+  await expect(page.locator('[data-nmeta]')).toContainText('Version 1');
+  await expect(back).toHaveAttribute('aria-valuetext', /Version 1/);
   await page.keyboard.press('End');
-  const handoff = tour.getByRole('tab', { name: /Pass it on/ });
-  await expect(handoff).toBeFocused();
-  await expect(page.locator('[data-chapter-panel]:visible')).toHaveCount(1);
-  const notes = page.getByRole('tabpanel', {name:/Pass it on/});
-  await expect(notes.getByRole('link', { name: 'Open full preview: Shared notebooks' })).toHaveAttribute('href', /notebook\.webp/);
-  await notes.getByRole('link', {name:'Shared notebooks', exact:true}).click();
-  await expect(page.getByRole('tab', {name:'Notebooks', exact:true})).toBeFocused();
-  await expect(page).toHaveURL(/#p-notes$/);
-  await page.evaluate(() => {location.hash = 'story-plan';});
-  await expect(tour.getByRole('tab', { name: /Pick a priority/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-nbody]')).toContainText('happy mango');
+  await page.getByRole('button', { name: 'Español' }).click();
+  await expect(page.locator('[data-l0]')).toHaveAttribute('lang', 'es');
+  await expect(page.getByRole('button', { name: 'Español' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('all five Follings are here, and each says something when tapped', async ({ page }) => {
+  await page.goto(url);
+  const follings = page.locator('#follings');
+  for (const name of ['Veylo', 'Mimri', 'Pelliko', 'Brackit', 'Zivelle']) {
+    await follings.getByRole('button', { name }).click();
+    await expect(follings.locator('.says:not(:empty)')).toHaveCount(1);
+  }
+  await expect(follings.getByText('Brackit says that’s called falling')).toBeVisible();
+});
+
+test('the yarn is sewn as the page is read, and catches up at the end', async ({ page }) => {
+  await page.goto(url);
+  const sewn = () => page.locator('.yarn mask path').evaluateAll(all => all.filter(p => +p.getAttribute('stroke-dashoffset') < 1).length);
+  const all = await page.locator('.yarn mask path').count();
+  expect(await sewn()).toBeLessThan(2);
+  await page.locator('#languages').scrollIntoViewIfNeeded();
+  await expect(page.locator('.needle.on')).toHaveCount(1);
+  await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+  await expect.poll(sewn, { timeout: 15000 }).toBe(all);
 });
 
 test('pricing distinguishes available tiers from unreleased features and matches the app catalog', async ({ page }) => {

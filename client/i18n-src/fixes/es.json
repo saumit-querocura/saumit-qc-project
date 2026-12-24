@@ -2391,7 +2391,9 @@
   "Start a notebook from a template": "Empezar un cuaderno desde una plantilla",
   "You get your own copy: change anything, and nobody else sees it unless you share it.": "Recibes tu propia copia: cambia lo que quieras, y nadie más la ve salvo que la compartas.",
   "Notebook name": "Nombre del cuaderno",
-  "pages": "páginas"
+  "pages": "páginas",
+  "No account uses this email yet. Create an account, or check the email for a typo.": "Aún no hay ninguna cuenta con este correo. Crea una cuenta o revisa si el correo tiene algún error.",
+  "No account yet? Continuing with Google creates one.": "¿Aún no tienes cuenta? Al continuar con Google se crea una."
  },
  "templates": {
   ", last {0}": ", la última {0}",

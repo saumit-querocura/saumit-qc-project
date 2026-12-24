@@ -2589,7 +2589,9 @@
   "Start a notebook from a template": "Mulai buku catatan dari template",
   "You get your own copy: change anything, and nobody else sees it unless you share it.": "Anda mendapat salinan sendiri: ubah apa saja, dan tidak ada orang lain yang melihatnya kecuali Anda membagikannya.",
   "Notebook name": "Nama buku catatan",
-  "pages": "halaman"
+  "pages": "halaman",
+  "No account uses this email yet. Create an account, or check the email for a typo.": "Belum ada akun dengan email ini. Buat akun, atau periksa apakah emailnya salah ketik.",
+  "No account yet? Continuing with Google creates one.": "Belum punya akun? Melanjutkan dengan Google akan membuatnya."
  },
  "templates": {
   ", last {0}": ", terakhir {0}",

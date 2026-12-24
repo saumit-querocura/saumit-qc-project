@@ -1307,7 +1307,9 @@
   "Typing help works on this device and never sends what you type anywhere. Word lists come from Google’s Dakshina dataset and Hermit Dave’s FrequencyWords (CC BY-SA 4.0).": "தட்டச்சு உதவி இந்தச் சாதனத்திலேயே இயங்குகிறது, நீங்கள் எழுதுவதை எங்கும் அனுப்புவதில்லை. சொல் பட்டியல்கள் Google-இன் Dakshina தரவுத்தொகுப்பு மற்றும் Hermit Dave-இன் FrequencyWords (CC BY-SA 4.0) இலிருந்து எடுக்கப்பட்டவை.",
   "Typing & keyboard": "தட்டச்சு & விசைப்பலகை",
   "Keyboard language, typing in English letters and word suggestions.": "விசைப்பலகை மொழி, ஆங்கில எழுத்துகளில் தட்டச்சு மற்றும் சொல் பரிந்துரைகள்.",
-  "Typing in other languages": "பிற மொழிகளில் தட்டச்சு"
+  "Typing in other languages": "பிற மொழிகளில் தட்டச்சு",
+  "No account uses this email yet. Create an account, or check the email for a typo.": "இந்த மின்னஞ்சலில் இன்னும் கணக்கு இல்லை. புதிய கணக்கை உருவாக்குங்கள், அல்லது மின்னஞ்சலில் பிழை உள்ளதா எனப் பாருங்கள்.",
+  "No account yet? Continuing with Google creates one.": "இன்னும் கணக்கு இல்லையா? Google மூலம் தொடர்ந்தால் ஒன்று உருவாகும்."
  },
  "templates": {
   ", last {0}": ", கடைசியாக {0}",

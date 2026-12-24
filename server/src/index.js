@@ -298,7 +298,8 @@ const googleRedirect = () => `${process.env.QC_PUBLIC_URL.replace(/\/+$/, '')}/a
 app.get('/api/auth/google/start', rateLimit, (req, res) => {
   if (!googleReady()) return bad(res, 'Google sign-in is not configured', 503);
   const inviteCode = parseGoogleInvite(req.query.invite);
-  if (req.query.invite && !findTeamByCode(inviteCode)) return bad(res, 'That team invite code is not valid', 403);
+  // From the sign-in form an old invite must not stop someone from signing in
+  if (req.query.invite && req.query.from !== 'login' && !findTeamByCode(inviteCode)) return bad(res, 'That team invite code is not valid', 403);
   const state = crypto.randomBytes(32).toString('base64url');
   googlePending.set(state, { at: Date.now(), inviteCode, via: cleanVia(req.query.via) });
   for (const [key, value] of googlePending) if (Date.now() - value.at > 600000) googlePending.delete(key);
@@ -403,10 +404,25 @@ app.post('/api/auth/reset', rateLimit, async (req, res) => {
   res.json({ token: signToken(r.account, req), user: publicUser(r.account), teams: teamList(r.account.id) });
 });
 
+// Someone new who tries to sign in is taken to sign-up. The number of these answers per visitor address is limited,
+// so nobody can check a long list of emails for accounts; past the limit the answer is the usual "wrong" one.
+const unknownEmails = new Map();
+function mayTellUnknownEmail(req, email) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim())) return false;
+  const ip = clientIp(req), t = Date.now(), hour = 3600e3;
+  if (unknownEmails.size > 5000) for (const [k, v] of unknownEmails) if (!v.some((x) => t - x < hour)) unknownEmails.delete(k);
+  const list = (unknownEmails.get(ip) || []).filter((x) => t - x < hour);
+  if (list.length >= Number(process.env.QC_UNKNOWN_EMAILS_PER_HOUR || 20)) return false;
+  list.push(t);
+  unknownEmails.set(ip, list);
+  return true;
+}
+
 app.post('/api/auth/login', rateLimit, async (req, res) => {
   const { email, password } = req.body || {};
   const account = accounts.prepare('SELECT * FROM users WHERE email = ?').get(String(email || '').trim());
   const ok = await verifyPassword(password, account?.password_hash || DUMMY_HASH);
+  if (!account && mayTellUnknownEmail(req, email)) return res.status(404).json({ error: 'No account uses this email yet. Create an account, or check the email for a typo.', reason: 'no_account' });
   if (!account || !ok) return bad(res, 'Wrong email or password', 401);
   if (twoFactorOn(account)) return res.json(await secondStep(account));
   res.json(finishSignIn(account, req));
