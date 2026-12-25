@@ -164,7 +164,7 @@ app.get('/api/health', (req, res) => {
   // Older desktop apps on the office network look for one team here; report the only team when a server has just one.
   // Never to the public internet: a stranger opening the website must not learn the team's name.
   const only = teams === 1 && !publicAddress(req) ? accounts.prepare('SELECT * FROM teams LIMIT 1').get() : null;
-  res.json({ ok: true, app: 'x-factor', version: VERSION, multi_team: true, cloud: CLOUD, password_reset: resetAvailable(), google_sign_in: googleReady(), teams, early_access_plan_selection: planSelectionEnabled(),
+  res.json({ ok: true, app: 'x-factor', version: VERSION, multi_team: true, cloud: CLOUD, password_reset: resetAvailable(), google_sign_in: googleReady(), google_app_sign_in: googleReady(), teams, early_access_plan_selection: planSelectionEnabled(),
     ...(process.env.QC_DEBUG_STATS === '1' ? { open_teams: openTeamCount(), rss_mb: Math.round(process.memoryUsage().rss / 1e6) } : {}), team: only?.name || null, team_id: only?.uid || null, needs_setup: false });
 });
 
@@ -295,6 +295,11 @@ const googlePending = new Map();
 const googleCookie = (name, value, age) => `${name}=${value}; Path=/api/auth/google; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
 const googleValue = (req, name) => (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith(name + '='))?.slice(name.length + 1);
 const googleRedirect = () => `${process.env.QC_PUBLIC_URL.replace(/\/+$/, '')}/api/auth/google/callback`;
+const googleAuthUrl = (state) => `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: process.env.QC_GOOGLE_CLIENT_ID, redirect_uri: googleRedirect(), response_type: 'code', scope: 'openid email profile', state, prompt: 'select_account' })}`;
+const sweep = (map, ttl) => {
+  for (const [key, value] of map) if (Date.now() - value.at > ttl) map.delete(key);
+  if (map.size > 5000) map.delete(map.keys().next().value);
+};
 app.get('/api/auth/google/start', rateLimit, (req, res) => {
   if (!googleReady()) return bad(res, 'Google sign-in is not configured', 503);
   const inviteCode = parseGoogleInvite(req.query.invite);
@@ -302,20 +307,69 @@ app.get('/api/auth/google/start', rateLimit, (req, res) => {
   if (req.query.invite && req.query.from !== 'login' && !findTeamByCode(inviteCode)) return bad(res, 'That team invite code is not valid', 403);
   const state = crypto.randomBytes(32).toString('base64url');
   googlePending.set(state, { at: Date.now(), inviteCode, via: cleanVia(req.query.via) });
-  for (const [key, value] of googlePending) if (Date.now() - value.at > 600000) googlePending.delete(key);
-  if (googlePending.size > 5000) googlePending.delete(googlePending.keys().next().value);
+  sweep(googlePending, 600000);
   res.setHeader('Set-Cookie', googleCookie('agram_google_state', state, 600));
-  const q = new URLSearchParams({ client_id: process.env.QC_GOOGLE_CLIENT_ID, redirect_uri: googleRedirect(), response_type: 'code', scope: 'openid email profile', state, prompt: 'select_account' });
-  res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${q}`);
+  res.redirect(googleAuthUrl(state));
 });
+// The Android and Windows apps can't show Google's page themselves, so it opens in the person's browser. The browser
+// then shows a six-digit code to type into the app. Signing in needs both the code and the secret only that app holds,
+// so a sign-in link sent by someone else gives its sender nothing.
+const googleHandoffs = new Map();
+app.post('/api/auth/google/app/start', rateLimit, (req, res) => {
+  if (!googleReady()) return bad(res, 'Google sign-in is not configured', 503);
+  const inviteCode = parseGoogleInvite(req.body?.invite);
+  if (req.body?.invite && req.body?.from !== 'login' && !findTeamByCode(inviteCode)) return bad(res, 'That team invite code is not valid', 403);
+  sweep(googlePending, 600000);
+  sweep(googleHandoffs, 900000);
+  const state = crypto.randomBytes(32).toString('base64url');
+  const handoff = crypto.randomBytes(32).toString('base64url');
+  googlePending.set(state, { at: Date.now(), inviteCode, handoff });
+  googleHandoffs.set(handoff, { at: Date.now(), inviteCode, tries: 0 });
+  res.json({ url: googleAuthUrl(state), handoff });
+});
+app.post('/api/auth/google/app/complete', rateLimit, (req, res) => {
+  const key = String(req.body?.handoff || '');
+  const waiting = googleHandoffs.get(key);
+  if (!waiting || Date.now() - waiting.at > 900000) { googleHandoffs.delete(key); return bad(res, 'Google sign-in expired. Please try again.', 410); }
+  if (!waiting.accountId) return bad(res, 'Finish signing in with Google in your browser first. It then shows a 6-digit code.', 409);
+  const typed = Buffer.from(String(req.body?.code || '').replace(/\D/g, ''));
+  const wanted = Buffer.from(waiting.code);
+  if (typed.length !== wanted.length || !crypto.timingSafeEqual(typed, wanted)) {
+    if (++waiting.tries >= 5) { googleHandoffs.delete(key); return bad(res, 'Too many wrong codes. Please start again with Google.', 410); }
+    return bad(res, "That code isn't right. Check the page in your browser and try again.", 401);
+  }
+  googleHandoffs.delete(key);
+  const account = accounts.prepare('SELECT * FROM users WHERE id = ?').get(waiting.accountId);
+  if (!account) return bad(res, 'Account not found', 401);
+  // The team invite is used only now, once the person has shown that this app is theirs
+  const invite = waiting.inviteCode ? findTeamByCode(waiting.inviteCode) : null;
+  if (invite) addMember(invite.id, account);
+  const joined = invite?.id ?? null;
+  if (twoFactorOn(account)) return secondStep(account).then(out => res.json({ ...out, joined }));
+  res.json({ ...finishSignIn(account, req), joined });
+});
+/** The page the browser ends on after Google, for someone signing in to an installed app. */
+function googleAppPage(res, { code, email, error }) {
+  const safe = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.status(error ? 400 : 200).type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${error ? 'Google sign-in' : 'Your Agram code'}</title><style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:#0b0a0f;background-image:radial-gradient(560px 420px at 0 0,#7a1c1e,transparent 70%),radial-gradient(560px 420px at 100% 100%,#1a5c3c,transparent 70%);color:#fbf3e6;font:500 17px/1.5 system-ui,sans-serif}
+main{max-width:400px;text-align:center;background:#17131f;border:1px solid #3a3342;border-radius:20px;padding:34px 28px}h1{font-size:25px;line-height:1.2;margin:14px 0 10px}p{margin:0 0 14px;color:#d9cfc0}.code{font:700 42px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.14em;margin:20px 0;color:#ffd23f;user-select:all}small{color:#b9ae9f}
+</style></head><body><main><img src="/logo.png" alt="" width="48" height="48">${error
+    ? `<h1>Google sign-in didn't finish</h1><p>${safe(error)}</p><p>Go back to the Agram app and try again.</p>`
+    : `<h1>Type this code in the Agram app</h1><div class="code">${code.slice(0, 3)} ${code.slice(3)}</div><p>Signing in as <b>${safe(email)}</b>. Go back to Agram and enter the code there. It works once, for a few minutes.</p><small>Didn't open Agram yourself? Close this page and don't share the code with anyone.</small>`}</main></body></html>`);
+}
 function parseGoogleInvite(value) { return String(value || '').trim().toUpperCase().replace(/[^0-9A-F]/g, ''); }
 app.get('/api/auth/google/callback', async (req, res) => {
   const state = String(req.query.state || '');
   const pending = googlePending.get(state);
   googlePending.delete(state);
   res.setHeader('Set-Cookie', googleCookie('agram_google_state', '', 0));
-  const fail = (message) => res.redirect(`/app?google_error=${encodeURIComponent(message)}`);
-  if (!googleReady() || !pending || Date.now() - pending.at > 600000 || state !== googleValue(req, 'agram_google_state') || !req.query.code) return fail('Google sign-in expired. Please try again.');
+  const forApp = pending?.handoff;
+  const fail = (message) => (forApp ? googleAppPage(res, { error: message }) : res.redirect(`/app?google_error=${encodeURIComponent(message)}`));
+  // An installed app starts in one place and finishes in the browser, so there is no cookie to compare: its code takes that role
+  if (!googleReady() || !pending || pending.accountId || Date.now() - pending.at > 600000 || (!forApp && state !== googleValue(req, 'agram_google_state')) || !req.query.code) return fail('Google sign-in expired. Please try again.');
   try {
     const tokenResponse = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code: String(req.query.code), client_id: process.env.QC_GOOGLE_CLIENT_ID, client_secret: process.env.QC_GOOGLE_CLIENT_SECRET, redirect_uri: googleRedirect(), grant_type: 'authorization_code' }), signal: AbortSignal.timeout(10000) });
     if (!tokenResponse.ok) return fail('Google sign-in could not be completed. Please try again.');
@@ -334,6 +388,13 @@ app.get('/api/auth/google/callback', async (req, res) => {
       accounts.prepare('INSERT INTO google_identities (google_sub, user_id) VALUES (?, ?)').run(profile.sub, Number(info.lastInsertRowid));
       account = accounts.prepare('SELECT * FROM users WHERE id = ?').get(Number(info.lastInsertRowid));
       try { productStats.recordSignup(pending.inviteCode ? 'invite' : pending.via || 'app:google'); } catch (e) { console.error('Sign-up source not counted:', e.message); }
+    }
+    if (forApp) {
+      const waiting = googleHandoffs.get(forApp);
+      if (!waiting) return fail('Google sign-in expired. Please try again.');
+      const code = String(crypto.randomInt(1000000)).padStart(6, '0');
+      Object.assign(waiting, { at: Date.now(), accountId: account.id, code });
+      return googleAppPage(res, { code, email: account.email });
     }
     let joined = null;
     if (pending.inviteCode) {

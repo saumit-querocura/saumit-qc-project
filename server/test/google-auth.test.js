@@ -50,6 +50,45 @@ globalThis.fetch = (url, options) => {
     // An old team invite never stops someone from signing in; signing up with one says so
     assert.equal((await fetch(`${base}/api/auth/google/start?invite=DEADBEEF&from=login`, { redirect: 'manual' })).status, 302);
     assert.equal((await fetch(`${base}/api/auth/google/start?invite=DEADBEEF`, { redirect: 'manual' })).status, 403);
+
+    // The Android and Windows apps: Google opens in the browser, which shows a code to type into the app
+    const post = async (route, body) => {
+      const r = await fetch(`${base}/api/auth/google/app/${route}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      return { status: r.status, body: await r.json() };
+    };
+    const inBrowser = async (url) => {
+      const r = await fetch(`${base}/api/auth/google/callback?state=${new URL(url).searchParams.get('state')}&code=good`, { redirect: 'manual' });
+      const html = await r.text();
+      return { status: r.status, headers: r.headers, html, code: html.match(/class="code">(\d{3} \d{3})</)?.[1] };
+    };
+    assert.equal((await post('start', { invite: 'DEADBEEF' })).status, 403);
+    assert.equal((await post('start', { invite: 'DEADBEEF', from: 'login' })).status, 200);
+    const app = (await post('start', {})).body;
+    assert.match(app.url, /^https:\/\/accounts\.google\.com\//);
+    assert.ok(!app.url.includes(app.handoff), 'the app secret never reaches the browser');
+    assert.equal((await post('complete', { handoff: app.handoff, code: '000000' })).status, 409);
+    const page = await inBrowser(app.url);
+    assert.equal(page.status, 200, log);
+    assert.equal(page.headers.get('cache-control'), 'no-store');
+    assert.ok(page.code && !page.html.includes(app.handoff));
+    assert.equal(page.headers.get('set-cookie').includes('agram_google_ticket'), false);
+    // The code alone, or with another app's secret, opens nothing
+    assert.equal((await post('complete', { code: page.code })).status, 410);
+    const other = (await post('start', {})).body;
+    assert.equal((await post('complete', { handoff: other.handoff, code: page.code })).status, 409);
+    const signedIn = await post('complete', { handoff: app.handoff, code: page.code });
+    assert.equal(signedIn.status, 200, log);
+    assert.equal(signedIn.body.user.email, 'google@example.test');
+    assert.ok(signedIn.body.token);
+    assert.equal((await post('complete', { handoff: app.handoff, code: page.code })).status, 410, 'works once');
+    assert.equal((await inBrowser(app.url)).code, undefined, 'the Google link works once');
+    // Five wrong codes end the attempt, even if the right one follows
+    const guessed = await inBrowser(other.url);
+    const wrongCode = guessed.code === '111 111' ? '222222' : '111111';
+    const answers = [];
+    for (let i = 0; i < 5; i++) answers.push((await post('complete', { handoff: other.handoff, code: wrongCode })).status);
+    assert.deepEqual(answers, [401, 401, 401, 401, 410]);
+    assert.equal((await post('complete', { handoff: other.handoff, code: guessed.code })).status, 410);
   } finally {
     server.kill('SIGTERM');
     await new Promise(r => server.once('exit', r));

@@ -718,6 +718,8 @@ function PasswordField({ label = 'Password', value, onChange, autoComplete, minL
   );
 }
 
+const googleMark = <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M21.35 12.22c0-.7-.06-1.36-.18-2H12v3.79h5.24a4.48 4.48 0 0 1-1.95 2.94v2.44h3.15c1.84-1.69 2.91-4.18 2.91-7.17Z"/><path fill="#34A853" d="M12 21.75c2.63 0 4.83-.87 6.44-2.36l-3.15-2.44c-.87.59-1.98.94-3.29.94-2.53 0-4.68-1.71-5.45-4.01H3.3v2.52a9.75 9.75 0 0 0 8.7 5.35Z"/><path fill="#FBBC05" d="M6.55 13.88a5.86 5.86 0 0 1 0-3.76V7.6H3.3a9.75 9.75 0 0 0 0 8.8l3.25-2.52Z"/><path fill="#EA4335" d="M12 6.11c1.43 0 2.7.49 3.72 1.46l2.79-2.79A9.3 9.3 0 0 0 12 2.25 9.75 9.75 0 0 0 3.3 7.6l3.25 2.52C7.32 7.82 9.47 6.11 12 6.11Z"/></svg>;
+
 export function Login() {
   const { signedIn } = useStore();
   const urlInvite = inviteFromUrl();
@@ -747,6 +749,29 @@ export function Login() {
   const [busy, setBusy] = useState(false);
   const [conn, setConn] = useState({ state: 'checking' });
   const googleCompleteStarted = useRef(false);
+  // Google in the Android and Windows apps: it opens in the browser, which then shows a code to type here.
+  // Kept for a few minutes, because a phone may close the app while the browser is in front.
+  const installedApp = !!desktop || isNativeAndroid();
+  const [googleApp, setGoogleApp] = useState(() => {
+    if (!installedApp || resetToken) return null;
+    try { const g = JSON.parse(localStorage.getItem('qc.google-app')); return g?.handoff && Date.now() - g.at < 600000 ? g : null; } catch { return null; }
+  });
+  const keepGoogleApp = (g) => {
+    setGoogleApp(g);
+    try { if (g) localStorage.setItem('qc.google-app', JSON.stringify(g)); else localStorage.removeItem('qc.google-app'); } catch { /* ignore */ }
+  };
+  useEffect(() => { if (googleApp) setMode('google'); }, []);
+  const startGoogleApp = async (from) => {
+    setErr('');
+    setBusy(true);
+    try {
+      const r = await api('/auth/google/app/start', { method: 'POST', body: { invite: parseInviteCode(f.invite_code) || undefined, from } });
+      keepGoogleApp({ handoff: r.handoff, at: Date.now(), from });
+      setF((x) => ({ ...x, code: '' }));
+      setMode('google');
+      if (desktop) window.open(r.url, '_blank'); else window.location.href = r.url; // both apps hand outside addresses to the browser
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
 
   useEffect(() => {
     const q = new URLSearchParams(location.search);
@@ -781,6 +806,17 @@ export function Login() {
         signedIn(r.token, r.teams);
         return;
       }
+      if (mode === 'google') {
+        let g;
+        try { g = await api('/auth/google/app/complete', { method: 'POST', body: { handoff: googleApp?.handoff, code: f.code } }); } catch (e3) {
+          if (e3.status === 410) { keepGoogleApp(null); setMode(googleApp?.from || 'login'); }
+          throw e3;
+        }
+        keepGoogleApp(null);
+        if (g.two_factor) { setTicket(g); setF((x) => ({ ...x, code: '' })); setMode('code'); return; }
+        signedIn(g.token, g.teams, g.joined);
+        return;
+      }
       let r;
       if (mode === 'code') {
         r = await api('/auth/2fa', { method: 'POST', body: { ticket: ticket.ticket, code: f.code } });
@@ -811,7 +847,7 @@ export function Login() {
   };
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const health = conn.health;
-  const googleReady = (mode === 'login' || mode === 'register') && health?.google_sign_in && !desktop && !isNativeAndroid();
+  const googleReady = (mode === 'login' || mode === 'register') && health?.google_sign_in && (!installedApp || health?.google_app_sign_in);
 
   let body;
   if (conn.state === 'checking') {
@@ -846,6 +882,16 @@ export function Login() {
           {ticket?.email_hint && <button type="button" className="link-btn" style={{ justifySelf: 'center' }} onClick={async () => { setErr(''); try { await api('/auth/2fa/resend', { method: 'POST', body: { ticket: ticket.ticket } }); setTicket({ ...ticket, emailed: true }); setErr(''); window.dispatchEvent(new CustomEvent('qc:toast', { detail: `New code sent to ${ticket.email_hint}` })); } catch (e3) { setErr(e3.message); } }}>Send a new code</button>}
           <div className="auth-switch"><button type="button" onClick={() => { setMode('login'); setErr(''); setTicket(null); }}>Back to sign in</button></div>
         </form>
+      ) : mode === 'google' ? (
+        <form className="auth-card" onSubmit={submit}>
+          <h2>Finish in your browser</h2>
+          <p className="hint" style={{ margin: 0 }}>Choose your Google account in the browser that just opened. It then shows a 6-digit code: type it here.</p>
+          <label className="field">Code<input className="input otp-input" required inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={f.code || ''} onChange={set('code')} placeholder="123 456" /></label>
+          {err && <div className="error-text" role="alert">{err}</div>}
+          <button className="btn primary" style={{ justifyContent: 'center', padding: '11px' }} disabled={busy || (f.code || '').replace(/\D/g, '').length !== 6}>{busy ? 'Checking…' : 'Sign in'}</button>
+          <button type="button" className="link-btn" style={{ justifySelf: 'center' }} disabled={busy} onClick={() => startGoogleApp(googleApp?.from)}>Open Google again</button>
+          <div className="auth-switch"><button type="button" onClick={() => { const back = googleApp?.from || 'login'; keepGoogleApp(null); setErr(''); setMode(back); }}>Use email instead</button></div>
+        </form>
       ) : mode === 'forgot' || mode === 'reset' ? (
         <form className="auth-card" onSubmit={submit}>
           <h2>{mode === 'reset' ? 'Choose a new password' : 'Forgot your password?'}</h2>
@@ -868,7 +914,9 @@ export function Login() {
           {mode === 'login' ? `Sign in with your ${PRODUCT} account. One account works for every team you're in.` : invite ? 'Create your account and you\'re straight in.' : 'Free to start. After this you can create a team for your company or group, or join one.'}
         </p>
         {googleReady && <>
-          <a className="btn auth-google" href={`${getServerUrl()}/api/auth/google/start${parseInviteCode(f.invite_code) ? `?invite=${encodeURIComponent(parseInviteCode(f.invite_code))}${mode === 'login' ? '&from=login' : ''}` : via ? `?via=${encodeURIComponent(via)}` : ''}`}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M21.35 12.22c0-.7-.06-1.36-.18-2H12v3.79h5.24a4.48 4.48 0 0 1-1.95 2.94v2.44h3.15c1.84-1.69 2.91-4.18 2.91-7.17Z"/><path fill="#34A853" d="M12 21.75c2.63 0 4.83-.87 6.44-2.36l-3.15-2.44c-.87.59-1.98.94-3.29.94-2.53 0-4.68-1.71-5.45-4.01H3.3v2.52a9.75 9.75 0 0 0 8.7 5.35Z"/><path fill="#FBBC05" d="M6.55 13.88a5.86 5.86 0 0 1 0-3.76V7.6H3.3a9.75 9.75 0 0 0 0 8.8l3.25-2.52Z"/><path fill="#EA4335" d="M12 6.11c1.43 0 2.7.49 3.72 1.46l2.79-2.79A9.3 9.3 0 0 0 12 2.25 9.75 9.75 0 0 0 3.3 7.6l3.25 2.52C7.32 7.82 9.47 6.11 12 6.11Z"/></svg><span>Continue with Google</span></a>
+          {installedApp
+            ? <button type="button" className="btn auth-google" disabled={busy} onClick={() => startGoogleApp(mode)}>{googleMark}<span>Continue with Google</span></button>
+            : <a className="btn auth-google" href={`${getServerUrl()}/api/auth/google/start${parseInviteCode(f.invite_code) ? `?invite=${encodeURIComponent(parseInviteCode(f.invite_code))}${mode === 'login' ? '&from=login' : ''}` : via ? `?via=${encodeURIComponent(via)}` : ''}`}>{googleMark}<span>Continue with Google</span></a>}
           <div className="auth-or" role="separator"><span>or with email</span></div>
         </>}
         {mode === 'register' && <label className="field">Full name<input className="input" required autoFocus={!!err} value={f.name} onChange={set('name')} autoComplete="name" /></label>}
