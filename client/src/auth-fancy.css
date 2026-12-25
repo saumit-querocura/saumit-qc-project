@@ -88,9 +88,9 @@
 .auth .auth-card .link-btn, .auth .auth-switch button, .auth .auth-card a { color: #ffc46b; }
 .auth .auth-card .link-btn:hover, .auth .auth-switch button:hover { color: #ffe1a6; }
 .auth .auth-switch { color: var(--a-muted); }
-.auth .auth-card a.auth-google { display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 52px; padding: 11px 16px; border: 2px solid #fff; border-radius: 10px; background: #fff; color: #202124; text-decoration: none; font-size: 15px; font-weight: 750; line-height: 1.3; box-shadow: 0 6px 18px rgba(0, 0, 0, .3); transition: background .2s, box-shadow .2s, transform .2s; }
-.auth .auth-card a.auth-google:hover { background: #f1f3f4; color: #202124; box-shadow: 0 9px 24px rgba(0, 0, 0, .4); transform: translateY(-1px); }
-.auth .auth-card a.auth-google:focus-visible { outline: 3px solid #ffd23f; outline-offset: 3px; }
+.auth .auth-card .auth-google { display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 52px; padding: 11px 16px; border: 2px solid #fff; border-radius: 10px; background: #fff; color: #202124; text-decoration: none; font-size: 15px; font-weight: 750; line-height: 1.3; box-shadow: 0 6px 18px rgba(0, 0, 0, .3); transition: background .2s, box-shadow .2s, transform .2s; }
+.auth .auth-card .auth-google:hover { background: #f1f3f4; color: #202124; box-shadow: 0 9px 24px rgba(0, 0, 0, .4); transform: translateY(-1px); }
+.auth .auth-card .auth-google:focus-visible { outline: 3px solid #ffd23f; outline-offset: 3px; }
 .auth-google svg { flex: none; }
 
 /* The button: sunrise, a sheen that passes on hover, and an arrow that leans forward */

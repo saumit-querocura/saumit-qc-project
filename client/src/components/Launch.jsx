@@ -16,6 +16,9 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.33.1': [
+    ['check', 'Continue with Google now works in the Android and Windows apps too. Google opens in your browser, which shows a code to type into Agram.'],
+  ],
   '2.33.0': [
     ['sparkle', 'Agram has a new look: warm paper pages, a lighter menu, clearer headings and the sunrise colours from our website, on Windows, Android and in the browser. Dark mode is redrawn to match, and teams with their own brand colours keep them.'],
     ['sun', 'Home opens on a real 3D landscape that changes with the time of day: sunrise, daylight, sunset or moonlight. The shortcuts and empty pages have matching 3D pictures.'],

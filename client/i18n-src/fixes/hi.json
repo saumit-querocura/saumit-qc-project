@@ -1996,7 +1996,12 @@
   "Notebook name": "नोटबुक का नाम",
   "pages": "पेज",
   "No account uses this email yet. Create an account, or check the email for a typo.": "इस ईमेल से अभी कोई अकाउंट नहीं है। नया अकाउंट बनाएँ, या देखें कि ईमेल में कोई ग़लती तो नहीं।",
-  "No account yet? Continuing with Google creates one.": "अभी अकाउंट नहीं है? Google से जारी रखने पर बन जाएगा।"
+  "No account yet? Continuing with Google creates one.": "अभी अकाउंट नहीं है? Google से जारी रखने पर बन जाएगा।",
+  "Finish in your browser": "अपने ब्राउज़र में पूरा करें",
+  "Choose your Google account in the browser that just opened. It then shows a 6-digit code: type it here.": "अभी खुले ब्राउज़र में अपना Google खाता चुनें। फिर वह 6 अंकों का कोड दिखाएगा: उसे यहाँ लिखें।",
+  "Open Google again": "Google फिर से खोलें",
+  "Use email instead": "इसके बजाय ईमेल का इस्तेमाल करें",
+  "Continue with Google now works in the Android and Windows apps too. Google opens in your browser, which shows a code to type into Agram.": "Google से जारी रखना अब Android और Windows ऐप में भी काम करता है। Google आपके ब्राउज़र में खुलता है, जो Agram में लिखने के लिए एक कोड दिखाता है।"
  },
  "templates": {
   ", last {0}": ", पिछली बार {0}",
