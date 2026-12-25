@@ -7,11 +7,11 @@ const TUNE = {
 };
 // Each attachment rotates around the point where it's sewn, folded, or clipped.
 const ATTACHMENTS = {
-  orbit: [56, 42, -.85, 105, 13],
-  sprig: [55, 21, -.96, 140, 14],
-  pip: [56, 65, .74, 145, 17],
-  stack: [76, 10, -.57, 180, 20],
-  comet: [52, 56, -.98, 85, 12],
+  orbit: [53, 40, -.85, 105, 13],
+  sprig: [54, 20, -.96, 140, 14],
+  pip: [57, 62, .74, 145, 17],
+  stack: [70, 13, -.57, 180, 20],
+  comet: [46, 63, -.98, 85, 12],
 };
 const EDITOR = 'textarea, input:not([type]), input:is([type=text],[type=search],[type=email],[type=url],[type=tel],[type=password],[type=number]), [contenteditable]:not([contenteditable="false"])';
 const QUIET = '[data-reduce-motion],[data-simple],[data-no-playful],[data-phone-keyboard]';

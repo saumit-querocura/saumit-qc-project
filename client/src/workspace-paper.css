@@ -1,0 +1,439 @@
+/* Agram on paper: one look for the whole app, matching the website.
+   The work sits on a warm sheet of paper that floats on a slightly darker desk; the sidebar is part of the desk.
+   One headline font (--display), one set of corners, one soft shadow. Colour is kept for meaning.
+
+   - `data-agram-look` is set when the team uses Agram's own colours: those colours are the first block.
+   - Teams with their own colours get the same shapes, type and spacing in their palette (see brand.js).
+   - Loaded after the older workspace layers, so its selectors start at `:root .app.workspace-shell`. */
+
+/* ---- 1. Colours of Agram's own look --------------------------------------------------------------------- */
+:root[data-agram-look]:not([data-contrast]) {
+  --bg: #f3eee4; --surface: #fffefb; --surface-2: #f6f1e8; --sunken: #f0eadf;
+  --line: #e9e2d5; --line-strong: #d2c7b5;
+  --text: #1c1723; --ink: #2b2433; --muted: #655c69;
+  --sheet: #fdfbf6;
+}
+:root[data-agram-look][data-accent='teal']:not([data-theme='dark'], [data-contrast]) { --accent: #0b68a8; }
+:root[data-agram-look] {
+  --sidebar-bg: #f3eee4; --sidebar-text: #2b2433; --sidebar-muted: #675e6b;
+  --sidebar-hover: rgba(70, 40, 10, .06); --sidebar-active: #ffffff; --sidebar-gradient: none;
+  --sun-line: linear-gradient(100deg, #ff4a3d, #ff8a1f 30%, #ffd23f 60%, #38d27a);
+}
+/* The light behind a task and the phone menus is the same sunrise as the website (a picked accent keeps its own light) */
+:root[data-agram-look][data-accent='teal'] { --aurora-1: #ff8a1f; --aurora-2: #ffd23f; --aurora-3: #ff6a4d; --aurora-4: #ffb36b; --aurora-strength: 26%; }
+:root[data-agram-look][data-theme='dark'] {
+  --sidebar-bg: #0e0c13; --sidebar-text: #e9e2dc; --sidebar-muted: #a79fac;
+  --sidebar-hover: rgba(255, 240, 225, .06); --sidebar-active: rgba(255, 240, 225, .1); --sidebar-top-dark: #0e0c13;
+}
+:root[data-agram-look][data-theme='dark']:not([data-contrast]) {
+  --bg: #0e0c13; --surface: #1e1a26; --surface-2: #272231; --sunken: #15121b;
+  --line: #302a3a; --line-strong: #4a4256;
+  --text: #f7f1ea; --ink: #e6dde0; --muted: #b0a7b4;
+  --sheet: #16131c;
+}
+:root {
+  --sheet: color-mix(in srgb, var(--surface) 70%, var(--bg));
+  --sun-line: linear-gradient(100deg, var(--accent), color-mix(in srgb, var(--accent) 55%, white));
+  --paper-lift: inset 0 1px 0 rgba(255, 255, 255, .7), 0 1px 2px rgba(60, 35, 10, .05), 0 8px 24px -14px rgba(80, 45, 10, .16);
+  --paper-float: 0 2px 6px rgba(60, 35, 10, .06), 0 22px 44px -20px rgba(80, 45, 10, .28);
+}
+:root[data-theme='dark'] {
+  --paper-lift: inset 0 1px 0 rgba(255, 255, 255, .05), 0 1px 2px rgba(0, 0, 0, .3), 0 10px 26px -16px rgba(0, 0, 0, .7);
+  --paper-float: 0 2px 6px rgba(0, 0, 0, .35), 0 26px 50px -20px rgba(0, 0, 0, .85);
+}
+:root .app.workspace-shell {
+  --app-heading: var(--display);
+  --app-round: 10px; --app-panel: 16px;
+  --app-rule: var(--line); --app-recess: var(--surface-2);
+  --workspace-gutter: clamp(20px, 2.6vw, 36px);
+  background-color: var(--bg); /* the fine paper grain from workspace-luxe.css stays on the desk */
+}
+:root[data-readable] .app.workspace-shell { --app-heading: var(--font); }
+:root[data-contrast] .app.workspace-shell { --app-rule: var(--line-strong); }
+
+/* ---- 2. The desk and the sheet (computers) -------------------------------------------------------------- */
+@media (min-width: 821px) {
+  :root .app.workspace-shell > .main {
+    margin: 10px 10px 10px 0; border-radius: 20px; overflow: hidden;
+    background-color: var(--sheet); background-image: none;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 7%, transparent), var(--paper-lift);
+  }
+  /* A little sunrise in the top corner, as on the website. It sits behind the page and never under text blocks. */
+  :root[data-agram-look]:not([data-contrast]) .app.workspace-shell > .main {
+    background-image:
+      radial-gradient(620px 300px at 102% -70px, rgba(255, 138, 31, .17), transparent 72%),
+      radial-gradient(520px 260px at 78% -120px, rgba(255, 210, 63, .20), transparent 72%);
+    background-repeat: no-repeat;
+  }
+  :root[data-agram-look][data-theme='dark']:not([data-contrast]) .app.workspace-shell > .main {
+    background-image:
+      radial-gradient(680px 340px at 102% -70px, rgba(255, 90, 50, .16), transparent 72%),
+      radial-gradient(560px 280px at 74% -130px, rgba(255, 190, 63, .10), transparent 72%);
+  }
+}
+:root .app.workspace-shell .main > .topbar.topbar {
+  background: transparent; background-image: none; border-bottom: 0; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+/* Scrolled: the bar lifts off the page, so content slides under it */
+:root .app.workspace-shell .main:has(.view-enter > .content[data-scrolled]) > .topbar.topbar { background: color-mix(in srgb, var(--sheet) 90%, transparent); box-shadow: 0 12px 24px -20px rgba(60, 35, 10, .5); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+:root .app.workspace-shell .main > .topbar.topbar:not(.bare) { padding-block: 16px 10px; }
+:root .app.workspace-shell .topbar .topbar-title > h1 {
+  font: 700 calc(1.62rem * var(--fs, 1))/1.15 var(--app-heading); letter-spacing: -.028em; color: var(--text);
+}
+:root .app.workspace-shell .topbar .sub { color: var(--muted); font-size: calc(.86rem * var(--fs, 1)); margin-top: 3px; }
+:root .app.workspace-shell .topbar .search-trigger {
+  background: var(--surface); background-image: none; border: 1px solid var(--line); border-radius: 999px;
+  box-shadow: none; color: var(--muted); min-height: 38px; padding: 0 8px 0 14px;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+:root .app.workspace-shell .topbar .search-trigger:hover { border-color: var(--line-strong); box-shadow: var(--paper-lift); }
+:root .app.workspace-shell .topbar .search-trigger .kbd { border: 0; border-radius: 999px; background: var(--surface-2); color: var(--muted); padding: 2px 9px; }
+:root .app.workspace-shell .topbar :is(.help-btn, .ps-topbar) { background: var(--surface); border: 1px solid var(--line); border-radius: 50%; width: 38px; height: 38px; box-shadow: none; color: var(--ink); }
+/* "Live" is the normal state, so it is a small quiet dot; losing the connection still shows words */
+:root .app.workspace-shell .topbar .conn:not(.off) i { background: #2fb36d; box-shadow: 0 0 0 3px color-mix(in srgb, #2fb36d 20%, transparent); }
+
+/* ---- 3. Sidebar ------------------------------------------------------------------------------------------- */
+:root .app.workspace-shell .sidebar.sidebar {
+  background: var(--sidebar-bg); background-image: none; border-right: 0; box-shadow: none; animation: none;
+  padding: 16px 12px 14px;
+}
+:root .app.workspace-shell .sidebar.sidebar::before, :root .app.workspace-shell .sidebar.sidebar::after { display: none; }
+:root .app.workspace-shell .sidebar .team-switch .brand.brand {
+  background: transparent; background-image: none; border: 0; box-shadow: none; border-radius: 12px; padding: 8px;
+}
+:root .app.workspace-shell .sidebar .team-switch .brand.brand::before, :root .app.workspace-shell .sidebar .team-switch .brand.brand::after { display: none; }
+:root .app.workspace-shell .sidebar .team-switch .brand.brand:is(:hover, [aria-expanded='true']) { background: var(--sidebar-hover); }
+:root .app.workspace-shell .sidebar .brand-name.brand-name {
+  background: none; -webkit-text-fill-color: currentColor; color: var(--sidebar-text);
+  font: 750 calc(1.18rem * var(--fs, 1))/1.15 var(--app-heading); letter-spacing: -.03em; animation: none;
+}
+:root[data-agram-look]:not([data-theme='dark']) .app.workspace-shell .sidebar .brand-name :is(.wordmark, span) { background: none; -webkit-text-fill-color: currentColor; color: var(--sidebar-text); }
+:root .app.workspace-shell .sidebar .brand-team { color: var(--sidebar-muted); }
+:root .app.workspace-shell .sidebar .new-task-btn.new-task-btn {
+  background: var(--accent); background-image: none; color: var(--accent-text);
+  border: 0; border-radius: 12px; min-height: 42px; box-shadow: var(--paper-lift); font-weight: 750; animation: none;
+}
+:root[data-agram-look] .app.workspace-shell .sidebar .new-task-btn.new-task-btn { background: #1c1723; color: #fffaf2; }
+:root[data-agram-look][data-theme='dark'] .app.workspace-shell .sidebar .new-task-btn.new-task-btn { background: #fbf3e6; color: #1c1723; }
+:root .app.workspace-shell .sidebar .new-task-btn.new-task-btn::before { display: none; }
+/* A thread of sunrise along the bottom edge of the main action */
+:root .app.workspace-shell .sidebar .new-task-btn.new-task-btn::after {
+  content: ''; display: block; position: absolute; inset: auto 0 0; width: auto; height: 3px; margin: 0; padding: 0; border: 0; border-radius: 0;
+  background: var(--sun-line); opacity: 1; transform: scaleX(.22); transform-origin: 0 50%; animation: none;
+  transition: transform .5s cubic-bezier(.2, .8, .2, 1); -webkit-mask: none; mask: none; filter: none;
+}
+:root .app.workspace-shell .sidebar .new-task-btn.new-task-btn:is(:hover, :focus-visible)::after { transform: none; }
+:root .app.workspace-shell .sidebar .new-task-btn .kbd { border: 0; background: color-mix(in srgb, currentColor 16%, transparent); border-radius: 6px; opacity: .9; }
+:root .app.workspace-shell .sidebar .new-event-btn.new-event-btn { background: var(--sidebar-active); background-image: none; border: 0; border-radius: 12px; color: var(--sidebar-text); min-height: 42px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--sidebar-text) 10%, transparent); }
+:root .app.workspace-shell .sidebar .nav-section.nav-section {
+  color: var(--sidebar-muted); text-transform: none; letter-spacing: 0; font: 650 calc(.77rem * var(--fs, 1))/1.3 var(--font); margin: 14px 12px 4px 11px;
+}
+:root .app.workspace-shell .sidebar .nav-item.nav-item {
+  border-radius: 10px; min-height: 36px; color: var(--sidebar-text); font-weight: 600; background-image: none; border: 0;
+}
+:root .app.workspace-shell .sidebar .nav-item .nav-label.nav-label { background: none; -webkit-text-fill-color: currentColor; color: inherit; }
+:root .app.workspace-shell .sidebar .nav-item.nav-item svg { color: var(--sidebar-muted); }
+:root .app.workspace-shell .sidebar .nav-item.nav-item:hover:not(.active) { background: var(--sidebar-hover); color: var(--sidebar-text); }
+:root .app.workspace-shell .sidebar :is(.nav-item.nav-item.active, .sidebar-settings[aria-current='page']) {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 9%, var(--sidebar-active)), var(--sidebar-active) 55%); color: var(--sidebar-text); font-weight: 750; box-shadow: var(--paper-lift);
+}
+:root .app.workspace-shell .sidebar :is(.nav-item.nav-item.active, .sidebar-settings)::before { display: none; }
+:root[data-agram-look] .app.workspace-shell .sidebar .nav-item.nav-item.active svg { color: var(--accent); }
+:root .app.workspace-shell .sidebar .nav-item .count.count { background: transparent; color: var(--sidebar-muted); font-weight: 650; border: 0; box-shadow: none; }
+:root .app.workspace-shell .sidebar .nav-item .count.hot { background: #c8371c; color: #fff; border-radius: 999px; }
+:root .app.workspace-shell .sidebar .sidebar-foot.sidebar-foot { border: 0; gap: 2px; padding-top: 10px; }
+:root .app.workspace-shell .sidebar .sidebar-foot::before, :root .app.workspace-shell .sidebar .sidebar-foot::after { display: none; }
+:root .app.workspace-shell .sidebar :is(.lang-button-sidebar, .sidebar-settings) { border: 0; background: transparent; border-radius: 10px; min-height: 36px; color: var(--sidebar-text); box-shadow: none; font-weight: 600; }
+:root .app.workspace-shell .sidebar :is(.lang-button-sidebar, .sidebar-settings) svg { color: var(--sidebar-muted); }
+:root .app.workspace-shell .sidebar :is(.lang-button-sidebar, .sidebar-settings:not([aria-current])):hover { background: var(--sidebar-hover); }
+:root .app.workspace-shell .sidebar .lang-button-current { background: transparent; color: var(--sidebar-muted); padding-inline: 0; border: 0; }
+:root .app.workspace-shell .sidebar .sidebar-account { margin-top: 6px; }
+:root .app.workspace-shell .sidebar .sidebar-profile { border-radius: 10px; }
+:root .app.workspace-shell .sidebar .sidebar-profile :is(.avatar, [class*='avatar']) { box-shadow: none; animation: none; }
+:root .app.workspace-shell .sidebar .sidebar-profile .who b { color: var(--sidebar-text); }
+:root .app.workspace-shell .sidebar .sidebar-profile .who small { color: var(--sidebar-muted); }
+:root .app.workspace-shell .sidebar .icon-btn-dark { color: var(--sidebar-muted); border-radius: 10px; background: transparent; }
+:root .app.workspace-shell .sidebar .icon-btn-dark:hover { background: var(--sidebar-hover); color: var(--sidebar-text); }
+:root .app.workspace-shell .sidebar .sidebar-tools-toggle.sidebar-tools-toggle { border: 0; margin-top: 8px; }
+
+/* ---- 4. Shared pieces: buttons, fields, tabs, cards ------------------------------------------------------- */
+:root .app.workspace-shell .main .btn { border-radius: 10px; font-weight: 700; box-shadow: none; }
+:root .app.workspace-shell .main .btn:not(.primary, .danger, .ghost) { background: var(--surface); background-image: none; border-color: var(--line); color: var(--ink); }
+:root .app.workspace-shell .main .btn:not(.primary, .danger):hover { border-color: var(--line-strong); }
+:root .app.workspace-shell .btn.primary.primary {
+  background: var(--accent); background-image: none; color: var(--accent-text); border: 1px solid transparent; border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(20, 10, 30, .12), 0 8px 18px -12px var(--accent);
+  transition: transform .2s cubic-bezier(.2, .8, .2, 1), filter .2s ease, box-shadow .2s ease;
+}
+:root .app.workspace-shell .btn.primary.primary:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); }
+:root .app.workspace-shell .btn.primary.primary:active:not(:disabled) { transform: none; }
+:root .app.workspace-shell .main :is(.input, .select, .textarea, .search-box) { border-radius: 10px; background-color: var(--surface); border-color: var(--line); box-shadow: inset 0 1px 2px rgba(60, 35, 10, .04); }
+:root .app.workspace-shell .main :is(.input, .select, .textarea):hover, :root .app.workspace-shell .main .search-box:hover { border-color: var(--line-strong); }
+:root .app.workspace-shell .main .search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+:root .app.workspace-shell .main .seg { background: var(--sunken); border: 0; border-radius: 12px; padding: 3px; box-shadow: none; }
+:root .app.workspace-shell .main .seg button { border-radius: 9px; border: 0; color: var(--muted); background: transparent; box-shadow: none; font-weight: 650; }
+:root .app.workspace-shell .main .seg button:hover:not(.on) { color: var(--text); }
+:root .app.workspace-shell .main .seg button.on { background: var(--surface); background-image: none; color: var(--text); box-shadow: 0 1px 2px rgba(60, 35, 10, .1), 0 3px 8px -4px rgba(60, 35, 10, .18); }
+:root[data-theme='dark'] .app.workspace-shell .main .seg button.on { background: var(--line-strong); }
+:root .app.workspace-shell .main .content :is(.panel, .soft-panel, .ins-kpi, .ins-stand, .nb-card, .events-calendar):not(.stat-tile, .myday-head) {
+  background-color: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--paper-lift);
+}
+/* A plain card, except while the pointer's glow is over it (ui-touch.css) */
+:root .app.workspace-shell .main .content :is(.panel, .soft-panel, .ins-kpi, .ins-stand, .nb-card, .events-calendar):not([data-spot]) { background-image: none; }
+:root .app.workspace-shell .main .content :is(.panel, .soft-panel)::before { background-image: none; }
+:root .app.workspace-shell .main .content :is(.panel .panel, .soft-panel .soft-panel) { box-shadow: none; border-radius: 12px; }
+:root .app.workspace-shell .main :is(.panel-h, .soft-h) { border-color: transparent; background: transparent; }
+:root .app.workspace-shell .main .panel-h { padding-bottom: 4px; }
+:root .app.workspace-shell .main :is(.panel-h, .soft-h) :is(h2, h3) { font: 700 calc(1.08rem * var(--fs, 1))/1.25 var(--app-heading); letter-spacing: -.018em; color: var(--text); }
+:root .app.workspace-shell .main .empty-art { background: transparent; border: 1.5px dashed var(--line-strong); box-shadow: none; border-radius: 16px; }
+:root .app.workspace-shell .main .soft-panel .empty-art { border: 0; }
+:root .app.workspace-shell .main .empty-art > b { font: 700 calc(1.12rem * var(--fs, 1))/1.3 var(--app-heading); letter-spacing: -.015em; }
+
+/* ---- 5. Home: the sky is a picture hung on the page; the work below follows light or dark mode -------------- */
+:root .app.workspace-shell .main .content.home.home { padding-top: 4px; background: transparent; }
+:root .app.workspace-shell .home .sunset-shortcuts { max-width: none; }
+@media (min-width: 821px) {
+  :root .app.workspace-shell .content.home .home-hero.sunset-welcome {
+    margin: 0 0 22px; border-radius: 20px; -webkit-mask-image: none; mask-image: none;
+    padding: 34px 34px 26px; min-height: clamp(310px, calc(100vh - 520px), 420px);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), var(--paper-float);
+  }
+  :root .app.workspace-shell .main .content.home { --home-pad-x: 26px; }
+}
+:root .app.workspace-shell .main > .topbar.bare:not(.nb-topbar) :is(.workspace-location, .workspace-location b, .workspace-name, .conn span) { color: var(--ink); }
+:root .app.workspace-shell .main > .topbar.bare:not(.nb-topbar) .workspace-location svg { color: var(--muted); }
+:root .app.workspace-shell .main > .topbar.bare:not(.nb-topbar) :is(.search-trigger, .icon-btn, .ps-topbar) { color: var(--ink); background: var(--surface); border-color: var(--line); }
+:root .app.workspace-shell .main > .topbar.bare:not(.nb-topbar) .kbd { color: var(--muted); background: var(--surface-2); border-color: transparent; }
+:root .app.workspace-shell .home .home-hero.sunset-welcome h1 { font-family: var(--app-heading); font-weight: 750; letter-spacing: -.04em; max-width: 18ch; }
+:root .app.workspace-shell .home .focus-item { border-radius: 12px; border: 0; background: transparent; box-shadow: none; }
+:root .app.workspace-shell .home .focus-item + .focus-item { border-top: 0; }
+:root .app.workspace-shell .home .focus-item:hover { background: var(--surface-2); }
+:root .app.workspace-shell .home .focus-item.first { background: color-mix(in srgb, #ffb31a 13%, var(--surface)); border: 0; box-shadow: none; }
+
+/* ---- 6. Board and lists -------------------------------------------------------------------------------------- */
+:root .app.workspace-shell .task-view .filterbar { background: transparent; background-image: none; border: 0; box-shadow: none; }
+:root .app.workspace-shell .board-signal-bar { border: 0; gap: 6px; margin-top: 2px; background: transparent; }
+:root .app.workspace-shell .board-signal-mark { display: none; }
+:root .app.workspace-shell .board-signal { border-radius: 999px; min-height: 34px; padding: 4px 14px; border: 1px solid transparent; }
+:root .app.workspace-shell .board-signal[aria-pressed=true] { background: var(--surface); border-color: var(--line); box-shadow: var(--paper-lift); }
+:root .app.workspace-shell .task-board-view .board.board { background: transparent; }
+:root .app.workspace-shell .task-board-view .column.column:not(.drop) { background: var(--sunken); background-image: none; border: 0; border-radius: 16px; box-shadow: none; }
+:root .app.workspace-shell .task-board-view .column .column-h.column-h { background: transparent; background-image: none; border: 0; box-shadow: none; margin-inline: 10px; }
+:root .app.workspace-shell .task-board-view .column-h::after, :root .app.workspace-shell .task-board-view .column-h::before { display: none; }
+:root .app.workspace-shell .task-board-view .column-h .dot { border-radius: 50%; }
+:root .app.workspace-shell .task-board-view .column-b { padding: 2px 8px 10px; gap: 8px; }
+:root .app.workspace-shell .task-board-view .board .column .card.card {
+  background: var(--surface); background-image: none; border: 0; border-radius: 12px; padding: 12px 12px 11px; gap: 8px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 6%, transparent), 0 1px 2px rgba(60, 35, 10, .06);
+  transition: transform .28s cubic-bezier(.2, .8, .2, 1), box-shadow .28s ease;
+}
+:root .app.workspace-shell .task-board-view .board .column .card.card:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 9%, transparent), var(--paper-float); }
+:root .app.workspace-shell .task-board-view .board .card.hot::after { width: 3px; border-radius: 0 3px 3px 0; top: 14px; bottom: 14px; height: auto; }
+:root .app.workspace-shell .board .card .title { font: 700 calc(.93rem * var(--fs, 1))/1.35 var(--font); letter-spacing: -.01em; }
+:root .app.workspace-shell .board .card .foot .chip, :root .app.workspace-shell .main .chip { border-radius: 999px; }
+:root .app.workspace-shell .task-board-view .column .add-inline { border-radius: 10px; color: var(--muted); }
+:root .app.workspace-shell .task-board-view .column .add-inline:hover { background: var(--surface); color: var(--text); }
+
+/* ---- 7. Messages ---------------------------------------------------------------------------------------------- */
+:root .app.workspace-shell .main .chat.chat-studio { border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--paper-lift); background: var(--surface); }
+:root .app.workspace-shell .chat-studio :is(.chat-list, .cl-head, .chat-index-heading, .phone-chat-filters) { background: transparent; background-image: none; }
+:root .app.workspace-shell .chat-studio .chat-list { background: var(--sheet); border-color: var(--line); }
+:root .app.workspace-shell .chat-studio .cl-item { border-radius: 12px; border: 0; }
+:root .app.workspace-shell .chat-studio .cl-item:is(.active, .on, [aria-current='true']) { background: var(--surface); box-shadow: var(--paper-lift); }
+:root .app.workspace-shell .chat-studio .msg .bubble { border-radius: 16px 16px 16px 5px; border-color: transparent; }
+:root .app.workspace-shell .chat-studio .msg.mine .bubble { border-radius: 16px 16px 5px 16px; }
+:root .app.workspace-shell .chat-studio .ct-day span { border-radius: 999px; }
+:root .app.workspace-shell .chat-studio .ct-compose textarea { border-radius: 14px; }
+:root .app.workspace-shell .chat-studio .ct-compose .send-btn { border-radius: 12px; }
+
+/* ---- 8. Calendar, insights ------------------------------------------------------------------------------------- */
+:root .app.workspace-shell .main .content .events-toolbar.calendar-mast.calendar-mast { background: transparent; background-image: none; border-radius: 0; border: 0; box-shadow: none; padding: 4px 2px; }
+:root .app.workspace-shell .main .insights-page .stats { gap: 12px; overflow: visible; border: 0; background: transparent; box-shadow: none; }
+:root .app.workspace-shell .main .insights-page .stat-tile { background: var(--surface); background-image: none; border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--paper-lift); padding: 16px 18px; }
+:root .app.workspace-shell .main .insights-page :is(.stat-tile, .ins-kpi) > b { font-family: var(--app-heading); font-weight: 700; letter-spacing: -.035em; color: var(--text); }
+:root .app.workspace-shell .main .ins-kpi > span:first-child { text-transform: none; letter-spacing: 0; font-weight: 650; }
+
+/* Today: a round mark in ink, not a cyan square */
+:root .app.workspace-shell .main .events-day.today .calendar-cell-head > :is(b, button, strong, time):first-child { background: var(--text); color: var(--surface); border-radius: 999px; min-width: 26px; text-align: center; }
+
+/* ---- 9. Things that float: dialogs, menus, the task panel -------------------------------------------------------- */
+:root .modal.modal { border-radius: 20px; border: 0; background: var(--surface); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent), var(--paper-float), 0 60px 120px -40px rgba(40, 20, 0, .45); }
+:root .modal.modal :is(.modal-h h2, .modal-h h3, .modal-h b) { font: 700 calc(1.22rem * var(--fs, 1))/1.25 var(--app-heading, var(--display)); letter-spacing: -.022em; }
+:root .modal.modal :is(.btn, .input, .select, .textarea) { border-radius: 10px; }
+:root .modal.modal .btn.primary { background: var(--accent); background-image: none; color: var(--accent-text); box-shadow: none; }
+:root .modal.modal :is(.schedule .sched-mode, .seg) { background: var(--sunken); border: 0; border-radius: 12px; padding: 3px; box-shadow: none; }
+:root .modal.modal :is(.schedule .sched-mode, .seg) button { border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--muted); }
+:root .modal.modal :is(.schedule .sched-mode, .seg) button.on { background: var(--surface); background-image: none; color: var(--text); box-shadow: 0 1px 3px rgba(60, 35, 10, .16); }
+:root[data-agram-look]:not([data-contrast]) .scrim { background: rgba(38, 24, 20, .42); }
+:root .app.workspace-shell .lang-button-row .lang-button-current { background: transparent; color: var(--muted); }
+@media (max-width: 820px) { :root .modal.modal { border-radius: 22px 22px 0 0; } }
+/* Plans use the same headline font as everything else */
+:root .app.workspace-shell .pl-page.pl-page, :root .app.workspace-shell .pl-page.pl-page * { --pl-serif: var(--display); }
+:root .auth .auth-card :is(h1, h2), :root .auth .auth-brand h1, :root .pa-gate-card.pa-gate-card h1 { font-family: var(--display); }
+
+/* Small parts that never had a proper finish */
+:root .app.workspace-shell .sc-tabs { background: var(--sunken); border-radius: 12px; padding: 3px; }
+:root .app.workspace-shell .sc-tabs button { border: 0; background: transparent; border-radius: 9px; padding: 6px 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 7.2em; }
+:root .app.workspace-shell .sc-tabs button.on { background: var(--surface); box-shadow: 0 1px 3px rgba(60, 35, 10, .14); }
+:root .app.workspace-shell .calendar-step .btn { justify-content: center; }
+:root .app.workspace-shell .deleg-stats > * { border-radius: 14px; border-color: var(--line); background: var(--surface); }
+:root .app.workspace-shell .nb-find-pages { position: relative; display: block; }
+:root .app.workspace-shell .nb-find-pages > svg { position: absolute; inset-inline-start: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+:root .app.workspace-shell .nb-find-pages > .input { width: 100%; padding-inline-start: 34px; }
+/* High priority in light mode was orange on cream, too pale to read */
+:root:not([data-theme='dark']) .app.workspace-shell .prio-pill { color: color-mix(in srgb, var(--p) 46%, #2a1200); background: color-mix(in srgb, var(--p) 17%, var(--surface)); }
+
+/* ---- 10. Page headings that carry a message (My Day, Inbox, Notebooks): plain text on the sheet, not another box ------ */
+:root .app.workspace-shell .main .content.content.content :is(.myday-head.soft-panel.soft-panel, .inbox-overview, .notebook-library-head) {
+  background: transparent; border: 0; box-shadow: none; padding: 4px 2px 14px; border-radius: 0;
+}
+:root .app.workspace-shell .main .content :is(.myday-head h2, .inbox-summary strong, .notebook-library-head h2) {
+  font: 700 calc(clamp(1.45rem, 2.4vw, 1.9rem) * var(--fs, 1))/1.18 var(--app-heading); letter-spacing: -.03em; margin-block: 2px 4px;
+}
+:root .app.workspace-shell .main :is(.inbox-summary-icon, .notebook-library-mark, .settings-group-icon) { border-radius: 14px; background: color-mix(in srgb, #ffb31a 20%, var(--surface)); color: var(--text); box-shadow: none; align-self: center; margin: 0; }
+:root .app.workspace-shell .main .inbox-overview { align-items: center; }
+
+/* ---- 11. Settings: the list of sections sits on the sheet; the chosen one is a white tab, like the sidebar --------------- */
+:root .app.workspace-shell .main .settings-page .settings-index { background: transparent; background-image: none; border: 0; box-shadow: none; }
+:root .app.workspace-shell .main .settings-page .settings-index button { border: 0; border-radius: 10px; background: transparent; background-image: none; box-shadow: none; color: var(--ink); min-height: 38px; }
+:root .app.workspace-shell .main .settings-page .settings-index button:hover { background: var(--sunken); }
+:root .app.workspace-shell .main .settings-page .settings-index button:is(.on, .active, [aria-current], [aria-selected='true'], [aria-pressed='true']) { background: var(--sunken); color: var(--text); font-weight: 750; }
+:root .app.workspace-shell .main .settings-group-header { border: 0; }
+
+/* ---- 12. Phones: a light header, one floating bar at the bottom ----------------------------------------------------------- */
+@media (max-width: 820px) {
+  :root .app.workspace-shell > .main { background-color: var(--bg); background-image: none; }
+  :root[data-agram-look]:not([data-contrast]) .app.workspace-shell > .main {
+    background-image: radial-gradient(340px 220px at 104% 30px, rgba(255, 138, 31, .11), transparent 72%), radial-gradient(300px 200px at 66% -30px, rgba(255, 210, 63, .15), transparent 72%);
+    background-repeat: no-repeat;
+  }
+  :root .app.workspace-shell .main > .phone-workspace.phone-workspace {
+    background: transparent; background-image: none; border: 0; box-shadow: none; color: var(--text); padding-block: 8px 4px;
+  }
+  :root .app.workspace-shell .phone-workspace .team-switch .brand.brand { background: transparent; background-image: none; border: 0; box-shadow: none; padding: 4px 6px 4px 2px; min-height: 44px; }
+  :root .app.workspace-shell .phone-workspace .phone-workspace-copy small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root .app.workspace-shell .phone-workspace .phone-workspace-copy strong { font: 700 calc(1.02rem * var(--fs, 1))/1.2 var(--app-heading); letter-spacing: -.02em; color: var(--text); }
+  :root .app.workspace-shell .phone-workspace > .icon-btn { background: var(--surface); border: 1px solid var(--line); border-radius: 50%; color: var(--ink); box-shadow: none; }
+  :root .app.workspace-shell .main > .topbar.topbar:not(.bare) { padding-block: 4px 10px; min-height: 0; }
+  :root .app.workspace-shell .topbar .topbar-title > h1 { font-size: calc(1.72rem * var(--fs, 1)); }
+  /* Home: the header lies over the sky */
+  :root .app.workspace-shell .content.home .home-hero.sunset-welcome { -webkit-mask-image: none; mask-image: none; border-radius: 22px; margin: 4px 0 18px; padding: 24px 18px 18px; box-shadow: var(--paper-float); }
+  :root .app.workspace-shell .main .content.home { --home-pad-x: 14px; padding-top: 2px; }
+
+  :root .app.workspace-shell > .tabbar.tabbar {
+    left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); padding: 6px;
+    background: color-mix(in srgb, var(--surface) 90%, transparent); background-image: none; border: 0; border-radius: 24px;
+    -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 9%, transparent), 0 14px 34px -12px rgba(60, 30, 0, .34);
+  }
+  :root .app.workspace-shell > .tabbar.tabbar button:not(.add) { background: transparent; border-radius: 18px; min-height: 48px; color: var(--muted); }
+  :root .app.workspace-shell > .tabbar.tabbar button.on:not(.add) { background: var(--sunken); color: var(--text); }
+  :root .app.workspace-shell > .tabbar.tabbar button.on:not(.add)::after { display: none; }
+  :root .app.workspace-shell > .tabbar.tabbar button.on > :is(.phone-tab-icon, .phone-tab-label) { background: transparent; color: var(--text); }
+  :root .app.workspace-shell > .tabbar.tabbar button.on > .phone-tab-icon { color: var(--accent); }
+  :root .app.workspace-shell > .tabbar.tabbar button.add .plus { width: 48px; height: 48px; border-radius: 17px; background: var(--accent); color: var(--accent-text); box-shadow: none; }
+  :root[data-agram-look] .app.workspace-shell > .tabbar.tabbar button.add .plus { background: linear-gradient(#1c1723, #1c1723) padding-box, var(--sun-line) border-box; border: 2px solid transparent; color: #fffaf2; }
+  :root .app.workspace-shell > .tabbar.tabbar .badge { background: #c8371c; border-radius: 999px; box-shadow: 0 0 0 2px var(--surface); }
+
+  :root .app.workspace-shell .main .insights-page .stat-tile { box-shadow: none; }
+  :root .app.workspace-shell .board-signal-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: 14px; padding-block: 3px; }
+  :root .app.workspace-shell .board-signal { flex: none; }
+  :root .app.workspace-shell .main .board-lane-nav { background: transparent; border: 0; box-shadow: none; gap: 4px; }
+  :root .app.workspace-shell .main .board-lane-nav button { border: 0; border-radius: 12px; background: transparent; box-shadow: none; }
+  :root .app.workspace-shell .main .board-lane-nav button:is(.on, [aria-current], [aria-pressed='true']) { background: var(--surface); box-shadow: var(--paper-lift); }
+  :root .app.workspace-shell .task-board-view .column.column:not(.drop) { background: color-mix(in srgb, var(--text) 5%, var(--bg)); }
+  :root .app.workspace-shell .main .notebook-library-head { grid-template-columns: auto minmax(0, 1fr); }
+  :root .app.workspace-shell .main .notebook-library-head > div:last-child { grid-column: 1 / -1; }
+  :root .app.workspace-shell .main .hiw-nudge { flex-wrap: wrap; }
+  :root .app.workspace-shell .main .hiw-nudge-text { flex: 1 1 calc(100% - 60px); }
+  :root .app.workspace-shell .main .files-page .foldling-page-dock:not(:has(*)) { height: 16px; min-height: 0; margin: 0; }
+  :root .app.workspace-shell .inbox-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  :root .app.workspace-shell .inbox-filter { flex: none; }
+  :root .app.workspace-shell .main .chat.chat-studio:not(.has-open) { border: 0; background: transparent; box-shadow: none; }
+  :root .app.workspace-shell .chat-studio .chat-list { background: var(--bg); }
+  :root .app.workspace-shell .chat-studio:not(.has-open) .cl-item { background: var(--surface); box-shadow: var(--paper-lift); min-height: 64px; padding: 10px 12px; }
+  :root .app.workspace-shell .chat-studio .ct-head .icon-btn { border: 0; background: transparent; box-shadow: none; }
+  :root .app.workspace-shell .ct-compose textarea::placeholder { white-space: nowrap; }
+  :root .app.workspace-shell .ct-compose .ct-compose-controls { gap: 0; }
+  /* One swipeable row of settings sections, instead of three rows cut off at the edge */
+  :root .app.workspace-shell .main .settings-page .settings-index { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 4px; margin-inline: -4px; padding: 2px 4px 6px; }
+  :root .app.workspace-shell .main .settings-page .settings-index button { flex: none; white-space: nowrap; min-height: 44px; padding-inline: 12px; }
+}
+
+/* ---- 13. High contrast and forced colours stay plain -------------------------------------------------------------- */
+:root[data-contrast] .app.workspace-shell .main .content :is(.panel, .soft-panel, .card, .ins-kpi) { border: 2px solid var(--line-strong); box-shadow: none; }
+@media (forced-colors: active) { :root .app.workspace-shell .main .content :is(.card, .panel, .column) { border: 1px solid CanvasText; } }
+
+/* ---- 14. The rendered 3D objects ---- */
+.art-3d { display: block; object-fit: contain; user-select: none; }
+:root .app.workspace-shell .main :is(.empty, .empty-art, .chat-empty, .sr-start) > .art-3d { margin: 0 auto 8px; filter: drop-shadow(0 16px 14px rgba(120, 60, 10, .16)); }
+:root[data-theme='dark'] .app.workspace-shell .main :is(.empty, .empty-art, .chat-empty, .sr-start) > .art-3d { filter: drop-shadow(0 16px 16px rgba(0, 0, 0, .5)); }
+:root .app.workspace-shell .home .sunset-shortcuts .sunset-tile { background: none; box-shadow: none; width: 52px; height: 52px; }
+:root .app.workspace-shell .home .sunset-shortcuts .sunset-tile .art-3d { width: 52px; height: 52px; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .35)); }
+:root .app.workspace-shell .home .sunset-shortcuts button { gap: 10px; }
+:root .app.workspace-shell .home .sunset-action-text small { text-wrap: balance; }
+:root[data-theme='dark'] .app.workspace-shell .prio-pill { color: color-mix(in srgb, var(--p) 55%, #fff); background: color-mix(in srgb, var(--p) 22%, var(--surface)); }
+@media (min-width: 761px) and (max-width: 1500px) {
+  :root .app.workspace-shell .home .sunset-shortcuts .sunset-tile, :root .app.workspace-shell .home .sunset-shortcuts .sunset-tile .art-3d { width: 44px; height: 44px; }
+}
+@media (max-width: 760px) { .sunset-landscape .sl-birds { display: none; } }
+:root .app.workspace-shell .sr-box input:is(:focus, :focus-visible) { outline: 0; box-shadow: none; } /* the box around it already shows the focus */
+:root:not([data-theme='dark']) .app.workspace-shell .status-pill { color: color-mix(in srgb, var(--c) 46%, #1c1723); }
+:root:not([data-theme='dark']) .app.workspace-shell :is(.ins-chip.warn, .ins-trend.bad) { color: #a3360a; }
+:root[data-theme='dark'] .app.workspace-shell :is(.ins-chip.warn, .ins-trend.bad) { color: #ffb08a; }
+:root[data-theme='dark'] .app.workspace-shell .ins-trend.good { color: #7fe0b4; }
+:root[data-agram-look][data-theme='dark']:not([data-contrast]) .app.workspace-shell .notebook-desk { --note-paper: var(--surface); }
+:root[data-agram-look][data-theme='dark']:not([data-contrast]) .app.workspace-shell .notebook-desk .nb-page-view { background-color: var(--surface); }
+@media (max-width: 820px) { :root .app.workspace-shell .chat-studio:not(.has-open) .chat-list { border: 0; } }
+/* Tablets and small windows: the sun moves clear of the greeting and the shortcuts keep just their names */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .sunset-landscape .sl-view { object-position: 40% 58%; }
+  .sunset-landscape .sl-birds { display: none; }
+  :root .app.workspace-shell .home .sunset-action-text small { display: none; }
+}
+/* Short phones: the words and the mascot's perch come first */
+@media (max-width: 820px) and (max-height: 780px) { :root .app.workspace-shell .main .empty > .art-3d { display: none; } }
+
+/* ---- 15. The Follings on wide screens, and the last cool-blue surfaces ---- */
+.folling-cameo { display: none; }
+@media (min-width: 1180px) {
+  :root:not([data-simple], [data-no-playful]) .app.workspace-shell .folling-cameo { display: block; width: 148px; height: auto; align-self: end; margin-block: -8px -14px; }
+  :root:not([data-simple], [data-no-playful]) .app.workspace-shell .wf-hero:has(> .folling-cameo) { grid-template-columns: 148px minmax(0, 1fr) minmax(0, 1.35fr); }
+  :root:not([data-simple], [data-no-playful]) .app.workspace-shell .pl-hero:has(> .folling-cameo):has(> .pl-offer-panel) { grid-template-columns: minmax(0, 1fr) 190px auto; }
+  :root:not([data-simple], [data-no-playful]) .app.workspace-shell .pl-hero > .folling-cameo { width: 190px; align-self: center; margin: 0; }
+}
+/* Messages: cream paper and peach for your own words. Teams with their own colours keep theirs. */
+:root[data-agram-look] .app.workspace-shell .chat, :root[data-agram-look] .wallpaper-dialog {
+  --chat-ink: #221c2a; --chat-subtle: #5e5567; --chat-paper: #fffdf9; --chat-wash: #f7f0e6; --chat-own: #ffe6cf; --chat-edge: #94877c;
+}
+:root[data-agram-look][data-theme='dark'] .app.workspace-shell .chat, :root[data-agram-look][data-theme='dark'] .wallpaper-dialog {
+  --chat-ink: #f7f2ec; --chat-subtle: #c9bfce; --chat-paper: #272130; --chat-wash: #322a3c; --chat-own: #57321f; --chat-edge: #8f8398;
+}
+:root .app.workspace-shell .main .content .pl-hero.agram-plan-header, :root[data-agram-look] .pl-hero.agram-plan-header {
+  --pl-hero: #150f1b; --pl-hero-muted: #dcd3df; --pl-gold: #ffc56b;
+  background: radial-gradient(70% 120% at 100% 0%, rgba(255, 122, 20, .42), transparent 62%), radial-gradient(60% 110% at 78% 110%, rgba(35, 196, 107, .26), transparent 62%), radial-gradient(50% 90% at 46% 120%, rgba(255, 59, 47, .28), transparent 66%), #150f1b;
+}
+:root .app.workspace-shell .pl-hero .pl-offer-panel { border-color: rgba(255, 255, 255, .28); background: rgba(21, 15, 27, .5); }
+:root .app.workspace-shell .main .content .wf-hero {
+  border: 0; border-radius: 22px; box-shadow: var(--paper-lift);
+  background: radial-gradient(60% 130% at 0% 100%, color-mix(in srgb, #ff7a14 13%, transparent), transparent 70%), radial-gradient(50% 120% at 100% 0%, color-mix(in srgb, #ffc21f 16%, transparent), transparent 70%), var(--surface);
+}
+:root .app.workspace-shell .main .wf-how li { border: 0; border-radius: 14px; box-shadow: var(--paper-lift); }
+:root .app.workspace-shell .main .wf-how-n { background: var(--text); color: var(--surface); }
+:root .app.workspace-shell .main .wf-idea { border: 0; border-radius: 18px; box-shadow: var(--paper-lift); padding: 18px; }
+:root .app.workspace-shell .main .wf-idea-trig { color: var(--text); background: color-mix(in srgb, var(--text) 7%, var(--surface)); }
+:root .app.workspace-shell .main .hiw-nudge { border: 0; border-radius: 18px; box-shadow: var(--paper-lift); background: linear-gradient(100deg, color-mix(in srgb, #ffc21f 15%, var(--surface)), var(--surface) 70%); }
+:root .app.workspace-shell .main .hiw-nudge-icon { background: var(--text); color: var(--surface); }
+:root .app.workspace-shell .main .events-calendar .events-dow { background: color-mix(in srgb, var(--text) 4%, var(--surface)); }
+:root[data-contrast] .app.workspace-shell .main :is(.wf-hero, .wf-how li, .wf-idea, .hiw-nudge) { border: 2px solid var(--line-strong); }
+:root .app.workspace-shell .pl-page.pl-page {
+  --pl-paper: #fffefb; --pl-quiet: #f6efe5; --pl-canvas: transparent; --pl-ink: #1c1723; --pl-muted: #5c5363; --pl-rule: #ddd3c6;
+  --pl-accent: #a3360a; --pl-active: #ffe9d2; background: transparent;
+}
+:root[data-theme='dark'] .app.workspace-shell .pl-page.pl-page {
+  --pl-paper: #1e1a26; --pl-quiet: #2a2434; --pl-ink: #fbf7f1; --pl-muted: #cbc2d1; --pl-rule: #4b4257; --pl-accent: #ffc56b; --pl-active: #4a3020;
+}
+:root .app.workspace-shell .pl-hero.agram-plan-header { border-color: transparent; }
+:root[data-agram-look] .app.workspace-shell .chat-studio .ct-day span { background: var(--chat-paper); color: var(--chat-ink); border: 0; box-shadow: var(--paper-lift); }
+:root[data-agram-look] .app.workspace-shell .main .content .events-page { --calendar-wash: color-mix(in srgb, #ff7a14 7%, var(--surface)); }

@@ -1,48 +1,49 @@
-/* Soft light on thick origami planes, with separate ink, iris and highlight layers. */
+/* The Follings are rendered in 3D (assets/follings). This sheet paints what stays live on top of them: the face,
+   Veylo's ring, the glasses and the shadow on the ground. */
 .orbit-buddy {
   --cast-ink: color-mix(in srgb, var(--buddy-ink) 69%, var(--text));
-  --cast-aura: color-mix(in srgb, var(--buddy-ink) 27%, var(--surface));
-  --cast-shell: color-mix(in srgb, var(--buddy-ink) 39%, var(--surface));
-  --cast-magenta: color-mix(in srgb, var(--studio-coral) 58%, var(--surface));
+  forced-color-adjust: none;
 }
-.orbit-buddy[data-character] .ob-body { fill: var(--cast-body); stroke: var(--cast-ink); }
-.orbit-buddy[data-character] .ob-token,
-.orbit-buddy[data-character] .ob-fold { fill: var(--cast-facet); stroke: var(--cast-ink); }
-.cast-paper-light { stop-color: color-mix(in srgb,var(--surface) 70%,#effcff); }
-.cast-paper-mid { stop-color: var(--cast-aura); }
-.cast-paper-deep { stop-color: var(--cast-shell); }
-.cast-fold-edge { stop-color: color-mix(in srgb,var(--buddy-ink) 20%,#fff); }
-.cast-fold-mid { stop-color: var(--cast-aura); }
-.cast-fold-deep { stop-color: color-mix(in srgb,var(--buddy-ink) 57%,var(--surface)); }
-.face-plane-light { stop-color: color-mix(in srgb,var(--buddy-ink) 8%,#fffcf6); }
-.face-plane-mid { stop-color: color-mix(in srgb,var(--buddy-ink) 21%,#fff4ec); }
-.face-plane-shadow { stop-color: color-mix(in srgb,var(--buddy-ink) 43%,#f0dfdb); }
-.face-iris-light { stop-color: color-mix(in srgb,var(--buddy-ink) 42%,#e4faff); }
-.face-iris-mid { stop-color: color-mix(in srgb,var(--buddy-ink) 70%,#344c95); }
-.orbit-buddy .foldling-face { stroke: #283953; }
-.orbit-buddy .face-plane { stroke: var(--cast-ink); stroke-width: 1.35; }
-.orbit-buddy .face-plane-depth { fill: var(--cast-ink); opacity: .26; stroke: none; }
-.orbit-buddy .face-rim { stroke: #fff; opacity: .77; stroke-width: 1.2; }
-.orbit-buddy .face-freckle { stroke: #934b63; stroke-width: 1.25; opacity: .75; }
-.orbit-buddy .foldling-cheek { fill: var(--cast-magenta); opacity: .72; stroke: none; }
-.orbit-buddy .foldling-brows { stroke-width: 1.55; }
-.orbit-buddy .face-sclera { stroke: #364864; stroke-width: .92; }
-.orbit-buddy .face-eye-socket { fill: #23395c; opacity: .3; stroke: none; }
-.orbit-buddy .face-iris { stroke: #223653; stroke-width: .8; }
-.orbit-buddy .face-pupil { fill: #10213b; stroke: none; }
-.orbit-buddy .face-catchlight { fill: white; stroke: none; }
-.orbit-buddy .face-catchlight.secondary { opacity: .7; }
-.orbit-buddy .face-twinkle { fill: #fff0ba; stroke: none; opacity: .9; }
-.orbit-buddy .face-lash { stroke: #3e5d56; stroke-width: 1; }
-.orbit-buddy .face-mouth { stroke-width: 1.55; }
-.orbit-buddy .face-open { fill: #422347; stroke: #452b4e; stroke-width: 1.35; }
-.orbit-buddy .face-tongue { stroke: #f68fab; stroke-width: 1.45; }
-.orbit-buddy .face-lid { stroke-width: 1.85; }
-.orbit-buddy .foldling-frames { stroke: #435275; stroke-width: 1.35; opacity: .95; }
-@media (forced-colors: active) {
-  .orbit-buddy[data-character] :is(.ob-body,.ob-fold,.ob-token,.face-plane,.face-sclera) { fill: Canvas; stroke: CanvasText; }
-  .orbit-buddy :is(.face-rim,.face-eye-socket,.face-freckle,.foldling-cheek) { display: none; }
-  .orbit-buddy :is(.face-pupil,.face-iris,.face-open) { fill: CanvasText; stroke: CanvasText; }
-  .orbit-buddy :is(.face-mouth,.face-lid,.foldling-brows,.foldling-frames) { stroke: CanvasText; }
-  .orbit-buddy .face-catchlight { fill: Canvas; }
-}
+.orbit-buddy .foldling-body image { pointer-events: none; }
+
+.orbit-buddy[data-character=orbit] { --iris-light:#8fe6ff; --iris-mid:#2492e0; --iris-deep:#0d3f7c; --lid:#b9e2f8; --face-ink:#14304f; }
+.orbit-buddy[data-character=sprig] { --iris-light:#b8f29a; --iris-mid:#3c9f56; --iris-deep:#12482f; --lid:#cfe6a6; --face-ink:#17402e; }
+.orbit-buddy[data-character=pip] { --iris-light:#f6b3da; --iris-mid:#a8528f; --iris-deep:#4f1f4d; --lid:#fbc6d9; --face-ink:#52203a; }
+.orbit-buddy[data-character=stack] { --iris-light:#a9c4ff; --iris-mid:#4465d2; --iris-deep:#1b2c74; --lid:#c3cdf7; --face-ink:#1c2658; }
+.orbit-buddy[data-character=comet] { --iris-light:#cdb4ff; --iris-mid:#6b48d0; --iris-deep:#2e1a78; --lid:#dcc9fb; --face-ink:#33205f; }
+
+.face-iris-light { stop-color: var(--iris-light); }
+.face-iris-mid { stop-color: var(--iris-mid); }
+.face-iris-deep { stop-color: var(--iris-deep); }
+.face-blush { stop-color: #ff7f9b; }
+.orbit-buddy .foldling-face { stroke: var(--face-ink); }
+.orbit-buddy .foldling-cheek { stroke: none; }
+.orbit-buddy .foldling-brows { stroke-width: 1.5; }
+.orbit-buddy .face-sclera { stroke: none; }
+.orbit-buddy .face-eye-socket { fill: var(--face-ink); opacity: .2; stroke: none; }
+.orbit-buddy .face-iris { stroke: var(--iris-deep); stroke-width: .7; }
+.orbit-buddy .face-pupil { fill: #0a1022; stroke: none; }
+.orbit-buddy .face-catchlight { fill: #fff; stroke: none; }
+.orbit-buddy .face-catchlight.secondary { opacity: .85; }
+.orbit-buddy .face-upper-lid { fill: var(--lid); stroke: none; }
+.orbit-buddy .face-lash { stroke-width: 1; }
+.orbit-buddy .face-lid { stroke-width: 1.7; }
+.orbit-buddy .face-mouth { stroke-width: 1.35; }
+.orbit-buddy .face-open { fill: #5c1c2f; stroke: #47152a; stroke-width: .7; }
+.orbit-buddy .face-tongue { fill: #ff7d8c; stroke: none; }
+.orbit-buddy .foldling-frames { stroke: #1d2657; stroke-width: 1.7; opacity: 1; }
+.orbit-buddy .foldling-frames .frames-shine { stroke: #fff; stroke-width: .7; opacity: .7; }
+
+.foldling-body .cast-orbit path { stroke: #35d6ff; stroke-width: 1.5; stroke-linecap: round; }
+.foldling-body .cast-orbit .orbit-glow { stroke: #4fdcff; stroke-width: 4; opacity: .24; }
+.foldling-body .orbit-bead { fill: #e6fdff; stroke: #4fdcff; stroke-width: .8; }
+
+/* Props and little extras sit beside a rendered character, so they get soft edges and warm fills */
+.orbit-buddy[data-routine] .cast-stage-prop { stroke: color-mix(in srgb, var(--face-ink) 62%, #fff); stroke-width: .8; }
+.orbit-buddy .foldling-flair { --buddy-fill: #ffe3a6; }
+.orbit-buddy[data-routine] .foldling-flair { stroke: color-mix(in srgb, var(--face-ink) 70%, #fff); stroke-width: 1; }
+.orbit-buddy .flair-heart { --buddy-fill: #ff8296; }
+.orbit-buddy :is(.flair-tabs, .flair-page, .flair-return, .flair-boop, .flair-stamp) { --buddy-fill: #fff3da; }
+.orbit-buddy .flair-dew { --buddy-fill: #a9e8ff; }
+.orbit-buddy .flair-curtain { --buddy-fill: #8fdc6a; }
+.orbit-buddy :is(.flair-rosette, .flair-moon) { --buddy-fill: #ffd75a; }

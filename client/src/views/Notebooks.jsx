@@ -13,6 +13,7 @@ import { forgetTemplate } from '../components/pendingTemplate.js';
 import { celebrate } from '../celebrate.js';
 import { newLock, open as openSealed, seal as sealPage, deriveKey, unlocked } from '../components/pageLock.js';
 import './notebook-studio.css';
+import Art3d from '../components/Art3d.jsx';
 
 // The editor is large, so it loads the first time a page is opened
 const NoteEditor = lazy(() => import('../components/NoteEditor.jsx'));
@@ -63,7 +64,7 @@ function NotebookHome({ data, reload }) {
       {route.template && <UseTemplate key={route.template} slug={route.template} onClose={() => { forgetTemplate(); setRoute({ view: 'notebooks' }); }} onMade={(id) => { forgetTemplate(); reload(); setRoute({ view: 'notebooks', id }); }} />}
       <section className="notebook-library-head" aria-label="Notebook library">
         <span className="notebook-library-mark"><Icon name="book" size={26} /></span>
-        <div><p>NOTEBOOK LIBRARY</p><h2>A place to write.</h2><span>Private notes, shared ideas and team knowledge.</span></div>
+        <div><h2>A place to write.</h2><span>Private notes, shared ideas and team knowledge.</span></div>
         <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
           <button className="btn primary" onClick={()=>setCreating(true)}><Icon name="plus" size={16} /> New notebook</button>
         </div>
@@ -107,7 +108,7 @@ function NotebookHome({ data, reload }) {
               {n.recent.slice(0,2).map(p=><button key={p.id} onClick={()=>open(n.id,p.id)}><Icon name="file" size={15} /><span>{p.title || 'Untitled'}</span><Icon name="chevron" size={13} /></button>)}
             </div>}
           </article>)}
-          {!list.length && <div className="empty-art nb-empty"><Icon name="book" size={28} />
+          {!list.length && <div className="empty-art nb-empty"><Art3d name={data.notebooks.length ? 'search' : 'notebook'} />
             <b>{data.notebooks.length ? 'No notebooks match.' : 'No notebooks yet'}</b>
             {data.notebooks.length ? <button className="btn sm" onClick={()=>{setQ('');setFilter('all');}}>Clear filters</button> : <><span>Start blank or from a template.</span><button className="btn primary sm" onClick={()=>setCreating(true)}><Icon name="plus" size={14} /> Create your first notebook</button></>}
           </div>}

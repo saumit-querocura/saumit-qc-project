@@ -16,6 +16,13 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.33.0': [
+    ['sparkle', 'Agram has a new look: warm paper pages, a lighter menu, clearer headings and the sunrise colours from our website, on Windows, Android and in the browser. Dark mode is redrawn to match, and teams with their own brand colours keep them.'],
+    ['sun', 'Home opens on a real 3D landscape that changes with the time of day: sunrise, daylight, sunset or moonlight. The shortcuts and empty pages have matching 3D pictures.'],
+    ['team', 'The Follings are now the same 3D characters as on our website: Veylo, Mimri, Pelliko, Brackit and Zivelle still blink, wave, nap and follow your pointer, now with real light and shape.'],
+    ['image', 'Messages, Plans and Workflows match the new look too: cream paper, peach bubbles for your own messages and warmer pages.'],
+    ['chat', 'On phones, the menu bar now floats above the page with New task in the middle, and filters sit in one row you can swipe.'],
+  ],
   '2.32.0': [
     ['chat', 'Post Agram updates in Slack, Microsoft Teams, Discord, Google Chat, Mattermost or Rocket.Chat: new tasks, finished work, comments and events, as short readable messages.'],
     ['download', 'Move to Agram from Trello, Asana, Jira, ClickUp, Todoist, Notion, monday.com or Linear. Agram reads each app’s export with its statuses, priorities, dates and labels.'],

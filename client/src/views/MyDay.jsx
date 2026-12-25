@@ -8,6 +8,7 @@ import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
 import { DueChip } from '../components/tasks.jsx';
 import { Check, Icon, PriorityBadge } from '../components/ui.jsx';
 import { setFlag } from '../achievements.js';
+import Art3d from '../components/Art3d.jsx';
 
 /** Plan the day: pick what you will do today, in order, and see if it fits. */
 export default function MyDay() {
@@ -164,7 +165,7 @@ export default function MyDay() {
             </ul>
           ) : (
             <div className="empty-art">
-              <span className="zero-art orbit-buddy-fallback"><Icon name="sun" size={30} /></span>
+              <Art3d name="sun" className="orbit-buddy-fallback" />
               <OrbitBuddy className="orbit-buddy-mobile" kind="plan" />
               <b>Nothing planned yet</b>
               <span>Pick one task from Suggestions to get started.</span>

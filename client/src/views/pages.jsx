@@ -31,6 +31,7 @@ import { ACHIEVEMENTS, personalStats, setSound, soundOn, unlockedIds, chime } fr
 import { SettingsPlans } from './Plans.jsx';
 import './settings-page.css';
 import './inbox.css';
+import Art3d from '../components/Art3d.jsx';
 
 // ---------------------------------------------------------------------------
 const NOTICE_KIND = {
@@ -106,8 +107,7 @@ export function Inbox() {
     <section className="inbox-overview" aria-label="Inbox overview">
       <div className="inbox-summary">
         <span className="inbox-summary-icon" aria-hidden="true"><Icon name="inbox" size={25} /></span>
-        <div><p className="inbox-caption">Workspace activity</p><strong>{unread === 0 ? 'You’re caught up' : `${unread} unread ${unread === 1 ? 'update' : 'updates'}`}</strong>
-          <small>Assignments, mentions and reminders in this workspace.</small></div>
+        <div><strong>{unread === 0 ? 'You’re caught up' : `${unread} unread ${unread === 1 ? 'update' : 'updates'}`}</strong></div>
       </div>
       <div className="inbox-bulk">
         <button className="btn sm" onClick={()=>setRoute({view:'decisions'})}><Icon name="flag" size={15} /> Decision trail</button>
@@ -157,7 +157,7 @@ export function Inbox() {
       </ul>
     </section>)}
     {!list.length && <div className="soft-panel empty-art">
-      <span className="zero-art orbit-buddy-fallback"><Icon name="inbox" size={30} /></span>
+      <Art3d name="inbox" className="orbit-buddy-fallback" />
       <OrbitBuddy className="orbit-buddy-mobile" kind="mail" />
       <b>{filter==='unread' ? "You're all caught up" : filter==='all' ? 'Nothing here yet' : 'No updates in this filter'}</b>
       <span>{filter==='all' ? 'Assignments, mentions and reminders will appear here.' : 'Other updates stay in your Inbox.'}</span>

@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="agram_system_bar">#0B1437</color>
+    <color name="agram_system_bar">#F3EEE4</color>
+    <bool name="agram_light_bars">true</bool>
     <style name="AgramBaseTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/agram_system_bar</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightStatusBar">@bool/agram_light_bars</item>
         <item name="android:statusBarColor">@color/agram_system_bar</item>
         <item name="android:navigationBarColor">@color/agram_system_bar</item>
     </style>

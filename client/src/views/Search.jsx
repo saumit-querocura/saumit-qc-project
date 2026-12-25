@@ -6,6 +6,7 @@ import { useStore } from '../store.jsx';
 import { timeAgo } from '../lib.js';
 import { Avatar, Icon } from '../components/ui.jsx';
 import './search.css';
+import Art3d from '../components/Art3d.jsx';
 
 export const TYPES = [
   ['all', 'Everything', 'search'], ['messages', 'Messages', 'chat'], ['tasks', 'Tasks', 'checklist'],
@@ -218,13 +219,13 @@ export default function Search() {
       <div className="sr-results" aria-live="polite">
         {error && <p className="sr-empty" role="alert">{error}</p>}
         {!data && !loading && !error && <div className="sr-start">
-          <span className="sr-start-ico"><Icon name="search" size={24} /></span>
+          <Art3d name="search" />
           <b>Find anything your team has written</b>
           <p>Messages and thread replies, tasks, notebook pages, files and people. Narrow it down with the filters above.</p>
         </div>}
         {loading && !data && <p className="sr-empty" role="status">Searching…</p>}
         {data?.hint && <p className="sr-empty">{data.hint}</p>}
-        {data && !data.hint && total === 0 && <div className="sr-start"><b>Nothing found</b><p>Try fewer words{anyFilter ? ', or clear the filters' : ''}.</p>{anyFilter && <button className="btn sm" onClick={clear}>Clear filters</button>}</div>}
+        {data && !data.hint && total === 0 && <div className="sr-start"><Art3d name="search" /><b>Nothing found</b><p>Try fewer words{anyFilter ? ', or clear the filters' : ''}.</p>{anyFilter && <button className="btn sm" onClick={clear}>Clear filters</button>}</div>}
         {data && f.type === 'all' && TYPES.slice(1).map(([key, label, icon]) => (data.results[key] || []).length > 0 && (
           <section key={key} className="sr-group" aria-label={label}>
             <h3><Icon name={icon} size={14} /> {label} <span className="sr-count">{counts[key]}</span></h3>

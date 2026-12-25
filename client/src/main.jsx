@@ -6,6 +6,7 @@ import '@fontsource/manrope/700.css';
 import '@fontsource/manrope/800.css';
 import '@fontsource/space-grotesk/500.css';
 import '@fontsource/space-grotesk/700.css';
+import '@fontsource-variable/bricolage-grotesque/index.css';
 import '@fontsource/nunito/400.css';
 import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/700.css';
@@ -48,6 +49,7 @@ import './workspace-luxe.css'; // the premium finish: depth, grain, type and hai
 import './ui-touch.css'; // a ring of light where a button is pressed, a glow that follows the pointer over panels
 import './workspace-soft.css'; // a softer page: light in the team's colour, gentle cards, friendlier help notes
 import './experience-polish.css'; // finishing touches from the Dec 15 screen review: empty columns, quiet scrollbars, loading sheen
+import './workspace-paper.css'; // one look for every screen: warm paper, one headline font, one set of corners and shadows
 import './auth-fancy.css'; // last: the sign-in stage
 import { startI18n } from './i18n.js';
 import { StoreProvider } from './store.jsx';

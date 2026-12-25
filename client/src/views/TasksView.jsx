@@ -22,6 +22,7 @@ import { DueChip, FilterBar, TaskCard } from '../components/tasks.jsx';
 import { Avatar, AvatarStack, Check, Icon, LabelChip, PriorityBadge, StatusPill } from '../components/ui.jsx';
 import { SaveViewModal } from '../components/organize.jsx';
 import { confirmDelete } from '../components/ConfirmDelete.jsx';
+import Art3d from '../components/Art3d.jsx';
 
 const safeGet = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const safeSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
@@ -325,7 +326,7 @@ function ListView({ tasks, filters, setFilters, defaultGroup }) {
             ))}
           </tbody>
         </table>
-      </div> : <div className="panel list-panel"><div className="empty"><b>No tasks match</b>Try clearing filters or add a new task.</div></div>}
+      </div> : <div className="panel list-panel"><div className="empty"><Art3d name="search" size={96} /><b>No tasks match</b>Try clearing filters or add a new task.</div></div>}
       <FoldlingDock id="list-shelf" />
       {sel.length > 0 && (
         <div className="bulkbar">
@@ -564,7 +565,7 @@ function Timeline({ tasks }) {
           </div>
         ))}
         <FoldlingDock id="timeline-tail" />
-        {!groups.length && <div className="empty"><b>Nothing scheduled</b>Give tasks a start or due date to see them on the timeline.</div>}
+        {!groups.length && <div className="empty"><Art3d name="calendar" size={96} /><b>Nothing scheduled</b>Give tasks a start or due date to see them on the timeline.</div>}
       </div>
     </div>
   );

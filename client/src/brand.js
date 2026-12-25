@@ -20,7 +20,7 @@ export const PRESETS = [
 ];
 
 export const FONTS = {
-  modern: { label: 'Modern', font: "'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif", display: "'Space Grotesk', 'Manrope', system-ui, sans-serif" },
+  modern: { label: 'Modern', font: "'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif", display: "'Bricolage Grotesque Variable', 'Manrope', system-ui, sans-serif" },
   friendly: { label: 'Friendly', font: "'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif", display: "'Nunito', system-ui, sans-serif" },
   classic: { label: 'Classic', font: "'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif", display: "'Lora', Georgia, serif" },
   system: { label: 'Windows', font: "'Segoe UI', system-ui, -apple-system, sans-serif", display: "'Segoe UI Semibold', 'Segoe UI', system-ui, sans-serif" },
@@ -72,6 +72,8 @@ export function brandPreset(brand = {}) {
   return PRESETS.find((p) => p.primary === b.primary && p.secondary === b.secondary && p.sidebar === b.sidebar);
 }
 export const hasTeamPalette = (brand) => !!(brand?.primary || brand?.secondary || brand?.sidebar || brand?.preset);
+/** Agram's own look (warm paper, light sidebar): teams that haven't chosen colours, or chose Agram's. */
+export const isAgramLook = (brand) => !hasTeamPalette(brand) || brandPreset(brand)?.key === 'querocura';
 export const presetHighlight = (preset) => MOODS[preset.key]?.highlight || preset.secondary;
 const bestInk = (on) => contrast(on, '#ffffff') >= contrast(on, '#000000') ? '#ffffff' : '#000000';
 
@@ -187,6 +189,7 @@ export function useTeamBrand(team) {
     let el = document.getElementById('team-brand');
     if (!el) { el = document.createElement('style'); el.id = 'team-brand'; document.head.appendChild(el); }
     el.textContent = brandCss(brand);
+    document.documentElement.toggleAttribute('data-agram-look', isAgramLook(brand));
     document.documentElement.toggleAttribute('data-branded', hasTeamPalette(brand));
     document.documentElement.toggleAttribute('data-custom-brand', !!brand.primary); // their own colours: no Agram gradient
     document.title = team ? `${appName(brand)} · ${team.name}` : PRODUCT;
