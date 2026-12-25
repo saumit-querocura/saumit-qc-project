@@ -31,6 +31,7 @@ import { useSharedChats } from '../components/SharedInvite.jsx';
 import { withWhom } from '../shared-chat-lib.js';
 import { CommandCard, CommandPreview, EphemeralNote, SlashMenu, menuItems, useCommandPreview, useSlashCommands } from '../components/SlashCommands.jsx';
 import { escapedText, slashQuery, splitCommand } from '../slash-commands.js';
+import Art3d from '../components/Art3d.jsx';
 export { fmtSize };
 
 const MAX_CALL = 8;
@@ -168,7 +169,7 @@ export default function Messages({ drafts, onQuickAdd, onEvent }) {
           {chatListStatus === 'error' && <div className="chat-status" role="status"><span>Could not refresh chats</span><button className="btn sm" onClick={refreshChats}>Retry chats</button></div>}
           {!list.length && chatListStatus === 'loading' && <p className="chat-status hint" role="status">Loading chats…</p>}
           {!list.length && !sharedList.length && chatListStatus === 'ready' && <div className="chat-empty chat-list-empty" role="status">
-            <span className={`zero-art ${term ? '' : 'orbit-buddy-fallback'}`}><Icon name={filter === 'unread' && !term ? 'check' : 'chat'} size={21} /></span>
+            <Art3d name={term ? 'search' : 'chat'} size={84} className={term ? '' : 'orbit-buddy-fallback'} />
             {!term && <OrbitBuddy className="orbit-buddy-mobile" kind="mail" />}
             <b>{term ? 'No chats match' : filter === 'unread' ? 'You’re all caught up' : filter === 'groups' ? 'No groups yet' : 'No chats yet'}</b>
             {term || filter !== 'all'
@@ -179,7 +180,7 @@ export default function Messages({ drafts, onQuickAdd, onEvent }) {
       </aside>
       {open ? <Thread key={`${me.id}:${teamId}:${open.id}`} c={open} onQuickAdd={onQuickAdd} onEvent={onEvent} draft={() => getDraft(open.id)} saveDraft={(value, reply) => saveDraft(open.id, value, reply)} /> : (
         <div className="chat-empty chat-reading-room">
-          <span className="chat-room-mark" aria-hidden="true"><Icon name="chat" size={24} /></span>
+          <Art3d name="chat" size={132} />
           <h2>Open a conversation</h2>
           <p className="hint">Choose a chat from the list, or start one with a teammate.</p>
           <button className="btn primary" onClick={() => setNewChat(true)}><Icon name="plus" size={14} /> Start a chat</button>

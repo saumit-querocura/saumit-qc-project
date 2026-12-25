@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="AgramModernBars" parent="AgramBaseTheme">
-        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowLightNavigationBar">@bool/agram_light_bars</item>
     </style>
     <style name="AgramTheme" parent="AgramModernBars" />
 </resources>

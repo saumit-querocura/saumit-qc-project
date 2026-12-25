@@ -3,6 +3,15 @@ import SmartCapture from '../components/SmartCapture.jsx';
 import HomeToday from '../components/HomeToday.jsx';
 import { IntegrationsPromo } from '../components/Integrations.jsx';
 import './home-sunset.css';
+import Art3d from '../components/Art3d.jsx';
+import dawn from '../assets/sky/dawn.webp';
+import dawnPhone from '../assets/sky/dawn-phone.webp';
+import day from '../assets/sky/day.webp';
+import dayPhone from '../assets/sky/day-phone.webp';
+import dusk from '../assets/sky/dusk.webp';
+import duskPhone from '../assets/sky/dusk-phone.webp';
+import night from '../assets/sky/night.webp';
+import nightPhone from '../assets/sky/night-phone.webp';
 import './home-polish.css';
 import TaskRiskBadge from '../components/TaskRiskBadge.jsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -147,22 +156,22 @@ export default function Home({ onQuickAdd, onEvent, foldlingsSuspended, theme })
           <div className="sunset-shortcuts" role="group" aria-label="Quick actions">
             <span className="sunset-shortcuts-label" aria-hidden="true">Quick actions</span>
             <button type="button" aria-label="New task" onClick={() => onQuickAdd({ assignee_ids: [me.id] })}>
-              <span className="sunset-tile" aria-hidden="true"><Icon name="checklist" size={20} /></span>
+              <span className="sunset-tile" aria-hidden="true"><Art3d name="task" size={52} /></span>
               <span className="sunset-action-text" aria-hidden="true"><b>New task</b><small>Plan or hand out work</small></span>
               <svg className="sunset-go" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
             </button>
             <button type="button" aria-label="Open messages" onClick={() => setRoute({ view: 'messages' })}>
-              <span className="sunset-tile" aria-hidden="true"><Icon name="chat" size={20} /></span>
+              <span className="sunset-tile" aria-hidden="true"><Art3d name="chat" size={52} /></span>
               <span className="sunset-action-text" aria-hidden="true"><b>Messages</b><small>Talk with your team</small></span>
               <svg className="sunset-go" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
             </button>
             <button type="button" aria-label="Open notebooks" onClick={() => setRoute({ view: 'notebooks' })}>
-              <span className="sunset-tile" aria-hidden="true"><Icon name="book" size={20} /></span>
+              <span className="sunset-tile" aria-hidden="true"><Art3d name="notebook" size={52} /></span>
               <span className="sunset-action-text" aria-hidden="true"><b>Notebooks</b><small>Notes, plans and how-tos</small></span>
               <svg className="sunset-go" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
             </button>
             <button type="button" aria-label="Schedule event" onClick={() => onEvent()}>
-              <span className="sunset-tile" aria-hidden="true"><Icon name="calendar" size={20} /></span>
+              <span className="sunset-tile" aria-hidden="true"><Art3d name="calendar" size={52} /></span>
               <span className="sunset-action-text" aria-hidden="true"><b>Schedule event</b><small>Meetings and reminders</small></span>
               <svg className="sunset-go" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
             </button>
@@ -205,7 +214,7 @@ export default function Home({ onQuickAdd, onEvent, foldlingsSuspended, theme })
               <HomeTaskList items={upNext} projects={projects} setOpenTaskId={setOpenTaskId} setFocusTaskId={setFocusTaskId} updateTask={updateTask} highlightFirst />
             ) : (
               <div className="empty-art">
-                <Icon name="checklist" size={26} />
+                <Art3d name="task" />
                 <b>Nothing waiting on you</b>
                 <span>Open the team board to see what’s in motion.</span>
                 <button className="btn sm" onClick={() => setRoute({ view: 'all' })}>Open team board</button>
@@ -351,85 +360,23 @@ function useSkyPhase() {
   return { phase, pinned: !!pinned() };
 }
 
-/* Colours for each time of day: sky stops, light (sun or moon), five hill layers (top, bottom), rim light and mist. */
-const SKIES = {
-  dawn: { sky: ['#2b2140', '#6b3a5c', '#d0707a', '#f4a98a', '#ffd9a8'], light: [905, 214, 30], bloom: ['#fff3da', '#ffc9a0', '#ff9c8a'], sun: ['#fffdf6', '#ffe8c8', '#ffbf94'],
-    hills: [['#c98a8a', '#9b6574'], ['#8e6478', '#6a4c63'], ['#5d536b', '#43405a'], ['#3a3a52', '#2a2b40'], ['#22233a', '#171828']], rim: '#ffd2b8', mist: '#ffe2dc', birds: true, rays: true },
-  day: { sky: ['#1d4f8a', '#2f78b8', '#5fa8d8', '#a7d4ec', '#e6f2ee'], light: [760, 92, 26], bloom: ['#ffffff', '#fff6d6', '#cfe9ff'], sun: ['#ffffff', '#fffbe8', '#fff0b8'],
-    hills: [['#8fb0a4', '#6f978c'], ['#6f9a6e', '#557f58'], ['#4f7f4c', '#3c6640'], ['#36603a', '#2a4c30'], ['#1f3d26', '#15291b']], rim: '#f4ffe8', mist: '#eaf6ff', birds: true, rays: false },
-  dusk: { sky: ['#1b1220', '#4a2228', '#a9482a', '#ee8e3c', '#ffc867'], light: [822, 186, 31], bloom: ['#fff1c2', '#ffd06a', '#ff9a3c'], sun: ['#fffdf2', '#ffe9a6', '#ffc158'],
-    hills: [['#c8743f', '#8a4f33'], ['#93603a', '#5b4430'], ['#5f5d39', '#3b412f'], ['#334030', '#222c24'], ['#1a251e', '#0f1612']], rim: '#ffe2a0', mist: '#ffd9a0', birds: true, rays: true },
-  night: { sky: ['#05070f', '#0b1430', '#18275a', '#2c3f7a', '#4b5f96'], light: [860, 96, 22], bloom: ['#f2f6ff', '#c9d6ff', '#8aa2e8'], sun: ['#fbfcff', '#e6ecff', '#c4d0f2'],
-    hills: [['#2f3d6a', '#243058'], ['#25325a', '#1b2647'], ['#1c2747', '#141d37'], ['#141d36', '#0e1528'], ['#0b111f', '#070b15']], rim: '#b9c9ff', mist: '#a9bcf0', birds: false, rays: false, stars: true },
-};
-const STARS = [[60, 40, 1.1], [140, 90, .8], [210, 30, 1.3], [300, 70, .9], [380, 22, 1], [460, 110, .7], [520, 50, 1.2], [600, 26, .8], [660, 84, 1], [720, 40, .9], [940, 36, 1.2], [1000, 100, .8], [1060, 54, 1], [980, 150, .7], [560, 140, .9], [250, 130, .7], [120, 150, .9], [1040, 18, .8], [700, 130, .7], [430, 160, .8]];
+const SKIES = { dawn: [dawn, dawnPhone], day: [day, dayPhone], dusk: [dusk, duskPhone], night: [night, nightPhone] };
 
-/** The Home welcome: the sky of the moment behind layered hills, with haze, mist, rim light, birds or stars.
-    Pure SVG (no images), crisp at any size; motion is slow and stops with "reduce motion" or Pause motion. */
+/** The Home welcome: the sky of the moment over a valley with the Agram thread running to the light. Each sky is a
+    3D render (a smaller one for phones); only the one in view is downloaded. The picture drifts slowly and the birds
+    cross it; both stop with "reduce motion" or Pause motion. */
 function SunsetLandscape({ still, phase = 'dusk' }) {
-  const P = SKIES[phase] || SKIES.dusk;
-  const [lx, ly, lr] = P.light;
-  const ridges = [
-    'M0 232C120 206 200 224 300 210S480 184 560 198 720 178 800 190 960 162 1100 174',
-    'M0 252C110 234 210 252 330 238S520 216 640 234 840 208 940 222 1060 206 1100 210',
-    'M0 274C140 254 250 278 380 264S600 246 720 268 940 242 1100 252',
-    'M0 302C160 278 300 312 460 294S720 302 860 286 1020 290 1100 282',
-    'M0 332C180 308 330 348 520 326S800 342 960 320 1060 322 1100 316',
-  ];
-  const rimOpacity = [1, .8, .55, .35, 0];
+  const [wide, phone] = SKIES[phase] || SKIES.dusk;
   return (
-    <svg className={`sunset-landscape sky-${phase}${still ? ' still' : ''}`} viewBox="0 0 1100 380" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id="sl-sky" x1="0" y1="0" x2="0" y2="1">
-          {P.sky.map((c, k) => <stop key={k} offset={[0, .32, .55, .7, .84][k]} stopColor={c} />)}
-        </linearGradient>
-        <radialGradient id="sl-bloom" cx={lx} cy={ly} r="330" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor={P.bloom[0]} stopOpacity=".95" />
-          <stop offset=".12" stopColor={P.bloom[1]} stopOpacity=".7" />
-          <stop offset=".35" stopColor={P.bloom[2]} stopOpacity=".32" />
-          <stop offset="1" stopColor={P.bloom[2]} stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id="sl-sun" cx=".5" cy=".42" r=".6">
-          <stop offset="0" stopColor={P.sun[0]} /><stop offset=".55" stopColor={P.sun[1]} /><stop offset="1" stopColor={P.sun[2]} />
-        </radialGradient>
-        {P.hills.map(([a, b], k) => (
-          <linearGradient key={k} id={`sl-h${k + 1}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={a} /><stop offset="1" stopColor={b} /></linearGradient>
-        ))}
-        <linearGradient id="sl-rim" x1="0" y1="0" x2="1100" y2="0" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor={P.rim} stopOpacity=".1" />
-          <stop offset={Math.max(.05, lx / 1100 - .2)} stopColor={P.rim} stopOpacity=".5" />
-          <stop offset={lx / 1100} stopColor={P.rim} stopOpacity=".95" />
-          <stop offset="1" stopColor={P.rim} stopOpacity=".2" />
-        </linearGradient>
-        <filter id="sl-soft" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="14" /></filter>
-        <filter id="sl-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" /></filter>
-        <filter id="sl-grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch" /><feColorMatrix values="0 0 0 0 1  0 0 0 0 .9  0 0 0 0 .8  0 0 0 .55 0" /></filter>
-      </defs>
-      <rect width="1100" height="380" fill="url(#sl-sky)" />
-      {P.stars && <g className="sl-stars" fill="#f4f6ff">{STARS.map(([x, y, r], k) => <circle key={k} cx={x} cy={y} r={r} style={{ animationDelay: `${(k % 7) * .7}s` }} />)}</g>}
-      <g className="sl-light" style={{ transformOrigin: `${lx}px ${ly}px`, '--dx': `${1046 - lx}px`, '--dy': `${70 - ly}px` }}>
-        <g className="sl-bloom" style={{ transformOrigin: `${lx}px ${ly}px` }}><circle cx={lx} cy={ly} r="330" fill="url(#sl-bloom)" /></g>
-        {P.rays && <g className="sl-rays" opacity=".13" filter="url(#sl-soft)">
-          <path d={`M${lx} ${ly} ${lx - 300} 0h70Z`} fill={P.bloom[1]} /><path d={`M${lx} ${ly} ${lx - 122} 0h46Z`} fill={P.bloom[1]} />
-          <path d={`M${lx} ${ly} ${lx + 78} 0h60Z`} fill={P.bloom[1]} /><path d={`M${lx} ${ly} ${lx + 258} 0h70Z`} fill={P.bloom[1]} />
-        </g>}
-        <circle cx={lx} cy={ly} r={lr + 13} fill={P.bloom[1]} opacity=".55" filter="url(#sl-glow)" />
-        <circle className="sl-sun" cx={lx} cy={ly} r={lr} fill="url(#sl-sun)" style={{ transformOrigin: `${lx}px ${ly}px` }} />
-        {phase === 'night' && <g fill="#aebbe0" opacity=".35"><circle cx={lx - 7} cy={ly - 5} r="4" /><circle cx={lx + 6} cy={ly + 6} r="3" /><circle cx={lx + 3} cy={ly - 9} r="2" /></g>}
-        {P.birds && <g className="sl-birds" fill="none" stroke={phase === 'day' ? '#1d3346' : '#2a1612'} strokeWidth="1.6" strokeLinecap="round" opacity=".55">
-          <path d={`M${lx - 146} ${ly - 74}q6-6 12 0q6-6 12 0`} /><path d={`M${lx - 114} ${ly - 88}q4-4 8 0q4-4 8 0`} /><path d={`M${lx - 172} ${ly - 58}q4-4 8 0q4-4 8 0`} />
-        </g>}
-      </g>
-      {ridges.map((d, k) => (
-        <g key={k}>
-          <path d={`${d}V380H0Z`} fill={`url(#sl-h${k + 1})`} />
-          {rimOpacity[k] > 0 && <path d={d} fill="none" stroke="url(#sl-rim)" strokeWidth={1.6 - k * .2} opacity={rimOpacity[k]} />}
-          {k === 0 && <ellipse className="sl-mist" cx={lx - 60} cy="228" rx="420" ry="20" fill={P.mist} opacity=".28" filter="url(#sl-soft)" />}
-          {k === 1 && <ellipse className="sl-mist two" cx="560" cy="262" rx="520" ry="18" fill={P.mist} opacity=".2" filter="url(#sl-soft)" />}
-        </g>
-      ))}
-      <rect width="1100" height="380" filter="url(#sl-grain)" opacity=".07" />
-    </svg>
+    <div className={`sunset-landscape sky-${phase}${still ? ' still' : ''}`} aria-hidden="true">
+      <picture key={phase}>
+        <source media="(max-width: 760px)" srcSet={phone} />
+        <img className="sl-view" src={wide} alt="" decoding="async" draggable="false" onError={(e) => { e.currentTarget.hidden = true; }} />
+      </picture>
+      {phase !== 'night' && <svg className="sl-birds" viewBox="0 0 80 40" fill="none" stroke={phase === 'day' ? '#1d3346' : '#3a1a2a'} strokeWidth="1.5" strokeLinecap="round" focusable="false">
+        <path d="M26 16q6-6 12 0q6-6 12 0" /><path d="M58 6q4-4 8 0q4-4 8 0" /><path d="M4 30q4-4 8 0q4-4 8 0" />
+      </svg>}
+    </div>
   );
 }
 

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, shell, session, desktopCapturer } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, nativeTheme, shell, session, desktopCapturer } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { installationStats } = require('./installation-stats.js');
@@ -83,7 +83,7 @@ function createWindow() {
     minWidth: 980,
     minHeight: 640,
     title: NAME,
-    backgroundColor: '#f6f5f1',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0e0c13' : '#f3eee4', // the app's own desk colour, so opening never flashes
     icon: asset('icon.png'),
     autoHideMenuBar: true,
     show: false,

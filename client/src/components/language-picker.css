@@ -56,7 +56,7 @@
   font-size: calc(14px * var(--fs, 1));
 }
 .lang-button-row .lang-globe { color: var(--accent); }
-.lang-button-row .lang-button-current { background: var(--accent-soft); color: var(--accent-text, var(--text)); }
+.lang-button-row .lang-button-current { background: var(--accent-soft); color: var(--text); }
 .lang-button-row:active { background: var(--accent-soft); }
 
 /* Settings: a field-like button */
@@ -69,7 +69,7 @@
 }
 .lang-button-field:hover { background: var(--surface-2); }
 .lang-button-field .lang-globe { color: var(--accent); }
-.lang-button-field .lang-button-current { background: var(--accent-soft); color: var(--accent-text, var(--text)); }
+.lang-button-field .lang-button-current { background: var(--accent-soft); color: var(--text); }
 
 /* The dialog */
 .lang-dialog .modal { width: min(640px, calc(100vw - 24px)); }

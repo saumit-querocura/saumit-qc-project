@@ -6,6 +6,7 @@ import { timeAgo } from '../lib.js';
 import { Avatar, Icon } from '../components/ui.jsx';
 import { chatTitle, FileView, fmtSize } from './Messages.jsx';
 import './file-library.css';
+import Art3d from '../components/Art3d.jsx';
 
 const KINDS = [
   ['all', 'All'],
@@ -51,11 +52,6 @@ export default function Files() {
   const total = list.reduce((n, f) => n + f.size, 0);
   return (
     <div className="content files-page file-library">
-      <section className="library-overview" aria-label="Workspace files">
-        <span className="library-mark"><Icon name="files" size={25} /></span>
-        <div><p className="inbox-caption">Workspace library</p><h2>Shared files</h2>
-          <small>Find documents from tasks and conversations you can access.</small></div>
-      </section>
       <FoldlingDock id="files-shelf" />
       <div className="files-bar" role="group" aria-label="Filter files">
         <div className="search-box"><Icon name="search" size={14} /><input aria-label="Search files and tasks" placeholder="Search files and tasks" value={q} onChange={(e) => setQ(e.target.value)} /></div>
@@ -96,7 +92,7 @@ export default function Files() {
         </div>
       ) : (
         <div className="soft-panel empty-art">
-          <span className="zero-art"><Icon name="files" size={30} /></span>
+          <Art3d name={data.files.length ? 'search' : 'folder'} />
           <b>{data.files.length ? 'No files match' : 'No files yet'}</b>
           {data.files.length ? <button className="btn sm" onClick={() => { setQ(''); setKind('all'); setWhere('all'); }}>Clear filters</button> : <span>Attach documents to tasks (open a task → Documents) or send them in Messages. They all collect here.</span>}
         </div>

@@ -67,8 +67,8 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(90deg, rgb(var(--sky-shade) / .86), rgb(var(--sky-shade) / .5) 38%, rgb(var(--sky-shade) / 0) 72%),
-    linear-gradient(0deg, rgb(var(--ground-rgb) / .8), transparent 44%);
+  background: linear-gradient(90deg, rgb(var(--sky-shade) / .74), rgb(var(--sky-shade) / .5) 36%, rgb(var(--sky-shade) / 0) 66%),
+    linear-gradient(0deg, rgb(var(--ground-rgb) / .7), transparent 46%);
 }
 .workspace-shell .home .home-hero.sunset-welcome .sunset-welcome-inner { position: relative; z-index: 1; margin-top: auto; }
 
@@ -211,17 +211,17 @@
 
 /* ---- Time of day: every colour around the scene follows the sky --------------------------------------------- */
 :root {
-  --sky-top: #1b1220; --sky-shade: 22 12 16; --ground-rgb: 15 22 18;
+  --sky-top: #33193f; --sky-shade: 34 12 40; --ground-rgb: 30 12 38;
   --page-mid: #121512; --page-low: #171312; --card-base: #1d1614;
   --page-glow-a: rgba(255, 150, 60, .1); --page-glow-b: rgba(90, 140, 90, .1); --page-glow-c: rgba(170, 70, 60, .14);
 }
 :root[data-home-sky='dawn'] {
-  --sky-top: #2b2140; --sky-shade: 34 22 46; --ground-rgb: 23 24 40;
+  --sky-top: #4a3a78; --sky-shade: 44 28 78; --ground-rgb: 28 22 58;
   --page-mid: #1a1a2c; --page-low: #22192c; --card-base: #221a2a;
   --page-glow-a: rgba(255, 160, 140, .12); --page-glow-b: rgba(140, 120, 200, .1); --page-glow-c: rgba(230, 120, 140, .12);
 }
 :root[data-home-sky='day'] {
-  --sky-top: #1d4f8a; --sky-shade: 10 30 54; --ground-rgb: 21 41 27;
+  --sky-top: #2a6fb4; --sky-shade: 8 40 62; --ground-rgb: 8 44 34;
   --page-mid: #13241d; --page-low: #12212b; --card-base: #16242a;
   --page-glow-a: rgba(255, 240, 190, .1); --page-glow-b: rgba(110, 180, 120, .12); --page-glow-c: rgba(90, 150, 220, .12);
 }
@@ -234,19 +234,11 @@
 /* On phones the app header takes the colour of the sky too, while Home is open */
 :root[data-home-sky] .workspace-shell .phone-workspace { background: var(--sky-top); background-image: none; border-block-end-color: transparent; }
 /* The ridges catch the light of the moment; stars twinkle at night */
-.sunset-landscape .sl-stars circle { animation: sl-twinkle 3.6s ease-in-out infinite alternate; }
-@keyframes sl-twinkle { from { opacity: .35; } to { opacity: 1; } }
-
-/* Slow life in the scene: the sun breathes, the mist drifts, the birds glide */
-.sunset-landscape .sl-bloom { transform-origin: 822px 186px; animation: sl-breathe 9s ease-in-out infinite alternate; }
-.sunset-landscape .sl-sun { transform-origin: 822px 186px; animation: sl-sun 9s ease-in-out infinite alternate; }
-.sunset-landscape .sl-mist { animation: sl-drift 26s ease-in-out infinite alternate; }
-.sunset-landscape .sl-mist.two { animation-duration: 34s; animation-direction: alternate-reverse; }
-.sunset-landscape .sl-birds { animation: sl-birds 40s linear infinite; }
-@keyframes sl-breathe { from { opacity: .82; transform: scale(.97); } to { opacity: 1; transform: scale(1.04); } }
-@keyframes sl-sun { to { transform: scale(1.025); } }
-@keyframes sl-drift { from { transform: translateX(-30px); } to { transform: translateX(30px); } }
-@keyframes sl-birds { from { transform: translate(40px, 6px); } 50% { transform: translate(-30px, -4px); } to { transform: translate(-100px, 6px); opacity: 0; } }
+.sunset-landscape { overflow: hidden; }
+.sunset-landscape .sl-view { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 58%; transform-origin: 68% 40%; animation: sl-drift 48s ease-in-out infinite alternate; }
+@keyframes sl-drift { from { transform: scale(1.01); } to { transform: scale(1.07) translate(-.6%, .8%); } }
+.sunset-landscape .sl-birds { position: absolute; inset-inline-start: 52%; top: 20%; width: 74px; opacity: .55; animation: sl-birds 40s linear infinite; }
+@keyframes sl-birds { from { transform: translate(60px, 6px); } 50% { transform: translate(-30px, -4px); } to { transform: translate(-120px, 6px); opacity: 0; } }
 .sunset-landscape.still *, .sunset-still .sunset-landscape * { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .sunset-landscape * { animation: none !important; } }
 :root[data-reduce-motion] .sunset-landscape * { animation: none !important; }
@@ -262,9 +254,8 @@
   .sunset-shortcuts .sunset-go, .sunset-action-text small { display: none; }
   .sunset-tile { width: 40px; height: 40px; border-radius: 12px; }
   /* On a narrow card the sun rises into the free space at the top right */
-  .sunset-landscape .sl-light { transform: translate(var(--dx, 215px), var(--dy, -78px)); }
   .workspace-shell .home .home-hero.sunset-welcome::after {
-    background: linear-gradient(90deg, rgb(var(--sky-shade) / .78), rgb(var(--sky-shade) / .3) 58%, rgb(var(--sky-shade) / 0) 82%), linear-gradient(0deg, rgb(var(--ground-rgb) / .92), transparent 46%);
+    background: linear-gradient(90deg, rgb(var(--sky-shade) / .7), rgb(var(--sky-shade) / .5) 60%, rgb(var(--sky-shade) / .2)), linear-gradient(0deg, rgb(var(--ground-rgb) / .85), transparent 50%);
   }
   .workspace-shell .home .home-hero.sunset-welcome :is(.lede, .home-calendar-note) { max-width: none; }
 }
@@ -276,59 +267,3 @@
   .workspace-shell .home .home-hero.sunset-welcome .welcome-name { -webkit-text-fill-color: currentColor; background: none; }
 }
 :root[data-contrast] .workspace-shell .home .home-hero.sunset-welcome .welcome-name { -webkit-text-fill-color: #fff4da; background: none; }
-
-/* ---- The whole Home page carries on from the sunset: dusk below the hills, warm dark glass cards ---------------
-   Cards keep a tint of the team's accent colour, so every workspace theme still looks like itself. */
-:root .workspace-shell .content.home {
-  color-scheme: dark;
-  --bg: #120f0e;
-  --sunken: #17110f;
-  --surface: color-mix(in srgb, var(--accent) 9%, var(--card-base));
-  --surface-2: color-mix(in srgb, var(--accent) 13%, var(--card-base));
-  --text: #f7ede1;
-  --ink: #ecdcc8;
-  --muted: #c9b6a2;
-  --line: rgba(255, 226, 190, .13);
-  --line-strong: rgba(255, 226, 190, .26);
-  --app-rule: rgba(255, 226, 190, .13);
-  --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent);
-  color: var(--text);
-  background:
-    radial-gradient(60% 40% at 78% 0%, var(--page-glow-a), transparent 70%),
-    radial-gradient(50% 50% at 10% 70%, var(--page-glow-b), transparent 70%),
-    radial-gradient(60% 45% at 90% 100%, var(--page-glow-c), transparent 70%),
-    linear-gradient(180deg, rgb(var(--ground-rgb)) 0, var(--page-mid) 30%, var(--page-low) 65%, var(--sky-top) 100%);
-  background-attachment: local;
-}
-.workspace-shell .content.home :is(.soft-panel, .panel, .home-glance, .home-task-more, .home-today, .home-activity) {
-  background-color: color-mix(in srgb, var(--accent) 8%, color-mix(in srgb, var(--card-base) 74%, transparent));
-  background-image: linear-gradient(180deg, rgba(255, 236, 210, .05), rgba(255, 236, 210, 0) 40%);
-  border: 1px solid rgba(255, 226, 190, .13);
-  box-shadow: inset 0 1px 0 rgba(255, 240, 220, .06), 0 24px 50px -34px rgba(0, 0, 0, .9);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  color: var(--text);
-}
-.workspace-shell .content.home :is(h2, h3, .soft-h h2, b, strong) { color: #fbf1e5; }
-.workspace-shell .content.home :is(.muted, .hint, .small, .sub, .soft-h .muted) { color: #c9b6a2; }
-.workspace-shell .content.home .focus-item { background: rgba(255, 240, 220, .03); border-color: rgba(255, 226, 190, .1); }
-.workspace-shell .content.home .focus-item:hover { background: rgba(255, 240, 220, .07); }
-.workspace-shell .content.home .focus-item.first {
-  background: linear-gradient(90deg, rgba(255, 180, 90, .16), rgba(255, 180, 90, .04));
-  border-color: rgba(255, 190, 110, .32);
-  box-shadow: inset 3px 0 0 #ffb547;
-}
-.workspace-shell .content.home .focus-title { color: #fbf1e5; }
-.workspace-shell .content.home .tag { background: rgba(255, 240, 220, .08); color: #f2e2cf; border-color: rgba(255, 226, 190, .14); }
-.workspace-shell .content.home .tag.warn { background: rgba(255, 180, 70, .16); color: #ffd79a; }
-.workspace-shell .content.home .tag.danger { background: rgba(255, 90, 70, .16); color: #ffb3a6; }
-.workspace-shell .content.home .prio-pill { background: rgba(255, 180, 70, .16); color: #ffd28a; }
-.workspace-shell .content.home :is(.btn, .btn.ghost) { color: #f7ede1; border-color: rgba(255, 226, 190, .2); background-color: rgba(255, 240, 220, .05); }
-.workspace-shell .content.home .btn:hover { background-color: rgba(255, 240, 220, .1); }
-.workspace-shell .content.home .btn.primary { color: #1a0c03; border: 0; background: linear-gradient(100deg, #ff7a45, #ffa24e 45%, #ffcf6a); }
-.workspace-shell .content.home :is(.input, input, textarea, select) { color: #f7ede1; background-color: rgba(255, 240, 220, .05); border-color: rgba(255, 226, 190, .18); }
-.workspace-shell .content.home :is(.input, input, textarea)::placeholder { color: #a8968a; }
-.workspace-shell .content.home a, .workspace-shell .content.home .link-btn, .workspace-shell .content.home .glance-link { color: #ffcf8a; }
-.workspace-shell .content.home .home-glance-links > * { border-color: rgba(255, 226, 190, .1); }
-.workspace-shell .content.home .progress, .workspace-shell .content.home progress { background: rgba(255, 240, 220, .08); }
-.workspace-shell .content.home .progress i { background: linear-gradient(90deg, #ff7a45, #ffb547, #ffd86a); }

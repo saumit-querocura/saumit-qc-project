@@ -95,6 +95,12 @@ export default function App() {
   // (only when already signed in at load; sign-up and sign-in from an invite link join the team themselves)
   const [joining, setJoining] = useState(() => !!store.authed && !!inviteFromUrl());
   const [authorizing, setAuthorizing] = useState(authorizeRequestFromUrl);
+  // The browser's own bar takes the colour of the page (the sign-in screens are always dark)
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => document.querySelector('meta[name="theme-color"]')?.setAttribute('content',
+      store.authed ? getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#f3eee4' : '#07060a'));
+    return () => cancelAnimationFrame(frame);
+  }, [store.authed, theme, store.team?.brand]);
   const planGate = useAccountPlanGate({ authed: store.authed, secure: !store.needsVerify && !store.needs2fa, teamId: store.teamId });
   if (!store.authed) return <><Login /><SharedInviteNotice /><Toasts /><ConfirmDeleteHost /></>;
   if (store.needsVerify) return <><VerifyEmail /><Toasts /></>;

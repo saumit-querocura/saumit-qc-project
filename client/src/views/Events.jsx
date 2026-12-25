@@ -222,7 +222,7 @@ export default function Events({ draft, onDraftUsed }) {
   const markLeave = async (e) => { e.preventDefault(); try { await api('/events/leave', { method: 'POST', body: leaveDates }); setLeaveDates(null); refresh(); } catch (err) { toast(err.message, 'error'); } };
   return <div className="content events-page">
     <section className="events-toolbar calendar-mast" aria-label="Calendar controls">
-      <div className="calendar-period"><p className="calendar-kicker">Team calendar</p><h2 aria-live="polite">{displayPeriod}</h2><span className="calendar-zone"><Icon name="clock" size={14} /> Times in {team.timezone || 'UTC'}</span></div>
+      <div className="calendar-period"><h2 aria-live="polite">{displayPeriod}</h2><span className="calendar-zone"><Icon name="clock" size={14} /> Times in {team.timezone || 'UTC'}</span></div>
       <div className="calendar-controls">
         <div className="calendar-step" role="group" aria-label="Move through calendar">
           <button className="btn ghost" onClick={() => shift(-1)} aria-label="Previous period"><Icon name="left" size={17} /></button>
