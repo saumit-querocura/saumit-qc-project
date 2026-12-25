@@ -394,3 +394,46 @@
 }
 /* Short phones: the words and the mascot's perch come first */
 @media (max-width: 820px) and (max-height: 780px) { :root .app.workspace-shell .main .empty > .art-3d { display: none; } }
+
+/* ---- 15. The Follings on wide screens, and the last cool-blue surfaces ---- */
+.folling-cameo { display: none; }
+@media (min-width: 1180px) {
+  :root:not([data-simple], [data-no-playful]) .app.workspace-shell .folling-cameo { display: block; width: 148px; height: auto; align-self: end; margin-block: -8px -14px; }
+  :root:not([data-simple], [data-no-playful]) .app.workspace-shell .wf-hero:has(> .folling-cameo) { grid-template-columns: 148px minmax(0, 1fr) minmax(0, 1.35fr); }
+  :root:not([data-simple], [data-no-playful]) .app.workspace-shell .pl-hero:has(> .folling-cameo):has(> .pl-offer-panel) { grid-template-columns: minmax(0, 1fr) 190px auto; }
+  :root:not([data-simple], [data-no-playful]) .app.workspace-shell .pl-hero > .folling-cameo { width: 190px; align-self: center; margin: 0; }
+}
+/* Messages: cream paper and peach for your own words. Teams with their own colours keep theirs. */
+:root[data-agram-look] .app.workspace-shell .chat, :root[data-agram-look] .wallpaper-dialog {
+  --chat-ink: #221c2a; --chat-subtle: #5e5567; --chat-paper: #fffdf9; --chat-wash: #f7f0e6; --chat-own: #ffe6cf; --chat-edge: #94877c;
+}
+:root[data-agram-look][data-theme='dark'] .app.workspace-shell .chat, :root[data-agram-look][data-theme='dark'] .wallpaper-dialog {
+  --chat-ink: #f7f2ec; --chat-subtle: #c9bfce; --chat-paper: #272130; --chat-wash: #322a3c; --chat-own: #57321f; --chat-edge: #8f8398;
+}
+:root .app.workspace-shell .main .content .pl-hero.agram-plan-header, :root[data-agram-look] .pl-hero.agram-plan-header {
+  --pl-hero: #150f1b; --pl-hero-muted: #dcd3df; --pl-gold: #ffc56b;
+  background: radial-gradient(70% 120% at 100% 0%, rgba(255, 122, 20, .42), transparent 62%), radial-gradient(60% 110% at 78% 110%, rgba(35, 196, 107, .26), transparent 62%), radial-gradient(50% 90% at 46% 120%, rgba(255, 59, 47, .28), transparent 66%), #150f1b;
+}
+:root .app.workspace-shell .pl-hero .pl-offer-panel { border-color: rgba(255, 255, 255, .28); background: rgba(21, 15, 27, .5); }
+:root .app.workspace-shell .main .content .wf-hero {
+  border: 0; border-radius: 22px; box-shadow: var(--paper-lift);
+  background: radial-gradient(60% 130% at 0% 100%, color-mix(in srgb, #ff7a14 13%, transparent), transparent 70%), radial-gradient(50% 120% at 100% 0%, color-mix(in srgb, #ffc21f 16%, transparent), transparent 70%), var(--surface);
+}
+:root .app.workspace-shell .main .wf-how li { border: 0; border-radius: 14px; box-shadow: var(--paper-lift); }
+:root .app.workspace-shell .main .wf-how-n { background: var(--text); color: var(--surface); }
+:root .app.workspace-shell .main .wf-idea { border: 0; border-radius: 18px; box-shadow: var(--paper-lift); padding: 18px; }
+:root .app.workspace-shell .main .wf-idea-trig { color: var(--text); background: color-mix(in srgb, var(--text) 7%, var(--surface)); }
+:root .app.workspace-shell .main .hiw-nudge { border: 0; border-radius: 18px; box-shadow: var(--paper-lift); background: linear-gradient(100deg, color-mix(in srgb, #ffc21f 15%, var(--surface)), var(--surface) 70%); }
+:root .app.workspace-shell .main .hiw-nudge-icon { background: var(--text); color: var(--surface); }
+:root .app.workspace-shell .main .events-calendar .events-dow { background: color-mix(in srgb, var(--text) 4%, var(--surface)); }
+:root[data-contrast] .app.workspace-shell .main :is(.wf-hero, .wf-how li, .wf-idea, .hiw-nudge) { border: 2px solid var(--line-strong); }
+:root .app.workspace-shell .pl-page.pl-page {
+  --pl-paper: #fffefb; --pl-quiet: #f6efe5; --pl-canvas: transparent; --pl-ink: #1c1723; --pl-muted: #5c5363; --pl-rule: #ddd3c6;
+  --pl-accent: #a3360a; --pl-active: #ffe9d2; background: transparent;
+}
+:root[data-theme='dark'] .app.workspace-shell .pl-page.pl-page {
+  --pl-paper: #1e1a26; --pl-quiet: #2a2434; --pl-ink: #fbf7f1; --pl-muted: #cbc2d1; --pl-rule: #4b4257; --pl-accent: #ffc56b; --pl-active: #4a3020;
+}
+:root .app.workspace-shell .pl-hero.agram-plan-header { border-color: transparent; }
+:root[data-agram-look] .app.workspace-shell .chat-studio .ct-day span { background: var(--chat-paper); color: var(--chat-ink); border: 0; box-shadow: var(--paper-lift); }
+:root[data-agram-look] .app.workspace-shell .main .content .events-page { --calendar-wash: color-mix(in srgb, #ff7a14 7%, var(--surface)); }

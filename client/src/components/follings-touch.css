@@ -20,14 +20,15 @@
     .folling-touch-performance[data-touch-beat=hello] :is(.cast-right-hand,.cast-leaf,.cast-satchel,.cast-bookmark) {
       transform-box:fill-box; transform-origin:30% 65%;
     }
-    [data-folling-character=orbit] [data-touch-beat=hello] .cast-right-hand { animation:folling-wave-hand 680ms ease-in-out both; }
+    [data-folling-character=orbit] [data-touch-beat=hello] .cast-right-hand { animation:folling-wave-arm 900ms ease-in-out both; }
     [data-folling-character=sprig] [data-touch-beat=hello] .cast-leaf { animation:folling-wave-hand 810ms ease-out both; }
     [data-folling-character=pip] [data-touch-beat=hello] .cast-satchel { animation:folling-wave-hand 700ms ease-out both; }
     [data-folling-character=stack] [data-touch-beat=hello] .cast-bookmark { animation:folling-wave-hand 730ms ease-out both; }
     .home-folling-chat[data-speech-turn] .home-folling-quote { animation:folling-speech-unfold 315ms cubic-bezier(.15,.7,.3,1) both; }
     /* Tickled: the signature mark jitters like a giggle; cheering: both hands go up, twice */
     .folling-touch-performance[data-touch-beat=tickle] .folling-touch-motif { animation:folling-giggle-mark 900ms 40ms both; }
-    .folling-touch-performance[data-touch-beat=cheer] :is(.cast-left-hand,.cast-right-hand) { transform-box:fill-box; transform-origin:50% 80%; animation:folling-cheer-hands 640ms ease-in-out 2 both; }
+    .folling-touch-performance[data-touch-beat=cheer] .cast-left-hand { animation:folling-cheer-left 640ms ease-in-out 2 both; }
+    .folling-touch-performance[data-touch-beat=cheer] .cast-right-hand { animation:folling-cheer-right 640ms ease-in-out 2 both; }
     .folling-touch-performance[data-touch-beat=cheer] .folling-touch-motif { animation:folling-drawn-hello 900ms 120ms both; }
     .home-folling-chat[data-speech-turn=aside] .home-folling-quote { animation-delay:60ms; }
   }
@@ -40,7 +41,9 @@
   80% { transform:translate(6px,-7px) rotate(5deg); }
   100% { opacity:0; transform:translate(8px,-9px) scale(.9) rotate(0); }
 }
-@keyframes folling-cheer-hands { 45% { transform:translateY(-3px) rotate(-14deg) scale(1.06); } }
+@keyframes folling-cheer-left { 45% { transform:translateY(-2px) rotate(62deg); } }
+@keyframes folling-cheer-right { 45% { transform:translateY(-2px) rotate(-62deg); } }
+@keyframes folling-wave-arm { 25% { transform:rotate(-58deg); } 42% { transform:rotate(-34deg); } 60% { transform:rotate(-60deg); } 78% { transform:rotate(-30deg); } }
 @keyframes folling-wave-hand { 28% { transform:rotate(-16deg) translateY(-1px); } 49% { transform:rotate(10deg); } 68% { transform:rotate(-6deg); } }
 @keyframes folling-drawn-hello {
   0% { opacity:0; transform:translate(-2px,5px) scale(.7); }

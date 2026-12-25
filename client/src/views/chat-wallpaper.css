@@ -47,12 +47,12 @@
   mask-position: center;
 }
 .wp-canvas[data-wallpaper='agram-orbit'] {
-  --wp-base: #eaf0f9;
+  --wp-base: #f5ede1;
   --wp-orbit-opacity: .60;
   --wp-mark-opacity: .27;
 }
 :root[data-theme='dark'] .wp-canvas[data-wallpaper='agram-orbit'] {
-  --wp-base: #08142c;
+  --wp-base: #17131e;
   --wp-orbit-opacity: .48;
   --wp-mark-opacity: .43;
 }

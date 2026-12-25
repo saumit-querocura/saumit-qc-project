@@ -12,7 +12,7 @@ export function FoldlingProps({ scene, layer }) {
       <path className="prop-detail" d="M18 62q5-2 6 3m64 0q1-5 5-3m-70 21h62"/>
     </g>;
   }
-  if (scene === 'orbit-lightbulb') return <g className="cast-stage-prop stage-lightbulb" data-prop="bulb">
+  if (scene === 'orbit-lightbulb') return <g transform="translate(17 -3)"><g className="cast-stage-prop stage-lightbulb" data-prop="bulb">
     <circle className="prop-light" cx="86" cy="35" r="15" fill="#fff1a1" stroke="none"/>
     <g className="prop-bulb-case">
       <path fill="#ffe69b" d="M79 44q0-3-3-6-4-5-.4-10 4-6 10-4 7 1 8 8 1 4-3 8l-3 4Z"/>
@@ -21,7 +21,7 @@ export function FoldlingProps({ scene, layer }) {
       <path className="prop-detail" d="m80 46 7-.5m-6 3 6-.5"/>
       <path className="prop-rays" d="m84 17 .2-4m-12 9-3-3m26 4 3-3m-24 19-3 2m24-3 3 2"/>
     </g>
-  </g>;
+  </g></g>;
   if (scene === 'sprig-couch-nap') return <g className="cast-stage-prop stage-blanket" data-prop="blanket">
     <path fill="#e7adbc" d="M34 69q13-5 27-2l15 3 2 12q-16 6-34 1l-10-2z"/>
     <path className="prop-detail" d="M39 71q10 1 15 4m9-2 9 2m-31 3 6 1m-.5 4 1.5 3m6-1 1 3m6-2 .5 2.5"/>
@@ -41,10 +41,10 @@ export function FoldlingProps({ scene, layer }) {
     <path className="prop-detail" d="M78 61q-7-2-5-5 2-2 6 3 2-7 5-5 2 3-5 7"/>
     <path className="prop-gift-star" fill="#fff4ac" d="m76 45 2-5 2 5 5 2-5 2-2 5-2-5-5-2z"/>
   </g>;
-  if (scene === 'comet-crayon') return <g className="cast-stage-prop stage-crayon" data-prop="crayon">
+  if (scene === 'comet-crayon') return <g transform="translate(-27 -4)"><g className="cast-stage-prop stage-crayon" data-prop="crayon">
     <path className="prop-crayon-line" d="m30 29 5-14 6 14 14 2-10 9 2 14-12-7-12 7 2-14-10-9z"/>
     <path className="prop-crayon-tip" fill="#f5bf83" d="m66 64 13-21 5-1 1 5-13 21-7 3z"/>
     <path className="prop-detail" d="m78 46 6 3m-17 12 5 4"/>
-  </g>;
+  </g></g>;
   return null;
 }

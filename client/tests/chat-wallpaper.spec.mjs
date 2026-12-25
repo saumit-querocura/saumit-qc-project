@@ -107,10 +107,10 @@ test('chat wallpapers preview, scope, survive reload and stay out of the Android
 
   await go(direct);
   await expect(canvas).toHaveAttribute('data-wallpaper', 'agram-orbit');
-  await expect(canvas).toHaveCSS('background-color', 'rgb(234, 240, 249)');
+  await expect(canvas).toHaveCSS('background-color', 'rgb(245, 237, 225)');
   expect((await canvas.evaluate(el => getComputedStyle(el, '::after').backgroundImage)).match(/logo\.png/g)).toHaveLength(2);
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
-  await expect(canvas).toHaveCSS('background-color', 'rgb(8, 20, 44)');
+  await expect(canvas).toHaveCSS('background-color', 'rgb(23, 19, 30)');
   const composer = page.getByRole('textbox', { name: 'Message Theo' });
   for (const mode of ['light', 'dark']) {
     await page.evaluate(mode => document.documentElement.setAttribute('data-theme', mode), mode);

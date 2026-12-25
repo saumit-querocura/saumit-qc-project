@@ -1,3 +1,4 @@
+import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
@@ -105,6 +106,7 @@ function PlanHeader({ compact=false, earlyAccess, children }) {
         'From your own day to a whole organization. All plans are temporarily free where their features are available.'}</p>
       {children}
     </div>
+    {!compact && <OrbitBuddy kind="done" still pose="delighted" className="folling-cameo" />}
     {earlyAccess && <div className="pl-offer-panel"><span>INTRODUCTORY OFFER</span><strong>₹0 today</strong><p>{compact ? 'No card required' : 'Limited-time early access'}</p></div>}
   </section>;
 }

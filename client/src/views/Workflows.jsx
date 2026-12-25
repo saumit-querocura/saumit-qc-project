@@ -1,5 +1,6 @@
 // Workflows: "When this happens, Agram does these steps." Built by clicking, read in plain words, tried before
 // it's turned on. The server explains (summary, problems, an example run); this screen arranges it clearly.
+import OrbitBuddy from '../components/OrbitBuddy.jsx';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
@@ -551,6 +552,7 @@ export default function Workflows() {
     <div className="wf-page">
       <GuideNudge id="workflows" />
       <section className="wf-hero">
+        <OrbitBuddy kind="board" still className="folling-cameo" />
         <div>
           <h2>Let Agram do the routine steps</h2>
           <p>A workflow is a small rule: <b>when</b> something happens, Agram <b>does</b> the steps you choose. No code, and you can try it before it goes on.</p>
