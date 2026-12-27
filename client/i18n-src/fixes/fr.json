@@ -2048,7 +2048,11 @@
   "so you know when someone assigns you a task, mentions you, or nudges you.": "pour savoir quand quelqu’un vous confie une tâche, vous mentionne ou vous relance.",
   "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "Appuyez sur Créer, ou appuyez sur N sur un clavier. Donnez-lui un titre, choisissez pour qui il est et à quel point il est urgent, et soit une date de fin de validité, soit une période de temps. Ils sont notifiés et l'acceptent.",
   "You found it! New task opens the task form. Nothing was added.": "Vous l'avez trouvé! Create ouvre le formulaire de tâche. Rien n'a été ajouté.",
-  "Messages is for chatting. Try New task instead.": "Les messages sont pour discuter. Essayez Créer pour une nouvelle tâche."
+  "Messages is for chatting. Try New task instead.": "Les messages sont pour discuter. Essayez Créer pour une nouvelle tâche.",
+  "These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.": "Ces assistants n’ont pas utilisé Agram depuis un moment. Si vous en utilisez encore un, il se reconnecte tout seul. Si vous l’avez supprimé, retirez aussi son accès ici.",
+  "Remove access": "Retirer l’accès",
+  "Choose a date": "Choisir une date",
+  "Last used": "Dernière utilisation :"
  },
  "templates": {
   ", last {0}": ", dernière exécution {0}",

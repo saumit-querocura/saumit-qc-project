@@ -1329,7 +1329,11 @@
   "You can’t switch plans in Agram yet. Everything on your current plan keeps working.": "Agram లో ఇంకా ప్లాన్ మార్చడం కుదరదు. మీ ప్రస్తుత ప్లాన్‌లోని అన్నీ పనిచేస్తూనే ఉంటాయి.",
   "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "సృష్టించు నొక్కండి, లేదా కీబోర్డుపై N నొక్కండి. దానికి ఒక శీర్షిక ఇవ్వండి, అది ఎవరి కోసం మరియు ఎంత అత్యవసరమో ఎంచుకోండి, మరియు \"గడువు ప్రకారం\" తేదీ లేదా \"నుండి → వరకు\" వ్యవధి సమయాలతో ఎంచుకోండి. వారు తెలియజేయబడతారు మరియు దానిని అంగీకరిస్తారు.",
   "You found it! New task opens the task form. Nothing was added.": "మీరు దాన్ని కనుగొన్నారు! క్రియేట్ టాస్క్ ఫారమ్ను తెరుస్తుంది. ఏమీ జోడించబడలేదు.",
-  "Messages is for chatting. Try New task instead.": "సందేశాలు చాటింగ్ కోసం. క్రొత్త పని కోసం సృష్టించడానికి ప్రయత్నించండి."
+  "Messages is for chatting. Try New task instead.": "సందేశాలు చాటింగ్ కోసం. క్రొత్త పని కోసం సృష్టించడానికి ప్రయత్నించండి.",
+  "These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.": "ఈ అసిస్టెంట్లు కొంతకాలంగా Agram ఉపయోగించలేదు. మీరు ఇంకా వాడుతుంటే, అది తనంతట తానే మళ్లీ కనెక్ట్ అవుతుంది. తీసివేసి ఉంటే, దాని యాక్సెస్‌ను ఇక్కడ కూడా తీసివేయండి.",
+  "Remove access": "యాక్సెస్ తీసివేయండి",
+  "Choose a date": "తేదీని ఎంచుకోండి",
+  "Last used": "చివరిగా ఉపయోగించినది"
  },
  "templates": {
   ", last {0}": ", చివరిగా {0}",

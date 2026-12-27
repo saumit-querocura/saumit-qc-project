@@ -1359,7 +1359,11 @@
   "You can’t switch plans in Agram yet. Everything on your current plan keeps working.": "Agram-ൽ ഇപ്പോൾ പ്ലാൻ മാറ്റാൻ കഴിയില്ല. നിങ്ങളുടെ നിലവിലെ പ്ലാനിലുള്ളതെല്ലാം തുടർന്നും പ്രവർത്തിക്കും.",
   "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "സൃഷ്ടിക്കുക ടാപ്പുചെയ്യുക, അല്ലെങ്കിൽ ഒരു കീബോർഡിൽ N അമർത്തുക. അതിന് ഒരു ശീർഷകം നൽകുക, അത് ആർക്കുവേണ്ടിയാണെന്നും അത് എത്രത്തോളം അടിയന്തിരമാണെന്നും തിരഞ്ഞെടുക്കുക, കൂടാതെ \"ഡ്യൂ ബൈ\" തീയതി അല്ലെങ്കിൽ \"ഫ്രം → ടു\" കാലയളവ് സമയത്തിനൊപ്പം തിരഞ്ഞെടുക്കുക. അവർക്ക് അറിയിപ്പ് ലഭിക്കുകയും അത് അംഗീകരിക്കുകയും ചെയ്യുന്നു.",
   "You found it! New task opens the task form. Nothing was added.": "നിങ്ങൾ അത് കണ്ടെത്തി! ക്രിയേറ്റ് ടാസ്ക് ഫോം തുറക്കുന്നു. ഒന്നും ചേർത്തിട്ടില്ല.",
-  "Messages is for chatting. Try New task instead.": "സന്ദേശങ്ങൾ ചാറ്റിങ്ങിനുള്ളതാണ്. ഒരു പുതിയ ജോലിക്കായി സൃഷ്ടിക്കാൻ ശ്രമിക്കുക."
+  "Messages is for chatting. Try New task instead.": "സന്ദേശങ്ങൾ ചാറ്റിങ്ങിനുള്ളതാണ്. ഒരു പുതിയ ജോലിക്കായി സൃഷ്ടിക്കാൻ ശ്രമിക്കുക.",
+  "These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.": "ഈ അസിസ്റ്റന്റുകൾ കുറച്ചുകാലമായി Agram ഉപയോഗിച്ചിട്ടില്ല. നിങ്ങൾ ഇപ്പോഴും ഉപയോഗിക്കുന്നുണ്ടെങ്കിൽ അത് തനിയെ വീണ്ടും കണക്റ്റ് ചെയ്യും. നീക്കം ചെയ്തെങ്കിൽ, അതിന്റെ ആക്സസ് ഇവിടെ നിന്നും നീക്കം ചെയ്യുക.",
+  "Remove access": "ആക്സസ് നീക്കം ചെയ്യുക",
+  "Choose a date": "തീയതി തിരഞ്ഞെടുക്കുക",
+  "Last used": "അവസാനം ഉപയോഗിച്ചത്"
  },
  "templates": {
   ", last {0}": ", അവസാനം {0}",

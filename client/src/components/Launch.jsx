@@ -16,6 +16,11 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.35.0': [
+    ['calendar', 'The calendar is redrawn: every meeting has its own colour, Week shows the hours of the day, and a line marks the time now. On computers, drag a meeting to another time, or click an empty spot to plan something there.'],
+    ['sun', 'Day has a small month beside it on computers, and Month on phones is a clear grid of dates with the day’s plan underneath.'],
+    ['check', 'Integrations calls an AI assistant connected only while it is really in touch. Disconnect it in Claude, and Agram stops showing it as connected.'],
+  ],
   '2.34.0': [
     ['calendar', 'Dates are read the way you say them: “day after tomorrow 3pm” is two days away, 5/1 is 5 January (May 1 for teams in the United States), and Hindi works too: “कल शाम 5 बजे” or “kal shaam 5 baje”.'],
     ['check', 'Finished a task by mistake? The message that pops up now has Undo. For a repeating task, it takes back the next copy too.'],

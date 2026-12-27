@@ -91,7 +91,7 @@ test('phone signs in and creates tasks and events from the bottom menu', async (
   expect(saved).toMatchObject({ title:'Android design review', location:'Design room', reminder_minutes:[15] });
   expect(saved.ends_at).toMatch(/T15:30$/);
   await expect(event).toBeHidden();
-  const entry = page.getByRole('button', { name:/15:00.*Android design review/ });
+  const entry = page.getByRole('button', { name:/3:00 PM.*Android design review/ });
   await expect(entry).toBeVisible();
   await entry.tap();
   const editor = page.getByRole('dialog', { name:'Edit event' });
@@ -954,17 +954,17 @@ test('calendar day agenda shows every deadline, time clashes and the selected da
 
   await bar.getByRole('button',{name:'Today',exact:true}).tap();
   await page.setViewportSize({width:1320,height:900});
-  await bar.getByRole('combobox',{name:'Calendar view'}).selectOption('month');
+  await bar.getByRole('group',{name:'Choose view'}).getByRole('button',{name:'Month',exact:true}).click();
   await expect(bar.getByRole('heading',{name:'January 2031'})).toBeVisible();
   await expect(calendar.getByRole('button',{name:'Show 2 more items on 2031-01-31'})).toBeVisible();
   if(process.env.AGRAM_CALENDAR_SCREENSHOT) await page.locator('.events-page').screenshot({path:process.env.AGRAM_CALENDAR_SCREENSHOT,animations:'disabled'});
   await calendar.getByRole('button',{name:'Show 2 more items on 2031-01-31'}).click();
   await expect(calendar.getByRole('heading',{name:'Day agenda'})).toBeFocused();
   await expect(calendar.getByRole('button',{name:/Confirm the guest list/})).toBeVisible();
-  await bar.getByRole('combobox',{name:'Calendar view'}).selectOption('month');
+  await bar.getByRole('group',{name:'Choose view'}).getByRole('button',{name:'Month',exact:true}).click();
   await bar.getByRole('button',{name:'Next period'}).click();
   await expect(bar.getByRole('heading',{name:'February 2031'})).toBeVisible();
-  await bar.getByRole('combobox',{name:'Calendar view'}).selectOption('day');
+  await bar.getByRole('group',{name:'Choose view'}).getByRole('button',{name:'Day',exact:true}).click();
   await expect(bar.getByRole('heading',{name:/February 28/})).toBeVisible();
 });
 

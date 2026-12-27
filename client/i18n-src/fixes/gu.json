@@ -1308,7 +1308,11 @@
   "so you know when someone assigns you a task, mentions you, or nudges you.": "જેથી કોઈ તમને કાર્ય સોંપે, તમારો ઉલ્લેખ કરે અથવા તમને યાદ અપાવે ત્યારે તમને ખબર પડે.",
   "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "બનાવો ટેપ કરો, અથવા કીબોર્ડ પર N દબાવો. તેને શીર્ષક આપો, તે કોના માટે છે અને તે કેટલું તાકીદનું છે તે પસંદ કરો, અને ક્યાં તો \"ડ્યૂ બાય\" તારીખ અથવા \"ફ્રોમ → ટુ\" સમયગાળો સમય સાથે. તેઓ સૂચિત થાય છે અને તેને સ્વીકારે છે.",
   "You found it! New task opens the task form. Nothing was added.": "તમને તે મળ્યું! બનાવો કાર્ય ફોર્મ ખોલે છે. કંઈ ઉમેરવામાં આવ્યું ન હતું.",
-  "Messages is for chatting. Try New task instead.": "સંદેશા ચેટિંગ માટે છે. નવા કાર્ય માટે બનાવવાનો પ્રયાસ કરો."
+  "Messages is for chatting. Try New task instead.": "સંદેશા ચેટિંગ માટે છે. નવા કાર્ય માટે બનાવવાનો પ્રયાસ કરો.",
+  "These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.": "આ આસિસ્ટન્ટે થોડા સમયથી Agram વાપર્યું નથી. તમે હજી વાપરતા હો, તો તે આપમેળે ફરી જોડાશે. તમે તેને દૂર કર્યું હોય, તો તેની ઍક્સેસ અહીંથી પણ દૂર કરો.",
+  "Remove access": "ઍક્સેસ દૂર કરો",
+  "Choose a date": "તારીખ પસંદ કરો",
+  "Last used": "છેલ્લે વપરાયું"
  },
  "templates": {
   ", last {0}": ", છેલ્લે {0}",

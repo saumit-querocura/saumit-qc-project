@@ -32,3 +32,37 @@ export function calendarRangeLabel(start, end) {
   const f = new Intl.DateTimeFormat(undefined, {month:'short',day:'numeric',year:'numeric'});
   return f.formatRange ? f.formatRange(a,b) : `${f.format(a)} – ${f.format(b)}`;
 }
+
+/** Minutes since midnight of an "HH:MM" time. */
+export const minutesOf = (time) => { const [h, m] = String(time || '0:0').split(':').map(Number); return h * 60 + m; };
+export const timeFromMinutes = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+
+/** Entries that overlap share the width of the day: each gets a column and the number of columns beside it. */
+export function sideBySide(items) {
+  const sorted = [...items].sort((a, b) => a.from - b.from || b.to - a.to);
+  const out = [];
+  let group = [], groupEnd = -1;
+  const close = () => {
+    const columns = Math.max(0, ...group.map((x) => x.column)) + 1;
+    for (const x of group) out.push({ ...x, columns });
+    group = [];
+  };
+  for (const item of sorted) {
+    if (item.from >= groupEnd) { close(); groupEnd = -1; }
+    const taken = new Set(group.filter((x) => x.to > item.from).map((x) => x.column));
+    let column = 0;
+    while (taken.has(column)) column++;
+    group.push({ ...item, column });
+    groupEnd = Math.max(groupEnd, item.to);
+  }
+  close();
+  return out;
+}
+
+/** The same meeting keeps the same colour every week. */
+export const EVENT_COLOURS = ['#f0563f', '#f58220', '#d99a00', '#1fa463', '#2b86d9', '#9457d1', '#d6478f'];
+export function eventColour(title) {
+  let n = 7;
+  for (const c of String(title || '').trim().toLowerCase()) n = (n * 31 + c.codePointAt(0)) >>> 0;
+  return EVENT_COLOURS[n % EVENT_COLOURS.length];
+}

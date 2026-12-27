@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 const PORT = 4900 + Math.floor(Math.random() * 90);
 const ROOT = `http://127.0.0.1:${PORT}`;
@@ -532,6 +533,26 @@ test('OAuth 2.1: register, approve in Agram, PKCE, single-use codes, rotation, r
   const ok2 = (await req('POST', `/api/oauth/requests/${id2}/approve`, { body: { team_id: s.team, write: false }, headers: auth(s.session) })).data;
   const tok2 = (await req('POST', '/oauth/token', form({ grant_type: 'authorization_code', code: new URL(ok2.redirect).searchParams.get('code'), client_id: client.client_id, code_verifier: verifier }))).data;
   assert.equal(tok2.scope, 'read');
+
+  // Quiet for a while: still allowed, but no longer called connected
+  const appsNow = async () => (await req('GET', '/api/integrations/tokens', { headers: auth(s.session) })).data.apps;
+  assert.equal((await appsNow())[0].live, true);
+  const age = (sql) => {
+    const store = new DatabaseSync(path.join(dataDir, 'server', 'accounts.db')); // the running server's own database
+    try { store.prepare(`UPDATE api_tokens SET ${sql} WHERE client_id = ?`).run(client.client_id); } finally { store.close(); }
+  };
+  age("created_at = '2020-01-01T00:00:00.000Z', last_used_at = '2020-01-02T00:00:00.000Z'");
+  assert.deepEqual((await appsNow()).map((x) => [x.live, x.last_seen_at.slice(0, 10)]), [[false, '2020-01-02']]);
+  // The next real use makes it connected again
+  assert.equal((await req('GET', '/api/tasks', { headers: auth(tok2.access_token) })).status, 200);
+  assert.equal((await appsNow())[0].live, true);
+  // Disconnected from the app's own side with a token that has run out: the whole connection ends
+  age("expires_at = CASE kind WHEN 'oauth_access' THEN '2020-01-01T00:00:00.000Z' ELSE expires_at END");
+  assert.equal((await req('POST', '/oauth/revoke', form({ token: tok2.access_token, client_id: 'agc_someone_else' }))).status, 200);
+  assert.equal((await appsNow()).length, 1, 'another app cannot end it');
+  assert.equal((await req('POST', '/oauth/revoke', form({ token: tok2.access_token }))).status, 200);
+  assert.equal((await appsNow()).length, 0);
+  assert.equal((await req('POST', '/oauth/token', form({ grant_type: 'refresh_token', refresh_token: tok2.refresh_token, client_id: client.client_id }))).status, 400);
 });
 
 test('outgoing webhooks are signed, filtered by event, and admin-only', async () => {

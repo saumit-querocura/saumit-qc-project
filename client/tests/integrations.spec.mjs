@@ -364,3 +364,25 @@ test('your Google calendar shows in Agram’s calendar, only to you, and counts 
   await page.getByRole('button', { name: 'Show in Agram' }).click();
   await expect(page.getByText(/Calendar addresses must start with https/).first()).toBeVisible();
 });
+
+test('an assistant that has gone quiet is not called connected, and one that disconnects itself disappears', async ({ page, request }) => {
+  await signIn(page, request);
+  const ago = (minutes) => new Date(Date.now() - minutes * 60e3).toISOString();
+  const app = (live, minutes) => ({ id: 1, grant_id: 'g1', name: 'Claude', scopes: ['read'], team_id: null, connected_at: ago(9000), last_used_at: ago(minutes), last_seen_at: ago(minutes), live });
+  let apps = [app(true, 2)];
+  await page.route('**/api/integrations/tokens', (route) => route.fulfill({ json: { personal: [], apps } }));
+  await page.goto(base + '/app');
+  await page.getByRole('button', { name: 'Integrations', exact: true }).first().click();
+  const connected = page.getByRole('region', { name: 'Connected', exact: true }), quiet = page.getByRole('region', { name: 'Not connected' });
+  await expect(connected).toContainText('Claude');
+  await expect(page.locator('.int-hero-count')).toHaveText(/1 connected/);
+  const comeBack = () => page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  apps = [app(false, 300)];
+  await comeBack();
+  await expect(quiet).toContainText('Claude');
+  await expect(connected).toHaveCount(0);
+  await expect(page.locator('.int-hero-count')).toHaveCount(0);
+  apps = [];
+  await comeBack();
+  await expect(quiet).toHaveCount(0);
+});
