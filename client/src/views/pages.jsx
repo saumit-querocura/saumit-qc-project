@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { api, desktop, getServerUrl, setToken } from '../api.js';
 import { isNativeAndroid } from '../android-notifications.js';
-import { timeAgo, todayStr } from '../lib.js';
+import { clockText, timeAgo, todayStr } from '../lib.js';
 import { Avatar, Icon, Modal, MoreMenu, Swatches } from '../components/ui.jsx';
 import { BackupSettings, NotificationSettings, UpdateSettings } from '../components/reliability.jsx';
 import ImportCsv from '../components/ImportCsv.jsx';
@@ -192,7 +192,7 @@ export function Team({ onQuickAdd }) {
   return (
     <div className="content">
       <div className="people-head">
-        <p className="muted" style={{ margin: 0 }}>{userList.filter((u) => u.active).length} people in {team.name} · {online.length} online now</p>
+        <p className="muted" style={{ margin: 0 }}>{userList.filter((u) => u.active).length} {userList.filter((u) => u.active).length === 1 ? 'person in' : 'people in'} {team.name} · {online.length} online now</p>
         <span style={{ display: 'flex', gap: 8 }}>
           {inactive > 0 && <button className="btn ghost sm" onClick={() => setShowInactive(!showInactive)}>{showInactive ? 'Hide' : 'Show'} deactivated ({inactive})</button>}
           {isAdmin && <button className="btn sm primary" onClick={() => setInviting(true)}><Icon name="plus" size={13} /> Invite people</button>}
@@ -546,6 +546,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
         </section>
         </>}
         {is('notifications') && <NotificationSettings />}
+        {is('notifications') && isAdmin && personalSpace && <section className="panel"><div className="panel-b"><DigestSettings solo /></div></section>}
         {is('ease') && <div id="settings-preferences" tabIndex={-1}><EaseSettings /></div>}
         {is('team') && <TeamSettings />}
         {is('invite') && <>
@@ -667,7 +668,7 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
   );
 }
 
-function DigestSettings() {
+function DigestSettings({ solo = false }) {
   const { api: callApi, toast } = useStore();
   const [cfg, setCfg] = useState(null);
   useEffect(() => { callApi('/digest/settings').then(setCfg).catch(() => {}); }, [callApi]);
@@ -677,9 +678,9 @@ function DigestSettings() {
     <div className="field">
       Morning brief
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontWeight: 500 }}>
-        <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={cfg.enabled} onChange={(e) => save({ enabled: e.target.checked })} /> Send every member a morning brief</label>
+        <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={cfg.enabled} onChange={(e) => save({ enabled: e.target.checked })} /> {solo ? 'Send me a morning brief' : 'Send every member a morning brief'}</label>
         <select className="select sm" value={cfg.hour} disabled={!cfg.enabled} onChange={(e) => save({ hour: Number(e.target.value) })} aria-label="Brief time">
-          {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+          {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{clockText(`${h}:00`)}</option>)}
         </select>
         <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={cfg.weekdays_only} disabled={!cfg.enabled} onChange={(e) => save({ weekdays_only: e.target.checked })} /> Weekdays only</label>
       </div>

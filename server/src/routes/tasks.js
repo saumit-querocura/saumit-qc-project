@@ -266,7 +266,7 @@ export function applyPatch(id, b, user) {
   }
   const audienceBefore = visibility ? whoCanSee(id) : null;
 
-  let spawned = null;
+  let spawned = null, withdrawn = null;
   tx(() => {
     if (visibility) {
       // The task and everything under it, so a private task's subtasks stay private too.
@@ -325,6 +325,19 @@ export function applyPatch(id, b, user) {
       if (removed.length) logActivity(id, user.id, 'unassigned', { user_ids: removed });
     }
     if ('label_ids' in b) setLabels(id, b.label_ids);
+
+    // Undoing "done" on a repeating task takes back the next copy, unless someone has already touched it
+    if (b.undo_next && before.status === 'done' && 'status' in b && b.status !== 'done') {
+      const next = db.prepare("SELECT * FROM tasks WHERE id = ? AND status = 'todo' AND archived_at IS NULL").get(Number(b.undo_next));
+      const log = next ? db.prepare('SELECT type, data FROM activity WHERE task_id = ?').all(next.id) : [];
+      const mine = log.some((a) => a.type === 'created' && JSON.parse(a.data || '{}').recurring_from === id);
+      const touched = log.some((a) => !['created', 'assigned'].includes(a.type)) || db.prepare('SELECT 1 FROM comments WHERE task_id = ?').get(next?.id ?? 0);
+      if (mine && !touched) {
+        withdrawn = { id: next.id, audience: whoCanSee(next.id) };
+        db.prepare('UPDATE tasks SET recurrence = ?, repeat_weeks = ? WHERE id = ?').run(next.recurrence, next.repeat_weeks, id);
+        db.prepare('DELETE FROM tasks WHERE id = ?').run(next.id);
+      }
+    }
 
     if ('status' in b && b.status !== before.status) {
       const title = b.title || before.title;
@@ -388,9 +401,10 @@ export function applyPatch(id, b, user) {
   }
   const task = broadcastTask(id);
   if (spawned) broadcast('task:created', getTask(spawned));
+  if (withdrawn) broadcast('task:deleted', withdrawn.audience ? withdrawn : { id: withdrawn.id });
   if (before.parent_id) broadcastTask(before.parent_id);
   if (b.parent_id && b.parent_id !== before.parent_id) broadcastTask(Number(b.parent_id));
-  return { task };
+  return { task, next_task_id: spawned };
 }
 
 r.patch('/:id', (req, res) => {
@@ -403,7 +417,7 @@ r.patch('/:id', (req, res) => {
   const out = applyPatch(Number(req.params.id), b, req.user);
   if (out.error) return bad(res, out.error, out.code || 400);
   remindersMayHaveChanged(b);
-  res.json(out.task);
+  res.json(out.next_task_id ? { ...out.task, next_task_id: out.next_task_id } : out.task);
 });
 
 r.delete('/:id', (req, res) => {

@@ -12,7 +12,7 @@ import { prefersLessMotion } from '../section-transition.js';
 import './integrations.css';
 
 const EVENTS = ['task.created', 'task.updated', 'task.deleted', 'comment.created', 'event.created', 'event.updated', 'event.deleted', 'project.updated', 'project.deleted'];
-const when = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'never');
+const when = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'never');
 // The public address of this Agram server (from the server itself, so it is right in the web, Windows and Android apps)
 let serverBase = null;
 const publicBase = () => (serverBase || getServerUrl() || location.origin).replace(/\/+$/, '');

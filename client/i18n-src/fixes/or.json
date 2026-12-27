@@ -1317,7 +1317,10 @@
   "Keyboard language, typing in English letters and word suggestions.": "କୀବୋର୍ଡର ଭାଷା, ଇଂରାଜୀ ଅକ୍ଷରରେ ଟାଇପିଂ ଓ ଶବ୍ଦ ପରାମର୍ଶ।",
   "Typing in other languages": "ଅନ୍ୟ ଭାଷାରେ ଟାଇପିଂ",
   "No account uses this email yet. Create an account, or check the email for a typo.": "ଏହି ଇମେଲରେ ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ଆକାଉଣ୍ଟ ନାହିଁ। ନୂଆ ଆକାଉଣ୍ଟ ତିଆରି କରନ୍ତୁ, କିମ୍ବା ଇମେଲରେ ଭୁଲ ଅଛି କି ଦେଖନ୍ତୁ।",
-  "No account yet? Continuing with Google creates one.": "ଏପର୍ଯ୍ୟନ୍ତ ଆକାଉଣ୍ଟ ନାହିଁ? Google ସହ ଆଗକୁ ବଢ଼ିଲେ ଗୋଟିଏ ତିଆରି ହେବ।"
+  "No account yet? Continuing with Google creates one.": "ଏପର୍ଯ୍ୟନ୍ତ ଆକାଉଣ୍ଟ ନାହିଁ? Google ସହ ଆଗକୁ ବଢ଼ିଲେ ଗୋଟିଏ ତିଆରି ହେବ।",
+  "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "ସୃଷ୍ଟି କରନ୍ତୁ ଟ୍ୟାପ୍ କରନ୍ତୁ, କିମ୍ବା ଏକ କୀବୋର୍ଡରେ N ଦବାନ୍ତୁ। ଏହାକୁ ଏକ ଶୀର୍ଷକ ଦିଅନ୍ତୁ, ଏହା କାହା ପାଇଁ ଏବଂ କେତେ ଜରୁରୀ ତାହା ବାଛନ୍ତୁ, ଏବଂ ସମୟ ସହିତ ଏକ \"ଧାର୍ଯ୍ୟ ତାରିଖ\" କିମ୍ବା ଏକ \"ଫ୍ରମ୍ → ଟୁ\" ଅବଧି ବାଛନ୍ତୁ। ସେମାନେ ସୂଚିତ ହୁଅନ୍ତି ଏବଂ ଏହାକୁ ଗ୍ରହଣ କରନ୍ତି।",
+  "You found it! New task opens the task form. Nothing was added.": "ଆପଣ ଏହା ପାଇଛନ୍ତି! ସୃଷ୍ଟି କରନ୍ତୁ କାର୍ଯ୍ୟ ଫର୍ମକୁ ଖୋଲିଥାଏ। କିଛି ଯୋଡ଼ାଯାଇନାହିଁ।",
+  "Messages is for chatting. Try New task instead.": "ବାର୍ତ୍ତା ଚାଟିଂ ପାଇଁ ଅଟେ। ଏକ ନୂଆ କାର୍ଯ୍ୟ ପାଇଁ ସୃଷ୍ଟି କରିବାକୁ ଚେଷ୍ଟା କରନ୍ତୁ।"
  },
  "templates": {
   ", last {0}": ", ଶେଷ {0}",

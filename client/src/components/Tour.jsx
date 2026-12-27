@@ -7,12 +7,15 @@ import { appName } from '../brand.js';
 import { TourGuide } from './TourGuide.jsx';
 import { welcomePending } from './WelcomeQuestions.jsx';
 
+// The button is called “New task” in the side menu and “Create” in the phone's bottom bar
+const onPhone = () => window.matchMedia('(max-width: 820px)').matches;
+
 /** route: page to show first; target: what to light up (CSS selector); falls back to a centred card. */
 function buildSteps({ isAdmin, canManage, teams, app, team, callsOn = true }) {
   return [
     { icon: 'star', title: `Welcome to ${app}`, text: `${app} is where ${team.name} hands out work, talks it through and keeps what was decided. I’m Tivetti: in two minutes I’ll show you how. Use the buttons or arrow keys, and come back anytime from Help.`, route: { view: 'home' } },
     { target: '.team-switch', title: 'Your team', text: `${teams > 1 ? 'You are in several teams. ' : ''}Click here to switch teams, or to create or join another. One account works for all of them.`, place: 'right' },
-    { target: '[data-tour="new-task"], .tabbar .add', title: 'Create and assign tasks', practice: true, text: 'Tap Create, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.', place: 'right' },
+    { target: '[data-tour="new-task"], .tabbar .add', title: 'Create and assign tasks', practice: true, text: onPhone() ? 'Tap Create, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.' : 'Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.', place: 'right' },
     { route: { view: 'home' }, target: '.home-hero', title: 'Home and your daily goal', text: 'Your day at a glance. The ring fills as you move tasks forward: finishing one, ticking a step, updating its progress or logging time all count. Aim for 3 a day to build a streak.', place: 'bottom' },
     { route: { view: 'myday' }, target: '.myday-head', title: 'My Day', text: 'Pick the few things you will move forward today. Reorder them when your plans change; anything unfinished rolls over to tomorrow.', place: 'bottom' },
     { route: { view: 'all' }, target: '.view-seg', title: 'The team board', text: 'Every task in the team. Drag cards between columns, or switch to List, Calendar or Timeline. Filter by person, project or label, and save a view for later.', place: 'bottom' },
@@ -161,10 +164,10 @@ export function AppTour() {
         {step.practice && <div className="tivetti-practice" role="group" aria-labelledby="tivetti-practice-label">
           <b id="tivetti-practice-label">Tiny rehearsal: where would you start a new task?</b>
           <div>
-            <button type="button" className="btn sm" onClick={() => setPractice('create')}>Create</button>
+            <button type="button" className="btn sm" onClick={() => setPractice('create')}>{onPhone() ? 'Create' : 'New task'}</button>
             <button type="button" className="btn sm" onClick={() => setPractice('messages')}>Messages</button>
           </div>
-          <p role="status">{practice === 'create' ? 'You found it! Create opens the task form. Nothing was added.' : practice === 'messages' ? 'Messages is for chatting. Try Create for a new task.' : 'Just practice. Neither button changes your workspace.'}</p>
+          <p role="status">{practice === 'create' ? (onPhone() ? 'You found it! Create opens the task form. Nothing was added.' : 'You found it! New task opens the task form. Nothing was added.') : practice === 'messages' ? (onPhone() ? 'Messages is for chatting. Try Create for a new task.' : 'Messages is for chatting. Try New task instead.') : 'Just practice. Neither button changes your workspace.'}</p>
         </div>}
         <div className="tc-foot">
           <div className="tc-bar" aria-hidden="true"><i style={{ width: `${((i + 1) / steps.length) * 100}%` }} /></div>

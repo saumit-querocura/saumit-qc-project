@@ -1320,7 +1320,16 @@
   "Keyboard language, typing in English letters and word suggestions.": "కీబోర్డ్ భాష, ఇంగ్లీష్ అక్షరాల్లో టైపింగ్, పద సూచనలు.",
   "Typing in other languages": "ఇతర భాషల్లో టైపింగ్",
   "No account uses this email yet. Create an account, or check the email for a typo.": "ఈ ఇమెయిల్‌తో ఇంకా ఖాతా లేదు. కొత్త ఖాతా తెరవండి, లేదా ఇమెయిల్‌లో తప్పు ఉందేమో చూడండి.",
-  "No account yet? Continuing with Google creates one.": "ఇంకా ఖాతా లేదా? Google తో కొనసాగితే ఒకటి తయారవుతుంది."
+  "No account yet? Continuing with Google creates one.": "ఇంకా ఖాతా లేదా? Google తో కొనసాగితే ఒకటి తయారవుతుంది.",
+  "Undo": "రద్దు చేయండి",
+  "Send me a morning brief": "నాకు ఉదయం సారాంశం పంపండి",
+  "person in": "వ్యక్తి",
+  "Keeping pace": "సమయానికి తగ్గట్టు సాగుతోంది",
+  "Did you mean": "మీరు దీని కోసం వెతుకుతున్నారా",
+  "You can’t switch plans in Agram yet. Everything on your current plan keeps working.": "Agram లో ఇంకా ప్లాన్ మార్చడం కుదరదు. మీ ప్రస్తుత ప్లాన్‌లోని అన్నీ పనిచేస్తూనే ఉంటాయి.",
+  "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "సృష్టించు నొక్కండి, లేదా కీబోర్డుపై N నొక్కండి. దానికి ఒక శీర్షిక ఇవ్వండి, అది ఎవరి కోసం మరియు ఎంత అత్యవసరమో ఎంచుకోండి, మరియు \"గడువు ప్రకారం\" తేదీ లేదా \"నుండి → వరకు\" వ్యవధి సమయాలతో ఎంచుకోండి. వారు తెలియజేయబడతారు మరియు దానిని అంగీకరిస్తారు.",
+  "You found it! New task opens the task form. Nothing was added.": "మీరు దాన్ని కనుగొన్నారు! క్రియేట్ టాస్క్ ఫారమ్ను తెరుస్తుంది. ఏమీ జోడించబడలేదు.",
+  "Messages is for chatting. Try New task instead.": "సందేశాలు చాటింగ్ కోసం. క్రొత్త పని కోసం సృష్టించడానికి ప్రయత్నించండి."
  },
  "templates": {
   ", last {0}": ", చివరిగా {0}",
@@ -1413,6 +1422,9 @@
   "Type how it sounds in English letters and each word turns into {0} when you press space.": "పలికినట్టే ఇంగ్లీష్ అక్షరాల్లో రాయండి, స్పేస్ నొక్కగానే ప్రతి పదం {0}లోకి మారుతుంది.",
   "Agram’s {0} keyboard": "Agram {0} కీబోర్డ్",
   "Words you picked or kept in English: {0}": "మీరు ఎంచుకున్న లేదా ఇంగ్లీష్‌లో ఉంచిన పదాలు: {0}",
-  "{0} is newer here: common words work, but some may need a pick from the suggestions. Agram learns from your picks.": "{0} ఇక్కడ కొత్తది: సాధారణ పదాలు సరిగ్గా వస్తాయి, కొన్నింటికి సూచనల నుంచి ఎంచుకోవాల్సి రావచ్చు. మీ ఎంపికల నుంచి Agram నేర్చుకుంటుంది."
+  "{0} is newer here: common words work, but some may need a pick from the suggestions. Agram learns from your picks.": "{0} ఇక్కడ కొత్తది: సాధారణ పదాలు సరిగ్గా వస్తాయి, కొన్నింటికి సూచనల నుంచి ఎంచుకోవాల్సి రావచ్చు. మీ ఎంపికల నుంచి Agram నేర్చుకుంటుంది.",
+  "{0}% of the time has passed and this is {1}% done.": "{0}% సమయం గడిచింది, {1}% పని పూర్తయింది.",
+  "{0}% of the time has passed and this hasn’t been started.": "{0}% సమయం గడిచింది, ఇది ఇంకా మొదలు కాలేదు.",
+  "“{0}” is open again": "“{0}” మళ్లీ తెరవబడింది"
  }
 }

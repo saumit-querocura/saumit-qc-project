@@ -109,8 +109,8 @@ export function readWhen(text, { now = Date.now(), timeZone = 'UTC' } = {}) {
   if (!date) {
     const dayWords = [
       [new RegExp(`${PREP}\\b(today|tonight|eod|end of (?:the )?day)\\b`, 'i'), (m) => { date = local.date; const k = m[1].toLowerCase(); if (k === 'tonight') time = PARTS.tonight; if (k !== 'today' && k !== 'tonight') time = PARTS.eod; }],
+      [new RegExp(`${PREP}\\b(?:the\\s+)?day after (?:tomorrow|tmrw|tmr)(?:\\s+(morning|afternoon|evening|night))?\\b`, 'i'), (m) => { date = addDays(local.date, 2); if (m[1]) time = PARTS[m[1].toLowerCase()]; }],
       [new RegExp(`${PREP}\\b(tomorrow|tmrw|tmr|tomorow)(?:\\s+(morning|afternoon|evening|night))?\\b`, 'i'), (m) => { date = addDays(local.date, 1); if (m[2]) time = PARTS[m[2].toLowerCase()]; }],
-      [new RegExp(`${PREP}\\b(?:the\\s+)?day after tomorrow\\b`, 'i'), () => { date = addDays(local.date, 2); }],
       [new RegExp(`${PREP}\\b(?:eow|end of (?:the )?week)\\b`, 'i'), () => { date = addDays(local.date, (5 - local.weekday + 7) % 7 || 0); time = PARTS.eod; }],
       [new RegExp(`${PREP}\\bnext week\\b`, 'i'), () => { date = addDays(local.date, ((1 - local.weekday + 7) % 7) || 7); }],
       // Full weekday names anywhere ("friday"); short ones only after on/by/next/this, so "sat down" stays a phrase

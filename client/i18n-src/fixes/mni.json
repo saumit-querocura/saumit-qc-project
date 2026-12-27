@@ -1000,7 +1000,10 @@
   "Your password": "নহাক্কী পাসৱার্দ",
   "Your saved view": "নহাক্না থমখিবা ভিউ",
   "Your teammates": "নহাক্কী তীম মেম্বরশিং",
-  "Your work": "নহাক্কী থবক"
+  "Your work": "নহাক্কী থবক",
+  "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "কীবোর্ড অমদা ক্রিএট, নত্ত্রগা N প্রেস তৌ। মদুবু টাইটল অমা পীয়ু, মদু কনাগীনি অমসুং কয়াম য়াম্না মথৌ তারিবনো হায়বদু খল্লু, অমসুং \"দ্যু বাই\" তাং অমা নত্ত্রগা \"ফ্রম → তু\" পেরিয়দ অমা মতমগী মতুং ইন্না। মখোয়না পাউ ফাওনগনি অমসুং লৌগনি।",
+  "You found it! New task opens the task form. Nothing was added.": "য়ু ফাউদ ইট! ক্রিয়েট অসিনা তাস্ক ফোর্ম অদু হাংদোকই। করিগুম্বা অমত্তা হাপচিল্লমদে।",
+  "Messages is for chatting. Try New task instead.": "মেসেজশিং অসি চেট তৌনবগীনি। অনৌবা থবক অমগীদমক শেম্নবা হোৎনৌ।"
  },
  "templates": {}
 }

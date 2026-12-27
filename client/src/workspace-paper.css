@@ -437,3 +437,12 @@
 :root .app.workspace-shell .pl-hero.agram-plan-header { border-color: transparent; }
 :root[data-agram-look] .app.workspace-shell .chat-studio .ct-day span { background: var(--chat-paper); color: var(--chat-ink); border: 0; box-shadow: var(--paper-lift); }
 :root[data-agram-look] .app.workspace-shell .main .content .events-page { --calendar-wash: color-mix(in srgb, #ff7a14 7%, var(--surface)); }
+
+/* Team board → Calendar: lines up with the toolbar above it, with the month and its arrows on one row */
+.task-view .calendar-view { padding: 4px 32px 28px; }
+.calendar-view .calendar-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block-end: 12px; }
+.calendar-view .calendar-toolbar h3 { margin: 0; margin-inline-end: 8px; min-width: 9.5em; font-size: calc(18px * var(--fs, 1)); }
+.calendar-view .calendar-scroll { overflow-x: auto; border-radius: 12px; }
+.calendar-view .day { scroll-margin-block: 16px; }
+.calendar-view > .hint { margin-block: 12px 0; }
+@media (max-width: 820px) { .task-view .calendar-view { padding-inline: 16px; } }

@@ -18,6 +18,8 @@ export function CalendarSettings() {
   const [busy, setBusy] = useState(false);
   useEffect(() => { setWork(calendar?.work_days || [1, 2, 3, 4, 5]); setList(calendar?.holidays || []); }, [calendar]);
   const year = new Date().getFullYear();
+  // In December people are planning the year ahead
+  const suggestYear = new Date().getMonth() === 11 && SUGGESTED[year + 1] ? year + 1 : year;
   const dirty = JSON.stringify(work) !== JSON.stringify(calendar?.work_days) || JSON.stringify(list) !== JSON.stringify(calendar?.holidays);
   const put = (items) => setList((l) => { const m = new Map(l.map((h) => [h.date, h])); for (const h of items) m.set(h.date, h); return [...m.values()].sort((a, b) => a.date.localeCompare(b.date)); });
   const save = async () => {
@@ -51,7 +53,7 @@ export function CalendarSettings() {
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button className="btn sm ghost" onClick={() => put([year, year + 1].flatMap((y) => NATIONAL.map(([md, name]) => ({ date: `${y}-${md}`, name }))))}>🇮🇳 Add India's national holidays</button>
-            {SUGGESTED[year] && <button className="btn sm ghost" onClick={() => setSuggest(SUGGESTED[year].map(([date, name]) => ({ date, name, on: true })))}>🪔 Suggest festival dates for {year}</button>}
+            {SUGGESTED[suggestYear] && <button className="btn sm ghost" onClick={() => setSuggest(SUGGESTED[suggestYear].map(([date, name]) => ({ date, name, on: true })))}>🪔 Suggest festival dates for {suggestYear}</button>}
           </div>
           {suggest && (
             <div className="hol-suggest">

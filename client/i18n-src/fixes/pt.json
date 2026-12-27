@@ -2695,7 +2695,16 @@
   "Notebook name": "Nome do caderno",
   "pages": "páginas",
   "No account uses this email yet. Create an account, or check the email for a typo.": "Ainda não há conta com este e-mail. Crie uma conta ou veja se o e-mail tem algum erro.",
-  "No account yet? Continuing with Google creates one.": "Ainda não tem conta? Ao continuar com o Google, uma é criada."
+  "No account yet? Continuing with Google creates one.": "Ainda não tem conta? Ao continuar com o Google, uma é criada.",
+  "Undo": "Desfazer",
+  "Send me a morning brief": "Enviar um resumo da manhã para mim",
+  "person in": "pessoa em",
+  "Keeping pace": "No ritmo",
+  "Did you mean": "Você quis dizer",
+  "You can’t switch plans in Agram yet. Everything on your current plan keeps working.": "Ainda não é possível trocar de plano no Agram. Tudo no seu plano atual continua funcionando.",
+  "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "Toque em Criar, ou pressione N em um teclado. Dê-lhe um título, escolha para quem é e como é urgente, e uma data \"Due by\" ou um período \"From  to\" com os tempos. Eles são notificados e aceitam.",
+  "You found it! New task opens the task form. Nothing was added.": "Você a encontrou, crie o formulário de tarefas, nada foi adicionado.",
+  "Messages is for chatting. Try New task instead.": "Mensagens é para conversar. Tente Criar para uma nova tarefa."
  },
  "templates": {
   ", last {0}": ", última {0}",
@@ -2815,6 +2824,9 @@
   "Events: {0} · from {1}": "Eventos: {0} · de {1}",
   "All {0} pages, with their history and images": "Todas as {0} páginas, com histórico e imagens",
   "{0} is ready": "{0} está pronto",
-  "Creating {0} of {1} pages…": "Criando {0} de {1} páginas…"
+  "Creating {0} of {1} pages…": "Criando {0} de {1} páginas…",
+  "{0}% of the time has passed and this is {1}% done.": "{0}% do tempo já passou e {1}% está pronto.",
+  "{0}% of the time has passed and this hasn’t been started.": "{0}% do tempo já passou e isto ainda não foi iniciado.",
+  "“{0}” is open again": "“{0}” está aberta de novo"
  }
 }

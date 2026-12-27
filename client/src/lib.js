@@ -32,6 +32,13 @@ export function addDays(s, n) {
   return toDateStr(d);
 }
 
+/** "18:00" the way this person's device writes times: "6:00 PM", "6:00 pm" or "18:00". One style everywhere. */
+export function clockText(hhmm) {
+  if (!/^\d{1,2}:\d{2}/.test(hhmm || '')) return hhmm || '';
+  const [h, m] = hhmm.split(':').map(Number);
+  return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
 export function dueInfo(task) {
   if (!task.due_date) return null;
   const t = todayStr();
@@ -46,7 +53,7 @@ export function dueInfo(task) {
   // A due time today that has already passed counts as overdue
   const nowHm = new Date().toTimeString().slice(0, 5);
   const late = !done && (diff < 0 || (diff === 0 && !!task.due_time && task.due_time < nowHm));
-  const st = task.start_time, dt = task.due_time;
+  const st = clockText(task.start_time), dt = clockText(task.due_time);
   if (task.start_date && task.start_date !== task.due_date) {
     // Runs over several days: "11 Dec 09:00 → Fri 17:00"
     const from = parseDate(task.start_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -135,6 +142,19 @@ export function parseQuickAdd(input, { users, labels, projects }) {
   }
   out.title = rest.join(' ');
   return out;
+}
+
+/**
+ * What to do next, soonest first, with urgency pulling work forward a few days rather than to the very top:
+ * something urgent due in nine days waits behind something due tomorrow. Lower comes first.
+ */
+export function nextRank(task) {
+  const due = dueInfo(task);
+  if (due?.overdue) return -100;
+  if (due?.diff === 0) return -50;
+  const days = due ? Math.min(due.diff, 30) : 14;
+  const pull = ({ urgent: 4, high: 2 }[task.priority] || 0) + (task.risk === 'at_risk' ? 3 : 0) + ({ in_progress: 1, review: 1 }[task.status] || 0);
+  return (!due && task.priority === 'urgent' ? 3 : days) - pull;
 }
 
 export function sortTasks(list, sort = 'smart') {

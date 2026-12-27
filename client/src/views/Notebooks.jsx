@@ -858,7 +858,7 @@ function HistoryModal({ id, onClose, onRestored, canEdit, baseVersion, ready }) 
             {shown.map(v => (
               <button key={v.id} aria-pressed={sel === v.id} className={sel === v.id ? 'on' : ''} onClick={() => { setProblem(''); setSel(v.id); }}>
                 <Avatar user={users[v.user_id]} size={22} />
-                <span><b>{v.title || 'Untitled'}</b><small>{users[v.user_id]?.name || 'Someone'} · {new Date(v.created_at).toLocaleString(undefined, { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' })}</small></span>
+                <span><b>{v.title || 'Untitled'}</b><small>{users[v.user_id]?.name || 'Someone'} · {new Date(v.created_at).toLocaleString(undefined, { day:'numeric', month:'short', hour: 'numeric', minute:'2-digit' })}</small></span>
               </button>
             ))}
           </div>

@@ -34,9 +34,9 @@ export default function SmartCapture({ onQuickAdd, onEvent }) {
     if (!raw) return null;
     const parsed = parseQuickAdd(raw, { users: userList, labels: labelList, projects: projectList });
     const intent = readIntent(parsed.title, { users: userList, me });
-    let natural = interpretSchedule(intent.text, { referenceDate: teamReferenceDate(team.timezone) });
+    let natural = interpretSchedule(intent.text, { referenceDate: teamReferenceDate(team.timezone), timeZone: team.timezone });
     if (natural.kind === 'task' && natural.time && looksLikeMeeting(intent.text)) {
-      const asEvent = interpretSchedule(intent.text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone) });
+      const asEvent = interpretSchedule(intent.text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone), timeZone: team.timezone });
       if (asEvent.kind === 'event' && asEvent.date && asEvent.time) natural = asEvent;
     }
     const timing = resolveTaskSchedule({ natural, shortcutDueDate: parsed.due_date });

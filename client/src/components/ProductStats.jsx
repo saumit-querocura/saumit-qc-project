@@ -227,7 +227,7 @@ function PeopleList() {
     }, q ? 250 : 0);
     return ()=>{current=false;clearTimeout(t);};
   },[q]);
-  const when = (iso) => iso ? new Date(iso).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '—';
+  const when = (iso) => iso ? new Date(iso).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour: 'numeric',minute:'2-digit'}) : '—';
   const exportCsv = () => {
     const cell = (v) => `"${String(v ?? '').replace(/"/g,'""')}"`;
     const rows = data.people.map(p=>[p.email,p.name,p.created_at,p.last_sign_in,p.last_seen,p.email_verified ? 'yes' : 'no',p.workspaces,p.devices].map(cell).join(','));

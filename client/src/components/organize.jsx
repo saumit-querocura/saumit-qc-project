@@ -49,7 +49,7 @@ export function RemindButton({ task }) {
               <div className="pop-title">Coming up</div>
               {mine.map((r) => (
                 <div key={r.id} className="opt" style={{ cursor: 'default' }}>
-                  <Icon name="clock" size={13} /><span>{new Date(r.remind_at).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                  <Icon name="clock" size={13} /><span>{new Date(r.remind_at).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>
                   <button className="icon-btn" style={{ marginLeft: 'auto', width: 24, height: 24 }} title="Cancel reminder" onClick={() => deleteReminder(r.id).then(refresh)}><Icon name="close" size={12} /></button>
                 </div>
               ))}

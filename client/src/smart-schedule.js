@@ -1,4 +1,5 @@
 import * as chrono from 'chrono-node';
+import { expandDayAfter, hindiWhen, monthFirst } from './date-words.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const parts = (date) => ({ date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`, time: `${pad(date.getHours())}:${pad(date.getMinutes())}` });
@@ -22,11 +23,17 @@ export function toTeamInstant(date, time, timeZone = 'UTC') {
 }
 
 /** Interpret a draft without saving it. Missing or uncertain times stay in the title. */
-export function interpretSchedule(input, { referenceDate = new Date(), mode = 'task' } = {}) {
+export function interpretSchedule(input, { referenceDate = new Date(), mode = 'task', timeZone = null } = {}) {
   const raw = String(input || '').trim();
+  // Hindi puts the date anywhere in the sentence; read it from there, and leave the title as typed if it can't be used
+  const hindi = hindiWhen(raw, referenceDate);
+  if (hindi?.rest) {
+    const read = interpretSchedule(`${hindi.rest} ${hindi.english}`, { referenceDate, mode, timeZone });
+    return read.date ? read : { ...read, title: raw };
+  }
   const clockWord = '(?:\\d{1,2}(?::\\d{2})?\\s*(?:a\\.?m\\.?|p\\.?m\\.?)|(?:[01]?\\d|2[0-3]):[0-5]\\d)';
   const betweenTimes = new RegExp(`\\bbetween\\s+(${clockWord})\\s+and\\s+(${clockWord})`, 'i');
-  const normalized = raw.replace(betweenTimes, 'from $1 to $2');
+  const normalized = expandDayAfter(raw, referenceDate).replace(betweenTimes, 'from $1 to $2');
   const duration = normalized.match(/\bfor\s+(\d+(?:\.\d+)?)\s*(minutes?|mins?|hours?|hrs?)\b/i);
   const durationMinutes = duration ? Number(duration[1]) * (/^h/i.test(duration[2]) ? 60 : 1) : 0;
   const usableDuration = durationMinutes >= 1 && durationMinutes <= 1440;
@@ -34,7 +41,7 @@ export function interpretSchedule(input, { referenceDate = new Date(), mode = 't
   const eventObject = /^(?:schedule|book|plan|create|add)\s+(?:(?:an?|the|team|design|project|client)\s+){0,3}(?:event|meeting|call|sync|appointment|session|workshop)\b(?=\s*(?:$|[.!?,;:]|(?:with|about|for|at|on|tomorrow|today|tonight|next|this|from|between|in)\b|\d))/i.test(normalized);
   const parseText = usableDuration && (mode === 'event' || eventObject) ? normalized.replace(duration[0], '') : normalized;
   // A month on its own ("send April invoices today") names a period; look past it to a real date.
-  const found = chrono.parse(parseText, referenceDate, { forwardDate: true });
+  const found = (monthFirst(timeZone) ? chrono : chrono.en.GB).parse(parseText, referenceDate, { forwardDate: true });
   const periodOnly = (r) => r.start.isCertain('month') && !r.start.isCertain('day') && !r.start.isCertain('weekday') && !r.start.isCertain('hour');
   const result = found.find((r) => !periodOnly(r)) || found[0];
   const betweenEvent = /^(?:team\s+)?(?:event|meeting|call|sync|appointment|session|workshop)\s+between\b/i.test(raw);

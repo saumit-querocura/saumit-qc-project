@@ -8,7 +8,7 @@ export const HI = {
   'Add as task': 'टास्क बनाएँ', 'A similar open task already exists:': 'ऐसा ही एक खुला टास्क पहले से है:', 'Similar open tasks already exist:': 'ऐसे खुले टास्क पहले से हैं:',
   'Pause motion': 'हलचल रोकें', 'Resume motion': 'हलचल फिर शुरू करें',
   'Nothing scheduled today. A clear run at your top task.': 'आज कुछ तय नहीं। अपने सबसे ज़रूरी टास्क पर पूरा ध्यान दें।', Calendar: 'कैलेंडर',
-  'Write it the way you’d say it. Names, dates, “urgent” and “every Monday” are understood.': 'जैसे बोलते हैं वैसे लिखें। नाम, तारीख़, “urgent” और “every Monday” समझ लिए जाते हैं।',
+  'Write it the way you’d say it. Names, dates, “urgent” and “every Monday” are understood.': 'जैसे बोलते हैं वैसे लिखें। नाम, तारीख़, “कल शाम 5 बजे” और “हर सोमवार” समझ लिए जाते हैं।',
   'Enter to add · Shift+Enter for more options': 'जोड़ने के लिए Enter · ज़्यादा विकल्पों के लिए Shift+Enter', 'Enter to continue': 'आगे बढ़ने के लिए Enter',
   'Set alarm': 'अलार्म लगाएँ', 'Check the details, then press Enter to create.': 'जानकारी देखें, फिर बनाने के लिए Enter दबाएँ।',
   'Choose who should own this task, then create it.': 'चुनें कि यह टास्क किसका है, फिर बनाएँ।', 'Copy the full message into details': 'पूरा मैसेज विवरण में कॉपी करें',

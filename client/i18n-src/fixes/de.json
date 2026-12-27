@@ -2460,7 +2460,16 @@
   "Notebook name": "Name des Notizbuchs",
   "pages": "Seiten",
   "No account uses this email yet. Create an account, or check the email for a typo.": "Mit dieser E-Mail gibt es noch kein Konto. Erstelle ein Konto oder prüfe die E-Mail auf Tippfehler.",
-  "No account yet? Continuing with Google creates one.": "Noch kein Konto? Wenn du mit Google fortfährst, wird eines erstellt."
+  "No account yet? Continuing with Google creates one.": "Noch kein Konto? Wenn du mit Google fortfährst, wird eines erstellt.",
+  "Undo": "Rückgängig",
+  "Send me a morning brief": "Mir eine Morgenübersicht senden",
+  "person in": "Person in",
+  "Keeping pace": "Im Zeitplan",
+  "Did you mean": "Meintest du",
+  "You can’t switch plans in Agram yet. Everything on your current plan keeps working.": "Der Tarif lässt sich in Agram noch nicht wechseln. Alles in deinem jetzigen Tarif funktioniert weiter.",
+  "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "Tippen Sie auf Erstellen, oder drücken Sie N auf einer Tastatur. Geben Sie ihm einen Titel, wählen Sie aus, für wen es ist und wie dringend es ist, und entweder ein Datum oder ein Datum. Von → bis , Periode mit Zeiten. Sie erhalten benachrichtigt und akzeptieren es.",
+  "You found it! New task opens the task form. Nothing was added.": "Du hast es gefunden! Create öffnet das Task-Formular. Nichts wurde hinzugefügt.",
+  "Messages is for chatting. Try New task instead.": "Nachrichten sind zum Chaten. Versuchen Sie, eine neue Aufgabe zu erstellen."
  },
  "templates": {
   ", last {0}": ", zuletzt {0}",
@@ -2588,6 +2597,9 @@
   "Events: {0} · from {1}": "Termine: {0} · von {1}",
   "All {0} pages, with their history and images": "Alle {0} Seiten mit Verlauf und Bildern",
   "{0} is ready": "{0} ist fertig",
-  "Creating {0} of {1} pages…": "Erstelle {0} von {1} Seiten…"
+  "Creating {0} of {1} pages…": "Erstelle {0} von {1} Seiten…",
+  "{0}% of the time has passed and this is {1}% done.": "{0}% der Zeit sind um und {1}% sind erledigt.",
+  "{0}% of the time has passed and this hasn’t been started.": "{0}% der Zeit sind um und es wurde noch nicht begonnen.",
+  "“{0}” is open again": "„{0}“ ist wieder offen"
  }
 }

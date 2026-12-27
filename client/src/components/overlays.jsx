@@ -54,9 +54,9 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
   const intent = useMemo(() => source ? { text: parsed.title, assignee_ids: [], priority: null, recurrence: null } : readIntent(parsed.title, { users: userList, me }), [source, parsed.title, userList, me]);
   const natural = useMemo(() => {
     if (source) return { kind: 'task', title: parsed.title };
-    let n = interpretSchedule(intent.text, { referenceDate: teamReferenceDate(team.timezone) });
+    let n = interpretSchedule(intent.text, { referenceDate: teamReferenceDate(team.timezone), timeZone: team.timezone });
     if (n.kind === 'task' && n.time && looksLikeMeeting(intent.text)) {
-      const asEvent = interpretSchedule(intent.text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone) });
+      const asEvent = interpretSchedule(intent.text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone), timeZone: team.timezone });
       if (asEvent.kind === 'event' && asEvent.date && asEvent.time) n = asEvent;
     }
     return { ...n, title: n.title && intent.text !== parsed.title ? n.title[0].toLocaleUpperCase() + n.title.slice(1) : n.title };
@@ -366,6 +366,8 @@ export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
         {q && <button className="icon-btn" type="button" aria-label="Clear workspace search" onClick={()=>{changeQuery(''); input.current?.focus();}}><Icon name="close" size={16} /></button>}
       </div>
       <div ref={optionList} className="palette-results" aria-label="Workspace results">
+        {!searching && !failed && remote && !items.some((x) => !['Search', 'Go to'].includes(x.group)) && <p className="palette-status" role="status">No results for “{q}”.
+          {remote.suggest && <> Did you mean <button type="button" className="btn sm" onClick={() => { changeQuery(remote.suggest); input.current?.focus(); }}>{remote.suggest}</button></>}</p>}
         {items.map((item,idx)=>{
           const header = item.group !== lastGroup ? <h3>{item.group}</h3> : null;
           lastGroup = item.group;
@@ -385,7 +387,7 @@ export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
         {searching && <p className="palette-status" role="status">Searching workspace…</p>}
         {failed && <div className="palette-status"><span role="status">Couldn’t search the server. Local results are still available.</span>
           <button type="button" className="btn sm" onClick={()=>{setResponse(null);setRetry(n=>n+1);input.current?.focus();}}>Retry</button></div>}
-        {!searching && !failed && !items.length && <p className="palette-status" role="status">No results for “{q}”.</p>}
+
       </div>
     </Modal>
   );

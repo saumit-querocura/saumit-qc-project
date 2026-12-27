@@ -129,6 +129,50 @@ function searchPeople(f, _user, { count = false } = {}) {
     .map((u) => ({ type: 'person', id: `person-${u.id}`, user_id: u.id, title: u.name, text: u.title || '' }));
 }
 
+/** Letters to add, drop, change or swap to turn one word into the other, giving up past `max`. */
+function editDistance(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let before = [], prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], before[j - 2] + 1);
+    }
+    if (Math.min(...row) > max) return max + 1;
+    before = prev; prev = row;
+  }
+  return prev[b.length];
+}
+
+/** Nothing matched: the same search with likely typos put right ("baner" → "banner"), using only words this person can already see. */
+export function suggestSearch(q, user) {
+  const typed = String(q || '').trim().toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+  if (!typed.some((w) => w.length >= 4)) return null;
+  const convs = myConversationIds(user.id);
+  const texts = [
+    ...db.prepare(`SELECT t.title x FROM tasks t WHERE t.archived_at IS NULL AND ${visibleSql('t', user.id)} ORDER BY t.updated_at DESC LIMIT 2000`).all(),
+    ...pageRows({ words: [] }, user).map((p) => ({ x: `${p.title} ${p.nb_title}` })),
+    ...db.prepare('SELECT name x FROM users WHERE active = 1').all(), ...db.prepare('SELECT name x FROM projects').all(),
+    ...(convs.length ? db.prepare(`SELECT body x FROM messages WHERE kind = 'text' AND conversation_id IN (${convs.map(() => '?').join(',')}) ORDER BY id DESC LIMIT 1000`).all(...convs) : []),
+  ];
+  const seen = new Map();
+  for (const { x } of texts) for (const w of String(x || '').toLowerCase().match(/[\p{L}\p{M}\p{N}]{3,}/gu) || []) seen.set(w, (seen.get(w) || 0) + 1);
+  let changed = false;
+  const fixed = typed.map((w) => {
+    if (w.length < 4 || [...seen.keys()].some((known) => known.includes(w))) return w;
+    const max = w.length >= 8 ? 2 : 1;
+    let best = null;
+    for (const [known, uses] of seen) {
+      const d = editDistance(w, known, max);
+      if (d <= max && (!best || d < best.d || (d === best.d && uses > best.uses))) best = { d, uses, known };
+    }
+    if (best) changed = true;
+    return best ? best.known : w;
+  });
+  return changed ? fixed.join(' ') : null;
+}
+
 const BY_TYPE = { messages: searchMessages, tasks: searchTasks, pages: searchPages, files: searchFiles, people: searchPeople };
 
 export function mountSearchRoutes(app) {
@@ -143,7 +187,8 @@ export function mountSearchRoutes(app) {
     const results = {};
     if (f.type === 'all') for (const t of SEARCH_TYPES) results[t] = counts[t] ? BY_TYPE[t]({ ...f, limit: t === 'people' ? 6 : 5, offset: 0 }, req.user) : [];
     else results[f.type] = BY_TYPE[f.type](f, req.user);
-    res.json({ counts, results, total: Object.values(counts).reduce((a, b) => a + b, 0), words: f.words });
+    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+    res.json({ counts, results, total, words: f.words, ...(total ? {} : { suggest: suggestSearch(req.query.q, req.user) }) });
   });
   app.use('/api', r);
 }

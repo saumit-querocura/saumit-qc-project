@@ -11,7 +11,7 @@ import { todayStr } from '../lib.js';
 import { confirmDelete } from './ConfirmDelete.jsx';
 import { DeadlineModal, Documents, DeadlineHistory, ProgressBlock, TransferModal } from './TaskExtras.jsx';
 import CustomTaskFields from './CustomTaskFields.jsx';
-import TaskRiskBadge from './TaskRiskBadge.jsx';
+import TaskRiskBadge, { riskReason } from './TaskRiskBadge.jsx';
 import { VisibilityPicker, visibilityFor, visibilityLabel } from './TaskVisibility.jsx';
 import TaskRepeat from './TaskRepeat.jsx';
 import { DueReminders, ScheduleEditor } from './Schedule.jsx';
@@ -217,7 +217,7 @@ export default function TaskDrawer({ id, onClose }) {
             <section className="task-brief" aria-label="Description">
             <Description value={t.description || ''} onSave={(description) => set({ description })} />
             </section>
-            <div className="task-risk-detail"><TaskRiskBadge task={t} /><span className="hint">{t.status === 'done' ? 'Schedule risk no longer applies.' : 'Schedule pressure compares time used with progress. It is not a failure probability.'}</span></div>
+            <div className="task-risk-detail"><TaskRiskBadge task={t} />{riskReason(t) && <span className="hint">{riskReason(t)}</span>}</div>
             <ProgressBlock task={t} onSet={(progress) => set({ progress })} />
             <DeadlineHistory detail={detail} users={users} />
             {id > 0 && store.workspacePlan?.capabilities?.custom_task_fields && <CustomTaskFields key={`${store.teamId}:${id}`} taskId={id} offline={offline} />}

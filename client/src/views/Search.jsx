@@ -225,7 +225,7 @@ export default function Search() {
         </div>}
         {loading && !data && <p className="sr-empty" role="status">Searching…</p>}
         {data?.hint && <p className="sr-empty">{data.hint}</p>}
-        {data && !data.hint && total === 0 && <div className="sr-start"><Art3d name="search" /><b>Nothing found</b><p>Try fewer words{anyFilter ? ', or clear the filters' : ''}.</p>{anyFilter && <button className="btn sm" onClick={clear}>Clear filters</button>}</div>}
+        {data && !data.hint && total === 0 && <div className="sr-start"><Art3d name="search" /><b>Nothing found</b>{data.suggest && <p>Did you mean <button type="button" className="btn sm" onClick={() => set({ q: data.suggest })}>{data.suggest}</button></p>}<p>Try fewer words{anyFilter ? ', or clear the filters' : ''}.</p>{anyFilter && <button className="btn sm" onClick={clear}>Clear filters</button>}</div>}
         {data && f.type === 'all' && TYPES.slice(1).map(([key, label, icon]) => (data.results[key] || []).length > 0 && (
           <section key={key} className="sr-group" aria-label={label}>
             <h3><Icon name={icon} size={14} /> {label} <span className="sr-count">{counts[key]}</span></h3>

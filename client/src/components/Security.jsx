@@ -253,7 +253,7 @@ export function TeamSecurity() {
             <div className="sec-audit">
               {log.map((e) => (
                 <div key={e.id} className="sec-audit-row">
-                  <span className="when">{new Date(e.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                  <span className="when">{new Date(e.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>
                   <span><b>{e.actor_name || 'Someone'}</b> {ACTIONS[e.action] || e.action}{detailText(e) ? <span className="hint"> · {detailText(e)}</span> : null}</span>
                   <span className="hint ip">{e.ip}</span>
                 </div>

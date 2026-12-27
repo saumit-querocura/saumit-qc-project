@@ -1558,7 +1558,16 @@
   "Keyboard language, typing in English letters and word suggestions.": "Ngôn ngữ bàn phím, gõ bằng chữ Latinh và gợi ý từ.",
   "Typing in other languages": "Gõ bằng ngôn ngữ khác",
   "No account uses this email yet. Create an account, or check the email for a typo.": "Chưa có tài khoản nào dùng email này. Hãy tạo tài khoản hoặc kiểm tra xem email có gõ sai không.",
-  "No account yet? Continuing with Google creates one.": "Chưa có tài khoản? Tiếp tục với Google sẽ tạo một tài khoản."
+  "No account yet? Continuing with Google creates one.": "Chưa có tài khoản? Tiếp tục với Google sẽ tạo một tài khoản.",
+  "Undo": "Hoàn tác",
+  "Send me a morning brief": "Gửi cho tôi bản tóm tắt buổi sáng",
+  "person in": "người trong",
+  "Keeping pace": "Đúng nhịp",
+  "Did you mean": "Có phải bạn muốn tìm",
+  "You can’t switch plans in Agram yet. Everything on your current plan keeps working.": "Agram chưa cho phép đổi gói. Mọi thứ trong gói hiện tại của bạn vẫn hoạt động.",
+  "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "Chạm vào Create, hoặc nhấn N trên bàn phím. Đặt nó một tiêu đề, chọn người mà nó dành cho và nó khẩn cấp như thế nào, và hoặc là một ngày \"Due by\" hoặc một \"From → to\" thời gian với thời gian.",
+  "You found it! New task opens the task form. Nothing was added.": "Bạn đã tìm thấy nó!Tạo mở biểu mẫu nhiệm vụ.Không có gì được thêm vào.",
+  "Messages is for chatting. Try New task instead.": "Tin nhắn là để trò chuyện. Hãy thử Tạo cho một nhiệm vụ mới."
  },
  "templates": {
   ", last {0}": ", lần cuối {0}",
@@ -1661,6 +1670,9 @@
   "Type how it sounds in English letters and each word turns into {0} when you press space.": "Gõ theo cách đọc bằng chữ Latinh, mỗi từ sẽ thành {0} khi bạn nhấn dấu cách.",
   "Agram’s {0} keyboard": "Bàn phím {0} của Agram",
   "Words you picked or kept in English: {0}": "Từ bạn đã chọn hoặc giữ bằng tiếng Anh: {0}",
-  "{0} is newer here: common words work, but some may need a pick from the suggestions. Agram learns from your picks.": "{0} mới có ở đây: từ thông dụng gõ tốt, nhưng một số từ có thể cần chọn trong gợi ý. Agram học từ lựa chọn của bạn."
+  "{0} is newer here: common words work, but some may need a pick from the suggestions. Agram learns from your picks.": "{0} mới có ở đây: từ thông dụng gõ tốt, nhưng một số từ có thể cần chọn trong gợi ý. Agram học từ lựa chọn của bạn.",
+  "{0}% of the time has passed and this is {1}% done.": "Đã qua {0}% thời gian và hoàn thành {1}%.",
+  "{0}% of the time has passed and this hasn’t been started.": "Đã qua {0}% thời gian và việc này chưa được bắt đầu.",
+  "“{0}” is open again": "“{0}” đã được mở lại"
  }
 }

@@ -16,6 +16,13 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.34.0': [
+    ['calendar', 'Dates are read the way you say them: “day after tomorrow 3pm” is two days away, 5/1 is 5 January (May 1 for teams in the United States), and Hindi works too: “कल शाम 5 बजे” or “kal shaam 5 baje”.'],
+    ['check', 'Finished a task by mistake? The message that pops up now has Undo. For a repeating task, it takes back the next copy too.'],
+    ['flag', 'New tasks no longer say they are behind. The note appears only once a good part of the time has gone, and says why in plain words.'],
+    ['search', 'Search forgives typos: look for “baner” and Agram asks if you meant “banner”.'],
+    ['sun', 'Up next puts what is due soonest first, morning briefs skip empty days, and your inbox keeps only today’s brief.'],
+  ],
   '2.33.1': [
     ['check', 'Continue with Google now works in the Android and Windows apps too. Google opens in your browser, which shows a code to type into Agram.'],
   ],

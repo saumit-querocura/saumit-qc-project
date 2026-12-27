@@ -1820,7 +1820,16 @@
   "Keyboard language, typing in English letters and word suggestions.": "Γλώσσα πληκτρολογίου, γράψιμο με λατινικά γράμματα και προτάσεις λέξεων.",
   "Typing in other languages": "Πληκτρολόγηση σε άλλες γλώσσες",
   "No account uses this email yet. Create an account, or check the email for a typo.": "Κανένας λογαριασμός δεν χρησιμοποιεί ακόμη αυτό το email. Δημιούργησε λογαριασμό ή έλεγξε το email για τυπογραφικό λάθος.",
-  "No account yet? Continuing with Google creates one.": "Δεν έχεις λογαριασμό; Αν συνεχίσεις με το Google, θα δημιουργηθεί ένας."
+  "No account yet? Continuing with Google creates one.": "Δεν έχεις λογαριασμό; Αν συνεχίσεις με το Google, θα δημιουργηθεί ένας.",
+  "Undo": "Αναίρεση",
+  "Send me a morning brief": "Στείλε μου πρωινή σύνοψη",
+  "person in": "άτομο στο",
+  "Keeping pace": "Στον ρυθμό",
+  "Did you mean": "Μήπως εννοείτε",
+  "You can’t switch plans in Agram yet. Everything on your current plan keeps working.": "Δεν μπορείτε ακόμη να αλλάξετε πρόγραμμα στο Agram. Όλα στο τωρινό σας πρόγραμμα συνεχίζουν να λειτουργούν.",
+  "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "Αγγίξτε Δημιουργία, ή πατήστε N σε ένα πληκτρολόγιο. Δώστε του έναν τίτλο, επιλέξτε για ποιον είναι και πόσο επείγον είναι, και είτε μια ημερομηνία «Λόγω» είτε μια περίοδο «Από  σε» με τους χρόνους. Λαμβάνουν ειδοποίηση και την αποδέχονται.",
+  "You found it! New task opens the task form. Nothing was added.": "Το βρήκατε! Η δημιουργία ανοίγει τη φόρμα εργασίας. Δεν προστέθηκε τίποτα.",
+  "Messages is for chatting. Try New task instead.": "Τα μηνύματα είναι για συνομιλία. Δοκιμάστε το Create for a new task."
  },
  "templates": {
   ", last {0}": ", τελευταία {0}",
@@ -1906,6 +1915,9 @@
   "Type how it sounds in English letters and each word turns into {0} when you press space.": "Γράψε όπως ακούγεται με λατινικά γράμματα και κάθε λέξη γίνεται {0} μόλις πατήσεις κενό.",
   "Agram’s {0} keyboard": "Πληκτρολόγιο {0} του Agram",
   "Words you picked or kept in English: {0}": "Λέξεις που διάλεξες ή κράτησες στα αγγλικά: {0}",
-  "{0} is newer here: common words work, but some may need a pick from the suggestions. Agram learns from your picks.": "Η γλώσσα {0} είναι καινούργια εδώ: οι συνηθισμένες λέξεις δουλεύουν, αλλά για κάποιες ίσως χρειαστεί να διαλέξεις από τις προτάσεις. Το Agram μαθαίνει από τις επιλογές σου."
+  "{0} is newer here: common words work, but some may need a pick from the suggestions. Agram learns from your picks.": "Η γλώσσα {0} είναι καινούργια εδώ: οι συνηθισμένες λέξεις δουλεύουν, αλλά για κάποιες ίσως χρειαστεί να διαλέξεις από τις προτάσεις. Το Agram μαθαίνει από τις επιλογές σου.",
+  "{0}% of the time has passed and this is {1}% done.": "Έχει περάσει το {0}% του χρόνου και έχει γίνει το {1}%.",
+  "{0}% of the time has passed and this hasn’t been started.": "Έχει περάσει το {0}% του χρόνου και δεν έχει ξεκινήσει ακόμη.",
+  "“{0}” is open again": "Το «{0}» είναι ξανά ανοιχτό"
  }
 }

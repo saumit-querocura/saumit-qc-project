@@ -130,7 +130,7 @@ export function SettingsPlans() {
         accept(snapshot, kind);
         syncPlanSnapshot(snapshot);
       }} />}
-      {!scope.selection?.enabled && <p className="pa-settings-note">Self-service plan changes aren’t enabled on this server.</p>}
+      {!scope.selection?.enabled && <p className="pa-settings-note">You can’t switch plans in Agram yet. Everything on your current plan keeps working.</p>}
     </>}
     <div className="pa-settings-footer">
       <button className="btn" type="button" onClick={() => setRoute({ view:'plans' })}>Compare Agram plans <Icon name="chevron" size={16} /></button>
