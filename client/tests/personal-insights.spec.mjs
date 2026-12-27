@@ -141,7 +141,7 @@ test('Free workspaces show canonical schedule risk, missing dates and completed 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const board = page.locator('.board');
   const label = (task) => board.locator(`[data-task="${task.id}"] .task-risk-badge`);
-  await expect(label(pressure)).toHaveText(/^Far behind · 8[0-9]%$/);
+  await expect(label(pressure)).toHaveText('Far behind');
   await expect(label(pressure)).toHaveAttribute('data-risk-tone', 'critical');
   await expect(label(safe)).toHaveText('On track');
   await expect(label(noDates)).toHaveText('No due date');
@@ -166,7 +166,7 @@ test('Free workspaces show canonical schedule risk, missing dates and completed 
   }
   await board.getByRole('button', { name: pressure.title, exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Task Risky rehearsal' });
-  await expect(drawer.getByText(/not a failure probability/)).toBeVisible();
+  await expect(drawer.getByText(/^8[0-9]% of the time has passed and this hasn’t been started\.$/)).toBeVisible();
   await drawer.getByRole('button', { name: /^Close/ }).click();
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'List' }).click();
   await expect(page.getByRole('row').filter({ hasText: noDates.title })).toContainText('No due date');

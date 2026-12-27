@@ -2560,7 +2560,16 @@
   "Notebook name": "Pangalan ng notebook",
   "pages": "page",
   "No account uses this email yet. Create an account, or check the email for a typo.": "Wala pang account na gumagamit ng email na ito. Gumawa ng account, o tingnan kung may mali sa email.",
-  "No account yet? Continuing with Google creates one.": "Wala ka pang account? Gagawa ng isa ang pagpapatuloy gamit ang Google."
+  "No account yet? Continuing with Google creates one.": "Wala ka pang account? Gagawa ng isa ang pagpapatuloy gamit ang Google.",
+  "Undo": "I-undo",
+  "Send me a morning brief": "Padalhan ako ng buod tuwing umaga",
+  "person in": "tao sa",
+  "Keeping pace": "Nasa tamang bilis",
+  "Did you mean": "Ang ibig mo bang sabihin ay",
+  "You can’t switch plans in Agram yet. Everything on your current plan keeps working.": "Hindi pa maaaring magpalit ng plan sa Agram. Patuloy na gagana ang lahat sa kasalukuyan mong plan.",
+  "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "Tap Like, o pindutin ang N sa isang keyboard. Bigyan ito ng pamagat, piliin kung sino ito para sa at kung gaano ito kabilis, at alin sa Due by  date o isang  Mula → to sa panahon ng  sa pamamagitan ng panahon.",
+  "You found it! New task opens the task form. Nothing was added.": "Iyong nasumpungan: buksan mo ang anyo ng gawain; walang nadagdag.",
+  "Messages is for chatting. Try New task instead.": "Ang mga mensahe ay para sa pakikipag-usap, at gumawa ng bagong atas."
  },
  "templates": {
   ", last {0}": ", huli {0}",
@@ -2682,6 +2691,9 @@
   "Events: {0} · from {1}": "Mga event: {0} · mula sa {1}",
   "All {0} pages, with their history and images": "Lahat ng {0} page, kasama ang history at mga larawan",
   "{0} is ready": "Handa na ang {0}",
-  "Creating {0} of {1} pages…": "Ginagawa ang {0} sa {1} na page…"
+  "Creating {0} of {1} pages…": "Ginagawa ang {0} sa {1} na page…",
+  "{0}% of the time has passed and this is {1}% done.": "{0}% ng oras ang lumipas at {1}% na ang tapos.",
+  "{0}% of the time has passed and this hasn’t been started.": "{0}% ng oras ang lumipas at hindi pa ito nasisimulan.",
+  "“{0}” is open again": "Bukas muli ang “{0}”"
  }
 }

@@ -19,7 +19,7 @@ import { DEFAULT_LOGO, logoOf } from '../brand.js';
 import { nextHoliday, offDay } from '../holidays.js';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
-import { addDays, dueInfo, PRIORITY, sortTasks, timeAgo, toDateStr, todayStr } from '../lib.js';
+import { addDays, dueInfo, PRIORITY, nextRank, sortTasks, timeAgo, toDateStr, todayStr } from '../lib.js';
 import { Avatar, Check, Icon } from '../components/ui.jsx';
 import { DeclineModal } from '../components/assign.jsx';
 import { LaunchChecklist } from '../components/Launch.jsx';
@@ -83,16 +83,7 @@ export default function Home({ onQuickAdd, onEvent, foldlingsSuspended, theme })
     const localDay = (iso) => toDateStr(new Date(iso));
     const doneToday = mine.filter((t) => t.completed_at && localDay(t.completed_at) === today);
     const open = mine.filter((t) => t.status !== 'done');
-    const rank = (t) => {
-      const d = dueInfo(t);
-      if (d?.overdue) return 0;
-      if (t.due_date === today) return 1;
-      if (t.priority === 'urgent' || t.risk === 'at_risk') return 2;
-      if (t.status === 'in_progress') return 3;
-      if (t.status === 'review') return 4;
-      return 5;
-    };
-    const ordered = sortTasks(open.filter((t) => t.status !== 'backlog' || t.due_date && t.due_date <= today), 'smart').sort((a, b) => rank(a) - rank(b) || PRIORITY[a.priority].rank - PRIORITY[b.priority].rank);
+    const ordered = sortTasks(open.filter((t) => t.status !== 'backlog' || t.due_date && t.due_date <= today), 'smart').sort((a, b) => nextRank(a) - nextRank(b) || (a.due_date || '9999').localeCompare(b.due_date || '9999') || PRIORITY[a.priority].rank - PRIORITY[b.priority].rank);
     // Streak: consecutive working days (ending today or the last workday) on which I moved at least one task forward
     const days = new Set([...mine.filter((t) => t.completed_at).map((t) => localDay(t.completed_at)), ...Object.keys(progress?.days || {})]);
     let streak = 0;

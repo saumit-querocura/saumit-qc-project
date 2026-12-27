@@ -2,6 +2,7 @@
 // repeats, and when, from a typed task or from a chat message. Nothing here saves anything: callers
 // show the result as an editable draft.
 import * as chrono from 'chrono-node';
+import { expandDayAfter, expandHindiRepeat, hindiWhen, monthFirst } from './date-words.js';
 
 const MENTION = /@\[([^\]]+)\]\((\d+)\)/g;
 const EMOJI = /[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\u{FE0F}\u{200D}]/gu;
@@ -82,7 +83,7 @@ export function actionTitle(text) {
 
 /** People, urgency and repetition written in plain words. `text` comes back without the words that were understood. */
 export function readIntent(input, { users = [], me = null, mode = 'task' } = {}) {
-  let text = squash(String(input || ''));
+  let text = expandHindiRepeat(squash(String(input || '')));
   const out = { assignee_ids: [], attendee_ids: [], priority: null, recurrence: null, weekday: null, found: [] };
   const person = (w) => { const u = findPerson(w, users); return u && u.id !== me?.id ? u : u; };
   // "Ask Rohan to …", "Tell Priya to …", "Get Arjun to …", "Remind Meera to …"
@@ -131,10 +132,25 @@ const CLOCK = /\b\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)|\b(?:[01]?\d|2[0-3])
  * Find the first real date in free text (chat messages are rarely tidy): "so 29 Oct morning", "by EOD",
  * "tomorrow 3–4pm". Months on their own, durations and "from Monday" without an end are periods, not dates.
  */
-export function findWhen(text, referenceDate = new Date()) {
+export function findWhen(text, referenceDate = new Date(), timeZone = null) {
   const src = String(text || '');
+  const found = findEnglishWhen(src, referenceDate, timeZone);
+  if (found) return found;
+  const hindi = hindiWhen(src, referenceDate);
+  const read = hindi && findEnglishWhen(`by ${hindi.english}`, referenceDate, timeZone);
+  return read ? { ...read, index: hindi.index, text: hindi.text } : null;
+}
+const DAY_AFTER = /\b(?:the\s+)?day\s+after\s+(?:tomorrow|tmrw|tmr)\b/i;
+function findEnglishWhen(src, referenceDate, timeZone) {
+  // Read as a full date, then handed back in the words the person typed
+  const typed = src.match(DAY_AFTER)?.[0];
+  if (typed) {
+    const date = expandDayAfter(typed, referenceDate);
+    const read = findEnglishWhen(src.replace(DAY_AFTER, date), referenceDate, timeZone);
+    return read?.text.includes(date) ? { ...read, text: read.text.replace(date, typed) } : read;
+  }
   const eod = src.match(/\b(?:by\s+)?(?:eod|end of (?:the )?day|cob|close of business)\b/i);
-  for (const res of chrono.parse(src, referenceDate, { forwardDate: true })) {
+  for (const res of (monthFirst(timeZone) ? chrono : chrono.en.GB).parse(src, referenceDate, { forwardDate: true })) {
     const c = (u) => res.start.isCertain(u);
     if (/^\d+\s*(?:hours?|hrs?|minutes?|mins?|days?|weeks?)\b/i.test(res.text)) continue;
     // A greeting ("Morning all!") or a part of the day on its own is not a date.
@@ -198,7 +214,7 @@ const ASK_CUE = /\b(?:can you|could you|would you|will you|please|pls|plz|kindly
  * Turn a chat message into a ready-to-create draft. `members` are the conversation's people; `restricted` is a
  * private chat, where only the short derived title (never the full message) is filled in.
  */
-export function readMessage(message, { users = [], me = null, members = [], direct = false, group = false, mode = 'task', referenceDate = new Date() } = {}) {
+export function readMessage(message, { users = [], me = null, members = [], direct = false, group = false, mode = 'task', referenceDate = new Date(), timeZone = null } = {}) {
   const raw = String(message?.body || '');
   const authorId = message?.user_id ?? null;
   const mentioned = [];
@@ -217,8 +233,8 @@ export function readMessage(message, { users = [], me = null, members = [], dire
     if (/^!(?:urgent|high|low|u|h|l)$/i.test(tok)) { intent.priority = { u: 'urgent', urgent: 'urgent', h: 'high', high: 'high', l: 'low', low: 'low' }[tok.slice(1).toLowerCase()]; return false; }
     return true;
   }).join(' ');
-  const whenHere = findWhen(text, referenceDate);
-  const when = whenHere || findWhen(sentences.join('. '), referenceDate);
+  const whenHere = findWhen(text, referenceDate, timeZone);
+  const when = whenHere || findWhen(sentences.join('. '), referenceDate, timeZone);
   if (whenHere) text = withoutWhen(text, whenHere);
   // Urgency anywhere in the message counts, even outside the sentence we used for the title.
   if (!intent.priority) for (const [level, re] of PRIORITY) if (re.test(plain)) { intent.priority = level; break; }
@@ -267,13 +283,13 @@ export { escape as escapeRegExp };
  * Is this chat message someone asking *me* to do something by a date? Cheap word checks first; the full read
  * only runs on likely requests. Returns the read draft, or null.
  */
-export function requestForMe(message, { users = [], me = null, members = [], direct = false, referenceDate = new Date() } = {}) {
+export function requestForMe(message, { users = [], me = null, members = [], direct = false, referenceDate = new Date(), timeZone = null } = {}) {
   if (!me || !message || message.kind !== 'text' || message.user_id === me.id) return null;
   const body = String(message.body || '');
   if (body.length < 8 || body.length > 600) return null;
   const toMe = body.includes(`](${me.id})`) || direct || new RegExp(`\\b${me.name.split(' ')[0]}\\b`, 'i').test(body);
   if (!toMe || !ASK_CUE.test(body)) return null;
-  const read = readMessage(message, { users, me, members, direct, referenceDate });
+  const read = readMessage(message, { users, me, members, direct, referenceDate, timeZone });
   if (!read.due_date || !read.assignee_ids.includes(me.id) || read.title.length < 4) return null;
   return read;
 }

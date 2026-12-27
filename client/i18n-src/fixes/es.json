@@ -2393,7 +2393,17 @@
   "Notebook name": "Nombre del cuaderno",
   "pages": "páginas",
   "No account uses this email yet. Create an account, or check the email for a typo.": "Aún no hay ninguna cuenta con este correo. Crea una cuenta o revisa si el correo tiene algún error.",
-  "No account yet? Continuing with Google creates one.": "¿Aún no tienes cuenta? Al continuar con Google se crea una."
+  "No account yet? Continuing with Google creates one.": "¿Aún no tienes cuenta? Al continuar con Google se crea una.",
+  "Undo": "Deshacer",
+  "Send me a morning brief": "Enviarme un resumen por la mañana",
+  "person in": "persona en",
+  "Keeping pace": "Al ritmo",
+  "Did you mean": "¿Quisiste decir",
+  "You can’t switch plans in Agram yet. Everything on your current plan keeps working.": "Todavía no se puede cambiar de plan en Agram. Todo lo de tu plan actual sigue funcionando.",
+  "so you know when someone assigns you a task, mentions you, or nudges you.": "para que sepas cuándo alguien te asigna una tarea, te menciona o te da un recordatorio.",
+  "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "Pulse Crear, o presione N en un teclado. Dale un título, elige para quién es y qué tan urgente es, y ya sea una fecha de “Due by” o un período de “De  a” con los tiempos. Ellos son notificados y lo aceptan.",
+  "You found it! New task opens the task form. Nothing was added.": "¡Lo encontraste! Crear abre el formulario de tareas. No se agregó nada.",
+  "Messages is for chatting. Try New task instead.": "Los mensajes son para chatear. Pruebe Crear para una nueva tarea."
  },
  "templates": {
   ", last {0}": ", la última {0}",
@@ -2508,6 +2518,9 @@
   "Events: {0} · from {1}": "Eventos: {0} · de {1}",
   "All {0} pages, with their history and images": "Las {0} páginas, con su historial e imágenes",
   "{0} is ready": "{0} está listo",
-  "Creating {0} of {1} pages…": "Creando {0} de {1} páginas…"
+  "Creating {0} of {1} pages…": "Creando {0} de {1} páginas…",
+  "{0}% of the time has passed and this is {1}% done.": "Ha pasado el {0}% del tiempo y está hecho el {1}%.",
+  "{0}% of the time has passed and this hasn’t been started.": "Ha pasado el {0}% del tiempo y aún no se ha empezado.",
+  "“{0}” is open again": "“{0}” está abierta de nuevo"
  }
 }

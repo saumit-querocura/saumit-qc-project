@@ -11,6 +11,7 @@ import { sendToUserInTeam, sendToUser, sendCrossTeamMessage, broadcast, emitLoca
 import { pushToUser } from '../push.js';
 import { currentTeam } from '../db.js';
 import { pageAccess, searchPages } from './notebooks.js';
+import { suggestSearch } from '../search.js';
 import { seal, unseal } from '../security.js';
 import { getTask, logActivity, broadcastTask, notify, extractMentions, hydrate, audit } from '../services.js';
 import { canSeeTask, visibleSql } from '../task-access.js';
@@ -607,7 +608,9 @@ r.get('/search', (req, res) => {
     WHERE a.name LIKE ? ESCAPE '\\' AND ((a.task_id IS NOT NULL AND ${visibleSql('t', req.user.id)}) OR m.conversation_id ${inConvs}) ORDER BY a.id DESC LIMIT 12`).all(L, ...convs).map((a) => ({ ...attachmentOut(a), task_title: a.task_title, conversation_id: a.conversation_id }));
   const people = db.prepare(`SELECT id, name, email, title, color, avatar, role, active FROM users WHERE active = 1 AND (name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\') ORDER BY name LIMIT 8`).all(L, L, L);
   const projects = db.prepare(`SELECT id, name, color, description FROM projects WHERE name LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' ORDER BY archived, name LIMIT 8`).all(L, L);
-  res.json({ tasks, messages, files, people, projects, pages: searchPages(q, req.user) });
+  const pages = searchPages(q, req.user);
+  const none = ![tasks, messages, files, people, projects, pages].some((list) => list.length);
+  res.json({ tasks, messages, files, people, projects, pages, ...(none ? { suggest: suggestSearch(q, req.user) } : {}) });
 });
 
 /** Every document this person can see: attached to tasks, or shared in their chats. */

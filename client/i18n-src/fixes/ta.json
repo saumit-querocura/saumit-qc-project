@@ -1309,7 +1309,17 @@
   "Keyboard language, typing in English letters and word suggestions.": "விசைப்பலகை மொழி, ஆங்கில எழுத்துகளில் தட்டச்சு மற்றும் சொல் பரிந்துரைகள்.",
   "Typing in other languages": "பிற மொழிகளில் தட்டச்சு",
   "No account uses this email yet. Create an account, or check the email for a typo.": "இந்த மின்னஞ்சலில் இன்னும் கணக்கு இல்லை. புதிய கணக்கை உருவாக்குங்கள், அல்லது மின்னஞ்சலில் பிழை உள்ளதா எனப் பாருங்கள்.",
-  "No account yet? Continuing with Google creates one.": "இன்னும் கணக்கு இல்லையா? Google மூலம் தொடர்ந்தால் ஒன்று உருவாகும்."
+  "No account yet? Continuing with Google creates one.": "இன்னும் கணக்கு இல்லையா? Google மூலம் தொடர்ந்தால் ஒன்று உருவாகும்.",
+  "Undo": "செயல்தவிர்",
+  "Send me a morning brief": "எனக்கு காலை சுருக்கத்தை அனுப்பு",
+  "person in": "நபர்",
+  "Keeping pace": "நேரத்திற்கேற்ப நடக்கிறது",
+  "Did you mean": "இதைத் தேடுகிறீர்களா",
+  "You can’t switch plans in Agram yet. Everything on your current plan keeps working.": "Agram இல் இன்னும் திட்டத்தை மாற்ற முடியாது. உங்கள் தற்போதைய திட்டத்தில் உள்ள அனைத்தும் தொடர்ந்து செயல்படும்.",
+  "so you know when someone assigns you a task, mentions you, or nudges you.": "யாராவது உங்களுக்கு ஒரு பணியை ஒதுக்கும்போது, உங்களைக் குறிப்பிடும்போது அல்லது நினைவூட்டும்போது நீங்கள் அறிந்துகொள்ளலாம்.",
+  "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "உருவாக்கவும் என்பதைத் தட்டவும், அல்லது விசைப்பலகையில் N ஐ அழுத்தவும். அதற்கு ஒரு தலைப்பைக் கொடுங்கள், அது யாருக்காக மற்றும் எவ்வளவு அவசரமானது என்பதைத் தேர்ந்தெடுக்கவும், மற்றும் \"தேதி மூலம் செலுத்த வேண்டிய\" தேதி அல்லது நேரங்களுடன் \"→ முதல்\" காலம் ஆகியவற்றைத் தேர்ந்தெடுக்கவும். அவர்கள் அறிவிக்கப்பட்டு அதை ஏற்றுக்கொள்கிறார்கள்.",
+  "You found it! New task opens the task form. Nothing was added.": "நீங்கள் கண்டுபிடித்துவிட்டீர்கள்! உருவாக்கு பணி படிவத்தைத் திறக்கிறது. எதுவும் சேர்க்கப்படவில்லை.",
+  "Messages is for chatting. Try New task instead.": "செய்திகள் அரட்டையடிப்பதற்காக. புதிய பணிக்காக உருவாக்க முயற்சிக்கவும்."
  },
  "templates": {
   ", last {0}": ", கடைசியாக {0}",
@@ -1407,6 +1417,9 @@
   "Type how it sounds in English letters and each word turns into {0} when you press space.": "ஒலிப்பது போலவே ஆங்கில எழுத்துகளில் எழுதுங்கள், ஸ்பேஸ் அழுத்தியதும் ஒவ்வொரு சொல்லும் {0}-க்கு மாறும்.",
   "Agram’s {0} keyboard": "Agram-இன் {0} விசைப்பலகை",
   "Words you picked or kept in English: {0}": "நீங்கள் தேர்ந்தெடுத்த அல்லது ஆங்கிலத்தில் வைத்த சொற்கள்: {0}",
-  "{0} is newer here: common words work, but some may need a pick from the suggestions. Agram learns from your picks.": "{0} இங்கே புதியது: பொதுவான சொற்கள் சரியாக வரும், சிலவற்றுக்குப் பரிந்துரைகளிலிருந்து தேர்ந்தெடுக்க வேண்டியிருக்கலாம். உங்கள் தேர்வுகளிலிருந்து Agram கற்றுக்கொள்கிறது."
+  "{0} is newer here: common words work, but some may need a pick from the suggestions. Agram learns from your picks.": "{0} இங்கே புதியது: பொதுவான சொற்கள் சரியாக வரும், சிலவற்றுக்குப் பரிந்துரைகளிலிருந்து தேர்ந்தெடுக்க வேண்டியிருக்கலாம். உங்கள் தேர்வுகளிலிருந்து Agram கற்றுக்கொள்கிறது.",
+  "{0}% of the time has passed and this is {1}% done.": "{0}% நேரம் முடிந்துவிட்டது, {1}% வேலை முடிந்துள்ளது.",
+  "{0}% of the time has passed and this hasn’t been started.": "{0}% நேரம் முடிந்துவிட்டது, இது இன்னும் தொடங்கப்படவில்லை.",
+  "“{0}” is open again": "“{0}” மீண்டும் திறக்கப்பட்டது"
  }
 }

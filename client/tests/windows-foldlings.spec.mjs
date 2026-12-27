@@ -97,7 +97,7 @@ test('Windows renderer shares roaming, remarks, empty-state art and Tivetti with
   await expect(tour.getByRole('button', { name: /replay/i })).toHaveCount(0);
   await tour.getByRole('button', { name: 'Start the tour' }).click();
   await tour.getByRole('button', { name: 'Next' }).click();
-  await tour.getByRole('group', { name: /Tiny rehearsal/ }).getByRole('button', { name: 'Create' }).click();
+  await tour.getByRole('group', { name: /Tiny rehearsal/ }).getByRole('button', { name: 'New task' }).click();
   await expect(tour.getByRole('status')).toContainText('Nothing was added');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(tour.locator('.tivetti-breath')).toHaveCSS('animation-name', 'none');

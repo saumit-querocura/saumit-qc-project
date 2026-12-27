@@ -1350,7 +1350,16 @@
   "Keyboard language, typing in English letters and word suggestions.": "കീബോർഡ് ഭാഷ, ഇംഗ്ലീഷ് അക്ഷരങ്ങളിൽ ടൈപ്പിംഗ്, വാക്ക് നിർദ്ദേശങ്ങൾ.",
   "Typing in other languages": "മറ്റ് ഭാഷകളിൽ ടൈപ്പിംഗ്",
   "No account uses this email yet. Create an account, or check the email for a typo.": "ഈ ഇമെയിലിൽ ഇതുവരെ അക്കൗണ്ട് ഇല്ല. പുതിയ അക്കൗണ്ട് ഉണ്ടാക്കുക, അല്ലെങ്കിൽ ഇമെയിലിൽ തെറ്റുണ്ടോ എന്ന് നോക്കുക.",
-  "No account yet? Continuing with Google creates one.": "ഇതുവരെ അക്കൗണ്ട് ഇല്ലേ? Google ഉപയോഗിച്ച് തുടർന്നാൽ ഒന്ന് ഉണ്ടാകും."
+  "No account yet? Continuing with Google creates one.": "ഇതുവരെ അക്കൗണ്ട് ഇല്ലേ? Google ഉപയോഗിച്ച് തുടർന്നാൽ ഒന്ന് ഉണ്ടാകും.",
+  "Undo": "പഴയപടിയാക്കുക",
+  "Send me a morning brief": "എനിക്ക് രാവിലത്തെ സംഗ്രഹം അയയ്ക്കുക",
+  "person in": "വ്യക്തി",
+  "Keeping pace": "സമയത്തിനൊത്ത് നീങ്ങുന്നു",
+  "Did you mean": "ഇതാണോ നിങ്ങൾ തിരയുന്നത്",
+  "You can’t switch plans in Agram yet. Everything on your current plan keeps working.": "Agram-ൽ ഇപ്പോൾ പ്ലാൻ മാറ്റാൻ കഴിയില്ല. നിങ്ങളുടെ നിലവിലെ പ്ലാനിലുള്ളതെല്ലാം തുടർന്നും പ്രവർത്തിക്കും.",
+  "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "സൃഷ്ടിക്കുക ടാപ്പുചെയ്യുക, അല്ലെങ്കിൽ ഒരു കീബോർഡിൽ N അമർത്തുക. അതിന് ഒരു ശീർഷകം നൽകുക, അത് ആർക്കുവേണ്ടിയാണെന്നും അത് എത്രത്തോളം അടിയന്തിരമാണെന്നും തിരഞ്ഞെടുക്കുക, കൂടാതെ \"ഡ്യൂ ബൈ\" തീയതി അല്ലെങ്കിൽ \"ഫ്രം → ടു\" കാലയളവ് സമയത്തിനൊപ്പം തിരഞ്ഞെടുക്കുക. അവർക്ക് അറിയിപ്പ് ലഭിക്കുകയും അത് അംഗീകരിക്കുകയും ചെയ്യുന്നു.",
+  "You found it! New task opens the task form. Nothing was added.": "നിങ്ങൾ അത് കണ്ടെത്തി! ക്രിയേറ്റ് ടാസ്ക് ഫോം തുറക്കുന്നു. ഒന്നും ചേർത്തിട്ടില്ല.",
+  "Messages is for chatting. Try New task instead.": "സന്ദേശങ്ങൾ ചാറ്റിങ്ങിനുള്ളതാണ്. ഒരു പുതിയ ജോലിക്കായി സൃഷ്ടിക്കാൻ ശ്രമിക്കുക."
  },
  "templates": {
   ", last {0}": ", അവസാനം {0}",
@@ -1445,6 +1454,9 @@
   "Type how it sounds in English letters and each word turns into {0} when you press space.": "ഉച്ചരിക്കുന്നതുപോലെ ഇംഗ്ലീഷ് അക്ഷരങ്ങളിൽ എഴുതുക, സ്പേസ് അമർത്തുമ്പോൾ ഓരോ വാക്കും {0}-ലേക്ക് മാറും.",
   "Agram’s {0} keyboard": "Agram-ന്റെ {0} കീബോർഡ്",
   "Words you picked or kept in English: {0}": "നിങ്ങൾ തിരഞ്ഞെടുത്തതോ ഇംഗ്ലീഷിൽ വച്ചതോ ആയ വാക്കുകൾ: {0}",
-  "{0} is newer here: common words work, but some may need a pick from the suggestions. Agram learns from your picks.": "{0} ഇവിടെ പുതിയതാണ്: സാധാരണ വാക്കുകൾ ശരിയായി വരും, ചിലതിന് നിർദ്ദേശങ്ങളിൽ നിന്ന് തിരഞ്ഞെടുക്കേണ്ടി വന്നേക്കാം. നിങ്ങളുടെ തിരഞ്ഞെടുപ്പുകളിൽ നിന്ന് Agram പഠിക്കുന്നു."
+  "{0} is newer here: common words work, but some may need a pick from the suggestions. Agram learns from your picks.": "{0} ഇവിടെ പുതിയതാണ്: സാധാരണ വാക്കുകൾ ശരിയായി വരും, ചിലതിന് നിർദ്ദേശങ്ങളിൽ നിന്ന് തിരഞ്ഞെടുക്കേണ്ടി വന്നേക്കാം. നിങ്ങളുടെ തിരഞ്ഞെടുപ്പുകളിൽ നിന്ന് Agram പഠിക്കുന്നു.",
+  "{0}% of the time has passed and this is {1}% done.": "{0}% സമയം കഴിഞ്ഞു, {1}% ജോലി പൂർത്തിയായി.",
+  "{0}% of the time has passed and this hasn’t been started.": "{0}% സമയം കഴിഞ്ഞു, ഇത് ഇതുവരെ തുടങ്ങിയിട്ടില്ല.",
+  "“{0}” is open again": "“{0}” വീണ്ടും തുറന്നു"
  }
 }

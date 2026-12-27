@@ -88,3 +88,13 @@ test('filters: who, where, when, status, and one type at a time', async () => {
   assert.equal(onlyFilter.data.counts.messages, 2, 'a filter alone lists everything from that person');
   assert.equal((await find('ada', { q: 'a' })).data.hint, 'Type at least two letters');
 });
+
+test('a likely typo gets a suggestion, made only of words the person can see', async () => {
+  const typo = await find('ada', { q: 'acme invioce' });
+  assert.equal(typo.data.total, 0);
+  assert.equal(typo.data.suggest, 'acme invoice');
+  assert.ok((await find('ada', { q: typo.data.suggest })).data.total > 0);
+  assert.equal((await call('ada', 'GET', '/search?q=invioce')).data.suggest, 'invoice');
+  assert.equal((await find('ada', { q: 'zzqxv' })).data.suggest, null, 'nothing close, nothing suggested');
+  assert.equal((await find('ada', { q: 'acme invoice' })).data.suggest, undefined);
+});

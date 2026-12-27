@@ -2591,7 +2591,16 @@
   "Notebook name": "Nama buku catatan",
   "pages": "halaman",
   "No account uses this email yet. Create an account, or check the email for a typo.": "Belum ada akun dengan email ini. Buat akun, atau periksa apakah emailnya salah ketik.",
-  "No account yet? Continuing with Google creates one.": "Belum punya akun? Melanjutkan dengan Google akan membuatnya."
+  "No account yet? Continuing with Google creates one.": "Belum punya akun? Melanjutkan dengan Google akan membuatnya.",
+  "Undo": "Urungkan",
+  "Send me a morning brief": "Kirimi saya ringkasan pagi",
+  "person in": "orang di",
+  "Keeping pace": "Sesuai waktu",
+  "Did you mean": "Mungkin maksud Anda",
+  "You can’t switch plans in Agram yet. Everything on your current plan keeps working.": "Paket belum bisa diganti di Agram. Semua yang ada di paket Anda saat ini tetap berfungsi.",
+  "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "Tap Create, atau tekan N di keyboard. berikan judul, pilih untuk siapa dan seberapa mendesaknya, dan baik tanggal ·due oleh; atau dari → sampai periode dengan waktu. mereka mendapatkan pemberitahuan dan menerimanya.",
+  "You found it! New task opens the task form. Nothing was added.": "Kau menemukannya, buka formulirnya, tak ada yang ditambahkan.",
+  "Messages is for chatting. Try New task instead.": "Pesan adalah untuk mengobrol. coba Buat untuk tugas baru."
  },
  "templates": {
   ", last {0}": ", terakhir {0}",
@@ -2717,6 +2726,9 @@
   "Events: {0} · from {1}": "Acara: {0} · dari {1}",
   "All {0} pages, with their history and images": "Semua {0} halaman, beserta riwayat dan gambarnya",
   "{0} is ready": "{0} sudah siap",
-  "Creating {0} of {1} pages…": "Membuat {0} dari {1} halaman…"
+  "Creating {0} of {1} pages…": "Membuat {0} dari {1} halaman…",
+  "{0}% of the time has passed and this is {1}% done.": "{0}% waktu telah berlalu dan ini {1}% selesai.",
+  "{0}% of the time has passed and this hasn’t been started.": "{0}% waktu telah berlalu dan ini belum dimulai.",
+  "“{0}” is open again": "“{0}” dibuka lagi"
  }
 }

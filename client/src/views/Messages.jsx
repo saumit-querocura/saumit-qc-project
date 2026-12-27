@@ -46,7 +46,7 @@ const dayLabel = (iso) => {
   if (d.toDateString() === y.toDateString()) return 'Yesterday';
   return d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 };
-const clock = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+const clock = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
 /** Display name and picture for a chat. */
 export function chatTitle(c, users, me) {
@@ -398,7 +398,7 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
   const convertMessage = (kind, message) => {
     // Dates are read as of when the message was sent: "by Friday" in last week's message means that Friday.
     const smart = readMessage(message, { users: userList, me, members: c.member_ids, direct: c.kind === 'direct', group: c.kind === 'group',
-      mode: kind === 'task' ? 'task' : 'event', referenceDate: teamReferenceDate(team.timezone, new Date(message.created_at || Date.now())) });
+      mode: kind === 'task' ? 'task' : 'event', referenceDate: teamReferenceDate(team.timezone, new Date(message.created_at || Date.now())), timeZone: team.timezone });
     const source = { ...messageSource(message, users[message.user_id]?.name || 'a teammate', c.kind !== 'team'), smart };
     if (kind === 'task') onQuickAdd({ source, teamId });
     else onEvent(smart.title, source);
@@ -633,7 +633,7 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
     const recent = Date.now() - 14 * 864e5;
     for (const m of msgs.slice(-60)) {
       if (!m.created_at || Date.parse(m.created_at) < recent) continue;
-      const read = requestForMe(m, { users: userList, me, members: c.member_ids, direct: c.kind === 'direct', referenceDate: teamReferenceDate(team.timezone, new Date(m.created_at)) });
+      const read = requestForMe(m, { users: userList, me, members: c.member_ids, direct: c.kind === 'direct', referenceDate: teamReferenceDate(team.timezone, new Date(m.created_at)), timeZone: team.timezone });
       if (!read || read.due_date < today || similarTasks(read.title, taskList, { limit: 1 }).length) continue;
       const day = new Date(`${read.due_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
       const time = read.due_time ? ' ' + new Date(`2000-01-01T${read.due_time}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';

@@ -5,7 +5,7 @@ import { holidayOn, offDay } from '../holidays.js';
 import { useStore } from '../store.jsx';
 import { api } from '../api.js';
 import { allowsWorkspaceFeature } from '../plan-access.js';
-import { addDays, applyFilters, dueInfo, parseDate, PRIORITIES, PRIORITY, sortTasks, STATUS, STATUSES, toDateStr, todayStr } from '../lib.js';
+import { addDays, applyFilters, clockText, dueInfo, parseDate, PRIORITIES, PRIORITY, sortTasks, STATUS, STATUSES, toDateStr, todayStr } from '../lib.js';
 
 const DUE_BUCKETS = [['overdue', 'Overdue'], ['today', 'Today'], ['week', 'This week'], ['later', 'Later'], ['none', 'No due date'], ['done', 'Done']];
 function dueBucket(t) {
@@ -393,19 +393,22 @@ function CalendarView({ tasks, onQuickAdd }) {
     return m;
   }, [tasks]);
   const undated = tasks.filter((t) => !t.due_date && t.status !== 'done').length;
+  const grid = useRef(null);
+  const showToday = () => { grid.current?.querySelector('.day.today')?.scrollIntoView({ block: 'nearest' }); };
+  useEffect(() => { showToday(); }, []); // late in the month, today's row starts below the screen
   const shift = (n) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
 
   return (
     <div className="calendar-view">
       <div className="calendar-toolbar">
-        <h3>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h3>
+        <h3 aria-live="polite">{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h3>
         <button className="icon-btn" onClick={() => shift(-1)} aria-label="Previous month"><Icon name="left" /></button>
-        <button className="btn sm" onClick={() => { const d = new Date(); setMonth(new Date(d.getFullYear(), d.getMonth(), 1)); }}>Today</button>
+        <button className="btn sm" onClick={() => { const d = new Date(); setMonth(new Date(d.getFullYear(), d.getMonth(), 1)); setTimeout(showToday, 60); }}>Today</button>
         <button className="icon-btn" onClick={() => shift(1)} aria-label="Next month"><Icon name="chevron" /></button>
         <span style={{ flex: 1 }} />
         {undated > 0 && <span className="hint">{undated} open task{undated === 1 ? '' : 's'} without a due date</span>}
       </div>
-      <div className="calendar-scroll" role="region" aria-label="Monthly task calendar" tabIndex={0}>
+      <div ref={grid} className="calendar-scroll" role="region" aria-label="Monthly task calendar" tabIndex={0}>
       <div className="cal">
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="dow">{d}</div>)}
         {days.map((d) => {
@@ -434,7 +437,7 @@ function CalendarView({ tasks, onQuickAdd }) {
                   onClick={() => setOpenTaskId(t.id)} onDoubleClick={(e) => e.stopPropagation()} title={t.title}
                 ><span className="task-cal-title">{t.title}</span><TaskRiskBadge task={t} compact /></button>
               ))}
-              {dayEvents.slice(0, 2).map((event) => <div key={`event-${event.id}`} className="ev calendar-event" title={`${event.starts_at.slice(11, 16)} ${event.title}`}>{event.starts_at.slice(11, 16)} {event.title}</div>)}
+              {dayEvents.slice(0, 2).map((event) => <div key={`event-${event.id}`} className="ev calendar-event" title={`${clockText(event.starts_at.slice(11, 16))} ${event.title}`}>{clockText(event.starts_at.slice(11, 16))} {event.title}</div>)}
               {items.length > 4 && <span className="more">+{items.length - 4} more</span>}
             </div>
           );

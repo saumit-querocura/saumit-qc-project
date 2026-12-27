@@ -93,6 +93,9 @@ test('people, projects, priority and dates are read from plain words', () => {
   assert.equal(a.when.date, '2026-12-15');
   assert.equal(a.when.time, '17:00');
   assert.equal(whenLabel(a.when, { now: NOW, timeZone: TZ }), 'Tomorrow 5:00 PM');
+  const later = readArgs('Fix login day after tomorrow 3pm', ctx);
+  assert.deepEqual([later.text, later.when.date, later.when.time], ['Fix login', '2026-12-16', '15:00']);
+  assert.equal(readArgs('Fix login #"mobile app" the day after tomorrow', ctx).when.date, '2026-12-16');
   assert.equal(readArgs('Ship it #"mobile app" @me', ctx).projectId, 8);
   assert.deepEqual(readArgs('Ship it @me', ctx).people, [1]);
   assert.deepEqual(readArgs('Ask @nobody', ctx).unknownPeople, ['nobody']);

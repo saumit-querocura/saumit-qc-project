@@ -53,7 +53,7 @@ export function OfflineBanner() {
       <span>
         <b>{online ? 'Reconnecting to the team server…' : "You're offline."}</b>
         {waiting}
-        {offlineCopy && <span className="hint"> {`Showing your work as of ${new Date(offlineCopy).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.`}</span>}
+        {offlineCopy && <span className="hint"> {`Showing your work as of ${new Date(offlineCopy).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.`}</span>}
       </span>
     </div>
   );}

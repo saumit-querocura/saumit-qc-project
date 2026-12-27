@@ -1339,7 +1339,16 @@
   "Keyboard language, typing in English letters and word suggestions.": "ಕೀಬೋರ್ಡ್ ಭಾಷೆ, ಇಂಗ್ಲಿಷ್ ಅಕ್ಷರಗಳಲ್ಲಿ ಟೈಪಿಂಗ್ ಮತ್ತು ಪದ ಸಲಹೆಗಳು.",
   "Typing in other languages": "ಇತರ ಭಾಷೆಗಳಲ್ಲಿ ಟೈಪಿಂಗ್",
   "No account uses this email yet. Create an account, or check the email for a typo.": "ಈ ಇಮೇಲ್‌ನಲ್ಲಿ ಇನ್ನೂ ಯಾವುದೇ ಖಾತೆ ಇಲ್ಲ. ಹೊಸ ಖಾತೆ ತೆರೆಯಿರಿ, ಅಥವಾ ಇಮೇಲ್‌ನಲ್ಲಿ ತಪ್ಪಿದೆಯೇ ಎಂದು ನೋಡಿ.",
-  "No account yet? Continuing with Google creates one.": "ಇನ್ನೂ ಖಾತೆ ಇಲ್ಲವೇ? Google ಮೂಲಕ ಮುಂದುವರಿದರೆ ಖಾತೆ ತೆರೆಯುತ್ತದೆ."
+  "No account yet? Continuing with Google creates one.": "ಇನ್ನೂ ಖಾತೆ ಇಲ್ಲವೇ? Google ಮೂಲಕ ಮುಂದುವರಿದರೆ ಖಾತೆ ತೆರೆಯುತ್ತದೆ.",
+  "Undo": "ರದ್ದುಮಾಡಿ",
+  "Send me a morning brief": "ನನಗೆ ಬೆಳಗಿನ ಸಾರಾಂಶ ಕಳುಹಿಸಿ",
+  "person in": "ವ್ಯಕ್ತಿ",
+  "Keeping pace": "ಸಮಯಕ್ಕೆ ತಕ್ಕಂತೆ ಸಾಗುತ್ತಿದೆ",
+  "Did you mean": "ನೀವು ಇದನ್ನು ಹುಡುಕುತ್ತಿದ್ದೀರಾ",
+  "You can’t switch plans in Agram yet. Everything on your current plan keeps working.": "Agram ನಲ್ಲಿ ಇನ್ನೂ ಪ್ಲಾನ್ ಬದಲಿಸಲು ಆಗುವುದಿಲ್ಲ. ನಿಮ್ಮ ಈಗಿನ ಪ್ಲಾನ್‌ನಲ್ಲಿರುವ ಎಲ್ಲವೂ ಕೆಲಸ ಮಾಡುತ್ತಲೇ ಇರುತ್ತದೆ.",
+  "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "ರಚಿಸಿ ಟ್ಯಾಪ್ ಮಾಡಿ, ಅಥವಾ ಕೀಬೋರ್ಡ್ನಲ್ಲಿ N ಅನ್ನು ಒತ್ತಿರಿ. ಅದಕ್ಕೆ ಶೀರ್ಷಿಕೆಯನ್ನು ನೀಡಿ, ಅದು ಯಾರಿಗೆ ಮತ್ತು ಎಷ್ಟು ತುರ್ತು ಎಂದು ಆಯ್ಕೆ ಮಾಡಿ, ಮತ್ತು ಸಮಯದೊಂದಿಗೆ \"ಡ್ಯೂ ಬೈ\" ದಿನಾಂಕ ಅಥವಾ \"ಫ್ರಮ್ → ಟು\" ಅವಧಿಯನ್ನು ಆಯ್ಕೆ ಮಾಡಿ. ಅವರು ಸೂಚಿಸಲ್ಪಡುತ್ತಾರೆ ಮತ್ತು ಅದನ್ನು ಸ್ವೀಕರಿಸುತ್ತಾರೆ.",
+  "You found it! New task opens the task form. Nothing was added.": "ನೀವು ಅದನ್ನು ಕಂಡುಕೊಂಡಿದ್ದೀರಿ! ಕ್ರಿಯೇಟ್ ಟಾಸ್ಕ್ ಫಾರ್ಮ್ ಅನ್ನು ತೆರೆಯುತ್ತದೆ. ಏನೂ ಸೇರಿಸಲಾಗಿಲ್ಲ.",
+  "Messages is for chatting. Try New task instead.": "ಸಂದೇಶಗಳು ಚಾಟ್ ಮಾಡಲು. ಹೊಸ ಕಾರ್ಯಕ್ಕಾಗಿ ರಚಿಸಲು ಪ್ರಯತ್ನಿಸಿ."
  },
  "templates": {
   ", last {0}": ", ಕೊನೆಯದು {0}",
@@ -1432,6 +1441,9 @@
   "Type how it sounds in English letters and each word turns into {0} when you press space.": "ಉಚ್ಚರಿಸುವಂತೆಯೇ ಇಂಗ್ಲಿಷ್ ಅಕ್ಷರಗಳಲ್ಲಿ ಬರೆಯಿರಿ, ಸ್ಪೇಸ್ ಒತ್ತಿದ ತಕ್ಷಣ ಪ್ರತಿ ಪದ {0} ಗೆ ಬದಲಾಗುತ್ತದೆ.",
   "Agram’s {0} keyboard": "Agram ನ {0} ಕೀಬೋರ್ಡ್",
   "Words you picked or kept in English: {0}": "ನೀವು ಆರಿಸಿದ ಅಥವಾ ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಇಟ್ಟ ಪದಗಳು: {0}",
-  "{0} is newer here: common words work, but some may need a pick from the suggestions. Agram learns from your picks.": "{0} ಇಲ್ಲಿ ಹೊಸದು: ಸಾಮಾನ್ಯ ಪದಗಳು ಸರಿಯಾಗಿ ಬರುತ್ತವೆ, ಕೆಲವಕ್ಕೆ ಸಲಹೆಗಳಿಂದ ಆರಿಸಬೇಕಾಗಬಹುದು. ನಿಮ್ಮ ಆಯ್ಕೆಗಳಿಂದ Agram ಕಲಿಯುತ್ತದೆ."
+  "{0} is newer here: common words work, but some may need a pick from the suggestions. Agram learns from your picks.": "{0} ಇಲ್ಲಿ ಹೊಸದು: ಸಾಮಾನ್ಯ ಪದಗಳು ಸರಿಯಾಗಿ ಬರುತ್ತವೆ, ಕೆಲವಕ್ಕೆ ಸಲಹೆಗಳಿಂದ ಆರಿಸಬೇಕಾಗಬಹುದು. ನಿಮ್ಮ ಆಯ್ಕೆಗಳಿಂದ Agram ಕಲಿಯುತ್ತದೆ.",
+  "{0}% of the time has passed and this is {1}% done.": "{0}% ಸಮಯ ಕಳೆದಿದೆ, {1}% ಕೆಲಸ ಮುಗಿದಿದೆ.",
+  "{0}% of the time has passed and this hasn’t been started.": "{0}% ಸಮಯ ಕಳೆದಿದೆ, ಇದು ಇನ್ನೂ ಆರಂಭವಾಗಿಲ್ಲ.",
+  "“{0}” is open again": "“{0}” ಮತ್ತೆ ತೆರೆಯಲಾಗಿದೆ"
  }
 }

@@ -329,6 +329,7 @@ export function taskSummary(taskId, now = new Date(), viewerId = null) {
 }
 
 // ---- morning brief notifications ----------------------------------------------------
+/** The day in one line, or null when there's nothing to say. */
 export function morningBrief(userId, now = new Date()) {
   const su = standup(userId, now);
   const todayStr = su.date;
@@ -342,7 +343,8 @@ export function morningBrief(userId, now = new Date()) {
   const pending = db.prepare("SELECT COUNT(*) c FROM task_assignees a JOIN tasks t ON t.id = a.task_id WHERE a.user_id = ? AND a.state = 'pending' AND t.status <> 'done'").get(userId).c;
   if (pending) parts.unshift(`${plural(pending, 'new assignment')} waiting for you to accept`);
   const top = su.today[0];
-  return `Good morning! ${parts.length ? parts.join(', ') : 'Nothing is assigned to you today'}.${top ? ` Start with “${top.title}”.` : ''}`;
+  if (!parts.length) return null; // an empty day needs no message
+  return `Good morning! ${parts.join(', ')}.${top ? ` Start with “${top.title}”.` : ''}`;
 }
 
 export function digestSettings() {
@@ -381,7 +383,12 @@ export function startDigestScheduler() {
     if (cfg.enabled && !sentToday && localHour(now) >= cfg.hour && !(cfg.weekdays_only && isWeekend(now))) {
       setSetting('digest_last_sent', key);
       const active = db.prepare('SELECT id FROM users WHERE active = 1').all();
-      for (const u of active) notify([u.id], { actorId: null, taskId: null, type: 'digest', message: morningBrief(u.id, now) });
+      for (const u of active) {
+        // Yesterday's brief is out of date by now: the inbox holds only today's
+        db.prepare("DELETE FROM notifications WHERE user_id = ? AND type = 'digest'").run(u.id);
+        const message = morningBrief(u.id, now);
+        if (message) notify([u.id], { actorId: null, taskId: null, type: 'digest', message });
+      }
     }
     // Next time this team needs a look: its brief hour (tomorrow if today's is done or passed)
     setTeamNext('digest', teamId, Date.now() + Math.max(60e3, msUntilLocal(now, cfg.hour)));

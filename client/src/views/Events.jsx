@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 import { Icon } from '../components/ui.jsx';
 import { interpretSchedule, teamReferenceDate, toTeamInstant } from '../smart-schedule.js';
+import { clockText } from '../lib.js';
 import { EventComposer } from './EventComposer.jsx';
 
 import { calendarRangeLabel, dateFromString, dateOf, dayEventTime, inCalendarDay, localDate, shiftDate, stamp, timeOf, weekOf } from './calendar-dates.js';
@@ -51,7 +52,7 @@ export default function Events({ draft, onDraftUsed }) {
     // A message was already read (title, time, guests); a typed draft is read here.
     const parsed = smart
       ? { title: smart.title, date: smart.start?.slice(0, 10) || null, time: smart.start?.slice(11) || null, end: smart.end }
-      : interpretSchedule(draft.text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone) });
+      : interpretSchedule(draft.text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone), timeZone: team.timezone });
     const valid = parsed.date && parsed.time && parsed.end && parsed.end > `${parsed.date}T${parsed.time}` && toTeamInstant(parsed.date, parsed.time, team.timezone) && toTeamInstant(dateOf(parsed.end), timeOf(parsed.end), team.timezone);
     manual.current = { title: false, start: false, end: false };
     setSaveError('');
@@ -134,7 +135,7 @@ export default function Events({ draft, onDraftUsed }) {
   const updateSmartText = (text) => {
     setSaveError('');
     setSmartText(text);
-    const parsed = interpretSchedule(text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone) });
+    const parsed = interpretSchedule(text, { mode: 'event', referenceDate: teamReferenceDate(team.timezone), timeZone: team.timezone });
     const valid = parsed.date && parsed.time && parsed.end && toTeamInstant(parsed.date, parsed.time, team.timezone) && toTeamInstant(dateOf(parsed.end), timeOf(parsed.end), team.timezone);
     setEditing((old) => ({ ...old,
       title: manual.current.title ? old.title : parsed.title.slice(0, 200),
@@ -211,7 +212,7 @@ export default function Events({ draft, onDraftUsed }) {
     </button>;
   };
   const renderTask = (task, full = false) => <button key={`task-${task.id}`} className={full ? 'agenda-item agenda-task' : 'events-task calendar-entry'} onClick={()=>setOpenTaskId(task.id)} title={task.title}>
-    {full ? <span className="calendar-entry-time">{task.due_time ? `Due ${task.due_time}` : 'No due time'}</span> : <Icon name="checklist" size={13} />}
+    {full ? <span className="calendar-entry-time">{task.due_time ? `Due ${clockText(task.due_time)}` : 'No due time'}</span> : <Icon name="checklist" size={13} />}
     <span className="calendar-entry-main"><strong>{task.title}</strong></span>{full && <Icon name="chevron" size={15} />}
   </button>;
   const timeline = agenda ? [

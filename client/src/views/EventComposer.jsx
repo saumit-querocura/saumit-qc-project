@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { MessageSourceNotice } from '../components/MessageSource.jsx';
 import { Icon } from '../components/ui.jsx';
 import { toTeamInstant } from '../smart-schedule.js';
@@ -21,13 +21,26 @@ function formatWallTime(instant, timeZone) {
 export function EventComposer({ event, canEdit, timeZone, people, me, smartText, updateSmartText, conflicts,
   close, save, remove, respond, update, busy, saveError, messageSource, onCopyMessage }) {
   const heading = useRef(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const trigger = document.activeElement;
     heading.current?.focus();
     return () => {
       if (trigger instanceof HTMLElement && trigger !== document.body && trigger.isConnected) trigger.focus({ preventScroll: true });
       else document.querySelector('.events-schedule-trigger')?.focus({ preventScroll: true });
     };
+  }, []);
+  // Escape closes the form even when focus has slipped outside it, unless something else is open on top
+  const escape = useRef(null);
+  escape.current = () => { if (!busy) close(); };
+  useLayoutEffect(() => { // listening from the moment the form is on screen
+    const onEscape = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.target.closest?.('[role=dialog]')) return;
+      if (document.querySelector('[data-agram-modal]')) return;
+      e.preventDefault();
+      escape.current();
+    };
+    document.addEventListener('keydown', onEscape);
+    return () => document.removeEventListener('keydown', onEscape);
   }, []);
   const title = event.id ? canEdit ? 'Edit event' : 'Event details' : messageSource ? 'Schedule event from message' : 'Schedule event';
   const start = instantOf(event.starts_at, timeZone);

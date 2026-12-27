@@ -194,7 +194,7 @@ export function StoreProvider({ children }) {
     if (kind === 'error' && /^You're offline$|^Can't reach the team server/.test(String(message)) && typeof navigator !== 'undefined' && !navigator.onLine) return;
     const id = Math.random().toString(36).slice(2);
     setToasts((t) => [...t, { id, message, kind, action }].slice(-3)); // at most three at a time, newest last
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'error' ? 6000 : 4000);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'error' || action?.keep ? 7000 : 4000);
   }, []);
 
   const signOut = useCallback(() => {
@@ -573,7 +573,11 @@ export function StoreProvider({ children }) {
             const me = stateRef.current.me;
             const today = new Date().toDateString();
             const n = Object.values(stateRef.current.tasks).filter((x) => x.assignee_ids.includes(me.id) && x.completed_at && new Date(x.completed_at).toDateString() === today).length;
-            toast(`${cheer()} ${n > 0 ? `${n} done today.` : ''}`, 'success');
+            toast(`${cheer()} ${n > 0 ? `${n} done today.` : ''}`, 'success', { label: 'Undo', keep: true, run: () => {
+              // Back to where it was; the next copy of a repeating task goes away again
+              api(`/tasks/${id}`, { method: 'PATCH', body: { status: prev.status, ...(t.next_task_id ? { undo_next: t.next_task_id } : {}) } })
+                .then((back) => { dispatch({ type: 'task', task: back }); toast(`“${back.title}” is open again`); }, (e) => toast(e.message, 'error'));
+            } });
             chime();
             setTimeout(() => announceAchievements(), 900);
           }
@@ -627,7 +631,7 @@ export function StoreProvider({ children }) {
       // Reminders
       async addReminder(taskId, when, note) {
         const r = await run(api('/reminders', { method: 'POST', body: { task_id: taskId, remind_at: when.toISOString(), note } }));
-        toast(`Reminder set for ${when.toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`, 'success');
+        toast(`Reminder set for ${when.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`, 'success');
         return r;
       },
       async listReminders() { return run(api('/reminders')); },

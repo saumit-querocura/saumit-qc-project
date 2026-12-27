@@ -1298,7 +1298,17 @@
   "Keyboard language, typing in English letters and word suggestions.": "કીબોર્ડની ભાષા, અંગ્રેજી અક્ષરોમાં ટાઇપિંગ અને શબ્દ સૂચનો.",
   "Typing in other languages": "બીજી ભાષાઓમાં ટાઇપિંગ",
   "No account uses this email yet. Create an account, or check the email for a typo.": "આ ઈમેલથી હજી કોઈ એકાઉન્ટ નથી. નવું એકાઉન્ટ બનાવો, અથવા ઈમેલમાં ભૂલ તો નથી ને તે જુઓ.",
-  "No account yet? Continuing with Google creates one.": "હજી એકાઉન્ટ નથી? Google સાથે આગળ વધવાથી બની જશે."
+  "No account yet? Continuing with Google creates one.": "હજી એકાઉન્ટ નથી? Google સાથે આગળ વધવાથી બની જશે.",
+  "Undo": "પાછું લો",
+  "Send me a morning brief": "મને સવારનો સારાંશ મોકલો",
+  "person in": "વ્યક્તિ",
+  "Keeping pace": "સમય પ્રમાણે ચાલુ",
+  "Did you mean": "શું તમે આ શોધી રહ્યા છો",
+  "You can’t switch plans in Agram yet. Everything on your current plan keeps working.": "Agram માં હજી પ્લાન બદલી શકાતો નથી. તમારા હાલના પ્લાનમાં બધું ચાલુ રહેશે.",
+  "so you know when someone assigns you a task, mentions you, or nudges you.": "જેથી કોઈ તમને કાર્ય સોંપે, તમારો ઉલ્લેખ કરે અથવા તમને યાદ અપાવે ત્યારે તમને ખબર પડે.",
+  "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "બનાવો ટેપ કરો, અથવા કીબોર્ડ પર N દબાવો. તેને શીર્ષક આપો, તે કોના માટે છે અને તે કેટલું તાકીદનું છે તે પસંદ કરો, અને ક્યાં તો \"ડ્યૂ બાય\" તારીખ અથવા \"ફ્રોમ → ટુ\" સમયગાળો સમય સાથે. તેઓ સૂચિત થાય છે અને તેને સ્વીકારે છે.",
+  "You found it! New task opens the task form. Nothing was added.": "તમને તે મળ્યું! બનાવો કાર્ય ફોર્મ ખોલે છે. કંઈ ઉમેરવામાં આવ્યું ન હતું.",
+  "Messages is for chatting. Try New task instead.": "સંદેશા ચેટિંગ માટે છે. નવા કાર્ય માટે બનાવવાનો પ્રયાસ કરો."
  },
  "templates": {
   ", last {0}": ", છેલ્લે {0}",
@@ -1387,6 +1397,9 @@
   "Type how it sounds in English letters and each word turns into {0} when you press space.": "જેમ બોલો તેમ અંગ્રેજી અક્ષરોમાં લખો, સ્પેસ દબાવતાં જ દરેક શબ્દ {0} માં બદલાઈ જશે.",
   "Agram’s {0} keyboard": "Agram નું {0} કીબોર્ડ",
   "Words you picked or kept in English: {0}": "તમે પસંદ કરેલા કે અંગ્રેજીમાં રાખેલા શબ્દો: {0}",
-  "{0} is newer here: common words work, but some may need a pick from the suggestions. Agram learns from your picks.": "{0} અહીં નવી છે: સામાન્ય શબ્દો બરાબર ચાલે છે, પણ કેટલાક માટે સૂચનોમાંથી પસંદ કરવું પડી શકે. Agram તમારી પસંદગીમાંથી શીખે છે."
+  "{0} is newer here: common words work, but some may need a pick from the suggestions. Agram learns from your picks.": "{0} અહીં નવી છે: સામાન્ય શબ્દો બરાબર ચાલે છે, પણ કેટલાક માટે સૂચનોમાંથી પસંદ કરવું પડી શકે. Agram તમારી પસંદગીમાંથી શીખે છે.",
+  "{0}% of the time has passed and this is {1}% done.": "{0}% સમય વીતી ગયો છે અને {1}% કામ થયું છે.",
+  "{0}% of the time has passed and this hasn’t been started.": "{0}% સમય વીતી ગયો છે અને આ હજી શરૂ થયું નથી.",
+  "“{0}” is open again": "“{0}” ફરી ખુલ્યું"
  }
 }

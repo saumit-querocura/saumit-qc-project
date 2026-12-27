@@ -1349,7 +1349,10 @@
   "Keyboard language, typing in English letters and word suggestions.": "কীব'ৰ্ডৰ ভাষা, ইংৰাজী আখৰত টাইপিং আৰু শব্দৰ পৰামৰ্শ।",
   "Typing in other languages": "অন্য ভাষাত টাইপিং",
   "No account uses this email yet. Create an account, or check the email for a typo.": "এই ইমেইলেৰে এতিয়াও কোনো একাউণ্ট নাই। এটা একাউণ্ট বনাওক, বা ইমেইলত ভুল আছে নেকি চাওক।",
-  "No account yet? Continuing with Google creates one.": "এতিয়াও একাউণ্ট নাই? Google ৰে আগবাঢ়িলে এটা বনোৱা হ'ব।"
+  "No account yet? Continuing with Google creates one.": "এতিয়াও একাউণ্ট নাই? Google ৰে আগবাঢ়িলে এটা বনোৱা হ'ব।",
+  "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "সৃষ্টি কৰক টেপ কৰক, বা কিব 'ৰ্ডত N টিপক। ইয়াক এটা শিৰোনাম দিয়ক, কাৰ বাবে আৰু কিমান জৰুৰী সেইটো বাছনি কৰক, আৰু হয় \"পৰিশোধ কৰিবলগীয়া\" তাৰিখ বা সময়ৰ সৈতে এটা \"→ ৰ পৰা\" সময়কাল। তেওঁলোকে জাননী লাভ কৰে আৰু ইয়াক গ্ৰহণ কৰে।",
+  "You found it! New task opens the task form. Nothing was added.": "আপুনি এইটো পালে! সৃষ্টি কৰিলে টাস্ক ফৰ্মটো খোলে। একো যোগ কৰা হোৱা নাছিল।",
+  "Messages is for chatting. Try New task instead.": "বাৰ্তাবোৰ চেটিংৰ বাবে। এটা নতুন কামৰ বাবে সৃষ্টি কৰিবলৈ চেষ্টা কৰক।"
  },
  "templates": {
   ", last {0}": ", শেষবাৰ {0}",

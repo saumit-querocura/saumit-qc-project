@@ -1320,7 +1320,17 @@
   "Keyboard language, typing in English letters and word suggestions.": "কীবোর্ডের ভাষা, ইংরেজি অক্ষরে টাইপিং আর শব্দের পরামর্শ।",
   "Typing in other languages": "অন্য ভাষায় টাইপিং",
   "No account uses this email yet. Create an account, or check the email for a typo.": "এই ইমেল দিয়ে এখনও কোনো অ্যাকাউন্ট নেই। একটি অ্যাকাউন্ট তৈরি করুন, অথবা ইমেলে ভুল আছে কি না দেখুন।",
-  "No account yet? Continuing with Google creates one.": "এখনও অ্যাকাউন্ট নেই? Google দিয়ে এগোলে একটি তৈরি হয়ে যাবে।"
+  "No account yet? Continuing with Google creates one.": "এখনও অ্যাকাউন্ট নেই? Google দিয়ে এগোলে একটি তৈরি হয়ে যাবে।",
+  "Undo": "ফিরিয়ে নিন",
+  "Send me a morning brief": "আমাকে সকালের সারসংক্ষেপ পাঠান",
+  "person in": "জন",
+  "Keeping pace": "সময়মতো চলছে",
+  "Did you mean": "আপনি কি এটি খুঁজছেন",
+  "You can’t switch plans in Agram yet. Everything on your current plan keeps working.": "Agram-এ এখনও প্ল্যান বদলানো যায় না। আপনার বর্তমান প্ল্যানের সবকিছু চালু থাকবে।",
+  "so you know when someone assigns you a task, mentions you, or nudges you.": "যাতে কেউ আপনাকে কাজ দিলে, আপনাকে উল্লেখ করলে বা মনে করিয়ে দিলে আপনি জানতে পারেন।",
+  "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "একটি কীবোর্ডে তৈরি করুন ট্যাপ করুন, অথবা এন টিপুন। এটিকে একটি শিরোনাম দিন, এটি কার জন্য এবং কতটা জরুরি তা বেছে নিন, এবং হয় একটি \"নির্ধারিত\" তারিখ বা সময়ের সাথে একটি \"→ থেকে\" সময়কাল। তারা অবহিত হয় এবং এটি গ্রহণ করে।",
+  "You found it! New task opens the task form. Nothing was added.": "আপনি এটি খুঁজে পেয়েছেন! তৈরি করুন টাস্ক ফর্মটি খোলে। কিছুই যোগ করা হয়নি।",
+  "Messages is for chatting. Try New task instead.": "বার্তা হল আড্ডা দেওয়ার জন্য। একটি নতুন কাজের জন্য তৈরি করার চেষ্টা করুন।"
  },
  "templates": {
   ", last {0}": ", শেষ {0}",
@@ -1416,6 +1426,9 @@
   "Type how it sounds in English letters and each word turns into {0} when you press space.": "উচ্চারণ যেমন, তেমন ইংরেজি অক্ষরে লিখুন, স্পেস চাপলেই প্রতিটা শব্দ {0}-তে বদলে যাবে।",
   "Agram’s {0} keyboard": "Agram-এর {0} কীবোর্ড",
   "Words you picked or kept in English: {0}": "আপনার বেছে নেওয়া বা ইংরেজিতে রাখা শব্দ: {0}",
-  "{0} is newer here: common words work, but some may need a pick from the suggestions. Agram learns from your picks.": "{0} এখানে নতুন: সাধারণ শব্দ ঠিকঠাক হয়, তবে কিছু শব্দ পরামর্শ থেকে বেছে নিতে হতে পারে। Agram আপনার বাছাই থেকে শেখে।"
+  "{0} is newer here: common words work, but some may need a pick from the suggestions. Agram learns from your picks.": "{0} এখানে নতুন: সাধারণ শব্দ ঠিকঠাক হয়, তবে কিছু শব্দ পরামর্শ থেকে বেছে নিতে হতে পারে। Agram আপনার বাছাই থেকে শেখে।",
+  "{0}% of the time has passed and this is {1}% done.": "{0}% সময় পেরিয়ে গেছে আর {1}% কাজ হয়েছে।",
+  "{0}% of the time has passed and this hasn’t been started.": "{0}% সময় পেরিয়ে গেছে আর এটি এখনও শুরু হয়নি।",
+  "“{0}” is open again": "“{0}” আবার খোলা হয়েছে"
  }
 }

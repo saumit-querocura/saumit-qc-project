@@ -127,7 +127,7 @@ function ScheduleRisk({ report, window, onOpen, onRefresh }) {
       <Metric label="Deadline passed" value={counts.overdue} hint="Still open" alert={counts.overdue > 0} />
       <Metric label="At risk" value={counts.at_risk} hint="Before deadline, pressure ≥ 60" alert={counts.at_risk > 0} />
       <Metric label="Watch" value={counts.watch} hint="Before deadline, pressure below 60" />
-      <Metric label="On track" value={counts.on_track} hint="No schedule pressure" />
+      <Metric label="On track" value={counts.on_track} hint="Keeping pace" />
     </dl>
     <div className="personal-risk-lanes">
       <RiskLane title="Deadlines passed" items={overdue_tasks} total={counts.overdue} empty="No open deadlines have passed." onOpen={onOpen}>
