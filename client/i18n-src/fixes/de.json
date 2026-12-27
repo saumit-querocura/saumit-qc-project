@@ -2469,7 +2469,11 @@
   "You can’t switch plans in Agram yet. Everything on your current plan keeps working.": "Der Tarif lässt sich in Agram noch nicht wechseln. Alles in deinem jetzigen Tarif funktioniert weiter.",
   "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "Tippen Sie auf Erstellen, oder drücken Sie N auf einer Tastatur. Geben Sie ihm einen Titel, wählen Sie aus, für wen es ist und wie dringend es ist, und entweder ein Datum oder ein Datum. Von → bis , Periode mit Zeiten. Sie erhalten benachrichtigt und akzeptieren es.",
   "You found it! New task opens the task form. Nothing was added.": "Du hast es gefunden! Create öffnet das Task-Formular. Nichts wurde hinzugefügt.",
-  "Messages is for chatting. Try New task instead.": "Nachrichten sind zum Chaten. Versuchen Sie, eine neue Aufgabe zu erstellen."
+  "Messages is for chatting. Try New task instead.": "Nachrichten sind zum Chaten. Versuchen Sie, eine neue Aufgabe zu erstellen.",
+  "These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.": "Diese Assistenten haben Agram seit einer Weile nicht genutzt. Wenn Sie einen noch verwenden, verbindet er sich von selbst wieder. Wenn Sie ihn entfernt haben, entfernen Sie seinen Zugriff auch hier.",
+  "Remove access": "Zugriff entfernen",
+  "Choose a date": "Datum wählen",
+  "Last used": "Zuletzt genutzt:"
  },
  "templates": {
   ", last {0}": ", zuletzt {0}",

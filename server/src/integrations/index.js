@@ -5,7 +5,8 @@ import cors from 'cors';
 import crypto from 'node:crypto';
 import { accounts, db, inTeam, now, currentTeamId, teamTimeZone, zonedTime } from '../db.js';
 import { issueToken, listTokens, revokeToken, normaliseScopes, findToken, hashToken } from './tokens.js';
-import { oauthRouter, oauthApprovalRoutes, baseUrl } from './oauth.js';
+import { oauthRouter, oauthApprovalRoutes, baseUrl, onConnectionsChanged } from './oauth.js';
+import { sendToUser } from '../realtime.js';
 import { mountMcp } from './mcp.js';
 import { destinationProblem, sendTest, PUBLIC_EVENTS, incomingHandler, detectFormat, FORMATS } from './webhooks.js';
 import { openApiDocument } from './openapi.js';
@@ -29,6 +30,8 @@ export function mountBeforeJson(app, { postAppMessage }) {
     next();
   }, handle);
 }
+
+onConnectionsChanged((userId) => sendToUser(userId, 'integrations:changed', {}));
 
 /** Public routes: OAuth, discovery documents, MCP, the calendar feed and API docs. */
 export function mountPublic(app) {

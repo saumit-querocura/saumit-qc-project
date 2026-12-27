@@ -182,7 +182,7 @@ function SubscribeCalendars({ provider, name, reload, first = false }) {
 
 /** All integration data for the current team, loaded once and refreshed after changes. */
 function useIntegrations() {
-  const { team, isAdmin } = useStore();
+  const { team, isAdmin, subscribe } = useStore();
   const [state, setState] = useState({ loaded: false, tokens: { personal: [], apps: [] }, calendar: null, incoming: [], webhooks: [], chats: [] });
   const load = useCallback(async () => {
     const [overview, tokens, calendar, incoming, webhooks, chats] = await Promise.all([
@@ -197,12 +197,21 @@ function useIntegrations() {
     setState({ loaded: true, mcp: overview?.mcp_url || null, tokens, calendar, incoming, webhooks, chats });
   }, [isAdmin]);
   useEffect(() => { load(); }, [load, team.id]);
+  // Someone may have just disconnected Agram inside Claude: look again when they come back to this window
+  useEffect(() => {
+    const again = () => { if (!document.hidden) load(); };
+    const stop = subscribe((m) => { if (m.type === 'integrations:changed') load(); });
+    const timer = setInterval(again, 60000);
+    window.addEventListener('focus', again);
+    document.addEventListener('visibilitychange', again);
+    return () => { stop?.(); clearInterval(timer); window.removeEventListener('focus', again); document.removeEventListener('visibilitychange', again); };
+  }, [load, subscribe]);
   return [state, load];
 }
 
 function statusOf(c, s, isAdmin) {
   if (!s.loaded) return null;
-  const apps = s.tokens.apps;
+  const apps = s.tokens.apps.filter((a) => a.live);
   if (c.setup === 'mcp') {
     const match = apps.find((a) => a.name.toLowerCase().includes(c.name.toLowerCase().split(' ')[0]));
     if (c.id === 'mcp') return apps.length ? { on: true, text: `${apps.length} connected` } : null;
@@ -363,11 +372,20 @@ function onFormSubmit(e) {
 function Manage({ state, reload }) {
   const { toast, isAdmin } = useStore();
   const run = async (fn, done) => { try { await fn(); if (done) toast?.(done); reload(); } catch (e) { toast?.(e.message, 'error'); } };
-  const { apps, personal } = state.tokens;
+  const { personal } = state.tokens;
+  const apps = state.tokens.apps.filter((a) => a.live), quiet = state.tokens.apps.filter((a) => !a.live);
   const empty = !apps.length && !personal.length && !state.incoming.length && !state.webhooks.length && !state.calendar?.active;
-  if (empty) return null;
+  const quietList = quiet.length > 0 && <section className="int-manage int-quiet" aria-labelledby="int-quiet-title">
+    <h2 id="int-quiet-title">Not connected</h2>
+    <p className="hint">These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.</p>
+    <ul className="int-list">
+      {quiet.map((a) => <li key={a.grant_id}><Badge name={a.name} fallback="mcp" dot="off" /><div><b>{a.name}</b><span className="hint">Last used {when(a.last_seen_at)}</span></div>
+        <button type="button" className="btn sm danger" onClick={() => run(() => api(`/integrations/tokens/${a.id}`, { method: 'DELETE' }), `${a.name} removed`)}>Remove access</button></li>)}
+    </ul>
+  </section>;
+  if (empty) return quietList || null;
   const chatName = (id) => state.chats.find((c) => c.id === id)?.name || 'a chat';
-  return <section className="int-manage" aria-labelledby="int-manage-title">
+  return <><section className="int-manage" aria-labelledby="int-manage-title">
     <h2 id="int-manage-title">Connected</h2>
     <ul className="int-list">
       {apps.map((a) => <li key={a.grant_id}><Badge name={a.name} fallback="mcp" /><div><b>{a.name}</b><span className="hint">AI assistant · {a.scopes.includes('write') ? 'reads and makes changes' : 'reads only'} · last used {when(a.last_used_at)}</span></div>
@@ -385,7 +403,7 @@ function Manage({ state, reload }) {
       {personal.map((t) => <li key={`t${t.id}`}><Badge id="token" /><div><b>{t.name}</b><span className="hint">API token · {t.scopes.includes('write') ? 'read and write' : 'read only'} · ends in …{t.hint} · last used {when(t.last_used_at)}</span></div>
         <button type="button" className="btn sm danger" onClick={() => run(() => api(`/integrations/tokens/${t.id}`, { method: 'DELETE' }), 'Token revoked')}>Revoke</button></li>)}
     </ul>
-  </section>;
+  </section>{quietList}</>;
 }
 
 
@@ -493,7 +511,7 @@ export default function Integrations() {
   const [copied, copy] = useCopy();
   const url = state.mcp || mcpAddress();
   const shown = useMemo(() => CONNECTORS.filter((c) => cat === 'all' || c.cat === cat), [cat]);
-  const connectedCount = state.tokens.apps.length + state.incoming.length + state.webhooks.length + state.tokens.personal.length + (state.calendar?.active ? 1 : 0);
+  const connectedCount = state.tokens.apps.filter((a) => a.live).length + state.incoming.length + state.webhooks.length + state.tokens.personal.length + (state.calendar?.active ? 1 : 0);
 
   return <div className="integrations">
     <section className="int-hero" aria-labelledby="int-hero-title">
@@ -546,17 +564,27 @@ export default function Integrations() {
 
 /** Home card: invites people to connect an assistant until they have, or until they dismiss it. */
 export function IntegrationsPromo() {
-  const { setRoute, me } = useStore();
+  const { setRoute, me, subscribe } = useStore();
   const key = `qc.intPromo.${me?.id}`;
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(key) === 'off'; } catch { return false; } });
   const [connected, setConnected] = useState(null);
-  useEffect(() => { if (!hidden) api('/integrations/tokens').then((t) => setConnected(t.apps)).catch(() => setConnected([])); }, [hidden]);
-  if (hidden || connected === null) return null;
+  useEffect(() => {
+    if (hidden) return undefined;
+    const load = () => api('/integrations/tokens').then((t) => setConnected(t.apps)).catch(() => setConnected([]));
+    const again = () => { if (!document.hidden) load(); };
+    load();
+    const stop = subscribe((m) => { if (m.type === 'integrations:changed') load(); });
+    window.addEventListener('focus', again);
+    return () => { stop?.(); window.removeEventListener('focus', again); };
+  }, [hidden, subscribe]);
+  // Allowed but quiet: neither "connected" nor in need of the invitation to connect
+  if (hidden || connected === null || (connected.length && !connected.some((a) => a.live))) return null;
   const hide = () => { try { localStorage.setItem(key, 'off'); } catch { /* ignore */ } setHidden(true); };
-  if (connected.length) {
+  const live = connected.find((a) => a.live);
+  if (live) {
     return <section className="soft-panel int-promo is-on" aria-label="Your AI assistant">
-      <ConnectorLogo name={connected[0].name} fallback="mcp" size={34} />
-      <div><b>{connected[0].name} is connected</b><span className="hint">Ask it: “{PROMPTS[0]}”</span></div>
+      <ConnectorLogo name={live.name} fallback="mcp" size={34} />
+      <div><b>{live.name} is connected</b><span className="hint">Ask it: “{PROMPTS[0]}”</span></div>
       <button type="button" className="btn sm" onClick={() => setRoute({ view: 'integrations' })}>Integrations</button>
     </section>;
   }

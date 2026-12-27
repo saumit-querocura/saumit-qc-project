@@ -2600,7 +2600,11 @@
   "You can’t switch plans in Agram yet. Everything on your current plan keeps working.": "Paket belum bisa diganti di Agram. Semua yang ada di paket Anda saat ini tetap berfungsi.",
   "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "Tap Create, atau tekan N di keyboard. berikan judul, pilih untuk siapa dan seberapa mendesaknya, dan baik tanggal ·due oleh; atau dari → sampai periode dengan waktu. mereka mendapatkan pemberitahuan dan menerimanya.",
   "You found it! New task opens the task form. Nothing was added.": "Kau menemukannya, buka formulirnya, tak ada yang ditambahkan.",
-  "Messages is for chatting. Try New task instead.": "Pesan adalah untuk mengobrol. coba Buat untuk tugas baru."
+  "Messages is for chatting. Try New task instead.": "Pesan adalah untuk mengobrol. coba Buat untuk tugas baru.",
+  "These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.": "Asisten ini sudah beberapa lama tidak memakai Agram. Jika Anda masih memakainya, asisten akan tersambung lagi sendiri. Jika sudah Anda hapus, hapus juga aksesnya di sini.",
+  "Remove access": "Hapus akses",
+  "Choose a date": "Pilih tanggal",
+  "Last used": "Terakhir dipakai"
  },
  "templates": {
   ", last {0}": ", terakhir {0}",

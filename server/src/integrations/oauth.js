@@ -7,6 +7,10 @@ import express from 'express';
 import { accounts, now } from '../db.js';
 import { issueToken, findToken, hashToken, normaliseScopes, revokeToken } from './tokens.js';
 
+// Told when a person's connected apps change, so their open windows can show it (set in index.js)
+let connectionsChanged = () => {};
+export const onConnectionsChanged = (fn) => { connectionsChanged = fn; };
+
 export const ACCESS_TTL = 3600;              // one hour
 export const REFRESH_TTL = 60 * 24 * 3600;   // sixty days, renewed each time it is used
 const CODE_TTL = 120e3, REQUEST_TTL = 15 * 60e3;
@@ -142,8 +146,11 @@ export function oauthRouter() {
   });
 
   r.post('/oauth/revoke', (req, res) => {
-    const row = findToken(String(req.body?.token || ''), ['oauth_access', 'oauth_refresh']);
-    if (row) revokeToken(row.user_id, row.id);
+    // An app may only hold an old token by the time it disconnects: an hour-old access token, or one replaced since.
+    // Any token of the connection ends the whole connection.
+    const row = accounts.prepare("SELECT * FROM api_tokens WHERE token_hash = ? AND kind IN ('oauth_access','oauth_refresh')").get(hashToken(String(req.body?.token || '')));
+    const other = req.body?.client_id && row && row.client_id !== String(req.body.client_id);
+    if (row && !other && revokeToken(row.user_id, row.id)) connectionsChanged(row.user_id);
     res.status(200).json({}); // RFC 7009: the same answer whether or not the token existed
   });
   return r;
@@ -154,6 +161,7 @@ function issuePair({ userId, teamId, scopes, client, grantId = crypto.randomByte
   const access = issueToken({ ...base, kind: 'oauth_access', ttlSeconds: ACCESS_TTL });
   const refresh = issueToken({ ...base, kind: 'oauth_refresh', ttlSeconds: REFRESH_TTL });
   accounts.prepare('UPDATE oauth_clients SET last_used_at = ? WHERE client_id = ?').run(now(), client.client_id);
+  connectionsChanged(userId);
   return { access_token: access.token, token_type: 'Bearer', expires_in: ACCESS_TTL, refresh_token: refresh.token, scope: normaliseScopes(scopes).join(' ') };
 }
 

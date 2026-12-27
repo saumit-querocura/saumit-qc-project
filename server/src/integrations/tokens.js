@@ -110,17 +110,24 @@ export function revokeToken(userId, id) {
   return true;
 }
 
+// An app that was removed on its own side (in Claude, say) may never tell Agram, so "connected" is only claimed
+// while the app has really been in touch. After this long without contact it is shown as not in use.
+export const LIVE_FOR = 30 * 60e3;
+
 /** What a person sees in Settings: their tokens and connected apps, never the token text. */
 export function listTokens(userId) {
   const rows = accounts.prepare(`SELECT t.*, c.client_name FROM api_tokens t LEFT JOIN oauth_clients c ON c.client_id = t.client_id
     WHERE t.user_id = ? AND t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > ?) ORDER BY t.created_at DESC`).all(userId, new Date().toISOString());
   const personal = rows.filter((r) => r.kind === 'personal').map(({ id, name, hint, scopes, team_id, created_at, last_used_at }) => ({ id, name, hint, scopes: scopes.split(' '), team_id, created_at, last_used_at }));
-  // One entry per connected app (its refresh token carries the grant)
+  // One entry per allowed app. Tokens are replaced every hour, so its dates come from all of the grant's tokens.
+  const history = accounts.prepare('SELECT MIN(created_at) first, MAX(created_at) renewed, MAX(last_used_at) used FROM api_tokens WHERE grant_id = ?');
   const apps = new Map();
   for (const r of rows.filter((x) => x.kind === 'oauth_refresh' || x.kind === 'oauth_access')) {
-    const prev = apps.get(r.grant_id);
-    const used = [prev?.last_used_at, r.last_used_at].filter(Boolean).sort().pop() || null;
-    apps.set(r.grant_id, { id: r.id, grant_id: r.grant_id, name: r.client_name || r.name || 'App', scopes: r.scopes.split(' '), team_id: r.team_id, connected_at: prev?.connected_at && prev.connected_at < r.created_at ? prev.connected_at : r.created_at, last_used_at: used });
+    if (apps.has(r.grant_id)) continue;
+    const h = history.get(r.grant_id);
+    const seen = [h.renewed, h.used].filter(Boolean).sort().pop();
+    apps.set(r.grant_id, { id: r.id, grant_id: r.grant_id, name: r.client_name || r.name || 'App', scopes: r.scopes.split(' '), team_id: r.team_id,
+      connected_at: h.first, last_used_at: h.used, last_seen_at: seen, live: Date.parse(seen) > Date.now() - LIVE_FOR });
   }
   return { personal, apps: [...apps.values()] };
 }

@@ -1319,7 +1319,11 @@
   "so you know when someone assigns you a task, mentions you, or nudges you.": "யாராவது உங்களுக்கு ஒரு பணியை ஒதுக்கும்போது, உங்களைக் குறிப்பிடும்போது அல்லது நினைவூட்டும்போது நீங்கள் அறிந்துகொள்ளலாம்.",
   "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "உருவாக்கவும் என்பதைத் தட்டவும், அல்லது விசைப்பலகையில் N ஐ அழுத்தவும். அதற்கு ஒரு தலைப்பைக் கொடுங்கள், அது யாருக்காக மற்றும் எவ்வளவு அவசரமானது என்பதைத் தேர்ந்தெடுக்கவும், மற்றும் \"தேதி மூலம் செலுத்த வேண்டிய\" தேதி அல்லது நேரங்களுடன் \"→ முதல்\" காலம் ஆகியவற்றைத் தேர்ந்தெடுக்கவும். அவர்கள் அறிவிக்கப்பட்டு அதை ஏற்றுக்கொள்கிறார்கள்.",
   "You found it! New task opens the task form. Nothing was added.": "நீங்கள் கண்டுபிடித்துவிட்டீர்கள்! உருவாக்கு பணி படிவத்தைத் திறக்கிறது. எதுவும் சேர்க்கப்படவில்லை.",
-  "Messages is for chatting. Try New task instead.": "செய்திகள் அரட்டையடிப்பதற்காக. புதிய பணிக்காக உருவாக்க முயற்சிக்கவும்."
+  "Messages is for chatting. Try New task instead.": "செய்திகள் அரட்டையடிப்பதற்காக. புதிய பணிக்காக உருவாக்க முயற்சிக்கவும்.",
+  "These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.": "இந்த உதவியாளர்கள் சில நேரமாக Agram-ஐப் பயன்படுத்தவில்லை. நீங்கள் இன்னும் பயன்படுத்தினால், அது தானாகவே மீண்டும் இணையும். நீக்கிவிட்டிருந்தால், அதன் அணுகலை இங்கேயும் நீக்குங்கள்.",
+  "Remove access": "அணுகலை நீக்கு",
+  "Choose a date": "தேதியைத் தேர்ந்தெடுங்கள்",
+  "Last used": "கடைசியாகப் பயன்படுத்தியது"
  },
  "templates": {
   ", last {0}": ", கடைசியாக {0}",

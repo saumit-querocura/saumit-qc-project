@@ -2685,7 +2685,11 @@
   "You can’t switch plans in Agram yet. Everything on your current plan keeps working.": "Agram मध्ये अजून प्लॅन बदलता येत नाही. तुमच्या सध्याच्या प्लॅनमधील सर्व काही सुरू राहील.",
   "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "तयार करा वर टॅप करा, किंवा कीबोर्डवर N दाबा. त्याला शीर्षक द्या, ते कोणासाठी आहे आणि ते किती तातडीचे आहे ते निवडा, आणि एकतर \"देय\" तारीख किंवा वेळेसह \"पासून → ते\" कालावधी निवडा. त्यांना सूचित केले जाते आणि ते स्वीकारले जाते.",
   "You found it! New task opens the task form. Nothing was added.": "तुम्हाला ते सापडले! तयार करा कार्य फॉर्म उघडतो. काहीही जोडले गेले नाही.",
-  "Messages is for chatting. Try New task instead.": "संदेश हे गप्पा मारण्यासाठी असतात. नवीन कामासाठी तयार करण्याचा प्रयत्न करा."
+  "Messages is for chatting. Try New task instead.": "संदेश हे गप्पा मारण्यासाठी असतात. नवीन कामासाठी तयार करण्याचा प्रयत्न करा.",
+  "These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.": "या असिस्टंटनी काही काळापासून Agram वापरलेले नाही. तुम्ही अजूनही वापरत असाल, तर ते आपोआप पुन्हा जोडले जाईल. तुम्ही ते काढून टाकले असेल, तर त्याचा प्रवेश इथूनही काढा.",
+  "Remove access": "प्रवेश काढा",
+  "Choose a date": "तारीख निवडा",
+  "Last used": "शेवटचा वापर"
  },
  "templates": {
   ", last {0}": ", शेवटचे {0}",

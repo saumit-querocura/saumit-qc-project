@@ -1567,7 +1567,11 @@
   "You can’t switch plans in Agram yet. Everything on your current plan keeps working.": "Agram chưa cho phép đổi gói. Mọi thứ trong gói hiện tại của bạn vẫn hoạt động.",
   "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "Chạm vào Create, hoặc nhấn N trên bàn phím. Đặt nó một tiêu đề, chọn người mà nó dành cho và nó khẩn cấp như thế nào, và hoặc là một ngày \"Due by\" hoặc một \"From → to\" thời gian với thời gian.",
   "You found it! New task opens the task form. Nothing was added.": "Bạn đã tìm thấy nó!Tạo mở biểu mẫu nhiệm vụ.Không có gì được thêm vào.",
-  "Messages is for chatting. Try New task instead.": "Tin nhắn là để trò chuyện. Hãy thử Tạo cho một nhiệm vụ mới."
+  "Messages is for chatting. Try New task instead.": "Tin nhắn là để trò chuyện. Hãy thử Tạo cho một nhiệm vụ mới.",
+  "These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.": "Các trợ lý này đã lâu không dùng Agram. Nếu bạn vẫn dùng, trợ lý sẽ tự kết nối lại. Nếu bạn đã gỡ, hãy gỡ quyền truy cập ở đây luôn.",
+  "Remove access": "Gỡ quyền truy cập",
+  "Choose a date": "Chọn ngày",
+  "Last used": "Dùng lần cuối"
  },
  "templates": {
   ", last {0}": ", lần cuối {0}",

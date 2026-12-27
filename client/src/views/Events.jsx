@@ -3,12 +3,13 @@ import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
-import { Icon } from '../components/ui.jsx';
+import { AvatarStack, Icon } from '../components/ui.jsx';
 import { interpretSchedule, teamReferenceDate, toTeamInstant } from '../smart-schedule.js';
 import { clockText } from '../lib.js';
 import { EventComposer } from './EventComposer.jsx';
 
-import { calendarRangeLabel, dateFromString, dateOf, dayEventTime, inCalendarDay, localDate, shiftDate, stamp, timeOf, weekOf } from './calendar-dates.js';
+import CalendarWeek, { MiniMonth, useTeamClock } from './CalendarWeek.jsx';
+import { calendarRangeLabel, dateFromString, dateOf, dayEventTime, eventColour, timeFromMinutes, inCalendarDay, localDate, shiftDate, stamp, timeOf, weekOf } from './calendar-dates.js';
 import './calendar-workspace.css';
 
 const dayLabel = (day, options) => dateFromString(day).toLocaleDateString(undefined, options);
@@ -19,6 +20,7 @@ const teamToday = (timeZone) => {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map((part) => [part.type, part.value]));
   return `${parts.year}-${parts.month}-${parts.day}`;
 };
+const shiftWall = (wall, minutes) => new Date(Date.parse(`${wall}Z`) + minutes * 60000).toISOString().slice(0, 16);
 const editable = (event, me) => !event.id || event.creator_id === me.id || ['admin', 'manager'].includes(me.role);
 
 export default function Events({ draft, onDraftUsed }) {
@@ -66,6 +68,14 @@ export default function Events({ draft, onDraftUsed }) {
     setSmartText(smart ? '' : draft.text);
     onDraftUsed?.();
   }, [draft]);
+  // A phone has no room for seven columns of text: its month is a grid of dates with the chosen day underneath
+  const [small, setSmall] = useState(() => window.matchMedia('(max-width: 820px)').matches);
+  useEffect(() => {
+    const q = window.matchMedia('(max-width: 820px)'), on = () => setSmall(q.matches);
+    q.addEventListener('change', on);
+    return () => q.removeEventListener('change', on);
+  }, []);
+  const clock = useTeamClock(team.timezone || 'UTC');
   const start = new Date(month.getFullYear(), month.getMonth(), 1);
   const first = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-01`;
   const earlier = new Date(start.getFullYear(), start.getMonth() - 1, 1);
@@ -131,7 +141,11 @@ export default function Events({ draft, onDraftUsed }) {
     ...taskList.filter((t) => !t.archived_at && t.status !== 'done' && t.due_date && (t.start_date || t.start_time) && overlaps({ starts_at: stamp(t.start_date || t.due_date, t.start_time || '00:00'), ends_at: stamp(t.due_date, t.due_time || '23:59') }, editing)).map((t) => ({ key: `t${t.id}`, label: `Task: ${t.title}` })),
   ] : [];
   const canEdit = editing && editable(editing, me);
-  const openNew = (date) => { setMessageSource(null); manual.current = { title: false, start: false, end: false }; setSmartText(''); setEditing(blank(date)); };
+  const openNew = (date, time) => { setMessageSource(null); manual.current = { title: false, start: false, end: false }; setSmartText(''); 
+    if (!time) { setEditing(blank(date)); return; }
+    const until = shiftWall(stamp(date, time), 60);
+    setEditing({ ...blank(date), starts_at: stamp(date, time), ends_at: until });
+  };
   const updateSmartText = (text) => {
     setSaveError('');
     setSmartText(text);
@@ -159,10 +173,11 @@ export default function Events({ draft, onDraftUsed }) {
     } catch (err) { setSaveError(err.message); }
     finally { setBusy(false); }
   };
-  const move = async (event, date) => {
+  const move = async (event, date, time) => {
     if (!editable(event, me)) return;
     const duration = Date.parse(`${event.ends_at}Z`) - Date.parse(`${event.starts_at}Z`);
-    const starts_at = stamp(date, timeOf(event.starts_at));
+    const starts_at = stamp(date, time || timeOf(event.starts_at));
+    if (starts_at === event.starts_at) return;
     const ends_at = new Date(Date.parse(`${starts_at}Z`) + duration).toISOString().slice(0, 16);
     try { await api(`/events/${event.id}`, { method: 'PATCH', body: { starts_at, ends_at } }); } catch (e) { toast(e.message, 'error'); }
   };
@@ -193,35 +208,65 @@ export default function Events({ draft, onDraftUsed }) {
     const event = events.find(v => v.id === id);
     if (event) move(event, day);
   };
+  // Times as the person writes them: "9:30 am – 10:30 am", or "From…" and "Until…" when it runs over midnight
+  const spanText = (event, day) => dayEventTime(event, day).replace(/\d{2}:\d{2}/g, (t) => clockText(t)).replace('–', ' – ');
   const renderEvent = (event, day, full = false) => {
+    const time = event.all_day ? 'All day' : spanText(event, day);
+    const short = event.all_day || dateOf(event.starts_at) < day ? '' : clockText(timeOf(event.starts_at)).replace(/:00/, '');
+    const colour = { '--c': event.external ? event.color : eventColour(event.title) };
+    const past = event.ends_at <= stamp(today, timeFromMinutes(clock));
     if (event.external) {
-      const time = event.all_day ? 'All day' : dayEventTime(event, day);
-      return <div key={event.id} role="note" className={`${full ? 'agenda-item agenda-event' : 'events-chip calendar-entry'} calendar-external`} style={{ '--cal': event.color }}
+      return <div key={event.id} role="note" className={`${full ? 'agenda-item' : 'cal-pill'} calendar-external ${past ? 'is-past' : ''}`} style={colour}
         title={`${time}: ${event.title} · ${event.calendar} (only you see this)`}>
-        <span className="calendar-entry-time">{time}</span>
-        <span className="calendar-entry-main"><strong>{event.title}</strong>{full && <small>{[event.location, event.calendar].filter(Boolean).join(' · ')}</small>}</span>
+        {full ? <><span className="agenda-time">{time}</span><span className="agenda-card"><strong>{event.title}</strong><small>{[event.location, event.calendar].filter(Boolean).join(' · ')}</small></span></>
+          : <><strong>{event.title}</strong>{short && <span>{short}</span>}</>}
       </div>;
     }
     const status = event.attendee_statuses?.find(a=>a.user_id === me.id)?.status;
-    const time = dayEventTime(event, day);
-    return <button key={`event-${event.id}`} draggable={editable(event, me)} onDragStart={e=>e.dataTransfer.setData('application/x-event',String(event.id))}
-      className={full ? 'agenda-item agenda-event' : 'events-chip calendar-entry'} onClick={()=>eventOpen(event)} title={`${time}: ${event.title}`}>
-      <span className="calendar-entry-time">{time}</span>
-      <span className="calendar-entry-main"><strong>{event.title}</strong>{full && event.location && <small>{event.location}</small>}{status==='declined' && <small>Declined</small>}</span>
-      {full && <Icon name="chevron" size={15} />}
+    const names = (event.attendee_ids || []).filter(id => id !== me.id);
+    return <button key={`event-${event.id}`} type="button" draggable={editable(event, me)} onDragStart={e=>e.dataTransfer.setData('application/x-event',String(event.id))}
+      className={`${full ? 'agenda-item' : 'cal-pill'} ${past ? 'is-past' : ''} ${status === 'declined' ? 'is-declined' : ''}`} style={colour} onClick={()=>eventOpen(event)} title={`${time}: ${event.title}`}>
+      {full ? <><span className="agenda-time">{time}</span>
+        <span className="agenda-card"><strong>{event.title}</strong>{event.location && <small>{event.location}</small>}{status==='declined' && <small>Declined</small>}{names.length > 0 && <AvatarStack ids={names} size={24} />}</span></>
+        : <><strong>{event.title}</strong>{short && <span>{short}</span>}</>}
     </button>;
   };
-  const renderTask = (task, full = false) => <button key={`task-${task.id}`} className={full ? 'agenda-item agenda-task' : 'events-task calendar-entry'} onClick={()=>setOpenTaskId(task.id)} title={task.title}>
-    {full ? <span className="calendar-entry-time">{task.due_time ? `Due ${clockText(task.due_time)}` : 'No due time'}</span> : <Icon name="checklist" size={13} />}
-    <span className="calendar-entry-main"><strong>{task.title}</strong></span>{full && <Icon name="chevron" size={15} />}
+  const renderTask = (task, full = false) => <button key={`task-${task.id}`} type="button" className={full ? 'agenda-item is-task' : 'cal-pill is-task'} onClick={()=>setOpenTaskId(task.id)} title={task.title}>
+    {full ? <><span className="agenda-time">{task.due_time ? `Due ${clockText(task.due_time)}` : 'No due time'}</span><span className="agenda-card"><i aria-hidden="true" /><strong>{task.title}</strong></span></>
+      : <><i aria-hidden="true" /><strong>{task.title}</strong></>}
   </button>;
   const timeline = agenda ? [
     ...agenda.entries.map(e=>({ time:dateOf(e.starts_at) < selected ? '00:00' : timeOf(e.starts_at), node:renderEvent(e,selected,true) })),
     ...agenda.tasks.map(t=>({ time:t.due_time || '24:00', node:renderTask(t,true) })),
+    // Only between things: on an empty day the picture says it all
+    ...(selected === today && agenda.entries.length + agenda.tasks.length ? [{ time: timeFromMinutes(clock), node: <div key="now" className="agenda-now"><span>{clockText(timeFromMinutes(clock))}</span><i aria-hidden="true" /></div> }] : []),
   ].sort((a,b)=>a.time.localeCompare(b.time)) : [];
   const respond = async (status) => { try { const updated = await api(`/events/${editing.id}/response`, { method: 'PATCH', body: { status } }); setEditing(updated); } catch (e) { toast(e.message, 'error'); } };
   const markLeave = async (e) => { e.preventDefault(); try { await api('/events/leave', { method: 'POST', body: leaveDates }); setLeaveDates(null); refresh(); } catch (err) { toast(err.message, 'error'); } };
-  return <div className="content events-page">
+  const agendaPanel = agenda && <section className="events-calendar events-view-day agenda-surface" aria-label="Team events calendar">
+      {view === 'day' && <div className="agenda-week" role="group" aria-label="Choose a day this week">
+        {week.map(day=>{
+          const d = dayData.get(day);
+          const count = d.entries.length+d.tasks.length;
+          return <button key={day} type="button" aria-pressed={day===selected} aria-current={day===today ? 'date':undefined}
+            aria-label={`${dayLabel(day,{weekday:'long',month:'long',day:'numeric'})}${count ? ', '+dayCount(count,'item') : ''}`} onClick={()=>setMonth(dateFromString(day))}>
+            <span>{dayLabel(day,{weekday:'short'})}</span><strong>{Number(day.slice(-2))}</strong><i aria-hidden="true" data-busy={count>0 || undefined} />
+          </button>;
+        })}
+      </div>}
+      <div className="agenda-heading"><div><h3 ref={agendaTitle} tabIndex={-1}>Day agenda</h3>
+        <span>{rangePending ? 'Loading calendar…' : [dayCount(agenda.entries.length,'event'),dayCount(agenda.tasks.length,'task due','tasks due')].join(' · ')}</span></div>
+        {agenda.collision && <span className="events-conflict"><Icon name="clock" size={13} /> Time clash</span>}
+      </div>
+      {agenda.absences.length > 0 && <div className="agenda-leave" aria-label="Out of office">{agenda.absences.map(leaveItem)}</div>}
+      <div className="agenda-timeline" onDragOver={dragOver} onDrop={e=>drop(e,selected)}>
+        {timeline.length ? timeline.map(item=>item.node) : !rangePending && !rangeError && <div className="agenda-clear">
+          <Icon name="calendar" size={22} /><b>Nothing scheduled</b><span>No events or tasks due on this day.</span>
+        </div>}
+      </div>
+    </section>;
+  const miniMonth = <MiniMonth month={month} days={days} selected={selected} today={today} countFor={(day)=>{ const d = cachedDay(day); return d.entries.length + d.tasks.length; }} onPick={(day)=>setMonth(dateFromString(day))} />;
+  return <div className="content events-page" data-cal-view={view}>
     <section className="events-toolbar calendar-mast" aria-label="Calendar controls">
       <div className="calendar-period"><h2 aria-live="polite">{displayPeriod}</h2><span className="calendar-zone"><Icon name="clock" size={14} /> Times in {team.timezone || 'UTC'}</span></div>
       <div className="calendar-controls">
@@ -229,6 +274,9 @@ export default function Events({ draft, onDraftUsed }) {
           <button className="btn ghost" onClick={() => shift(-1)} aria-label="Previous period"><Icon name="left" size={17} /></button>
           <button className="btn ghost" onClick={() => setMonth(dateFromString(today))}>Today</button>
           <button className="btn ghost" onClick={() => shift(1)} aria-label="Next period"><Icon name="chevron" size={17} /></button>
+        </div>
+        <div className="calendar-views" role="group" aria-label="Choose view">
+          {[['day','Day'],['week','Week'],['work-week','Work week'],['month','Month']].map(([id,name])=><button key={id} type="button" aria-pressed={view===id} onClick={()=>setView(id)}>{name}</button>)}
         </div>
         <select className="select" aria-label="Calendar view" value={view} onChange={e=>setView(e.target.value)}><option value="day">Day</option><option value="week">Week</option><option value="work-week">Work week</option><option value="month">Month</option></select>
       </div>
@@ -245,36 +293,20 @@ export default function Events({ draft, onDraftUsed }) {
       </> : <button type="button" className="btn ghost sm" onClick={() => setRoute({ view: 'integrations', connector: 'google' })}><Icon name="calendar" size={14} /> See your Google or Outlook calendar here</button>}
     </div>
     {rangeError && <div className="calendar-load-note" role="alert">Some calendar entries couldn’t be loaded. <button className="btn ghost sm" onClick={()=>refresh()}>Try again</button></div>}
-    {view === 'day' ? <section className="events-calendar events-view-day agenda-surface" aria-label="Team events calendar">
-      <div className="agenda-week" role="group" aria-label="Choose a day this week">
-        {week.map(day=>{
-          const d = dayData.get(day);
-          const count = d.entries.length+d.tasks.length;
-          return <button key={day} type="button" aria-pressed={day===selected} aria-current={day===today ? 'date':undefined}
-            aria-label={`${dayLabel(day,{weekday:'long',month:'long',day:'numeric'})}${count ? ', '+dayCount(count,'item') : ''}`} onClick={()=>setMonth(dateFromString(day))}>
-            <span>{dayLabel(day,{weekday:'short'})}</span><strong>{Number(day.slice(-2))}</strong><i aria-hidden="true" data-busy={count>0 || undefined} />
-          </button>;
-        })}
-      </div>
-      <div className="agenda-heading"><div><h3 ref={agendaTitle} tabIndex={-1}>Day agenda</h3>
-        <span>{rangePending ? 'Loading calendar…' : [dayCount(agenda.entries.length,'event'),dayCount(agenda.tasks.length,'task due','tasks due')].join(' · ')}</span></div>
-        {agenda.collision && <span className="events-conflict"><Icon name="clock" size={13} /> Time clash</span>}
-      </div>
-      {agenda.absences.length > 0 && <div className="agenda-leave" aria-label="Out of office">{agenda.absences.map(leaveItem)}</div>}
-      <div className="agenda-timeline" onDragOver={dragOver} onDrop={e=>drop(e,selected)}>
-        {timeline.length ? timeline.map(item=>item.node) : !rangePending && !rangeError && <div className="agenda-clear">
-          <Icon name="calendar" size={22} /><b>Nothing scheduled</b><span>No events or tasks due on this day.</span>
-        </div>}
-      </div>
-    </section> : <section className="calendar-grid-frame" aria-label="Team events calendar" tabIndex={0}>
+    {view === 'day' ? <div className="cal-day">{agendaPanel}
+      {miniMonth}
+    </div> : view === 'month' && small ? <div className="cal-phone-month">{miniMonth}{agendaPanel}
+    </div> : view !== 'month' ? <CalendarWeek key={visibleDays[0]+view} view={view} days={visibleDays} today={today} timeZone={team.timezone || 'UTC'} dataFor={(day)=>dayData.get(day)}
+      leaveItem={leaveItem} canMove={(event)=>editable(event,me)} onOpenEvent={eventOpen} onOpenTask={(task)=>setOpenTaskId(task.id)} onOpenDay={openDay} onNew={openNew} onMove={move} />
+    : <section key={first} className="calendar-grid-frame" aria-label="Team events calendar" tabIndex={0}>
       <div className={`events-calendar events-view-${view}`}>
-        {visibleDays.slice(0,view==='work-week' ? 5 : 7).map(day=><b key={day} className="events-dow">{dayLabel(day,{weekday:'short'})}</b>)}
+        {visibleDays.slice(0,7).map(day=><b key={day} className="events-dow">{dayLabel(day,{weekday:'short'})}</b>)}
         {visibleDays.map(day=>{
           const {entries,absences,tasks,collision} = dayData.get(day);
           const combined = [...absences.map(leaveItem),...entries.map(event=>renderEvent(event,day)),...tasks.map(t=>renderTask(t))];
-          const preview = view==='month' ? combined.slice(0,3) : combined;
+          const preview = combined.slice(0,3);
           const remaining = combined.length-preview.length;
-          return <div key={day} className={`events-day ${day===today ? 'today':''} ${!day.startsWith(first.slice(0,7)) ? 'other':''}`} onDragOver={dragOver} onDrop={e=>drop(e,day)}>
+          return <div key={day} className={`events-day ${day===today ? 'today':''} ${!day.startsWith(first.slice(0,7)) ? 'other':''} ${[0,6].includes(dateFromString(day).getDay()) ? 'weekend':''}`} onDragOver={dragOver} onDrop={e=>drop(e,day)}>
             <div className="calendar-cell-head"><button className="events-day-number" onClick={()=>openNew(day)} aria-label={`${new Date(day + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}, schedule an event`} aria-current={day===today?'date':undefined}>{Number(day.slice(-2))}</button>
               {collision && <span className="events-conflict" title="Time clash"><Icon name="clock" size={13} /><span>Clash</span></span>}
             </div>

@@ -2036,7 +2036,16 @@
   "Cleaner navigation puts Messages and Events up front and makes your settings easier to reach": "साफ़ मेन्यू में मैसेज और इवेंट सबसे आगे हैं और सेटिंग्स तक पहुँचना आसान है",
   "Click New task, or press N on a keyboard. Give it a title, choose who it’s for and how urgent it is, and either a “Due by” date or a “From → to” period with times. They get notified and accept it.": "“नया टास्क” पर क्लिक करें या कीबोर्ड पर N दबाएँ। शीर्षक लिखें, चुनें कि किसके लिए है और कितना ज़रूरी है, फिर आख़िरी तारीख़ या शुरू से अंत तक का समय दें। उन्हें सूचना मिलती है और वे इसे स्वीकार करते हैं।",
   "You found it! New task opens the task form. Nothing was added.": "मिल गया! “नया टास्क” से टास्क का फ़ॉर्म खुलता है। कुछ जोड़ा नहीं गया।",
-  "Messages is for chatting. Try New task instead.": "मैसेज बातचीत के लिए है। “नया टास्क” आज़माएँ।"
+  "Messages is for chatting. Try New task instead.": "मैसेज बातचीत के लिए है। “नया टास्क” आज़माएँ।",
+  "These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.": "इन असिस्टेंट ने कुछ समय से Agram इस्तेमाल नहीं किया है। अगर आप अब भी इस्तेमाल करते हैं, तो यह अपने आप फिर जुड़ जाएगा। अगर आपने इसे हटा दिया है, तो इसकी पहुँच यहाँ से भी हटाएँ।",
+  "Remove access": "पहुँच हटाएँ",
+  "Choose a date": "तारीख चुनें",
+  "Last used": "आखिरी बार इस्तेमाल",
+  "Choose view": "व्यू चुनें",
+  "Hours of the day": "दिन के घंटे",
+  "The calendar is redrawn: every meeting has its own colour, Week shows the hours of the day, and a line marks the time now. On computers, drag a meeting to another time, or click an empty spot to plan something there.": "कैलेंडर का नया रूप: हर मीटिंग का अपना रंग है, हफ्ते वाले व्यू में दिन के घंटे दिखते हैं, और एक लाइन अभी का समय दिखाती है। कंप्यूटर पर मीटिंग को खींचकर दूसरे समय पर रखें, या खाली जगह पर क्लिक करके वहाँ कुछ प्लान करें।",
+  "Day has a small month beside it on computers, and Month on phones is a clear grid of dates with the day’s plan underneath.": "कंप्यूटर पर दिन वाले व्यू के बगल में छोटा महीना है, और फोन पर महीना तारीखों की साफ ग्रिड है, जिसके नीचे उस दिन का प्लान दिखता है।",
+  "Integrations calls an AI assistant connected only while it is really in touch. Disconnect it in Claude, and Agram stops showing it as connected.": "इंटीग्रेशन किसी AI असिस्टेंट को तभी जुड़ा हुआ बताता है जब वह सच में संपर्क में हो। उसे Claude में डिस्कनेक्ट करें, और Agram उसे जुड़ा हुआ दिखाना बंद कर देगा।"
  },
  "templates": {
   ", last {0}": ", पिछली बार {0}",
