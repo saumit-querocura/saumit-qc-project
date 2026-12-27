@@ -37,7 +37,7 @@ export default function Notebooks() {
   useEffect(() => subscribe((m) => { if (m.type === 'notebook:changed') load(); }), [subscribe, load]);
   // Opened from a notification or search with just a page: find its notebook
   useEffect(() => {
-    if (route.page && !route.id) api(`/pages/${route.page}`).then((p) => setRoute({ view: 'notebooks', id: p.notebook_id, page: p.id })).catch(() => { toast('That page was deleted or is no longer shared with you', 'error'); setRoute({ view: 'notebooks' }); });
+    if (route.page && !route.id) api(`/pages/${route.page}`).then((p) => setRoute({ view: 'notebooks', id: p.notebook_id, page: p.id }, 'replace')).catch(() => { toast('That page was deleted or is no longer shared with you', 'error'); setRoute({ view: 'notebooks' }, 'replace'); });
   }, [route.page, route.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (route.id) return <NotebookView key={route.id} id={route.id} pageId={route.page} reloadList={load} />;
   if (route.page) return <div className="content"><div className="hint">Opening…</div></div>;
@@ -324,7 +324,7 @@ function NotebookView({ id, pageId, reloadList }) {
     layout.addEventListener('change',resize);
     return ()=>layout.removeEventListener('change',resize);
   },[]);
-  const load = useCallback(() => api(`/notebooks/${id}`).then(setNb).catch(() => { toast('That notebook was deleted or is no longer shared with you', 'error'); setRoute({ view: 'notebooks' }); }), [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const load = useCallback(() => api(`/notebooks/${id}`).then(setNb).catch(() => { toast('That notebook was deleted or is no longer shared with you', 'error'); setRoute({ view: 'notebooks' }, 'replace'); }), [id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
   useEffect(() => subscribe((m) => {
     if (m.type === 'notebook:changed' && m.payload?.id === id) load();
@@ -337,7 +337,7 @@ function NotebookView({ id, pageId, reloadList }) {
   useEffect(() => { if (missing && recheck.current !== pageId) { recheck.current = pageId; load(); } }, [missing, pageId]); // eslint-disable-line react-hooks/exhaustive-deps
   const waiting = missing && recheck.current !== pageId;
   const current = pageId && (nb?.pages.some((p) => p.id === pageId) || waiting) ? pageId : tree[0]?.id;
-  useEffect(() => { if (nb && current && current !== pageId && !waiting) setRoute({ view: 'notebooks', id, page: current }); }, [nb, current, waiting]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (nb && current && current !== pageId && !waiting) setRoute({ view: 'notebooks', id, page: current }, 'replace'); }, [nb, current, waiting]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!nb) return <div className="content"><div className="hint">Opening notebook…</div></div>;
   const canEdit = nb.access === 'owner' || nb.access === 'edit';
   const open = (pid) => { setRoute({ view: 'notebooks', id, page: pid }); if (narrow()) setTreeOpen(false); };
@@ -363,7 +363,7 @@ function NotebookView({ id, pageId, reloadList }) {
   return (
     <div className={`nb-shell notebook-desk ${showTree ? '' : 'tree-closed'} ${writing ? 'notebook-writing' : ''}`}>
       <aside className="nb-tree" id="notebook-pages">
-        <button className="nb-back" onClick={() => setRoute({ view: 'notebooks' })}><Icon name="left" size={13} /> All notebooks</button>
+        <button className="nb-back" onClick={() => setRoute({ view: 'notebooks' }, 'back')}><Icon name="left" size={13} /> All notebooks</button>
         <div className="nb-tree-head">
           <span className="notebook-spine" aria-hidden="true" style={coverStyle(nb.cover)} />
           <span className="nb-emoji sm">{nb.icon}</span>
@@ -395,9 +395,9 @@ function NotebookView({ id, pageId, reloadList }) {
       </aside>
       {!writing && <button className="nb-tree-toggle" onClick={()=>setTreeOpen(!treeOpen)} title={treeOpen?'Hide pages':'Show pages'} aria-label={treeOpen?'Hide the page list':'Show the page list'} aria-expanded={treeOpen} aria-controls="notebook-pages"><Icon name={treeOpen?'left':'list'} size={15} /><span className="nb-toggle-label">{treeOpen?(narrow()&&current?'Back to the page':'Hide pages'):`Pages · ${nb.pages.filter((p) => !p.row_of).length}`}</span></button>}
       <div className="nb-main">
-        {current ? <PageView key={current} id={current} nb={nb} canEdit={canEdit} writing={writing} toggleWriting={()=>setWriting(v=>!v)} reloadNb={load} onDeleted={()=>{load();setRoute({view:'notebooks',id});}} /> : <div className="hint">No pages yet.</div>}
+        {current ? <PageView key={current} id={current} nb={nb} canEdit={canEdit} writing={writing} toggleWriting={()=>setWriting(v=>!v)} reloadNb={load} onDeleted={()=>{load();setRoute({view:'notebooks',id},'replace');}} /> : <div className="hint">No pages yet.</div>}
       </div>
-      {share && <ShareModal notebook={nb} onClose={() => setShare(false)} onSaved={() => { setShare(false); load(); reloadList(); }} onDeleted={() => { setShare(false); reloadList(); setRoute({ view: 'notebooks' }); }} />}
+      {share && <ShareModal notebook={nb} onClose={() => setShare(false)} onSaved={() => { setShare(false); load(); reloadList(); }} onDeleted={() => { setShare(false); reloadList(); setRoute({ view: 'notebooks' }, 'replace'); }} />}
       {newPage != null && (
         <Modal title={newPage ? 'New page inside this page' : 'New page'} onClose={() => setNewPage(null)} wide>
           <div className="nb-templates">
@@ -445,7 +445,7 @@ function TreeItem({ p, depth, current, open, canEdit, onAdd, onMove }) {
 // ---- a page ---------------------------------------------------------------------------------
 const STYLES = { default: 'Default', serif: 'Serif', mono: 'Mono', hand: 'Playful' };
 function PageView({ id, nb, canEdit, writing, toggleWriting, reloadNb, onDeleted }) {
-  const { users, userList, me, toast, subscribe, createTask, setOpenTaskId, setRoute } = useStore();
+  const { users, userList, me, toast, subscribe, createTask, setOpenTaskId, setRoute, copyLink: copyPlace } = useStore();
   const [page, setPage] = useState(null);
   const [title, setTitle] = useState('');
   const [status, setStatus] = useState('saved'); // saving | saved | error | conflict
@@ -566,7 +566,7 @@ function PageView({ id, nb, canEdit, writing, toggleWriting, reloadNb, onDeleted
     a.download = `${(title || 'page').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 80)}.md`;
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
-  const copyLink = () => { navigator.clipboard?.writeText(`${nb.title} › ${title || 'Untitled'} (in Agram: Notebooks)`); toast('Page name copied. Teammates with access find it with Ctrl K'); };
+  const copyLink = () => copyPlace({ view: 'notebooks', id: nb.id, page: id });
   const del = async () => {
     const kids = nb.pages.filter((p) => p.parent_id === id).length;
     if (!(await confirmDelete({ title: 'Delete this page?', what: `“${title || 'Untitled'}”`, removes: [kids && `${kids} page${kids === 1 ? '' : 's'} inside it`, 'its history and images'].filter(Boolean) }))) return;
@@ -775,7 +775,7 @@ function PageMenu({ canEdit, style, setStyle, wide, setWide, hasCover, addCover,
           <hr />
           {item('⬇️ Download as Markdown', onExport)}
           {item('🖨️ Print or save as PDF', onPrint)}
-          {item('🔗 Copy page name', onCopy)}
+          {item('🔗 Copy link', onCopy)}
           {canEdit && item('📑 Duplicate', onDuplicate)}
           <hr />
           {locked ? <>{item('🔒 Lock now (ask for the passphrase again)', onLockNow)}{canEdit && item('🔓 Remove the lock', onUnlockForGood)}</> : canEdit && item('🔒 Lock with a passphrase…', onLock)}

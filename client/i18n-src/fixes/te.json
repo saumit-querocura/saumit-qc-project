@@ -1333,7 +1333,14 @@
   "These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.": "ఈ అసిస్టెంట్లు కొంతకాలంగా Agram ఉపయోగించలేదు. మీరు ఇంకా వాడుతుంటే, అది తనంతట తానే మళ్లీ కనెక్ట్ అవుతుంది. తీసివేసి ఉంటే, దాని యాక్సెస్‌ను ఇక్కడ కూడా తీసివేయండి.",
   "Remove access": "యాక్సెస్ తీసివేయండి",
   "Choose a date": "తేదీని ఎంచుకోండి",
-  "Last used": "చివరిగా ఉపయోగించినది"
+  "Last used": "చివరిగా ఉపయోగించినది",
+  "Copy link to this screen": "ఈ స్క్రీన్ లింక్‌ను కాపీ చేయండి",
+  "Copy link to this project": "ఈ ప్రాజెక్ట్ లింక్‌ను కాపీ చేయండి",
+  "Link copied. It opens for people who can already see this.": "లింక్ కాపీ అయింది. దీన్ని ఇప్పటికే చూడగలిగే వారికే ఇది తెరుచుకుంటుంది.",
+  "That was deleted, or it isn’t shared with you": "అది తొలగించబడింది, లేదా మీతో షేర్ చేయలేదు",
+  "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "ఆ లింక్ మీరు లేని వర్క్‌స్పేస్‌ది. పంపిన వారిని మిమ్మల్ని ఆహ్వానించమని అడగండి.",
+  "Couldn’t copy the link": "లింక్‌ను కాపీ చేయలేకపోయాం",
+  "🔗 Copy link": "🔗 లింక్ కాపీ చేయండి"
  },
  "templates": {
   ", last {0}": ", చివరిగా {0}",

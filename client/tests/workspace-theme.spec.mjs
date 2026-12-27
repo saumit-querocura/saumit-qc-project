@@ -192,7 +192,8 @@ for (const mode of ['light', 'dark']) {
       await settings();
     }
     for (const [surface, colors] of Object.entries(seen)) expect(colors.size, surface).toBe(picks.length);
-    await page.reload();
+    await page.reload(); // stays on the screen that was open
+    await go('Home');
     await expect(page.locator('.home-hero')).toBeVisible();
     await expect.poll(() => stage(page)).toBe(original);
     await go('Team board');
@@ -240,7 +241,9 @@ for (const mode of ['light', 'dark']) {
     await expect(play).toBeVisible();
     await focus.getByRole('button',{name:/Exit/}).click();
     await expect(focus).toBeHidden();
-    await page.reload();
+    await page.reload(); // the task that was open is still open
+    await page.getByRole('button',{name:'Close task'}).click();
+    await go('Home');
     await expect(welcome).toBeVisible();
     await page.locator('.home-work-tools').getByRole('button',{name:'Plan my day'}).click();
     await expect(page.getByRole('heading',{name:'My Day', exact:true})).toBeVisible();
@@ -252,7 +255,8 @@ for (const mode of ['light', 'dark']) {
     await activity.getByText('Progress today', {exact:false}).click();
     await expect(activity.getByRole('button', {name:/Review the launch brief/})).toBeVisible();
     expect(errors).toEqual([]);
-    await page.reload();
+    await page.reload(); // stays on the screen that was open
+    await go('Home');
     await expect(page.locator('.home-hero')).toBeVisible();
     await page.screenshot({path: info.outputPath('workspace-'+mode+'.png'), animations:'disabled'});
   });

@@ -647,8 +647,7 @@ test('unread side replies can be found even when the original is older than load
   await dialog.getByRole('button',{name:'Close',exact:true}).click();
   expect(await unread(a)).toEqual([]);
   await page.reload();
-  // Confirm the unread state comes from the server after reopening, not just this tab.
-  await open();
+  // Confirm the unread state comes from the server after reloading (it stays in this chat), not just this tab.
   await expect(page.getByRole('button',{name:'Search this chat'})).toBeVisible();
   await expect(opener).toHaveCount(0);
   expect((await mark(a,first.id)).status()).toBe(200);

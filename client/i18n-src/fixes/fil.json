@@ -2593,7 +2593,16 @@
   "Finish in your browser": "Tapusin sa iyong browser",
   "Open Google again": "Buksan ulit ang Google",
   "Use email instead": "Gumamit na lang ng email",
-  "Choose your Google account in the browser that just opened. It then shows a 6-digit code: type it here.": "Piliin ang iyong Google account sa browser na kabubukas lang. Magpapakita ito ng 6 na digit na code: i-type ito rito."
+  "Choose your Google account in the browser that just opened. It then shows a 6-digit code: type it here.": "Piliin ang iyong Google account sa browser na kabubukas lang. Magpapakita ito ng 6 na digit na code: i-type ito rito.",
+  "Copy link to this screen": "Kopyahin ang link ng screen na ito",
+  "Copy link to this project": "Kopyahin ang link ng proyektong ito",
+  "Link copied. It opens for people who can already see this.": "Nakopya ang link. Bubukas ito para sa mga taong nakakakita na nito.",
+  "That was deleted, or it isn’t shared with you": "Na-delete na iyon, o hindi ito ibinahagi sa iyo",
+  "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "Ang link na iyon ay para sa workspace na hindi ka kasali. Hilingin sa nagpadala na imbitahan ka.",
+  "Couldn’t copy the link": "Hindi makopya ang link",
+  "Every screen now has its own address. Back and Forward work, reloading keeps you where you were, and on Android the Back button goes back a step instead of closing Agram.": "May sariling address na ang bawat screen. Gumagana ang Back at Forward, nananatili ka sa kinaroroonan mo kapag nag-reload, at sa Android, bumabalik nang isang hakbang ang Back button sa halip na isara ang Agram.",
+  "Copy a link to a task, a project, a notebook page or any screen, and send it. It opens right there for people who can already see it.": "Kopyahin ang link ng gawain, proyekto, pahina ng notebook o anumang screen, at ipadala ito. Doon mismo ito bubukas para sa mga taong nakakakita na nito.",
+  "🔗 Copy link": "🔗 Kopyahin ang link"
  },
  "templates": {
   ", last {0}": ", huli {0}",

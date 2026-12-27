@@ -16,6 +16,10 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.36.0': [
+    ['link', 'Every screen now has its own address. Back and Forward work, reloading keeps you where you were, and on Android the Back button goes back a step instead of closing Agram.'],
+    ['copy', 'Copy a link to a task, a project, a notebook page or any screen, and send it. It opens right there for people who can already see it.'],
+  ],
   '2.35.0': [
     ['calendar', 'The calendar is redrawn: every meeting has its own colour, Week shows the hours of the day, and a line marks the time now. On computers, drag a meeting to another time, or click an empty spot to plan something there.'],
     ['sun', 'Day has a small month beside it on computers, and Month on phones is a clear grid of dates with the day’s plan underneath.'],

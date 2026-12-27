@@ -2045,7 +2045,16 @@
   "Hours of the day": "दिन के घंटे",
   "The calendar is redrawn: every meeting has its own colour, Week shows the hours of the day, and a line marks the time now. On computers, drag a meeting to another time, or click an empty spot to plan something there.": "कैलेंडर का नया रूप: हर मीटिंग का अपना रंग है, हफ्ते वाले व्यू में दिन के घंटे दिखते हैं, और एक लाइन अभी का समय दिखाती है। कंप्यूटर पर मीटिंग को खींचकर दूसरे समय पर रखें, या खाली जगह पर क्लिक करके वहाँ कुछ प्लान करें।",
   "Day has a small month beside it on computers, and Month on phones is a clear grid of dates with the day’s plan underneath.": "कंप्यूटर पर दिन वाले व्यू के बगल में छोटा महीना है, और फोन पर महीना तारीखों की साफ ग्रिड है, जिसके नीचे उस दिन का प्लान दिखता है।",
-  "Integrations calls an AI assistant connected only while it is really in touch. Disconnect it in Claude, and Agram stops showing it as connected.": "इंटीग्रेशन किसी AI असिस्टेंट को तभी जुड़ा हुआ बताता है जब वह सच में संपर्क में हो। उसे Claude में डिस्कनेक्ट करें, और Agram उसे जुड़ा हुआ दिखाना बंद कर देगा।"
+  "Integrations calls an AI assistant connected only while it is really in touch. Disconnect it in Claude, and Agram stops showing it as connected.": "इंटीग्रेशन किसी AI असिस्टेंट को तभी जुड़ा हुआ बताता है जब वह सच में संपर्क में हो। उसे Claude में डिस्कनेक्ट करें, और Agram उसे जुड़ा हुआ दिखाना बंद कर देगा।",
+  "Copy link to this screen": "इस स्क्रीन का लिंक कॉपी करें",
+  "Copy link to this project": "इस प्रोजेक्ट का लिंक कॉपी करें",
+  "Link copied. It opens for people who can already see this.": "लिंक कॉपी हो गया। यह उन्हीं लोगों के लिए खुलता है जो इसे पहले से देख सकते हैं।",
+  "That was deleted, or it isn’t shared with you": "वह हटा दिया गया है, या आपके साथ साझा नहीं है",
+  "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "वह लिंक ऐसे वर्कस्पेस का है जिसमें आप नहीं हैं। जिसने भेजा है, उनसे आपको आमंत्रित करने को कहें।",
+  "Couldn’t copy the link": "लिंक कॉपी नहीं हो सका",
+  "Every screen now has its own address. Back and Forward work, reloading keeps you where you were, and on Android the Back button goes back a step instead of closing Agram.": "अब हर स्क्रीन का अपना पता है। पीछे और आगे जाना काम करता है, दोबारा लोड करने पर आप वहीं रहते हैं, और Android पर Back बटन Agram बंद करने के बजाय एक कदम पीछे ले जाता है।",
+  "Copy a link to a task, a project, a notebook page or any screen, and send it. It opens right there for people who can already see it.": "किसी काम, प्रोजेक्ट, नोटबुक पेज या किसी भी स्क्रीन का लिंक कॉपी करके भेजें। जो लोग उसे पहले से देख सकते हैं, उनके लिए वह सीधे वहीं खुलता है।",
+  "🔗 Copy link": "🔗 लिंक कॉपी करें"
  },
  "templates": {
   ", last {0}": ", पिछली बार {0}",

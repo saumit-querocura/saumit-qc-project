@@ -283,7 +283,7 @@ export function QuickAdd({ preset = {}, onClose, onEvent }) {
 
 /** Ctrl+K command palette: jump to any task, view or action. */
 export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
-  const { taskList, setOpenTaskId, setRoute, projectList, userList, users, teamId, me } = useStore();
+  const { taskList, setOpenTaskId, setRoute, projectList, userList, users, teamId, me, copyLink } = useStore();
   const [q, setQ] = useState('');
   const [hl, setHl] = useState(0);
   // Messages, documents and task descriptions are searched on the server as you type
@@ -308,6 +308,7 @@ export function CommandPalette({ onClose, onQuickAdd, toggleTheme }) {
     const nav = [
       { group: 'Actions', label: 'Create new task', icon: 'plus', run: () => onQuickAdd({}) },
       { group: 'Actions', label: 'Toggle light / dark theme', icon: 'moon', run: toggleTheme },
+      { group: 'Actions', label: 'Copy link to this screen', icon: 'link', run: () => copyLink() },
       { group: 'Go to', label: 'Home', icon: 'home', run: () => setRoute({ view: 'home' }) },
       { group: 'Go to', label: 'My Day: plan today', icon: 'sun', run: () => setRoute({ view: 'myday' }) },
       { group: 'Go to', label: 'My work', icon: 'user', run: () => setRoute({ view: 'my' }) },
@@ -415,7 +416,7 @@ export function ProjectModal({ project, onClose }) {
               { value: 'all', label: `Delete its ${count} task${count === 1 ? '' : 's'} too`, hint: 'Everything in the project is erased', removes: ['The project, its description and notes', count === 1 ? 'Its task, with subtasks, comments, checklist and time' : `All ${count} tasks, with their subtasks, comments, checklists and time`] },
             ],
           });
-          if (choice) deleteProject(project.id, choice === 'all').then(() => { onClose(); setRoute({ view: 'all' }); }).catch(() => {});
+          if (choice) deleteProject(project.id, choice === 'all').then(() => { onClose(); setRoute({ view: 'all' }, 'replace'); }).catch(() => {});
         }}>Delete</button>}
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save} disabled={!p.name.trim()}>{project ? 'Save' : 'Create project'}</button>
