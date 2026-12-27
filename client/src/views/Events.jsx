@@ -40,7 +40,7 @@ export default function Events({ draft, onDraftUsed }) {
   const manual = useRef({ title: false, start: false, end: false });
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const dismiss = () => { setSaveError(''); setEditing(null); setMessageSource(null); };
+  const dismiss = () => { setSaveError(''); setEditing(null); setMessageSource(null); if (route.view === 'events' && route.id) setRoute({ view: 'events' }, 'replace'); };
   const [month, setMonth] = useState(() => new Date(`${teamToday(team.timezone || 'UTC')}T12:00`));
   useEffect(() => {
     if (!route.id) return;

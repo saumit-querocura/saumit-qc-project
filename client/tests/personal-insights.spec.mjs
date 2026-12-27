@@ -102,6 +102,7 @@ test('Personal Premium opens real insight deadlines and Free keeps basic Insight
   await expect(page.getByRole('dialog', { name: 'Task Prepare meetup slides' })).toBeVisible();
 
   plan('free');
+  await page.getByRole('button', { name: 'Close task' }).click(); // an open task would come back with the reload
   await page.reload();
   await insightsOnPhone(page);
   await expect(page.getByRole('heading', { name: 'My focus' })).toBeVisible();

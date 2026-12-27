@@ -2604,7 +2604,14 @@
   "These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.": "Asisten ini sudah beberapa lama tidak memakai Agram. Jika Anda masih memakainya, asisten akan tersambung lagi sendiri. Jika sudah Anda hapus, hapus juga aksesnya di sini.",
   "Remove access": "Hapus akses",
   "Choose a date": "Pilih tanggal",
-  "Last used": "Terakhir dipakai"
+  "Last used": "Terakhir dipakai",
+  "Copy link to this screen": "Salin tautan ke layar ini",
+  "Copy link to this project": "Salin tautan ke proyek ini",
+  "Link copied. It opens for people who can already see this.": "Tautan disalin. Hanya terbuka untuk orang yang sudah bisa melihat ini.",
+  "That was deleted, or it isn’t shared with you": "Itu sudah dihapus, atau tidak dibagikan kepada Anda",
+  "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "Tautan itu untuk ruang kerja yang tidak Anda ikuti. Minta pengirimnya mengundang Anda.",
+  "Couldn’t copy the link": "Tautan tidak bisa disalin",
+  "🔗 Copy link": "🔗 Salin tautan"
  },
  "templates": {
   ", last {0}": ", terakhir {0}",

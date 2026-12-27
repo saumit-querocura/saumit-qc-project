@@ -666,7 +666,7 @@ function Thread({ c, draft, saveDraft, onQuickAdd, onEvent }) {
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDrag(false); }}
       onDrop={(e) => { e.preventDefault(); setDrag(false); if (e.dataTransfer.files.length) sendFiles([...e.dataTransfer.files]); }}>
       <header className="ct-head">
-        <button className="icon-btn ct-back" onClick={() => setRoute({ view: 'messages' })} aria-label="Back to chats"><Icon name="chevron" size={16} style={{ transform: 'rotate(180deg)' }} /></button>
+        <button className="icon-btn ct-back" onClick={() => setRoute({ view: 'messages' }, 'back')} aria-label="Back to chats"><Icon name="chevron" size={16} style={{ transform: 'rotate(180deg)' }} /></button>
         <ChatAvatar c={c} size={36} />
         <div className="ct-title"><h2 title={title}>{title}</h2><small>{c.kind === 'direct' ? 'Direct message' : `${c.kind === 'team' ? 'Team chat' : 'Group chat'} · ${members.length} ${members.length === 1 ? 'person' : 'people'}`}</small></div>
         {c.kind !== 'direct' && <AvatarStack ids={c.member_ids} size={24} max={5} />}

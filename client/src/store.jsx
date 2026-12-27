@@ -5,6 +5,8 @@ import { celebrate, cheer, lastPointer } from './celebrate.js';
 import { checkAchievements, chime, personalStats } from './achievements.js';
 import { disablePush, enablePush, isAndroidApp, isPhonePushClient, showPushNotification } from './push.js';
 import { alarmKey, addAlarm, removeAlarm, snoozeAlarm as postponeAlarm, nextAlarm, recentReminder } from './alarm-state.js';
+import { forgetOpeningPlace, openingPlace, clearPlace, usePlaceHistory } from './place-history.js';
+import { placeFromLink, placeLink } from './places.js';
 import { goToSection } from './section-transition.js';
 
 const Ctx = createContext(null);
@@ -95,7 +97,18 @@ export function StoreProvider({ children }) {
   const [teamNotice, setTeamNotice] = useState(null);
   const teamIdRef = useRef(teamId);
   teamIdRef.current = teamId;
+  // The screen in the address (…/app#/3/project/12) when Agram was opened, see places.js
+  const [opening] = useState(openingPlace);
+  const [route, setRouteNow] = useState(() => (getToken() && opening && opening.team === getTeamId() ? opening.route : { view: 'home' }));
+  const routeRef = useRef(route);
+  routeRef.current = route;
+  const [openTaskId, setOpenTaskId] = useState(null);
   const chooseTeam = useCallback((id, notice = null) => {
+    if (id !== teamIdRef.current) { // the other workspace has its own projects, people and tasks
+      const at = routeRef.current;
+      setRouteNow(['project', 'person', 'saved'].includes(at.view) ? { view: 'home' } : { view: at.view });
+      setOpenTaskId(null);
+    }
     setTeamId(id);
     setTeamIdState(id);
     setTeamNotice(notice);
@@ -111,17 +124,16 @@ export function StoreProvider({ children }) {
   const signedInToken = authed ? getToken() : null;
   const signedInServer = getServerUrl();
   const [toasts, setToasts] = useState([]);
-  const [route, setRouteNow] = useState({ view: 'home' });
-  const routeRef = useRef(route);
-  routeRef.current = route;
   // Going to another section animates the change (section-transition.js); staying on the page doesn't
-  const setRoute = useCallback((next) => {
+  // how: 'replace' keeps the page you leave out of Back (it is gone, or only led here); 'back' is an "all chats" kind of button
+  const how = useRef(null);
+  const setRoute = useCallback((to, mode = null, also = null) => {
     const prev = routeRef.current;
-    goToSection(prev, next, () => { routeRef.current = next; setRouteNow(next); });
+    const next = to.view === 'settings' && !to.tab && prev.view === 'settings' ? prev : to;
+    goToSection(prev, next, () => { how.current = mode; routeRef.current = next; setRouteNow(next); also?.(); });
   }, []);
   // Lets automated checks move between pages (navigation only, without the animation)
   useEffect(() => { window.__setRoute = setRouteNow; return () => { delete window.__setRoute; }; }, []);
-  const [openTaskId, setOpenTaskId] = useState(null);
   const [focusTaskId, setFocusTaskId] = useState(null);
   const listeners = useRef(new Set());
   const stateRef = useRef(s);
@@ -197,7 +209,9 @@ export function StoreProvider({ children }) {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'error' || action?.keep ? 7000 : 4000);
   }, []);
 
-  const signOut = useCallback(() => {
+  const signOut = useCallback((why) => {
+    // Signed out by choice: the next person here starts at Home. (A session that ran out comes back to the same screen.)
+    if (why?.expired !== true) { clearPlace(); setRouteNow({ view: 'home' }); setOpenTaskId(null); }
     api('/auth/logout', { method: 'POST', retries: 0 }).catch(() => {}); // ends this device's session on the server
     clearOfflineData().catch(() => {}); // nothing of this person's work stays on the device
     disablePush();
@@ -237,7 +251,7 @@ export function StoreProvider({ children }) {
   }, [chooseTeam, loadTeams]);
 
   // Opened from a notification (?team=…&chat=…|task=…|call=…), or a notification was clicked while open
-  const pendingOpen = useRef(null);
+  const pendingOpen = useRef(opening ? { place: opening } : null);
   const [, bumpOpen] = useState(0);
   const openTarget = useCallback((t) => {
     if (!t) return;
@@ -309,8 +323,21 @@ export function StoreProvider({ children }) {
   }, [authed, openTarget]);
   useEffect(() => {
     const t = pendingOpen.current;
-    if (!t || !s.loaded || (t.team && Number(t.team) !== teamId)) return;
+    if (!authed || !t) return;
+    if (t.place && t.place.team !== teamId) { // a link into another workspace
+      if (!teams) return;
+      if (teams.some((x) => x.id === t.place.team && x.active !== false)) { chooseTeam(t.place.team); return; }
+      pendingOpen.current = null;
+      forgetOpeningPlace();
+      toast('That link is for a workspace you’re not in. Ask the person who sent it to invite you.', 'info');
+      bumpOpen((n) => n + 1);
+      return;
+    }
+    if (!s.loaded || (t.team && Number(t.team) !== teamId)) return;
     pendingOpen.current = null;
+    forgetOpeningPlace();
+    bumpOpen((n) => n + 1);
+    if (t.place) { land(t.place); return; }
     if (t.sharedChat && Number(t.sharedChat) > 0) setRoute({ view: 'shared', id: Number(t.sharedChat) });
     else if (t.form && Number(t.form) > 0) setRoute({ view: 'workflows', form: Number(t.form) });
     else if (t.chat) setRoute({ view: 'messages', id: Number(t.chat) });
@@ -320,6 +347,46 @@ export function StoreProvider({ children }) {
     else if (['inbox', 'digest', 'plans'].includes(t.view)) setRoute({ view: t.view });
     // (a call rings by itself as soon as this window connects)
   });
+  const land = ({ route: to, task }) => {
+    const withTask = () => { setFocusTaskId(null); setOpenTaskId(task || null); }; // together with the screen, never before it
+    const has = { project: s.projects, person: s.users, saved: s.views, messages: s.conversations }[to.view];
+    if (to.id && has && !has[to.id]) {
+      toast('That was deleted, or it isn’t shared with you', 'info');
+      setRoute({ view: to.view === 'messages' ? 'messages' : 'home' }, 'replace', withTask);
+    } else setRoute(to, null, withTask);
+  };
+  const openPlace = (place) => {
+    if (place.team === teamId && s.loaded) land(place);
+    else openTarget({ place });
+  };
+  usePlaceHistory({ ready: authed && !!teamId && s.loaded && !pendingOpen.current, teamId, route, taskId: openTaskId, how, onPlace: openPlace });
+  // A link to somewhere in this same Agram (in a chat, a comment or a page) opens here, not in a new window
+  const openPlaceRef = useRef(openPlace);
+  openPlaceRef.current = openPlace;
+  useEffect(() => {
+    if (!authed) return undefined;
+    const onClick = (e) => {
+      if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      const place = placeFromLink(e.target.closest?.('a[href]')?.href, getServerUrl());
+      if (place) { e.preventDefault(); openPlaceRef.current(place); }
+    };
+    // Browsers have Alt+← and Alt+→ already
+    const onKey = (e) => {
+      if (!desktop || !e.altKey || e.ctrlKey || e.shiftKey || e.metaKey || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      e.preventDefault();
+      if (e.key === 'ArrowLeft') history.back(); else history.forward();
+    };
+    document.addEventListener('click', onClick);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('click', onClick); document.removeEventListener('keydown', onKey); };
+  }, [authed]);
+  const copyLink = useCallback((to = routeRef.current, task = null) => {
+    const link = placeLink(getServerUrl(), teamIdRef.current, to, task);
+    if (!link) return;
+    Promise.resolve().then(() => navigator.clipboard.writeText(link))
+      .then(() => toast('Link copied. It opens for people who can already see this.', 'success'))
+      .catch(() => toast('Couldn’t copy the link', 'error'));
+  }, [toast]);
 
   // Signed in: know which teams this person is in (for the picker and the switcher)
   useEffect(() => {
@@ -331,7 +398,7 @@ export function StoreProvider({ children }) {
   }, [authed, loadTeams, chooseTeam]);
 
   useEffect(() => {
-    const h = () => signOut();
+    const h = () => signOut({ expired: true });
     window.addEventListener('qc:signed-out', h);
     return () => window.removeEventListener('qc:signed-out', h);
   }, [signOut]);
@@ -737,7 +804,7 @@ export function StoreProvider({ children }) {
     else api('/plans/me', { teamId: active, retries: 0, teamEvents: false }).then(data => publish(data.workspace)).catch(() => {});
   }, []);
   const value = {
-    ...s, syncPlanSnapshot, activeAlarm: authed ? activeAlarm : null, alarmCount: alarms.length, testAlarm, dismissAlarm, snoozeAlarm, openAlarmTask: (n) => { dismissAlarm(n.key); setFocusTaskId(null); if (n.task_id) openTarget({ team: n.team_id, task: n.task_id }); else if (n.link?.startsWith('event:')) openTarget({ team: n.team_id, event: Number(n.link.slice(6)) }); }, authed, signedIn, signOut, needs2fa, needsVerify, setNeedsVerify, outboxCount, savedOffline, teamId, teams, chooseTeam, loadTeams, setTeams, teamNotice, announceAchievements, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, ...actions,
+    ...s, syncPlanSnapshot, copyLink, activeAlarm: authed ? activeAlarm : null, alarmCount: alarms.length, testAlarm, dismissAlarm, snoozeAlarm, openAlarmTask: (n) => { dismissAlarm(n.key); setFocusTaskId(null); if (n.task_id) openTarget({ team: n.team_id, task: n.task_id }); else if (n.link?.startsWith('event:')) openTarget({ team: n.team_id, event: Number(n.link.slice(6)) }); }, authed, signedIn, signOut, needs2fa, needsVerify, setNeedsVerify, outboxCount, savedOffline, teamId, teams, chooseTeam, loadTeams, setTeams, teamNotice, announceAchievements, toast, toasts, setToasts, route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, subscribe, ...actions,
     taskList: useMemo(() => Object.values(s.tasks), [s.tasks]),
     userList: useMemo(() => Object.values(s.users).sort((a, b) => a.name.localeCompare(b.name)), [s.users]),
     projectList: useMemo(() => Object.values(s.projects).sort((a, b) => a.name.localeCompare(b.name)), [s.projects]),

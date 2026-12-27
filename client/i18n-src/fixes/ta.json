@@ -1323,7 +1323,14 @@
   "These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.": "இந்த உதவியாளர்கள் சில நேரமாக Agram-ஐப் பயன்படுத்தவில்லை. நீங்கள் இன்னும் பயன்படுத்தினால், அது தானாகவே மீண்டும் இணையும். நீக்கிவிட்டிருந்தால், அதன் அணுகலை இங்கேயும் நீக்குங்கள்.",
   "Remove access": "அணுகலை நீக்கு",
   "Choose a date": "தேதியைத் தேர்ந்தெடுங்கள்",
-  "Last used": "கடைசியாகப் பயன்படுத்தியது"
+  "Last used": "கடைசியாகப் பயன்படுத்தியது",
+  "Copy link to this screen": "இந்தத் திரையின் இணைப்பை நகலெடு",
+  "Copy link to this project": "இந்தத் திட்டத்தின் இணைப்பை நகலெடு",
+  "Link copied. It opens for people who can already see this.": "இணைப்பு நகலெடுக்கப்பட்டது. இதை ஏற்கெனவே பார்க்கக்கூடியவர்களுக்கு மட்டுமே திறக்கும்.",
+  "That was deleted, or it isn’t shared with you": "அது நீக்கப்பட்டது, அல்லது உங்களுடன் பகிரப்படவில்லை",
+  "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "அந்த இணைப்பு நீங்கள் இல்லாத பணியிடத்துக்கானது. அனுப்பியவரிடம் உங்களை அழைக்கச் சொல்லுங்கள்.",
+  "Couldn’t copy the link": "இணைப்பை நகலெடுக்க முடியவில்லை",
+  "🔗 Copy link": "🔗 இணைப்பை நகலெடு"
  },
  "templates": {
   ", last {0}": ", கடைசியாக {0}",

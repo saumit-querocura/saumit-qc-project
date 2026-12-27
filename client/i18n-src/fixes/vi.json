@@ -1571,7 +1571,14 @@
   "These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.": "Các trợ lý này đã lâu không dùng Agram. Nếu bạn vẫn dùng, trợ lý sẽ tự kết nối lại. Nếu bạn đã gỡ, hãy gỡ quyền truy cập ở đây luôn.",
   "Remove access": "Gỡ quyền truy cập",
   "Choose a date": "Chọn ngày",
-  "Last used": "Dùng lần cuối"
+  "Last used": "Dùng lần cuối",
+  "Copy link to this screen": "Sao chép liên kết tới màn hình này",
+  "Copy link to this project": "Sao chép liên kết tới dự án này",
+  "Link copied. It opens for people who can already see this.": "Đã sao chép liên kết. Liên kết chỉ mở với người đã có quyền xem.",
+  "That was deleted, or it isn’t shared with you": "Mục đó đã bị xóa hoặc không được chia sẻ với bạn",
+  "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "Liên kết đó thuộc không gian làm việc mà bạn không tham gia. Hãy nhờ người gửi mời bạn.",
+  "Couldn’t copy the link": "Không thể sao chép liên kết",
+  "🔗 Copy link": "🔗 Sao chép liên kết"
  },
  "templates": {
   ", last {0}": ", lần cuối {0}",

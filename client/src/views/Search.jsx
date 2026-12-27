@@ -106,7 +106,14 @@ export default function Search() {
   const [error, setError] = useState('');
   const input = useRef(null);
   useEffect(() => { loadConversations?.()?.catch?.(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (route.q != null && route.q !== q) { const r = readShortcuts(route.q, { people, chats, projects: projectList }); setText(r.q); setQ(r.q); setF((x) => ({ ...x, ...r.filters })); } }, [route.q]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The words are part of the address, so Back returns to these results
+  const own = useRef(null);
+  useEffect(() => {
+    if (q === (route.q || '')) return undefined;
+    const t = setTimeout(() => { own.current = q; setRoute({ view: 'search', q }, 'replace'); }, 400);
+    return () => clearTimeout(t);
+  }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (route.q === own.current) return; own.current = null; if (route.q != null && route.q !== q) { const r = readShortcuts(route.q, { people, chats, projects: projectList }); setText(r.q); setQ(r.q); setF((x) => ({ ...x, ...r.filters })); } }, [route.q]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const range = useMemo(() => {
     if (f.when === 'today') return { after: iso(new Date()), before: '' };

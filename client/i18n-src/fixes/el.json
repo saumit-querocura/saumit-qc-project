@@ -1833,7 +1833,14 @@
   "These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.": "Αυτοί οι βοηθοί δεν έχουν χρησιμοποιήσει το Agram εδώ και ώρα. Αν χρησιμοποιείτε ακόμη κάποιον, θα συνδεθεί ξανά μόνος του. Αν τον αφαιρέσατε, αφαιρέστε και εδώ την πρόσβασή του.",
   "Remove access": "Αφαίρεση πρόσβασης",
   "Choose a date": "Επιλέξτε ημερομηνία",
-  "Last used": "Τελευταία χρήση"
+  "Last used": "Τελευταία χρήση",
+  "Copy link to this screen": "Αντιγραφή συνδέσμου για αυτή την οθόνη",
+  "Copy link to this project": "Αντιγραφή συνδέσμου για αυτό το έργο",
+  "Link copied. It opens for people who can already see this.": "Ο σύνδεσμος αντιγράφηκε. Ανοίγει για όσους μπορούν ήδη να το δουν.",
+  "That was deleted, or it isn’t shared with you": "Διαγράφηκε ή δεν έχει κοινοποιηθεί σε εσάς",
+  "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "Αυτός ο σύνδεσμος είναι για χώρο εργασίας στον οποίο δεν ανήκετε. Ζητήστε πρόσκληση από όποιον τον έστειλε.",
+  "Couldn’t copy the link": "Δεν ήταν δυνατή η αντιγραφή του συνδέσμου",
+  "🔗 Copy link": "🔗 Αντιγραφή συνδέσμου"
  },
  "templates": {
   ", last {0}": ", τελευταία {0}",

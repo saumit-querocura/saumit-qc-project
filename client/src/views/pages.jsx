@@ -455,8 +455,10 @@ export function Settings({ theme, setTheme, accent, setAccent }) {
   useEffect(() => { if (route?.tab && allTabs.some(([id]) => id === route.tab)) { setTabState(route.tab); remember(route.tab); } }, [route?.tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const remember = (id) => { try { localStorage.setItem('qc.settings.tab', id); } catch { /* ignore */ } };
   // A chosen tab moves keyboard and screen-reader focus to its heading (also when it's already open)
-  const setTab = (id) => { setTabState(id); remember(id); requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(`settings-tab-${id}`)?.focus({ preventScroll: true }))); };
+  const setTab = (id) => { setTabState(id); remember(id); setRoute({ view: 'settings', tab: id }); requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(`settings-tab-${id}`)?.focus({ preventScroll: true }))); };
   const active = allTabs.find(([id]) => id === tab) || allTabs[0];
+  // Opened without a topic (or with one this person doesn't have): the address names the one on screen
+  useEffect(() => { if (route.view === 'settings' && !allTabs.some(([id]) => id === route.tab)) setRoute({ view: 'settings', tab: active[0] }, 'replace'); }, [route, active[0]]); // eslint-disable-line react-hooks/exhaustive-deps
   const is = (id) => active[0] === id;
 
   return (

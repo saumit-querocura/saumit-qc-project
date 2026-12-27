@@ -125,6 +125,9 @@ public final class LaunchActivity extends Activity {
                 String val = inbound.getQueryParameter(key);
                 if (val != null && val.matches("[a-zA-Z0-9_-]{1,80}")) url.appendQueryParameter(key, val);
             }
+            // The screen a copied link points to, for example #/3/project/12
+            String place = inbound.getEncodedFragment();
+            if (place != null && place.matches("/[0-9]{1,15}/[a-z]{1,20}(/[a-z0-9-]{1,40}){0,3}")) url.encodedFragment(place);
         }
         return url.build();
     }

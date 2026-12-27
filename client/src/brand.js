@@ -181,6 +181,13 @@ ${lightSidebar ? `:root:not([data-theme='dark']) .sidebar { background: linear-g
 `;
 }
 
+// The window's title starts with the screen that is open, so tabs and the browser's history say which is which
+let titleBase = PRODUCT, titlePage = '';
+const showTitle = () => { document.title = titlePage ? `${titlePage} · ${titleBase}` : titleBase; };
+export function usePageTitle(page) {
+  useEffect(() => { titlePage = page || ''; showTitle(); return () => { titlePage = ''; showTitle(); }; }, [page]);
+}
+
 /** Apply the open team's look (and its name and icon in the window title) while it is shown. */
 export function useTeamBrand(team) {
   const key = JSON.stringify(team?.brand || null);
@@ -192,7 +199,8 @@ export function useTeamBrand(team) {
     document.documentElement.toggleAttribute('data-agram-look', isAgramLook(brand));
     document.documentElement.toggleAttribute('data-branded', hasTeamPalette(brand));
     document.documentElement.toggleAttribute('data-custom-brand', !!brand.primary); // their own colours: no Agram gradient
-    document.title = team ? `${appName(brand)} · ${team.name}` : PRODUCT;
+    titleBase = team ? `${appName(brand)} · ${team.name}` : PRODUCT;
+    showTitle();
     setProductAlias(team && brand.hide_xfactor && brand.app_name ? brand.app_name : null);
     const icon = document.querySelector("link[rel~='icon']");
     if (icon) icon.href = brand.logo || './logo.png';

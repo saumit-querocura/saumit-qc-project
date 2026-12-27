@@ -8,6 +8,7 @@ import { Avatar, Check, Icon, LabelChip, Picker, PriorityBadge, StatusPill, prio
 import { NudgeButton, PendingBanner } from './assign.jsx';
 import { RemindButton, SaveTemplateModal } from './organize.jsx';
 import { todayStr } from '../lib.js';
+import { linkParts } from '../shared-chat-lib.js';
 import { confirmDelete } from './ConfirmDelete.jsx';
 import { DeadlineModal, Documents, DeadlineHistory, ProgressBlock, TransferModal } from './TaskExtras.jsx';
 import CustomTaskFields from './CustomTaskFields.jsx';
@@ -22,7 +23,7 @@ const FIELD_LABEL = { title: 'title', status: 'status', priority: 'priority', du
 
 export default function TaskDrawer({ id, onClose }) {
   const store = useStore();
-  const { tasks, users, labels, projects, labelList, projectList, me, updateTask, deleteTask, createTask, createLabel, setOpenTaskId, setFocusTaskId, addToMyDay, subscribe, timer, startTimer, stopTimer, canManage, toast, team } = store;
+  const { tasks, users, labels, projects, labelList, projectList, me, updateTask, deleteTask, createTask, createLabel, setOpenTaskId, setFocusTaskId, addToMyDay, subscribe, timer, startTimer, stopTimer, canManage, toast, team, copyLink } = store;
   const task = tasks[id];
   const canTrackTime = allowsWorkspaceFeature(store, 'time_tracking');
   const [detail, setDetail] = useState(null);
@@ -132,6 +133,7 @@ export default function TaskDrawer({ id, onClose }) {
               ...(canTransfer ? [{ label: 'Transfer to someone else…', icon: 'transfer', run: () => setTransfer(true) }] : []),
               { label: t.archived_at ? 'Restore task' : 'Archive task', icon: 'archive', run: () => updateTask(id, { archived_at: !t.archived_at }).then(() => { if (!t.archived_at) onClose(); }).catch((e) => toast(e.message, 'error')) },
               { label: 'Save as template', icon: 'copy', run: () => setSavingTpl(true) },
+              { label: 'Copy link', icon: 'link', run: () => copyLink(undefined, id) },
               { label: 'Copy task number', icon: 'link', run: () => { navigator.clipboard?.writeText(`#${t.id} ${t.title}`); toast('Copied'); } },
               ...(canDelete ? [{ label: 'Delete task', icon: 'trash', danger: true, run: async () => {
                 const n = (k, one, many) => (k ? `${k} ${k === 1 ? one : many}` : null);
@@ -518,7 +520,7 @@ function Comments({ id, detail, reload, onOffline }) {
             <b>{users[c.user_id]?.name || 'Former member'}</b><span>{c.pending ? '⏳ waiting to send' : timeAgo(c.created_at)}</span>
             {(c.user_id === me.id || isAdmin) && <button onClick={async () => { if (await confirmDelete({ title: isReply ? 'Delete this reply?' : 'Delete this comment?', what: `${c.body.length > 120 ? `${c.body.slice(0, 120)}…` : c.body}${!isReply && repliesOf(c.id).length ? ` (and its ${repliesOf(c.id).length} ${repliesOf(c.id).length === 1 ? 'reply' : 'replies'})` : ''}` })) api(`/tasks/${id}/comments/${c.id}`, { method: 'DELETE' }).then(reload); }}>Delete</button>}
           </header>
-          <p>{renderMentions(c.body, users).map((p, i) => (typeof p === 'string' ? p : <span key={i} className="mention">@{p.mention}</span>))}</p>
+          <p>{renderMentions(c.body, users).map((p, i) => (typeof p === 'string' ? linkParts(p).map((l, j) => (l.link ? <a key={`${i}.${j}`} href={l.link} target="_blank" rel="noopener noreferrer nofollow">{l.link}</a> : l.text)) : <span key={i} className="mention">@{p.mention}</span>))}</p>
         </div>
         <div className="comment-actions">
           {Object.entries(c.reactions || {}).map(([e, who]) => (

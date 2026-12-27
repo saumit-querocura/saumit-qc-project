@@ -118,6 +118,13 @@ function createWindow() {
     if (/^https?:/.test(url)) shell.openExternal(url);
   });
 
+  // The Back and Forward buttons on a mouse
+  win.on('app-command', (e, command) => {
+    const pages = win.webContents.navigationHistory;
+    if (command === 'browser-backward' && pages.canGoBack()) { e.preventDefault(); pages.goBack(); }
+    if (command === 'browser-forward' && pages.canGoForward()) { e.preventDefault(); pages.goForward(); }
+  });
+
   // Closing the window keeps the app in the tray so notifications keep arriving.
   win.on('close', (e) => {
     if (quitting) return;

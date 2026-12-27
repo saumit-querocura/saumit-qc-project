@@ -1312,7 +1312,14 @@
   "These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.": "આ આસિસ્ટન્ટે થોડા સમયથી Agram વાપર્યું નથી. તમે હજી વાપરતા હો, તો તે આપમેળે ફરી જોડાશે. તમે તેને દૂર કર્યું હોય, તો તેની ઍક્સેસ અહીંથી પણ દૂર કરો.",
   "Remove access": "ઍક્સેસ દૂર કરો",
   "Choose a date": "તારીખ પસંદ કરો",
-  "Last used": "છેલ્લે વપરાયું"
+  "Last used": "છેલ્લે વપરાયું",
+  "Copy link to this screen": "આ સ્ક્રીનની લિંક કૉપિ કરો",
+  "Copy link to this project": "આ પ્રોજેક્ટની લિંક કૉપિ કરો",
+  "Link copied. It opens for people who can already see this.": "લિંક કૉપિ થઈ. જે લોકો આ પહેલેથી જોઈ શકે છે તેમના માટે જ તે ખૂલે છે.",
+  "That was deleted, or it isn’t shared with you": "તે કાઢી નાખવામાં આવ્યું છે, અથવા તમારી સાથે શેર કરેલું નથી",
+  "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "તે લિંક એવા વર્કસ્પેસની છે જેમાં તમે નથી. જેમણે મોકલી છે તેમને તમને આમંત્રણ આપવા કહો.",
+  "Couldn’t copy the link": "લિંક કૉપિ થઈ શકી નહીં",
+  "🔗 Copy link": "🔗 લિંક કૉપિ કરો"
  },
  "templates": {
   ", last {0}": ", છેલ્લે {0}",

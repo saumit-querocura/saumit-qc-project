@@ -25,9 +25,11 @@ export function setServerUrl(url) { safeSet('qc.server', url ? url.replace(/\/+$
 
 export const getToken = () => safeGet('qc.token');
 export const setToken = (t) => safeSet('qc.token', t);
-/** The team this window is showing. Every request says which team it is for. */
-export const getTeamId = () => Number(safeGet('qc.team')) || null;
-export const setTeamId = (id) => safeSet('qc.team', id ? String(id) : null);
+/** The team this window is showing. Every request says which team it is for. It is kept per window, so a link opened
+ *  in a second tab can show another team; the saved one is where the next window starts. */
+let openTeam = Number(safeGet('qc.team')) || null;
+export const getTeamId = () => openTeam;
+export const setTeamId = (id) => { openTeam = Number(id) || null; safeSet('qc.team', openTeam ? String(openTeam) : null); };
 
 export class ApiError extends Error {
   constructor(message, status) { super(message); this.status = status; }

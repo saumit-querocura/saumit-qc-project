@@ -1334,7 +1334,14 @@
   "These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.": "এই অ্যাসিস্ট্যান্টগুলো কিছুদিন Agram ব্যবহার করেনি। আপনি এখনও ব্যবহার করলে এটি নিজে থেকেই আবার যুক্ত হবে। সরিয়ে দিয়ে থাকলে এখান থেকেও অ্যাক্সেস সরিয়ে দিন।",
   "Remove access": "অ্যাক্সেস সরান",
   "Choose a date": "তারিখ বেছে নিন",
-  "Last used": "শেষ ব্যবহার"
+  "Last used": "শেষ ব্যবহার",
+  "Copy link to this screen": "এই স্ক্রিনের লিংক কপি করুন",
+  "Copy link to this project": "এই প্রকল্পের লিংক কপি করুন",
+  "Link copied. It opens for people who can already see this.": "লিংক কপি হয়েছে। যাঁরা এটি আগে থেকেই দেখতে পারেন, তাঁদের জন্যই খুলবে।",
+  "That was deleted, or it isn’t shared with you": "সেটি মুছে ফেলা হয়েছে, অথবা আপনার সঙ্গে শেয়ার করা নেই",
+  "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "ওই লিংকটি এমন একটি ওয়ার্কস্পেসের, যেখানে আপনি নেই। যিনি পাঠিয়েছেন, তাঁকে আপনাকে আমন্ত্রণ জানাতে বলুন।",
+  "Couldn’t copy the link": "লিংকটি কপি করা গেল না",
+  "🔗 Copy link": "🔗 লিঙ্ক কপি করুন"
  },
  "templates": {
   ", last {0}": ", শেষ {0}",

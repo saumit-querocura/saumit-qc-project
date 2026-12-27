@@ -1363,7 +1363,14 @@
   "These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.": "ഈ അസിസ്റ്റന്റുകൾ കുറച്ചുകാലമായി Agram ഉപയോഗിച്ചിട്ടില്ല. നിങ്ങൾ ഇപ്പോഴും ഉപയോഗിക്കുന്നുണ്ടെങ്കിൽ അത് തനിയെ വീണ്ടും കണക്റ്റ് ചെയ്യും. നീക്കം ചെയ്തെങ്കിൽ, അതിന്റെ ആക്സസ് ഇവിടെ നിന്നും നീക്കം ചെയ്യുക.",
   "Remove access": "ആക്സസ് നീക്കം ചെയ്യുക",
   "Choose a date": "തീയതി തിരഞ്ഞെടുക്കുക",
-  "Last used": "അവസാനം ഉപയോഗിച്ചത്"
+  "Last used": "അവസാനം ഉപയോഗിച്ചത്",
+  "Copy link to this screen": "ഈ സ്ക്രീനിന്റെ ലിങ്ക് പകർത്തുക",
+  "Copy link to this project": "ഈ പ്രോജക്റ്റിന്റെ ലിങ്ക് പകർത്തുക",
+  "Link copied. It opens for people who can already see this.": "ലിങ്ക് പകർത്തി. ഇത് ഇപ്പോൾത്തന്നെ കാണാൻ കഴിയുന്നവർക്കു മാത്രമേ തുറക്കൂ.",
+  "That was deleted, or it isn’t shared with you": "അത് ഇല്ലാതാക്കി, അല്ലെങ്കിൽ നിങ്ങളുമായി പങ്കിട്ടിട്ടില്ല",
+  "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "ആ ലിങ്ക് നിങ്ങൾ ഇല്ലാത്ത വർക്ക്‌സ്‌പെയ്‌സിന്റേതാണ്. അയച്ചയാളോട് നിങ്ങളെ ക്ഷണിക്കാൻ പറയുക.",
+  "Couldn’t copy the link": "ലിങ്ക് പകർത്താനായില്ല",
+  "🔗 Copy link": "🔗 ലിങ്ക് പകർത്തുക"
  },
  "templates": {
   ", last {0}": ", അവസാനം {0}",

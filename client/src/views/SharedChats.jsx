@@ -71,7 +71,7 @@ export default function SharedChats() {
     const off = onShared(({ type, payload }) => {
       if (type === 'shared:typing') return;
       clearTimeout(t); t = setTimeout(load, 250);
-      if (type === 'shared:removed' && payload?.chat_id === openId) { toast('You’re no longer in that shared chat', 'info'); setRoute({ view: 'shared' }); }
+      if (type === 'shared:removed' && payload?.chat_id === openId) { toast('You’re no longer in that shared chat', 'info'); setRoute({ view: 'shared' }, 'replace'); }
     });
     return () => { clearTimeout(t); off(); };
   }, [load, openId, setRoute, toast]);
@@ -122,8 +122,8 @@ export default function SharedChats() {
           </button>
         ))}
       </aside>
-      {tab === 'admin' && adminTab ? <SharedAdmin onChanged={load} onBack={() => setRoute({ view: 'shared' })} />
-        : openId ? <Conversation key={openId} id={openId} onListChanged={load} onBack={() => setRoute({ view: 'shared' })} />
+      {tab === 'admin' && adminTab ? <SharedAdmin onChanged={load} onBack={() => setRoute({ view: 'shared' }, 'back')} />
+        : openId ? <Conversation key={openId} id={openId} onListChanged={load} onBack={() => setRoute({ view: 'shared' }, 'back')} />
           : <section className="sc-blank"><Welcome onStart={start} big /></section>}
       {creating && <NewSharedChat canStart={canStart} onClose={() => setCreating(false)} onCreated={(chat) => { load(); setRoute({ view: 'shared', id: chat.id }); }} />}
     </div>

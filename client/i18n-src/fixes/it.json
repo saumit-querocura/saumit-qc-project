@@ -2086,7 +2086,14 @@
   "These assistants haven’t used Agram for a while. If you still use one, it connects again by itself. If you removed it, remove its access here too.": "Questi assistenti non usano Agram da un po’. Se ne usi ancora uno, si ricollega da solo. Se l’hai rimosso, togli l’accesso anche qui.",
   "Remove access": "Rimuovi accesso",
   "Choose a date": "Scegli una data",
-  "Last used": "Ultimo utilizzo:"
+  "Last used": "Ultimo utilizzo:",
+  "Copy link to this screen": "Copia link a questa schermata",
+  "Copy link to this project": "Copia link a questo progetto",
+  "Link copied. It opens for people who can already see this.": "Link copiato. Si apre per chi può già vedere questo contenuto.",
+  "That was deleted, or it isn’t shared with you": "È stato eliminato o non è condiviso con te",
+  "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "Quel link è di uno spazio di lavoro di cui non fai parte. Chiedi un invito a chi l’ha mandato.",
+  "Couldn’t copy the link": "Impossibile copiare il link",
+  "🔗 Copy link": "🔗 Copia link"
  },
  "templates": {
   ", last {0}": ", l’ultima {0}",

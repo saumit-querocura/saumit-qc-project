@@ -35,7 +35,7 @@ import { ConfirmDeleteHost, confirmDelete } from './components/ConfirmDelete.jsx
 import { inviteFromUrl, TeamGate, TeamSwitcher } from './components/Teams.jsx';
 import { HelpCentre, PageTip } from './components/Onboarding.jsx';
 import { GuideHost } from './components/HowItWorks.jsx';
-import { hasTeamPalette, logoOf, useDark, useTeamBrand } from './brand.js';
+import { hasTeamPalette, logoOf, useDark, usePageTitle, useTeamBrand } from './brand.js';
 import WelcomeQuestions from './components/WelcomeQuestions.jsx';
 import { LanguageButton, LanguagePickerHost } from './components/LanguagePicker.jsx';
 import { pendingSharedInvite, SharedInviteDialog, SharedInviteNotice, useSharedUnread } from './components/SharedInvite.jsx';
@@ -117,7 +117,7 @@ export default function App() {
 function Shell({ theme, setTheme, accent, setAccent }) {
   // Unsent chat text follows navigation, but stays in the signed-in app's memory.
   const chatDrafts = useRef(new Map());
-  const { route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, me, team, users, projects, views, connected, callsOn } = useStore();
+  const { route, setRoute, openTaskId, setOpenTaskId, focusTaskId, setFocusTaskId, me, team, users, projects, views, connected, callsOn, copyLink } = useStore();
   const [quickAdd, setQuickAdd] = useState(null);
   const [eventDraft, setEventDraft] = useState(null);
   const openEvent = useCallback((text = '', source = null, extra = {}) => { setQuickAdd(null); setEventDraft({ ...extra, text, source, teamId: team.id }); setRoute({ view: 'events' }); }, [setRoute, team.id]);
@@ -244,6 +244,7 @@ function Shell({ theme, setTheme, accent, setAccent }) {
   }[route.view] || [''];
 
   let body;
+  usePageTitle(route.view === 'home' ? '' : header[0] || (route.view === 'notebooks' ? 'Notebooks' : ''));
   const projectTab = route.tab || 'tasks';
   const foldlingsSuspended = !!(openTaskId || focusTaskId || quickAdd || palette || projectModal || shortcuts || help);
   const foldlingRoom = route.view === 'notebooks' && (route.id || route.page) ? null : route.view;
@@ -293,6 +294,9 @@ function Shell({ theme, setTheme, accent, setAccent }) {
                 {header[0]}
                 {route.view === 'project' && projects[route.id] && (
                   <button className="icon-btn" title="Edit project" onClick={() => setProjectModal(projects[route.id])}><Icon name="edit" size={14} /></button>
+                )}
+                {route.view === 'project' && projects[route.id] && (
+                  <button className="icon-btn" title="Copy link to this project" aria-label="Copy link to this project" onClick={() => copyLink()}><Icon name="link" size={14} /></button>
                 )}
                 {route.view === 'saved' && views[route.id] && <SavedViewMenu view={views[route.id]} />}
               </h1>}
