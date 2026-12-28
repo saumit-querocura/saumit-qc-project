@@ -27,6 +27,7 @@ import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
@@ -75,6 +76,11 @@ public final class NativeActivity extends ComponentActivity {
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
+        // Never plain http inside Agram's secure page, and warn about known dangerous addresses
+        web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        web.getSettings().setSafeBrowsingEnabled(true);
+        web.getSettings().setGeolocationEnabled(false);
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER); // no stretchy glow past the ends of a page
         // Draw our own backdrop behind the transparent system bars on edge-to-edge Android.
         // Inset the container, not the web document, so the keyboard resizes the actual viewport.

@@ -2059,7 +2059,15 @@
   "That was deleted, or it isn’t shared with you": "Cet élément a été supprimé ou n’est pas partagé avec vous",
   "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "Ce lien mène à un espace de travail dont vous ne faites pas partie. Demandez une invitation à la personne qui l’a envoyé.",
   "Couldn’t copy the link": "Impossible de copier le lien",
-  "🔗 Copy link": "🔗 Copier le lien"
+  "🔗 Copy link": "🔗 Copier le lien",
+  "Your account is harder to break into. Guessing a password or a sign-in code is stopped sooner, wherever the tries come from, and Agram emails you when your password or two-step sign-in changes.": "Votre compte est plus difficile à pirater. Les tentatives de deviner un mot de passe ou un code de connexion sont bloquées plus tôt, d’où qu’elles viennent, et Agram vous écrit par e-mail quand votre mot de passe ou la connexion en deux étapes change.",
+  "Sign out another device and it stops getting anything at once, even if Agram is still open there.": "Déconnectez un autre appareil et il ne reçoit plus rien aussitôt, même si Agram y est encore ouvert.",
+  "Storage and meeting capacity packs are being explored. Limits and prices are not set.": "Des packs de stockage et de capacité de réunion sont à l’étude. Les limites et les prix ne sont pas fixés.",
+  "Every screen now has its own address. Back and Forward work, reloading keeps you where you were, and on Android the Back button goes back a step instead of closing Agram.": "Chaque écran a maintenant sa propre adresse. Précédent et Suivant fonctionnent, recharger la page vous laisse où vous étiez, et sur Android le bouton Retour revient d’un pas au lieu de fermer Agram.",
+  "Copy a link to a task, a project, a notebook page or any screen, and send it. It opens right there for people who can already see it.": "Copiez un lien vers une tâche, un projet, une page de carnet ou n’importe quel écran, et envoyez-le. Il s’ouvre au bon endroit pour les personnes qui y ont déjà accès.",
+  "The calendar is redrawn: every meeting has its own colour, Week shows the hours of the day, and a line marks the time now. On computers, drag a meeting to another time, or click an empty spot to plan something there.": "Le calendrier est redessiné : chaque réunion a sa couleur, la semaine montre les heures de la journée et une ligne marque l’heure actuelle. Sur ordinateur, faites glisser une réunion vers une autre heure, ou cliquez sur un espace vide pour y prévoir quelque chose.",
+  "Day has a small month beside it on computers, and Month on phones is a clear grid of dates with the day’s plan underneath.": "Sur ordinateur, la vue Jour a un petit mois à côté, et sur téléphone, la vue Mois est une grille claire avec le programme du jour en dessous.",
+  "Integrations calls an AI assistant connected only while it is really in touch. Disconnect it in Claude, and Agram stops showing it as connected.": "Intégrations n’indique un assistant IA comme connecté que lorsqu’il est vraiment en contact. Déconnectez-le dans Claude, et Agram ne l’affiche plus comme connecté."
  },
  "templates": {
   ", last {0}": ", dernière exécution {0}",

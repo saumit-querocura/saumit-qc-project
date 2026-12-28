@@ -1341,7 +1341,10 @@
   "That was deleted, or it isn’t shared with you": "সেটি মুছে ফেলা হয়েছে, অথবা আপনার সঙ্গে শেয়ার করা নেই",
   "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "ওই লিংকটি এমন একটি ওয়ার্কস্পেসের, যেখানে আপনি নেই। যিনি পাঠিয়েছেন, তাঁকে আপনাকে আমন্ত্রণ জানাতে বলুন।",
   "Couldn’t copy the link": "লিংকটি কপি করা গেল না",
-  "🔗 Copy link": "🔗 লিঙ্ক কপি করুন"
+  "🔗 Copy link": "🔗 লিঙ্ক কপি করুন",
+  "Your account is harder to break into. Guessing a password or a sign-in code is stopped sooner, wherever the tries come from, and Agram emails you when your password or two-step sign-in changes.": "আপনার অ্যাকাউন্টে ঢোকা এখন আরও কঠিন। পাসওয়ার্ড বা সাইন-ইন কোড আন্দাজ করার চেষ্টা যেখান থেকেই হোক, আগেই থামানো হয়, আর আপনার পাসওয়ার্ড বা টু-স্টেপ সাইন-ইন বদলালে Agram আপনাকে ইমেল করে।",
+  "Sign out another device and it stops getting anything at once, even if Agram is still open there.": "অন্য কোনো ডিভাইস সাইন আউট করলে সেখানে সঙ্গে সঙ্গে সব আসা বন্ধ হয়ে যায়, Agram তখনও খোলা থাকলেও।",
+  "Storage and meeting capacity packs are being explored. Limits and prices are not set.": "স্টোরেজ ও মিটিং ক্ষমতার প্যাক নিয়ে ভাবা হচ্ছে। সীমা ও দাম ঠিক হয়নি।"
  },
  "templates": {
   ", last {0}": ", শেষ {0}",

@@ -50,6 +50,26 @@ async function send(to, subject, text, html) {
   await transport.sendMail({ from: FROM, to, subject, text, html });
 }
 
+/**
+ * The first name for "Hi …". People choose their own name, and a code goes to an address that isn't confirmed yet, so
+ * a "name" holding a link or HTML would let a stranger write their own message in Agram's email. Then it says "there".
+ */
+export const greetingName = (name) => { const first = String(name || '').trim().split(/\s+/)[0] || ''; return /^[\p{L}\p{M}'’-]{1,40}\.?$/u.test(first) ? first : 'there'; };
+
+const NOTICES = {
+  password: ['Your Agram password was changed', 'The password of your Agram account was just changed, and every other device was signed out.'],
+  two_step_off: ['Two-step sign-in was turned off', 'Two-step sign-in was just turned off for your Agram account.'],
+  admin_reset: ['A team admin reset your Agram password', 'An admin of your team just set a temporary password for your Agram account. Two-step sign-in was turned off and every device was signed out. Sign in with the temporary password they give you, then choose your own in Settings and turn two-step sign-in on again.'],
+};
+/** Something about the account's security changed: tell the person, in case it wasn't them. */
+export async function sendSecurityNotice(account, what) {
+  if (!resetAvailable() || !account?.email || !NOTICES[what]) return;
+  const [subject, line] = NOTICES[what];
+  const help = `If this wasn't you, choose “Forgot password?” on the sign-in page right away (${PUBLIC_URL}/app), then look at Settings → Security.`;
+  const first = greetingName(account.name);
+  await send(account.email, subject, `Hi ${first},\n\n${line}\n\n${help}\n`, `<p>Hi ${first},</p><p>${line}</p><p>${help}</p>`);
+}
+
 /** A link into Agram, always built from QC_PUBLIC_URL (null when this server has no public address). */
 export const publicLink = (pathAndQuery) => (PUBLIC_URL ? `${PUBLIC_URL}${pathAndQuery}` : null);
 
@@ -70,7 +90,7 @@ export async function sendLoginAlert(account, req) {
   const { describeDevice, maskIp } = await import('./security.js');
   const when = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
   const device = describeDevice(req?.headers?.['user-agent']);
-  const first = account.name.split(' ')[0];
+  const first = greetingName(account.name);
   const esc = (x) => String(x).replace(/[<>&]/g, '');
   await send(account.email, 'New sign-in to your Agram account',
     `Hi ${first},\n\nYour Agram account was just signed in to from ${device} (network ${maskIp(req?.ip)}) on ${when} IST.\n\nIf this was you, there is nothing to do. If it wasn't, open Agram → Settings → Security, sign that device out, change your password and turn on two-step sign-in.\n`,
@@ -79,7 +99,7 @@ export async function sendLoginAlert(account, req) {
 
 /** A one-time sign-in code by email. */
 export async function sendSignInCode(account, code, purpose = 'sign-in') {
-  const first = account.name.split(' ')[0].replace(/[<>&]/g, '');
+  const first = greetingName(account.name);
   const what = purpose === 'verify' ? 'confirm your email address and start using Agram' : purpose === 'setup' ? 'turn on two-step sign-in' : purpose === 'change' ? 'change your security settings' : 'finish signing in';
   await send(account.email, `${code} is your Agram code`,
     `Hi ${first},\n\nYour Agram code is: ${code}\n\nEnter it to ${what}. It works once, for 10 minutes.\n\nDidn't try to sign in? Someone may know your password: change it in Settings → Security. Never share this code with anyone, including people who say they are from Agram.\n`,
@@ -99,7 +119,7 @@ export async function requestReset(email) {
   const token = crypto.randomBytes(32).toString('base64url');
   accounts.prepare('INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)').run(hash(token), u.id, new Date(Date.now() + 3600e3).toISOString());
   const link = `${PUBLIC_URL}/?reset=${token}`;
-  const first = u.name.split(' ')[0];
+  const first = greetingName(u.name);
   await send(u.email, 'Reset your Agram password',
     `Hi ${first},\n\nSomeone asked to reset the password for your Agram account. If it was you, open this link within the next hour:\n\n${link}\n\nIf it wasn't you, you can ignore this email; your password stays the same.\n`,
     `<p>Hi ${first.replace(/[<>&]/g, '')},</p><p>Someone asked to reset the password for your Agram account. If it was you, open this link within the next hour:</p><p><a href="${link}">Choose a new password</a></p><p style="color:#666">If it wasn't you, you can ignore this email; your password stays the same.</p>`);

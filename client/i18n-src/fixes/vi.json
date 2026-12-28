@@ -1578,7 +1578,10 @@
   "That was deleted, or it isn’t shared with you": "Mục đó đã bị xóa hoặc không được chia sẻ với bạn",
   "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "Liên kết đó thuộc không gian làm việc mà bạn không tham gia. Hãy nhờ người gửi mời bạn.",
   "Couldn’t copy the link": "Không thể sao chép liên kết",
-  "🔗 Copy link": "🔗 Sao chép liên kết"
+  "🔗 Copy link": "🔗 Sao chép liên kết",
+  "Your account is harder to break into. Guessing a password or a sign-in code is stopped sooner, wherever the tries come from, and Agram emails you when your password or two-step sign-in changes.": "Tài khoản của bạn khó bị xâm nhập hơn. Việc đoán mật khẩu hoặc mã đăng nhập bị chặn sớm hơn, dù đến từ đâu, và Agram gửi email cho bạn khi mật khẩu hoặc đăng nhập hai bước thay đổi.",
+  "Sign out another device and it stops getting anything at once, even if Agram is still open there.": "Đăng xuất một thiết bị khác và thiết bị đó ngừng nhận mọi thứ ngay lập tức, dù Agram vẫn đang mở ở đó.",
+  "Storage and meeting capacity packs are being explored. Limits and prices are not set.": "Các gói lưu trữ và sức chứa cuộc họp đang được cân nhắc. Giới hạn và giá chưa được ấn định."
  },
  "templates": {
   ", last {0}": ", lần cuối {0}",

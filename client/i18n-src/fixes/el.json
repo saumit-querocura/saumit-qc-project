@@ -1840,7 +1840,10 @@
   "That was deleted, or it isn’t shared with you": "Διαγράφηκε ή δεν έχει κοινοποιηθεί σε εσάς",
   "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "Αυτός ο σύνδεσμος είναι για χώρο εργασίας στον οποίο δεν ανήκετε. Ζητήστε πρόσκληση από όποιον τον έστειλε.",
   "Couldn’t copy the link": "Δεν ήταν δυνατή η αντιγραφή του συνδέσμου",
-  "🔗 Copy link": "🔗 Αντιγραφή συνδέσμου"
+  "🔗 Copy link": "🔗 Αντιγραφή συνδέσμου",
+  "Your account is harder to break into. Guessing a password or a sign-in code is stopped sooner, wherever the tries come from, and Agram emails you when your password or two-step sign-in changes.": "Ο λογαριασμός σας παραβιάζεται πιο δύσκολα. Οι προσπάθειες να μαντέψει κάποιος κωδικό πρόσβασης ή κωδικό σύνδεσης σταματούν νωρίτερα, από όπου κι αν προέρχονται, και το Agram σάς στέλνει email όταν αλλάζει ο κωδικός ή η σύνδεση δύο βημάτων.",
+  "Sign out another device and it stops getting anything at once, even if Agram is still open there.": "Αποσυνδέστε μια άλλη συσκευή και σταματά αμέσως να λαμβάνει οτιδήποτε, ακόμη κι αν το Agram είναι ακόμη ανοιχτό εκεί.",
+  "Storage and meeting capacity packs are being explored. Limits and prices are not set.": "Εξετάζονται πακέτα αποθήκευσης και χωρητικότητας συσκέψεων. Τα όρια και οι τιμές δεν έχουν οριστεί."
  },
  "templates": {
   ", last {0}": ", τελευταία {0}",

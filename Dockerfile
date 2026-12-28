@@ -13,8 +13,10 @@ COPY server/package*.json ./
 RUN npm ci --omit=dev
 COPY server/ ./
 COPY --from=client /app/client/dist /app/client/dist
+RUN chmod 755 docker-entry.sh && mkdir -p /data && chown node:node /data
 VOLUME /data
 EXPOSE 4300
 # Lets Docker (and "docker ps") see when the server stops answering
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||4300)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+ENTRYPOINT ["/app/server/docker-entry.sh"]
 CMD ["node", "--no-warnings=ExperimentalWarning", "src/index.js"]

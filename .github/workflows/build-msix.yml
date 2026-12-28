@@ -35,9 +35,9 @@ jobs:
       VITE_XFACTOR_SERVER: ${{ inputs.server_url || vars.XFACTOR_SERVER_URL || 'https://agram.work' }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -111,6 +111,28 @@ jobs:
           $env:CSC_KEY_PASSWORD = $env:SIGN_PASSWORD
           npm run dist:exe -- --publish never
           if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
+
+      # Open the finished, signed program once: the sign-in page must show, or nothing is released
+      - name: Start the finished app
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath 'desktop/release/win-unpacked/Agram.exe' -ArgumentList '--agram-package-smoke' -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'The packaged app did not finish starting within two minutes' }
+          if ($p.ExitCode -ne 0) { throw "The packaged app did not open properly (exit code $($p.ExitCode))" }
+          Write-Host 'The packaged app opens and shows the sign-in page'
+          # A copy whose code was changed after the build must refuse to start
+          Copy-Item desktop/release/win-unpacked "$env:RUNNER_TEMP/tampered" -Recurse
+          $asar = "$env:RUNNER_TEMP/tampered/resources/app.asar"
+          $bytes = [IO.File]::ReadAllBytes($asar)
+          $latin = [Text.Encoding]::GetEncoding(28591)
+          $at = $latin.GetString($bytes).IndexOf("const NAME = 'Agram'")
+          if ($at -lt 0) { throw 'Could not find the text to change for the tamper check' }
+          $bytes[$at + 14] = 66
+          [IO.File]::WriteAllBytes($asar, $bytes)
+          $t = Start-Process -FilePath "$env:RUNNER_TEMP/tampered/Agram.exe" -ArgumentList '--agram-package-smoke' -PassThru
+          if (-not $t.WaitForExit(60000)) { $t.Kill(); throw 'The tampered copy kept running' }
+          if ($t.ExitCode -eq 0) { throw 'A tampered copy of the app still opened' }
+          Write-Host "A tampered copy refuses to start (exit code $($t.ExitCode))"
 
       - name: Publish signed installer and update feed sequentially
         if: env.XF_PUBLISH == 'always'
@@ -212,7 +234,7 @@ jobs:
           Get-ChildItem out | Format-Table Name, Length
           if ($env:XF_PUBLISH -eq 'always') { Write-Host "Published release v$env:XF_VERSION: https://github.com/$env:GITHUB_REPOSITORY/releases/tag/v$env:XF_VERSION" }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Agram-Windows
           path: out/*
@@ -232,8 +254,8 @@ jobs:
       VITE_XFACTOR_SERVER: ${{ vars.XFACTOR_CLOUD_URL }}
       VITE_XFACTOR_STORE_URL: ${{ vars.XFACTOR_STORE_URL }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -284,7 +306,7 @@ jobs:
             }
             Write-Host "Declared microphone and camera in $($f.Name)"
           }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Agram-Microsoft-Store
           path: desktop/release/Agram-Store-*.appx

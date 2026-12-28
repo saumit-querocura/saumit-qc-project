@@ -1330,7 +1330,10 @@
   "That was deleted, or it isn’t shared with you": "அது நீக்கப்பட்டது, அல்லது உங்களுடன் பகிரப்படவில்லை",
   "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "அந்த இணைப்பு நீங்கள் இல்லாத பணியிடத்துக்கானது. அனுப்பியவரிடம் உங்களை அழைக்கச் சொல்லுங்கள்.",
   "Couldn’t copy the link": "இணைப்பை நகலெடுக்க முடியவில்லை",
-  "🔗 Copy link": "🔗 இணைப்பை நகலெடு"
+  "🔗 Copy link": "🔗 இணைப்பை நகலெடு",
+  "Your account is harder to break into. Guessing a password or a sign-in code is stopped sooner, wherever the tries come from, and Agram emails you when your password or two-step sign-in changes.": "உங்கள் கணக்கிற்குள் புகுவது இப்போது இன்னும் கடினம். கடவுச்சொல்லையோ உள்நுழைவுக் குறியீட்டையோ ஊகிக்கும் முயற்சிகள் எங்கிருந்து வந்தாலும் விரைவில் நிறுத்தப்படும்; உங்கள் கடவுச்சொல் அல்லது இரு-படி உள்நுழைவு மாறினால் Agram உங்களுக்கு மின்னஞ்சல் அனுப்பும்.",
+  "Sign out another device and it stops getting anything at once, even if Agram is still open there.": "மற்றொரு சாதனத்தை வெளியேற்றினால், அங்கே Agram திறந்திருந்தாலும் உடனே எதுவும் வருவது நின்றுவிடும்.",
+  "Storage and meeting capacity packs are being explored. Limits and prices are not set.": "சேமிப்பிடம் மற்றும் சந்திப்புத் திறன் தொகுப்புகள் பரிசீலனையில் உள்ளன. வரம்புகளும் விலைகளும் முடிவாகவில்லை."
  },
  "templates": {
   ", last {0}": ", கடைசியாக {0}",

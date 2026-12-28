@@ -1370,7 +1370,10 @@
   "That was deleted, or it isn’t shared with you": "അത് ഇല്ലാതാക്കി, അല്ലെങ്കിൽ നിങ്ങളുമായി പങ്കിട്ടിട്ടില്ല",
   "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "ആ ലിങ്ക് നിങ്ങൾ ഇല്ലാത്ത വർക്ക്‌സ്‌പെയ്‌സിന്റേതാണ്. അയച്ചയാളോട് നിങ്ങളെ ക്ഷണിക്കാൻ പറയുക.",
   "Couldn’t copy the link": "ലിങ്ക് പകർത്താനായില്ല",
-  "🔗 Copy link": "🔗 ലിങ്ക് പകർത്തുക"
+  "🔗 Copy link": "🔗 ലിങ്ക് പകർത്തുക",
+  "Your account is harder to break into. Guessing a password or a sign-in code is stopped sooner, wherever the tries come from, and Agram emails you when your password or two-step sign-in changes.": "നിങ്ങളുടെ അക്കൗണ്ടിൽ കടന്നുകയറുന്നത് ഇപ്പോൾ കൂടുതൽ പ്രയാസമാണ്. പാസ്‌വേഡോ സൈൻ-ഇൻ കോഡോ ഊഹിക്കാനുള്ള ശ്രമങ്ങൾ എവിടെ നിന്നായാലും നേരത്തേ തടയും; നിങ്ങളുടെ പാസ്‌വേഡോ രണ്ട്-ഘട്ട സൈൻ-ഇന്നോ മാറുമ്പോൾ Agram നിങ്ങൾക്ക് ഇമെയിൽ അയയ്ക്കും.",
+  "Sign out another device and it stops getting anything at once, even if Agram is still open there.": "മറ്റൊരു ഉപകരണം സൈൻ ഔട്ട് ചെയ്താൽ, അവിടെ Agram തുറന്നിരുന്നാലും ഉടൻ ഒന്നും ലഭിക്കാതാകും.",
+  "Storage and meeting capacity packs are being explored. Limits and prices are not set.": "സ്റ്റോറേജ്, മീറ്റിംഗ് ശേഷി പാക്കുകൾ പരിഗണനയിലാണ്. പരിധികളും വിലകളും തീരുമാനിച്ചിട്ടില്ല."
  },
  "templates": {
   ", last {0}": ", അവസാനം {0}",

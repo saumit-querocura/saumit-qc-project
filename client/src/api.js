@@ -154,17 +154,27 @@ export function connectRealtime(onMessage, onStatus, { crossTeamChat = false } =
   let closed = false;
   let delay = 1000;
   let timer = null;
+  // On the web the page and the server are always the same version, so the session travels beside the address, never in
+  // it. The installed apps may be newer than the server they reach, so they keep the older way (it is encrypted too).
+  let beside = !isFile && !desktop && getServerUrl() === location.origin;
   const open = () => {
     clearTimeout(timer);
     if (closed) return;
-    const url = getServerUrl().replace(/^http/, 'ws') + '/ws?token=' + encodeURIComponent(getToken() || '') + '&team=' + (getTeamId() || '') + (crossTeamChat ? '&cross_team_chat=1' : '');
-    ws = new WebSocket(url);
+    const url = getServerUrl().replace(/^http/, 'ws') + '/ws?' + (beside ? '' : 'token=' + encodeURIComponent(getToken() || '') + '&') + 'team=' + (getTeamId() || '') + (crossTeamChat ? '&cross_team_chat=1' : '');
+    ws = beside ? new WebSocket(url, ['agram', 'agram.session.' + (getToken() || '')]) : new WebSocket(url);
     liveSocket = ws;
     ws.onopen = () => { delay = 1000; onStatus?.(true); };
     ws.onmessage = (e) => { try { onMessage(JSON.parse(e.data)); } catch { /* ignore */ } };
     ws.onclose = (e) => {
       onStatus?.(false);
-      if (closed || e.code === 4001 || e.code === 4003) return;
+      if (closed || e.code === 4003) return;
+      if (e.code === 4001) {
+        // Refused. Ask who is signed in: a session that has ended shows the sign-in page (api() does that); one that is
+        // fine means this server doesn't know the newer way yet, so use the older one.
+        if (beside && getToken()) { beside = false; api('/me').then(() => { if (!closed) open(); }, () => {}); }
+        else if (getToken()) api('/me').catch(() => {});
+        return;
+      }
       timer = setTimeout(open, delay);
       delay = Math.min(delay * 2, 15000);
     };

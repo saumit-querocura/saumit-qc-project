@@ -74,15 +74,18 @@ export const PUBLIC_EVENTS = [...new Set(Object.values(WEBHOOK_EVENTS))];
 
 // ---- Safe destinations --------------------------------------------------------------------------
 /** True for addresses inside a private network, this machine, or otherwise not on the public internet. */
+const V4 = [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24],
+  ['192.88.99.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 3]];
+const inside4 = new net.BlockList(), public6 = new net.BlockList(), inside6 = new net.BlockList();
+for (const [a, n] of V4) inside4.addSubnet(a, n, 'ipv4');
+public6.addSubnet('2000::', 3, 'ipv6'); // the only range handed out for the public internet
+// …apart from these: addresses that carry an IPv4 address inside (Teredo, 6to4) and ones kept for examples
+for (const [a, n] of [['2001::', 23], ['2001:db8::', 32], ['2002::', 16], ['3fff::', 20]]) inside6.addSubnet(a, n, 'ipv6');
 export function privateAddress(ip) {
-  if (net.isIPv4(ip)) {
-    const [a, b] = ip.split('.').map(Number);
-    return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
-      || (a === 192 && b === 168) || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19)) || a >= 224;
-  }
-  const v = ip.toLowerCase();
-  if (v.startsWith('::ffff:')) return privateAddress(v.slice(7));
-  return v === '::' || v === '::1' || v.startsWith('fc') || v.startsWith('fd') || v.startsWith('fe8') || v.startsWith('fe9') || v.startsWith('fea') || v.startsWith('feb') || v.startsWith('ff') || v.startsWith('64:ff9b');
+  const v = String(ip || '').replace(/^\[|\]$/g, '').replace(/%.*$/, '').toLowerCase();
+  if (net.isIPv4(v)) return inside4.check(v, 'ipv4');
+  if (!net.isIPv6(v)) return true; // not an address at all: never treat it as safe
+  return !public6.check(v, 'ipv6') || inside6.check(v, 'ipv6');
 }
 const allowHttp = () => process.env.QC_WEBHOOK_ALLOW_PRIVATE === '1'; // for local testing only
 
@@ -92,7 +95,10 @@ export function destinationProblem(url) {
   try { u = new URL(url); } catch { return 'Enter a full web address, starting with https://'; }
   if (u.protocol !== 'https:' && !(allowHttp() && u.protocol === 'http:')) return 'Webhook addresses must start with https://';
   if (u.username || u.password) return 'Put credentials in your receiving app, not in the address';
-  if (!allowHttp() && (u.hostname === 'localhost' || u.hostname.endsWith('.local') || u.hostname.endsWith('.internal') || (net.isIP(u.hostname) && privateAddress(u.hostname)))) return 'That address is not on the public internet';
+  // An address written as numbers is connected to directly, without the DNS check below, so it is checked here.
+  // IPv6 ones come in square brackets, and a name may end in a dot.
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (!allowHttp() && (/(^|\.)(localhost|local|internal|localdomain|home\.arpa)$/.test(host) || (net.isIP(host) && privateAddress(host)))) return 'That address is not on the public internet';
   return null;
 }
 

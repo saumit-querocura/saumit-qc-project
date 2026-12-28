@@ -1319,7 +1319,10 @@
   "That was deleted, or it isn’t shared with you": "તે કાઢી નાખવામાં આવ્યું છે, અથવા તમારી સાથે શેર કરેલું નથી",
   "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "તે લિંક એવા વર્કસ્પેસની છે જેમાં તમે નથી. જેમણે મોકલી છે તેમને તમને આમંત્રણ આપવા કહો.",
   "Couldn’t copy the link": "લિંક કૉપિ થઈ શકી નહીં",
-  "🔗 Copy link": "🔗 લિંક કૉપિ કરો"
+  "🔗 Copy link": "🔗 લિંક કૉપિ કરો",
+  "Your account is harder to break into. Guessing a password or a sign-in code is stopped sooner, wherever the tries come from, and Agram emails you when your password or two-step sign-in changes.": "તમારા એકાઉન્ટમાં ઘૂસવું હવે વધુ મુશ્કેલ છે. પાસવર્ડ કે સાઇન-ઇન કોડ ધારવાના પ્રયાસો ગમે ત્યાંથી થાય, વહેલા રોકી દેવાય છે, અને તમારો પાસવર્ડ કે ટુ-સ્ટેપ સાઇન-ઇન બદલાય ત્યારે Agram તમને ઇમેઇલ કરે છે.",
+  "Sign out another device and it stops getting anything at once, even if Agram is still open there.": "બીજા ડિવાઇસને સાઇન આઉટ કરો એટલે તેને તરત બધું મળવાનું બંધ થાય છે, ભલે ત્યાં Agram હજી ખુલ્લું હોય.",
+  "Storage and meeting capacity packs are being explored. Limits and prices are not set.": "સ્ટોરેજ અને મીટિંગ ક્ષમતાના પૅક પર વિચાર ચાલી રહ્યો છે. મર્યાદા અને કિંમતો નક્કી નથી."
  },
  "templates": {
   ", last {0}": ", છેલ્લે {0}",

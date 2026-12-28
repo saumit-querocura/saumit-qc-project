@@ -9,6 +9,9 @@ import { workspacePlan } from './plans.js';
 import { emitTeamEvent } from './integrations/webhooks.js';
 import { audienceOf } from './task-access.js';
 
+const PROTOCOL = 'agram', TOKEN_PREFIX = 'agram.session.';
+const MAX_WINDOWS = Number(process.env.QC_MAX_WINDOWS) || 60; // live windows one person can have open
+
 const clients = new Map(); // ws -> { userId, teamId }: each window watches one team
 let wssRef = null;
 
@@ -20,7 +23,12 @@ export function closeRealtime() {
 }
 
 export function attachRealtime(server) {
-  const wss = new WebSocketServer({ server, path: '/ws' });
+  const wss = new WebSocketServer({
+    server, path: '/ws', maxPayload: 256 * 1024, perMessageDeflate: false,
+    // The browser app sends its session as a second "protocol", so it never appears in a web address (or in a log of
+    // addresses). Only the plain name is answered back.
+    handleProtocols: (offered) => (offered.has(PROTOCOL) ? PROTOCOL : false),
+  });
   // ws re-emits the HTTP server's errors (e.g. port already in use). The HTTP server's own listener
   // handles them; without this one they would crash the process.
   wss.on('error', () => {});
@@ -28,11 +36,14 @@ export function attachRealtime(server) {
   const lastPlan = new Map();
   wss.on('connection', (ws, req) => {
     const url = new URL(req.url, 'http://x');
-    const token = url.searchParams.get('token');
+    const offered = String(req.headers['sec-websocket-protocol'] || '').split(',').map((x) => x.trim()).find((x) => x.startsWith(TOKEN_PREFIX));
+    const token = offered ? offered.slice(TOKEN_PREFIX.length) : url.searchParams.get('token');
+    ws.on('error', () => {}); // a message that is too large or malformed closes this connection only
     const user = verifyToken(token);
     if (!user) return ws.close(4001, 'unauthorized');
     const teamId = resolveTeamId(user.id, url.searchParams.get('team'));
     if (teamAccess(user.id, teamId).error) return ws.close(4003, 'not a member of this team');
+    if ([...clients.values()].filter((c) => c.userId === user.id).length >= MAX_WINDOWS) return ws.close(1013, 'too many windows');
     clients.set(ws, { userId: user.id, teamId, token, epoch: sessionEpoch(), crossTeamChat: url.searchParams.get('cross_team_chat') === '1' });
     const plan = inTeam(teamId, workspacePlan);
     if (!lastPlan.has(teamId)) lastPlan.set(teamId, plan.plan);
@@ -54,6 +65,10 @@ export function attachRealtime(server) {
     ws.on('message', (raw) => {
       if (!currentSession(ws)) return;
       if (raw.length > 120_000) return;
+      // Far more than a busy call needs: one window can't keep the server busy for everyone
+      const t = Date.now();
+      if (t - (ws.burstAt || 0) > 10e3) { ws.burstAt = t; ws.burst = 0; }
+      if (++ws.burst > 1000) return ws.close(1008, 'too many messages');
       let msg;
       try { msg = JSON.parse(raw); } catch { return; }
       if (typeof msg?.type === 'string' && msg.type.startsWith('call:')) {
@@ -68,7 +83,7 @@ export function attachRealtime(server) {
   });
   const iv = setInterval(() => {
     for (const ws of wss.clients) {
-      if (!currentSession(ws)) continue;
+      if (!currentSession(ws) || !stillAllowed(ws)) continue;
       if (!ws.isAlive) { ws.terminate(); continue; }
       ws.isAlive = false;
       ws.ping();
@@ -98,6 +113,26 @@ function currentSession(ws) {
   if (!client || client.epoch === sessionEpoch()) return true;
   if (ws.readyState === 1) ws.close(4001, 'early-access-reset');
   return false;
+}
+
+/**
+ * Signed out, removed from the team or paused since this window connected? Then it is closed. The code is an ordinary
+ * one, so the window tries once more: with a new session (the person just changed their password here) it carries on,
+ * and without one it is refused.
+ */
+function stillAllowed(ws) {
+  const c = clients.get(ws);
+  if (!c) return true;
+  try {
+    if (verifyToken(c.token, { touch: false }) && !teamAccess(c.userId, c.teamId).error) return true;
+  } catch { return true; } // the database is closing
+  clients.delete(ws); // nothing more is sent to it
+  try { ws.close(4000, 'session-ended'); } catch { /* gone */ }
+  return false;
+}
+/** After a person signed devices out: close the windows of those devices now. */
+export function dropEndedSessions(userId) {
+  for (const [ws, c] of [...clients]) if (c.userId === userId) stillAllowed(ws);
 }
 
 function send(ws, msg) {
