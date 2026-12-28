@@ -91,7 +91,9 @@ export function passwordProblem(pw, { email = '', name = '' } = {}) {
   if (p.length < 8) return 'Use at least 8 characters';
   if (p.length > 200) return 'That password is too long';
   const low = p.toLowerCase();
-  if (COMMON.has(low) || /^(.)\1+$/.test(p) || /^(0123456789|1234567890|9876543210|abcdefghij)+/.test(low)) return 'That password is too easy to guess. Try three random words, like “mango river lantern”.';
+  // "P@ssw0rd2024!" is "password" to anyone guessing: undo the usual swaps and drop the numbers and signs at the end
+  const plain = low.replace(/[\d\W_]+$/, '').replace(/[@4]/g, 'a').replace(/0/g, 'o').replace(/[$5]/g, 's').replace(/3/g, 'e').replace(/[1!]/g, 'i');
+  if (COMMON.has(low) || COMMON.has(plain) || /^(password|passw|qwerty|admin|welcome|letmein|iloveyou|agram|querocura)$/.test(plain) || /^(.)\1+$/.test(p) || /^(0123456789|1234567890|9876543210|abcdefghij)+/.test(low)) return 'That password is too easy to guess. Try three random words, like “mango river lantern”.';
   const local = String(email).toLowerCase().split('@')[0];
   if ((local.length >= 4 && low.includes(local)) || (name && low.replace(/\s/g, '') === String(name).toLowerCase().replace(/\s/g, ''))) return "Don't use your name or email in your password";
   return null;
@@ -115,18 +117,24 @@ export function createSession(userId, req) {
 }
 const touched = new Map();
 /** Is this session still signed in? Updates "last active" at most every 5 minutes. */
-export function sessionAlive(sid, userId) {
+export function sessionAlive(sid, userId, touch = true) {
   const row = accounts.prepare('SELECT user_id FROM sessions WHERE id = ?').get(sid);
   if (!row || row.user_id !== userId) return false;
-  if (Date.now() - (touched.get(sid) || 0) > 300e3) {
+  if (touch && Date.now() - (touched.get(sid) || 0) > 300e3) {
     touched.set(sid, Date.now());
+    if (touched.size > 20000) for (const [k, at] of touched) if (Date.now() - at > 300e3) touched.delete(k);
     accounts.prepare('UPDATE sessions SET last_seen_at = ? WHERE id = ?').run(new Date().toISOString(), sid);
   }
   return true;
 }
 export const listSessions = (userId) => accounts.prepare('SELECT id, device, ip, created_at, last_seen_at FROM sessions WHERE user_id = ? ORDER BY last_seen_at DESC').all(userId);
-export const endSession = (userId, sid) => accounts.prepare('DELETE FROM sessions WHERE user_id = ? AND id = ?').run(userId, sid).changes > 0;
-export const endAllSessions = (userId, except = null) => accounts.prepare('DELETE FROM sessions WHERE user_id = ? AND id IS NOT ?').run(userId, except);
+// Told when devices are signed out, so their open windows stop getting live updates (set in index.js)
+let sessionsEnded = () => {};
+export const onSessionsEnded = (fn) => { sessionsEnded = fn; };
+export const endSession = (userId, sid) => { const done = accounts.prepare('DELETE FROM sessions WHERE user_id = ? AND id = ?').run(userId, sid).changes > 0; if (done) sessionsEnded(userId); return done; };
+export const endAllSessions = (userId, except = null) => { accounts.prepare('DELETE FROM sessions WHERE user_id = ? AND id IS NOT ?').run(userId, except); sessionsEnded(userId); };
+/** Has this person signed in from this network before (on a device that is still signed in)? */
+export const knownNetwork = (userId, ip) => { const m = maskIp(ip || ''); return !!m && !!accounts.prepare('SELECT 1 FROM sessions WHERE user_id = ? AND ip = ?').get(userId, m); };
 /** A sign-in from a kind of device and network this person hasn't used before. */
 export function isNewDevice(userId, req) {
   const device = describeDevice(req?.headers?.['user-agent']), ip = maskIp(req?.ip || '');

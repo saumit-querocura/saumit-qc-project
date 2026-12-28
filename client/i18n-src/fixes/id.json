@@ -2611,7 +2611,15 @@
   "That was deleted, or it isn’t shared with you": "Itu sudah dihapus, atau tidak dibagikan kepada Anda",
   "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "Tautan itu untuk ruang kerja yang tidak Anda ikuti. Minta pengirimnya mengundang Anda.",
   "Couldn’t copy the link": "Tautan tidak bisa disalin",
-  "🔗 Copy link": "🔗 Salin tautan"
+  "🔗 Copy link": "🔗 Salin tautan",
+  "Your account is harder to break into. Guessing a password or a sign-in code is stopped sooner, wherever the tries come from, and Agram emails you when your password or two-step sign-in changes.": "Akun Anda lebih sulit dibobol. Upaya menebak kata sandi atau kode masuk dihentikan lebih cepat, dari mana pun datangnya, dan Agram mengirim email saat kata sandi atau login dua langkah Anda berubah.",
+  "Sign out another device and it stops getting anything at once, even if Agram is still open there.": "Keluarkan perangkat lain dan perangkat itu langsung berhenti menerima apa pun, meskipun Agram masih terbuka di sana.",
+  "Storage and meeting capacity packs are being explored. Limits and prices are not set.": "Paket penyimpanan dan kapasitas rapat sedang dijajaki. Batas dan harga belum ditetapkan.",
+  "Every screen now has its own address. Back and Forward work, reloading keeps you where you were, and on Android the Back button goes back a step instead of closing Agram.": "Setiap layar kini punya alamatnya sendiri. Kembali dan Maju berfungsi, memuat ulang membuat Anda tetap di tempat yang sama, dan di Android tombol Kembali mundur satu langkah, bukan menutup Agram.",
+  "Copy a link to a task, a project, a notebook page or any screen, and send it. It opens right there for people who can already see it.": "Salin tautan ke tugas, proyek, halaman buku catatan, atau layar mana pun, lalu kirimkan. Tautan terbuka tepat di sana bagi orang yang memang sudah bisa melihatnya.",
+  "The calendar is redrawn: every meeting has its own colour, Week shows the hours of the day, and a line marks the time now. On computers, drag a meeting to another time, or click an empty spot to plan something there.": "Kalender dirancang ulang: setiap rapat punya warnanya sendiri, Minggu menampilkan jam dalam sehari, dan sebuah garis menandai waktu sekarang. Di komputer, seret rapat ke waktu lain, atau klik tempat kosong untuk merencanakan sesuatu.",
+  "Day has a small month beside it on computers, and Month on phones is a clear grid of dates with the day’s plan underneath.": "Di komputer, Hari punya bulan kecil di sampingnya, dan di ponsel, Bulan berupa kisi tanggal yang jelas dengan rencana hari itu di bawahnya.",
+  "Integrations calls an AI assistant connected only while it is really in touch. Disconnect it in Claude, and Agram stops showing it as connected.": "Integrasi menyebut asisten AI terhubung hanya selama benar-benar berkomunikasi. Putuskan di Claude, dan Agram berhenti menampilkannya sebagai terhubung."
  },
  "templates": {
   ", last {0}": ", terakhir {0}",

@@ -2696,7 +2696,10 @@
   "That was deleted, or it isn’t shared with you": "ते हटवले गेले आहे, किंवा तुमच्यासोबत शेअर केलेले नाही",
   "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "ती लिंक तुम्ही नसलेल्या वर्कस्पेसची आहे. ज्यांनी पाठवली त्यांना तुम्हाला आमंत्रित करायला सांगा.",
   "Couldn’t copy the link": "लिंक कॉपी करता आली नाही",
-  "🔗 Copy link": "🔗 लिंक कॉपी करा"
+  "🔗 Copy link": "🔗 लिंक कॉपी करा",
+  "Your account is harder to break into. Guessing a password or a sign-in code is stopped sooner, wherever the tries come from, and Agram emails you when your password or two-step sign-in changes.": "तुमच्या खात्यात घुसणे आता अधिक कठीण आहे. पासवर्ड किंवा साइन-इन कोडचा अंदाज लावण्याचे प्रयत्न कुठूनही झाले तरी लवकर थांबवले जातात, आणि तुमचा पासवर्ड किंवा टू-स्टेप साइन-इन बदलल्यास Agram तुम्हाला ईमेल करते.",
+  "Sign out another device and it stops getting anything at once, even if Agram is still open there.": "दुसरे डिव्हाइस साइन आउट करा आणि तिथे Agram उघडे असले तरी त्याला लगेच काहीही मिळणे बंद होते.",
+  "Storage and meeting capacity packs are being explored. Limits and prices are not set.": "स्टोरेज आणि मीटिंग क्षमतेच्या पॅकवर विचार सुरू आहे. मर्यादा आणि किंमती ठरलेल्या नाहीत."
  },
  "templates": {
   ", last {0}": ", शेवटचे {0}",

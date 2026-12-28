@@ -38,7 +38,7 @@ python3 - "$bin" "$arch" "$version" <<'PY'
 from subprocess import run
 from sys import argv
 result = run([argv[1], "--agram-package-smoke"], capture_output=True, text=True, timeout=50)
-expected = f"AGRAM_MAC_SMOKE_OK {argv[2]} {argv[3]}"
+expected = f"AGRAM_SMOKE_OK {argv[2]} {argv[3]}"
 print(result.stdout, end="")
 if result.returncode or expected not in result.stdout.splitlines():
     print(result.stderr, end="")

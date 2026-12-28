@@ -68,7 +68,7 @@ function registrationAllowed(ip) {
   const t = Date.now(), list = (registrations.get(ip) || []).filter((x) => t - x < 3600e3);
   if (list.length >= 30) return false;
   list.push(t); registrations.set(ip, list);
-  if (registrations.size > 5000) registrations.clear();
+  if (registrations.size > 5000) for (const [k, v] of registrations) if (!v.some((x) => t - x < 3600e3)) registrations.delete(k);
   return true;
 }
 
@@ -137,6 +137,7 @@ export function oauthRouter() {
     }
     if (b.grant_type === 'refresh_token') {
       const old = findToken(String(b.refresh_token || ''), ['oauth_refresh']);
+      if (!old) refreshReplayed(String(b.refresh_token || ''), client.client_id);
       if (!old || old.client_id !== client.client_id) return oauthError(res, 400, 'invalid_grant', 'The refresh token is not valid');
       // Rotate: the old pair stops working and a new pair continues the same grant
       accounts.prepare('UPDATE api_tokens SET revoked_at = ? WHERE grant_id = ? AND revoked_at IS NULL').run(now(), old.grant_id);
@@ -154,6 +155,20 @@ export function oauthRouter() {
     res.status(200).json({}); // RFC 7009: the same answer whether or not the token existed
   });
   return r;
+}
+
+/**
+ * A refresh token works once. One used again well after it was replaced may have been copied, so the whole
+ * connection ends and the person approves the app again (OAuth 2.1). A repeat within a few minutes is only an app
+ * retrying after a lost answer, and ends nothing.
+ */
+const REPLAY_GRACE = 5 * 60e3;
+function refreshReplayed(token, clientId) {
+  const row = accounts.prepare("SELECT * FROM api_tokens WHERE token_hash = ? AND kind = 'oauth_refresh'").get(hashToken(token));
+  if (!row?.revoked_at || row.client_id !== clientId || Date.now() - Date.parse(row.revoked_at) < REPLAY_GRACE) return false;
+  const ended = accounts.prepare('UPDATE api_tokens SET revoked_at = ? WHERE grant_id = ? AND revoked_at IS NULL').run(now(), row.grant_id).changes > 0;
+  if (ended) connectionsChanged(row.user_id);
+  return ended;
 }
 
 function issuePair({ userId, teamId, scopes, client, grantId = crypto.randomBytes(12).toString('base64url') }) {

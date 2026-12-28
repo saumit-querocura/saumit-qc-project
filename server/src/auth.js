@@ -14,6 +14,9 @@ const secret = () => {
   return key;
 };
 
+// Only tokens signed the way Agram signs them are ever read
+const ONLY = { algorithms: ['HS256'] };
+
 /** Sessions belong to a person (not a team): one sign-in works for every team they are in. */
 // Each sign-in is a session (a device): it can be seen and signed out from Settings → Security.
 export function signToken(account, req = null) {
@@ -22,21 +25,21 @@ export function signToken(account, req = null) {
   return jwt.sign({ sub: account.id, tv: account.token_version || 0, sid, ...(epoch ? { ea: epoch } : {}) }, secret(), { expiresIn: '30d' });
 }
 /** The session id inside a token (for "this device"). */
-export function sessionOf(token) { try { return jwt.verify(token, secret()).sid || null; } catch { return null; } }
+export function sessionOf(token) { try { return jwt.verify(token, secret(), ONLY).sid || null; } catch { return null; } }
 /** A short-lived ticket between "password OK" and "authenticator code OK". */
 export const signTicket = (accountId) => jwt.sign({ sub: accountId, p: '2fa' }, secret(), { expiresIn: '5m' });
 export function verifyTicket(ticket) {
-  try { const p = jwt.verify(String(ticket || ''), secret()); return p.p === '2fa' ? p.sub : null; } catch { return null; }
+  try { const p = jwt.verify(String(ticket || ''), secret(), ONLY); return p.p === '2fa' ? p.sub : null; } catch { return null; }
 }
 
-/** The signed-in person's account (accounts.db), or null. */
-export function verifyToken(token) {
+/** The signed-in person's account (accounts.db), or null. With touch: false the check doesn't count as activity. */
+export function verifyToken(token, { touch = true } = {}) {
   try {
-    const payload = jwt.verify(token, secret());
+    const payload = jwt.verify(token, secret(), ONLY);
     const account = accounts.prepare('SELECT * FROM users WHERE id = ?').get(payload.sub);
     if (!account || (payload.tv || 0) !== (account.token_version || 0) || payload.p || (payload.ea || '') !== sessionEpoch()) return null;
     // Signed out from Settings → Security (tokens from before sessions existed have no sid)
-    if (payload.sid && !sessionAlive(payload.sid, account.id)) return null;
+    if (payload.sid && !sessionAlive(payload.sid, account.id, touch)) return null;
     return payload.sid ? Object.assign(account, { session_id: payload.sid }) : account;
   } catch {
     return null;

@@ -224,7 +224,7 @@ export default function Plans() {
       <section><Icon name="lock" size={19} /><div><h3>Safety isn’t an upgrade</h3><p>Encryption, account protection, accessibility, personal export, account deletion and team permissions stay core.</p></div></section>
       <section><Icon name="star" size={19} /><div><h3>Different ways to track progress</h3><p>XP and levels belong in Free Personal, Student, Personal Premium and Teams. Teams Pro, Business and Enterprise use delivery and collaboration metrics instead.</p></div></section>
       <section><Icon name="team" size={19} /><div><h3>Team permissions still apply</h3><p>Task delegation stays inside the selected team. Both people must be active members, and admin or lead roles in that team do not receive delegated tasks.</p></div></section>
-      <section><Icon name="plus" size={19} /><div><h3>Extra capacity is optional</h3><p>Storage and meeting capacity packs, and future AI usage, are being explored. Limits and prices are not set.</p></div></section>
+      <section><Icon name="plus" size={19} /><div><h3>Extra capacity is optional</h3><p>Storage and meeting capacity packs are being explored. Limits and prices are not set.</p></div></section>
     </div>
   </div>;
 }

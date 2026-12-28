@@ -1340,7 +1340,10 @@
   "That was deleted, or it isn’t shared with you": "అది తొలగించబడింది, లేదా మీతో షేర్ చేయలేదు",
   "That link is for a workspace you’re not in. Ask the person who sent it to invite you.": "ఆ లింక్ మీరు లేని వర్క్‌స్పేస్‌ది. పంపిన వారిని మిమ్మల్ని ఆహ్వానించమని అడగండి.",
   "Couldn’t copy the link": "లింక్‌ను కాపీ చేయలేకపోయాం",
-  "🔗 Copy link": "🔗 లింక్ కాపీ చేయండి"
+  "🔗 Copy link": "🔗 లింక్ కాపీ చేయండి",
+  "Your account is harder to break into. Guessing a password or a sign-in code is stopped sooner, wherever the tries come from, and Agram emails you when your password or two-step sign-in changes.": "మీ ఖాతాలోకి చొరబడటం ఇప్పుడు మరింత కష్టం. పాస్‌వర్డ్ లేదా సైన్-ఇన్ కోడ్‌ను ఊహించే ప్రయత్నాలు ఎక్కడి నుంచి వచ్చినా త్వరగా ఆపబడతాయి, మీ పాస్‌వర్డ్ లేదా రెండు-దశల సైన్-ఇన్ మారినప్పుడు Agram మీకు ఇమెయిల్ చేస్తుంది.",
+  "Sign out another device and it stops getting anything at once, even if Agram is still open there.": "మరో పరికరాన్ని సైన్ అవుట్ చేస్తే, అక్కడ Agram ఇంకా తెరిచి ఉన్నా వెంటనే ఏదీ అందడం ఆగిపోతుంది.",
+  "Storage and meeting capacity packs are being explored. Limits and prices are not set.": "స్టోరేజ్ మరియు మీటింగ్ సామర్థ్య ప్యాక్‌లను పరిశీలిస్తున్నాం. పరిమితులు, ధరలు ఇంకా నిర్ణయించలేదు."
  },
  "templates": {
   ", last {0}": ", చివరిగా {0}",

@@ -16,6 +16,10 @@ const cmp = (a, b) => {
 
 /** Highlights shown once after someone updates to a version. Newest first. */
 const CHANGES = {
+  '2.37.0': [
+    ['lock', 'Your account is harder to break into. Guessing a password or a sign-in code is stopped sooner, wherever the tries come from, and Agram emails you when your password or two-step sign-in changes.'],
+    ['logout', 'Sign out another device and it stops getting anything at once, even if Agram is still open there.'],
+  ],
   '2.36.0': [
     ['link', 'Every screen now has its own address. Back and Forward work, reloading keeps you where you were, and on Android the Back button goes back a step instead of closing Agram.'],
     ['copy', 'Copy a link to a task, a project, a notebook page or any screen, and send it. It opens right there for people who can already see it.'],

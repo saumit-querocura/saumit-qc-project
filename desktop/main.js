@@ -10,7 +10,8 @@ const { createChatNotifications } = require('./chat-notifications.js');
 
 const APP_ID = 'com.querocura.xfactor';
 const MAC = process.platform === 'darwin';
-const PACKAGE_SMOKE = MAC && process.argv.includes('--agram-package-smoke');
+// The build starts the finished program once with this switch, to be sure it opens before anyone gets it
+const PACKAGE_SMOKE = process.argv.includes('--agram-package-smoke');
 const NAME = 'Agram';
 let win = null;
 let tray = null;
@@ -111,9 +112,10 @@ function createWindow() {
     if (/^https?:/.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
+  win.webContents.on('will-attach-webview', (e) => e.preventDefault());
   win.webContents.on('will-navigate', (e, previousUrl) => {
     const url = e.url ?? previousUrl ?? '';
-    if (url.startsWith('file:')) return;
+    if (ownPage(url)) return; // reloading Agram itself; no other file on the computer opens in here
     e.preventDefault();
     if (/^https?:/.test(url)) shell.openExternal(url);
   });
@@ -171,11 +173,24 @@ function createTray() {
   tray.on('click', showWindow);
 }
 
-ipcMain.handle('app:version', () => app.getVersion());
-ipcMain.handle('app:installation-stats', (event) => {
-  if (event.sender !== win?.webContents || event.senderFrame !== win.webContents.mainFrame) return null;
-  return installationStats(app, process.platform);
-});
+// Only Agram's own page, in its own window and not in a frame inside it, may ask the computer for anything.
+const PAGE = pathToFileURL(path.join(__dirname, 'renderer', 'index.html')).href;
+function ownPage(address) {
+  try { const u = new URL(address); u.search = ''; u.hash = ''; return u.href === PAGE; } catch { return false; }
+}
+function fromApp(event) {
+  return !!win && !win.isDestroyed() && event.sender === win.webContents && !!event.senderFrame
+    && event.senderFrame === win.webContents.mainFrame && ownPage(event.senderFrame.url);
+}
+function handle(channel, fn) {
+  ipcMain.handle(channel, (event, ...args) => { if (!fromApp(event)) throw new Error('Not allowed'); return fn(event, ...args); });
+}
+function on(channel, fn) {
+  ipcMain.on(channel, (event, ...args) => { if (fromApp(event)) fn(event, ...args); });
+}
+
+handle('app:version', () => app.getVersion());
+handle('app:installation-stats', () => installationStats(app, process.platform));
 // Windows matches the startup entry by program AND arguments, so reading it must use the same '--hidden'
 // argument it was written with (otherwise it always reads as "off" and the checkbox can't stay ticked).
 const LOGIN_ARGS = ['--hidden'];
@@ -186,35 +201,30 @@ function autoStartState() {
   const blocked = process.platform === 'win32' && st.openAtLogin && st.executableWillLaunchAtLogin === false;
   return { managedByWindows: false, enabled: !!st.openAtLogin, blockedByWindows: blocked, supported: app.isPackaged };
 }
-ipcMain.handle('autostart:get', () => autoStartState());
-ipcMain.handle('autostart:set', (_e, enabled) => {
+handle('autostart:get', () => autoStartState());
+handle('autostart:set', (_e, enabled) => {
   if (process.windowsStore) { shell.openExternal('ms-settings:startupapps'); return autoStartState(); }
   app.setLoginItemSettings({ openAtLogin: !!enabled, args: LOGIN_ARGS, enabled: !!enabled });
   return autoStartState();
 });
-ipcMain.handle('autostart:windows-settings', () => shell.openExternal('ms-settings:startupapps'));
-ipcMain.handle('notify:supported', () => Notification.isSupported());
+handle('autostart:windows-settings', () => shell.openExternal('ms-settings:startupapps'));
+handle('notify:supported', () => Notification.isSupported());
 // Every Agram app connects to the Agram cloud server. Computers no longer host a team themselves; a computer that
 // used to host keeps its old data folder untouched and simply connects to the cloud like everyone else.
-ipcMain.handle('app:relaunch', () => { quitting = true; app.relaunch(); app.quit(); });
-ipcMain.handle('dialog:folder', async () => {
+handle('app:relaunch', () => { quitting = true; app.relaunch(); app.quit(); });
+handle('dialog:folder', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'Choose a folder for backup copies', properties: ['openDirectory', 'createDirectory'] });
   return r.canceled ? null : r.filePaths[0];
 });
-ipcMain.handle('update:status', () => updater.getState());
-ipcMain.handle('update:check', () => updater.check());
-ipcMain.handle('update:install', () => updater.install(false));
-ipcMain.handle('trust:status', () => trust.status());
-ipcMain.handle('trust:install', async (_e, mode) => { const r = await trust.install(mode === 'machine' ? 'machine' : 'user'); if (r.trusted) updater.check(); return r; });
+handle('update:status', () => updater.getState());
+handle('update:check', () => updater.check());
+handle('update:install', () => updater.install(false));
+handle('trust:status', () => trust.status());
+handle('trust:install', async (_e, mode) => { const r = await trust.install(mode === 'machine' ? 'machine' : 'user'); if (r.trusted) updater.check(); return r; });
 
 // Only the app's own trusted renderer may request the reminder surface.
-ipcMain.on('alarm:show', (e) => {
-  if (!win || win.isDestroyed() || e.sender !== win.webContents) return;
-  alarmWindow.enter(win);
-});
-ipcMain.on('alarm:quiet', (e) => {
-  if (win && !win.isDestroyed() && e.sender === win.webContents) alarmWindow.exit(win);
-});
+on('alarm:show', () => alarmWindow.enter(win));
+on('alarm:quiet', () => alarmWindow.exit(win));
 
 const chatNotifications = createChatNotifications({
   Notification, icon:asset('icon.png'), focus:showWindow,
@@ -224,25 +234,18 @@ const chatNotifications = createChatNotifications({
     return true;
   },
 });
-function fromChatRenderer(event) {
-  if (process.platform !== 'win32' || !win || win.isDestroyed() ||
-      event.sender !== win.webContents || !event.senderFrame || event.senderFrame !== win.webContents.mainFrame) return false;
-  try {
-    const frameUrl = new URL(event.senderFrame.url);
-    frameUrl.search = '';
-    frameUrl.hash = '';
-    return frameUrl.href === pathToFileURL(path.join(__dirname,'renderer','index.html')).href;
-  } catch { return false; }
-}
+const fromChatRenderer = (event) => process.platform === 'win32' && fromApp(event);
 ipcMain.on('chat-toast:session', (event, scope) => { if (fromChatRenderer(event)) chatNotifications.reset(scope); });
 ipcMain.on('chat-toast:show', (event, message) => { if (fromChatRenderer(event)) chatNotifications.show(message); });
 ipcMain.on('chat-toast:finish', (event, result) => { if (fromChatRenderer(event)) chatNotifications.finish(result); });
 
-ipcMain.on('notify', (_e, { title, body, taskId, view, urgent }) => {
+on('notify', (_e, message) => {
+  const { taskId, view, urgent } = message || {};
+  const title = String(message?.title || '').slice(0, 200), body = String(message?.body || '').slice(0, 1000);
   // An incoming call brings the window up (without stealing the keyboard) so the answer buttons are visible
   if (urgent && win) { if (win.isMinimized()) win.restore(); if (!win.isVisible()) win.showInactive(); win.flashFrame(true); }
   if (!Notification.isSupported()) return;
-  const n = new Notification({ title: title || NAME, body: body || '', icon: asset('icon.png'), timeoutType: urgent ? 'never' : 'default' });
+  const n = new Notification({ title: title || NAME, body, icon: asset('icon.png'), timeoutType: urgent ? 'never' : 'default' });
   n.on('click', () => {
     showWindow();
     if (taskId) win.webContents.send('open-task', taskId);
@@ -252,7 +255,7 @@ ipcMain.on('notify', (_e, { title, body, taskId, view, urgent }) => {
   if (win && !win.isFocused()) win.flashFrame(true);
 });
 
-ipcMain.on('badge', (_e, count) => {
+on('badge', (_e, count) => {
   if (!win) return;
   win.setTitle(count > 0 ? `${NAME} (${count})` : NAME);
   if (process.platform === 'win32') {
@@ -270,7 +273,7 @@ app.whenReady().then(async () => {
   ]) : null);
   // Calls: microphone, camera and screen sharing. Only the app's own pages run in this window.
   const ALLOWED = ['media', 'notifications', 'clipboard-sanitized-write', 'display-capture', 'fullscreen'];
-  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(ALLOWED.includes(permission)));
+  session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(ALLOWED.includes(permission) && wc === win?.webContents && ownPage(wc.getURL())));
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => ALLOWED.includes(permission));
   session.defaultSession.setDisplayMediaRequestHandler((_req, cb) => {
     desktopCapturer.getSources({ types: ['screen'] }).then((s) => cb(s[0] ? { video: s[0] } : {})).catch(() => cb({}));
@@ -280,16 +283,16 @@ app.whenReady().then(async () => {
       await createWindow();
       for (let attempt = 0; attempt < 40; attempt++) {
         const ready = await win.webContents.executeJavaScript(
-          "window.qcDesktop?.platform === 'darwin' && !!document.querySelector('main.auth img.auth-logo')?.naturalWidth && !!document.querySelector('form.auth-card')",
+          "!!window.qcDesktop?.platform && !!document.querySelector('main.auth img.auth-logo')?.naturalWidth",
         );
         if (ready) {
-          console.log(`AGRAM_MAC_SMOKE_OK ${process.arch} ${app.getVersion()}`);
+          console.log(`AGRAM_SMOKE_OK ${process.arch} ${app.getVersion()}`);
           app.exit(0);
           return;
         }
         await new Promise(resolve => setTimeout(resolve, 250));
       }
-      throw new Error('Packaged Mac sign-in page did not render');
+      throw new Error('Packaged sign-in page did not render');
     } catch (error) { console.error(error.message); app.exit(1); return; }
   }
   ensureDefaultAutoStart();

@@ -17,6 +17,14 @@ files:
   - renderer/**
   - assets/**
   - package.json
+# Switches built into the program file: it can't be started as a plain Node program or with a debugger attached, it only
+# runs its own packed code, and Windows checks that code hasn't been changed on disk.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
 win:
   # Only Windows uses QueroCura's public update certificate.
   extraResources:

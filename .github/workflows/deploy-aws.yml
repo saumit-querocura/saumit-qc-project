@@ -27,8 +27,8 @@ jobs:
     if: vars.AWS_DEPLOY_ROLE_ARN != ''
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -49,7 +49,7 @@ jobs:
     runs-on: ubuntu-24.04-arm   # the AWS server is ARM (Graviton); build the image natively
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Show the identity GitHub presents to AWS (names only, not the token)
         run: |
@@ -57,14 +57,14 @@ jobs:
           echo "$tok" | cut -d. -f2 | node -pe 'const c=JSON.parse(Buffer.from(require("fs").readFileSync(0,"utf8").trim(),"base64url"));JSON.stringify({sub:c.sub,aud:c.aud,repository:c.repository,ref:c.ref,event_name:c.event_name,job_workflow_ref:c.job_workflow_ref},null,1)'
 
       - name: Sign in to AWS (no stored keys)
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
           role-session-name: agram-deploy-${{ github.run_id }}
 
       - name: Sign in to the image registry
-        uses: aws-actions/amazon-ecr-login@v2
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2
 
       - name: Build and publish the server image
         env:

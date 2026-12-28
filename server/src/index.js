@@ -6,15 +6,14 @@ import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import bcrypt from 'bcryptjs';
 import { openTeamCount, currentTeamId, DATA_DIR, getSetting, setSetting } from './db.js';
 import { db, accounts, now, localDay, tx, purgeWal, sqlLocal, inTeam, currentTeam, refreshCurrentTeam, newInviteCode, isValidTimeZone, serverTimeZone, teamDb, teamDbPath, closeTeamDb, closeAll, forEachTeam, allTeamIds } from './db.js';
 import { signToken, publicUser, requireAuth, requireRole, teamScope, teamAccess, signTicket, verifyTicket, emailCheckRequired, emailUnverified, VERIFY_ERROR } from './auth.js';
-import { passwordProblem, isNewDevice, listSessions, endSession, endAllSessions, pruneSessions, beginTotp, confirmTotp, checkSecondFactor, disableTotp, regenerateRecovery, twoFactorOn, twoFactorMethods, newEmailCode, enableEmailTwoFactor, verifyEmailCode, markEmailVerified } from './security.js';
+import { passwordProblem, isNewDevice, onSessionsEnded, knownNetwork, listSessions, endSession, endAllSessions, pruneSessions, beginTotp, confirmTotp, checkSecondFactor, disableTotp, regenerateRecovery, twoFactorOn, twoFactorMethods, newEmailCode, enableEmailTwoFactor, verifyEmailCode, markEmailVerified } from './security.js';
 import { audit } from './services.js';
 import { mountWorkflowRoutes, startWorkflowTimer } from './workflows.js';
 import { mountSearchRoutes } from './search.js';
-import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dropFromTeam, emitLocalEvent, onTeamEvent, onUserEvent } from './realtime.js';
+import { attachRealtime, broadcast, onlineUserIds, closeRealtime, sendToUser, dropFromTeam, dropEndedSessions, emitLocalEvent, onTeamEvent, onUserEvent } from './realtime.js';
 import { onTeamChange, onUserChange } from './integrations/mcp-sync.js';
 // Assistants connected over MCP keep up with what changes (get_changes and resource subscriptions)
 onTeamEvent(onTeamChange);
@@ -44,8 +43,9 @@ import { listAccountBackups } from './backup.js';
 import { createBackup, listBackups, startBackupSchedule, integrityOk, backupDir, copyStatus, setCopyDir, purgeBackups, removeTeamBackups, CLOUD } from './backup.js';
 import { cleanBrand, teamPublic } from './brand.js';
 import { STARTERS, starterFor, starterListFor, EXAMPLE_NOTE } from './starters.js';
-import { requestReset, completeReset, resetAvailable, emailStatus, sendTestEmail, sendLoginAlert, sendSignInCode } from './mail.js';
-import { hashPassword, verifyPassword, DUMMY_HASH, stopHashing } from './hashing.js';
+import { requestReset, completeReset, resetAvailable, emailStatus, sendTestEmail, sendLoginAlert, sendSecurityNotice, sendSignInCode } from './mail.js';
+import { hashPassword, verifyPassword, needsRehash, DUMMY_HASH, stopHashing } from './hashing.js';
+import { loginGuard, codeGuard, recheckGuard, floodLimit, ownOrigin, csvCell } from './guard.js';
 import { vapidPublicKey, saveSubscription, removeSubscription } from './push.js';
 import { notify } from './services.js';
 import { teamDigest, standup, taskSummary, digestSettings, saveDigestSettings, startDigestScheduler, digestChanged } from './digest.js';
@@ -78,30 +78,44 @@ for (const m of ['get', 'post', 'patch', 'put', 'delete']) {
 const TRUST = process.env.QC_TRUST_PROXY;
 app.set('trust proxy', TRUST ? (/^\d+$/.test(TRUST) ? Number(TRUST) : TRUST === 'true' ? true : TRUST) : 'loopback');
 app.disable('x-powered-by');
-const CSP = [
+// api.github.com: the website's Android button asks which download is newest (client/public/site/android-download.js).
+// Only an address that looks like one goes into the policy (the Host header is written by the visitor)
+const socketHost = (req, secure) => { const h = String(req.headers.host || ''); return /^[a-z0-9.-]+(:\d{1,5})?$/i.test(h) ? `${secure ? '' : ` ws://${h}`} wss://${h}` : ''; };
+const csp = (req, secure) => [
   "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:",
   // Focus radio streams the tracks that Agram doesn't carry itself from the artist's own host (see client/src/focus-tracks.js)
-  "media-src 'self' blob: data: https://purrplecat-audio.pages.dev", "connect-src 'self' https: wss: ws:", "worker-src 'self'", "manifest-src 'self'",
-  "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+  "media-src 'self' blob: data: https://purrplecat-audio.pages.dev", `connect-src 'self' blob: data: https://purrplecat-audio.pages.dev https://api.github.com${socketHost(req, secure)}`, "worker-src 'self'", "manifest-src 'self'",
+  "object-src 'none'", "frame-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'", ...(secure ? ['upgrade-insecure-requests'] : []),
 ].join('; ');
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), display-capture=(self), geolocation=()');
-  if (req.secure || req.headers['x-forwarded-proto'] === 'https') res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+  const secure = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  // Browsers only ever use HTTPS from now on. On Agram's own server that covers every address under the domain;
+  // on someone's own server it doesn't, as their other addresses are not Agram's to decide about.
+  if (secure) res.setHeader('Strict-Transport-Security', CLOUD ? 'max-age=63072000; includeSubDomains' : 'max-age=31536000');
   // The web app only runs its own scripts; a stray script in someone's text can't run or send data away
   if (!req.path.startsWith('/api')) {
-    res.setHeader('Content-Security-Policy', CSP);
+    res.setHeader('Content-Security-Policy', csp(req, secure));
     // Cross-origin isolation lets the on-device speech engine use several CPU cores (shared memory),
     // which makes "Hey Agram" answer several times faster. The app loads nothing third-party that this blocks.
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
+  } else {
+    // Answers hold people's work: never kept by shared caches, and nothing about sign-in or the account by any cache
+    res.setHeader('Cache-Control', /^\/api\/(auth|me|oauth)(\/|$)/.test(req.path) ? 'no-store' : 'private, no-cache');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
   }
   next();
 });
 app.use(compression({ threshold: 1024 }));
+app.use(['/api', '/mcp', '/oauth', '/hooks', '/calendar'], floodLimit((req) => clientIp(req)));
 app.use(cors());
+// Signing in and changing the account only work from Agram itself, never from a page on another website
+app.use(['/api/auth', '/api/me', '/api/oauth'], (req, res, next) => (ownOrigin(req) || /^Bearer agram_/.test(req.headers.authorization || '') ? next() : bad(res, 'Open Agram itself to do that', 403)));
 // Incoming webhooks read the raw body (to check signatures), so they come before the JSON parser
 mountBeforeJson(app, { postAppMessage });
 // A whole board moved from another app can be large; everything else stays small.
@@ -352,7 +366,7 @@ app.post('/api/auth/google/app/complete', rateLimit, (req, res) => {
 function googleAppPage(res, { code, email, error }) {
   const safe = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
   res.status(error ? 400 : 200).type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${error ? 'Google sign-in' : 'Your Agram code'}</title><style>
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:#0b0a0f;background-image:radial-gradient(560px 420px at 0 0,#7a1c1e,transparent 70%),radial-gradient(560px 420px at 100% 100%,#1a5c3c,transparent 70%);color:#fbf3e6;font:500 17px/1.5 system-ui,sans-serif}
 main{max-width:400px;text-align:center;background:#17131f;border:1px solid #3a3342;border-radius:20px;padding:34px 28px}h1{font-size:25px;line-height:1.2;margin:14px 0 10px}p{margin:0 0 14px;color:#d9cfc0}.code{font:700 42px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.14em;margin:20px 0;color:#ffd23f;user-select:all}small{color:#b9ae9f}
@@ -459,6 +473,7 @@ app.post('/api/auth/reset', rateLimit, async (req, res) => {
   const r = await completeReset(req.body?.token, req.body?.password);
   if (r.error) return bad(res, r.error);
   endAllSessions(r.account.id);
+  notice(r.account, 'password');
   markEmailVerified(r.account.id); // the reset link reached their inbox
   // An email link alone is not enough when two-step sign-in is on
   if (twoFactorOn(r.account)) return res.json(await secondStep(r.account));
@@ -482,7 +497,15 @@ function mayTellUnknownEmail(req, email) {
 app.post('/api/auth/login', rateLimit, async (req, res) => {
   const { email, password } = req.body || {};
   const account = accounts.prepare('SELECT * FROM users WHERE email = ?').get(String(email || '').trim());
+  const who = { ip: clientIp(req), accountId: account?.id, network: req.ip, known: !!account && knownNetwork(account.id, req.ip) };
+  const wait = loginGuard.wait(who);
+  if (wait) { res.setHeader('Retry-After', String(wait)); return bad(res, 'Too many attempts, try again in a few minutes', 429); }
   const ok = await verifyPassword(password, account?.password_hash || DUMMY_HASH);
+  if (account && ok) {
+    loginGuard.passed(who);
+    // Stored with an older, quicker setting: store it again with today's
+    if (needsRehash(account.password_hash)) hashPassword(password).then((h) => accounts.prepare('UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?').run(h, account.id, account.password_hash)).catch(() => {});
+  } else loginGuard.failed(who);
   if (!account && mayTellUnknownEmail(req, email)) return res.status(404).json({ error: 'No account uses this email yet. Create an account, or check the email for a typo.', reason: 'no_account' });
   if (!account || !ok) return bad(res, 'Wrong email or password', 401);
   if (twoFactorOn(account)) return res.json(await secondStep(account));
@@ -526,13 +549,15 @@ app.post('/api/auth/2fa', rateLimit, (req, res) => {
   const ticket = String(req.body?.ticket || '');
   const id = verifyTicket(ticket);
   if (!id) return bad(res, 'That sign-in took too long. Please enter your password again.', 401);
+  // Counted per account too, so starting the sign-in again doesn't give more guesses
+  if (codeGuard.wait(id)) return bad(res, 'Too many wrong codes. Please try again in an hour.', 429);
   const tries = (ticketTries.get(ticket) || 0) + 1;
   ticketTries.set(ticket, tries);
-  if (ticketTries.size > 5000) ticketTries.clear();
+  if (ticketTries.size > 5000) for (const k of ticketTries.keys()) { if (ticketTries.size <= 4000) break; ticketTries.delete(k); } // oldest first
   if (tries > 5) return bad(res, 'Too many wrong codes. Please enter your password again.', 429);
   const how = checkSecondFactor(id, req.body?.code);
-  if (!how) return bad(res, 'That code is not right, or it has expired. Ask for a new one, or use a recovery code.', 401);
-  ticketTries.delete(ticket);
+  if (!how) { codeGuard.add(id); return bad(res, 'That code is not right, or it has expired. Ask for a new one, or use a recovery code.', 401); }
+  codeGuard.clear(id);
   const out = finishSignIn(accounts.prepare('SELECT * FROM users WHERE id = ?').get(id), req);
   res.json({ ...out, used_recovery_code: how === 'recovery' });
 });
@@ -612,7 +637,8 @@ app.patch('/api/me', async (req, res) => {
   }
   if (color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(String(color))) return bad(res, 'Pick a colour');
   if (new_password) {
-    if (!(await verifyPassword(current_password, a.password_hash))) return bad(res, 'Current password is incorrect', 403);
+    const pw = await checkPassword(a, current_password);
+    if (pw !== true) return bad(res, pw || 'Current password is incorrect', pw ? 429 : 403);
     const weak = passwordProblem(new_password, { email: a.email, name: a.name });
     if (weak) return bad(res, weak);
     accounts.prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(await hashPassword(new_password), a.id);
@@ -632,7 +658,7 @@ app.patch('/api/me', async (req, res) => {
   const here = current && !teamAccess(a.id, current).error ? inTeam(current, () => db.prepare('SELECT * FROM users WHERE id = ?').get(a.id)) : fresh;
   const updated = publicUser({ ...here, ...fresh, title: here.title });
   // A new password signs out other devices; give this device a fresh session.
-  if (new_password) endAllSessions(a.id);
+  if (new_password) { endAllSessions(a.id); notice(a, 'password'); }
   res.json(new_password ? { ...updated, token: signToken(fresh, req) } : updated);
 });
 
@@ -672,7 +698,7 @@ app.get('/api/me/deletion', (req, res) => res.json({ teams: deletionPlan(req.acc
 
 app.delete('/api/me', async (req, res) => {
   const a = req.account;
-  if (!(await verifyPassword(req.body?.password, a.password_hash))) return bad(res, 'Your password is not correct', 403);
+  if (!(await needPassword(req, res))) return;
   const plan = deletionPlan(a.id);
   const blocked = plan.filter((t) => t.action === 'needs_admin');
   if (blocked.length) return bad(res, `Make someone else an admin of ${blocked.map((t) => t.name).join(', ')} first, so ${blocked.length === 1 ? 'it isn’t' : 'they aren’t'} left without one.`, 409);
@@ -767,10 +793,20 @@ app.delete('/api/me/sessions/:id', (req, res) => {
   if (!endSession(req.account.id, req.params.id)) return bad(res, 'That device is already signed out', 404);
   res.json({ ok: true });
 });
-const needPassword = async (req, res) => {
-  if (!(await verifyPassword(req.body?.password, req.account.password_hash))) { bad(res, 'Your password is not correct', 403); return false; }
-  return true;
-};
+/** A signed-in person's password, asked again for something important: true, false, or a message when there were too many wrong tries. */
+async function checkPassword(account, password) {
+  if (recheckGuard.wait(account.id)) return 'Too many attempts, try again in a few minutes';
+  if (await verifyPassword(password, account.password_hash)) { recheckGuard.clear(account.id); return true; }
+  recheckGuard.add(account.id);
+  return false;
+}
+async function needPassword(req, res) {
+  const ok = await checkPassword(req.account, req.body?.password);
+  if (ok !== true) bad(res, ok || 'Your password is not correct', ok ? 429 : 403);
+  return ok === true;
+}
+/** Tell the person by email that something about their security changed, so a change they didn't make is noticed. */
+function notice(account, what) { sendSecurityNotice(account, what).catch((e) => console.error('Security email failed:', e.message)); }
 app.post('/api/me/2fa/setup', async (req, res) => {
   if (req.account.totp_enabled) return bad(res, 'The authenticator app is already set up');
   if (!(await needPassword(req, res))) return;
@@ -814,6 +850,7 @@ app.post('/api/me/2fa/disable', async (req, res) => {
   disableTotp(req.account.id, which);
   const still = twoFactorOn(accounts.prepare('SELECT * FROM users WHERE id = ?').get(req.account.id));
   if (still) return res.json({ ok: true, teams_requiring: [] });
+  notice(req.account, 'two_step_off');
   res.json({ ok: true, teams_requiring: requiring.map((t) => t.name) });
 });
 app.post('/api/me/2fa/recovery-codes', async (req, res) => {
@@ -1097,6 +1134,7 @@ app.post('/api/users/:id/reset-password', requireRole('admin'), async (req, res)
   disableTotp(id);
   endAllSessions(id);
   audit(req, 'member.password_reset', { user: db.prepare('SELECT name FROM users WHERE id = ?').get(id)?.name, two_factor_cleared: had2fa });
+  notice(accounts.prepare('SELECT name, email FROM users WHERE id = ?').get(id), 'admin_reset');
   res.json({ temporary_password: temp, two_factor_cleared: had2fa });
 });
 
@@ -1381,7 +1419,7 @@ app.get('/api/export.csv', (req, res) => {
   const users = Object.fromEntries(db.prepare('SELECT id, name FROM users').all().map((u) => [u.id, u.name]));
   const projects = Object.fromEntries(db.prepare('SELECT id, name FROM projects').all().map((p) => [p.id, p.name]));
   const rows = hydrate(db.prepare(`SELECT * FROM tasks t WHERE ${visibleSql('t', req.user.id)} ORDER BY id`).all());
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const esc = csvCell;
   const header = ['ID', 'Title', 'Status', 'Priority', 'Project', 'Assignees', 'Due', 'Estimate (h)', 'Tracked (h)', 'Created', 'Completed'];
   const lines = rows.map((t) => [t.id, t.title, t.status, t.priority, projects[t.project_id], t.assignee_ids.map((i) => users[i]).join('; '), t.due_date,
     t.estimate_hours, (t.tracked_minutes / 60).toFixed(2), t.created_at, t.completed_at].map(esc).join(','));
@@ -1487,6 +1525,11 @@ process.on('unhandledRejection', (e) => console.error('Unhandled promise rejecti
 
 const server = http.createServer(app);
 attachRealtime(server);
+// Slow or half-finished requests can't hold connections open for long (uploads still get their time)
+server.headersTimeout = 20e3;
+server.requestTimeout = 5 * 60e3;
+// A device that was signed out stops getting live updates too. A moment later, so the device doing it has its new session.
+onSessionsEnded((userId) => setTimeout(() => dropEndedSessions(userId), 1500).unref());
 const timers = [];
 if (process.env.QC_DIGEST !== 'off') timers.push(startDigestScheduler());
 if (process.env.QC_BACKUPS !== 'off') timers.push(startBackupSchedule());

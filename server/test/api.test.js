@@ -1136,13 +1136,15 @@ test('two-step sign-in: set up with an authenticator, sign in with a code once, 
   assert.equal(step1.two_factor, true);
   assert.equal(step1.token, undefined);
   assert.equal((await call(null, 'POST', '/auth/2fa', { ticket: step1.ticket, code: '123456' }, null)).status, 401);
-  // The current code was already used to turn it on, so use the next one (allowed: one step of drift)
-  const ok = await call(null, 'POST', '/auth/2fa', { ticket: step1.ticket, code: totp(setup.secret, 1) }, null);
+  // The current code was already used to turn it on, so use the next one (allowed: one step of drift).
+  // Keep the exact code string, so the replay check below doesn't depend on the clock between the two calls.
+  const usedCode = totp(setup.secret, 1);
+  const ok = await call(null, 'POST', '/auth/2fa', { ticket: step1.ticket, code: usedCode }, null);
   assert.equal(ok.status, 200);
   assert.ok(ok.data.token);
   tokens.tara = ok.data.token;
   const again = (await call(null, 'POST', '/auth/login', { email: 'tara@x.com', password: 'blue kite morning' }, null)).data;
-  assert.equal((await call(null, 'POST', '/auth/2fa', { ticket: again.ticket, code: totp(setup.secret, 1) }, null)).status, 401, 'a code works once');
+  assert.equal((await call(null, 'POST', '/auth/2fa', { ticket: again.ticket, code: usedCode }, null)).status, 401, 'a code works once');
   const rec = await call(null, 'POST', '/auth/2fa', { ticket: again.ticket, code: on.recovery_codes[0].toLowerCase() }, null);
   assert.equal(rec.status, 200);
   assert.equal(rec.data.used_recovery_code, true);
