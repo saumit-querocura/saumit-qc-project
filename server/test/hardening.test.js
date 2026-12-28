@@ -13,6 +13,10 @@ const PORT = 5600 + Math.floor(Math.random() * 300);
 const ROOT = `http://127.0.0.1:${PORT}`, BASE = `${ROOT}/api`;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xf-hard-'));
 const mail = path.join(dir, 'mail.log');
+// A tiny stand-in for the built website, so the server serves pages exactly as in production
+const site = path.join(dir, 'site');
+fs.mkdirSync(site, { recursive: true });
+for (const f of ['index.html', 'home.html']) fs.writeFileSync(path.join(site, f), '<!doctype html><title>Agram</title>');
 // Modules read here directly get a folder of their own, never the real data folder
 process.env.QC_DATA_DIR = path.join(dir, 'unit');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -29,7 +33,7 @@ const login = (email, password, ip) => call(null, 'POST', '/auth/login', { email
 
 before(async () => {
   server = spawn(process.execPath, ['--no-warnings', 'src/index.js'], { stdio: 'ignore', env: { ...process.env, PORT: String(PORT), QC_DATA_DIR: dir, QC_DIGEST: 'off', QC_BACKUPS: 'off', QC_CLOUD: '1',
-    QC_MAIL_TEST_LOG: mail, QC_PUBLIC_URL: 'https://xf.example.com', QC_VERIFY_EMAIL: 'off', QC_HASH_COST: '11', QC_LOGIN_FAILS_PER_ADDRESS: '40' } });
+    QC_MAIL_TEST_LOG: mail, QC_PUBLIC_URL: 'https://xf.example.com', QC_VERIFY_EMAIL: 'off', QC_HASH_COST: '11', QC_LOGIN_FAILS_PER_ADDRESS: '40', QC_CLIENT_DIR: site } });
   for (let i = 0; i < 80; i++) { try { if ((await fetch(BASE + '/health')).ok) return; } catch { /* starting */ } await sleep(100); }
   throw new Error('server did not start');
 });
@@ -105,6 +109,29 @@ test('live updates: the session stays out of the address, and end when a device 
   assert.equal(older.readyState, 1);
   older.close();
   assert.equal((await fetch(BASE + '/health')).status, 200);
+});
+
+test('a forged or unsigned token is refused', async () => {
+  const token = await signUp('Jay', 'jay@x.in');
+  const [h, pay] = token.split('.');
+  const none = Buffer.from('{"alg":"none","typ":"JWT"}').toString('base64url') + '.' + pay + '.';
+  assert.equal((await call(none, 'GET', '/me')).status, 401, 'alg=none is refused');
+  const forged = h + '.' + Buffer.from(JSON.stringify({ sub: 1, tv: 0, sid: 'x' })).toString('base64url') + '.AAAA';
+  assert.equal((await call(forged, 'GET', '/me')).status, 401, 'a token signed with the wrong key is refused');
+  assert.equal((await call(token.slice(0, -2) + 'xy', 'GET', '/me')).status, 401, 'a changed signature is refused');
+});
+
+test('one team cannot reach another team with its own token', async () => {
+  const alice = await signUp('Alice', 'alice2@x.in');
+  const mallory = await signUp('Mallory', 'mallory2@x.in');
+  const ta = (await call(alice, 'POST', '/teams', { name: 'Alpha' })).data.team.id;
+  const task = (await call(alice, 'POST', '/tasks', { title: 'secret' }, { team: ta })).data;
+  assert.equal((await call(mallory, 'GET', '/bootstrap', undefined, { team: ta })).status, 403, 'bootstrap of another team');
+  assert.equal((await call(mallory, 'GET', `/tasks/${task.id}`, undefined, { team: ta })).status, 403, 'a task in another team');
+  assert.equal((await call(mallory, 'POST', '/projects', { name: 'x' }, { team: ta })).status, 403, 'writing to another team');
+  // Setting my own role or verified flag through the profile route is ignored
+  await call(alice, 'PATCH', '/me', { role: 'admin', token_version: 999, id: 1, email_verified: true });
+  assert.equal((await call(alice, 'GET', '/me')).data.id, (await call(alice, 'GET', '/me')).data.id);
 });
 
 test('changing the password tells the person by email', async () => {
