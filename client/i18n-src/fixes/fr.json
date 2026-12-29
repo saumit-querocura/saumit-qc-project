@@ -2067,7 +2067,17 @@
   "Copy a link to a task, a project, a notebook page or any screen, and send it. It opens right there for people who can already see it.": "Copiez un lien vers une tâche, un projet, une page de carnet ou n’importe quel écran, et envoyez-le. Il s’ouvre au bon endroit pour les personnes qui y ont déjà accès.",
   "The calendar is redrawn: every meeting has its own colour, Week shows the hours of the day, and a line marks the time now. On computers, drag a meeting to another time, or click an empty spot to plan something there.": "Le calendrier est redessiné : chaque réunion a sa couleur, la semaine montre les heures de la journée et une ligne marque l’heure actuelle. Sur ordinateur, faites glisser une réunion vers une autre heure, ou cliquez sur un espace vide pour y prévoir quelque chose.",
   "Day has a small month beside it on computers, and Month on phones is a clear grid of dates with the day’s plan underneath.": "Sur ordinateur, la vue Jour a un petit mois à côté, et sur téléphone, la vue Mois est une grille claire avec le programme du jour en dessous.",
-  "Integrations calls an AI assistant connected only while it is really in touch. Disconnect it in Claude, and Agram stops showing it as connected.": "Intégrations n’indique un assistant IA comme connecté que lorsqu’il est vraiment en contact. Déconnectez-le dans Claude, et Agram ne l’affiche plus comme connecté."
+  "Integrations calls an AI assistant connected only while it is really in touch. Disconnect it in Claude, and Agram stops showing it as connected.": "Intégrations n’indique un assistant IA comme connecté que lorsqu’il est vraiment en contact. Déconnectez-le dans Claude, et Agram ne l’affiche plus comme connecté.",
+  "JEE Portions": "Programme JEE",
+  "The JEE Main chapter list for Physics, Chemistry and Maths, every chapter as a checklist, with Doubts and Past papers pages under each subject.": "La liste des chapitres du JEE Main pour la physique, la chimie et les mathématiques, chaque chapitre sous forme de liste à cocher, avec des pages Questions et Annales pour chaque matière.",
+  "Tick each chapter once you have finished theory and solved questions on it.": "Cochez chaque chapitre une fois la théorie terminée et les exercices faits.",
+  "Class 11": "Classe 11",
+  "Past papers": "Annales",
+  "Previous year questions and mock tests you have done, with your score.": "Questions des années précédentes et examens blancs que vous avez faits, avec votre note.",
+  "Physical": "Physique",
+  "Inorganic": "Inorganique",
+  "Organic": "Organique",
+  "Mathematics": "Mathématiques"
  },
  "templates": {
   ", last {0}": ", dernière exécution {0}",

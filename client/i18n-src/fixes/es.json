@@ -2422,7 +2422,17 @@
   "Copy a link to a task, a project, a notebook page or any screen, and send it. It opens right there for people who can already see it.": "Copia un enlace a una tarea, un proyecto, una página de cuaderno o cualquier pantalla y envíalo. Se abre justo ahí para quienes ya pueden verlo.",
   "The calendar is redrawn: every meeting has its own colour, Week shows the hours of the day, and a line marks the time now. On computers, drag a meeting to another time, or click an empty spot to plan something there.": "El calendario tiene un nuevo diseño: cada reunión tiene su color, la semana muestra las horas del día y una línea marca la hora actual. En el ordenador, arrastra una reunión a otra hora o haz clic en un hueco para planificar algo.",
   "Day has a small month beside it on computers, and Month on phones is a clear grid of dates with the day’s plan underneath.": "En el ordenador, la vista Día tiene un pequeño mes al lado, y en el móvil, Mes es una cuadrícula clara con el plan del día debajo.",
-  "Integrations calls an AI assistant connected only while it is really in touch. Disconnect it in Claude, and Agram stops showing it as connected.": "Integraciones solo dice que un asistente de IA está conectado cuando de verdad está en contacto. Desconéctalo en Claude y Agram deja de mostrarlo como conectado."
+  "Integrations calls an AI assistant connected only while it is really in touch. Disconnect it in Claude, and Agram stops showing it as connected.": "Integraciones solo dice que un asistente de IA está conectado cuando de verdad está en contacto. Desconéctalo en Claude y Agram deja de mostrarlo como conectado.",
+  "JEE Portions": "Temario de JEE",
+  "The JEE Main chapter list for Physics, Chemistry and Maths, every chapter as a checklist, with Doubts and Past papers pages under each subject.": "La lista de capítulos del JEE Main para Física, Química y Matemáticas, cada capítulo como una lista de verificación, con páginas de Dudas y Exámenes anteriores en cada asignatura.",
+  "Tick each chapter once you have finished theory and solved questions on it.": "Marca cada capítulo cuando termines la teoría y resuelvas ejercicios sobre él.",
+  "Class 11": "Grado 11",
+  "Past papers": "Exámenes anteriores",
+  "Previous year questions and mock tests you have done, with your score.": "Preguntas de años anteriores y simulacros que has hecho, con tu puntuación.",
+  "Physical": "Fisicoquímica",
+  "Inorganic": "Inorgánica",
+  "Organic": "Orgánica",
+  "Mathematics": "Matemáticas"
  },
  "templates": {
   ", last {0}": ", la última {0}",

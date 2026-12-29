@@ -2605,7 +2605,17 @@
   "🔗 Copy link": "🔗 Kopyahin ang link",
   "Your account is harder to break into. Guessing a password or a sign-in code is stopped sooner, wherever the tries come from, and Agram emails you when your password or two-step sign-in changes.": "Mas mahirap nang pasukin ang account mo. Mas maagang pinipigilan ang panghuhula ng password o sign-in code, saanman ito nanggaling, at nag-e-email ang Agram kapag nagbago ang password o two-step sign-in mo.",
   "Sign out another device and it stops getting anything at once, even if Agram is still open there.": "I-sign out ang ibang device at agad itong hihinto sa pagtanggap ng kahit ano, kahit bukas pa roon ang Agram.",
-  "Storage and meeting capacity packs are being explored. Limits and prices are not set.": "Pinag-aaralan ang mga pack para sa storage at kapasidad ng meeting. Wala pang itinakdang limitasyon at presyo."
+  "Storage and meeting capacity packs are being explored. Limits and prices are not set.": "Pinag-aaralan ang mga pack para sa storage at kapasidad ng meeting. Wala pang itinakdang limitasyon at presyo.",
+  "JEE Portions": "Mga paksa sa JEE",
+  "The JEE Main chapter list for Physics, Chemistry and Maths, every chapter as a checklist, with Doubts and Past papers pages under each subject.": "Ang listahan ng mga kabanata ng JEE Main para sa Physics, Chemistry at Math, bawat kabanata bilang checklist, na may mga pahinang Mga tanong at Mga lumang pagsusulit sa ilalim ng bawat asignatura.",
+  "Tick each chapter once you have finished theory and solved questions on it.": "I-tsek ang bawat kabanata kapag natapos mo na ang teorya at nakasagot ka na ng mga tanong dito.",
+  "Class 11": "Baitang 11",
+  "Past papers": "Mga lumang pagsusulit",
+  "Previous year questions and mock tests you have done, with your score.": "Mga tanong mula sa nakaraang mga taon at mga mock test na nagawa mo na, kasama ang iyong iskor.",
+  "Physical": "Pisikal",
+  "Inorganic": "Inorganic",
+  "Organic": "Organic",
+  "Mathematics": "Matematika"
  },
  "templates": {
   ", last {0}": ", huli {0}",
