@@ -62,6 +62,65 @@ export const NOTEBOOK_TEMPLATES = {
       },
     ],
   },
+  'jee': {
+    title: 'JEE Portions',
+    icon: '🎯',
+    cover: 'sunset',
+    hint: 'The JEE Main chapter list for Physics, Chemistry and Maths, every chapter as a checklist, with Doubts and Past papers pages under each subject.',
+    pages: [
+      {
+        title: 'Physics', icon: '📘',
+        content: doc(callout('✅', 'yellow', 'Tick each chapter once you have finished theory and solved questions on it.')),
+        children: [
+          { title: 'Class 11', icon: '1️⃣', content: doc(todo(
+            '1. Units and measurements', '2. Kinematics', '3. Laws of motion', '4. Work, energy and power', '5. Rotational motion',
+            '6. Gravitation', '7. Properties of solids and liquids', '8. Thermodynamics', '9. Kinetic theory of gases', '10. Oscillations and waves',
+          )) },
+          { title: 'Class 12', icon: '2️⃣', content: doc(todo(
+            '1. Electrostatics', '2. Current electricity', '3. Magnetic effects of current and magnetism', '4. Electromagnetic induction and alternating currents',
+            '5. Electromagnetic waves', '6. Optics', '7. Dual nature of matter and radiation', '8. Atoms and nuclei', '9. Electronic devices', '10. Experimental skills',
+          )) },
+          doubts,
+          { title: 'Past papers', icon: '📄', content: doc(callout('📌', 'blue', 'Previous year questions and mock tests you have done, with your score.')) },
+        ],
+      },
+      {
+        title: 'Chemistry', icon: '📗',
+        content: doc(callout('✅', 'yellow', 'Tick each chapter once you have finished theory and solved questions on it.')),
+        children: [
+          { title: 'Physical', icon: '🧪', content: doc(todo(
+            '1. Some basic concepts in chemistry', '2. Atomic structure', '3. Chemical bonding and molecular structure', '4. Chemical thermodynamics',
+            '5. Solutions', '6. Equilibrium', '7. Redox reactions and electrochemistry', '8. Chemical kinetics',
+          )) },
+          { title: 'Inorganic', icon: '🧱', content: doc(todo(
+            '1. Classification of elements and periodicity', '2. p-block elements', '3. d- and f-block elements', '4. Coordination compounds',
+          )) },
+          { title: 'Organic', icon: '⚗️', content: doc(todo(
+            '1. Purification and characterisation of organic compounds', '2. Basic principles of organic chemistry', '3. Hydrocarbons', '4. Haloalkanes and haloarenes',
+            '5. Alcohols, phenols and ethers', '6. Aldehydes, ketones and carboxylic acids', '7. Amines', '8. Biomolecules', '9. Principles related to practical chemistry',
+          )) },
+          doubts,
+          { title: 'Past papers', icon: '📄', content: doc(callout('📌', 'blue', 'Previous year questions and mock tests you have done, with your score.')) },
+        ],
+      },
+      {
+        title: 'Mathematics', icon: '📕',
+        content: doc(callout('✅', 'yellow', 'Tick each chapter once you have finished theory and solved questions on it.')),
+        children: [
+          { title: 'Class 11', icon: '1️⃣', content: doc(todo(
+            '1. Sets, relations and functions', '2. Complex numbers and quadratic equations', '3. Permutations and combinations', '4. Binomial theorem',
+            '5. Sequences and series', '6. Trigonometry', '7. Straight lines', '8. Conic sections', '9. Statistics and probability', '10. Mathematical reasoning',
+          )) },
+          { title: 'Class 12', icon: '2️⃣', content: doc(todo(
+            '1. Matrices and determinants', '2. Continuity and differentiability', '3. Applications of derivatives', '4. Integrals', '5. Applications of integrals',
+            '6. Differential equations', '7. Vector algebra', '8. Three dimensional geometry', '9. Probability', '10. Inverse trigonometric functions',
+          )) },
+          doubts,
+          { title: 'Past papers', icon: '📄', content: doc(callout('📌', 'blue', 'Previous year questions and mock tests you have done, with your score.')) },
+        ],
+      },
+    ],
+  },
 };
 
 /** How many pages a template makes, counting every level. */

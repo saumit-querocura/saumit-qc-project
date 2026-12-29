@@ -183,6 +183,41 @@ test('a template link makes a whole notebook: subjects, practicals and doubts, w
   await expect(page.getByRole('heading', { name: 'Physics' }).first()).toBeVisible();
 });
 
+test('the JEE portions link makes a notebook with Physics, Chemistry and Maths and every chapter as a checklist', async ({ page, request }) => {
+  const r = await request.post(base + '/api/auth/register', { data: { name: 'Arjun Rao', email: `jee-${Date.now()}@notes-test.invalid`, password: 'silver kite orange' } });
+  const { token, user } = await r.json();
+  const { team } = await (await request.post(base + '/api/teams', { headers: { Authorization: 'Bearer ' + token }, data: { name: 'Prep', timezone: 'Asia/Kolkata' } })).json();
+  const headers = { Authorization: 'Bearer ' + token, 'X-Team': String(team.id) };
+  await page.addInitScript(({ token, id, me, version }) => {
+    localStorage.setItem('qc.token', token); localStorage.setItem('qc.team', String(id));
+    localStorage.setItem('qc.welcomed.' + me, '1'); localStorage.setItem('qc.launchDone.' + id, '1'); localStorage.setItem('qc.seenVersion.' + me, version);
+  }, { token, id: team.id, me: user.id, version });
+  await page.goto(base + '/t/jee');
+  const dialog = page.getByRole('dialog', { name: 'Start a notebook from a template' });
+  await expect(dialog).toContainText('16 pages');
+  await expect(dialog).toContainText('Physics');
+  await expect(page).not.toHaveURL(/template=/);
+  await dialog.getByRole('button', { name: 'Create notebook' }).click();
+  await expect(page.getByText('JEE Portions is ready')).toBeVisible({ timeout: 20000 });
+  const { notebooks } = await (await request.get(base + '/api/notebooks', { headers })).json();
+  const nb = await (await request.get(`${base}/api/notebooks/${notebooks[0].id}`, { headers })).json();
+  const byId = Object.fromEntries(nb.pages.map((p) => [p.id, p]));
+  const path = (p) => (p.parent_id ? path(byId[p.parent_id]) + ' / ' : '') + p.title;
+  const find = (t) => nb.pages.find((p) => path(p) === t);
+  expect(nb.title).toBe('JEE Portions');
+  expect(nb.visibility).toBe('private');
+  expect(nb.pages.filter((p) => !p.parent_id).map((p) => p.title)).toEqual(['Physics', 'Chemistry', 'Mathematics']);
+  expect(nb.pages.filter((p) => p.parent_id === find('Chemistry').id).map((p) => p.title)).toEqual(['Physical', 'Inorganic', 'Organic', 'Doubts', 'Past papers']);
+  expect(new Set(nb.pages.map(path)).size).toBe(16);
+  const text = async (p) => JSON.stringify((await (await request.get(`${base}/api/pages/${p.id}`, { headers })).json()).content);
+  expect(await text(find('Physics / Class 11'))).toContain('2. Kinematics');
+  expect(await text(find('Physics / Class 12'))).toContain('8. Atoms and nuclei');
+  expect(await text(find('Chemistry / Organic'))).toContain('3. Hydrocarbons');
+  expect(await text(find('Mathematics / Class 12'))).toContain('6. Differential equations');
+  expect(find('Physics').icon).toBe('📘');
+  await expect(page.getByRole('heading', { name: 'Physics' }).first()).toBeVisible();
+});
+
 test('an unknown template link says so and leaves the notebook list as it was', async ({ page, request }) => {
   await signIn(page, request);
   await page.goto(base + '/t/no-such-template');
