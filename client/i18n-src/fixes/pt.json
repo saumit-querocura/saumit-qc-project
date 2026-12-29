@@ -2723,7 +2723,17 @@
   "Copy a link to a task, a project, a notebook page or any screen, and send it. It opens right there for people who can already see it.": "Copie um link para uma tarefa, um projeto, uma página de caderno ou qualquer tela e envie. Ele abre no lugar certo para quem já pode ver.",
   "The calendar is redrawn: every meeting has its own colour, Week shows the hours of the day, and a line marks the time now. On computers, drag a meeting to another time, or click an empty spot to plan something there.": "O calendário foi redesenhado: cada reunião tem sua cor, a semana mostra as horas do dia e uma linha marca a hora atual. No computador, arraste uma reunião para outro horário ou clique em um espaço vazio para planejar algo ali.",
   "Day has a small month beside it on computers, and Month on phones is a clear grid of dates with the day’s plan underneath.": "No computador, o Dia tem um pequeno mês ao lado, e no celular o Mês é uma grade clara com o plano do dia embaixo.",
-  "Integrations calls an AI assistant connected only while it is really in touch. Disconnect it in Claude, and Agram stops showing it as connected.": "Integrações só diz que um assistente de IA está conectado enquanto ele está mesmo em contato. Desconecte-o no Claude, e o Agram deixa de mostrá-lo como conectado."
+  "Integrations calls an AI assistant connected only while it is really in touch. Disconnect it in Claude, and Agram stops showing it as connected.": "Integrações só diz que um assistente de IA está conectado enquanto ele está mesmo em contato. Desconecte-o no Claude, e o Agram deixa de mostrá-lo como conectado.",
+  "JEE Portions": "Matérias do JEE",
+  "The JEE Main chapter list for Physics, Chemistry and Maths, every chapter as a checklist, with Doubts and Past papers pages under each subject.": "A lista de capítulos do JEE Main para Física, Química e Matemática, cada capítulo como uma lista de verificação, com páginas de Dúvidas e Provas anteriores em cada matéria.",
+  "Tick each chapter once you have finished theory and solved questions on it.": "Marque cada capítulo quando terminar a teoria e resolver questões sobre ele.",
+  "Class 11": "11º ano",
+  "Past papers": "Provas anteriores",
+  "Previous year questions and mock tests you have done, with your score.": "Questões de anos anteriores e simulados que você fez, com a sua pontuação.",
+  "Physical": "Físico-química",
+  "Inorganic": "Inorgânica",
+  "Organic": "Orgânica",
+  "Mathematics": "Matemática"
  },
  "templates": {
   ", last {0}": ", última {0}",

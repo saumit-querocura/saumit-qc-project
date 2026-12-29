@@ -2057,7 +2057,17 @@
   "🔗 Copy link": "🔗 लिंक कॉपी करें",
   "Your account is harder to break into. Guessing a password or a sign-in code is stopped sooner, wherever the tries come from, and Agram emails you when your password or two-step sign-in changes.": "आपके खाते में घुसना अब और मुश्किल है। पासवर्ड या साइन-इन कोड का अंदाज़ा लगाने की कोशिशें, कहीं से भी हों, जल्दी रोक दी जाती हैं, और आपका पासवर्ड या टू-स्टेप साइन-इन बदलने पर Agram आपको ईमेल करता है।",
   "Sign out another device and it stops getting anything at once, even if Agram is still open there.": "किसी दूसरे डिवाइस को साइन आउट करें और उसे तुरंत कुछ भी मिलना बंद हो जाता है, भले ही वहाँ Agram अब भी खुला हो।",
-  "Storage and meeting capacity packs are being explored. Limits and prices are not set.": "स्टोरेज और मीटिंग क्षमता के पैक पर विचार हो रहा है। सीमाएँ और कीमतें तय नहीं हैं।"
+  "Storage and meeting capacity packs are being explored. Limits and prices are not set.": "स्टोरेज और मीटिंग क्षमता के पैक पर विचार हो रहा है। सीमाएँ और कीमतें तय नहीं हैं।",
+  "JEE Portions": "JEE पाठ्यक्रम",
+  "The JEE Main chapter list for Physics, Chemistry and Maths, every chapter as a checklist, with Doubts and Past papers pages under each subject.": "भौतिकी, रसायन और गणित के लिए JEE Main अध्यायों की सूची, हर अध्याय एक चेकलिस्ट के रूप में, और हर विषय के नीचे शंकाएँ और पिछले प्रश्नपत्र पेज।",
+  "Tick each chapter once you have finished theory and solved questions on it.": "किसी अध्याय का सिद्धांत और सवाल पूरे कर लेने पर उसे टिक करें।",
+  "Class 11": "कक्षा 11",
+  "Past papers": "पिछले प्रश्नपत्र",
+  "Previous year questions and mock tests you have done, with your score.": "आपके हल किए हुए पिछले वर्षों के प्रश्न और मॉक टेस्ट, आपके अंकों के साथ।",
+  "Physical": "भौतिक",
+  "Inorganic": "अकार्बनिक",
+  "Organic": "कार्बनिक",
+  "Mathematics": "गणित"
  },
  "templates": {
   ", last {0}": ", पिछली बार {0}",

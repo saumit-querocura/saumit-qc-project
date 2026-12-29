@@ -2619,7 +2619,17 @@
   "Copy a link to a task, a project, a notebook page or any screen, and send it. It opens right there for people who can already see it.": "Salin tautan ke tugas, proyek, halaman buku catatan, atau layar mana pun, lalu kirimkan. Tautan terbuka tepat di sana bagi orang yang memang sudah bisa melihatnya.",
   "The calendar is redrawn: every meeting has its own colour, Week shows the hours of the day, and a line marks the time now. On computers, drag a meeting to another time, or click an empty spot to plan something there.": "Kalender dirancang ulang: setiap rapat punya warnanya sendiri, Minggu menampilkan jam dalam sehari, dan sebuah garis menandai waktu sekarang. Di komputer, seret rapat ke waktu lain, atau klik tempat kosong untuk merencanakan sesuatu.",
   "Day has a small month beside it on computers, and Month on phones is a clear grid of dates with the day’s plan underneath.": "Di komputer, Hari punya bulan kecil di sampingnya, dan di ponsel, Bulan berupa kisi tanggal yang jelas dengan rencana hari itu di bawahnya.",
-  "Integrations calls an AI assistant connected only while it is really in touch. Disconnect it in Claude, and Agram stops showing it as connected.": "Integrasi menyebut asisten AI terhubung hanya selama benar-benar berkomunikasi. Putuskan di Claude, dan Agram berhenti menampilkannya sebagai terhubung."
+  "Integrations calls an AI assistant connected only while it is really in touch. Disconnect it in Claude, and Agram stops showing it as connected.": "Integrasi menyebut asisten AI terhubung hanya selama benar-benar berkomunikasi. Putuskan di Claude, dan Agram berhenti menampilkannya sebagai terhubung.",
+  "JEE Portions": "Materi JEE",
+  "The JEE Main chapter list for Physics, Chemistry and Maths, every chapter as a checklist, with Doubts and Past papers pages under each subject.": "Daftar bab JEE Main untuk Fisika, Kimia, dan Matematika, setiap bab sebagai daftar centang, dengan halaman Pertanyaan dan Soal tahun lalu di tiap mata pelajaran.",
+  "Tick each chapter once you have finished theory and solved questions on it.": "Centang tiap bab setelah kamu selesai teorinya dan mengerjakan soal-soalnya.",
+  "Class 11": "Kelas 11",
+  "Past papers": "Soal tahun lalu",
+  "Previous year questions and mock tests you have done, with your score.": "Soal tahun-tahun sebelumnya dan try out yang sudah kamu kerjakan, beserta nilaimu.",
+  "Physical": "Fisik",
+  "Inorganic": "Anorganik",
+  "Organic": "Organik",
+  "Mathematics": "Matematika"
  },
  "templates": {
   ", last {0}": ", terakhir {0}",
