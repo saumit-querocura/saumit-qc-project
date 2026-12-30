@@ -22,30 +22,40 @@ const addPeople = (n, seen = new Date().toISOString()) => {
 };
 
 test('limits shrink as more people use Agram and as the month\'s relay traffic is used', () => {
-  addPeople(10);
-  addPeople(50, '2020-01-01T00:00:00Z'); // not active for years: not counted
-  budget.forgetLimitsCache();
-  const few = budget.currentLimits();
-  assert.equal(few.active_users, 10);
-  assert.equal(few.budget_gb, 8192); // 80% of Oracle's free 10 TB
-  assert.equal(few.voice_min, 240); // plenty of traffic: the caps apply
-  assert.equal(few.video_min, 120);
-  assert.equal(few.relay_open, true);
+  // Pin the clock to mid-month: the daily limit is the month's budget spread over the days left, so near month-end
+  // (only a day or two left) each person's share is large enough to stay at the cap however many people there are.
+  const realNow = Date.now;
+  Date.now = () => Date.UTC(2026, 5, 15); // 15 June 2026, 16 days left in the month
+  const active = new Date(Date.now()).toISOString();
+  try {
+    addPeople(10, active);
+    addPeople(50, '2020-01-01T00:00:00Z'); // not active for years: not counted
+    budget.forgetLimitsCache();
+    const few = budget.currentLimits();
+    assert.equal(few.active_users, 10);
+    assert.equal(few.budget_gb, 8192); // 80% of Oracle's free 10 TB
+    assert.equal(few.voice_min, 240); // plenty of traffic: the caps apply
+    assert.equal(few.video_min, 120);
+    assert.equal(few.relay_open, true);
 
-  addPeople(20000);
-  budget.forgetLimitsCache();
-  const many = budget.currentLimits();
-  assert.ok(many.video_min < few.video_min && many.voice_min < few.voice_min, JSON.stringify(many));
-  assert.ok(many.video_min >= 5 && many.voice_min >= 10, 'never below the minimums');
+    addPeople(20000, active);
+    budget.forgetLimitsCache();
+    const many = budget.currentLimits();
+    assert.ok(many.video_min < few.video_min && many.voice_min < few.voice_min, JSON.stringify(many));
+    assert.ok(many.video_min >= 5 && many.voice_min >= 10, 'never below the minimums');
 
-  // Most of the month's traffic used: limits drop to the minimums, and at the budget the relay closes.
-  budget.addRelayBytes(8000 * 1024 ** 3);
-  budget.forgetLimitsCache();
-  const tight = budget.currentLimits();
-  assert.ok(tight.video_min <= many.video_min);
-  assert.equal(tight.relay_open, true);
-  budget.addRelayBytes(500 * 1024 ** 3);
-  assert.equal(budget.currentLimits().relay_open, false, 'closes straight away when the budget runs out');
+    // Most of the month's traffic used: limits drop to the minimums, and at the budget the relay closes.
+    budget.addRelayBytes(8000 * 1024 ** 3);
+    budget.forgetLimitsCache();
+    const tight = budget.currentLimits();
+    assert.ok(tight.video_min <= many.video_min);
+    assert.equal(tight.relay_open, true);
+    budget.addRelayBytes(500 * 1024 ** 3);
+    assert.equal(budget.currentLimits().relay_open, false, 'closes straight away when the budget runs out');
+  } finally {
+    Date.now = realNow;
+    budget.forgetLimitsCache();
+  }
 });
 
 test('voice and video time are counted separately per person per day', () => {
