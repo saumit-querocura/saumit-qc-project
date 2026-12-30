@@ -253,6 +253,7 @@ export function StoreProvider({ children }) {
   // Opened from a notification (?team=…&chat=…|task=…|call=…), or a notification was clicked while open
   const pendingOpen = useRef(opening ? { place: opening } : null);
   const [, bumpOpen] = useState(0);
+  const [reconcile, setReconcile] = useState(0); // bump to put the address back in step when the screen itself didn't change
   const openTarget = useCallback((t) => {
     if (!t) return;
     pendingOpen.current = t;
@@ -330,7 +331,9 @@ export function StoreProvider({ children }) {
       pendingOpen.current = null;
       forgetOpeningPlace();
       toast('That link is for a workspace you’re not in. Ask the person who sent it to invite you.', 'info');
-      bumpOpen((n) => n + 1);
+      // The screen hasn't changed, so put the address back to where we still are (otherwise it keeps the bad link).
+      how.current = 'replace';
+      setReconcile((n) => n + 1);
       return;
     }
     if (!s.loaded || (t.team && Number(t.team) !== teamId)) return;
@@ -359,7 +362,7 @@ export function StoreProvider({ children }) {
     if (place.team === teamId && s.loaded) land(place);
     else openTarget({ place });
   };
-  usePlaceHistory({ ready: authed && !!teamId && s.loaded && !pendingOpen.current, teamId, route, taskId: openTaskId, how, onPlace: openPlace });
+  usePlaceHistory({ ready: authed && !!teamId && s.loaded && !pendingOpen.current, teamId, route, taskId: openTaskId, reconcile, how, onPlace: openPlace });
   // A link to somewhere in this same Agram (in a chat, a comment or a page) opens here, not in a new window
   const openPlaceRef = useRef(openPlace);
   openPlaceRef.current = openPlace;

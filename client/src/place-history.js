@@ -35,7 +35,7 @@ const onTop = () => [...document.querySelectorAll('[data-agram-modal], [role="di
  * ready: the workspace is on screen. how: a ref holding 'replace' or 'back' for the change being made.
  * onPlace(place): Back, Forward, or an address typed into the bar.
  */
-export function usePlaceHistory({ ready, teamId, route, taskId, how, onPlace }) {
+export function usePlaceHistory({ ready, teamId, route, taskId, reconcile, how, onPlace }) {
   const latest = useRef({});
   latest.current = { ready, teamId, route, taskId, onPlace };
   const leaving = useRef(false); // our own history.back()/go() is on its way
@@ -66,7 +66,7 @@ export function usePlaceHistory({ ready, teamId, route, taskId, how, onPlace }) 
     else write('pushState', hash, { i: state.i + 1, prev: location.hash });
   }, [how]);
 
-  useLayoutEffect(sync, [sync, ready, teamId, route, taskId]);
+  useLayoutEffect(sync, [sync, ready, teamId, route, taskId, reconcile]);
 
   useEffect(() => {
     const onPop = () => {
