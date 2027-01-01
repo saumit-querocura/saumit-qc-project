@@ -85,7 +85,7 @@ jobs:
           wait "$server_pid" || true
           start_server /tmp/agram-shared-chats-server.log
           (cd client && npx playwright test tests/shared-chats.spec.mjs tests/slash-commands.spec.mjs tests/notebooks-phone.spec.mjs tests/notebooks-advanced.spec.mjs tests/template-link-signup.spec.mjs tests/signin-to-signup.spec.mjs tests/places.spec.mjs tests/workflows.spec.mjs tests/guides.spec.mjs tests/search.spec.mjs tests/everyday-fixes.spec.mjs tests/calendar.spec.mjs --workers=1 --output=test-results/shared-chats)
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: Agram-site-browser-results
@@ -105,7 +105,7 @@ jobs:
           node --test desktop/test/installation-stats.test.cjs server/test/product-stats.test.js
           cd client
           npx playwright test tests/product-stats.spec.mjs --workers=1 --output=product-stats-results
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: Agram-product-stats-results
