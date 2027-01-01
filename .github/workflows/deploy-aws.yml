@@ -57,7 +57,7 @@ jobs:
           echo "$tok" | cut -d. -f2 | node -pe 'const c=JSON.parse(Buffer.from(require("fs").readFileSync(0,"utf8").trim(),"base64url"));JSON.stringify({sub:c.sub,aud:c.aud,repository:c.repository,ref:c.ref,event_name:c.event_name,job_workflow_ref:c.job_workflow_ref},null,1)'
 
       - name: Sign in to AWS (no stored keys)
-        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
